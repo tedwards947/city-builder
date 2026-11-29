@@ -50,7 +50,7 @@ import {
 } from "../sim/constants";
 import {BALANCE} from "../data/balance";
 import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
-import {taxDemandMult} from "../sim/tax";
+import {taxDemandMult, feltTax} from "../sim/tax";
 import {t} from "../i18n";
 import {doorTile, lotSummary} from "../sim/lots";
 import {DEBUG} from "../debug";
@@ -870,7 +870,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       det += `<div class="ti-detail" style="color:${demandColor}">${t("ui.tileInfo.demand", {value: demand.toFixed(2)})}</div>`;
       const neutralRate = zone === ZONE_R ? BALANCE.tax.zoneR : zone === ZONE_C ? BALANCE.tax.zoneC : BALANCE.tax.zoneI;
       const currentRate = zone === ZONE_R ? world.budget.taxRates.R : zone === ZONE_C ? world.budget.taxRates.C : world.budget.taxRates.I;
-      const taxMult = Math.max(BALANCE.demand.min, Math.min(BALANCE.demand.max, neutralRate / currentRate * taxDemandMult(world.budget.taxLevel)));
+      const taxMult = Math.max(BALANCE.demand.min, Math.min(BALANCE.demand.max, neutralRate / currentRate * taxDemandMult(feltTax(world))));
       const taxDelta = Math.round((taxMult - 1) * 100);
       det += `<div class="ti-detail" style="color:${taxDelta >= 0 ? "#5c5" : "#e55"}">${t("ui.tileInfo.taxRate", {rate: currentRate.toFixed(1), sign: taxDelta >= 0 ? "+" : "", delta: taxDelta})}</div>`;
       if (!isAbandoned) det += tripRows(world, i);

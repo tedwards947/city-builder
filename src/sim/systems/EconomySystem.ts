@@ -6,7 +6,7 @@ import { BALANCE } from '../../data/balance';
 import { isServiceKind } from '../serviceValue';
 import { ordinanceModifier, ordinanceMoneyPerTick } from '../ordinances';
 import { updateDebt, type DebtWarnings } from '../debt';
-import { taxIncomeMult, noteIncomeBeforeTaxLevel } from '../tax';
+import { taxIncomeMult, noteIncomeBeforeTaxLevel, sampleTax } from '../tax';
 import { goodsIncomeMult } from '../goods';
 import { exportIncome } from '../seaport';
 import { connectionExportIncome } from '../connectionTraffic';
@@ -21,6 +21,7 @@ export class EconomySystem {
   private _debtWarned: DebtWarnings = { half: false, limit: false };
 
   update(world: World): void {
+    if (world.tick % BALANCE.ticksPerDay === 0) sampleTax(world);   // the felt tax's daily sample
     const zone = world.layers.zone;
     const dev = world.layers.devLevel;
     const lv = world.layers.landValue;

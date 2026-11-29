@@ -10,6 +10,11 @@
 // It is the big lever; the per-zone rates in world.budget.taxRates are fine
 // control, and the two multiply. Numbers live in BALANCE.tax.level and are
 // read live; the level itself is world.budget.taxLevel (saved).
+//
+// Growth follows the felt tax (owner 2026-11-29): the mean of the level
+// sampled once a day over the last quarter (feltDays, 90 game days), so
+// a high rate for a few months and then back to neutral costs growth for a
+// quarter after. Income and satisfaction follow the level at once.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
@@ -61,6 +66,43 @@ export function taxExodusChance(level: number): number {
   return Math.min(1, (level - neutral) * exodusPerPoint);
 }
 
+/** The felt tax: the mean of the daily samples over the last feltDays days; the current level until the first sample. */
+export function feltTax(world: World): number {
+  const s = world.budget.taxSamples;
+  if (!s || s.length === 0) return world.budget.taxLevel;
+  let sum = 0;
+  for (const x of s) sum += x;
+  return sum / s.length;
+}
+
+/** Game days until the felt tax equals the current level (0 once it does), if the level is left where it is. */
+export function feltTaxDaysToMatch(world: World): number {
+  const s = world.budget.taxSamples, level = world.budget.taxLevel;
+  if (!s || s.length === 0) return 0;
+  for (let k = s.length - 1; k >= 0; k--) if (s[k] !== level) return k + 1;
+  return 0;
+}
+
+/**
+ * Take today's sample of the tax level (EconomySystem, once a day). The samples are kept only while
+ * the felt tax differs from the level: none means every day of the window was at the current level
+ * (a new game, an old save, a level left alone for a quarter), so normal play stores nothing.
+ */
+export function sampleTax(world: World): void {
+  const s = world.budget.taxSamples;
+  if (!s || s.length === 0) return;
+  const days = Math.max(1, BALANCE.tax.level.feltDays), level = world.budget.taxLevel;
+  s.push(level);
+  if (s.length > days) s.splice(0, s.length - days);
+  if (s.length >= days && s.every(x => x === level)) delete world.budget.taxSamples;
+}
+
+/** Before the level changes: with no samples kept, the whole window was at `previous`. */
+function holdFelt(world: World, previous: number): void {
+  const s = world.budget.taxSamples;
+  if (!s || s.length === 0) world.budget.taxSamples = new Array(Math.max(1, BALANCE.tax.level.feltDays)).fill(previous);
+}
+
 /** City satisfaction after the tax level's effect, kept within 0–1. `base` is satisfaction before it. */
 export function withTaxSatisfaction(world: World, base: number): number {
   const delta = taxSatisfactionDelta(world.budget.taxLevel);
@@ -78,6 +120,7 @@ export function setTaxLevel(world: World, level: number): number {
   next = Math.max(min, Math.min(max, next));
   const previous = world.budget.taxLevel;
   if (next !== previous) {
+    holdFelt(world, previous);
     world.budget.taxLevel = next;
     world.events.emit('taxLevelChanged', { level: next, previous });
   }
@@ -127,6 +170,12 @@ export interface TaxEffect {
   exodusChance: number;
   /** What the level adds to satisfaction (0–1 scale). */
   satisfactionDelta: number;
+  /**
+   * The felt tax growth follows now (the quarter's mean of the daily level), and the game days until it
+   * reaches the current level. `demandMult` and `exodusChance` are what `level` does once it is felt in full.
+   */
+  feltLevel: number;
+  feltDaysToMatch: number;
   /** Projected city satisfaction, 0–1. */
   satisfaction: number;
   /**
@@ -167,6 +216,8 @@ export function taxEffect(world: World, level: number = world.budget.taxLevel): 
     demandMult: taxDemandMult(level),
     exodusChance: taxExodusChance(level),
     satisfactionDelta,
+    feltLevel: feltTax(world),
+    feltDaysToMatch: feltTaxDaysToMatch(world),
     satisfaction,
     pcRegenPerDay: regenPerTick(world, satisfaction) * BALANCE.ticksPerDay,
   };
