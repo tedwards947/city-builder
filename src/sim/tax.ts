@@ -14,7 +14,9 @@
 // Growth follows the felt tax (owner 2026-11-29): the mean of the level
 // sampled once a day over the last quarter (feltDays, 90 game days), so
 // a high rate for a few months and then back to neutral costs growth for a
-// quarter after. Income and satisfaction follow the level at once.
+// quarter after. It is one-sided: a rise is felt at once (every day of the
+// window is raised to the new level), and only a cut eases over the quarter.
+// Income and satisfaction follow the level at once.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
@@ -97,7 +99,15 @@ export function sampleTax(world: World): void {
   if (s.length >= days && s.every(x => x === level)) delete world.budget.taxSamples;
 }
 
-/** Before the level changes: with no samples kept, the whole window was at `previous`. */
+/** A rise is felt at once (owner 2026-11-29): no day of the window counts for less than the new level. */
+function raiseFelt(world: World, next: number): void {
+  const s = world.budget.taxSamples;
+  if (!s || s.length === 0) return;
+  for (let k = 0; k < s.length; k++) if (s[k] < next) s[k] = next;
+  if (s.every(x => x === next)) delete world.budget.taxSamples;
+}
+
+/** Before a cut: with no samples kept, the whole window was at `previous`. */
 function holdFelt(world: World, previous: number): void {
   const s = world.budget.taxSamples;
   if (!s || s.length === 0) world.budget.taxSamples = new Array(Math.max(1, BALANCE.tax.level.feltDays)).fill(previous);
@@ -120,7 +130,8 @@ export function setTaxLevel(world: World, level: number): number {
   next = Math.max(min, Math.min(max, next));
   const previous = world.budget.taxLevel;
   if (next !== previous) {
-    holdFelt(world, previous);
+    if (next < previous) holdFelt(world, previous);   // a cut eases over the quarter
+    else raiseFelt(world, next);                      // a rise is felt at once
     world.budget.taxLevel = next;
     world.events.emit('taxLevelChanged', { level: next, previous });
   }
