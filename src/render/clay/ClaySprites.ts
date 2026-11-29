@@ -174,7 +174,8 @@ export function loadClaySprites(): void {
         vibe: (id.match(/-(green|gritty|communal|wealthy)$/)?.[1] ?? '') as ClayVibe,
         meta: CLAY_SPRITE_DATA[id],
         image,
-        emitters: EMITTERS[id] ?? EMITTERS[id.replace(/-(green|gritty|communal|wealthy)$/, '')],
+        // A vibe design shares its base's chimneys: 'ind-3-c-gritty' → 'ind-3-c', and 'ind-3-a-communal' → 'ind-3' (-a- marks a base with no letter).
+        emitters: EMITTERS[id] ?? EMITTERS[id.replace(/-(green|gritty|communal|wealthy)$/, '').replace(/^((?:res|com|ind)-\d)-a$/, '$1')],
         zone: ZONE_ID.test(id) ? id.slice(0, 3) as LotZone : null,
         level: Number(id[4]) || 1,
         pixels: null, lot: null, prepared: false,
