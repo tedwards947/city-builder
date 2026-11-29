@@ -157,6 +157,12 @@ Not in these sizes: graphics (deck, corners, pillars, four pieces with rotations
 
 Compared with the surface estimate: the junction, pooling, taper, crossing and audit work is gone, but the level and the pieces replace it. The total is a little larger and the risk is lower, because each phase is close to something rail already does.
 
+### Owner's answers (2026-11-29)
+1. **Freeway over elevated rail: refused.** The owner likes it as a mechanic ("freeways blocking elevated rail sounds like a fun game mechanic"): rail goes under at ground level, as a subway, or around. Ground rail may still pass under a freeway. This overrides engine's recommendation, so graphics needs no second height.
+2. **Right angles only** in v1.
+3. **Outside connections become freeway-only on new maps** (owner's A′): new maps generate freeway entry points instead of highway points (rail points unchanged). Old saves keep their highway connections, backward compatible. So phase 7 (the freeway mouth at the edge) is required, not optional, and the map generator changes. Watch: a new city has no road link to the region until it builds a freeway out to a mouth, so the first stretch of freeway plus its piece must be affordable early (ENGINEER 3 tunes), and the tutorial map's highway stub needs a decision.
+4. **Freeway to freeway (cloverleaf) is in v1.**
+
 ### Questions for the owner
 1. **Freeway over elevated rail on one tile:** allow a straight right-angle crossing with the freeway drawn higher (graphics needs a second height), or refuse it in v1? Engine recommends allowing it; otherwise an elevated line would wall off a freeway.
 2. **Diagonals:** is right-angle-only acceptable for v1?
