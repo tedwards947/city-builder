@@ -50,6 +50,7 @@ export type RoadMode = 'manual' | 'auto';
 export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus';
 
 const ROAD_TOOL_CLASS: Partial<Record<Tool, number>> = {
+  // The tool lays the highway class specifically.
   road: ROAD_STREET, avenue: ROAD_AVENUE, highway: ROAD_HIGHWAY,
 };
 const ZONE_TOOL_ZONE: Partial<Record<Tool, number>> = {

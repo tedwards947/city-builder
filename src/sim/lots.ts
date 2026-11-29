@@ -20,9 +20,10 @@
 // other tiles as empty zoned lots. Commands snapshot all its tiles
 // (Command.tilesClearedWith / lotSiblings) so one undo puts it back.
 
+import { isAccessRoad } from './roadRules';
 import type { World } from './World';
 import { countsAsPark } from './leisure';
-import { BUILDING_NONE, ROAD_HIGHWAY, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
+import { BUILDING_NONE, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
 import { BALANCE } from '../data/balance';
 
 /** The devLevel of every tile of a merged lot. */
@@ -364,7 +365,7 @@ export function mergeCandidates(world: World): MergeCandidate[] {
 /** Whether a street or avenue lies beside tile `i` (a highway gives no access). */
 function roadBeside(world: World, i: number): boolean {
   const { width, height } = world.grid, road = world.layers.roadClass, x = i % width;
-  const ok = (j: number): boolean => road[j] !== ROAD_NONE && road[j] !== ROAD_HIGHWAY;
+  const ok = (j: number): boolean => isAccessRoad(road[j]);
   return (x > 0 && ok(i - 1)) || (x < width - 1 && ok(i + 1)) || (i >= width && ok(i - width)) || (i < width * (height - 1) && ok(i + width));
 }
 

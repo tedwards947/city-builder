@@ -69,6 +69,7 @@ function armsOf(cls: number, around: readonly number[], bridge: boolean): Arm[] 
   for (let k = 0; k < 4; k++) {
     const next = around[k];
     if (next === ROAD_NONE) continue;
+    // The art of the highway class specifically (kerbs, barrier, junctions).
     const highway = cls === ROAD_HIGHWAY || next === ROAD_HIGHWAY;
     const kerb = highway ? KERB[ROAD_HIGHWAY] : KERB[cls];
     arms.push({

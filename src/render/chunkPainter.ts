@@ -175,6 +175,7 @@ export function paintChunk(chunkCtx: CanvasRenderingContext2D, world: World, cx:
 
       // A highway or track on an outside connection's tile runs on off the map (clay/connectionStubs.ts).
       if (road !== ROAD_NONE) {
+        // A highway specifically: drawn art and its off-map stub, not a rule.
         const around = drawnRoadsAround(world, tx, ty), off = road === ROAD_HIGHWAY ? offMapSide(world, i, 'highway') : -1;
         if (off >= 0) around[off] = ROAD_HIGHWAY;
         drawClayRoad(chunkCtx, drawnRoadAt(world, tx, ty), around, terrain === TERRAIN_WATER, sxi, syi, Math.ceil(ts));

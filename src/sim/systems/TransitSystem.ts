@@ -79,11 +79,12 @@
 // Runs every transit.flowInterval ticks while its inputs change or traffic is
 // still settling, and at once when the road layer changes.
 
+import { isAccessRoad, isLimitedAccess } from '../roadRules';
 import { doorTile, levelWeight } from '../lots';
 import { World } from '../World';
 import { isEntryTile } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
-import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from '../constants';
+import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from '../constants';
 import { railLinks, rampOther, isLevelCrossing, LINK_N, LINK_E, LINK_S, LINK_W } from '../rail';
 import { hasPlatforms, platformLevel, rampLevel, shapeRoles, stationPlatform } from '../buildingShapes';
 import { BALANCE } from '../../data/balance';
@@ -556,7 +557,7 @@ export class TransitSystem {
         const ri = neighbourIndex(door, k, width, height);
         if (ri < 0) continue;
         const rc = roadClass[ri];
-        if (rc === ROAD_NONE || rc === ROAD_HIGHWAY) continue;
+        if (!isAccessRoad(rc)) continue;
         const t = zoneType === ZONE_R
           ? Math.min(travelTime(toShops, ri), travelTime(toJobs, ri))
           : travelTime(zoneType === ZONE_C ? toCustomers : toWorkers, ri);
@@ -928,7 +929,7 @@ export class TransitSystem {
         const ri = neighbourIndex(door, k, width, height);
         if (ri < 0) continue;
         const rc = roadClass[ri];
-        if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) doors++;
+        if (isAccessRoad(rc)) doors++;
       }
       if (doors === 0) continue;
       const share = levelWeight(dev[i]) * capPerLevel / doors;
@@ -936,7 +937,7 @@ export class TransitSystem {
         const ri = neighbourIndex(door, k, width, height);
         if (ri < 0) continue;
         const rc = roadClass[ri];
-        if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) doorCap[ri] += share;
+        if (isAccessRoad(rc)) doorCap[ri] += share;
       }
     }
 
@@ -950,7 +951,7 @@ export class TransitSystem {
         if (!(cap > 0) || ri < 0 || ri >= roadClass.length) return;
         if (shut !== undefined && shut[ri] !== 0) return;   // a full door, on a limited market's second try
         const rc = roadClass[ri];
-        if (rc === ROAD_NONE || (rc === ROAD_HIGHWAY && !isEntryTile(world, ri))) return;   // a highway has doors only at an outside connection
+        if (rc === ROAD_NONE || (isLimitedAccess(rc) && !isEntryTile(world, ri))) return;   // a highway has doors only at an outside connection
         if (handicap > 0 && !handicapped) {
           // The first handicap of this flood: every door so far starts at 0.
           handicapped = true;
@@ -969,7 +970,7 @@ export class TransitSystem {
       extraTrips(world, sendersOf, (ri, trips, railLevel = 0) => {
         if (!(trips > 0) || ri < 0 || ri >= roadClass.length || railLevel !== 0) return;   // riders already on a train are nobody's customers at the track
         const rc = roadClass[ri];
-        if (rc !== ROAD_NONE && (rc !== ROAD_HIGHWAY || isEntryTile(world, ri))) doorCap[ri] += trips;
+        if (rc !== ROAD_NONE && (!isLimitedAccess(rc) || isEntryTile(world, ri))) doorCap[ri] += trips;
       });
     }
 
@@ -1060,7 +1061,7 @@ export class TransitSystem {
           return;
         }
         const rc = roadClass[ri];
-        if (rc === ROAD_NONE || (rc === ROAD_HIGHWAY && !isEntryTile(world, ri))) return;   // trips start on a highway only at an outside connection
+        if (rc === ROAD_NONE || (isLimitedAccess(rc) && !isEntryTile(world, ri))) return;   // trips start on a highway only at an outside connection
         const trips = n * scale;
         if (nowhere || !(field.dist[ri] < Infinity) || field.dist[ri] > reach) { stranded += trips; return; }
         flow[ri] += trips;

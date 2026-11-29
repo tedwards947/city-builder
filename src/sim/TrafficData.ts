@@ -2,10 +2,11 @@
 // the tile inspector and the tuning panel. Read-only outside TransitSystem,
 // never saved: it is rebuilt from the layers on the first pass after a load.
 
+import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
 import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from './constants';
 import type { World } from './World';
-import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R, ZONE_C, ZONE_I } from './constants';
+import { ZONE_R, ZONE_C, ZONE_I } from './constants';
 import { BALANCE, type TrafficMarketKey } from '../data/balance';
 
 /**
@@ -403,7 +404,7 @@ export function bestAccessRoad(world: World, zoneIdx: number, field: TrafficFiel
     const ri = neighbourIndex(zoneIdx, k, width, height);
     if (ri < 0) continue;
     const rc = roadClass[ri];
-    if (rc === ROAD_NONE || rc === ROAD_HIGHWAY) continue;
+    if (!isAccessRoad(rc)) continue;
     if (field.dist[ri] < bestDist) { bestDist = field.dist[ri]; best = ri; }
   }
   return best;

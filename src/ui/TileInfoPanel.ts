@@ -2,6 +2,7 @@
 // Displays terrain, zone, development level, coverage status, and a clear
 // breakdown of what's blocking the next level of growth.
 
+import { isAccessRoad } from '../sim/roadRules';
 import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_SURFACE } from '../sim/constants';
 import { railLinks, stationGrowthMask, stationPeak } from '../sim/rail';
 import { transitIsFree } from '../sim/ordinances';
@@ -30,7 +31,7 @@ import {
   ZONE_I,
   ROAD_NONE,
   ROAD_AVENUE,
-  ROAD_HIGHWAY,
+  
   ROAD_STREET,
   VEG_NONE,
   VEG_TREE_1,
@@ -252,7 +253,7 @@ function hasRoadAccess(world: World, tx: number, ty: number): boolean {
     const nx = tx + dx, ny = ty + dy;
     if (world.grid.inBounds(nx, ny)) {
       const rc = roadClass[ny * width + nx];
-      if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) return true;
+      if (isAccessRoad(rc)) return true;
     }
   }
   return false;

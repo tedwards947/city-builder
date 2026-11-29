@@ -12,9 +12,10 @@
 // beside any of them is a road to the building); all four carry the same
 // distress and are abandoned together.
 
+import { isAccessRoad } from '../roadRules';
 import { isLotAnchor } from '../lots';
 import { World } from '../World';
-import { ZONE_NONE, ROAD_NONE, ROAD_HIGHWAY } from '../constants';
+import { ZONE_NONE } from '../constants';
 import { BALANCE } from '../../data/balance';
 
 // What tileState reports about one tile.
@@ -35,7 +36,7 @@ function tileState(world: World, i: number): number {
     const nx = x + dx, ny = y + dy;
     if (!world.grid.inBounds(nx, ny)) continue;
     const rc = roadClass[ny * width + nx];
-    if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) { s |= ROAD; break; }
+    if (isAccessRoad(rc)) { s |= ROAD; break; }
   }
   if (crime[i] >= BALANCE.crime.abandonThreshold || fire[i] > 0 || fireRisk[i] >= BALANCE.fire.abandonThreshold) s |= SEVERE;
   if (crime[i] > BALANCE.crime.distressThreshold) s |= ELEVATED;

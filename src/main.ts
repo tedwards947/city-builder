@@ -1,3 +1,4 @@
+import { isAccessRoad } from './sim/roadRules';
 import { KeyPan, panKeyOf, panStep, TAP_TILES } from './input/keyPan';
 import { TILE_SIZE } from './render/Projection';
 import { isLargeBuilding } from './sim/buildingShapes';
@@ -88,7 +89,7 @@ import { BALANCE } from './data/balance';
 import { blankWorld } from './gen/tutorialMap';
 import {
   BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK,
-  ZONE_R, ZONE_C, ZONE_I, ROAD_HIGHWAY,
+  ZONE_R, ZONE_C, ZONE_I,
 } from './sim/constants';
 
 // Initialize the sprite registry
@@ -349,7 +350,7 @@ function hasBuilt(world: World): boolean {
   if (world.index.zonedCount > 0) return true;
   const { roadClass, building, rail } = world.layers;
   for (let i = 0; i < building.length; i++) {
-    if (building[i] !== 0 || rail[i] !== 0 || (roadClass[i] !== 0 && roadClass[i] !== ROAD_HIGHWAY)) return true;
+    if (building[i] !== 0 || rail[i] !== 0 || isAccessRoad(roadClass[i])) return true;
   }
   return false;
 }

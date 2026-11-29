@@ -11,9 +11,10 @@
 //   - changePc: one cost or reward;
 //   - regenPc:  the passive per-tick change from PoliticsSystem.
 
+import { isAccessRoad, isLimitedAccess } from './roadRules';
 import { trackBlocker } from './rail';
 import type { World } from './World';
-import { ROAD_NONE, ROAD_HIGHWAY, ZONE_NONE, ZONE_R, ZONE_I, RAIL_ELEVATED } from './constants';
+import { ROAD_NONE, ZONE_NONE, ZONE_R, ZONE_I, RAIL_ELEVATED } from './constants';
 import { BALANCE } from '../data/balance';
 import { isServiceCapstone } from './capstones';
 import { serviceOpeningValue, serviceClosureValue, isServiceKind, touchesAccessRoad, shapeTouchesAccessRoad } from './serviceValue';
@@ -296,7 +297,7 @@ export function zonesCutOffByRoadLoss(world: World, tx: number, ty: number): { t
   const { grid, layers } = world;
   const out: { tx: number; ty: number }[] = [];
   const here = grid.inBounds(tx, ty) ? layers.roadClass[grid.idx(tx, ty)] : ROAD_NONE;
-  if (here === ROAD_NONE || here === ROAD_HIGHWAY) return out;
+  if (!isAccessRoad(here)) return out;
   for (const [dx, dy] of N4) {
     const nx = tx + dx, ny = ty + dy;
     if (!grid.inBounds(nx, ny)) continue;
@@ -314,7 +315,7 @@ export function zonesCutOffByRoadLoss(world: World, tx: number, ty: number): { t
         if (ax === tx && ay === ty) continue;            // the tile that loses its road
         if (!grid.inBounds(ax, ay)) continue;
         const rc = layers.roadClass[grid.idx(ax, ay)];
-        if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) { hasAccess = true; break; }
+        if (isAccessRoad(rc)) { hasAccess = true; break; }
       }
       if (hasAccess) break;
     }
@@ -580,7 +581,7 @@ export function pcQuote(
       if (!world.isBuildable(tx, ty, true) || layers.roadClass[i] >= action.roadClass) return q;
       displace(i, false);
       // A highway gives no access: homes left with no other road abandon.
-      if (action.roadClass === ROAD_HIGHWAY) displacedElsewhere += chargeCutOff(world, q, tx, ty);
+      if (isLimitedAccess(action.roadClass)) displacedElsewhere += chargeCutOff(world, q, tx, ty);
       break;
     }
   }

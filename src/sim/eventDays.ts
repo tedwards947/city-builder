@@ -44,9 +44,10 @@
 // The clock, this event's counts, strain and the last result are saved.
 // world.rng is not drawn from. Nothing happens in the tutorial city.
 
+import { isAccessRoad } from './roadRules';
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
-import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
+import { ZONE_R } from './constants';
 import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { doorTile } from './lots';
@@ -253,7 +254,7 @@ export function stuckInEventJam(world: World, i: number): boolean {
   for (const ri of around) {
     if (ri < 0) continue;
     const rc = roadClass[ri];
-    if (rc === ROAD_NONE || rc === ROAD_HIGHWAY) continue;
+    if (!isAccessRoad(rc)) continue;
     const cap = roadCapacity(rc);
     if (trafficVolume(t, ri) >= jam.load * cap && t.event.volume[ri] >= jam.eventShare * cap) return true;
   }

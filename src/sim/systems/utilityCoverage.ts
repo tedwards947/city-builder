@@ -5,9 +5,10 @@
 // Loops over the road and zone lists in world.index rather than the whole
 // map, so the cost follows the size of the city, not of the map.
 
+import { isAccessRoad } from '../roadRules';
 import { levelWeight } from '../lots';
 import type { World } from '../World';
-import { ROAD_NONE, ROAD_HIGHWAY } from '../constants';
+import { ROAD_NONE } from '../constants';
 import { markLayerChanges } from '../layerDirty';
 import { footprintTiles, footprintEdge, hasNeededWater } from '../buildingShapes';
 
@@ -38,7 +39,7 @@ export function spreadUtility(
     let connected = false;
     for (const ni of footprintEdge(width, height, tiles)) {
       const rc = roadClass[ni];
-      if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) {
+      if (isAccessRoad(rc)) {
         served.add(roadNet[ni]);
         connected = true;
       }

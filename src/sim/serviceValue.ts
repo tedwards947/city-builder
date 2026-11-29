@@ -32,9 +32,10 @@
 // standing is remembered until the map next changes, so pricing a hover every
 // frame walks the roads once for the hovered tile and no more.
 
+import { isAccessRoad } from './roadRules';
 import { serviceBaseKind, serviceRange } from './capstones';
 import type { World } from './World';
-import { ZONE_R, ROAD_NONE, ROAD_HIGHWAY, BUILDING_PARK } from './constants';
+import { ZONE_R, BUILDING_PARK } from './constants';
 import { countsAsPark } from './leisure';
 import { BALANCE } from '../data/balance';
 import { computeServiceCoverage } from './systems/ServiceSystem';
@@ -154,7 +155,7 @@ export function touchesAccessRoad(world: World, tx: number, ty: number): boolean
     const x = tx + dx, y = ty + dy;
     if (!grid.inBounds(x, y)) continue;
     const rc = layers.roadClass[grid.idx(x, y)];
-    if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) return true;
+    if (isAccessRoad(rc)) return true;
   }
   return false;
 }
@@ -163,7 +164,7 @@ export function touchesAccessRoad(world: World, tx: number, ty: number): boolean
 export function shapeTouchesAccessRoad(world: World, tiles: readonly number[]): boolean {
   const roadClass = world.layers.roadClass;
   for (const i of footprintEdge(world.grid.width, world.grid.height, tiles)) {
-    if (roadClass[i] !== ROAD_NONE && roadClass[i] !== ROAD_HIGHWAY) return true;
+    if (isAccessRoad(roadClass[i])) return true;
   }
   return false;
 }

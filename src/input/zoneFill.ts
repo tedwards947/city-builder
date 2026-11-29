@@ -26,8 +26,9 @@
 // overwrite. Anything already zoned, built on or under water is walked past
 // and left alone.
 
+import { isAccessRoad } from '../sim/roadRules';
 import type { World } from '../sim/World';
-import { ROAD_NONE, ROAD_HIGHWAY, ZONE_NONE, ZONE_R, ZONE_C, RAIL_SURFACE } from '../sim/constants';
+import { ROAD_NONE, ZONE_NONE, ZONE_R, ZONE_C, RAIL_SURFACE } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import type { TilePos } from './dragPath';
 import { pcQuoteMany } from '../sim/politics';
@@ -47,7 +48,7 @@ const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 function accessAt(world: World, tx: number, ty: number): boolean {
   if (!world.grid.inBounds(tx, ty)) return false;
   const rc = world.layers.roadClass[world.grid.idx(tx, ty)];
-  return rc !== ROAD_NONE && rc !== ROAD_HIGHWAY;
+  return isAccessRoad(rc);
 }
 
 /** Whether the tile is not a road and touches a street or avenue. */
