@@ -369,6 +369,10 @@ aa. **Felt tax display** (owner, 2026-11-29; GRAPHICS once ENG3's felt tax lands
    - A: a faint "felt by residents" notch on the tax slider beside your setting, sliding toward it over the quarter; hovering explains it ("Residents still feel level 13; growth follows that, easing over ~40 days").
    - D's toast: once, when you lower the tax after a high spell: "Residents remember the old rate. Growth will pick up over ~2 months as they get used to level 10."
    - 90 game days is 6 min at 1× and 2 min at 3×.
+   - Switch trick ("tax at 15–20 for 150 days, then neutral" beats neutral): **accepted as a legitimate tax-then-invest strategy** (owner, 2026-11-29), after the 90-day felt tax (#600) and the one-sided version (#602) didn't change it; the cause is early cash at neutral.
+
+bb. **Freeways** (owner, 2026-11-29; designing, not building): see FREEWAY_DESIGN.md. Raised-only, access by explicit interchange pieces (ramp, diamond, cloverleaf, trumpet) placed like buildings.
+   - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
 
 
