@@ -118,6 +118,11 @@ const ROUTE_SPREAD = 1.5;
 const SPILL_RADIUS = 12;
 
 export class TransitSystem {
+  /**
+   * Road tiles from which the daily pass is spread over ticks (see update). Below it a pass is
+   * cheap (under about 10 ms on a 20k city) and runs whole, as before. Not balance: tests lower it.
+   */
+  static stagedFromRoads = 2000;
   private _n = 0;
   private _data!: TrafficData;
   private _flow!: Float32Array;     // traffic being swept along one map
@@ -129,6 +134,8 @@ export class TransitSystem {
   private _firstIteration = true;   // nothing to compare against yet
   private _room!: Float32Array;     // capacity left at each door
   private _catchUp = 0;              // extra passes still owed on the coming ticks (see update)
+  private _stage = 0;                // a daily pass spread over ticks: 0 = none running, else in progress (see update)
+  private _iterLeft = 0;             // rounds the running pass may still take
   private _wasOpen: boolean[] = [];  // per market: whether buildings gave it doors on the last pass (see MarketDef.occasional)
   private _bldCap!: Float32Array;   // the part of each door's capacity that buildings added, this market
   private _doorStart!: Float32Array; // the handicap of each building door, this market (see DoorProvider)
@@ -226,14 +233,42 @@ export class TransitSystem {
   private readonly _candW = new Float32Array(16);
   private readonly _candSt = new Int32Array(16);
 
+  /**
+   * The daily pass is spread over ticks (owner 2026-11-29: a hitch each game day on a big
+   * city): the tick it falls due checks the inputs and runs one round, each following tick
+   * one more round, and the tick after the last round works out the way to homes, shops and
+   * jobs, congestion and accessibility. Same rounds as one pass, about a quarter of the
+   * work per tick. The first pass of a game still runs whole; if the roads change while a
+   * pass is under way, the pass is finished at once with the roads as they are now. Only from
+   * TransitSystem.stagedFromRoads road tiles: a smaller city's pass runs whole, as before.
+   */
   update(world: World): void {
-    if (world.tick % BALANCE.transit.flowInterval !== 0) {
-      // Catching up after an occasional market started or stopped (see _run): a few rounds on
+    const due = world.tick % BALANCE.transit.flowInterval === 0;
+    if (this._stage > 0) {
+      if (due || this._n !== world.grid.width * world.grid.height || this._roadHash(world) !== this._lastRoadHash) {
+        // Roads changed under the pass (or the next one is due already): settle it in full now.
+        this._run(world, ITERATIONS_PER_PASS, false);
+        return;
+      }
+      if (this._iterLeft > 0 && !this._data.settled) this._step(world);
+      else { this._stage = 0; this._finish(world); }
+      return;
+    }
+    if (!due) {
+      // Catching up after an occasional market started or stopped (see _begin): a few rounds on
       // each of the next ticks, so the work is spread over frames instead of landing in one.
       if (this._catchUp > 0) { this._catchUp--; this._run(world, ITERATIONS_PER_PASS, false); }
       return;
     }
-    this._run(world, ITERATIONS_PER_PASS, false);
+    // The first pass of a game settles with many rounds: whole, so a loaded city has traffic at once.
+    // A small road network runs whole too: its pass is cheap.
+    if (this._fresh || this._n !== world.grid.width * world.grid.height || world.index.roadCount < TransitSystem.stagedFromRoads) {
+      this._run(world, ITERATIONS_PER_PASS, false);
+      return;
+    }
+    if (!this._begin(world, ITERATIONS_PER_PASS, false)) return;
+    this._stage = 1;
+    if (this._iterLeft > 0 && !this._data.settled) this._step(world);
   }
 
   /** Recompute now, whatever the tick, and iterate until settled (used by the tuning panel). */
@@ -278,7 +313,24 @@ export class TransitSystem {
     return h ^ roadCount;
   }
 
+  /** A whole pass in this tick (a road edit, recompute, the first pass): replaces any pass under way. */
   private _run(world: World, rounds: number, force: boolean): void {
+    this._stage = 0;
+    if (!this._begin(world, rounds, force)) return;
+    while (this._iterLeft > 0 && !this._data.settled) this._step(world);
+    this._finish(world);
+  }
+
+  /** One round of the pass under way. */
+  private _step(world: World): void {
+    this._iterLeft--;
+    const moved = this._iterate(world);
+    this._iter++;
+    if (!moved || this._iter >= ITERATIONS_MAX) this._data.settled = true;
+  }
+
+  /** Read the inputs and decide the pass: false when nothing changed and traffic has settled. */
+  private _begin(world: World, rounds: number, force: boolean): boolean {
     const { width, height } = world.grid;
     const n = width * height;
 
@@ -331,7 +383,6 @@ export class TransitSystem {
       this._workers = null;
     }
 
-    const roadClass = world.layers.roadClass;
     const zone      = world.layers.zone;
     const dev       = world.layers.devLevel;
     const abandoned = world.layers.abandoned;
@@ -403,7 +454,7 @@ export class TransitSystem {
     const RL = BALANCE.rail;
     tuning += `,${RL.speedMult},${RL.capacity},${RL.congestionDelay},${RL.jam.from},${RL.jam.delay},${RL.jam.power},${RL.rampTime},${RL.boardTime},${RL.junction3.delay},${RL.junction3.capacityMult},${RL.junction4.delay},${RL.junction4.capacityMult},${RL.crossing.carDelay},${RL.crossing.trainDelay}`;
     const changed = force || world.traffic !== data || h !== this._lastInputHash || tuning !== this._lastTuning;
-    if (!changed && data.settled) return;
+    if (!changed && data.settled) return false;
     if (changed) {
       this._lastInputHash = h;
       this._lastTuning = tuning;
@@ -426,13 +477,21 @@ export class TransitSystem {
         if (data.markets[k].def.occasional && rounds < ITERATIONS_AFTER_EDIT) this._catchUp = Math.ceil(ITERATIONS_AFTER_EDIT / ITERATIONS_PER_PASS) - 1;
       }
     }
-    const budget = this._fresh ? ITERATIONS_FIRST_PASS : rounds;
+    this._iterLeft = this._fresh ? ITERATIONS_FIRST_PASS : rounds;
     this._fresh = false;
-    for (let k = 0; k < budget && !data.settled; k++) {
-      const moved = this._iterate(world);
-      this._iter++;
-      if (!moved || this._iter >= ITERATIONS_MAX) data.settled = true;
-    }
+    return true;
+  }
+
+  /** The end of a pass: the way to homes, shops and jobs, congestion and accessibility, then publish. */
+  private _finish(world: World): void {
+    const { width, height } = world.grid;
+    const n = width * height;
+    const roadClass = world.layers.roadClass;
+    const zone      = world.layers.zone;
+    const T = BALANCE.transit;
+    const data = this._data;
+    const roads = this._roads, roadCount = this._roadCount;
+    const { zoned, zonedCount } = world.index;
 
     // The way to homes is only needed for accessibility, so once per pass,
     // with the roads as slow as the final volumes make them.

@@ -112,7 +112,7 @@ The source of truth is `createSystems()` in `src/main.ts`.
 | 7 | PollutionSystem | `pollution[]` (conserving Laplacian + decay) |
 | 8 | CrimeSystem | `crime[]` |
 | 9 | FireSystem | `fireRisk[]`, `fire[]` |
-| 10 | TransitSystem | `congestion[]`, `accessibility[]`, `stats.avgCongestion` |
+| 10 | TransitSystem | `congestion[]`, `accessibility[]`, `stats.avgCongestion`. A pass every `transit.flowInterval` ticks (once a game day); from `TransitSystem.stagedFromRoads` (2,000) road tiles it is spread over ticks: input check and one round on the day's tick, one round on each tick after, then the floods to homes, shops and jobs, congestion and accessibility (2026-11-29, the daily hitch). Same rounds and result; a road change mid-pass finishes it at once; a game's first pass and smaller cities run whole |
 | 11 | AbandonmentSystem | `abandoned[]`, `distress[]` |
 | 12 | EducationSystem | `education[]` (persistent, R zones only) |
 | 13 | HealthcareSystem | `sickness[]`, `recentDeath[]` |
