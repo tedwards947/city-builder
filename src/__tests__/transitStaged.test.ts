@@ -60,6 +60,25 @@ describe('the daily traffic pass on a big road network', () => {
     expect(Array.from(b.w.layers.congestion)).toEqual(Array.from(L.congestion));
   });
 
+  it('does no traffic work on the tick after a growth pass, when the economy is at its dearest', () => {
+    const b = twin(true);
+    const versions: number[] = [];
+    for (let d = 0; d < 2; d++) {
+      grow(b.w);
+      for (let k = 0; k < interval; k++) { b.tick(); versions.push(b.w.traffic!.version); }
+    }
+    const firstTick = interval;                          // twin() ran ticks 0..interval-1
+    let work = 0;
+    b.rounds.forEach((r, k) => {
+      const tick = firstTick + k;
+      const finished = versions[k] !== (k ? versions[k - 1] : versions[0] - 1);
+      if (TransitSystem.economyTick(tick)) { expect(r).toBe(0); expect(finished).toBe(false); }
+      work += r;
+    });
+    expect(work).toBeGreaterThan(0);
+    expect([1, 5].every(t => TransitSystem.economyTick(t)) && ![0, 2, 3, 4].some(t => TransitSystem.economyTick(t))).toBe(true);
+  });
+
   it('a road built while a pass is under way finishes the pass at once with the new road', () => {
     const b = twin(true);
     grow(b.w);

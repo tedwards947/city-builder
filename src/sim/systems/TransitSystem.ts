@@ -124,6 +124,10 @@ export class TransitSystem {
    * cheap (under about 10 ms on a 20k city) and runs whole, as before. Not balance: tests lower it.
    */
   static stagedFromRoads = 2000;
+  /** The tick after a growth pass, when EconomySystem is at its dearest: a staged pass does no work on it. */
+  static economyTick(tick: number): boolean {
+    return (tick - 1) % BALANCE.growth.tickInterval === 0;
+  }
   private _n = 0;
   private _data!: TrafficData;
   private _flow!: Float32Array;     // traffic being swept along one map
@@ -242,6 +246,9 @@ export class TransitSystem {
    * work per tick. The first pass of a game still runs whole; if the roads change while a
    * pass is under way, the pass is finished at once with the roads as they are now. Only from
    * TransitSystem.stagedFromRoads road tiles: a smaller city's pass runs whole, as before.
+   * A stage waits out the tick after each growth pass (ticks 1 and 5 of a day), when
+   * EconomySystem's running costs re-read the grown city (about 20 ms on fullcity), so no tick
+   * carries both (PM 2026-11-29).
    */
   update(world: World): void {
     const due = world.tick % BALANCE.transit.flowInterval === 0;
@@ -251,6 +258,7 @@ export class TransitSystem {
         this._run(world, ITERATIONS_PER_PASS, false);
         return;
       }
+      if (TransitSystem.economyTick(world.tick)) return;
       if (this._iterLeft > 0 && !this._data.settled) this._step(world);
       else { this._stage = 0; this._finish(world); }
       return;
