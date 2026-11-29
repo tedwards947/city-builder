@@ -307,7 +307,13 @@ export const BALANCE = {
     // 2026-11-18): about 3.5% fewer residents after 150 days at 20 on a mature city.
     // 7e-5 since homes level up slower (owner 2026-11-19): a home that drops a
     // level takes longer to climb back, so the same exodus emptied more homes.
-    level: { min: 0, max: 20, neutral: 10, step: 1, satisfactionPerPoint: 0.01, demandStrength: 1, exodusPerPoint: 0.00007 },
+    // demandStrengthAbove: the strength used above neutral only (owner 2026-11-27):
+    // 1.5, so level 15 multiplies demand by 0.54 (0.67 at 1) and 20 by 0.35. At 1
+    // a growing town at 15 grew only 9–10% slower for 1.5× the tax; neutral and
+    // below are unchanged. exodusPerPoint 4e-5 with it (7e-5 before): the stronger
+    // penalty also slows a mature city's regrowth. At 7e-5 two saves lost more than 8%,
+    // and at 5e-5 one still did; at 4e-5 every save loses 4.9–7.7% (tax.high 2–8%).
+    level: { min: 0, max: 20, neutral: 10, step: 1, satisfactionPerPoint: 0.01, demandStrength: 1, demandStrengthAbove: 1.5, exodusPerPoint: 0.00004 },
   },
   maintenance: {
     road: 0.04,
@@ -814,7 +820,9 @@ export const BALANCE = {
 
   ticksPerDay: 8,
   baseTickMs: 500,      // 2 ticks/sec at 1×
-  startingMoney: 20000,
+  // 25k since 2026-11-27 (owner; 20k before): at 20k a careful new city at neutral
+  // tax could run dry around days 60–120 and stall (Balance Lab, fresh seeds 11 and 23).
+  startingMoney: 25000,
   startingPoliticalCapital: 100,
 
   // ── Political Capital ────────────────────────────────────────────────────────

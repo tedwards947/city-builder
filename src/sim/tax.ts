@@ -37,14 +37,17 @@ export function taxSatisfactionDelta(level: number): number {
 
 /**
  * What growth demand in every zone is multiplied by at `level`:
- * (neutral ÷ level) ^ demandStrength, exactly 1 at neutral. With a strength
- * of 1 it is the same rule the per-zone rates follow; 0 switches it off.
- * Unbounded as the level nears 0: the caller clamps demand to its range.
+ * (neutral ÷ level) ^ strength, exactly 1 at neutral. The strength is
+ * demandStrength at or below neutral (1 = the same rule the per-zone rates
+ * follow; 0 switches it off) and demandStrengthAbove above it (owner
+ * 2026-11-27: high tax costs more growth). Unbounded as the level nears 0:
+ * the caller clamps demand to its range.
  */
 export function taxDemandMult(level: number): number {
-  const { neutral, demandStrength } = BALANCE.tax.level as { neutral: number; demandStrength: number };
-  if (level === neutral || demandStrength === 0) return 1;
-  return level > 0 ? (neutral / level) ** demandStrength : Infinity;
+  const { neutral, demandStrength, demandStrengthAbove } = BALANCE.tax.level as { neutral: number; demandStrength: number; demandStrengthAbove?: number };
+  const strength = level > neutral ? (demandStrengthAbove ?? demandStrength) : demandStrength;
+  if (level === neutral || strength === 0) return 1;
+  return level > 0 ? (neutral / level) ** strength : Infinity;
 }
 
 /**
