@@ -158,7 +158,7 @@ describe('tax level', () => {
     expect(taxDemandMult(10)).toBe(1);
     expect(taxEffect(w).demandMult).toBe(1);
     setTaxLevel(w, 20);
-    expect(taxDemandMult(20)).toBe(0.5);
+    expect(taxDemandMult(20)).toBeCloseTo(0.5 ** 1.5);         // stronger above neutral (demandStrengthAbove)
     const high = demand();
     setTaxLevel(w, 8);
     const low = demand();
@@ -170,14 +170,15 @@ describe('tax level', () => {
       expect(high[k]).toBeGreaterThanOrEqual(min);
       expect(low[k]).toBeLessThanOrEqual(max);
     });
-    // The same as moving that zone's own rate by the same proportion.
+    // Below neutral, the same as moving that zone's own rate by the same proportion.
     setTaxLevel(w, 10);
-    w.budget.taxRates.R = BALANCE.tax.zoneR * 2;
-    expect(demand()[0]).toBeCloseTo(high[0]);
-    w.budget.taxRates.R = BALANCE.tax.zoneR;
-    // The two multiply, within demand's limits.
-    setTaxLevel(w, 20);
     w.budget.taxRates.R = BALANCE.tax.zoneR / 2;
+    const halfRate = demand()[0];
+    setTaxLevel(w, 5);
+    w.budget.taxRates.R = BALANCE.tax.zoneR;
+    expect(demand()[0]).toBeCloseTo(halfRate);
+    // The two multiply, within demand's limits.
+    w.budget.taxRates.R = BALANCE.tax.zoneR * 2;
     expect(demand()[0]).toBeCloseTo(base[0]);
     w.budget.taxRates.R = BALANCE.tax.zoneR;
     // At 0% demand is simply at its ceiling, not infinite.
@@ -189,10 +190,11 @@ describe('tax level', () => {
     const L = BALANCE.tax.level as { demandStrength: number };
     try {
       L.demandStrength = 0;
-      setTaxLevel(w, 20);
+      setTaxLevel(w, 5);
       expect(demand()).toEqual(base);
       L.demandStrength = 0.5;
-      expect(taxDemandMult(20)).toBeCloseTo(Math.SQRT1_2);
+      expect(taxDemandMult(5)).toBeCloseTo(Math.SQRT2);
+      expect(taxDemandMult(20)).toBeCloseTo(0.5 ** 1.5);           // above neutral has its own strength
     } finally { L.demandStrength = 1; }
   });
 
