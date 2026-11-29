@@ -131,7 +131,10 @@ The interchange suggestion (a one-click ghost when a run crosses an avenue) is a
 - **A `'freeway'` connection kind.** It is a 2-tile mouth at the map edge on the freeway level, and it acts as a freeway port: a run meets it in line. Its trips (visitors, export trucks, residents travelling out, day-trippers) enter at the mouth's lead node, with about 3× a highway point's flow (ENGINEER 3's numbers). `connectionTraffic.ts` places trips on a road tile today, so it must learn to place them on a freeway node.
 - **The generator.** New maps generate freeway points where they generate highway points today. Rail points are unchanged.
 - **Old saves.** They keep their highway points and work as before. `cleanConnections` accepts both kinds. A new kind is an addition, so no `SAVE_VERSION` bump is expected.
-- **The first day of a new city.** A new city has no road link to the region until a freeway reaches a mouth, and a freeway needs a piece to reach the streets. Engine recommends that each mouth is generated with a short built stub that ends in a trumpet, so a highway can join it on day one, as it joins a highway point today. Without this, the first link costs a freeway run plus a piece before the city earns anything. This needs the owner's OK.
+- **The first day of a new city.** A new city has no road link to the region until a freeway reaches a mouth, and a freeway needs a piece to reach the streets. **Owner (2026-11-29): no built stub.** The mouth is bare; a poor or new city cannot connect, and that is intended. The connection becomes a goal to save for. What this needs:
+  - `connectionStatus` gives a reason for an unjoined freeway point (`locked`, `cannotAfford`, `notBuilt`) and a rough price of the cheapest link (a trumpet plus the shortest run), so the pin or tooltip can say "you need about N more to connect". The tooltip itself is UI work (ENGINEER 2 or graphics).
+  - The early economy runs with no visitors, export trucks or day-trippers until the link is built. ENGINEER 3 must re-tune the first year for that, and the seaport and airport become the only early gateways.
+- **Freeways as an unlock (owner's idea, 2026-11-29, not yet decided).** Freeways and their pieces could unlock at a population, using the same unlock rule as the leisure buildings and capstones. The engine cost is small (S, inside phase 5). If chosen, the point's reason is `locked` until then, and the tooltip names the population needed.
 - **Fixed maps.** The tutorial map and the title city are built by their own generators. They keep highway points until the owner decides otherwise.
 - **The lab.** Every lab city on a new map loses its road link until the bots can build freeways, so every baseline moves. ENGINEER 3's bots must learn the freeway (or the lab keeps highway points behind a flag) before the generator changes.
 - **Order.** The generator change is the last step. It must not merge before the tool, or new maps would have points no player can reach.
@@ -159,7 +162,7 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 | 5 | The tool: 2-wide raised drag, corners, ends, preview, pins, tile panel. Ships with ramp and trumpet, and needs graphics' deck, pillar and piece art | M–L | **yes, first** |
 | 6 | Diamond and cloverleaf (shapes, ports, the crossing-road slowdown) | S–M | yes |
 | 7a | Freeway entry points: the connection kind, the 2-tile mouth as a port, trips at a freeway node, status data for graphics; debug-only, no map generates one yet | M | no |
-| 7b | The generator makes freeway points on new maps (with the built stub and trumpet, if approved). Waits for the lab bots and ENGINEER 3's early-game prices | S–M | **yes, changes every new city** |
+| 7b | The generator makes freeway points on new maps (bare mouths, no built stub), with the unjoined reason and link price in `connectionStatus`. Waits for the lab bots and ENGINEER 3's early-game prices | S–M | **yes, changes every new city** |
 
 Not in these sizes: graphics (deck, corners, pillars, four pieces with rotations), ENGINEER 3's numbers and lab bots, tutorial text, and the interchange suggestion.
 
