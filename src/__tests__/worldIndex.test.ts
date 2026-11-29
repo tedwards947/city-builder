@@ -238,6 +238,9 @@ describe('systems that skip empty land give the whole-map answer', () => {
   });
 
   it('city-wide vibe averages count the whole map, and a vibe written directly is picked up', () => {
+    const V = BALANCE.vibe as { mode: string }, shipped = V.mode;
+    V.mode = 'legacy';                                 // the diffusion at the end is legacy mode's
+    try {
     const w = emptyWorld();
     const vibes = new VibeSystem();
     vibes.update(w);
@@ -256,5 +259,6 @@ describe('systems that skip empty land give the whole-map answer', () => {
     // …and it diffuses from there.
     for (let t = 2; t < 40; t++) { w.tick = t; vibes.update(w); }
     expect(w.layers.vibeGreen[w.grid.idx(20, 21)]).toBeGreaterThan(128);
+    } finally { V.mode = shipped; }
   });
 });

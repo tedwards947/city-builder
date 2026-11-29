@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { VibeSystem } from '../sim/systems/VibeSystem';
 import { BALANCE } from '../data/balance';
@@ -11,10 +11,15 @@ describe('Localized Vibe System', () => {
   let world: World;
   let vibeSystem: VibeSystem;
 
+  // These cover the legacy mode (nudges, diffusion, decay); target mode is the default (vibeTargets.test.ts).
+  const V = BALANCE.vibe as { mode: string };
+  const shipped = V.mode;
   beforeEach(() => {
+    V.mode = 'legacy';
     world = new World(16, 16, 42);
     vibeSystem = new VibeSystem();
   });
+  afterEach(() => { V.mode = shipped; });
 
   describe('Initialization', () => {
     it('initializes vibe layers to neutral (128)', () => {

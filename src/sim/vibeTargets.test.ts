@@ -6,7 +6,8 @@ import { landWorld, homes } from '../__tests__/pcTestWorld';
 import { ZONE_I, ROAD_STREET } from './constants';
 
 const V = BALANCE.vibe as { mode: string };
-afterEach(() => { V.mode = 'legacy'; });
+const shipped = V.mode;
+afterEach(() => { V.mode = shipped; });
 
 /** A small town: a street, homes along it, and either trees or industry beside them. */
 function town(withTrees: boolean, withIndustry: boolean) {
@@ -18,7 +19,7 @@ function town(withTrees: boolean, withIndustry: boolean) {
   return w;
 }
 
-describe('vibe targets (target mode, off as shipped)', () => {
+describe('vibe targets (target mode, the default)', () => {
   it('green follows trees and industry; land with no city around it is neutral', () => {
     const leafy = vibeTargets(town(true, false)).green, grey = vibeTargets(town(false, true)).green;
     const i = 19 * 40 + 15;
@@ -27,8 +28,8 @@ describe('vibe targets (target mode, off as shipped)', () => {
     expect(leafy[2 * 40 + 2]).toBe(128);
   });
 
-  it('is off as shipped: the legacy mode is the default', () => {
-    expect(BALANCE.vibe.mode).toBe('legacy');
+  it('target mode is the default (owner 2026-11-29)', () => {
+    expect(BALANCE.vibe.mode).toBe('target');
   });
 
   it('starts a neutral city at its targets, holds them with nothing changing, and eases a year to halfway after a change', () => {

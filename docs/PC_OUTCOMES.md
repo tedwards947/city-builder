@@ -159,7 +159,7 @@ PC_DESIGN.md step 7, debug-only (`src/sim/identity.ts`; Inspect row under `?debu
 
 **Why the layers stay neutral (legacy mode).** Every half day each tile is averaged with its 4 neighbours and rounded to a whole byte, which erases the small nudges (painting homes is +8 egalitarian, +5 planned). Then a 25% chance a pass steps every tile toward neutral removes the rest. The save path is fine. Owner: character should last much longer than months; a game month is about 2 real minutes at 1×.
 
-**Target mode** (`BALANCE.vibe.mode: 'target'`; `src/sim/vibeTargets.ts`; off as shipped, on under `?debug=true`):
+**Target mode** (`BALANCE.vibe.mode: 'target'`; `src/sim/vibeTargets.ts`; the default for everyone since 2026-11-29, legacy kept for comparison):
 - **No decay and no blur.** Each tile eases toward a target read from an 11 × 11 box around it, kept at full precision so nothing rounds away:
   - green: trees and parks, less industry;
   - planned: straight or crossing roads, and one zone dominating;
