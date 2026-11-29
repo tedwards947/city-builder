@@ -1,6 +1,6 @@
 # Freeways: Design
 
-*Status: **designing, not building** (owner, 2026-11-29: "let's delay building but let's keep talking about it"). Engine's estimate is below; it needs redoing for the raised-only model.*
+*Status: **designing, not building** (owner, 2026-11-29: "let's delay building but let's keep talking about it"). Engine's architecture and estimate for the raised-only model are below.*
 
 ## Why
 The owner wants a road class above the highway: a freeway or interstate, 2 tiles wide, showing two-way traffic, carrying about 3× a highway's traffic at a higher speed (ENGINEER 3 tunes it). Roles become clear: the street is local, the avenue is the main road, the highway is the fast surface road, and the freeway is the express network you join only at ramps.
@@ -24,7 +24,141 @@ The choice of piece and place is the gameplay: a diamond is cheap but jams the c
 - **Scale:** a real cloverleaf is 300–400 m across, about 20 tiles at 17 m a tile. Pieces must be compressed (a cloverleaf about 6×6?) yet still read right beside buildings; graphics measures against docs/SCALE.md first.
 - Freeway-to-freeway in v1: a cloverleaf only, or left out?
 - Outside connections: a freeway entry point at the map edge as the city's trunk.
-- How the freeway's own 2-wide run works on a raised level (engine to re-estimate).
+- Engine's four questions for the owner are at the end of the engine section.
 
-## Engine's estimate (2026-11-29, for the earlier surface model)
-L, about outside connections P1–P4 (4–5 PRs), plus graphics. Pairs of tiles (`ROAD_FREEWAY` in the road layer) beat one wide entity. Corrections it found: a pair must not read as a junction on every tile (a "pair partner isn't a junction arm" helper); load must be pooled over the pair, or one carriageway jams beside an empty one; a stored side per tile, for drawing direction. Hard parts: 2-wide curves in the drag tool, bulldozing both tiles together, a 2→1 taper, a 2-tile outside-connection mouth, 2-wide bridges. Also: PC and noise from a 2-wide source, Inspect showing one road, and teaching the lab bots. **The raised-only model removes the crossing and junction rules with surface roads but adds a road level, so engine re-estimates before any build.**
+## Engine architecture (2026-11-29, raised-only model)
+
+*Read from the code at #603. Nothing here is prototyped or measured; sizes are judgement. This replaces the earlier estimate for a surface freeway.*
+
+### Summary
+- The freeway is **its own tile layer and its own router level**, copied from how rail levels work. It is **not** a value in the `roadClass` layer.
+- A 2-wide run is a pair of tiles, but **only one tile of each pair is a router node**. Two of the three corrections from the surface estimate are no longer needed.
+- A run **never branches**. Every join, crossing and end is inside a placed piece, so the freeway level has no junction rules at all.
+- Pieces join the freeway level to the surface network the way a rail ramp joins ground track to elevated track today.
+- Size: **L**, about 1.3× outside connections P1–P4, in 6 engine PRs plus graphics. One further M is optional (a true freeway mouth at the map edge).
+
+### 1. How the level works
+Rail already solves "two things on one tile at different heights". The freeway should reuse the ideas, not the rail layer itself:
+
+| Rail today | Freeway |
+|---|---|
+| `layers.rail`, one bit per level | new `layers.freeway`, one byte per tile |
+| `world.railVersion` tells the router to rebuild | `world.freewayVersion` |
+| a router node per tile per level (`NODES_PER_TILE = 4`: road, ground, elevated, subway) | a fifth node slot (`NODES_PER_TILE = 5`) |
+| track joins track of its own level only (`railLinks`) | freeway joins freeway only |
+| a ramp building joins two levels (`rampOther`) | a piece joins freeway to road |
+| elevated track stands on pillars: no building or zone under it; roads and water may be | the same rule |
+
+Why not put `ROAD_FREEWAY` in `roadClass`: a freeway passes over streets, so one tile must hold a street and a freeway at once. Why not a bit in `layers.rail`: every reader of that layer would then see a freeway as track.
+
+The main benefit of a separate layer is that **the surface game does not see the freeway**. Zone frontage, doors, lots, service and utility reach, abandonment and the 36 files that name `ROAD_HIGHWAY` all read `roadClass`, so they need no change. The large audit in the surface estimate is not needed.
+
+What may be under a freeway tile: grass, sand, water, any surface road, ground rail. What may not: a building, a zone, an outside-connection point, or a piece's ground tiles. Elevated rail on the same tile is an open question (see the end).
+
+### 2. The 2-wide run
+It is still a pair of tiles, because the art, the pillars and the nuisance are 2 wide. But the router only needs one line.
+
+Each byte of `layers.freeway` stores:
+- **lead or partner** (1 bit). The lead tile is the router node. The partner tile is deck only.
+- **which side the partner is on** (2 bits). This is the stored side from the surface estimate. Graphics uses it to draw the two directions.
+- **which neighbours the run continues to** (4 bits, the same `LINK_` bits as rail). These are stored, not worked out from adjacency, so two freeways side by side never join by accident.
+
+The lead tiles of a run form a connected line, on straights and round right-angle corners. The lead node carries the whole freeway's capacity and speed (`BALANCE.roadClasses[4]`, ENGINEER 3's numbers). The partner tile shows the lead's volume for the overlay and the drawn cars.
+
+What happened to the three corrections:
+1. *A pair must not read as a junction.* Not needed: the partner is not a node, and links are stored.
+2. *Load must be pooled over the pair.* Not needed: there is one node.
+3. *A stored side per tile.* Kept, and it now carries the whole model.
+
+The two carriageways are two-way in looks only. The router has no one-way edges, and adding them is a separate, risky job that this design does not need.
+
+### 3. How pieces join the levels in the router
+A piece is a building with a fixed shape, like a rail ramp or the elevated station (#548, which already stands over a road as an entry in `world.buildings` only). Each piece shape lists:
+- **deck tiles**: freeway it carries itself, over whatever is below;
+- **ground tiles**: the land its ramps and loops take (these displace homes and go through the normal price, PC and trust preview);
+- **freeway ports**: where a run must meet it, in line;
+- **road ports**: the surface road tiles its ramps reach.
+
+In the router, a piece is **one extra node with its own capacity and delay**, linked to the lead node at each freeway port and to the road node at each road port. Traffic through it is counted like traffic on a road tile, so a small ramp fills and slows, and the player sees it jam. This gives the gameplay the design asks for with no special queue code.
+
+| Piece | Links | Engine notes |
+|---|---|---|
+| Ramp | 1 freeway port, 1 road port | low capacity |
+| Diamond | 2 freeway ports (the run passes through), 2 road ports on the crossing road | also slows and narrows the crossing road tile under it, reusing the level-crossing code path |
+| Cloverleaf | 4 freeway ports, or 2 freeway and 2 road | high capacity, little delay; the only way two freeways meet |
+| Trumpet | 1 freeway port, 1–2 highway ports | the only legal end of a run |
+
+A run end that touches no port carries nothing and gets a "not joined" pin, as an unjoined outside connection does.
+
+The main router risk: `TransitSystem` assumes in places that a node at or above `tiles` is track, which only riders may use. Freeway nodes are car nodes. Phase 2 adds one `isCarNode(node)` test and audits every such place (the per-node rail arrays, the `rides` gate, the level-crossing list, the overlay).
+
+### 4. Rules that are no longer needed
+- Every crossing rule with surface roads and ground rail: the freeway passes over.
+- "Only a highway or avenue may join": joining is a piece's road port.
+- The 2→1 taper tile: that is the trumpet.
+- 2-wide bridges: pillars in water, at a bridge price multiplier.
+- Junction counting on the freeway level: runs never branch.
+- `zonesCutOffByHighway` for freeways: streets pass under, so nothing is cut off.
+- Tile-panel and Inspect confusion over "one road or two": the panel reads the lead.
+
+Rules that remain: bulldozing one tile of a run takes its partner; deck tiles that belong to a piece go only with the piece; two runs may not cross (use a cloverleaf).
+
+### 5. Traffic, transit and saves
+- **Traffic.** A fifth node slot grows every per-node array by a quarter (7 markets plus the accessibility fields). The bench must show the cost on a large city with no freeway. If it matters, the slot is allocated only once a freeway exists (rail does the same with `_railEver`). No zone or building has a door on a freeway, because doors read `roadClass`.
+- **Golden baseline.** No fixture has a freeway, so phases 1–4 must leave the baseline untouched. Each PR states this.
+- **Transit.** Trains and stations are not changed. Riders never use freeway nodes; cars never use track nodes.
+- **Saves.** `layers.freeway` is real state, so it is saved. It is a new field with a default of all zeros, and pieces are new building kinds, so by the save rule **no `SAVE_VERSION` bump** is expected. Old saves load unchanged.
+
+### 6. The drag tool
+The model is the elevated-track tool (`BuildTrackCommand`, `autoRail.ts`), with these differences:
+- **A 2-wide ghost.** The drag gives the lead line; the partner goes on a fixed side of the drag direction. Extending an existing run keeps that run's sides.
+- **Corners.** Right angles only in v1. A 2-wide corner takes a 2×2 block, and two corners need at least 2 straight tiles between them. Stair-stepped diagonals are refused: each step would be a full corner, and it would not read as a freeway.
+- **Ends.** A run may end anywhere while being built, but an end with no piece is pinned as not joined. Dragging into a piece's freeway port joins it.
+- **Preview.** Price per pair, the bridge multiplier over water, and the PC and trust quote for homes inside the nuisance radius (`pcQuote`), in the same frame as the hover.
+- **Undo and bulldoze.** One command lays or removes both tiles and fixes the neighbours' stored links.
+
+The interchange suggestion (a one-click ghost when a run crosses an avenue) is a later addition to this tool and is not sized here.
+
+### 7. Nuisance and PC
+- The source is **one per pair** (the lead tile), not two, so a freeway is not counted double.
+- One derived layer, `freewayNuisance`, is rebuilt when `freewayVersion` changes and is not saved. Pollution (noise), land value and politics all read it, so the three agree.
+- v1 strength is fixed per tile with a short radius. Scaling it by traffic load is a later tuning option.
+- **PC.** A run cannot pass over homes, so clearing its corridor costs PC and trust by the existing bulldoze rule. Building beside homes costs trust for each home inside the radius, shown in the preview. Pieces displace homes through the building pipeline. The lasting trust cost of living near a freeway belongs to the PC_DESIGN redesign; the engine supplies the layer.
+
+### 8. Outside connections
+- **v1: no new connection kind.** A trumpet joins the freeway to a highway that runs to an existing highway connection. This needs no connection code and does not change old maps.
+- **Later (optional, M):** a `'freeway'` connection kind with a 2-tile mouth at the edge that acts as a freeway port, with about 3× a highway connection's flow. New maps would generate one. Old saves would have none, which keeps their meaning unchanged.
+
+### `isLimitedAccess(rc)` (ENGINEER 2's refactor)
+On the raised model the freeway is not a `roadClass` value, so this helper will be true only for the highway. It is still useful as the one place for the highway's rules. It should cover:
+- no zone frontage and no doors on the road;
+- `zonesCutOffByHighway`;
+- `trackBlocksRoad` (ground rail may not cross it);
+- the drag tool's and `BuildRoadCommand`'s crossing and upgrade checks;
+- service and utility reach along the road, where the highway is treated differently;
+- outside-connection stubs and entry tiles.
+
+It should take a road class only and should not assume a `ROAD_FREEWAY` value will ever be in `roadClass`. The freeway's own test is `isCarNode(node)` in the router, which is engine's phase 2.
+
+### Phases and size
+Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P1–P4.
+
+| # | Phase | Size | Seen by players |
+|---|---|---|---|
+| 1 | Layer, constants, World API (lay, remove, blocker, cost), save field, bulldoze and undo command, tests | M | no |
+| 2 | Router: fifth slot, `isCarNode` audit, freeway cost and capacity, partner shows volume, debug overlay, bench | M | no |
+| 3 | Piece shapes with ports, placement rules, a router node per piece; ramp and trumpet only | M | no |
+| 4 | `freewayNuisance` layer, pollution, land value, PC quote | S | no |
+| 5 | The tool: 2-wide raised drag, corners, ends, preview, pins, tile panel. Ships with ramp and trumpet, and needs graphics' deck, pillar and piece art | M–L | **yes, first** |
+| 6 | Diamond and cloverleaf (shapes, ports, the crossing-road slowdown) | S–M | yes |
+| 7 | *Optional:* freeway mouth at the map edge | M | yes |
+
+Not in these sizes: graphics (deck, corners, pillars, four pieces with rotations), ENGINEER 3's numbers and lab bots, tutorial text, and the interchange suggestion.
+
+Compared with the surface estimate: the junction, pooling, taper, crossing and audit work is gone, but the level and the pieces replace it. The total is a little larger and the risk is lower, because each phase is close to something rail already does.
+
+### Questions for the owner
+1. **Freeway over elevated rail on one tile:** allow a straight right-angle crossing with the freeway drawn higher (graphics needs a second height), or refuse it in v1? Engine recommends allowing it; otherwise an elevated line would wall off a freeway.
+2. **Diagonals:** is right-angle-only acceptable for v1?
+3. **Edge mouth:** is a trumpet to an existing highway connection enough for v1?
+4. **Freeway to freeway in v1:** it costs only the cloverleaf piece (phase 6). Without it, two freeways cannot meet.
