@@ -315,7 +315,7 @@ export const BALANCE = {
     // and at 5e-5 one still did; at 4e-5 every save loses 4.9–7.7% (tax.high 2–8%).
     // feltDays (owner 2026-11-29: "that's a quarter"): growth (demand and the exodus) follows the felt tax,
     // the mean of the level sampled once a day over the last feltDays days, not the level itself. Income
-    // and satisfaction follow the level at once. 90 game days is 6 real minutes at 1×, 2 at 3×.
+    // and satisfaction follow the level at once. One-sided (owner 2026-11-29): a rise is felt at once, a cut eases over feltDays. 90 game days is 6 real minutes at 1×, 2 at 3×.
     level: { min: 0, max: 20, neutral: 10, step: 1, satisfactionPerPoint: 0.01, demandStrength: 1, demandStrengthAbove: 1.5, exodusPerPoint: 0.00004, feltDays: 90 },
   },
   maintenance: {
