@@ -26,9 +26,10 @@
 // traffic pass: nothing is saved. With no attraction on a road the market
 // does not run and nothing here adds anything.
 
+import { isAccessRoad } from './roadRules';
 import type { World, BuildingEntity } from './World';
 import { BALANCE, type LeisureRow } from '../data/balance';
-import { BUILDING_PARK, ROAD_NONE, ROAD_HIGHWAY, ZONE_R, RAIL_GROUND } from './constants';
+import { BUILDING_PARK, ZONE_R, RAIL_GROUND } from './constants';
 import { coveredBy } from './serviceValue';
 import { openHighways } from './connections';
 import { openRails } from './connectionRail';
@@ -261,7 +262,7 @@ export function leisureReachAt(world: World, i: number, door: number = i): numbe
   for (const ri of around) {
     if (ri < 0) continue;
     const rc = roadClass[ri];
-    if (rc === ROAD_NONE || rc === ROAD_HIGHWAY) continue;
+    if (!isAccessRoad(rc)) continue;
     if (field.dist[ri] < best) best = field.dist[ri];
   }
   const reach = BALANCE.leisure.reach;

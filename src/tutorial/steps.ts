@@ -10,6 +10,7 @@
 // No step ever needs something knocked down: the services step asks for a
 // building "beside a road" anywhere, and a short new street always makes room.
 
+import { isAccessRoad } from '../sim/roadRules';
 import type { World } from '../sim/World';
 import {
   ROAD_NONE, ROAD_HIGHWAY, ZONE_R, ZONE_C, ZONE_I, TERRAIN_WATER, BUILDING_NONE,
@@ -31,7 +32,6 @@ export const GOALS = {
   industryTiles: 8,
 };
 
-const isAccessRoad = (rc: number): boolean => rc !== ROAD_NONE && rc !== ROAD_HIGHWAY;
 
 /**
  * Street and avenue tiles that can be reached by road from a highway. On a
@@ -47,6 +47,7 @@ export function roadTilesOffHighway(world: World): number {
   let streets = 0;
   for (let k = 0; k < roadCount; k++) {
     const i = roads[k];
+    // Highways specifically: the tutorial map's highway from its connection.
     if (road[i] === ROAD_HIGHWAY) queue.push(i);
     else if (isAccessRoad(road[i])) streets++;
   }

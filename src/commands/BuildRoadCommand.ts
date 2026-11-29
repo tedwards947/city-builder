@@ -1,3 +1,4 @@
+import { isLimitedAccess } from '../sim/roadRules';
 import { Command } from './Command';
 import type { TileSnapshot } from './Command';
 import { snapshotTile, snapshotTiles, restoreTile, restoreTiles, tilesClearedWith, tileDisruption } from './Command';
@@ -36,6 +37,7 @@ export function roadBuildCost(world: World, tx: number, ty: number, targetClass:
   if (current >= targetClass) return 0;
   if (trackBlocksRoad(world, world.grid.idx(tx, ty), targetClass)) return null;
   // An outside connection's tile (sim/connections.ts): a highway on a highway point, no road on a rail point.
+  // A highway specifically: the reservation is for the highway connection tile.
   if (reservedAgainst(world, world.grid.idx(tx, ty), targetClass === ROAD_HIGHWAY ? 'highway' : null)) return null;
   const mult = world.getTerrain(tx, ty) === TERRAIN_WATER ? BALANCE.costs.bridgeMultiplier : 1;
   const currentCost = current !== ROAD_NONE ? BALANCE.roadClasses[current].cost : 0;
@@ -83,7 +85,7 @@ export class BuildRoadCommand extends Command {
     this.snaps = snapshotTiles(world, tilesClearedWith(world, this.tx, this.ty));
     this.cost = cost;
     // Zones a highway leaves with no street or avenue abandon at once.
-    this.affectedZones = this.targetClass === ROAD_HIGHWAY
+    this.affectedZones = isLimitedAccess(this.targetClass)
       ? zonesCutOffByHighway(world, this.tx, this.ty).map(z => ({ ...z, snap: snapshotTile(world, z.tx, z.ty) }))
       : [];
 

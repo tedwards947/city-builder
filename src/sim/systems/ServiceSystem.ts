@@ -9,10 +9,11 @@
 // limited number of residents: a home every building in reach is too full for
 // is left out of that kind's coverage. See sim/serviceCapacity.ts.
 
+import { isAccessRoad } from '../roadRules';
 import { markLayerChanges } from '../layerDirty';
 import { serviceBaseKind, serviceRange } from '../capstones';
 import type { World } from '../World';
-import { ROAD_NONE, ROAD_HIGHWAY, ZONE_NONE, ZONE_R, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL } from '../constants';
+import { ROAD_NONE, ZONE_NONE, ZONE_R, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { footprintTiles, footprintEdge } from '../buildingShapes';
 import { serviceCapacity, seatHomes, type BuildingReach } from '../serviceCapacity';
@@ -52,7 +53,7 @@ export function computeServiceCoverage(
     if (stx < 0 || sty < 0 || stx >= width || sty >= height) return;
     const i = sty * width + stx;
     const rc = roadClass[i];
-    if (rc === ROAD_NONE || rc === ROAD_HIGHWAY) return;
+    if (!isAccessRoad(rc)) return;
     if (visited.has(i)) return;
     visited.add(i);
     queue.push({ idx: i, dist: 0 });
@@ -231,7 +232,7 @@ export class ServiceSystem {
     for (const i of own) { if (covered[i] !== stamp) { covered[i] = stamp; out[m] = i; outDist[m++] = 0; } }
     const seed = (i: number) => {
       const rc = roadClass[i];
-      if (rc === ROAD_NONE || rc === ROAD_HIGHWAY || visited[i] === stamp) return;
+      if (!isAccessRoad(rc) || visited[i] === stamp) return;
       visited[i] = stamp;
       queue[tail] = i; queueDist[tail++] = 0;
     };

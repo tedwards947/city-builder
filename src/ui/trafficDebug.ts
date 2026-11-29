@@ -2,6 +2,7 @@
 // inspector and city-wide totals for the tuning panel. English only on
 // purpose — this is a balancing tool, not player-facing UI.
 
+import { isAccessRoad } from '../sim/roadRules';
 import { doorTile } from '../sim/lots';
 import type { World } from '../sim/World';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_NONE, ZONE_R } from '../sim/constants';
@@ -47,6 +48,7 @@ export function trafficDebugHtml(world: World, i: number): string {
         full ? '#e95' : '#9ad',
       );
     }
+    // A highway specifically: its debug label.
     if (road === ROAD_HIGHWAY) html += row('Highway: carries traffic, gives zones no access', '#999');
     return html;
   }
@@ -84,7 +86,7 @@ export function trafficDebugHtml(world: World, i: number): string {
     const ri = neighbourIndex(door, k, width, height);
     if (ri < 0) continue;
     const rc = L.roadClass[ri];
-    if (rc === ROAD_NONE || rc === ROAD_HIGHWAY) continue;
+    if (!isAccessRoad(rc)) continue;
     hasRoad = true;
     if (L.congestion[ri] > maxCong) maxCong = L.congestion[ri];
   }

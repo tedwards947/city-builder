@@ -71,6 +71,7 @@ export function drawConnectionStubs(ctx: Ctx, world: World, ox: number, oy: numb
     for (let k = 1; k <= STUB_TILES; k++) {
       const px = Math.floor(ox + (tx + dx * k) * T), py = Math.floor(oy + (ty + dy * k) * T), Ti = Math.ceil(T);
       if (c.kind === 'highway') {
+        // A highway specifically: the stub's art.
         const H = ROAD_HIGHWAY, N = ROAD_NONE;
         drawClayRoad(ctx, H, along ? [N, H, N, H] : [H, N, H, N], false, px, py, Ti);
       } else {

@@ -79,6 +79,7 @@ export function reservedAgainst(world: World, i: number, kind: ConnectionKind | 
 
 /** Whether the point has been joined: a highway (or ground track) stands on its tile. */
 export function isJoined(world: World, c: Connection): boolean {
+  // A highway specifically (an outside connection's road), not "limited access": sim/roadRules.ts.
   return c.kind === 'highway' ? world.layers.roadClass[c.tile] === ROAD_HIGHWAY : (world.layers.rail[c.tile] & RAIL_GROUND) !== 0;
 }
 
@@ -188,6 +189,7 @@ export function generateConnections(world: World): Connection[] {
     for (const i of edges) {
       if (L.building[i] !== BUILDING_NONE) continue;
       const inward = i + inwardStep(width, edgeOf(width, height, i));
+      // A highway specifically: the connection point is the highway class itself.
       const isHighway = L.roadClass[i] === ROAD_HIGHWAY, isTrack = (L.rail[i] & RAIL_GROUND) !== 0;
       if (isHighway && have.highway < want.highway && (!straight || L.roadClass[inward] === ROAD_HIGHWAY) && apart(i)) take('highway', i);
       else if (isTrack && !isHighway && L.roadClass[i] === ROAD_NONE && have.rail < want.rail && (!straight || (L.rail[inward] & RAIL_GROUND) !== 0) && apart(i)) take('rail', i);

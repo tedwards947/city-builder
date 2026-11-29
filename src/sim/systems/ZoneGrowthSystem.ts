@@ -1,10 +1,11 @@
 // Zone growth. Eligible tiles (zoned + powered + road access) develop
 // gradually at a low random probability per tick.
 
+import { isAccessRoad } from '../roadRules';
 import { stationGrowthMask } from '../rail';
 import { leisureGrowthMult } from '../leisureTraffic';
 import { World } from '../World';
-import { ZONE_NONE, ZONE_R, ZONE_C, ZONE_I, ROAD_NONE, ROAD_HIGHWAY } from '../constants';
+import { ZONE_NONE, ZONE_R, ZONE_C, ZONE_I } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { ordinanceModifier } from '../ordinances';
 import { markDeveloped } from '../established';
@@ -115,7 +116,7 @@ export class ZoneGrowthSystem {
         if (world.grid.inBounds(nx, ny)) {
           const ni = ny * width + nx;
           const rc = roadClass[ni];
-          if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) {
+          if (isAccessRoad(rc)) {
             hasRoad = true;
             if (congestion[ni] > maxCongestion) maxCongestion = congestion[ni];
           }

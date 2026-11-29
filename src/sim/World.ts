@@ -2,6 +2,7 @@
 // Each named layer is a flat Uint8Array of length width*height.
 // Adding a new simulation concern = adding a new layer, not restructuring.
 
+import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
 import type { Marker } from './markers';
 import { generateConnections, reservedAgainst, type Connection } from './connections';
@@ -570,6 +571,7 @@ export class World {
     if (this.layers.building[i] !== BUILDING_NONE) return false;
     if (r !== ROAD_NONE && trackBlocksRoad(this, i, r)) return false;
     // An outside connection's tile: a highway on a highway point, no road on a rail point.
+    // A highway specifically: only it may stand on a highway connection's reserved tile.
     if (r !== ROAD_NONE && reservedAgainst(this, i, r === ROAD_HIGHWAY ? 'highway' : null)) return false;
     const prev = this.layers.roadClass[i];
     this.layers.roadClass[i] = r;
@@ -938,7 +940,7 @@ export class World {
       const roads: number[] = [];
       for (const i of [...whole, ...footprintEdge(width, height, whole)]) {
         const rc = this.layers.roadClass[i];
-        if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) roads.push(i);
+        if (isAccessRoad(rc)) roads.push(i);
       }
       return roads;
     }
@@ -949,7 +951,7 @@ export class World {
     const out: number[] = [];
     for (const i of footprintEdge(width, height, frontage.length > 0 ? frontage : body)) {
       const rc = this.layers.roadClass[i];
-      if (rc !== ROAD_NONE && rc !== ROAD_HIGHWAY) out.push(i);
+      if (isAccessRoad(rc)) out.push(i);
     }
     return out;
   }
