@@ -2,7 +2,21 @@
 // Plot rectangle (in sprite pixels) for each clay sprite in public/sprites/clay.
 export interface ClaySpriteMeta { w: number; h: number; left: number; right: number; bottom: number }
 export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
+  "com-1-b-wealthy": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
   "com-1-b": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "com-1-c-green": {
     "w": 128,
     "h": 128,
     "left": 13,
@@ -23,7 +37,21 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 113,
     "bottom": 109
   },
+  "com-1-d-gritty": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
   "com-1-d": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "com-1-e-communal": {
     "w": 128,
     "h": 128,
     "left": 13,
