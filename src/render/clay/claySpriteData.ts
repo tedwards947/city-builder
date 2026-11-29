@@ -541,6 +541,13 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 113,
     "bottom": 109
   },
+  "res-2-c-gritty": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
   "res-2-c": {
     "w": 128,
     "h": 128,
@@ -555,7 +562,21 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 113,
     "bottom": 109
   },
+  "res-2-d-wealthy": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
   "res-2-d": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "res-2-e-green": {
     "w": 128,
     "h": 128,
     "left": 13,
