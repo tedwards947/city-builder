@@ -35,7 +35,7 @@ The choice of piece and place is the gameplay: a diamond is cheap but jams the c
 - A 2-wide run is a pair of tiles, but **only one tile of each pair is a router node**. Two of the three corrections from the surface estimate are no longer needed.
 - A run **never branches**. Every join, crossing and end is inside a placed piece, so the freeway level has no junction rules at all.
 - Pieces join the freeway level to the surface network the way a rail ramp joins ground track to elevated track today.
-- Size: **L**, about 1.3× outside connections P1–P4, in 6 engine PRs plus graphics. One further M is optional (a true freeway mouth at the map edge).
+- Size: **L**, about 1.3× outside connections P1–P4, in 7 engine PRs plus graphics. This is now about 1.5×, because the owner made freeway entry points at the map edge required (section 8).
 
 ### 1. How the level works
 Rail already solves "two things on one tile at different heights". The freeway should reuse the ideas, not the rail layer itself:
@@ -53,7 +53,7 @@ Why not put `ROAD_FREEWAY` in `roadClass`: a freeway passes over streets, so one
 
 The main benefit of a separate layer is that **the surface game does not see the freeway**. Zone frontage, doors, lots, service and utility reach, abandonment and the 36 files that name `ROAD_HIGHWAY` all read `roadClass`, so they need no change. The large audit in the surface estimate is not needed.
 
-What may be under a freeway tile: grass, sand, water, any surface road, ground rail. What may not: a building, a zone, an outside-connection point, or a piece's ground tiles. Elevated rail on the same tile is an open question (see the end).
+What may be under a freeway tile: grass, sand, water, any surface road, ground rail. What may not: a building, a zone, an outside-connection point, or a piece's ground tiles. Elevated rail on the same tile is refused (owner, 2026-11-29): a freeway blocks an elevated line, and the reverse.
 
 ### 2. The 2-wide run
 It is still a pair of tiles, because the art, the pillars and the nuisance are 2 wide. But the router only needs one line.
@@ -126,8 +126,15 @@ The interchange suggestion (a one-click ghost when a run crosses an avenue) is a
 - **PC.** A run cannot pass over homes, so clearing its corridor costs PC and trust by the existing bulldoze rule. Building beside homes costs trust for each home inside the radius, shown in the preview. Pieces displace homes through the building pipeline. The lasting trust cost of living near a freeway belongs to the PC_DESIGN redesign; the engine supplies the layer.
 
 ### 8. Outside connections
-- **v1: no new connection kind.** A trumpet joins the freeway to a highway that runs to an existing highway connection. This needs no connection code and does not change old maps.
-- **Later (optional, M):** a `'freeway'` connection kind with a 2-tile mouth at the edge that acts as a freeway port, with about 3× a highway connection's flow. New maps would generate one. Old saves would have none, which keeps their meaning unchanged.
+*Updated for the owner's answer (2026-11-29): new maps get freeway entry points instead of highway points. This replaces engine's earlier "trumpet to a highway connection" proposal.*
+
+- **A `'freeway'` connection kind.** It is a 2-tile mouth at the map edge on the freeway level, and it acts as a freeway port: a run meets it in line. Its trips (visitors, export trucks, residents travelling out, day-trippers) enter at the mouth's lead node, with about 3× a highway point's flow (ENGINEER 3's numbers). `connectionTraffic.ts` places trips on a road tile today, so it must learn to place them on a freeway node.
+- **The generator.** New maps generate freeway points where they generate highway points today. Rail points are unchanged.
+- **Old saves.** They keep their highway points and work as before. `cleanConnections` accepts both kinds. A new kind is an addition, so no `SAVE_VERSION` bump is expected.
+- **The first day of a new city.** A new city has no road link to the region until a freeway reaches a mouth, and a freeway needs a piece to reach the streets. Engine recommends that each mouth is generated with a short built stub that ends in a trumpet, so a highway can join it on day one, as it joins a highway point today. Without this, the first link costs a freeway run plus a piece before the city earns anything. This needs the owner's OK.
+- **Fixed maps.** The tutorial map and the title city are built by their own generators. They keep highway points until the owner decides otherwise.
+- **The lab.** Every lab city on a new map loses its road link until the bots can build freeways, so every baseline moves. ENGINEER 3's bots must learn the freeway (or the lab keeps highway points behind a flag) before the generator changes.
+- **Order.** The generator change is the last step. It must not merge before the tool, or new maps would have points no player can reach.
 
 ### `isLimitedAccess(rc)` (ENGINEER 2's refactor)
 On the raised model the freeway is not a `roadClass` value, so this helper will be true only for the highway. It is still useful as the one place for the highway's rules. It should cover:
@@ -151,7 +158,8 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 | 4 | `freewayNuisance` layer, pollution, land value, PC quote | S | no |
 | 5 | The tool: 2-wide raised drag, corners, ends, preview, pins, tile panel. Ships with ramp and trumpet, and needs graphics' deck, pillar and piece art | M–L | **yes, first** |
 | 6 | Diamond and cloverleaf (shapes, ports, the crossing-road slowdown) | S–M | yes |
-| 7 | *Optional:* freeway mouth at the map edge | M | yes |
+| 7a | Freeway entry points: the connection kind, the 2-tile mouth as a port, trips at a freeway node, status data for graphics; debug-only, no map generates one yet | M | no |
+| 7b | The generator makes freeway points on new maps (with the built stub and trumpet, if approved). Waits for the lab bots and ENGINEER 3's early-game prices | S–M | **yes, changes every new city** |
 
 Not in these sizes: graphics (deck, corners, pillars, four pieces with rotations), ENGINEER 3's numbers and lab bots, tutorial text, and the interchange suggestion.
 
