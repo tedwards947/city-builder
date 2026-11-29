@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../sim/World';
 import { EconomySystem } from '../sim/systems/EconomySystem';
 import { PoliticsSystem } from '../sim/systems/PoliticsSystem';
-import { taxLevelRange, setTaxLevel, taxEffect, taxIncomeMult, taxSatisfactionDelta, taxDemandMult } from '../sim/tax';
+import { taxLevelRange, setTaxLevel, setTaxLevel as setLevel, taxEffect, taxIncomeMult, taxSatisfactionDelta, taxDemandMult } from '../sim/tax';
 import { LandValueSystem } from '../sim/systems/LandValueSystem';
 import { regenPerTick } from '../sim/politics';
 import { serialize, deserialize } from '../persistence/Serializer';
@@ -154,6 +154,8 @@ describe('tax level', () => {
   it('lower tax raises growth demand in every zone, higher tax lowers it, like the per-zone rates', () => {
     const lv = new LandValueSystem();
     const demand = () => { lv.update(w); return [w.stats.rDemand, w.stats.cDemand, w.stats.iDemand]; };
+    // The level once felt in full (growth follows the quarter's mean: feltTax.test.ts).
+    const setTaxLevel = (x: World, level: number) => { const r = setLevel(x, level); delete x.budget.taxSamples; return r; };
     const base = demand();
     expect(taxDemandMult(10)).toBe(1);
     expect(taxEffect(w).demandMult).toBe(1);

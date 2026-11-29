@@ -17,7 +17,7 @@ import { World } from '../World';
 import { ZONE_NONE, ZONE_R, ZONE_C, ZONE_I } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { ordinanceModifier } from '../ordinances';
-import { taxDemandMult } from '../tax';
+import { taxDemandMult, feltTax } from '../tax';
 import { goodsDemandMult } from '../goods';
 import { portIndustrialDemandMult } from '../seaport';
 import { buildingDemandMult } from '../buildingTraffic';
@@ -257,7 +257,7 @@ export class LandValueSystem {
     const TAX = BALANCE.tax;
     const taxClamp = (v: number) => Math.max(DM.min, Math.min(DM.max, v));
     // The city-wide tax level moves all three the same way (exactly 1 at the neutral level).
-    const cityTax = taxDemandMult(world.budget.taxLevel);
+    const cityTax = taxDemandMult(feltTax(world));   // the felt tax: the quarter's mean (sim/tax.ts)
     const rTaxMult = taxClamp(TAX.zoneR / taxRates.R * cityTax);
     const cTaxMult = taxClamp(TAX.zoneC / taxRates.C * cityTax);
     const iTaxMult = taxClamp(TAX.zoneI / taxRates.I * cityTax);

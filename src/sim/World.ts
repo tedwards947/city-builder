@@ -69,6 +69,13 @@ export interface Budget {
   taxRates: { R: number; C: number; I: number };
   /** The city's tax level, a percentage the player sets (sim/tax.ts). BALANCE.tax.level.neutral changes nothing. */
   taxLevel: number;
+  /**
+   * The tax level sampled once a day, oldest first, the last BALANCE.tax.level.feltDays days: their mean
+   * is the felt tax growth follows (sim/tax.ts feltTax). Kept only while the felt tax differs from the
+   * level (setTaxLevel starts it). Saved; missing (a new game, an old save, normal play) means full at the
+   * current level.
+   */
+  taxSamples?: number[];
   /** Ticks spent past the debt limit in the current spell; 0 while within it (sim/debt.ts). */
   debtOverTicks: number;
   /** The city stayed past its debt limit too long and the mayor was removed. Final: nothing more happens here. */

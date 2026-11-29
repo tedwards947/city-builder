@@ -8,7 +8,7 @@ import { ZONE_NONE, ZONE_R, ZONE_C, ZONE_I, ROAD_NONE, ROAD_HIGHWAY } from '../c
 import { BALANCE } from '../../data/balance';
 import { ordinanceModifier } from '../ordinances';
 import { markDeveloped } from '../established';
-import { taxExodusChance } from '../tax';
+import { taxExodusChance, feltTax } from '../tax';
 
 /** Inverse of `a` modulo `m`, or 0 if there is none (a and m share a factor). */
 function modInverse(a: number, m: number): number {
@@ -151,7 +151,7 @@ export class ZoneGrowthSystem {
 
     // Tax exodus: while the tax level is above neutral, each developed home
     // may lose one level this pass. No rolls at all while it is off.
-    const exodus = taxExodusChance(world.budget.taxLevel);
+    const exodus = taxExodusChance(feltTax(world));   // the felt tax: the quarter's mean (sim/tax.ts)
     if (exodus > 0) {
       const { zoned, zonedCount } = world.index;
       for (let q = 0; q < zonedCount; q++) {
