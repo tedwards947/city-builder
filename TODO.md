@@ -362,6 +362,11 @@ y. **Explain vibe to players** (owner, 2026-11-27: "if I wasn't the one designin
 
 z. **Highlight the relevant buildings in an info view** (owner, 2026-11-27; GRAPHICS). In a coverage view (police, fire, school, hospital, parks, power, water, sewage, transit), its buildings stand out so the player can see at a glance where they are: for example a bright outline or ring and a small pin or icon above each one, visible at every zoom, with the rest of the city dimmed a little. Capstones of that kind too (the police HQ in the police view). Optional: a click on a highlighted building shows its reach.
 
+aa. **Felt tax display** (owner, 2026-11-29; GRAPHICS once ENG3's felt tax lands). Growth follows the trailing 90-day (one quarter) mean of the tax level; income uses today's rate (ENG3, queued). Mock-ups: https://claude.ai/artifact/AJW6CwtAcQ4rn39KC6FQhv. **Owner's pick: A plus D's toast.**
+   - A: a faint "felt by residents" notch on the tax slider beside your setting, sliding toward it over the quarter; hovering explains it ("Residents still feel level 13; growth follows that, easing over ~40 days").
+   - D's toast: once, when you lower the tax after a high spell: "Residents remember the old rate. Growth will pick up over ~2 months as they get used to level 10."
+   - 90 game days is 6 min at 1× and 2 min at 3×.
+
 
 
    - **ENGINE's part is built** (spot finder, camera tour, launch rule, Continue / New city / Load, a placeholder title). Still owed: the real showcase save from ENGINEER 3 (replace `public/showcase/showcase.citysave.json`, now a small generated city), and the screen's look and the logo from GRAPHICS (`#title-screen` in `index.html`).
