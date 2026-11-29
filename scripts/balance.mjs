@@ -11,7 +11,8 @@
 // (cities/golden-1.citysave.json, 35k residents: committed with the owner's OK, #392,
 // so the nightly has it; in the standard suite since 2026-11-20); the owner's smallercity
 // (cities/smallercity.citysave.json, 12.7k residents, committed with the owner's OK, #443); every cities/gen-*.citysave.json
-// (generated cities); and any --city <file>.
+// (generated cities); and any --city <file>. In the svc and taxdebt suites each saved city runs on three random sequences
+// (seed offsets 0, 1, 2; graded as one like the fresh map: --save-seeds, 0 for one run).
 //
 // Six suites: "pc" grades the PC targets per PC variant; "svc" the services targets per
 // school / hospital capacity preset; "econ" grades the
@@ -103,7 +104,7 @@ let gitSha = null;
 try { gitSha = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); } catch { /* not a git checkout */ }
 
 /** Options passed on to every child, as given (all but the ones the parent sets per job). */
-const PASS = ['--variants', '--presets', '--svc-presets', '--trade-presets', '--taxdebt-presets', '--pc-max-pop', '--lots-max-pop', '--personas', '--days-fresh', '--days-save', '--tuned'];
+const PASS = ['--save-seeds', '--variants', '--presets', '--svc-presets', '--trade-presets', '--taxdebt-presets', '--pc-max-pop', '--lots-max-pop', '--personas', '--days-fresh', '--days-save', '--tuned'];
 
 /** One child per suite × city, `jobs` at a time; their reports. Log lines are tagged with the job. */
 async function runChildren() {
@@ -160,6 +161,8 @@ try {
     cities,
     previous,
     combineSeeds: !args.includes('--no-combine'),
+    // Saved cities in the svc and taxdebt suites run on these seed offsets (lab.ts SEEDED_SAVE_SUITES); --save-seeds 0 for one run.
+    saveSeeds: opt('--save-seeds') ? opt('--save-seeds').split(',').map(Number).filter(Number.isFinite) : undefined,
     log: (l) => console.log(l),
   });
   report.gitSha = gitSha;

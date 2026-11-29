@@ -17,7 +17,11 @@ import { VibeSystem } from '../sim/systems/VibeSystem';
 /** Where a city comes from. File reading happens in the runner, so specs carry text. */
 export type CitySpec =
   | { id: string; kind: 'fresh'; size?: number; seed?: number }
-  | { id: string; kind: 'save'; text: string };
+  /**
+   * A saved city. `seedOffset` (lab.ts saveSeeds) is added to the save's seed on load: the city is the same,
+   * the sim's random sequence is another (the world's rng starts from its seed, on every load and copy).
+   */
+  | { id: string; kind: 'save'; text: string; seedOffset?: number };
 
 export interface Sim {
   world: World;
@@ -36,12 +40,14 @@ export function freshWorld(size = 128, seed = 7): World {
 }
 
 /** Decode a .citysave.json text as the Load panel does (old saves get vibe layers seeded). */
-export function loadSaveText(text: string): World {
-  return deserialize(decodeSaveFile(text).snapshot, { bootstrapVibes: (w) => new VibeSystem().bootstrapVibes(w) });
+export function loadSaveText(text: string, seedOffset = 0): World {
+  const snapshot = decodeSaveFile(text).snapshot;
+  if (seedOffset) snapshot.seed = (snapshot.seed + seedOffset) | 0;
+  return deserialize(snapshot, { bootstrapVibes: (w) => new VibeSystem().bootstrapVibes(w) });
 }
 
 export function loadCity(spec: CitySpec): World {
-  return spec.kind === 'save' ? loadSaveText(spec.text) : freshWorld(spec.size, spec.seed);
+  return spec.kind === 'save' ? loadSaveText(spec.text, spec.seedOffset) : freshWorld(spec.size, spec.seed);
 }
 
 /**

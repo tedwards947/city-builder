@@ -109,6 +109,11 @@ export interface LabOptions {
   previous?: Report | null;
   /** false: leave a fresh map's seeds (`fresh-128@s7`, …) as separate cities, for a parent that merges children first. */
   combineSeeds?: boolean;
+  /**
+   * Seed offsets each saved city runs on in the suites of SEEDED_SAVE_SUITES (default [0, 1, 2]; 0 is the save
+   * as it is). Their cells are graded like the fresh map's seeds (combineFreshSeeds). [0] grades one run.
+   */
+  saveSeeds?: number[];
   log?: (line: string) => void;
 }
 
@@ -343,6 +348,12 @@ export function runLab(o: LabOptions): Report {
     probes: {},
     econRuns: {},
   };
+  // Saved cities on a few random sequences in the suites whose saved-city cells flip on noise alone (ENGINEER 3,
+  // 2026-11-29: the vibe default moved only the random sequence and flipped svc.fix, svc.perCapita and tax.low).
+  const saveSeeds = o.saveSeeds?.length ? o.saveSeeds : [0, 1, 2];
+  const seededRan = new Map<string, CitySpec>();
+  const seeded = (suite: Suite): CitySpec[] => !SEEDED_SAVE_SUITES.includes(suite) || saveSeeds.length < 2 ? o.cities
+    : o.cities.flatMap((c): CitySpec[] => c.kind !== 'save' ? [c] : saveSeeds.map(n => { const s: CitySpec = { ...c, id: seedCityId(c.id, n), seedOffset: n }; seededRan.set(s.id, s); return s; }));
   const population = new Map<string, number>();
   const popOf = (city: CitySpec) => { if (!population.has(city.id)) population.set(city.id, city.kind === 'fresh' ? 0 : loadCity(city).stats.population); return population.get(city.id)!; };
   const grade = (suite: Suite, key: string, city: CitySpec, ctx: Omit<EvalCtx, 'variant' | 'city' | 'cityKind'>) => {
@@ -414,7 +425,7 @@ export function runLab(o: LabOptions): Report {
       const restore = applySvcPreset(svcPresetOf(id));
       try {
         report.svcRuns[id] = {};
-        for (const city of o.cities) {
+        for (const city of seeded('svc')) {
           const fresh = city.kind === 'fresh';
           if (!fresh && popOf(city) > pcMaxPop) continue;
           const t0 = Date.now();
@@ -449,7 +460,7 @@ export function runLab(o: LabOptions): Report {
       const restore = applyTaxDebtValues(taxDebtPresetOf(id).values);
       try {
         report.taxDebtRuns[id] = {};
-        for (const city of o.cities) {
+        for (const city of seeded('taxdebt')) {
           if (city.kind !== 'fresh' && popOf(city) > pcMaxPop) continue;
           const t0 = Date.now();
           const td = taxDebtResult(city, daysFresh, daysSave, o.customVariants?.T?.values ?? TUNED_T);
@@ -590,6 +601,7 @@ export function runLab(o: LabOptions): Report {
     Object.assign(BALANCE.maintenance, shippedEcon.maintenance); Object.assign(BALANCE.tax, shippedEcon.tax, { level: { ...shippedEcon.tax.level } }); Object.assign(BALANCE.budget, shippedEcon.budget);
   }
   for (const c of o.cities) report.cities.push({ id: c.id, kind: c.kind, population: population.get(c.id) ?? popOf(c) });
+  for (const c of seededRan.values()) report.cities.push({ id: c.id, kind: c.kind, population: popOf(c) });
   if (o.combineSeeds !== false) combineFreshSeeds(report, o.previous);
   finishReport(report, {
     pc: variants, econ: presets, svc: svcIds, trade: tradeIds, taxdebt: taxDebtIds, airport: airportIds,
@@ -609,6 +621,8 @@ const SUMMARY_FIELDS: Record<Suite, [keyof Report, keyof Report]> = {
 
 /** The id of one seed of a fresh map graded over several seeds: `fresh-128@s7`. */
 export const seedCityId = (base: string, seed: number) => `${base}@s${seed}`;
+/** Suites that run each saved city on several seeds (LabOptions.saveSeeds). */
+export const SEEDED_SAVE_SUITES: Suite[] = ['svc', 'taxdebt'];
 const SEED_ID = /^(.+)@s(-?\d+)$/;
 
 /**
@@ -620,7 +634,7 @@ const SEED_ID = /^(.+)@s(-?\d+)$/;
  */
 export function combineFreshSeeds(report: Report, previous?: Report | null): void {
   const groups = new Map<string, string[]>();
-  for (const c of report.cities) { const m = SEED_ID.exec(c.id); if (c.kind === 'fresh' && m) groups.set(m[1], [...(groups.get(m[1]) ?? []), c.id]); }
+  for (const c of report.cities) { const m = SEED_ID.exec(c.id); if (m) groups.set(m[1], [...(groups.get(m[1]) ?? []), c.id]); }
   if (!groups.size) return;
   const seedOf = (id: string) => SEED_ID.exec(id)![2];
   const show = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : v === null || v === undefined ? '-' : JSON.stringify(v));
@@ -643,8 +657,10 @@ export function combineFreshSeeds(report: Report, previous?: Report | null): voi
     }
     const pops = report.cities.filter(c => ids.includes(c.id)).map(c => c.population).sort((a, b) => a - b);
     const at = report.cities.findIndex(c => ids.includes(c.id));
+    const kind = report.cities[at].kind;
     report.cities = report.cities.filter(c => !ids.includes(c.id));
-    report.cities.splice(at, 0, { id: base, kind: 'fresh', population: pops[Math.floor((pops.length - 1) / 2)] ?? 0 });
+    // A saved city is in the list as itself too (the suites that run it once): keep that one.
+    if (!report.cities.some(c => c.id === base)) report.cities.splice(at, 0, { id: base, kind, population: pops[Math.floor((pops.length - 1) / 2)] ?? 0 });
   }
 }
 
