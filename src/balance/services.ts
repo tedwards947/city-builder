@@ -155,11 +155,15 @@ export function growthShock(w: World, kind: number): { addedResidents: number; l
   }
 }
 
+/** How far (tiles, either axis) the fix probe looks for a free lot (2026-11-29: was 8; on gen-s1-t10000 the nearest is 11 tiles out in a built-up centre). */
+export const FIX_LOT_DIST = 16;
+
 /**
  * Fix: the building with the most unseated residents in its reach gets a new one of its
- * kind on the nearest free lot; the share of those unseated residents then seated.
+ * kind on the nearest free lot (within FIX_LOT_DIST); the share of those unseated residents
+ * then seated. No free lot that close: `noLot`, share null (not applicable, not a fail).
  */
-export function fixProbe(w: World, kind: number): { overflow: number; seatedAfter: number; share: number | null } | null {
+export function fixProbe(w: World, kind: number): { overflow: number; seatedAfter: number; share: number | null; noLot?: true } | null {
   const cap = serviceCapacity(kind);
   if (!cap) return null;
   const reaches = reachesOf(w, kind);
@@ -169,8 +173,8 @@ export function fixProbe(w: World, kind: number): { overflow: number; seatedAfte
   before.inReachUnseated.forEach((v, j) => { if (v > 0 && (k < 0 || v > before.inReachUnseated[k])) k = j; });
   if (k < 0) return { overflow: 0, seatedAfter: 0, share: null };
   const W = w.grid.width, a = reaches[k].anchor;
-  const lot = findLot(w, a % W, Math.floor(a / W), 8);
-  if (!lot) return { overflow: before.inReachUnseated[k], seatedAfter: 0, share: 0 };
+  const lot = findLot(w, a % W, Math.floor(a / W), FIX_LOT_DIST);
+  if (!lot) return { overflow: before.inReachUnseated[k], seatedAfter: 0, share: null, noLot: true };
   const extra = buildingReach(w, lot.x, lot.y, kind);
   const after = assignSeats(w, [...reaches, extra], cap);
   const reachK = new Set(reaches[k].tiles);
