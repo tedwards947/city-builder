@@ -26,6 +26,14 @@ The choice of piece and place is the gameplay: a diamond is cheap but jams the c
 - Outside connections: a freeway entry point at the map edge as the city's trunk.
 - Engine's four questions for the owner are at the end of the engine section.
 
+## ENGINEER 3's value probe (2026-11-29, model only)
+The busiest 41-tile arterial was retagged at 1×/2×/3× highway capacity with speed 3 (highway 2). It kept access along its length, so this is an upper bound.
+- **Jammed generated cities** (avenue trunks at 2–6.5× capacity): 3× cuts city-wide load 3–12% and home→jobs travel 12–22%, but jammed tiles only 2–7%. Their jams are on local streets.
+- **The owner's cities** (fullcity, golden-1, already on highway trunks): almost no gain (load −2–3%, commutes −2–4%).
+- **2× gives 80–90% of 3×,** and speed alone gives most of the commute gain; at 3× the corridor is mostly over-built (0.2–1.1 load). **Start at 2× plus speed 3.**
+- **Traffic piles up at the ends,** i.e. the ramp areas (golden-1 0.76 → 1.13, a new jam). **Piece capacity matters more than freeway capacity.**
+- A freeway pays only once arterials jam (ENGINEER 3 suggests an unlock at 20k+). **Open tension:** with freeway-only entry points on new maps, the unlock is also the earliest a city can join the region by road. The PM suggested 2–3k for that reason. Owner to decide.
+
 ## Engine architecture (2026-11-29, raised-only model)
 
 *Read from the code at #603. Nothing here is prototyped or measured; sizes are judgement. This replaces the earlier estimate for a surface freeway.*
