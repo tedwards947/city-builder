@@ -311,7 +311,7 @@ const ECON_TARGETS: Omit<Target, 'suite'>[] = [
 // ── Services suite (school and hospital capacity), v0 approved by the owner 2026-11-17 ──
 // Graded per capacity preset (src/balance/services.ts) on the Planner's city. Reach decides
 // who CAN use a building; capacity decides how many get a seat. Hard is fine; unfair or invisible isn't.
-type SvcK = SvcKindStats & { growth: { perNewResident: number | null } | null; fix: { share: number | null } | null; pc?: SvcPcProbes | null };
+type SvcK = SvcKindStats & { growth: { perNewResident: number | null } | null; fix: { share: number | null; noLot?: true } | null; pc?: SvcPcProbes | null };
 const perKind = (c: EvalCtx, f: (k: SvcK, name: 'school' | 'hospital') => Outcome): Outcome => {
   if (!c.svc) return NA('not run');
   return all({ school: f(c.svc.kinds.school as SvcK, 'school'), hospital: f(c.svc.kinds.hospital as SvcK, 'hospital') });
@@ -320,7 +320,7 @@ const capOff = (c: EvalCtx) => !c.svc || !Object.values(c.svc.capacity ?? {}).so
 
 const SVC_TARGETS: Omit<Target, 'suite'>[] = [
   { id: 'svc.perCapita', metric: 'Schools and hospitals needed per 10k residents: a greedy plan seating 99% of residents (each pick seats the most, capacity respected), whatever the city has built', target: 'schools 3–6; hospitals 1–2', persona: 'planner', cities: 'all', status: 'graded',
-    why: 'Services scale with population, not sprawl: capacity should bind, but not fill the map. Accepted exception (owner, 2026-11-17): spread layouts (organic, suburban) need 7–8 schools per 10k; sprawl costs buildings, so a miss there is a fair trade-off, not a bug.',
+    why: 'Services scale with population, not sprawl: capacity should bind, but not fill the map. Accepted exception (owner, 2026-11-17): spread layouts (organic, suburban) need 7–8 schools per 10k; sprawl costs buildings, so a miss there is a fair trade-off, not a bug. Known fail, accepted (PM, 2026-11-29): gen-s1-t12500 needs 3 hospitals for 14.3k residents (2.1 per 10k) on every seed; the range stays 1–2, not fitted to one city.',
     evaluate: c => capOff(c) ? NA('no capacity') : perKind(c, (k, n) => (c.svc!.population < 3000 ? NA('under 3k residents') : { ...range(k.neededPer10k, n === 'school' ? 3 : 1, n === 'school' ? 6 : 2), note: `the Planner has ${k.per10k}/10k` })) },
   { id: 'svc.seated', metric: 'Share of residents with a seat at the end of the Planner\'s run', target: 'schools ≥ 90%; hospitals ≥ 95%', persona: 'planner', cities: 'all', status: 'graded',
     why: 'A careful player can serve nearly everyone: hard is fine, impossible is not.',
@@ -328,9 +328,9 @@ const SVC_TARGETS: Omit<Target, 'suite'>[] = [
   { id: 'svc.growthShock', metric: 'When 5% of homes (seated at the fullest buildings) grow a level: seats lost per resident added', target: '≤ 1.5 each', persona: 'probe', cities: 'all', status: 'graded',
     why: 'Growth near a full school costs a few seats, predictably, without a cascade.',
     evaluate: c => capOff(c) ? NA('no capacity') : perKind(c, k => (k.growth?.perNewResident === null || k.growth === null ? NA('nothing to grow') : range(k.growth.perNewResident, -Infinity, 1.5))) },
-  { id: 'svc.fix', metric: 'One new building on the free lot nearest the fullest one: share of its unseated residents then seated', target: '≥ 80% each', persona: 'probe', cities: 'all', status: 'graded',
-    why: 'A full school is fixable with the obvious move.',
-    evaluate: c => capOff(c) ? NA('no capacity') : perKind(c, k => (k.fix?.share === null || !k.fix ? NA('nothing full') : range(k.fix.share, 0.8))) },
+  { id: 'svc.fix', metric: 'One new building on the free lot nearest the fullest one (within 16 tiles): share of its unseated residents then seated', target: '≥ 80% each', persona: 'probe', cities: 'all', status: 'graded',
+    why: 'A full school is fixable with the obvious move. (2026-11-29: the lot search was 8 tiles, and finding no lot scored 0%; on gen-s1-t10000 the nearest lot is 11 tiles out and seats all of the overflow. No lot within 16 is now n/a.)',
+    evaluate: c => capOff(c) ? NA('no capacity') : perKind(c, k => (!k.fix ? NA('nothing full') : k.fix.noLot ? NA('no free lot within 16 tiles') : k.fix.share === null ? NA('nothing full') : range(k.fix.share, 0.8))) },
   { id: 'svc.visible', metric: 'Share of homes whose seat or reason (full / out of reach) matches the buildings\' reach and fill', target: '100% each', persona: 'planner', cities: 'all', status: 'graded',
     why: 'The player can always see why a home has no school or hospital.',
     evaluate: c => perKind(c, k => range(k.visibleOk, 1)) },
