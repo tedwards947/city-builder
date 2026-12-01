@@ -118,6 +118,9 @@ export const BALANCE = {
     16: { cost: 5000, maintenance: 5 },    // BUILDING_RAMP_ELEVATED (2×1) Owner-approved 2026-11-19.
     17: { cost: 15000, maintenance: 10 },  // BUILDING_RAMP_SUBWAY (2×1) Owner-approved 2026-11-19.
     18: { cost: 60000, maintenance: 40 },  // BUILDING_SUBWAY_STATION (2× a train station: the hole is the cost) Owner-approved 2026-11-19.
+    // Freeway pieces (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3; no player can place one yet.
+    34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (2×1)
+    35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_TRUMPET (2×2)
     // Leisure (LEISURE_DESIGN.md). Parks are dear to run ("upkeep is high for all"; owner 2026-11-20:
     // they earn their keep in growth and land value, not cash). Parks that give park coverage (#447)
     // pay maintenance.serviceMult (0.75) on these, so they are set to land at 30 / 14 / 35 a tick; the
@@ -559,7 +562,20 @@ export const BALANCE = {
   // `capacity` and `speedMult` are for the WHOLE 2-wide freeway (only its lead line carries traffic in the
   // router): 2× a highway's capacity at speed 3 (a highway is 200 at 2.0), where ENGINEER 3's probe (#613)
   // said to start: 2× gives 80–90% of what 3× does.
-  freeway: { costPerTile: 600, maintenancePerTile: 1, capacity: 400, speedMult: 3 },
+  freeway: {
+    costPerTile: 600, maintenancePerTile: 1, capacity: 400, speedMult: 3,
+    // The interchange pieces (sim/freewayPieces.ts), by building kind. PLACEHOLDERS for ENGINEER 3: its
+    // probe found the ramp ends are where a freeway jams, so these are the numbers that matter.
+    //   capacity: trips the piece passes before it counts as full (a highway tile is 200, the freeway 400).
+    //             Past free flow it slows by the roads' formula, so a full ramp queues and sheds traffic.
+    //   time:     what passing through the piece costs when empty, in street tiles.
+    //   roads:    the road classes it may join (1 street, 2 avenue, 3 highway).
+    // Their price and upkeep are in `buildings` above, like any building's.
+    pieces: {
+      34: { capacity: 120, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
+      35: { capacity: 300, time: 1.5, roads: [3] },       // BUILDING_FREEWAY_TRUMPET: a freeway ends into a highway
+    } as Record<number, { capacity: number; time: number; roads: number[] }>,
+  },
   // Rail (RAIL_DESIGN.md). Placeholder numbers until the balance lab proposes them.
   rail: {
     // Per tile of track, by level (the RAIL_ bits in sim/constants.ts): 1 = ground, 2 = elevated, 4 = subway.

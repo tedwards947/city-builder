@@ -169,7 +169,7 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 |---|---|---|---|
 | 1 | **Done (2026-11-30).** Layer, constants, World API (lay, remove, blocker, cost), save field, bulldoze and undo command, tests | M | no |
 | 2 | **Done (2026-12-01).** Router: fifth slot, `isCarNode` audit, freeway cost and capacity, partner shows volume, debug overlay, bench. As built: a run joins the roads only through a "join" (a lead tile, a road tile and a time), which every market may use; nothing in the game makes joins yet, so phase 3's pieces are the first. Starts at 2× a highway's capacity and speed 3. On fullcity, with no freeway, the traffic pass costs the same as before within the noise of the machine | M | no |
-| 3 | Piece shapes with ports, placement rules, a router node per piece; ramp and trumpet only | M | no |
+| 3 | **Done (2026-12-01).** Piece shapes with ports, placement rules, a router node per piece; ramp and trumpet only. As built: the ramp is 2×1, side-on to the run on either side, and joins every road beside its low end; the trumpet is 2×2, a run ends into one side and a highway leaves the other. A piece may be placed before its freeway. Capacity, delay and allowed road classes per piece are in `BALANCE.freeway.pieces`. Ramps are two-way (the router has no one-way roads) | M | no |
 | 4 | `freewayNuisance` layer, pollution, land value, PC quote | S | no |
 | 5 | The tool: 2-wide raised drag, corners, ends, preview, pins, tile panel. Ships with ramp and trumpet, and needs graphics' deck, pillar and piece art | M–L | **yes, first** |
 | 6 | Diamond and cloverleaf (shapes, ports, the crossing-road slowdown) | S–M | yes |
