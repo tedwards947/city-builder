@@ -9,6 +9,7 @@
 //     (drawn east, the partner is to the south);
 //   - a drag that starts on the free end of a run CONTINUES that run and keeps
 //     its sides, whichever of its two tiles the pointer is on.
+// A click with no drag lays a 2×2 block (two pairs), or carries a run on by two pairs.
 // A drag is straight, or has ONE right-angle corner (a 2×2 block): the first
 // leg runs along the axis the pointer first moved on, the second leg ends in
 // line with the pointer. More corners take more drags. Right angles only, and
@@ -73,7 +74,15 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   // The way the first leg runs. A drag that has not left its tile yet runs east.
   const ex = end.tx - start.tx, ey = end.ty - start.ty;
   const first: Axis = axis ?? (Math.abs(ex) >= Math.abs(ey) ? 'x' : 'y');
-  const d: Vec = first === 'x' ? [ex < 0 ? -1 : 1, 0] : [0, ey < 0 ? -1 : 1];
+  let d: Vec = first === 'x' ? [ex < 0 ? -1 : 1, 0] : [0, ey < 0 ? -1 : 1];
+  // A still click (no drag) lays a 2×2 block: two pairs (owner 2026-12-01). On open land they run east from
+  // the tile clicked, which is the block's north-west tile; on the free end of a run they carry it on two pairs.
+  const still = ex === 0 && ey === 0;
+  if (still && hasFreeway(world, start.ty * width + start.tx)) {
+    for (const v of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      if (freewayOpenEnd(world, start.ty * width + start.tx, linkOf(v)) >= 0) { d = v; break; }
+    }
+  }
 
   // Where the lead line starts, and which side the partner is on.
   let lx = start.tx, ly = start.ty;
@@ -103,9 +112,9 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   // The first unit joins the run it continues; a fresh run joins a free end behind it if one happens to be there.
   const firstLinks = (n: number) => (n > 0 ? [back, 0] : extending ? [back, 0] : [0, back]);
 
-  if (perp === 0 || perp === 1) {
+  if (still || perp === 0 || perp === 1) {
     // Straight: the pointer is on the lead line or the partner line.
-    const last = Math.max(0, along);
+    const last = still ? 1 : Math.max(0, along);
     for (let k = 0; k <= last; k++) {
       const [links, tries] = firstLinks(k);
       pair(k, 0, s, links, tries | (k === last ? linkOf(d) : 0));

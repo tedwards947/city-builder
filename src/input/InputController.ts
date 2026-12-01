@@ -43,14 +43,14 @@ import { autoRoadPath } from './autoRoad';
 import { autoRailPath } from './autoRail';
 import { planZoneFill } from './zoneFill';
 import type { ZoneMode } from './zoneFill';
-import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET } from '../sim/constants';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF } from '../sim/constants';
 import { BuildFreewayCommand } from '../commands/BuildFreewayCommand';
 import { planFreeway } from './freewayPlan';
 
 /** How the road tools lay roads: by dragging, or click a start then click an end. */
 export type RoadMode = 'manual' | 'auto';
 
-export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayTrumpet';
+export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayTrumpet' | 'freewayDiamond' | 'freewayCloverleaf';
 
 const ROAD_TOOL_CLASS: Partial<Record<Tool, number>> = {
   // The tool lays the highway class specifically.
@@ -66,7 +66,7 @@ const BUILDING_TOOL_KIND: Partial<Record<Tool, number>> = {
   largePower: BUILDING_LARGE_POWER_PLANT, largeWater: BUILDING_LARGE_WATER_PLANT, largeSewage: BUILDING_LARGE_SEWAGE_PLANT, seaport: BUILDING_SEAPORT, airport: BUILDING_AIRPORT,
   station: BUILDING_STATION, stationL: BUILDING_STATION_L, stationElevated: BUILDING_STATION_ELEVATED,
   rampElevated: BUILDING_RAMP_ELEVATED, rampSubway: BUILDING_RAMP_SUBWAY, subwayStation: BUILDING_SUBWAY_STATION,
-  freewayRamp: BUILDING_FREEWAY_RAMP, freewayTrumpet: BUILDING_FREEWAY_TRUMPET,
+  freewayRamp: BUILDING_FREEWAY_RAMP, freewayTrumpet: BUILDING_FREEWAY_TRUMPET, freewayDiamond: BUILDING_FREEWAY_DIAMOND, freewayCloverleaf: BUILDING_FREEWAY_CLOVERLEAF,
   police: BUILDING_POLICE, fire: BUILDING_FIRE, school: BUILDING_SCHOOL,
   hospital: BUILDING_HOSPITAL, park: BUILDING_PARK,
 };

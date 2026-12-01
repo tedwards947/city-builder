@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -38,6 +38,9 @@ export type ShapeOffset = readonly [dx: number, dy: number];
  * 'runway' and 'apron' are land like 'body': the Fire Headquarters' strip and its tarmac, told apart for the art only.
  */
 export type PartRole = 'body' | 'dock' | 'frontage' | 'platform' | 'rampLow' | 'rampHigh' | 'runway' | 'apron';
+
+/** The side of the freeway cloverleaf's square, in tiles (a real one is about 20 tiles across; compressed, FREEWAY_DESIGN.md). Even, so a 2-wide freeway meets the middle of each side. */
+export const CLOVERLEAF_SIZE = 6;
 
 const ONE_TILE: readonly ShapeOffset[] = [[0, 0]];
 const ONE_BODY: readonly PartRole[] = ['body'];
@@ -271,6 +274,15 @@ for (const kind of [BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY]) {
 // leaves from its west side. (Shapes for the debug build: graphics may resize them before a player sees one.)
 setBuildingShape(BUILDING_FREEWAY_RAMP, [[0, 0], [1, 0]]);
 setBuildingShape(BUILDING_FREEWAY_TRUMPET, block(2, 2));
+// DIAMOND: four ramp tiles that do NOT touch, at the corners where a road passes under a freeway. At
+// rotation 0 the freeway runs west–east on rows 1 and 2 and the road north–south in column 1; the ramps
+// are (0, 0), (2, 0), (0, 3) and (2, 3), the anchor the north-west one. It turns two ways (rotation 1: the
+// freeway runs north–south). CLOVERLEAF: a CLOVERLEAF_SIZE block, anchor at its top-left, the same every
+// way round, so it is never turned. Each of its four sides takes a freeway's end or a highway at its middle two tiles.
+setBuildingShape(BUILDING_FREEWAY_DIAMOND, [[0, 0], [2, 0], [0, 3], [2, 3]]);
+setPlacementRules(BUILDING_FREEWAY_DIAMOND, { twoWay: true });
+setBuildingShape(BUILDING_FREEWAY_CLOVERLEAF, block(CLOVERLEAF_SIZE, CLOVERLEAF_SIZE));
+setPlacementRules(BUILDING_FREEWAY_CLOVERLEAF, { noRotation: true });
 // The subway station: its shape is the one-tile entrance. Its platform is underground (subwayPlatform).
 setPlacementRules(BUILDING_SUBWAY_STATION, { twoWay: true });
 

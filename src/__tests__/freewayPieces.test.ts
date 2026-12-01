@@ -67,7 +67,7 @@ describe('the pieces as buildings', () => {
       expect(BALANCE.buildings[kind].cost).toBeGreaterThan(0);
       expect(freewayPieceNumbers(kind).capacity).toBeGreaterThan(0);
     }
-    expect(freewayPieceNumbers(BUILDING_PARK)).toEqual({ capacity: 1, time: 0, roads: [] });
+    expect(freewayPieceNumbers(BUILDING_PARK)).toEqual({ capacity: 1, time: 0, roads: [], signalDelay: 0 });
   });
 
   it('are placed, charged, bulldozed and undone like any building, and need no freeway to be placed', () => {
@@ -76,7 +76,7 @@ describe('the pieces as buildings', () => {
     expect(place.execute(w)).toBe(true);
     expect(w.budget.money).toBe(money - BALANCE.buildings[RAMP].cost);
     expect(w.getBuilding(11, 10)).toBe(RAMP);
-    expect(freewayPieces(w)).toEqual([{ anchor: idx(10, 10), kind: RAMP, links: { lead: -1, roads: [] } }]);
+    expect(freewayPieces(w)).toEqual([{ anchor: idx(10, 10), kind: RAMP, links: { lead: -1, leads: [], roads: [] } }]);
     const doze = new BulldozeCommand(11, 10);
     expect(doze.execute(w)).toBe(true);
     expect(w.getBuilding(10, 10)).toBe(0);

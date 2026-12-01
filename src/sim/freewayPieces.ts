@@ -13,6 +13,16 @@
 //                  block must be the free end of a run, in line. The two tiles
 //                  beyond the opposite side are its road ports: it joins each
 //                  that is a highway.
+//   DIAMOND        Four ramp tiles at the corners where a road passes UNDER a
+//                  freeway: the freeway's three pairs between the ramps must
+//                  be there, straight. It joins the crossing road (an avenue
+//                  or a highway) just outside the deck on each side, and its
+//                  signals slow the road's two tiles under the deck
+//                  (freewayPieceCrossing; BALANCE …pieces[36].signalDelay).
+//   CLOVERLEAF     A big square. The middle two tiles beyond each of its four
+//                  sides are the free end of a run (joined) or a highway
+//                  (joined). The only piece that joins two or more freeways:
+//                  runs cannot cross, so each ends at one of its sides.
 //
 // Which road classes a piece may join, and its capacity and delay, are in
 // BALANCE.freeway.pieces. In the traffic system a piece is ONE node, with that
@@ -24,7 +34,8 @@
 // ramp): the player may build the piece first and the run to it after.
 
 import type { World } from './World';
-import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, ROAD_NONE } from './constants';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, BUILDING_FREEWAY_DIAMOND, ROAD_NONE, isFreewayPieceKind } from './constants';
+import { CLOVERLEAF_SIZE } from './buildingShapes';
 import { BALANCE } from '../data/balance';
 import { hasFreeway, isFreewayCorner, isFreewayLead, freewaySide, freewayOpenEnd } from './freeway';
 import { trafficVolume, freewayNode, type TrafficData } from './TrafficData';
@@ -34,19 +45,27 @@ const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;
 
 /** Whether `kind` is a freeway interchange piece. */
 export function isFreewayPiece(kind: number): boolean {
-  return kind === BUILDING_FREEWAY_RAMP || kind === BUILDING_FREEWAY_TRUMPET;
+  return isFreewayPieceKind(kind);
 }
 
-/** A piece's traffic numbers (BALANCE.freeway.pieces): capacity (at least 1), delay in street tiles (0 or more), and the road classes it joins. */
-export function freewayPieceNumbers(kind: number): { capacity: number; time: number; roads: readonly number[] } {
+/**
+ * A piece's traffic numbers (BALANCE.freeway.pieces): capacity (at least 1), delay in street tiles (0 or more),
+ * the road classes it joins, and for a diamond the delay its signals add to the road under the deck (0 for the rest).
+ */
+export function freewayPieceNumbers(kind: number): { capacity: number; time: number; roads: readonly number[]; signalDelay: number } {
   const row = BALANCE.freeway.pieces[kind];
-  if (!row) return { capacity: 1, time: 0, roads: [] };
-  return { capacity: row.capacity > 0 ? row.capacity : 1, time: row.time > 0 ? row.time : 0, roads: row.roads };
+  if (!row) return { capacity: 1, time: 0, roads: [], signalDelay: 0 };
+  const signal = row.signalDelay ?? 0;
+  return { capacity: row.capacity > 0 ? row.capacity : 1, time: row.time > 0 ? row.time : 0, roads: row.roads, signalDelay: signal > 0 ? signal : 0 };
 }
 
-/** What a piece joins: the freeway lead tile (-1 if it does not stand at a freeway as its kind needs) and the road tiles (empty if none). */
+/**
+ * What a piece joins: the freeway lead tiles (`leads`; a cloverleaf may join up to four runs, the others one)
+ * and the road tiles. `lead` is the first of `leads`, or -1 if it does not stand at a freeway as its kind needs.
+ */
 export interface FreewayPieceLinks {
   lead: number;
+  leads: number[];
   roads: number[];
 }
 
@@ -62,7 +81,7 @@ const dirOf = (dx: number, dy: number) => (dx > 0 ? LINK_E : dx < 0 ? LINK_W : d
  * map as it is now. For any other kind: nothing.
  */
 export function freewayPieceLinks(world: World, tx: number, ty: number, kind: number, rot = 0): FreewayPieceLinks {
-  const out: FreewayPieceLinks = { lead: -1, roads: [] };
+  const out: FreewayPieceLinks = { lead: -1, leads: [], roads: [] };
   if (!isFreewayPiece(kind)) return out;
   const { width } = world.grid;
   const at = (dx: number, dy: number): number => {
@@ -81,19 +100,63 @@ export function freewayPieceLinks(world: World, tx: number, ty: number, kind: nu
       out.lead = isFreewayLead(world, near) ? near : at(3, 0);
     }
     road(at(-1, 0)); road(at(0, -1)); road(at(0, 1));
-  } else {
+  } else if (kind === BUILDING_FREEWAY_TRUMPET) {
     // The block is (0, 0)–(1, 1); the run's end is the two tiles at (2, 0) and (2, 1); the highway at (−1, 0) or (−1, 1).
     const a = at(2, 0), b = at(2, 1);
     if (a >= 0 && b >= 0 && freewayOpenEnd(world, a, toPiece) === b) out.lead = isFreewayLead(world, a) ? a : b;
     road(at(-1, 0)); road(at(-1, 1));
+  } else if (kind === BUILDING_FREEWAY_DIAMOND) {
+    // Ramps at (0, 0), (2, 0), (0, 3), (2, 3). The freeway runs through rows 1 and 2: three straight pairs, at
+    // columns 0, 1 and 2, each lying across the rows. The road runs through column 1: it joins at (1, 0) and (1, 3).
+    const [ax, ay] = turn(0, 1, rot);
+    const across = dirOf(ax, ay);        // from a row-1 tile to the row-2 tile of its pair
+    let whole = true;
+    for (let c = 0; c < 3 && whole; c++) {
+      const t = at(c, 1);
+      whole = t >= 0 && hasFreeway(world, t) && !isFreewayCorner(world, t) && freewaySide(world, t) === across;
+    }
+    if (whole) out.lead = isFreewayLead(world, at(1, 1)) ? at(1, 1) : at(1, 2);
+    road(at(1, 0)); road(at(1, 3));
+  } else {
+    // The cloverleaf's block is never turned. The middle two tiles beyond each side are a freeway's free end, in
+    // line (it joins that run), or a highway (it joins that road).
+    const n = CLOVERLEAF_SIZE, m = n / 2 - 1;
+    const sides: [number, number, number, number, number][] = [
+      [n, m, n, m + 1, LINK_W], [-1, m, -1, m + 1, LINK_E], [m, n, m + 1, n, LINK_N], [m, -1, m + 1, -1, LINK_S],   // east, west, south, north: (a), (b), and the way from them to the piece
+    ];
+    for (const [x0, y0, x1, y1, towards] of sides) {
+      const a = at(x0, y0), b = at(x1, y1);
+      if (a >= 0 && b >= 0 && freewayOpenEnd(world, a, towards) === b) out.leads.push(isFreewayLead(world, a) ? a : b);
+      else { road(a); road(b); }
+    }
   }
   if (out.lead >= 0 && !isFreewayLead(world, out.lead)) out.lead = -1;
+  if (out.lead >= 0) out.leads.push(out.lead);
+  out.leads = out.leads.filter((l) => l >= 0 && isFreewayLead(world, l));
+  out.lead = out.leads.length > 0 ? out.leads[0] : -1;
   return out;
 }
 
-/** Whether a piece carries traffic: it stands at a freeway and at a road it may join. */
+/**
+ * Whether a piece carries traffic: it joins a freeway and something to go on to. For the ramp, trumpet and
+ * diamond that is a road; a cloverleaf also works between two freeways with no road at all.
+ */
 export function freewayPieceJoined(links: FreewayPieceLinks): boolean {
-  return links.lead >= 0 && links.roads.length > 0;
+  return links.leads.length > 0 && links.leads.length + links.roads.length >= 2;
+}
+
+/**
+ * The road tiles a diamond's signals slow: the crossing road's tiles under the freeway's deck (two of them).
+ * Empty for any other kind, and where no road passes under.
+ */
+export function freewayPieceCrossing(world: World, tx: number, ty: number, kind: number, rot = 0): number[] {
+  if (kind !== BUILDING_FREEWAY_DIAMOND) return [];
+  const out: number[] = [];
+  for (const [dx, dy] of [[1, 1], [1, 2]] as const) {
+    const [x, y] = turn(dx, dy, rot);
+    if (world.grid.inBounds(tx + x, ty + y) && world.layers.roadClass[(ty + y) * world.grid.width + tx + x] !== ROAD_NONE) out.push((ty + y) * world.grid.width + tx + x);
+  }
+  return out;
 }
 
 /** Every freeway piece standing in the city, with what it joins. */
