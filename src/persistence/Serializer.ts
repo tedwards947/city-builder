@@ -54,6 +54,7 @@ export function serialize(world: World): WorldSnapshot {
       zone:      new Uint8Array(l.zone),
       roadClass: new Uint8Array(l.roadClass),
       rail:      new Uint8Array(l.rail),
+      freeway:   new Uint16Array(l.freeway),
       building:  new Uint8Array(l.building),
       vegetation: new Uint8Array(l.vegetation),
       devLevel:  new Uint8Array(l.devLevel),
@@ -116,6 +117,8 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   l.roadClass.set(snapshot.layers.roadClass);
   if (snapshot.layers.rail) l.rail.set(snapshot.layers.rail);
   world.railVersion++;
+  if (snapshot.layers.freeway) l.freeway.set(snapshot.layers.freeway);
+  world.freewayVersion++;
   l.building.set(snapshot.layers.building);
   world.rebuildBuildingIds();
   l.vegetation.set(snapshot.layers.vegetation);

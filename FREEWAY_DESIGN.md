@@ -50,7 +50,7 @@ Rail already solves "two things on one tile at different heights". The freeway s
 
 | Rail today | Freeway |
 |---|---|
-| `layers.rail`, one bit per level | new `layers.freeway`, one byte per tile |
+| `layers.rail`, one bit per level | new `layers.freeway`, one 16-bit word per tile |
 | `world.railVersion` tells the router to rebuild | `world.freewayVersion` |
 | a router node per tile per level (`NODES_PER_TILE = 4`: road, ground, elevated, subway) | a fifth node slot (`NODES_PER_TILE = 5`) |
 | track joins track of its own level only (`railLinks`) | freeway joins freeway only |
@@ -70,6 +70,8 @@ Each byte of `layers.freeway` stores:
 - **lead or partner** (1 bit). The lead tile is the router node. The partner tile is deck only.
 - **which side the partner is on** (2 bits). This is the stored side from the surface estimate. Graphics uses it to draw the two directions.
 - **which neighbours the run continues to** (4 bits, the same `LINK_` bits as rail). These are stored, not worked out from adjacency, so two freeways side by side never join by accident.
+
+**As built (phase 1):** a corner is not a pair but a 2×2 block with one inner tile and three outer tiles, so each tile also stores "corner" and which quarter of the block it is. That is one bit more than a byte holds, so the layer is 16 bits per tile. Pairs and corner blocks are "units": each is laid and removed whole, and units join only end to end, lead to lead and partner to partner.
 
 The lead tiles of a run form a connected line, on straights and round right-angle corners. The lead node carries the whole freeway's capacity and speed (`BALANCE.roadClasses[4]`, ENGINEER 3's numbers). The partner tile shows the lead's volume for the overlay and the drawn cars.
 
@@ -166,7 +168,7 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 
 | # | Phase | Size | Seen by players |
 |---|---|---|---|
-| 1 | Layer, constants, World API (lay, remove, blocker, cost), save field, bulldoze and undo command, tests | M | no |
+| 1 | **Done (2026-11-30).** Layer, constants, World API (lay, remove, blocker, cost), save field, bulldoze and undo command, tests | M | no |
 | 2 | Router: fifth slot, `isCarNode` audit, freeway cost and capacity, partner shows volume, debug overlay, bench | M | no |
 | 3 | Piece shapes with ports, placement rules, a router node per piece; ramp and trumpet only | M | no |
 | 4 | `freewayNuisance` layer, pollution, land value, PC quote | S | no |
@@ -174,6 +176,8 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 | 6 | Diamond and cloverleaf (shapes, ports, the crossing-road slowdown) | S–M | yes |
 | 7a | Freeway entry points: the connection kind, the 2-tile mouth as a port, trips at a freeway node, status data for graphics; debug-only, no map generates one yet | M | no |
 | 7b | The generator makes freeway points on new maps (bare mouths, no built stub; reserve mouths so later ones can be revealed by population), with the unjoined reason and link price in `connectionStatus`. Waits for the lab bots and ENGINEER 3's early-game prices | S–M | **yes, changes every new city** |
+
+**Open from phase 1, for the owner at phase 5:** on a tile with a road under a freeway, the bulldozer takes the road first and the freeway only once the ground is empty. Engine chose this because a bulldozer dragged along a street would otherwise cut an expensive freeway. The other way round (the freeway first) is a small change.
 
 Not in these sizes: graphics (deck, corners, pillars, four pieces with rotations), ENGINEER 3's numbers and lab bots, tutorial text, and the interchange suggestion.
 

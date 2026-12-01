@@ -1,0 +1,105 @@
+import { Command } from './Command';
+import type { World } from '../sim/World';
+import { BALANCE } from '../data/balance';
+import { freewayBuildCost, freewayShapeTiles, freewayRemovalTiles, hasFreeway, type FreewayShape } from '../sim/freeway';
+
+// Lays one freeway unit (sim/freeway.ts): a straight pair or a 2×2 corner
+// block, and joins it to the units next to it in the directions asked for.
+// Costs BALANCE.freeway.costPerTile per tile (more over water). No political
+// capital yet: the nuisance quote is a later phase (FREEWAY_DESIGN.md, phase 4).
+
+export class BuildFreewayCommand extends Command {
+  private readonly tx: number;
+  private readonly ty: number;
+  private readonly shape: FreewayShape;
+  private readonly links: number;
+  private done = false;
+  private cost = 0;
+  private trees: { i: number; veg: number }[] = [];
+
+  /**
+   * `links`: LINK_ bits (sim/rail.ts) of the directions in which the new unit
+   * must join the unit already standing next to it. If any of those joins
+   * cannot be made, nothing is laid.
+   */
+  constructor(tx: number, ty: number, shape: FreewayShape, links = 0) {
+    super();
+    this.tx = tx;
+    this.ty = ty;
+    this.shape = shape;
+    this.links = links;
+  }
+
+  execute(world: World): boolean {
+    const cost = freewayBuildCost(world, this.tx, this.ty, this.shape);
+    if (cost === null) return false;
+    if (world.budget.money < cost) { this.failReason = 'funds'; return false; }
+    const tiles = freewayShapeTiles(world, this.tx, this.ty, this.shape)!;
+    this.trees = tiles.map((i) => ({ i, veg: world.layers.vegetation[i] }));
+    if (!world.layFreeway(this.tx, this.ty, this.shape)) return false;
+    for (let d = 1; d <= 8; d <<= 1) {
+      if ((this.links & d) && !world.linkFreeway(tiles[0], d)) { this.takeBack(world); return false; }
+    }
+    this.done = true;
+    this.cost = cost;
+    world.budget.money -= cost;
+    return true;
+  }
+
+  undo(world: World): void {
+    if (!this.done) return;
+    this.takeBack(world);
+    world.budget.money += this.cost;
+    this.done = false;
+  }
+
+  /** Remove what execute laid (the joins it made go with it) and put the trees back. */
+  private takeBack(world: World): void {
+    world.removeFreeway(this.tx, this.ty);
+    for (const { i, veg } of this.trees) world.layers.vegetation[i] = veg;
+  }
+}
+
+/**
+ * Takes down the freeway unit over one tile (the whole pair or corner block)
+ * and leaves what is under it. Costs BALANCE.costs.bulldoze, with no funds
+ * check (like the bulldozer). The plain bulldozer does this too, once nothing
+ * is left on the ground under the tile (BulldozeCommand).
+ */
+export class RemoveFreewayCommand extends Command {
+  private readonly tx: number;
+  private readonly ty: number;
+  private before: { i: number; word: number }[] | null = null;
+  private cost = 0;
+
+  constructor(tx: number, ty: number) {
+    super();
+    this.tx = tx;
+    this.ty = ty;
+  }
+
+  execute(world: World): boolean {
+    if (!world.grid.inBounds(this.tx, this.ty)) return false;
+    const i = world.grid.idx(this.tx, this.ty);
+    if (!hasFreeway(world, i)) return false;
+    // The unit, and the tiles joined to it, whose stored links change.
+    const before = freewayRemovalTiles(world, i).map((t) => ({ i: t, word: world.layers.freeway[t] }));
+    if (!world.removeFreeway(this.tx, this.ty)) return false;
+    this.before = before;
+    this.cost = BALANCE.costs.bulldoze;
+    world.budget.money -= this.cost;
+    return true;
+  }
+
+  undo(world: World): void {
+    if (!this.before) return;
+    const { width } = world.grid;
+    for (const { i, word } of this.before) {
+      world.layers.freeway[i] = word;
+      world.grid.markDirty(i % width, (i - (i % width)) / width);
+    }
+    world.freewayVersion++;
+    world.budget.money += this.cost;
+    this.before = null;
+  }
+}

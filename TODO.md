@@ -376,7 +376,7 @@ aa. **Felt tax display** (owner, 2026-11-29; GRAPHICS once ENG3's felt tax lands
    - 90 game days is 6 min at 1× and 2 min at 3×.
    - Switch trick ("tax at 15–20 for 150 days, then neutral" beats neutral): **accepted as a legitimate tax-then-invest strategy** (owner, 2026-11-29), after the 90-day felt tax (#600) and the one-sided version (#602) didn't change it; the cause is early cash at neutral.
 
-bb. **Freeways** (owner, 2026-11-29; designing, not building): see FREEWAY_DESIGN.md. Raised-only, access by explicit interchange pieces (ramp, diamond, cloverleaf, trumpet) placed like buildings. Unlock at 20k (owner, 2026-11-30). Later ideas: entry points that open as the population grows (reserve the mouths at generation, reveal at thresholds) and rail as an unlock too; see FREEWAY_DESIGN "Later ideas".
+bb. **Freeways** (owner, 2026-11-29; building one phase at a time from 2026-11-30, the owner reviews after each; **phase 1, the layer, is done**, phase 2 the router waits for the owner): see FREEWAY_DESIGN.md. Raised-only, access by explicit interchange pieces (ramp, diamond, cloverleaf, trumpet) placed like buildings. Unlock at 20k (owner, 2026-11-30). Later ideas: entry points that open as the population grows (reserve the mouths at generation, reveal at thresholds) and rail as an unlock too; see FREEWAY_DESIGN "Later ideas".
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
 

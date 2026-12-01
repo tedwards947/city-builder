@@ -195,7 +195,8 @@ export function trackBlocker(world: World, tx: number, ty: number, level: number
   if (L.building[i] !== BUILDING_NONE || L.zone[i] !== ZONE_NONE) return 'blocked';
   // An outside connection's tile: ground track on a rail point, nothing else on the surface.
   if (reservedAgainst(world, i, level === RAIL_GROUND ? 'rail' : null)) return 'blocked';
-  if (level === RAIL_ELEVATED) return L.rail[i] & RAIL_ELEVATED ? 'hasTrack' : besideStationPlatform(world, RAIL_ELEVATED).has(i) ? 'blocked' : null;
+  // A freeway is on the same height as elevated track: each blocks the other (sim/freeway.ts).
+  if (level === RAIL_ELEVATED) return L.rail[i] & RAIL_ELEVATED ? 'hasTrack' : L.freeway[i] !== 0 || besideStationPlatform(world, RAIL_ELEVATED).has(i) ? 'blocked' : null;
   if (L.rail[i] & RAIL_GROUND) return 'hasTrack';
   if (besidePlatform(world, i, RAIL_GROUND)) return 'blocked';
   const rc = L.roadClass[i];

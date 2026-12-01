@@ -147,6 +147,8 @@ export interface WorldSnapshot {
     vibePlanned?:     Uint8Array;
     // Optional: saves written before rail existed lack it (no track).
     rail?: Uint8Array;
+    /** world.layers.freeway (sim/freeway.ts). Added without a version bump: missing = no freeway. */
+    freeway?: Uint16Array;
     // Optional: saves written before lots kept their age lack it (their clocks start at load).
     developedSince?:  Uint16Array;
     /** world.lotStreak (sim/lots.ts). Added without a version bump: missing = every streak starts from 0. */

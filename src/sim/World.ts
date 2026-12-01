@@ -25,12 +25,14 @@ import { WorldIndex } from './WorldIndex';
 import { footprintTiles, footprintEdge, placementRules, shapeRoles, hasDocks, type PartRole, rampLevel, stationPlatform, overheadPlatform, platformSides, platformLevel } from './buildingShapes';
 import { openWater } from './openWater';
 import { trackBlocker, trackBlocksRoad, besideStationPlatform } from './rail';
+import { layFreeway, linkFreeway, removeFreeway, type FreewayShape } from './freeway';
 
 export interface Layers {
   terrain:   Uint8Array;
   zone:      Uint8Array;
   roadClass: Uint8Array; // 0=none, 1=street, 2=avenue, 3=highway
   rail:      Uint8Array; // rail track, one bit per level (RAIL_GROUND, …); see sim/rail.ts
+  freeway:   Uint16Array; // raised freeway over the tile, one word of bit fields (FREEWAY_…); see sim/freeway.ts. Saved.
   building:  Uint8Array; // 0=none, 1=power plant, 2=water tower, 3=sewage plant, 4–8=service
   vegetation: Uint8Array; // 0=none, 1-6=tree species
   devLevel:  Uint8Array; // 0-3: development level; 4 = a tile of a merged 2×2 lot (sim/lots.ts)
@@ -229,6 +231,8 @@ export class World {
   roadNetDirty: boolean;
   /** Goes up whenever the rail layer changes, so what is worked out from it knows to start again. */
   railVersion = 0;
+  /** Goes up whenever the freeway layer changes (sim/freeway.ts). */
+  freewayVersion = 0;
   /** Last traffic pass (maps and per-flow volumes); null until TransitSystem has run. Not saved. */
   traffic: TrafficData | null = null;
   /**
@@ -312,6 +316,7 @@ export class World {
       zone:      new Uint8Array(n),
       roadClass: new Uint8Array(n),
       rail:      new Uint8Array(n),
+      freeway:   new Uint16Array(n),
       building:  new Uint8Array(n),
       vegetation: new Uint8Array(n),
       devLevel:  new Uint8Array(n),
@@ -551,6 +556,7 @@ export class World {
     const i = this.grid.idx(tx, ty);
     if (this.layers.building[i] !== BUILDING_NONE) return false;
     if (z !== ZONE_NONE && (this.layers.rail[i] & RAIL_SURFACE) !== 0) return false;   // a zone may stand over a subway
+    if (z !== ZONE_NONE && this.layers.freeway[i] !== 0) return false;                 // nor under a freeway (its pillars)
     if (z !== ZONE_NONE && reservedAgainst(this, i, null)) return false;                // an outside connection's tile takes its own road or track only
     if (this.layers.zone[i] !== z) {
       this.razeLot(i);
@@ -606,6 +612,24 @@ export class World {
     this.grid.markDirty(tx, ty);
     return true;
   }
+
+  getFreeway(tx: number, ty: number): number { return this.layers.freeway[this.grid.idx(tx, ty)]; }
+
+  /**
+   * Lay a freeway unit (a pair or a corner block) at (tx, ty); false if it
+   * cannot go there. See sim/freeway.ts, which holds the rules.
+   */
+  layFreeway(tx: number, ty: number, shape: FreewayShape): boolean { return layFreeway(this, tx, ty, shape); }
+
+  /** Join the freeway unit of tile `i` to the one next to it towards `dir` (a LINK_ bit); false if they cannot join. */
+  linkFreeway(i: number, dir: number): boolean { return linkFreeway(this, i, dir); }
+
+  /**
+   * Take down the whole freeway unit over (tx, ty); false if there is none.
+   * What is under it stays. (clearTile is the other way round: it empties the
+   * surface and leaves a freeway overhead alone.)
+   */
+  removeFreeway(tx: number, ty: number): boolean { return removeFreeway(this, tx, ty); }
 
   /**
    * Whether the subway track under tile `i` belongs to a building that still
@@ -710,7 +734,7 @@ export class World {
     // track; never a building or a zone), or on elevated track that is already there, but not on another station's platform.
     for (const [dx, dy] of overheadPlatform(kind, rot)) {
       const i = this.grid.idx(tx + dx, ty + dy);
-      if (this.layers.building[i] !== BUILDING_NONE || this.layers.zone[i] !== ZONE_NONE || reservedAgainst(this, i, null) || this.overheadStationAt(i)) blocked.push(i);
+      if (this.layers.building[i] !== BUILDING_NONE || this.layers.zone[i] !== ZONE_NONE || reservedAgainst(this, i, null) || this.overheadStationAt(i) || this.layers.freeway[i] !== 0) blocked.push(i);
       // New elevated track, so not beside another station's platform either (it would run into its side).
       else if (!(this.layers.rail[i] & RAIL_ELEVATED) && besideStationPlatform(this, RAIL_ELEVATED).has(i)) blocked.push(i);
     }
@@ -722,9 +746,9 @@ export class World {
         const i = tiles[k];
         const x = i % width, y = (i - x) / width;
         if (roles[k] === 'dock') {
-          if (this.layers.terrain[i] !== TERRAIN_WATER || this.layers.building[i] !== BUILDING_NONE || this.layers.roadClass[i] !== ROAD_NONE || (this.layers.rail[i] & RAIL_SURFACE) !== 0) blocked.push(i);
+          if (this.layers.terrain[i] !== TERRAIN_WATER || this.layers.building[i] !== BUILDING_NONE || this.layers.roadClass[i] !== ROAD_NONE || (this.layers.rail[i] & RAIL_SURFACE) !== 0 || this.layers.freeway[i] !== 0) blocked.push(i);
           else if (!open[i]) notOpenWater.push(i);
-        } else if (!this.isBuildable(x, y) || reservedAgainst(this, i, null) || this.layers.roadClass[i] !== ROAD_NONE || (this.layers.rail[i] & RAIL_SURFACE) !== 0) {
+        } else if (!this.isBuildable(x, y) || reservedAgainst(this, i, null) || this.layers.roadClass[i] !== ROAD_NONE || (this.layers.rail[i] & RAIL_SURFACE) !== 0 || this.layers.freeway[i] !== 0) {
           blocked.push(i);
         }
       }
@@ -737,7 +761,8 @@ export class World {
       // A platform may stand on ground track that is already there; nothing else may stand on
       // ground or elevated track. Anything may stand over a subway.
       const surface = this.layers.rail[i] & RAIL_SURFACE;
-      const railFree = railFits(roles[k], kind, surface);
+      // No building stands under a freeway (sim/freeway.ts).
+      const railFree = railFits(roles[k], kind, surface) && this.layers.freeway[i] === 0;
       if (!this.isBuildable(x, y) || reservedAgainst(this, i, null) || (tiles.length > 1 && this.layers.roadClass[i] !== ROAD_NONE) || !railFree) blocked.push(i);
       // A ramp's elevated or subway end is new track of that level: not beside a station's platform of that level, like any track.
       else {
@@ -1004,7 +1029,7 @@ export class World {
           missing.push(i);
           const water = L.terrain[i] === TERRAIN_WATER;
           const free = L.building[i] === BUILDING_NONE && L.roadClass[i] === ROAD_NONE && L.zone[i] === ZONE_NONE
-            && railFits(roles[k], b.kind, L.rail[i] & RAIL_SURFACE)
+            && railFits(roles[k], b.kind, L.rail[i] & RAIL_SURFACE) && L.freeway[i] === 0
             && (roles[k] === 'dock' ? water : !water);
           if (!free) fits = false;
         }
@@ -1068,7 +1093,8 @@ export class World {
    * every tile of it is emptied and its entity removed. Under the platform
    * of an elevated station, the station goes FIRST and nothing else (its
    * platform stays as plain elevated track, the road under it stays): clear
-   * the tile again for the rest.
+   * the tile again for the rest. A freeway over the tile is never touched
+   * (removeFreeway).
    */
   clearTile(tx: number, ty: number): boolean {
     if (!this.grid.inBounds(tx, ty)) return false;

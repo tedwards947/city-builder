@@ -1,0 +1,313 @@
+// Freeways (FREEWAY_DESIGN.md). A freeway is raised: it has its own tile layer,
+// `world.layers.freeway`, and the surface game (roads, zones, doors) does not
+// see it. This file is the layer only: where a freeway may go, how its tiles
+// are stored, laying, joining and removing. Nothing routes on it yet.
+//
+// A freeway is 2 tiles wide. One line of tiles is the LEAD (the router's line,
+// later); the line beside it is the PARTNER (deck only). It is laid in UNITS,
+// and a unit is always laid and removed whole:
+//   - a PAIR: one lead tile and its partner on one side of it;
+//   - a CORNER: a 2×2 block where the run turns a right angle. One tile of the
+//     block is the INNER tile (the inside of the bend); the other three are the
+//     outer line, joined to each other when the corner is laid.
+//
+// Each tile's word (16 bits) stores:
+//   bits 0–3  the neighbours its own line continues to (LINK_ bits). These are
+//             STORED, never worked out from what is next door, so two freeways
+//             side by side do not join by accident;
+//   bit 4     a freeway is here;
+//   bit 5     this is a lead tile (else a partner);
+//   bits 6–7  pair: the side its other tile is on (0 N, 1 E, 2 S, 3 W);
+//             corner: which quarter of the block is the inner tile;
+//   bit 8     this is a corner tile;
+//   bits 9–10 corner: which quarter of the block this tile is (0 NW, 1 NE, 2 SW, 3 SE).
+//
+// Units join only through an OPEN FACE: a pair's two ends, and the two sides of
+// a corner block that hold its inner tile. A join links both lines at once, and
+// only lead to lead and partner to partner, so a run never branches.
+
+import type { World } from './World';
+import {
+  BUILDING_NONE, ZONE_NONE, RAIL_ELEVATED, TERRAIN_WATER, VEG_NONE,
+  FREEWAY_LINKS, FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_SIDE_SHIFT, FREEWAY_CORNER, FREEWAY_QUAD_SHIFT,
+} from './constants';
+import { BALANCE } from '../data/balance';
+import { reservedAgainst } from './connections';
+import { LINK_N, LINK_E, LINK_S, LINK_W } from './rail';
+
+const DIRS = [LINK_N, LINK_E, LINK_S, LINK_W] as const;
+const dirIndex = (d: number) => (d === LINK_N ? 0 : d === LINK_E ? 1 : d === LINK_S ? 2 : 3);
+const opposite = (d: number) => (d === LINK_N ? LINK_S : d === LINK_S ? LINK_N : d === LINK_E ? LINK_W : LINK_E);
+const horizontal = (d: number) => d === LINK_E || d === LINK_W;
+
+/** Neighbour of tile `i` towards `dir` (one LINK_ bit), or -1 off the map. */
+function towards(world: World, i: number, dir: number): number {
+  const { width, height } = world.grid;
+  if (i < 0) return -1;
+  const x = i % width;
+  if (dir === LINK_N) return i >= width ? i - width : -1;
+  if (dir === LINK_S) return i < width * (height - 1) ? i + width : -1;
+  if (dir === LINK_E) return x < width - 1 ? i + 1 : -1;
+  return x > 0 ? i - 1 : -1;
+}
+
+/**
+ * What to lay. A pair: the lead tile is at (tx, ty) and `side` (a LINK_ bit)
+ * is where its partner goes. A corner: (tx, ty) is the block's north-west
+ * tile, `inner` is the quarter on the inside of the bend (0 NW, 1 NE, 2 SW,
+ * 3 SE), and `leadInner` says whether the lead line takes the inside.
+ */
+export type FreewayShape =
+  | { kind: 'pair'; side: number }
+  | { kind: 'corner'; inner: number; leadInner: boolean };
+
+/** Whether a freeway stands over tile `i`. */
+export function hasFreeway(world: World, i: number): boolean {
+  return i >= 0 && (world.layers.freeway[i] & FREEWAY_PRESENT) !== 0;
+}
+
+/** Whether tile `i` is a lead tile of a freeway. */
+export function isFreewayLead(world: World, i: number): boolean {
+  return i >= 0 && (world.layers.freeway[i] & (FREEWAY_PRESENT | FREEWAY_LEAD)) === (FREEWAY_PRESENT | FREEWAY_LEAD);
+}
+
+/** Whether tile `i` is part of a freeway corner block. */
+export function isFreewayCorner(world: World, i: number): boolean {
+  return hasFreeway(world, i) && (world.layers.freeway[i] & FREEWAY_CORNER) !== 0;
+}
+
+/** The neighbours the line on tile `i` continues to, as LINK_ bits (0 with no freeway). */
+export function freewayLinks(world: World, i: number): number {
+  return hasFreeway(world, i) ? world.layers.freeway[i] & FREEWAY_LINKS : 0;
+}
+
+/** For a tile of a pair: the side (a LINK_ bit) its other tile is on. 0 for a corner tile or no freeway. */
+export function freewaySide(world: World, i: number): number {
+  if (!hasFreeway(world, i) || isFreewayCorner(world, i)) return 0;
+  return DIRS[(world.layers.freeway[i] >> FREEWAY_SIDE_SHIFT) & 3];
+}
+
+/**
+ * Every tile of the unit that tile `i` is part of (its pair, or its 2×2
+ * corner block), lead tiles first. Empty with no freeway. These are laid and
+ * removed together.
+ */
+export function freewayUnit(world: World, i: number): number[] {
+  if (!hasFreeway(world, i)) return [];
+  const f = world.layers.freeway[i];
+  let tiles: number[];
+  if (f & FREEWAY_CORNER) {
+    const { width } = world.grid;
+    const q = (f >> FREEWAY_QUAD_SHIFT) & 3;
+    const nw = i - (q & 1) - (q >> 1) * width;
+    tiles = [nw, nw + 1, nw + width, nw + width + 1];
+  } else {
+    tiles = [i, towards(world, i, freewaySide(world, i))];
+  }
+  tiles = tiles.filter((t) => hasFreeway(world, t));
+  return [...tiles.filter((t) => isFreewayLead(world, t)), ...tiles.filter((t) => !isFreewayLead(world, t))];
+}
+
+/**
+ * If the unit of tile `i` can be joined towards `dir` through tile `i`, the
+ * other tile of that face (the one of the other line); else -1. A pair is
+ * open at its two ends; a corner block on the two sides that hold its inner
+ * tile.
+ */
+function openFace(world: World, i: number, dir: number): number {
+  if (!hasFreeway(world, i)) return -1;
+  const f = world.layers.freeway[i];
+  if (!(f & FREEWAY_CORNER)) {
+    const side = freewaySide(world, i);
+    return dir === side || dir === opposite(side) ? -1 : towards(world, i, side);
+  }
+  const q = (f >> FREEWAY_QUAD_SHIFT) & 3, inner = (f >> FREEWAY_SIDE_SHIFT) & 3;
+  const qx = q & 1, qy = q >> 1, nx = inner & 1, ny = inner >> 1;
+  if (horizontal(dir)) {
+    if (dir !== (nx === 0 ? LINK_W : LINK_E) || qx !== nx) return -1;
+    return towards(world, i, qy === 0 ? LINK_S : LINK_N);
+  }
+  if (dir !== (ny === 0 ? LINK_N : LINK_S) || qy !== ny) return -1;
+  return towards(world, i, qx === 0 ? LINK_E : LINK_W);
+}
+
+/** The tile of the unit of `i` that is the same line as the neighbour towards `dir` would join, or -1 if the unit is closed that way. */
+function faceTile(world: World, i: number, dir: number): number {
+  for (const t of freewayUnit(world, i)) if (openFace(world, t, dir) >= 0) return t;
+  return -1;
+}
+
+/**
+ * Whether the unit of tile `i` can be joined to the unit next to it towards
+ * `dir` (a LINK_ bit). Both must be open on that face, in line with each
+ * other, lead facing lead and partner facing partner, and not yet joined.
+ */
+export function canLinkFreeway(world: World, i: number, dir: number): boolean {
+  const a = faceTile(world, i, dir);
+  if (a < 0) return false;
+  const back = opposite(dir);
+  const b = towards(world, a, dir);
+  const a2 = openFace(world, a, dir), b2 = openFace(world, b, back);
+  if (a2 < 0 || b2 < 0 || towards(world, a2, dir) !== b2) return false;
+  if (isFreewayLead(world, a) !== isFreewayLead(world, b)) return false;
+  return (world.layers.freeway[a] & dir) === 0;
+}
+
+/**
+ * Join the unit of tile `i` to the unit next to it towards `dir`: both lines
+ * are linked. False (and nothing changes) if they cannot be joined
+ * (canLinkFreeway).
+ */
+export function linkFreeway(world: World, i: number, dir: number): boolean {
+  if (!canLinkFreeway(world, i, dir)) return false;
+  const a = faceTile(world, i, dir), back = opposite(dir);
+  const b = towards(world, a, dir), a2 = openFace(world, a, dir), b2 = towards(world, a2, dir);
+  const fw = world.layers.freeway;
+  fw[a] |= dir; fw[a2] |= dir; fw[b] |= back; fw[b2] |= back;
+  world.freewayVersion++;
+  for (const t of [a, a2, b, b2]) markDirty(world, t);
+  return true;
+}
+
+function markDirty(world: World, i: number): void {
+  const { width } = world.grid;
+  world.grid.markDirty(i % width, (i - (i % width)) / width);
+}
+
+/** Why a freeway tile cannot go over a tile, or null if it can. */
+export type FreewayBlocker = 'offMap' | 'blocked' | 'hasFreeway';
+
+/**
+ * Whether a freeway tile can go over (tx, ty), and if not, why. It passes
+ * over land, water, any road and ground track. 'blocked': a building, a zone,
+ * an outside connection's tile, or elevated track (owner 2026-11-29: a
+ * freeway and an elevated line block each other). 'hasFreeway': one is there.
+ */
+export function freewayBlocker(world: World, tx: number, ty: number): FreewayBlocker | null {
+  if (!world.grid.inBounds(tx, ty)) return 'offMap';
+  const L = world.layers;
+  const i = world.grid.idx(tx, ty);
+  if (L.freeway[i] & FREEWAY_PRESENT) return 'hasFreeway';
+  if (L.building[i] !== BUILDING_NONE || L.zone[i] !== ZONE_NONE) return 'blocked';
+  if (L.rail[i] & RAIL_ELEVATED) return 'blocked';
+  if (reservedAgainst(world, i, null)) return 'blocked';
+  return null;
+}
+
+/** The (x, y) of every tile `shape` covers when laid at (tx, ty): a pair's lead then its partner, or a corner's four quarters in order. */
+function shapeCells(tx: number, ty: number, shape: FreewayShape): [number, number][] {
+  if (shape.kind === 'corner') return [[tx, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
+  const s = shape.side;
+  return [[tx, ty], [tx + (s === LINK_E ? 1 : s === LINK_W ? -1 : 0), ty + (s === LINK_S ? 1 : s === LINK_N ? -1 : 0)]];
+}
+
+/** The tiles `shape` would cover laid at (tx, ty), or null if any is off the map. */
+export function freewayShapeTiles(world: World, tx: number, ty: number, shape: FreewayShape): number[] | null {
+  const cells = shapeCells(tx, ty, shape);
+  if (cells.some(([x, y]) => !world.grid.inBounds(x, y))) return null;
+  return cells.map(([x, y]) => world.grid.idx(x, y));
+}
+
+/** Why `shape` cannot be laid at (tx, ty) (the first tile's reason, freewayBlocker), or null if it can. */
+export function freewayShapeBlocker(world: World, tx: number, ty: number, shape: FreewayShape): FreewayBlocker | null {
+  if (shape.kind === 'pair' ? !DIRS.includes(shape.side as 1) : !(shape.inner >= 0 && shape.inner <= 3)) return 'blocked';
+  for (const [x, y] of shapeCells(tx, ty, shape)) {
+    const why = freewayBlocker(world, x, y);
+    if (why) return why;
+  }
+  return null;
+}
+
+/**
+ * Money to lay `shape` at (tx, ty): BALANCE.freeway.costPerTile for each
+ * tile, times the bridge multiplier for a tile over water (its pillars stand
+ * in it). Null if it cannot go there.
+ */
+export function freewayBuildCost(world: World, tx: number, ty: number, shape: FreewayShape): number | null {
+  if (freewayShapeBlocker(world, tx, ty, shape) !== null) return null;
+  let cost = 0;
+  for (const i of freewayShapeTiles(world, tx, ty, shape)!) {
+    cost += BALANCE.freeway.costPerTile * (world.layers.terrain[i] === TERRAIN_WATER ? BALANCE.costs.bridgeMultiplier : 1);
+  }
+  return cost;
+}
+
+/**
+ * Lay `shape` at (tx, ty); false if it cannot go there. Trees under it go;
+ * a road or ground track under it stays. The new unit is joined to nothing
+ * (linkFreeway), except a corner's own outer line.
+ */
+export function layFreeway(world: World, tx: number, ty: number, shape: FreewayShape): boolean {
+  if (freewayShapeBlocker(world, tx, ty, shape) !== null) return false;
+  const tiles = freewayShapeTiles(world, tx, ty, shape)!;
+  const fw = world.layers.freeway;
+  if (shape.kind === 'pair') {
+    fw[tiles[0]] = FREEWAY_PRESENT | FREEWAY_LEAD | (dirIndex(shape.side) << FREEWAY_SIDE_SHIFT);
+    fw[tiles[1]] = FREEWAY_PRESENT | (dirIndex(opposite(shape.side)) << FREEWAY_SIDE_SHIFT);
+  } else {
+    const inner = shape.inner, far = 3 - inner;   // `far` is the outside of the bend, where the outer line turns
+    for (let q = 0; q < 4; q++) {
+      const lead = (q === inner) === shape.leadInner;
+      let links = 0;
+      if (q !== inner) {
+        // The outer line: each end tile joins the turning tile, and it joins both.
+        for (const o of q === far ? [0, 1, 2, 3].filter((k) => k !== inner && k !== far) : [far]) {
+          links |= (o & 1) !== (q & 1) ? ((o & 1) > (q & 1) ? LINK_E : LINK_W) : (o >> 1) > (q >> 1) ? LINK_S : LINK_N;
+        }
+      }
+      fw[tiles[q]] = FREEWAY_PRESENT | FREEWAY_CORNER | (lead ? FREEWAY_LEAD : 0) | (inner << FREEWAY_SIDE_SHIFT) | (q << FREEWAY_QUAD_SHIFT) | links;
+    }
+  }
+  for (const i of tiles) { world.layers.vegetation[i] = VEG_NONE; markDirty(world, i); }
+  world.freewayVersion++;
+  return true;
+}
+
+/**
+ * Take down the freeway unit over (tx, ty): the whole pair or corner block.
+ * The units it was joined to lose that join and become open ends. What is
+ * under it is not touched. False if no freeway is there.
+ */
+export function removeFreeway(world: World, tx: number, ty: number): boolean {
+  if (!world.grid.inBounds(tx, ty)) return false;
+  const unit = freewayUnit(world, world.grid.idx(tx, ty));
+  if (unit.length === 0) return false;
+  const fw = world.layers.freeway;
+  for (const t of unit) {
+    for (const d of DIRS) {
+      if (!(fw[t] & d)) continue;
+      const n = towards(world, t, d);
+      if (n >= 0 && !unit.includes(n)) { fw[n] &= ~opposite(d); markDirty(world, n); }
+    }
+  }
+  for (const t of unit) { fw[t] = 0; markDirty(world, t); }
+  world.freewayVersion++;
+  return true;
+}
+
+/** The unit of tile `i` and every tile joined to it from outside: what removeFreeway changes. Empty with no freeway. */
+export function freewayRemovalTiles(world: World, i: number): number[] {
+  const unit = freewayUnit(world, i);
+  const out = [...unit];
+  for (const t of unit) {
+    for (const d of DIRS) {
+      const n = world.layers.freeway[t] & d ? towards(world, t, d) : -1;
+      if (n >= 0 && !out.includes(n)) out.push(n);
+    }
+  }
+  return out;
+}
+
+const upkeepCache = new WeakMap<World, { version: number; upkeep: number }>();
+
+/** Upkeep of all freeway per economy tick (BALANCE.freeway.maintenancePerTile for each tile). Recounted only after a freeway changes. */
+export function freewayMaintenance(world: World): number {
+  const hit = upkeepCache.get(world);
+  if (hit && hit.version === world.freewayVersion) return hit.upkeep;
+  const fw = world.layers.freeway;
+  let tiles = 0;
+  for (let i = 0; i < fw.length; i++) if (fw[i] & FREEWAY_PRESENT) tiles++;
+  const upkeep = tiles * BALANCE.freeway.maintenancePerTile;
+  upkeepCache.set(world, { version: world.freewayVersion, upkeep });
+  return upkeep;
+}

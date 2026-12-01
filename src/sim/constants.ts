@@ -25,6 +25,19 @@ export const RAIL_SUBWAY   = 4;
 /** The levels that take up the surface of a tile (elevated stands on pillars); subway does not. */
 export const RAIL_SURFACE  = RAIL_GROUND | RAIL_ELEVATED;
 
+// Freeway tiles: bit fields of each 16-bit word of world.layers.freeway (sim/freeway.ts explains them).
+export const FREEWAY_NONE       = 0;
+/** The neighbours the tile's line continues to (LINK_ bits, sim/rail.ts). */
+export const FREEWAY_LINKS      = 0x000f;
+export const FREEWAY_PRESENT    = 0x0010;
+/** A lead tile (the router's line); without it, a partner tile. */
+export const FREEWAY_LEAD       = 0x0020;
+/** Two bits: a pair's side (0 N, 1 E, 2 S, 3 W), or a corner block's inner quarter. */
+export const FREEWAY_SIDE_SHIFT = 6;
+export const FREEWAY_CORNER     = 0x0100;
+/** Two bits: which quarter of its corner block the tile is (0 NW, 1 NE, 2 SW, 3 SE). */
+export const FREEWAY_QUAD_SHIFT = 9;
+
 // Building layer
 export const BUILDING_NONE         = 0;
 export const BUILDING_POWER_PLANT  = 1;
