@@ -1,6 +1,6 @@
 # Freeways: Design
 
-*Status: **designing, not building** (owner, 2026-11-29: "let's delay building but let's keep talking about it"). Engine's architecture and estimate for the raised-only model are below.*
+*Status: **building, one phase at a time** (owner, 2026-11-30). Phase 1 (the layer, commands, save field) is #620. Engine stops after each phase for the owner's review. Graphics is on hold until the owner frees it. Engine's architecture and estimate for the raised-only model are below.*
 
 ## Why
 The owner wants a road class above the highway: a freeway or interstate, 2 tiles wide, showing two-way traffic, carrying about 3× a highway's traffic at a higher speed (ENGINEER 3 tunes it). Roles become clear: the street is local, the avenue is the main road, the highway is the fast surface road, and the freeway is the express network you join only at ramps.
