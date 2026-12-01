@@ -118,6 +118,25 @@
     body.hud-touch.stats-compact #citystats .cs-more { display: none; }
     body.hud-touch #citystats::before { content: ""; position: absolute; left: 7px; top: 9px; border: 4px solid transparent; border-top-color: #8aa; border-bottom: 0; transform: rotate(180deg); opacity: 0.8; }
     body.hud-touch.stats-compact #citystats::before { transform: none; }
+    /* Phone layout (owner's screenshot, 2026-12-01): on a narrow or short touch screen the top centre has no room
+       for the speed bar, the music box and the city pane at once. The speed bar goes top left (the Tile/Camera
+       pane is hidden on touch), the music box bottom left with its song list opening upward, and the Budget,
+       Ordinances and Requests panels sit in the room left of the HUD column and scroll. */
+    @media (max-width: 600px), (max-height: 500px) {
+      body.hud-touch #speedbar { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; }
+      body.hud-touch .speed { padding: 6px 8px; min-width: 34px; }
+      body.hud-touch #paused-chip { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; }
+      body.hud-touch #music-panel { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; min-width: 0; max-width: calc(100vw - 130px); }
+      body.hud-touch .mp-menu { top: auto; bottom: calc(100% + 6px); max-height: 50vh; }
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
+        top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); right: auto; min-width: 0;
+        width: auto; max-width: calc(100vw - 350px); max-height: calc(100dvh - 64px); overflow-y: auto; }
+    }
+    @media (max-width: 600px) {
+      /* Portrait: below the folded city pane, left of the toolbar; the whole width when the toolbar is put away. */
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log { top: 132px; max-width: calc(100vw - 124px); max-height: calc(100dvh - 144px); }
+      body.hud-touch.tools-hidden #econ-panel, body.hud-touch.tools-hidden #ordinance-panel, body.hud-touch.tools-hidden #request-log { max-width: calc(100vw - 16px); }
+    }
     /* ── Toolbar: icon palette under the stats panel (built by src/ui/Toolbar.ts) ── */
     #hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     #toolbar { position: relative; pointer-events: auto; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 6px; padding: 6px; display: grid; grid-template-columns: repeat(2, 40px); gap: 4px; }
