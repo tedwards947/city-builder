@@ -5,6 +5,8 @@ import { isLargeBuilding } from './sim/buildingShapes';
 import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
+import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
+import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
 import { Camera } from './render/Camera';
 import { CanvasRenderer } from './render/CanvasRenderer';
@@ -293,6 +295,7 @@ function startGame(world: World, behindTitle = false): void {
   pcFloat.setWorld(world);
   milestoneBanner.setWorld(world);
   requestFeedback.setWorld(world);
+  watchCapstones(world);
   camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
   tutorial.attach(world, camera);
   document.getElementById('hint')?.classList.remove('hidden');
@@ -362,6 +365,24 @@ function askTutorial(): void {
 document.getElementById('tutorial-cancel')!.addEventListener('click', () => tutorialModal.classList.add('hidden'));
 document.getElementById('tutorial-start')!.addEventListener('click', () => { tutorialModal.classList.add('hidden'); void startTutorial(); });
 tutorialModal.addEventListener('click', (e) => { if (e.target === tutorialModal) tutorialModal.classList.add('hidden'); });
+
+// After the player places a capstone: offer to bulldoze the small buildings it replaces (TODO.md cc).
+// A redo places it again without asking; the bulldoze step is redone on its own.
+const capstoneClear = new CapstoneClearDialog(() => state.history, (title, text, type) => toastPanel.showToast(title, text, type));
+let redoing = false;
+const redo = (): void => { redoing = true; try { state.history.redo(); } finally { redoing = false; } };
+const onCapstonePlaced = (p: { kind: number }): void => {
+  if (redoing || !isCapstone(p.kind)) return;
+  const w = state.world;
+  setTimeout(() => capstoneClear.offer(w, p.kind), 0);   // after the placement, and the history step, are done
+};
+let clearWorld: World | null = null;
+function watchCapstones(world: World): void {
+  clearWorld?.events.off('buildingPlaced', onCapstonePlaced as never);
+  capstoneClear.hide();
+  clearWorld = world;
+  world.events.on('buildingPlaced', onCapstonePlaced as never);
+}
 
 const newGameDialog = new NewGameDialog((opts) => {
   startGame(opts.blank
@@ -539,7 +560,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'load':   saveLoadPanel.showLoad(); break;
       case 'tutorial': askTutorial(); break;
       case 'undo':   sfx.undo(state.history.canUndo); state.history.undo(); break;
-      case 'redo':   sfx.redo(state.history.canRedo); state.history.redo(); break;
+      case 'redo':   sfx.redo(state.history.canRedo); redo(); break;
       case 'budget':     togglePanel('budget'); break;
       case 'ordinances': togglePanel('ordinances'); break;
       case 'requests':   togglePanel('requests'); break;
@@ -695,12 +716,12 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (key === 'z' && !e.altKey) {
       e.preventDefault();
-      if (e.shiftKey) { sfx.redo(state.history.canRedo); state.history.redo(); }
+      if (e.shiftKey) { sfx.redo(state.history.canRedo); redo(); }
       else { sfx.undo(state.history.canUndo); state.history.undo(); }
     } else if (key === 'y' && e.ctrlKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       sfx.redo(state.history.canRedo);
-      state.history.redo();
+      redo();
     }
     return; // leave every other Ctrl/Cmd combo (reload, copy, …) to the browser
   }
