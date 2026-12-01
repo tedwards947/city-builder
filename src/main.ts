@@ -879,14 +879,16 @@ function frame(now: number): void {
   const pd = keyPan.direction(performance.now());
   if ((pd.x !== 0 || pd.y !== 0) && !panBlocked()) { const st = panStep(pd, (now - lastPanAt) / 1000); camera.panBy(-st.x, -st.y); }
   lastPanAt = now;
+  // A road edit shows in the traffic within a quarter of a second, even while paused, spread over
+  // frames so a burst of edits does not stall the game (TransitSystem.refreshInFrames). Before the
+  // tick, so a tick never meets an edit the traffic has not started on (it would settle it whole).
+  state.transit.refreshInFrames(state.world);
   state.scheduler.update(now);
   if (!titleUp && !state.world.budget.gameOver && debtPauseDue(debtWatch, state.world, state.world.budget.money) && state.scheduler.speed !== 0) {
     setSpeed(0);
     toastPanel.showToast(t('ui.toast.debtPausedTitle'), t('ui.toast.debtPaused'), 'alert');
   }
-  // A road edit shows in the traffic straight away, even while paused.
-  state.transit.refreshIfRoadsChanged(state.world);
-  // So does what it connects: power, water and services reach a road or zone built while the
+  // A road edit also shows in what it connects: power, water and services reach a road or zone built while the
   // clock is stopped (paused, or game over), instead of showing "No power" until it runs again.
   if (state.history.changes !== state.seenChanges) {
     state.seenChanges = state.history.changes;
