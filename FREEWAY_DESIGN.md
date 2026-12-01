@@ -32,7 +32,7 @@ The busiest 41-tile arterial was retagged at 1×/2×/3× highway capacity with s
 - **The owner's cities** (fullcity, golden-1, already on highway trunks): almost no gain (load −2–3%, commutes −2–4%).
 - **2× gives 80–90% of 3×,** and speed alone gives most of the commute gain; at 3× the corridor is mostly over-built (0.2–1.1 load). **Start at 2× plus speed 3.**
 - **Traffic piles up at the ends,** i.e. the ramp areas (golden-1 0.76 → 1.13, a new jam). **Piece capacity matters more than freeway capacity.**
-- A freeway pays only once arterials jam (ENGINEER 3 suggests an unlock at 20k+). **Open tension:** with freeway-only entry points on new maps, the unlock is also the earliest a city can join the region by road. The PM suggested 2–3k for that reason. Owner to decide.
+- A freeway pays only once arterials jam (ENGINEER 3 suggests an unlock at 20k+). **Owner (2026-11-30): unlock at 20k.** With freeway-only entry points on new maps, 20k is also the earliest a new city can join the region by road. Until then its links are rail and the seaport and airport.
 
 ## Engine architecture (2026-11-29, raised-only model)
 
@@ -142,7 +142,10 @@ The interchange suggestion (a one-click ghost when a run crosses an avenue) is a
 - **The first day of a new city.** A new city has no road link to the region until a freeway reaches a mouth, and a freeway needs a piece to reach the streets. **Owner (2026-11-29): no built stub.** The mouth is bare; a poor or new city cannot connect, and that is intended. The connection becomes a goal to save for. What this needs:
   - `connectionStatus` gives a reason for an unjoined freeway point (`locked`, `cannotAfford`, `notBuilt`) and a rough price of the cheapest link (a trumpet plus the shortest run), so the pin or tooltip can say "you need about N more to connect". The tooltip itself is UI work (ENGINEER 2 or graphics).
   - The early economy runs with no visitors, export trucks or day-trippers until the link is built. ENGINEER 3 must re-tune the first year for that, and the seaport and airport become the only early gateways.
-- **Freeways as an unlock (owner's idea, 2026-11-29, not yet decided).** Freeways and their pieces could unlock at a population, using the same unlock rule as the leisure buildings and capstones. The engine cost is small (S, inside phase 5). If chosen, the point's reason is `locked` until then, and the tooltip names the population needed.
+- **Freeways as an unlock (owner, decided 2026-11-30: 20k).** Freeways and their pieces unlock at 20k population, using the same unlock rule as the leisure buildings and capstones. The engine cost is small (S, inside phase 5). The point's reason is `locked` until then, and the tooltip names the population needed. Road commuters (CONNECTIONS_DESIGN, option B) reach a new map only after its first freeway link.
+- **Later ideas (owner, 2026-11-30; TODO bb, not scheduled):**
+  - **Connections that appear as the city grows.** New entry points open at population steps instead of all at map creation. PM note for 7b: the cheap way is for the generator to reserve every mouth on day one (kept clear of zoning) and reveal them at thresholds. Then nothing has to find room at the edge of a built-up city later. Reveal logic is about S on top of 7b.
+  - **Rail as an unlock too.** Watch: with freeways at 20k, locking rail as well leaves a small city with only the seaport and airport as gateways. ENGINEER 3 would re-tune the early game for that.
 - **Fixed maps.** The tutorial map and the title city are built by their own generators. They keep highway points until the owner decides otherwise.
 - **The lab.** Every lab city on a new map loses its road link until the bots can build freeways, so every baseline moves. ENGINEER 3's bots must learn the freeway (or the lab keeps highway points behind a flag) before the generator changes.
 - **Order.** The generator change is the last step. It must not merge before the tool, or new maps would have points no player can reach.
@@ -170,7 +173,7 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 | 5 | The tool: 2-wide raised drag, corners, ends, preview, pins, tile panel. Ships with ramp and trumpet, and needs graphics' deck, pillar and piece art | M–L | **yes, first** |
 | 6 | Diamond and cloverleaf (shapes, ports, the crossing-road slowdown) | S–M | yes |
 | 7a | Freeway entry points: the connection kind, the 2-tile mouth as a port, trips at a freeway node, status data for graphics; debug-only, no map generates one yet | M | no |
-| 7b | The generator makes freeway points on new maps (bare mouths, no built stub), with the unjoined reason and link price in `connectionStatus`. Waits for the lab bots and ENGINEER 3's early-game prices | S–M | **yes, changes every new city** |
+| 7b | The generator makes freeway points on new maps (bare mouths, no built stub; reserve mouths so later ones can be revealed by population), with the unjoined reason and link price in `connectionStatus`. Waits for the lab bots and ENGINEER 3's early-game prices | S–M | **yes, changes every new city** |
 
 Not in these sizes: graphics (deck, corners, pillars, four pieces with rotations), ENGINEER 3's numbers and lab bots, tutorial text, and the interchange suggestion.
 
