@@ -1,0 +1,57 @@
+# Copy style guide
+
+How player-facing text in Concretta should read. Strings live in `src/i18n/locales/en.ts` (keys typed in `src/i18n/types.ts`). Code reaches them through `t('ui.…')`. Never hand-write player text in `src/`; the only exceptions are developer-only debug views.
+
+Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the owner can change any rule here.
+
+## Voice
+
+- **Plain and direct.** Say what the player can do, what is wrong, and what to do about it. "Build a school nearby" beats "a school is needed in the vicinity".
+- **Second person for advice**, third person for state. "Build a park nearby" (advice); "Homes here are far from shops" (state).
+- **Warm, not cute.** The tutorial and the title can be playful. Tooltips and warnings stay neutral.
+- **No jargon the player never sees in the UI.** Internal words (tick, interval, threshold, distress, identity, trust as a number) need a plain-language gloss on first use, or should not appear.
+
+## Terms (one word per thing)
+
+| Concept | Use | Do not use |
+|---|---|---|
+| Building or zone level | **level** (prose), `level 2 of 3` (header) | `Lv`, `lvl`, `tier` |
+| Political capital | **political capital** in full; **PC** only in the HUD counter and the ordinance cost chips | "Pol. capital", "Pol. Capital" |
+| Time | **day** (game time shown to players). Use ticks only in developer views | "tick" in player copy, "/tick" |
+| Remove a building | **Bulldoze** (verb), **bulldozing** | Clear, Demolish, Demolition |
+| Spelling | **British** (neighbourhood, centre, harbour, colour) | US forms, mixed in one file |
+| Zoned parcels | **lot** for a merged 2×2 site; **tile** for a grid square | "tiles" when the player means buildings |
+
+## Formats
+
+- **Numbers:** plain digits with thousands separators (4,200), units after the number (4,200 MW, 1,250 units). Money: `$` before the amount ($2M).
+- **Money rates:** `/day` only.
+- **Warnings:** sentence case, one line, starting with the problem: "No road beside it: build a street or avenue." Use ✗ for a failed requirement and ⚠ for a warning that can be ignored. Do not mix the two for the same kind of message.
+- **State tags:** ALL CAPS, short, only for states the player can see on the map: ABANDONED, ON FIRE!, FULL.
+- **Lists of requirements:** a count first, then the list: "2 of 5 missing for level 2: Road access, Power coverage".
+- **Terminal punctuation:** full stop on a sentence; none on a label, a button or a single-line tag.
+- **No leading or trailing spaces** in a string. Join pieces in code, not with padding.
+
+## Descriptions
+
+- **Tooltips:** one sentence for what it is, one for what it does, at most about 25 words. Put how-to instructions in the tutorial or in the Inspect text, not in the tooltip.
+- **Numbers in tooltips** come from the balance data, not typed in. Use `balance.ts` (mark placeholders as such in the code, not the player's text).
+- **Do not promise** what the game does not do yet.
+
+## Level-up and growth copy
+
+The growth panel must always answer three questions in order: *am I growing, what is holding me back, what would fix it.*
+
+1. Growing or not, in one line: "Growing", "Fully developed", or "Stuck: needs {what}".
+2. The gap, as a count and a list: "2 of 5 missing for level 2: Road access, Power coverage".
+3. The chance, in plain words: "All needs met. Chance to grow at each check: about 40%". Never "interval" or "chance/interval".
+
+When a requirement names a service, say what closes the gap ("A school nearby helps"), not the stat ("education below 50").
+
+## Checklist before merging a string change
+
+- [ ] Key exists in `en.ts` and `types.ts`, and nothing unused is left behind.
+- [ ] Follows the terms table (no `Lv`, no "tick", British spelling).
+- [ ] No leading or trailing spaces; caps only for state tags.
+- [ ] Any test that matched the old wording is updated in the same PR.
+- [ ] Read it at phone width in the game, next to the thing it describes.

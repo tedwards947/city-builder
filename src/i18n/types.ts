@@ -39,7 +39,7 @@ export interface TranslationSchema {
       needsSchool: string;
       growthBlockedAbandoned: string;
       fullyDeveloped: string;
-      toReachLevel: string;
+      levelOf: string;
       allMetGrowing: string;
       noZone: string;
       improvesAirQuality: string;
