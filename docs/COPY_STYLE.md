@@ -9,23 +9,24 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 - **Plain and direct.** Say what the player can do, what is wrong, and what to do about it. "Build a school nearby" beats "a school is needed in the vicinity".
 - **Second person for advice**, third person for state. "Build a park nearby" (advice); "Homes here are far from shops" (state).
 - **Warm, not cute.** The tutorial and the title can be playful. Tooltips and warnings stay neutral.
-- **No jargon the player never sees in the UI.** Internal words (tick, interval, threshold, distress, identity, trust as a number) need a plain-language gloss on first use, or should not appear.
+- **No jargon the player never sees in the UI.** Internal words (tick, interval, threshold, distress) need a plain-language gloss on first use, or should not appear. *Neighbourhood trust* and *identity* become player terms when the PC redesign ships (PC_DESIGN.md). Gloss them in the tutorial and the vibe and neighbourhood views (TODO y), but don't avoid them.
 
 ## Terms (one word per thing)
 
 | Concept | Use | Do not use |
 |---|---|---|
 | Building or zone level | **level** (prose), `level 2 of 3` (header) | `Lv`, `lvl`, `tier` |
-| Political capital | **political capital** in full; **PC** only in the HUD counter and the ordinance cost chips | "Pol. capital", "Pol. Capital" |
-| Time | **day** (game time shown to players). Use ticks only in developer views | "tick" in player copy, "/tick" |
+| Political capital | **PC** next to a number (the HUD, the cursor price, Inspect rows, toasts: "12 PC"); **political capital** in full in prose that explains it (tutorial, tooltips that define it) | "Pol. capital", "Pol. Capital" |
+| Time | **day** (game time shown to players); **quarter** for 90 days (the felt-tax window, owner 2026-11-29). Use ticks only in developer views | "tick" in player copy, "/tick" |
 | Remove a building | **Bulldoze** (verb), **bulldozing** | Clear, Demolish, Demolition |
 | Spelling | **British** (neighbourhood, centre, harbour, colour) | US forms, mixed in one file |
+| Roads | **street**, **avenue**, **highway** (the starting road link to the region), **freeway** (raised, unlocks at 20k), **ramp**, **freeway end** (the trumpet piece); interchange names as the toolbar gives them | "motorway", "interstate", "expressway" |
 | Zoned parcels | **lot** for a merged 2×2 site; **tile** for a grid square | "tiles" when the player means buildings |
 
 ## Formats
 
 - **Numbers:** plain digits with thousands separators (4,200), units after the number (4,200 MW, 1,250 units). Money: `$` before the amount ($2M).
-- **Money rates:** `/day` only.
+- **Rates:** per day only. Write `/day` in labels and number rows ("Upkeep: $120/day"), and "a day" in sentences ("Saves $2,400 a day"). Never per tick (TODO UI COPY 18).
 - **Warnings:** sentence case, one line, starting with the problem: "No road beside it: build a street or avenue." Use ✗ for a failed requirement and ⚠ for a warning that can be ignored. Do not mix the two for the same kind of message.
 - **State tags:** ALL CAPS, short, only for states the player can see on the map: ABANDONED, ON FIRE!, FULL.
 - **Lists of requirements:** a count first, then the list: "2 of 5 missing for level 2: Road access, Power coverage".
