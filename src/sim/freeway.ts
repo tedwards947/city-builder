@@ -134,6 +134,16 @@ function openFace(world: World, i: number, dir: number): number {
   return towards(world, i, qx === 0 ? LINK_E : LINK_W);
 }
 
+/**
+ * A free end of a run: if the unit of tile `i` is open towards `dir` through
+ * tile `i` and nothing is joined there yet, the other tile of that face;
+ * else -1. Where a piece that ends a run (a trumpet) meets it.
+ */
+export function freewayOpenEnd(world: World, i: number, dir: number): number {
+  const other = openFace(world, i, dir);
+  return other >= 0 && (world.layers.freeway[i] & dir) === 0 ? other : -1;
+}
+
 /** The tile of the unit of `i` that is the same line as the neighbour towards `dir` would join, or -1 if the unit is closed that way. */
 function faceTile(world: World, i: number, dir: number): number {
   for (const t of freewayUnit(world, i)) if (openFace(world, t, dir) >= 0) return t;

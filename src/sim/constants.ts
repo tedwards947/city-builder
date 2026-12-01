@@ -60,6 +60,9 @@ export const BUILDING_STATION_L          = 15;  // train station, curved: 2×2, 
 export const BUILDING_RAMP_ELEVATED      = 16;  // 2×1 ramp: ground track at the anchor end, elevated at the other
 export const BUILDING_RAMP_SUBWAY        = 17;  // 2×1 ramp: ground track at the anchor end, subway at the other
 export const BUILDING_STATION_ELEVATED   = 33;  // elevated train station: a 3-tile platform overhead and nothing on the ground (sim/buildingShapes.ts overheadPlatform; owner 2026-11-21)
+// Freeway interchange pieces (FREEWAY_DESIGN.md; shapes in sim/buildingShapes.ts, what each joins in sim/freewayPieces.ts).
+export const BUILDING_FREEWAY_RAMP       = 34;  // 2×1: its high end beside a freeway, its low end at a road
+export const BUILDING_FREEWAY_TRUMPET    = 35;  // 2×2: a freeway run ends into it on one side, a highway leaves on the other
 export const BUILDING_SUBWAY_STATION     = 18;  // 1×1 entrance over a 3-tile subway platform (sim/buildingShapes.ts subwayPlatform)
 export const BUILDING_AIRPORT            = 13;  // 12×5, one per city, never turned (shape and rules in sim/buildingShapes.ts)
 // Leisure (LEISURE_DESIGN.md; shapes in sim/buildingShapes.ts, rules and numbers in sim/leisure.ts and BALANCE.leisure).

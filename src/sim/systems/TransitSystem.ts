@@ -106,6 +106,7 @@ import {
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
   freewayCapacity, freewayJoins, hasFreewayJoinProviders, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
 import '../buildingTraffic';   // registers the doors and trips of BALANCE.transit.buildings
 import '../leisureTraffic';    // registers the attractions' doors and the tourists (LEISURE_DESIGN.md)
@@ -254,6 +255,13 @@ export class TransitSystem {
   private _fwVersion = -1;          // world.freewayVersion the list was made from
   private _fwJoins = 0;             // joins between a lead node and a road node
   private _fwCap = 1;               // BALANCE.freeway.capacity, read once per pass
+  private _fwLeads = 0;             // how many of _fwNodes are lead tiles; the rest are interchange pieces
+  // Interchange pieces (sim/freewayPieces.ts): one node each, on its anchor tile's freeway slot.
+  private _pieceKind!: Uint8Array;  // per tile: the building kind of the piece whose node is there, 0 = none (a lead tile's node, or nothing)
+  private _pieceTiles: number[] = [];
+  private readonly _pcCap: number[] = [];    // per piece kind: capacity and delay, read once per pass
+  private readonly _pcTime: number[] = [];
+  private _lastPieceRoads = '';     // the road classes the pieces may join, at the last pass
   private _railEasing = false;      // a track or crossing cost is still on its way to its new value
   private _curWeight = 1;           // road taken up per trip of the market being swept
   private _stBoard = new Float32Array(0);   // riders boarding per station, this iteration
@@ -331,12 +339,14 @@ export class TransitSystem {
       h = Math.imul(h ^ roadClass[i], 0x85ebca6b);
       h ^= h >>> 15;
     }
-    // Track, and the stations (a station cleared or brought back changes no track).
-    if (world.railVersion !== 0) {
-      h = Math.imul(h ^ world.railVersion, 0x9e3779b1);
+    // Track, and the stations (a station cleared or brought back changes no track). Likewise the
+    // freeway's interchange pieces, which matter only once a freeway has been laid.
+    const rails = world.railVersion !== 0, freeways = world.freewayVersion !== 0;
+    if (rails || freeways) {
+      if (rails) h = Math.imul(h ^ world.railVersion, 0x9e3779b1);
       const width = world.grid.width;
       for (const b of world.buildings) {
-        if (platformLevel(b.kind) === 0 && rampLevel(b.kind) === 0) continue;
+        if (!(rails && (platformLevel(b.kind) !== 0 || rampLevel(b.kind) !== 0)) && !(freeways && isFreewayPiece(b.kind))) continue;
         h = Math.imul(h ^ (b.ty * width + b.tx), 0x9e3779b1);
         h = Math.imul(h ^ (b.kind * 4 + ((b.rot ?? 0) & 3)), 0x85ebca6b);
         h ^= h >>> 15;
@@ -407,8 +417,11 @@ export class TransitSystem {
       this._railCount = 0;
       this._railEver = false;
       this._fwCount = 0;
+      this._fwLeads = 0;
       this._fwEver = false;
       this._fwVersion = -1;
+      this._pieceKind = new Uint8Array(n);
+      this._pieceTiles.length = 0;
       this._bfsQueue = new Int32Array(n);
       this._bfsFrom = new Int32Array(n);
       this._bfsSeen = new Uint32Array(n);
@@ -501,6 +514,15 @@ export class TransitSystem {
     }
     this._fwCap = freewayCapacity();
     tuning += `,${BALANCE.freeway.capacity},${BALANCE.freeway.speedMult}`;
+    let pieceRoads = '';
+    for (const kind in BALANCE.freeway.pieces) {
+      const p = freewayPieceNumbers(Number(kind));
+      this._pcCap[kind] = p.capacity; this._pcTime[kind] = p.time;
+      tuning += `,${p.capacity},${p.time}`;
+      pieceRoads += `${kind}:${p.roads.join('')},`;
+    }
+    // Which roads a piece may join decides the links, not only the costs: link again when it changes.
+    if (pieceRoads !== this._lastPieceRoads) { this._lastPieceRoads = pieceRoads; this._nbStale = true; }
     const RL = BALANCE.rail;
     tuning += `,${RL.speedMult},${RL.capacity},${RL.congestionDelay},${RL.jam.from},${RL.jam.delay},${RL.jam.power},${RL.rampTime},${RL.boardTime},${RL.junction3.delay},${RL.junction3.capacityMult},${RL.junction4.delay},${RL.junction4.capacityMult},${RL.crossing.carDelay},${RL.crossing.trainDelay}`;
     const changed = force || world.traffic !== data || h !== this._lastInputHash || tuning !== this._lastTuning;
@@ -667,8 +689,9 @@ export class TransitSystem {
     // And for freeway nodes whose lead tile has gone.
     if (this._fwEver) {
       const fw = world.layers.freeway, base = FREEWAY_SLOT * n, lead = FREEWAY_PRESENT | FREEWAY_LEAD;
+      const building = world.layers.building;
       for (let i = 0; i < n; i++) {
-        if ((fw[i] & lead) === lead) continue;
+        if ((fw[i] & lead) === lead || isFreewayPiece(building[i])) continue;   // a piece's node is on one of its tiles
         const node = base + i;
         cost[node] = 0;
         for (let k = 0; k < markets.length; k++) {
@@ -804,22 +827,43 @@ export class TransitSystem {
     const fw = world.layers.freeway;
     const base = FREEWAY_SLOT * n, lead = FREEWAY_PRESENT | FREEWAY_LEAD;
     this._fwJoins = 0;
-    if (world.freewayVersion === 0) { this._fwCount = 0; return; }
+    // The pieces of the last linking are no longer nodes until found again below.
+    const pieceKind = this._pieceKind;
+    for (const i of this._pieceTiles) pieceKind[i] = 0;
+    this._pieceTiles.length = 0;
+    if (world.freewayVersion === 0) { this._fwCount = 0; this._fwLeads = 0; return; }
+    const push = (node: number) => {
+      if (this._fwCount >= this._fwNodes.length) { const grown = new Int32Array(Math.max(64, this._fwNodes.length * 2)); grown.set(this._fwNodes); this._fwNodes = grown; }
+      this._fwNodes[this._fwCount++] = node;
+    };
     if (this._fwVersion !== world.freewayVersion) {
       this._fwVersion = world.freewayVersion;
-      let count = 0;
-      for (let i = 0; i < n; i++) {
-        if ((fw[i] & lead) !== lead) continue;
-        if (count >= this._fwNodes.length) { const grown = new Int32Array(Math.max(64, this._fwNodes.length * 2)); grown.set(this._fwNodes); this._fwNodes = grown; }
-        this._fwNodes[count++] = base + i;
-      }
-      this._fwCount = count;
+      this._fwCount = 0;
+      for (let i = 0; i < n; i++) if ((fw[i] & lead) === lead) push(base + i);
+      this._fwLeads = this._fwCount;
     }
-    if (this._fwCount === 0) return;
+    this._fwCount = this._fwLeads;   // the lead tiles first; the pieces' nodes are added after them
+    if (this._fwLeads === 0) return;
     this._fwEver = true;
     const nb = this._nb, nodes = this._fwNodes;
     const isLead = (i: number) => i >= 0 && i < n && (fw[i] & lead) === lead;
-    for (let q = 0; q < this._fwCount; q++) {
+    // An interchange piece that stands at a freeway and at a road is one node (on its anchor tile,
+    // which holds no freeway), tied to the lead tile and to each of its roads. Its own cost and
+    // capacity (_updateCosts) are what passing through it takes, so the ties themselves take no time.
+    for (const b of world.buildings) {
+      if (!isFreewayPiece(b.kind)) continue;
+      const links = freewayPieceLinks(world, b.tx, b.ty, b.kind, b.rot ?? 0);
+      if (!freewayPieceJoined(links)) continue;
+      const anchor = b.ty * width + b.tx, node = base + anchor;
+      pieceKind[anchor] = b.kind;
+      this._pieceTiles.push(anchor);
+      push(node);
+      this._addPortal(node, base + links.lead, -1, 0);
+      this._addPortal(base + links.lead, node, -1, 0);
+      for (const r of links.roads) { this._addPortal(node, r, -1, 0); this._addPortal(r, node, -1, 0); }
+      this._fwJoins++;
+    }
+    for (let q = 0; q < this._fwLeads; q++) {
       const node = nodes[q], i = node - base, links = fw[i] & FREEWAY_LINKS;
       // The neighbour table's order: W, E, N, S. A lead tile joins the lead tiles its links name, nothing else.
       if ((links & LINK_W) && isLead(i - 1)) nb[node * 4] = node - 1;
@@ -886,12 +930,16 @@ export class TransitSystem {
     }
     // Freeway lead tiles: costed like a road, with the freeway's own speed and capacity.
     if (this._fwCount > 0) {
-      const fwNodes = this._fwNodes, fwCap = this._fwCap;
+      const fwNodes = this._fwNodes, fwCap = this._fwCap, leads = this._fwLeads;
       const speed = BALANCE.freeway.speedMult, fwBase = 1 / (speed > 0 ? speed : 1);
+      const pieceKind = this._pieceKind, pcCap = this._pcCap, pcTime = this._pcTime, slot = FREEWAY_SLOT * this._n;
       for (let q = 0; q < this._fwCount; q++) {
         const node = fwNodes[q];
-        const over = Math.min(trafficVolume(data, node) / fwCap, CONGESTION_CAP) - T.freeFlow;
-        const target = fwBase * (over > 0 ? 1 + T.congestionDelay * over : 1);
+        // A lead tile, or (after them in the list) an interchange piece with its own capacity and delay.
+        const kind = q < leads ? 0 : pieceKind[node - slot];
+        const room = kind === 0 ? fwCap : pcCap[kind], time = kind === 0 ? fwBase : pcTime[kind];
+        const over = Math.min(trafficVolume(data, node) / room, CONGESTION_CAP) - T.freeFlow;
+        const target = time * (over > 0 ? 1 + T.congestionDelay * over : 1);
         cost[node] = cost[node] === 0 || this._firstIteration ? target : cost[node] + (target - cost[node]) * COST_EASE;
       }
     }
@@ -1554,7 +1602,7 @@ export class TransitSystem {
     const first = this._firstIteration;
     const roads = this._nodes, roadCount = this._nodeCount;
     const n = this._n, railCap = this._railCap;
-    const fwFrom = FREEWAY_SLOT * n, fwCap = this._fwCap;
+    const fwFrom = FREEWAY_SLOT * n, fwCap = this._fwCap, pieceKind = this._pieceKind, pcCap = this._pcCap;
 
     let moved = 0;
     for (let k = 0; k < roadCount; k++) {
@@ -1562,7 +1610,7 @@ export class TransitSystem {
       const r = raw[i], o = out[i], before = prev[i];
       if (r === 0 && o === 0 && before === 0) continue;
       prev[i] = r;
-      const cap = i < n ? roadCapacity(roadClass[i]) : i >= fwFrom ? fwCap : (railCap[i - n] || 1);
+      const cap = i < n ? roadCapacity(roadClass[i]) : i >= fwFrom ? (pieceKind[i - fwFrom] !== 0 ? pcCap[pieceKind[i - fwFrom]] : fwCap) : (railCap[i - n] || 1);
       let next: number;
       if (first) {
         next = r;

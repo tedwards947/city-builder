@@ -25,6 +25,7 @@ import { ROAD_NONE, ZONE_NONE, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from '.
 import { buildingTrace } from './buildingTrace';
 import { railLinks, rampOther, stationPeak, stationTiles, LINK_N, LINK_E, LINK_S, LINK_W } from '../sim/rail';
 import { hasFreeway, isFreewayLead, freewayLinks } from '../sim/freeway';
+import { isFreewayPiece, freewayPieceLoad } from '../sim/freewayPieces';
 import { rampLevel } from '../sim/buildingShapes';
 import { t } from '../i18n';
 import {
@@ -209,10 +210,20 @@ export class TrafficOverlay {
     for (let ty = bounds.y0; ty <= bounds.y1; ty++) {
       for (let tx = bounds.x0; tx <= bounds.x1; tx++) {
         const i = ty * width + tx;
-        if (!hasFreeway(world, i)) continue;
+        const piece = isFreewayPiece(world.layers.building[i]);
+        if (!piece && !hasFreeway(world, i)) continue;
         const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx)));
         const sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
         const size = Math.ceil(ts) + 1;
+        if (piece) {
+          // An interchange piece: every tile of it by the piece's own load (its capacity, not the freeway's), in a dark edge.
+          const anchor = world.buildingAnchorAt(i);
+          ctx.fillStyle = 'rgba(20,24,30,0.95)';
+          ctx.fillRect(sx, sy, size, size);
+          ctx.fillStyle = loadColor(data ? freewayPieceLoad(data, anchor, world.layers.building[i]) : 0);
+          ctx.fillRect(sx + inset, sy + inset, size - 2 * inset, size - 2 * inset);
+          continue;
+        }
         ctx.fillStyle = 'rgba(255,255,255,0.95)';
         ctx.fillRect(sx, sy, size, size);
         ctx.fillStyle = loadColor(data ? freewayLoad(world, data, i) : 0);
