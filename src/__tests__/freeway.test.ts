@@ -33,7 +33,7 @@ function runEast(x0: number, x1: number, y: number): void {
   for (let x = x0; x <= x1; x++) { lay(x, y); if (x > x0) expect(w.linkFreeway(at(x, y), LINK_W)).toBe(true); }
 }
 
-beforeEach(() => { w = landWorld(24); w.connections = []; w.budget.money = 1_000_000; });
+beforeEach(() => { w = landWorld(24); w.connections = []; w.budget.money = 1_000_000; w.politics.peakPopulation = 1_000_000; });   // a city that has unlocked freeways
 
 describe('where a freeway may go', () => {
   it('over land, water, any road and ground track; not over a building, a zone or elevated track', () => {

@@ -43,11 +43,14 @@ import { autoRoadPath } from './autoRoad';
 import { autoRailPath } from './autoRail';
 import { planZoneFill } from './zoneFill';
 import type { ZoneMode } from './zoneFill';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET } from '../sim/constants';
+import { BuildFreewayCommand } from '../commands/BuildFreewayCommand';
+import { planFreeway } from './freewayPlan';
 
 /** How the road tools lay roads: by dragging, or click a start then click an end. */
 export type RoadMode = 'manual' | 'auto';
 
-export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus';
+export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayTrumpet';
 
 const ROAD_TOOL_CLASS: Partial<Record<Tool, number>> = {
   // The tool lays the highway class specifically.
@@ -63,6 +66,7 @@ const BUILDING_TOOL_KIND: Partial<Record<Tool, number>> = {
   largePower: BUILDING_LARGE_POWER_PLANT, largeWater: BUILDING_LARGE_WATER_PLANT, largeSewage: BUILDING_LARGE_SEWAGE_PLANT, seaport: BUILDING_SEAPORT, airport: BUILDING_AIRPORT,
   station: BUILDING_STATION, stationL: BUILDING_STATION_L, stationElevated: BUILDING_STATION_ELEVATED,
   rampElevated: BUILDING_RAMP_ELEVATED, rampSubway: BUILDING_RAMP_SUBWAY, subwayStation: BUILDING_SUBWAY_STATION,
+  freewayRamp: BUILDING_FREEWAY_RAMP, freewayTrumpet: BUILDING_FREEWAY_TRUMPET,
   police: BUILDING_POLICE, fire: BUILDING_FIRE, school: BUILDING_SCHOOL,
   hospital: BUILDING_HOSPITAL, park: BUILDING_PARK,
 };
@@ -98,7 +102,25 @@ export function trackLevelForTool(tool: Tool): number | undefined {
 
 /** Tools that paint along a drag instead of panning. */
 export function isPaintTool(tool: Tool): boolean {
-  return tool in ROAD_TOOL_CLASS || tool in TRACK_TOOL_LEVEL || tool in ZONE_TOOL_ZONE || tool === 'bulldoze' || isLandscapeTool(tool);
+  return tool in ROAD_TOOL_CLASS || tool in TRACK_TOOL_LEVEL || tool in ZONE_TOOL_ZONE || tool === 'bulldoze' || isLandscapeTool(tool) || tool === 'freeway';
+}
+
+/**
+ * Lay the freeway the tool's plan gives for a drag from `start` to `end`
+ * (input/freewayPlan.ts), as one undo step, or none of it. Returns null when
+ * it was laid; else why not: a FailReason worth telling the player (funds,
+ * locked), or 'plan' when the plan itself cannot be laid (the preview says why).
+ */
+export function buildFreeway(world: World, history: CommandHistory, start: TilePos, end: TilePos, axis: Axis | null): FailReason | 'plan' | null {
+  const plan = planFreeway(world, start, end, axis);
+  if (!plan.ok) return 'plan';
+  history.beginBatch();
+  for (const u of plan.units) {
+    const cmd = new BuildFreewayCommand(u.tx, u.ty, u.shape, u.links, u.tryLinks);
+    if (!history.run(cmd)) { history.cancelBatch(); return cmd.failReason ?? 'plan'; }
+  }
+  history.endBatch();
+  return null;
 }
 
 /**
@@ -153,6 +175,7 @@ interface Stroke {
   axis: Axis | null;        // roads only: locked once the pointer leaves the start tile
   visited: Set<number>;     // tile indices already handled in this stroke
   brushed: number[] | null; // landscape tools: the tiles gathered so far, in order (applied on release)
+  planned: boolean;         // the freeway tool: nothing is laid while dragging; the whole plan is laid on release
 }
 
 export class InputController {
@@ -353,7 +376,7 @@ export class InputController {
   // ── Auto road mode ──────────────────────────────────────────────────────────
 
   private _autoRoadTool(tool: Tool): boolean {
-    return (tool in ROAD_TOOL_CLASS || tool in TRACK_TOOL_LEVEL) && this.getRoadMode() === 'auto';
+    return (tool in ROAD_TOOL_CLASS || tool in TRACK_TOOL_LEVEL || tool === 'freeway') && this.getRoadMode() === 'auto';
   }
 
   /**
@@ -382,6 +405,13 @@ export class InputController {
     const tool = this.getTool();
     if (!start) {
       this.autoStart = { tool, world: this.getWorld(), tile };
+      return;
+    }
+    if (tool === 'freeway') {
+      // The freeway's plan (freewayPlan.ts): all of it or none. A plan that cannot be laid keeps the start.
+      const why = buildFreeway(this.getWorld(), this.getHistory(), start, tile, null);
+      if (why === null) this.autoStart = null;
+      else if (why !== 'plan') this.onRejected?.(why);
       return;
     }
     // Track finds its own way (autoRail.ts); with no way there, the click does nothing and the start is kept.
@@ -451,7 +481,8 @@ export class InputController {
   private _beginStroke(tool: Tool, tile: TilePos): void {
     const history = this.getHistory();
     const landscape = isLandscapeTool(tool);
-    if (!landscape) history.beginBatch();
+    const planned = tool === 'freeway';
+    if (!landscape && !planned) history.beginBatch();
     this.stroke = {
       tool, history,
       world: this.getWorld(),
@@ -459,8 +490,16 @@ export class InputController {
       axis: null,
       visited: new Set(),
       brushed: landscape ? [] : null,
+      planned,
     };
+    if (planned) return;
     if (landscape) this._brush([tile]); else this._paintTiles([tile]);
+  }
+
+  /** The freeway being dragged out (nothing is laid until release): where it started, where the pointer is, and its first leg's axis. Null otherwise. */
+  get freewayDrag(): { start: TilePos; end: TilePos; axis: Axis | null } | null {
+    const s = this.stroke;
+    return s && s.planned && s.world === this.getWorld() ? { start: s.start, end: s.last, axis: s.axis } : null;
   }
 
   /** The landscape stroke under way, as tile indices, or null. */
@@ -498,6 +537,12 @@ export class InputController {
     const s = this.stroke;
     if (!s) return;
     if (tile.tx === s.last.tx && tile.ty === s.last.ty) return;
+    if (s.planned) {
+      // The freeway: only note where the pointer is. Its first leg runs along the axis it first moved on.
+      if (s.axis === null) s.axis = dominantAxis(s.start, tile);
+      s.last = tile;
+      return;
+    }
     if (s.tool in ROAD_TOOL_CLASS || s.tool in TRACK_TOOL_LEVEL) {
       // Roads: a straight line from the drag start, locked to the axis the
       // pointer first moved along.
@@ -539,7 +584,11 @@ export class InputController {
     const s = this.stroke;
     if (!s) return;
     this.stroke = null;
-    if (s.brushed) this._applyBrushed(s);
+    if (s.planned) {
+      if (s.world !== this.getWorld()) return;
+      const why = buildFreeway(s.world, s.history, s.start, s.last, s.axis);
+      if (why !== null && why !== 'plan') this.onRejected?.(why);
+    } else if (s.brushed) this._applyBrushed(s);
     else s.history.endBatch();
   }
 
@@ -547,7 +596,7 @@ export class InputController {
     const s = this.stroke;
     if (!s) return;
     this.stroke = null;
-    if (!s.brushed) s.history.cancelBatch();
+    if (!s.brushed && !s.planned) s.history.cancelBatch();
   }
 
   private _applyTool(tx: number, ty: number): void {

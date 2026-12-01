@@ -156,6 +156,7 @@ export interface TranslationSchema {
     neighbourhoodLegend: { full: string; half: string; empty: string; edges: string; trustPct: string; fewHomes: string };
     vibeLegend: { green: string; greenUp: string; greenDown: string; egal: string; egalUp: string; egalDown: string; planned: string; plannedUp: string; plannedDown: string; strength: string; strong: string; mild: string; neutral: string; note: string };
     trafficLegend: { roads: string; track: string; commute: string; onHover: string; empty: string; free: string; busy: string; full: string; over2: string; over4: string; riders: string; overCapacity: string; short: string; long: string; cutOff: string; market: { shopping: string; jobs: string; goods: string; exports: string; visitors: string; leisure: string; event: string } };
+    freeway: { blocked: string; offMap: string; tooTight: string; notAnEnd: string; locked: string; name: string; carries: string; notJoined: string; pieceNoFreeway: string; pieceNoRoad: string; pieceTraffic: string };
     rail: { offMap: string; blocked: string; hasTrack: string; crossing: string; noRoute: string };
     econ: {
       title: string;
@@ -393,6 +394,9 @@ export interface TranslationSchema {
       street: string;
       avenue: string;
       highway: string;
+      freeway: string;
+      freewayRamp: string;
+      freewayTrumpet: string;
       res: string;
       com: string;
       ind: string;
@@ -535,6 +539,9 @@ export interface TranslationSchema {
       street: string;
       avenue: string;
       highway: string;
+      freeway: string;
+      freewayRamp: string;
+      freewayTrumpet: string;
       res: string;
       com: string;
       ind: string;
@@ -624,6 +631,8 @@ export interface TranslationSchema {
     station: string;
     stationElevated: string;
     rampElevated: string;
+    freewayRamp: string;
+    freewayTrumpet: string;
     rampSubway: string;
     subwayStation: string;
     policeStation: string;

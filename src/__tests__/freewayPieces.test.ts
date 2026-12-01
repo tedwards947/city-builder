@@ -51,6 +51,7 @@ beforeEach(() => {
   w = landWorld(64);
   w.connections = [];
   w.budget.money = 10_000_000;
+  w.politics.peakPopulation = 1_000_000;   // a city that has unlocked freeways
   transit = new TransitSystem();
   pass = 0;
 });

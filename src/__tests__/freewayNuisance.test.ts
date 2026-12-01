@@ -40,6 +40,7 @@ beforeEach(() => {
   w.connections = [];
   w.budget.money = 10_000_000;
   w.budget.politicalCapital = 1000;
+  w.politics.peakPopulation = 1_000_000;   // a city that has unlocked freeways (phase 5: BuildFreewayCommand refuses with 'locked' before 20k)
 });
 afterEach(() => { Object.assign(N, shipped); });
 

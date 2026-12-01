@@ -1,7 +1,7 @@
 import { Command } from './Command';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { freewayBuildCost, freewayShapeTiles, freewayRemovalTiles, hasFreeway, type FreewayShape } from '../sim/freeway';
+import { freewayBuildCost, freewayShapeTiles, freewayRemovalTiles, freewayUnlocked, hasFreeway, type FreewayShape } from '../sim/freeway';
 import type { PcCharges } from '../sim/politics';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
 
@@ -16,6 +16,7 @@ export class BuildFreewayCommand extends Command {
   private readonly ty: number;
   private readonly shape: FreewayShape;
   private readonly links: number;
+  private readonly tryLinks: number;
   private done = false;
   private cost = 0;
   private trees: { i: number; veg: number }[] = [];
@@ -24,17 +25,21 @@ export class BuildFreewayCommand extends Command {
   /**
    * `links`: LINK_ bits (sim/rail.ts) of the directions in which the new unit
    * must join the unit already standing next to it. If any of those joins
-   * cannot be made, nothing is laid.
+   * cannot be made, nothing is laid. `tryLinks`: directions to join in if
+   * they can be, and to leave alone if not. Refused with 'locked' until the
+   * city has unlocked freeways (sim/freeway.ts freewayUnlocked).
    */
-  constructor(tx: number, ty: number, shape: FreewayShape, links = 0) {
+  constructor(tx: number, ty: number, shape: FreewayShape, links = 0, tryLinks = 0) {
     super();
     this.tx = tx;
     this.ty = ty;
     this.shape = shape;
     this.links = links;
+    this.tryLinks = tryLinks;
   }
 
   execute(world: World): boolean {
+    if (!freewayUnlocked(world)) { this.failReason = 'locked'; return false; }
     const cost = freewayBuildCost(world, this.tx, this.ty, this.shape);
     if (cost === null) return false;
     if (world.budget.money < cost) { this.failReason = 'funds'; return false; }
@@ -46,6 +51,8 @@ export class BuildFreewayCommand extends Command {
     for (let d = 1; d <= 8; d <<= 1) {
       if ((this.links & d) && !world.linkFreeway(tiles[0], d)) { this.takeBack(world); return false; }
     }
+    // Joins that are welcome but not needed: a run that happens to meet another run's free end.
+    for (let d = 1; d <= 8; d <<= 1) if (this.tryLinks & d) world.linkFreeway(tiles[0], d);
     this.done = true;
     this.cost = cost;
     world.budget.money -= cost;

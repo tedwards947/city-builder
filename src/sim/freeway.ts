@@ -324,3 +324,28 @@ export function freewayMaintenance(world: World): number {
   upkeepCache.set(world, { version: world.freewayVersion, upkeep });
   return upkeep;
 }
+
+// ── The unlock ───────────────────────────────────────────────────────────────
+
+/**
+ * Set to skip the population unlock: main.ts sets it with ?debug=true, so a
+ * freeway can be tried on any city.
+ */
+export const freewayUnlock = { skip: false };
+
+/** Residents a city must have had before freeways and their pieces can be built (BALANCE.freeway.unlockPopulation; 0 = no lock). */
+export function freewayUnlockPopulation(): number {
+  const need = BALANCE.freeway.unlockPopulation;
+  return need > 0 ? need : 0;
+}
+
+/**
+ * Whether the city may build freeways yet: once its population has reached
+ * the unlock (the highest it has been credited for counts, so it stays
+ * unlocked if the city shrinks), as leisure buildings and capstones unlock.
+ */
+export function freewayUnlocked(world: World): boolean {
+  if (freewayUnlock.skip) return true;
+  const need = freewayUnlockPopulation();
+  return need <= 0 || Math.max(world.stats.population, world.politics.peakPopulation) >= need;
+}
