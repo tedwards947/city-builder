@@ -137,6 +137,11 @@ export class TransitSystem {
    * cheap (under about 10 ms on a 20k city) and runs whole, as before. Not balance: tests lower it.
    */
   static stagedFromRoads = 2000;
+  /**
+   * After a road edit, the most a frame spends on the pass's rounds (refreshInFrames), in ms. At least
+   * one round always runs, so a big city takes one round a frame and a small one several.
+   */
+  static frameBudgetMs = 6;
   /** The tick after a growth pass, when EconomySystem is at its dearest: a staged pass does no work on it. */
   static economyTick(tick: number): boolean {
     return (tick - 1) % BALANCE.growth.tickInterval === 0;
@@ -153,6 +158,7 @@ export class TransitSystem {
   private _room!: Float32Array;     // capacity left at each door
   private _catchUp = 0;              // extra passes still owed on the coming ticks (see update)
   private _stage = 0;                // a daily pass spread over ticks: 0 = none running, else in progress (see update)
+  private _afterEdit = false;        // the pass under way follows a road edit and is spread over frames (refreshInFrames)
   private _iterLeft = 0;             // rounds the running pass may still take
   private _wasOpen: boolean[] = [];  // per market: whether buildings gave it doors on the last pass (see MarketDef.occasional)
   private _bldCap!: Float32Array;   // the part of each door's capacity that buildings added, this market
@@ -283,6 +289,15 @@ export class TransitSystem {
    */
   update(world: World): void {
     const due = world.tick % BALANCE.transit.flowInterval === 0;
+    if (this._afterEdit && this._stage > 0) {
+      // A pass after a road edit is being spread over frames: it stands in for this tick's work, a
+      // due daily pass included (it is the fresher one). Roads changed again: start it over.
+      if (this._n !== world.grid.width * world.grid.height) { this._afterEdit = false; this._run(world, ITERATIONS_PER_PASS, false); return; }
+      if (this._roadHash(world) !== this._lastRoadHash) { this._startAfterEdit(world); return; }
+      if (this._iterLeft > 0 && !this._data.settled) this._step(world);
+      else this._finishAfterEdit(world);
+      return;
+    }
     if (this._stage > 0) {
       if (due || this._n !== world.grid.width * world.grid.height || this._roadHash(world) !== this._lastRoadHash) {
         // Roads changed under the pass (or the next one is due already): settle it in full now.
@@ -325,7 +340,52 @@ export class TransitSystem {
   refreshIfRoadsChanged(world: World): void {
     if (this._n !== world.grid.width * world.grid.height) return; // no pass has run yet
     if (this._roadHash(world) === this._lastRoadHash) return;
+    this._afterEdit = false;
     this._run(world, ITERATIONS_AFTER_EDIT, false);
+  }
+
+  /**
+   * Call every frame (main.ts): what refreshIfRoadsChanged does, spread over frames, so deleting
+   * roads in quick succession does not stall the game (owner 2026-12-01; a whole pass was about
+   * 110 ms on fullcity). A road edit starts the pass (it reads the inputs, about 8 ms on fullcity);
+   * each following frame runs its rounds, as many as fit in `frameBudgetMs` (at least one); the
+   * frame after the last round works out the way, congestion and accessibility and publishes.
+   * Another edit before then starts it over, so a burst of edits ends in one finished pass, about
+   * 0.25 s after the last one on fullcity. Also while paused. A city with fewer than
+   * `stagedFromRoads` road tiles runs the pass whole at once, as before: it is cheap.
+   */
+  refreshInFrames(world: World, now: () => number = () => performance.now()): void {
+    if (this._n !== world.grid.width * world.grid.height) return; // no pass has run yet
+    if (this._roadHash(world) !== this._lastRoadHash) {
+      if (world.index.roadCount < TransitSystem.stagedFromRoads) this.refreshIfRoadsChanged(world);
+      else this._startAfterEdit(world);
+      return;
+    }
+    if (!this._afterEdit || this._stage === 0) return;
+    if (this._iterLeft > 0 && !this._data.settled) {
+      const t0 = now();
+      do this._step(world); while (this._iterLeft > 0 && !this._data.settled && now() - t0 < TransitSystem.frameBudgetMs);
+      return;
+    }
+    this._finishAfterEdit(world);
+  }
+
+  /** Whether a pass after a road edit is still being spread over frames (its traffic is not published yet). */
+  get settlingAfterEdit(): boolean { return this._afterEdit && this._stage > 0; }
+
+  /** Start a pass after a road edit, replacing any pass under way; its rounds follow on the next frames. */
+  private _startAfterEdit(world: World): void {
+    this._stage = 0;
+    this._afterEdit = false;
+    if (!this._begin(world, ITERATIONS_AFTER_EDIT, false)) return;
+    this._stage = 1;
+    this._afterEdit = true;
+  }
+
+  private _finishAfterEdit(world: World): void {
+    this._stage = 0;
+    this._afterEdit = false;
+    this._finish(world);
   }
 
   /** Hash of where the roads are and what class each is. */
@@ -370,6 +430,7 @@ export class TransitSystem {
   /** A whole pass in this tick (a road edit, recompute, the first pass): replaces any pass under way. */
   private _run(world: World, rounds: number, force: boolean): void {
     this._stage = 0;
+    this._afterEdit = false;
     if (!this._begin(world, rounds, force)) return;
     while (this._iterLeft > 0 && !this._data.settled) this._step(world);
     this._finish(world);

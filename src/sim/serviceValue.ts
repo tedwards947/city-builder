@@ -40,7 +40,7 @@ import type { World } from './World';
 import { ZONE_R, BUILDING_PARK } from './constants';
 import { countsAsPark } from './leisure';
 import { BALANCE } from '../data/balance';
-import { computeServiceCoverage } from './systems/ServiceSystem';
+import { computeServiceCoverage, serviceCoverageTiles } from './systems/ServiceSystem';
 import { footprintTiles, footprintEdge } from './buildingShapes';
 import { hasCapacity, seatsIfOpened, seatsIfClosed, type SeatChange } from './serviceCapacity';
 
@@ -140,6 +140,35 @@ function kindCoverage(world: World, kind: number): KindCoverage {
   return fresh;
 }
 
+const ownCache = new WeakMap<World, { key: number; tiles: Map<string, Int32Array> }>();
+
+/**
+ * The standing building `b`'s own coverage. Taken from its kind's coverage when that is already worked
+ * out for the map as it is; otherwise walked for `b` alone and remembered until a road or building
+ * changes. A service capstone's running cost asks for this every tick, and after a road edit walking
+ * every building of its kind (every school, for the university) took about 20 ms on fullcity.
+ */
+function ownCoverage(world: World, b: { kind: number; tx: number; ty: number }): Int32Array | undefined {
+  const key = coverageKey(world);
+  const anchor = world.grid.idx(b.tx, b.ty);
+  const group = coverageGroup(b.kind);
+  const kc = cache.get(world)?.get(group);
+  if (kc && kc.key === key) {
+    const t = kc.own.get(anchor);
+    if (t) return t;
+  }
+  let c = ownCache.get(world);
+  if (!c || c.key !== key) { c = { key, tiles: new Map() }; ownCache.set(world, c); }
+  const id = `${anchor}:${b.kind}:${serviceRange(b.kind) ?? -1}`;
+  let tiles = c.tiles.get(id);
+  if (!tiles) {
+    if (!world.buildings.some((s) => s.tx === b.tx && s.ty === b.ty && s.kind === b.kind)) return undefined;
+    tiles = serviceCoverageTiles(world, b.tx, b.ty, b.kind);
+    c.tiles.set(id, tiles);
+  }
+  return tiles;
+}
+
 /**
  * How many standing buildings of `kind` cover each tile (tile index → count;
  * a tile that is not covered is absent). The simulation's own coverage, along
@@ -156,7 +185,7 @@ export function coveredBy(world: World, kind: number): ReadonlyMap<number, numbe
  * them too). A service capstone's running cost is charged on these (sim/runningCost.ts).
  */
 export function residentsCoveredBy(world: World, b: { kind: number; tx: number; ty: number }): number {
-  const tiles = kindCoverage(world, coverageGroup(b.kind)).own.get(world.grid.idx(b.tx, b.ty));
+  const tiles = ownCoverage(world, b);
   if (!tiles) return 0;
   let n = 0;
   for (let k = 0; k < tiles.length; k++) n += residentsAt(world, tiles[k]);

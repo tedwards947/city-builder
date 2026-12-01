@@ -100,6 +100,56 @@ export function computeServiceCoverage(
   return covered;
 }
 
+const walkScratch = { n: 0, seen: new Uint32Array(0), covered: new Uint32Array(0), queue: new Int32Array(0), dist: new Uint32Array(0), stamp: 0 };
+
+/**
+ * The same tiles as computeServiceCoverage, as a list (in no set order), by a walk over typed arrays
+ * shared between calls: several times faster on a whole-city walk (a service capstone's coverage).
+ */
+export function serviceCoverageTiles(
+  world: World,
+  tx: number,
+  ty: number,
+  kind: number,
+  range: number = serviceRange(kind) ?? 4,
+): Int32Array {
+  const { width, height } = world.grid;
+  const n = width * height;
+  const W = walkScratch;
+  if (W.n !== n) { W.n = n; W.seen = new Uint32Array(n); W.covered = new Uint32Array(n); W.queue = new Int32Array(n); W.dist = new Uint32Array(n); W.stamp = 0; }
+  if (++W.stamp === 0xffffffff) { W.seen.fill(0); W.covered.fill(0); W.stamp = 1; }
+  const stamp = W.stamp, seen = W.seen, covered = W.covered, queue = W.queue, dist = W.dist;
+  const roadClass = world.layers.roadClass;
+  const out: number[] = [];
+  const cover = (t: number) => { if (covered[t] !== stamp) { covered[t] = stamp; out.push(t); } };
+  const own = footprintTiles(width, height, tx, ty, kind) ?? [ty * width + tx];
+  for (const i of own) cover(i);
+  let qn = 0;
+  const seed = (i: number) => {
+    if (!isAccessRoad(roadClass[i]) || seen[i] === stamp) return;
+    seen[i] = stamp; queue[qn] = i; dist[qn++] = 0;
+  };
+  for (const i of own) seed(i);
+  for (const i of footprintEdge(width, height, own)) seed(i);
+  for (let qi = 0; qi < qn; qi++) {
+    const idx = queue[qi], d = dist[qi];
+    const rx = idx % width, ry = (idx - rx) / width;
+    for (let y = Math.max(0, ry - 1); y <= Math.min(height - 1, ry + 1); y++) {
+      for (let x = Math.max(0, rx - 1); x <= Math.min(width - 1, rx + 1); x++) cover(y * width + x);
+    }
+    if (d >= range) continue;
+    const step = (ni: number) => {
+      if (roadClass[ni] === ROAD_NONE || seen[ni] === stamp) return;
+      seen[ni] = stamp; queue[qn] = ni; dist[qn++] = d + 1;
+    };
+    if (rx > 0) step(idx - 1);
+    if (rx < width - 1) step(idx + 1);
+    if (ry > 0) step(idx - width);
+    if (ry < height - 1) step(idx + width);
+  }
+  return Int32Array.from(out);
+}
+
 /** The five coverage layers, in the order ServiceSystem keeps its copies. */
 const LAYER_OF_KIND: Record<number, number> = {
   [BUILDING_POLICE]: 1, [BUILDING_FIRE]: 2, [BUILDING_SCHOOL]: 3, [BUILDING_HOSPITAL]: 4,

@@ -11,7 +11,7 @@ import {
   BUILDING_SCHOOL, BUILDING_UNIVERSITY, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET,
 } from '../sim/constants';
 import { WHOLE_CITY, isServiceCapstone, serviceBaseKind, serviceRange } from '../sim/capstones';
-import { ServiceSystem } from '../sim/systems/ServiceSystem';
+import { ServiceSystem, computeServiceCoverage, serviceCoverageTiles } from '../sim/systems/ServiceSystem';
 import { buildingSeats, homeSeat } from '../sim/serviceCapacity';
 import { coveredBy, residentsCoveredBy, isServiceKind, serviceClosureValue, serviceOpeningValue } from '../sim/serviceValue';
 import { pcCap, pcQuote } from '../sim/politics';
@@ -227,5 +227,25 @@ describe('coverage of standing buildings is remembered', () => {
     // So is a new building.
     school();
     expect(coveredBy(w, BUILDING_SCHOOL)).not.toBe(cut);
+  });
+});
+
+// The running cost walks a capstone's coverage with serviceCoverageTiles (typed arrays): the same tiles as
+// computeServiceCoverage, which the preview and everything else use.
+describe('serviceCoverageTiles', () => {
+  it('covers exactly the tiles computeServiceCoverage does, for a small kind and a capstone', () => {
+    university();
+    school();
+    w.setRoad(60, ROW + 1, ROAD_STREET);   // a side street, so the walk branches
+    const same = (x: number, y: number, kind: number, range?: number) => {
+      const set = computeServiceCoverage(w, x, y, kind, range);
+      const list = serviceCoverageTiles(w, x, y, kind, range);
+      expect(new Set(list).size).toBe(list.length);   // each tile once
+      expect([...list].sort((a, b) => a - b)).toEqual([...set].sort((a, b) => a - b));
+    };
+    same(10, ROW + 1, BUILDING_SCHOOL);
+    same(40, ROW + 1, BUILDING_UNIVERSITY);
+    same(40, ROW + 1, BUILDING_UNIVERSITY, 3);
+    same(70, ROW + 2, BUILDING_SCHOOL);           // touching no road: its own tile only
   });
 });
