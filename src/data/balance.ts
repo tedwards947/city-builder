@@ -204,6 +204,13 @@ export const BALANCE = {
     // point's track and get off at whichever station suits them. They pay no fare. No freight, and
     // residents do not ride out (rail out is after v1).
     rail: { visitors: 200 }, // owner 2026-11-21: about 3× a highway. new_city2: 122 in (pull and shops are the limit), track 0.49
+    // Commuters (sim/commuters.ts; CONNECTIONS_DESIGN Q2 option B, owner 2026-11-30, ENGINEER 3's recipe):
+    //   perEntry      Commuters a tick driving in at each open road entry point, filling jobs the city's own
+    //                 workers leave empty (no more than that empty room). 0 = none.
+    //   workerWeight  Workers each commuter counts as in the growth formula (counted outsiders never outnumber
+    //                 the local workers). At 1–3 growth barely moved (±2%, lab model 2026-11-29); 8 is the pick.
+    //   entryLoadMax  Commuters skip an entry already this loaded, and never push its road in over it themselves.
+    commuters: { perEntry: 30, workerWeight: 8, entryLoadMax: 1.0 },
 
   },
   // ── Leisure and tourism (LEISURE_DESIGN.md, sim/leisure.ts) ──────────────────
