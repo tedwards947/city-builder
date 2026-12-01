@@ -5,6 +5,7 @@
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
 import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from './constants';
+import { freewayUnit, hasFreeway, isFreewayLead } from './freeway';
 import type { World } from './World';
 import { ZONE_R, ZONE_C, ZONE_I } from './constants';
 import { BALANCE, type TrafficMarketKey } from '../data/balance';
@@ -15,7 +16,8 @@ import { BALANCE, type TrafficMarketKey } from '../data/balance';
  * Its arrays are indexed by NODE. A road tile's node is its tile index. A tile
  * of rail track is a second node, tile index + `TrafficData.tiles` (so a level
  * crossing is two nodes). `parent` and `order` hold nodes: one that is
- * `>= tiles` is track, on tile `node - tiles`.
+ * `>= tiles` is not a road: track (slots 1 to 3) or the freeway's lead line
+ * (slot 4), on tile `node % tiles`. Ask isCarNode which nodes cars drive on.
  */
 export interface TrafficField {
   // Travel time per road tile to the nearest door, in street tiles
@@ -269,7 +271,8 @@ export interface TrafficData {
   version: number;
   /**
    * Tiles on the map. A node below this is a road tile; `tiles + i` is the ground track on
-   * tile i, `2 × tiles + i` its elevated track and `3 × tiles + i` its subway (railNode).
+   * tile i, `2 × tiles + i` its elevated track and `3 × tiles + i` its subway (railNode);
+   * `4 × tiles + i` is the freeway lead tile over tile i (freewayNode).
    * The tile of any node is `node % tiles`.
    */
   tiles: number;
@@ -300,8 +303,25 @@ export interface TrafficData {
   settled: boolean;
 }
 
-/** Nodes per tile of the traffic network: the road, then the track on each rail level (ground, elevated, subway). */
-export const NODES_PER_TILE = 4;
+/** Nodes per tile of the traffic network: the road, the track on each rail level (ground, elevated, subway), then the freeway. */
+export const NODES_PER_TILE = 5;
+/** Which of a tile's nodes the freeway's lead line is (0 is the road, 1 to 3 the track). */
+export const FREEWAY_SLOT = 4;
+/** How many of a tile's nodes are track (slots 1 to 3). */
+export const RAIL_SLOTS = 3;
+
+/** The node of the freeway lead tile over tile `i`: `FREEWAY_SLOT × tiles + i`. */
+export function freewayNode(d: TrafficData, i: number): number {
+  return FREEWAY_SLOT * d.tiles + i;
+}
+
+/**
+ * Whether cars drive on `node`: a road tile or a freeway lead tile. Every
+ * other node is track, which only riders use. (`tiles` is TrafficData.tiles.)
+ */
+export function isCarNode(node: number, tiles: number): boolean {
+  return node < tiles || node >= FREEWAY_SLOT * tiles;
+}
 
 /** Which of a tile's nodes the track of `level` is: 1 ground, 2 elevated, 3 subway (0 is the road). */
 export function railSlot(level: number): number {
@@ -314,13 +334,13 @@ export function railNode(d: TrafficData, i: number, level: number = RAIL_GROUND)
 }
 
 export function makeTrafficData(n: number): TrafficData {
-  // Four nodes per tile: the road and the track on each of the three rail levels.
+  // Five nodes per tile: the road, the track on each of the three rail levels, and the freeway.
   const nn = NODES_PER_TILE * n;
   const markets = MARKET_DEFS.map((def): TrafficMarket => ({ def, field: makeTrafficField(nn), volume: new Float32Array(nn) }));
   const byKey = (key: MarketKey) => markets.find(m => m.def.key === key)!;
   const toR = makeTrafficField(nn);
   return {
-    version: 0, markets, tiles: n, rail: { capacity: new Float32Array(nn - n), stations: [], boardings: 0 },
+    version: 0, markets, tiles: n, rail: { capacity: new Float32Array(RAIL_SLOTS * n), stations: [], boardings: 0 },
     shopping: byKey('shopping'), jobs: byKey('jobs'), goods: byKey('goods'), exports: byKey('exports'), visitors: byKey('visitors'), leisure: byKey('leisure'), event: byKey('event'),
     toR, toShops: byKey('shopping').field, toJobs: byKey('jobs').field, toCustomers: toR, toWorkers: toR, settled: false,
   };
@@ -359,6 +379,69 @@ export function railCapacity(d: TrafficData, i: number, level: number = RAIL_GRO
 export function railLoad(d: TrafficData, i: number, level: number = RAIL_GROUND): number {
   const cap = railCapacity(d, i, level);
   return cap > 0 ? railVolume(d, i, level) / cap : 0;
+}
+
+/** Trips a freeway carries before it counts as full (the whole 2-wide freeway: only its lead line is a node). */
+export function freewayCapacity(): number {
+  const c = BALANCE.freeway.capacity;
+  return c > 0 ? c : 1;
+}
+
+/**
+ * The lead tile whose traffic freeway tile `i` shows: itself if it is a lead
+ * tile, else a lead tile of its pair or corner block (a run never branches, so
+ * every lead tile of a unit carries the same through traffic). -1 with no freeway.
+ */
+export function freewayLeadFor(world: World, i: number): number {
+  if (!hasFreeway(world, i)) return -1;
+  if (isFreewayLead(world, i)) return i;
+  const lead = freewayUnit(world, i)[0];
+  return lead !== undefined && isFreewayLead(world, lead) ? lead : -1;
+}
+
+/** Trips on the freeway over tile `i`, all markets. A partner tile shows its lead's. 0 with no freeway. */
+export function freewayVolume(world: World, d: TrafficData, i: number): number {
+  const lead = freewayLeadFor(world, i);
+  return lead < 0 ? 0 : trafficVolume(d, freewayNode(d, lead));
+}
+
+/** How full the freeway over tile `i` is: trips ÷ capacity (1 = full). A partner tile shows its lead's. */
+export function freewayLoad(world: World, d: TrafficData, i: number): number {
+  return freewayVolume(world, d, i) / freewayCapacity();
+}
+
+// ── Joins between the freeway and the roads ─────────────────────────────────
+//
+// A freeway run joins nothing by itself: cars get on and off only where a join
+// says so. The interchange pieces will be the joins (FREEWAY_DESIGN.md, phase
+// 3). Until then a join provider is the only way onto a freeway, and nothing
+// in the game registers one: tests and the bench do.
+
+/**
+ * Called when the traffic pass links the network. Call `add(leadTile,
+ * roadTile, time)` for each join: a freeway lead tile, a road tile of any
+ * class, and the time (in street tiles, 0 or more) passing between them
+ * takes. It works both ways. Anything else is ignored. Must be a pure
+ * function of the world: the pass re-links only when what it adds changes.
+ */
+export type FreewayJoinProvider = (world: World, add: (leadTile: number, roadTile: number, time: number) => void) => void;
+
+const freewayJoinProviders: FreewayJoinProvider[] = [];
+
+/** Register a freeway join provider. Returns a function that removes it again (for tests). */
+export function addFreewayJoinProvider(provider: FreewayJoinProvider): () => void {
+  freewayJoinProviders.push(provider);
+  return () => { const k = freewayJoinProviders.indexOf(provider); if (k >= 0) freewayJoinProviders.splice(k, 1); };
+}
+
+/** Whether anything joins freeways to roads at all. */
+export function hasFreewayJoinProviders(): boolean {
+  return freewayJoinProviders.length > 0;
+}
+
+/** Every join, from every provider. */
+export function freewayJoins(world: World, add: (leadTile: number, roadTile: number, time: number) => void): void {
+  for (const provider of freewayJoinProviders) provider(world, add);
 }
 
 /** Trips a road tile of this class can carry before it counts as full. */

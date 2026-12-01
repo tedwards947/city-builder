@@ -73,6 +73,16 @@
 // limit: the roads round them carry the riders. Riders boarding pay a fare.
 // With no station that has a road, none of this runs.
 //
+// FREEWAYS (FREEWAY_DESIGN.md). Every LEAD tile of a freeway is a node too
+// (the fifth of its tile), joined along the run's stored links only. Cars
+// drive on it: it costs 1 / BALANCE.freeway.speedMult a tile and slows past
+// free flow of BALANCE.freeway.capacity, as a road does. A run joins the roads
+// only where a JOIN says so (TrafficData.FreewayJoinProvider; the interchange
+// pieces, later). A join is a way between a road node and a lead node that
+// every market may take, people and freight alike; a station's portal is for
+// riders only. Nodes that cars use: isCarNode. With no join nothing drives on
+// a freeway and the roads' results are unchanged.
+//
 // The maps and per-market volumes are published as `world.traffic` for the
 // overlay, inspector and tuning panel.
 //
@@ -93,7 +103,9 @@ import {
   type TrafficData, type TrafficField, type MarketKey,
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
   bestAccessRoad, neighbourIndex, roadCapacity, trafficVolume, travelTime,
-  hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, railSlot, type MarketDef } from '../TrafficData';
+  hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
+  freewayCapacity, freewayJoins, hasFreewayJoinProviders, type MarketDef } from '../TrafficData';
+import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
 import '../seaport';   // registers the seaports' doors with the markets
 import '../buildingTraffic';   // registers the doors and trips of BALANCE.transit.buildings
 import '../leisureTraffic';    // registers the attractions' doors and the tourists (LEISURE_DESIGN.md)
@@ -229,8 +241,19 @@ export class TransitSystem {
   private _xTo: number[] = [];
   private _xStation: number[] = []; // index into data.rail.stations
   private _xCount = 0;
-  private _useRail = false;         // the flood and sweep under way may pass through portals
+  private _useRail = false;         // the flood and sweep under way may pass through station portals
+  private _usePortals = false;      // … or through any portal at all: a station's (riders) or a freeway join (everyone)
+  private _stationPortals = 0;      // how many of the portals are stations'
+  private _xTime: number[] = [];    // a freeway join's time; a station's portal takes rail.boardTime instead
   private _boardTime = 0;
+  // ── Freeways ──
+  // Lead tiles' nodes (FREEWAY_SLOT × n + tile). Listed again only when the freeway layer changes.
+  private _fwNodes = new Int32Array(0);
+  private _fwCount = 0;
+  private _fwEver = false;          // freeway nodes have held values that may need wiping
+  private _fwVersion = -1;          // world.freewayVersion the list was made from
+  private _fwJoins = 0;             // joins between a lead node and a road node
+  private _fwCap = 1;               // BALANCE.freeway.capacity, read once per pass
   private _railEasing = false;      // a track or crossing cost is still on its way to its new value
   private _curWeight = 1;           // road taken up per trip of the market being swept
   private _stBoard = new Float32Array(0);   // riders boarding per station, this iteration
@@ -319,6 +342,18 @@ export class TransitSystem {
         h ^= h >>> 15;
       }
     }
+    // Freeways, and what joins them to the roads.
+    if (world.freewayVersion !== 0) {
+      h = Math.imul(h ^ world.freewayVersion, 0x85ebca6b);
+      if (hasFreewayJoinProviders()) {
+        freewayJoins(world, (lead, road, time) => {
+          h = Math.imul(h ^ lead, 0x9e3779b1);
+          h = Math.imul(h ^ road, 0x85ebca6b);
+          h = Math.imul(h ^ Math.round(time * 1000), 0x9e3779b1);
+          h ^= h >>> 15;
+        });
+      }
+    }
     return h ^ roadCount;
   }
 
@@ -346,7 +381,7 @@ export class TransitSystem {
     if (this._n !== n) {
       this._n = n;
       this._data = makeTrafficData(n);
-      // Four nodes per tile (its road and its track on each rail level) for everything a flood or sweep touches.
+      // Five nodes per tile (its road, its track on each rail level and its freeway) for everything a flood or sweep touches.
       const nn = NODES_PER_TILE * n;
       this._flow = new Float32Array(nn);
       this._raw = new Float32Array(nn);
@@ -360,16 +395,20 @@ export class TransitSystem {
       // Each node is pushed at most once per neighbour plus once as a source (portals: see _linkRail).
       this._heapKey = new Float32Array(nn * 5 + 1);
       this._heapId = new Int32Array(nn * 5 + 1);
-      this._railKind = new Uint8Array(nn - n);
+      this._railKind = new Uint8Array(RAIL_SLOTS * n);
       this._railCap = this._data.rail.capacity;
-      this._railExtra = new Float32Array(nn - n);
-      this._railJam = new Float32Array(nn - n);
-      this._railRamp = new Uint8Array(nn - n);
+      this._railExtra = new Float32Array(RAIL_SLOTS * n);
+      this._railJam = new Float32Array(RAIL_SLOTS * n);
+      this._railRamp = new Uint8Array(RAIL_SLOTS * n);
       this._xHead = new Int32Array(nn).fill(-1);
-      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xCount = 0;
+      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xCount = 0;
+      this._stationPortals = 0; this._fwJoins = 0;
       this._crossings.length = 0;
       this._railCount = 0;
       this._railEver = false;
+      this._fwCount = 0;
+      this._fwEver = false;
+      this._fwVersion = -1;
       this._bfsQueue = new Int32Array(n);
       this._bfsFrom = new Int32Array(n);
       this._bfsSeen = new Uint32Array(n);
@@ -449,7 +488,7 @@ export class TransitSystem {
       }
     }
     this._roads = roads; this._roadCount = roadCount; this._lotCount = lotCount;
-    if (this._railCount === 0) { this._nodes = roads; this._nodeCount = roadCount; }
+    if (this._railCount === 0 && this._fwCount === 0) { this._nodes = roads; this._nodeCount = roadCount; }
     let tuning = `${T.commuteMax},${T.congestionDelay},${T.freeFlow}`;
     for (const m of data.markets) tuning += `,${marketRate(m.def)},${marketCapacity(m.def)},${marketWeight(m.def)},${marketReach(m.def)}`;
     // Free Transit scales the trips put on the roads; a change means a new pass.
@@ -460,6 +499,8 @@ export class TransitSystem {
       tuning += `,${rc.capacity},${rc.speedMult}`;
       this._classCost[k] = 1 / rc.speedMult;
     }
+    this._fwCap = freewayCapacity();
+    tuning += `,${BALANCE.freeway.capacity},${BALANCE.freeway.speedMult}`;
     const RL = BALANCE.rail;
     tuning += `,${RL.speedMult},${RL.capacity},${RL.congestionDelay},${RL.jam.from},${RL.jam.delay},${RL.jam.power},${RL.rampTime},${RL.boardTime},${RL.junction3.delay},${RL.junction3.capacityMult},${RL.junction4.delay},${RL.junction4.capacityMult},${RL.crossing.carDelay},${RL.crossing.trainDelay}`;
     const changed = force || world.traffic !== data || h !== this._lastInputHash || tuning !== this._lastTuning;
@@ -470,7 +511,7 @@ export class TransitSystem {
       // Roads added or removed: wipe what the list-based loops below would
       // otherwise leave behind on tiles that are no longer roads.
       if (roadHash !== this._lastRoadHash) this._clearOffRoad(world);
-      if (roadHash !== this._lastRoadHash || this._nbStale) { this._linkRoads(world); this._linkRail(world); }
+      if (roadHash !== this._lastRoadHash || this._nbStale) { this._linkRoads(world); this._linkRail(world); this._linkFreeway(world); this._listNodes(); }
       this._lastRoadHash = roadHash;
       this._iter = 0;
       data.settled = false;
@@ -505,7 +546,7 @@ export class TransitSystem {
     // The way to homes is only needed for accessibility, so once per pass,
     // with the roads as slow as the final volumes make them.
     this._updateCosts(world);
-    this._useRail = this._xCount > 0;   // people look for homes, shops and jobs by train too
+    this._ride(true);   // people look for homes, shops and jobs by train too
     this._flood(world, ZONE_R, data.toR, 1);
     // Likewise the way to shops and jobs without the doors buildings add (see Accessibility).
     const shopsK = data.markets.indexOf(data.shopping), jobsK = data.markets.indexOf(data.jobs);
@@ -609,7 +650,7 @@ export class TransitSystem {
     // The same for track nodes whose track has gone.
     if (this._railEver) {
       const rail = world.layers.rail;
-      for (let slot = 1; slot < NODES_PER_TILE; slot++) {
+      for (let slot = 1; slot <= RAIL_SLOTS; slot++) {
         const level = RAIL_LEVELS[slot - 1], base = slot * n;
         for (let i = 0; i < n; i++) {
           if (rail[i] & level) continue;
@@ -620,6 +661,20 @@ export class TransitSystem {
             this._prev[k][node] = 0;
             this._unstable[k][node] = 0;
           }
+        }
+      }
+    }
+    // And for freeway nodes whose lead tile has gone.
+    if (this._fwEver) {
+      const fw = world.layers.freeway, base = FREEWAY_SLOT * n, lead = FREEWAY_PRESENT | FREEWAY_LEAD;
+      for (let i = 0; i < n; i++) {
+        if ((fw[i] & lead) === lead) continue;
+        const node = base + i;
+        cost[node] = 0;
+        for (let k = 0; k < markets.length; k++) {
+          markets[k].volume[node] = 0;
+          this._prev[k][node] = 0;
+          this._unstable[k][node] = 0;
         }
       }
     }
@@ -655,7 +710,8 @@ export class TransitSystem {
     const nb = this._nb, kind = this._railKind, cap = this._railCap;
     const data = this._data;
     if (this._xCount > 0 || this._railCount > 0) { this._xHead.fill(-1); kind.fill(0); cap.fill(0); this._railExtra.fill(0); this._railRamp.fill(0); }
-    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xCount = 0;
+    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xCount = 0;
+    this._stationPortals = 0;
     this._crossings.length = 0;
     data.rail.stations = [];
     data.rail.boardings = 0;
@@ -665,7 +721,7 @@ export class TransitSystem {
     if (world.railVersion !== 0) {
       if (this._railNodes.length < 3 * n) this._railNodes = new Int32Array(3 * n);
       const nodes = this._railNodes;
-      for (let slot = 1; slot < NODES_PER_TILE; slot++) {
+      for (let slot = 1; slot <= RAIL_SLOTS; slot++) {
         const level = RAIL_LEVELS[slot - 1], base = slot * n;
         for (let i = 0; i < n; i++) {
           if (!(rail[i] & level)) continue;
@@ -701,14 +757,8 @@ export class TransitSystem {
       }
     }
     this._railCount = count;
-    if (count === 0) { this._nodes = this._roads; this._nodeCount = this._roadCount; return; }
+    if (count === 0) return;
     this._railEver = true;
-
-    const total = this._roadCount + count;
-    if (this._allNodes.length < total) this._allNodes = new Int32Array(Math.max(total, this._allNodes.length * 2));
-    this._allNodes.set(this._roads.subarray(0, this._roadCount));
-    this._allNodes.set(this._railNodes.subarray(0, count), this._roadCount);
-    this._nodes = this._allNodes; this._nodeCount = total;
 
     for (const b of world.buildings) {
       // Riders get on and off at one track node: the middle platform tile of a train station
@@ -731,16 +781,85 @@ export class TransitSystem {
       for (const r of roads) { this._addPortal(r, at, station); this._addPortal(at, r, station); }
     }
     this._stBoard = new Float32Array(data.rail.stations.length);
-    const heapRoom = NODES_PER_TILE * n * 5 + 1 + this._xCount;
-    if (this._heapKey.length < heapRoom) { this._heapKey = new Float32Array(heapRoom); this._heapId = new Int32Array(heapRoom); }
+    this._stationPortals = this._xCount;
   }
 
-  private _addPortal(from: number, to: number, station: number): void {
+  /** A way from node `from` to node `to` that is not in the neighbour table: a station's portal (`station` ≥ 0, riders only, rail.boardTime), or a freeway join (`station` −1, everyone, `time`). */
+  private _addPortal(from: number, to: number, station: number, time = 0): void {
     const e = this._xCount++;
     this._xTo[e] = to;
     this._xStation[e] = station;
+    this._xTime[e] = time;
     this._xNext[e] = this._xHead[from];
     this._xHead[from] = e;
+  }
+
+  /**
+   * Freeways: list the lead tiles' nodes, join each along its run's stored
+   * links, and add the joins to the roads (TrafficData.FreewayJoinProvider).
+   * Call after _linkRail, which empties the portal lists.
+   */
+  private _linkFreeway(world: World): void {
+    const n = this._n, width = world.grid.width;
+    const fw = world.layers.freeway;
+    const base = FREEWAY_SLOT * n, lead = FREEWAY_PRESENT | FREEWAY_LEAD;
+    this._fwJoins = 0;
+    if (world.freewayVersion === 0) { this._fwCount = 0; return; }
+    if (this._fwVersion !== world.freewayVersion) {
+      this._fwVersion = world.freewayVersion;
+      let count = 0;
+      for (let i = 0; i < n; i++) {
+        if ((fw[i] & lead) !== lead) continue;
+        if (count >= this._fwNodes.length) { const grown = new Int32Array(Math.max(64, this._fwNodes.length * 2)); grown.set(this._fwNodes); this._fwNodes = grown; }
+        this._fwNodes[count++] = base + i;
+      }
+      this._fwCount = count;
+    }
+    if (this._fwCount === 0) return;
+    this._fwEver = true;
+    const nb = this._nb, nodes = this._fwNodes;
+    const isLead = (i: number) => i >= 0 && i < n && (fw[i] & lead) === lead;
+    for (let q = 0; q < this._fwCount; q++) {
+      const node = nodes[q], i = node - base, links = fw[i] & FREEWAY_LINKS;
+      // The neighbour table's order: W, E, N, S. A lead tile joins the lead tiles its links name, nothing else.
+      if ((links & LINK_W) && isLead(i - 1)) nb[node * 4] = node - 1;
+      if ((links & LINK_E) && isLead(i + 1)) nb[node * 4 + 1] = node + 1;
+      if ((links & LINK_N) && isLead(i - width)) nb[node * 4 + 2] = node - width;
+      if ((links & LINK_S) && isLead(i + width)) nb[node * 4 + 3] = node + width;
+    }
+    if (hasFreewayJoinProviders()) {
+      const roadClass = world.layers.roadClass;
+      freewayJoins(world, (leadTile, road, time) => {
+        if (!isLead(leadTile) || !(road >= 0 && road < n) || roadClass[road] === ROAD_NONE) return;
+        const t = time > 0 ? time : 0;
+        this._addPortal(road, base + leadTile, -1, t);
+        this._addPortal(base + leadTile, road, -1, t);
+        this._fwJoins++;
+      });
+    }
+  }
+
+  /** Every node the list-based loops must visit: the roads, then the track nodes, then the freeway nodes (the road list itself while there are neither). Call after the three _link methods. */
+  private _listNodes(): void {
+    const rails = this._railCount, fws = this._fwCount;
+    if (rails === 0 && fws === 0) { this._nodes = this._roads; this._nodeCount = this._roadCount; }
+    else {
+      const total = this._roadCount + rails + fws;
+      if (this._allNodes.length < total) this._allNodes = new Int32Array(Math.max(total, this._allNodes.length * 2));
+      this._allNodes.set(this._roads.subarray(0, this._roadCount));
+      this._allNodes.set(this._railNodes.subarray(0, rails), this._roadCount);
+      this._allNodes.set(this._fwNodes.subarray(0, fws), this._roadCount + rails);
+      this._nodes = this._allNodes; this._nodeCount = total;
+    }
+    // Each node is pushed at most once per neighbour, once per portal into it, and once as a source.
+    const heapRoom = NODES_PER_TILE * this._n * 5 + 1 + this._xCount;
+    if (this._heapKey.length < heapRoom) { this._heapKey = new Float32Array(heapRoom); this._heapId = new Int32Array(heapRoom); }
+  }
+
+  /** Say whether the flood and sweep that follow carry people, who may ride (`riders`), and so which portals are open to them. */
+  private _ride(riders: boolean): void {
+    this._useRail = riders && this._stationPortals > 0;
+    this._usePortals = this._useRail || this._fwJoins > 0;
   }
 
   /** Travel cost per road tile from the current volumes: slower when loaded past free flow. */
@@ -764,6 +883,17 @@ export class TransitSystem {
       // just filled up sheds traffic gradually instead of all at once.
       // (0 = a tile that had no cost yet.)
       cost[i] = cost[i] === 0 || this._firstIteration ? target : cost[i] + (target - cost[i]) * COST_EASE;
+    }
+    // Freeway lead tiles: costed like a road, with the freeway's own speed and capacity.
+    if (this._fwCount > 0) {
+      const fwNodes = this._fwNodes, fwCap = this._fwCap;
+      const speed = BALANCE.freeway.speedMult, fwBase = 1 / (speed > 0 ? speed : 1);
+      for (let q = 0; q < this._fwCount; q++) {
+        const node = fwNodes[q];
+        const over = Math.min(trafficVolume(data, node) / fwCap, CONGESTION_CAP) - T.freeFlow;
+        const target = fwBase * (over > 0 ? 1 + T.congestionDelay * over : 1);
+        cost[node] = cost[node] === 0 || this._firstIteration ? target : cost[node] + (target - cost[node]) * COST_EASE;
+      }
     }
     this._railEasing = false;
     if (this._railCount > 0) this._updateRailCosts(world);
@@ -857,7 +987,7 @@ export class TransitSystem {
       }
       this._idle[k] = false;
       // People take a train when it is faster; freight never does.
-      this._useRail = def.rides === true && this._xCount > 0;
+      this._ride(def.rides === true);
       this._curWeight = marketWeight(def);
       this._flood(world, def.dest, field, marketCapacity(def), def.key);
       const wanted = this._inject(world, field, def.origin, rate, this._flow, marketReach(def), this._extraTripCount[k] > 0 ? def.key : undefined, scale);
@@ -924,8 +1054,8 @@ export class TransitSystem {
     const nodes = this._nodes, nodeCount = this._nodeCount;
     for (let k = 0; k < nodeCount; k++) { const ri = nodes[k]; dist[ri] = Infinity; doorCap[ri] = 0; }
     this._heapSize = 0;
-    const useRail = this._useRail;
-    const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, boardTime = this._boardTime;
+    const useRail = this._useRail, usePortals = this._usePortals;
+    const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
 
     for (let q = 0; q < lotCount; q++) {
       const i = lots[q];
@@ -1010,11 +1140,14 @@ export class TransitSystem {
           this._push(ni, nd);
         }
       }
-      // A station's portal: from an access road onto the platform, or off it.
-      if (useRail) {
+      // A station's portal: from an access road onto the platform, or off it (riders only).
+      // A freeway join: between a road and a lead tile (everyone).
+      if (usePortals) {
         for (let e = xHead[cur]; e >= 0; e = xNext[e]) {
+          const station = xStation[e] >= 0;
+          if (station && !useRail) continue;
           const ni = xTo[e];
-          const nd = Math.fround(key + boardTime + (curCost + cost[ni]) * 0.5);
+          const nd = Math.fround(key + (station ? boardTime : xTime[e]) + (curCost + cost[ni]) * 0.5);
           if (nd < dist[ni]) {
             dist[ni] = nd;
             parent[ni] = cur;
@@ -1225,7 +1358,7 @@ export class TransitSystem {
     const cost = this._cost;
     const roads = this._nodes, roadCount = this._nodeCount;
     if (reset) for (let k = 0; k < roadCount; k++) raw[roads[k]] = 0;
-    const useRail = this._useRail, xHead = this._xHead;
+    const usePortals = this._usePortals, xHead = this._xHead;
 
     // Farthest first: every tile a stream is handed to is nearer, so it is
     // handled later.
@@ -1247,7 +1380,7 @@ export class TransitSystem {
       // detour it is. Near-equal routes then share traffic, and a small
       // change in cost shifts a little traffic instead of flipping all of it.
       // A node with a portal (a station's access road, or its platform) has more ways on than four.
-      if (useRail && xHead[ri] >= 0) { this._handOnAtPortal(route, flow, ri, f); continue; }
+      if (usePortals && xHead[ri] >= 0) { this._handOnAtPortal(route, flow, ri, f); continue; }
 
       const here = dist[ri], hereCost = cost[ri];
       let n0 = -1, n1 = -1, n2 = -1, n3 = -1;
@@ -1280,7 +1413,8 @@ export class TransitSystem {
     const n = this._n;
     const nb = this._nb, cost = this._cost;
     const { dist, parent } = route;
-    const xNext = this._xNext, xTo = this._xTo, xStation = this._xStation;
+    const xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime;
+    const useRail = this._useRail;
     const to = this._candTo, wt = this._candW, st = this._candSt;
     const here = dist[ri], hereCost = cost[ri], boardTime = this._boardTime;
     let cnt = 0, total = 0;
@@ -1293,10 +1427,12 @@ export class TransitSystem {
     }
     let parentStation = -1;
     for (let e = this._xHead[ri]; e >= 0; e = xNext[e]) {
+      const station = xStation[e] >= 0;
+      if (station && !useRail) continue;   // a station's portal is for riders; a freeway join is for everyone
       const ni = xTo[e];
       if (ni === parent[ri]) parentStation = xStation[e];
       if (cnt >= to.length || !(dist[ni] < here)) continue;
-      const detour = dist[ni] + boardTime + (hereCost + cost[ni]) * 0.5 - here;
+      const detour = dist[ni] + (station ? boardTime : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
       const w = detour <= 0 ? 1 : Math.exp(-ROUTE_SPREAD * detour);
       to[cnt] = ni; wt[cnt] = w; st[cnt] = xStation[e]; cnt++; total += w;
     }
@@ -1418,6 +1554,7 @@ export class TransitSystem {
     const first = this._firstIteration;
     const roads = this._nodes, roadCount = this._nodeCount;
     const n = this._n, railCap = this._railCap;
+    const fwFrom = FREEWAY_SLOT * n, fwCap = this._fwCap;
 
     let moved = 0;
     for (let k = 0; k < roadCount; k++) {
@@ -1425,7 +1562,7 @@ export class TransitSystem {
       const r = raw[i], o = out[i], before = prev[i];
       if (r === 0 && o === 0 && before === 0) continue;
       prev[i] = r;
-      const cap = i < n ? roadCapacity(roadClass[i]) : (railCap[i - n] || 1);
+      const cap = i < n ? roadCapacity(roadClass[i]) : i >= fwFrom ? fwCap : (railCap[i - n] || 1);
       let next: number;
       if (first) {
         next = r;

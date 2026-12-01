@@ -23,12 +23,13 @@ import type { Camera } from './Camera';
 import { Projection, TILE_SIZE } from './Projection';
 import { ROAD_NONE, ZONE_NONE, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from '../sim/constants';
 import { buildingTrace } from './buildingTrace';
-import { railLinks, rampOther, stationPeak, stationTiles } from '../sim/rail';
+import { railLinks, rampOther, stationPeak, stationTiles, LINK_N, LINK_E, LINK_S, LINK_W } from '../sim/rail';
+import { hasFreeway, isFreewayLead, freewayLinks } from '../sim/freeway';
 import { rampLevel } from '../sim/buildingShapes';
 import { t } from '../i18n';
 import {
   type TrafficData, type TrafficField, type MarketKey, MARKET_DEFS,
-  bestAccessRoad, neighbourIndex, shownRoadLoad, railLoad, railVolume, NODES_PER_TILE,
+  bestAccessRoad, neighbourIndex, shownRoadLoad, railLoad, railVolume, freewayLoad, NODES_PER_TILE,
 } from '../sim/TrafficData';
 import { BALANCE } from '../data/balance';
 
@@ -114,10 +115,10 @@ export function markUpstream(field: TrafficField, target: number, out: Uint8Arra
 }
 
 /**
- * The map tile a route node is on. A field has four nodes per tile: the road
- * (the tile's own index) and the track on each rail level (tile index + 1, 2
- * or 3 × the tile count), so a route that rides a train holds numbers past
- * the end of the map. Use this before
+ * The map tile a route node is on. A field has five nodes per tile: the road
+ * (the tile's own index), the track on each rail level (tile index + 1, 2
+ * or 3 × the tile count) and the freeway (+ 4 ×), so a route that rides a
+ * train or takes a freeway holds numbers past the end of the map. Use this before
  * turning a node of `routeFrom` into x and y.
  */
 export function routeTile(field: TrafficField, node: number): number {
@@ -174,6 +175,7 @@ export class TrafficOverlay {
       }
     }
 
+    this._drawFreeway(ctx, world, camera, data, bounds, ts);
     this._drawRail(ctx, world, camera, data, bounds, ts);
 
     const tracing = !!(data && hoverTile && world.grid.inBounds(hoverTile.tx, hoverTile.ty));
@@ -189,6 +191,43 @@ export class TrafficOverlay {
 
     this._drawLegend(ctx, camera, tracing);
     ctx.restore();
+  }
+
+  /**
+   * Freeways by load (a debug drawing until the freeway has art: FREEWAY_DESIGN.md phase 5).
+   * Both tiles of the 2-wide deck take the colour of the lead line's load, on the roads' scale,
+   * inside a white edge so the deck reads as passing over what is under it. A lead tile has a
+   * dark centre line. Before the first traffic pass the deck is drawn empty.
+   */
+  private _drawFreeway(
+    ctx: Ctx, world: World, camera: Camera, data: TrafficData | null,
+    bounds: { x0: number; y0: number; x1: number; y1: number }, ts: number,
+  ): void {
+    if (world.freewayVersion === 0) return;
+    const { width } = world.grid;
+    const inset = Math.max(1, Math.round(ts * 0.08));
+    for (let ty = bounds.y0; ty <= bounds.y1; ty++) {
+      for (let tx = bounds.x0; tx <= bounds.x1; tx++) {
+        const i = ty * width + tx;
+        if (!hasFreeway(world, i)) continue;
+        const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx)));
+        const sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
+        const size = Math.ceil(ts) + 1;
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.fillRect(sx, sy, size, size);
+        ctx.fillStyle = loadColor(data ? freewayLoad(world, data, i) : 0);
+        ctx.fillRect(sx + inset, sy + inset, size - 2 * inset, size - 2 * inset);
+        if (isFreewayLead(world, i) && ts >= 6) {
+          const links = freewayLinks(world, i), mid = Math.floor(size / 2), w = Math.max(1, Math.round(ts * 0.1));
+          ctx.fillStyle = 'rgba(0,0,0,0.6)';
+          ctx.fillRect(sx + mid - w, sy + mid - w, 2 * w, 2 * w);
+          if (links & LINK_N) ctx.fillRect(sx + mid - w / 2, sy, w, mid);
+          if (links & LINK_S) ctx.fillRect(sx + mid - w / 2, sy + mid, w, size - mid);
+          if (links & LINK_W) ctx.fillRect(sx, sy + mid - w / 2, mid, w);
+          if (links & LINK_E) ctx.fillRect(sx + mid, sy + mid - w / 2, size - mid, w);
+        }
+      }
+    }
   }
 
   /**

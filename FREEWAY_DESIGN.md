@@ -168,7 +168,7 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 | # | Phase | Size | Seen by players |
 |---|---|---|---|
 | 1 | **Done (2026-11-30).** Layer, constants, World API (lay, remove, blocker, cost), save field, bulldoze and undo command, tests | M | no |
-| 2 | Router: fifth slot, `isCarNode` audit, freeway cost and capacity, partner shows volume, debug overlay, bench | M | no |
+| 2 | **Done (2026-12-01).** Router: fifth slot, `isCarNode` audit, freeway cost and capacity, partner shows volume, debug overlay, bench. As built: a run joins the roads only through a "join" (a lead tile, a road tile and a time), which every market may use; nothing in the game makes joins yet, so phase 3's pieces are the first. Starts at 2× a highway's capacity and speed 3. On fullcity, with no freeway, the traffic pass costs the same as before within the noise of the machine | M | no |
 | 3 | Piece shapes with ports, placement rules, a router node per piece; ramp and trumpet only | M | no |
 | 4 | `freewayNuisance` layer, pollution, land value, PC quote | S | no |
 | 5 | The tool: 2-wide raised drag, corners, ends, preview, pins, tile panel. Ships with ramp and trumpet, and needs graphics' deck, pillar and piece art | M–L | **yes, first** |
