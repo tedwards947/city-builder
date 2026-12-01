@@ -378,11 +378,10 @@ aa. **Felt tax display** (owner, 2026-11-29; GRAPHICS once ENG3's felt tax lands
 
 bb. **Freeways** (owner, 2026-11-29; designing, not building): see FREEWAY_DESIGN.md. Raised-only, access by explicit interchange pieces (ramp, diamond, cloverleaf, trumpet) placed like buildings. Unlock at 20k (owner, 2026-11-30). New maps start with one highway entry point as today; every later road connection is a freeway point, reserved at generation and revealed from 20k. Later idea: rail as an unlock too; see FREEWAY_DESIGN section 8.
 
-cc. **Offer to bulldoze what a capstone replaces** (owner, 2026-11-30). When a capstone is placed, offer to remove the small buildings it makes redundant: e.g. the police HQ asks "Bulldoze the 14 police stations it replaces?" The same goes for the fire, hospital and university capstones and the utility ones (sewage, water, power plants). Suggested shape:
-- **The dialog:** a list (or map highlight) of the buildings with a tick box each, so the player can keep some.
-- **The numbers:** upkeep saved a day, the PC cost and any refund. PC should be small, since the closing-services rule charges little when residents stay covered by the capstone.
-- **Undo:** one action that puts all of them back.
-- **Opt-out:** a "don't ask again" setting.
+cc. **Offer to bulldoze what a capstone replaces** (owner, 2026-11-30). When a capstone is placed, offer to remove the small buildings it makes redundant: e.g. the police HQ asks "Bulldoze the 14 police stations it replaces? Saves $X a day." The same goes for the fire, hospital and university capstones and the utility ones (sewage, water, power plants). Owner's shape:
+- **The choice:** a plain yes or no that bulldozes all of them. No per-building picking and no opt-out setting.
+- **The dialog:** shows the upkeep saved a day.
+- **Undo:** the normal undo puts them back.
 Owners: logic with ENG2; the dialog with GRAPHICS if it touches graphics-owned UI files. Not scheduled.
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
