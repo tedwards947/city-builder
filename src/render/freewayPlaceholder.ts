@@ -11,11 +11,16 @@
 //   - a pale edge (the barrier) on every side the run does not continue through: the long sides and the ends;
 //   - a dashed lane line between the two lines of the run (pair: the shared edge; corner: round the inner tile);
 //   - a soft shadow on the ground, and square pillars every two tiles under the deck's front edge.
-// Interchange pieces (ramp, trumpet; phase 3) are not here yet: they come in as `drawFreewayPiece` in this file.
+// Interchange pieces (sim/freewayPieces.ts) are drawn here too, by `drawFreewayPiece`: the RAMP is a wedge rising
+// from the street to the deck's height, the TRUMPET a descending slab with a loop road at its foot. Both stand on
+// the ground (no deck tile in the layer) and are drawn from their `buildingShape`, turned by `rot`; one that joins
+// nothing yet (`freewayPieceJoined`) is drawn rust-coloured.
 
 import type { World } from '../sim/World';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined } from '../sim/freewayPieces';
+import { buildingShape } from '../sim/buildingShapes';
 import { hasFreeway, freewayLinks, freewayUnit, isFreewayLead, isFreewayCorner, freewaySide } from '../sim/freeway';
-import { FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -23,7 +28,7 @@ const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;
 const LIFT = 7 / 17;       // deck height above the ground, in tiles (docs/SCALE.md: a tile is 17 m)
 const FACE = 0.16;         // the deck's front face, in tiles
 const COLOUR = {
-  top: '#8b8e93', face: '#3d4045', edge: '#e6e8ea', lane: '#f4d95c', pillar: '#a3a29d', pillarDark: '#77766f', shadow: 'rgba(10,14,20,0.45)',
+  top: '#8b8e93', topOpen: '#a58a72', pad: '#6d7075', face: '#3d4045', edge: '#e6e8ea', lane: '#f4d95c', pillar: '#a3a29d', pillarDark: '#77766f', shadow: 'rgba(10,14,20,0.45)',
 };
 
 /**
@@ -31,8 +36,9 @@ const COLOUR = {
  * Drawn in three passes (shadows, pillars, decks, rows top to bottom) so a deck hides the one behind it.
  */
 export function drawFreewayPlaceholder(ctx: Ctx, world: World, sx: number, sy: number, T: number, x0: number, y0: number, x1: number, y1: number): void {
-  if (world.freewayVersion === 0) return;
   const { width, height } = world.grid;
+  const pieces = world.buildings.filter((b) => isFreewayPiece(b.kind));
+  if (world.freewayVersion === 0 && pieces.length === 0) return;
   // A deck is lifted up the page, so the row below the view can show in it.
   const xa = Math.max(0, x0 - 1), xb = Math.min(width - 1, x1 + 1), ya = Math.max(0, y0), yb = Math.min(height - 1, y1 + 1);
   const tile = Math.ceil(T), lift = LIFT * T;
@@ -40,7 +46,7 @@ export function drawFreewayPlaceholder(ctx: Ctx, world: World, sx: number, sy: n
   let any = false;
   const tiles: number[] = [];
   for (let ty = ya; ty <= yb; ty++) for (let tx = xa; tx <= xb; tx++) if (hasFreeway(world, ty * width + tx)) { tiles.push(ty * width + tx); any = true; }
-  if (!any) return;
+  if (!any && pieces.length === 0) return;
 
   ctx.save();
   // 1. Shadows on the ground, thrown a little right and down.
@@ -56,6 +62,11 @@ export function drawFreewayPlaceholder(ctx: Ctx, world: World, sx: number, sy: n
     g.addColorStop(0, COLOUR.pillar); g.addColorStop(1, COLOUR.pillarDark);
     ctx.fillStyle = g;
     ctx.fillRect(gx - pw / 2, gy - lift, pw, lift);
+  }
+  // 2b. The pieces, on the ground and rising to the deck (a ramp reaches deck height at its high end).
+  for (const b of pieces) {
+    if (b.tx < x0 - 4 || b.tx > x1 + 4 || b.ty < y0 - 4 || b.ty > y1 + 5) continue;
+    drawFreewayPiece(ctx, world, b.tx, b.ty, b.kind, b.rot ?? 0, sx, sy, T);
   }
   // 3. Decks, north to south.
   for (const i of tiles) {
@@ -100,3 +111,60 @@ export function drawFreewayPlaceholder(ctx: Ctx, world: World, sx: number, sy: n
   ctx.restore();
 }
 
+
+type Pt = [number, number, number];
+
+/**
+ * One interchange piece: `kind` (a ramp or a trumpet) anchored at (tx, ty) and turned `rot`, with the map's origin at
+ * screen (sx, sy) and `T` pixels a tile. Local coordinates (u, v, h) are in tiles at rotation 0, from the anchor
+ * tile's top-left corner, h up from the ground; they are turned about the anchor tile's centre as building shapes are.
+ */
+export function drawFreewayPiece(ctx: Ctx, world: World, tx: number, ty: number, kind: number, rot: number, sx: number, sy: number, T: number): void {
+  const joined = freewayPieceJoined(freewayPieceLinks(world, tx, ty, kind, rot));
+  const r = rot & 3;
+  const pt = (u: number, v: number, h = 0): [number, number] => {
+    const a = u - 0.5, b = v - 0.5;
+    const [ra, rb] = r === 0 ? [a, b] : r === 1 ? [-b, a] : r === 2 ? [-a, -b] : [b, -a];
+    return [sx + (tx + 0.5 + ra) * T, sy + (ty + 0.5 + rb - h * LIFT) * T];
+  };
+  const poly = (pts: Pt[], fill: string): void => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    pts.forEach(([u, v, h], k) => { const [x, y] = pt(u, v, h); if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.closePath(); ctx.fill();
+  };
+  const top = joined ? COLOUR.top : COLOUR.topOpen;
+  const tiles = buildingShape(kind, rot);
+  ctx.save();
+  // Every tile of the piece is paved at the ground.
+  ctx.fillStyle = COLOUR.pad;
+  for (const [dx, dy] of tiles) ctx.fillRect(Math.floor(sx + (tx + dx) * T), Math.floor(sy + (ty + dy) * T), Math.ceil(T), Math.ceil(T));
+  if (kind === BUILDING_FREEWAY_RAMP) {
+    // From the street (the anchor's far edge, ground) up to the high end's far edge, deck height. Walls first, then the surface.
+    const a = 0.12, b = 0.88;
+    poly([[0, a, 0], [2, a, 1], [2, a, 0], [0, a, 0]], COLOUR.face);
+    poly([[0, b, 0], [2, b, 1], [2, b, 0], [0, b, 0]], COLOUR.face);
+    poly([[0, a, 0], [2, a, 1], [2, b, 1], [0, b, 0]], top);
+    if (T >= 8) {
+      const edge = (v: number): void => { ctx.strokeStyle = COLOUR.edge; ctx.lineWidth = Math.max(2, T * 0.07); const [x0, y0] = pt(0, v, 0), [x1, y1] = pt(2, v, 1); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+      edge(a); edge(b);
+      ctx.strokeStyle = COLOUR.lane; ctx.lineWidth = Math.max(1, T * 0.06); ctx.setLineDash([T * 0.2, T * 0.2]);
+      const [x0, y0] = pt(0, 0.5, 0), [x1, y1] = pt(2, 0.5, 1); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+    }
+  } else if (kind === BUILDING_FREEWAY_TRUMPET) {
+    // A slab two tiles wide down from the run's end (east, deck height) to the middle of the block, and a loop road
+    // at its foot that takes the traffic round and out to the highway on the west.
+    poly([[1, 0.08, 0], [2, 0.08, 1], [2, 0.08, 0], [1, 0.08, 0]], COLOUR.face);
+    poly([[1, 1.92, 0], [2, 1.92, 1], [2, 1.92, 0], [1, 1.92, 0]], COLOUR.face);
+    poly([[1, 0.08, 0], [2, 0.08, 1], [2, 1.92, 1], [1, 1.92, 0]], top);
+    const loop = (width: number, colour: string, dash: number[]): void => {
+      ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.lineCap = 'butt'; ctx.beginPath();
+      for (let k = 0; k <= 24; k++) { const th = Math.PI * 0.5 + (k / 24) * Math.PI * 1.75, [x, y] = pt(0.62 + 0.4 * Math.cos(th), 1.0 + 0.78 * Math.sin(th) * 0.9, 0); if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    loop(T * 0.34, top, []);
+    if (T >= 8) { loop(T * 0.05, COLOUR.lane, [T * 0.16, T * 0.16]); }
+    // The way out west, along the middle of the block.
+    ctx.strokeStyle = top; ctx.lineWidth = T * 0.34; ctx.beginPath(); { const [x0, y0] = pt(0, 1, 0), [x1, y1] = pt(0.3, 1, 0); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); } ctx.stroke();
+  }
+  ctx.restore();
+}
