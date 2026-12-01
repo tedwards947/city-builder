@@ -220,6 +220,11 @@ export function lotDraw(tile: number, lotId: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** The vibe a lot shows (or '' for its everyday design): an abandoned building always looks run down; otherwise only a share of the lots show the vibe. */
+export function lotVibe(vibe: VibeState, abandoned: boolean, tile: number, lotId: number): ClayVibe {
+  return abandoned ? 'gritty' : lotDraw(tile, lotId) < clayVibeShare(vibe) ? clayVibeFor(vibe) : '';
+}
+
 /**
  * The sprite for a tile (`lotId` picks among the designs for that slot), or undefined if there is none (empty zone, unknown
  * building) or it has not loaded yet; the chunk layer's flat drawing then
@@ -232,8 +237,7 @@ export function pickClaySprite(zone: number, building: number, dev: number, vibe
   const prefix = ZONE_PREFIX[zone];
   if (!prefix || dev < 1) return undefined;
   const base = `${prefix}-${Math.min(3, dev)}`;
-  // An abandoned building always looks run down; otherwise only a share of the lots show the vibe.
-  const v = abandoned ? 'gritty' : lotDraw(tile, lotId) < clayVibeShare(vibe) ? clayVibeFor(vibe) : '';
+  const v = lotVibe(vibe, abandoned, tile, lotId);
   const list = (v && groups.get(`${base}|${v}`)) || groups.get(`${base}|`);
   return list && list[lotId % list.length];
 }

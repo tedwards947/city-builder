@@ -444,7 +444,7 @@ for (const { src, id, n } of BIG) {
 const LOT_PLOT = 202;
 const PURPLE_BG = new Set(['i-works-c.png', 'i-works-g.png']);
 // Magenta reflected in steel and glass: pulled back towards grey-blue.
-const LOT_UNTINT = new Set(['i-works-e.png', 'i-works-f.png', 'i-works-g.png', 'c-tower-i.png', 'c-mall-c.png']);
+const LOT_UNTINT = new Set(['c-tower-d-wealthy.png', 'i-works-e.png', 'i-works-f.png', 'i-works-g.png', 'c-tower-i.png', 'c-mall-c.png']);
 // Low lots whose building came back behind the plot with a big plaza in front (owner, 2026-11-21):
 // pulled forward like the pairs below (pullForward), in tiles.
 const LOT_PULL = { 'c-mall-b.png': 1.4 };
@@ -453,26 +453,41 @@ const PULL_FORCE = new Set(['c-wide-c.png', 'c-mall-b.png']);
 // Works standing at the back of the lot behind a busy yard, so they sat higher on screen than the lots
 // beside them (owner, 2026-11-21): [tiles to pull forward, share of the depth from the front to the building].
 const LOT_SINK = { 'i-works-a.png': [0.4, 0.47], 'i-works-b.png': [0.3, 0.37], 'i-works-d.png': [0.3, 0.31], 'i-works-e.png': [0.4, 0.38], 'i-works-g.png': [0.3, 0.36], 'i-works-h.png': [0.3, 0.48] };
+// A vibe design (<base>-green.png etc., an edit of an approved base) gets its base's fixes.
+const vibeBase = (f) => f.replace(/-(green|gritty|communal|wealthy)\.png$/, '.png');
+// A vibe design whose background came back purple rather than magenta, judged from the four corners (bases are listed by hand).
+function purpleCorner(bmp) {
+  const at = (x, y) => { const i = (y * bmp.w + x) * 3; return [bmp.rgb[i], bmp.rgb[i + 1], bmp.rgb[i + 2]]; };
+  return [at(2, 2), at(bmp.w - 3, 2), at(2, bmp.h - 3), at(bmp.w - 3, bmp.h - 3)]
+    .filter(([r, g, b]) => g < 60 && Math.min(r, b) > 70 && Math.min(r, b) < 235).length >= 2;
+}
 mkdirSync(join(GAME_OUT, 'lots'), { recursive: true });
-for (const f of readdirSync(join(here, 'raw-lots')).filter((f) => f.endsWith('.png')).sort()) {
+// Bases first, so a vibe design can take out as many rows as its base did.
+const basesFirst = (fs) => fs.filter((f) => f.endsWith('.png')).sort((a, b) => (vibeBase(a) !== a) - (vibeBase(b) !== b) || (a < b ? -1 : 1));
+const pulledBy = {};
+for (const f of basesFirst(readdirSync(join(here, 'raw-lots')))) {
+  const base = vibeBase(f);
   execFileSync('sips', ['-s', 'format', 'bmp', join(here, 'raw-lots', f), '--out', tmp], { stdio: 'ignore' });
   const bmp = readBmp(tmp);
   // A background that came back purple rather than magenta: snap it (and its shadow) to magenta first.
-  if (PURPLE_BG.has(f)) for (let i = 0; i < bmp.w * bmp.h; i++) {
+  if ((PURPLE_BG.has(base) || (base !== f && purpleCorner(bmp)))) for (let i = 0; i < bmp.w * bmp.h; i++) {
     const r = bmp.rgb[i * 3], g = bmp.rgb[i * 3 + 1], b = bmp.rgb[i * 3 + 2];
     if (Math.min(r, b) > 70 && g < Math.min(r, b) * 0.5 && Math.abs(r - b) < 70) { bmp.rgb[i * 3] = 255; bmp.rgb[i * 3 + 1] = 0; bmp.rgb[i * 3 + 2] = 255; }
   }
   const cut = cutout(bmp);
-  if (LOT_UNTINT.has(f)) for (let i = 0; i < cut.w * cut.h; i++) {
+  if (LOT_UNTINT.has(base) || LOT_UNTINT.has(f)) for (let i = 0; i < cut.w * cut.h; i++) {
     const d = i * 4, m = Math.min(cut.rgba[d], cut.rgba[d + 2]) - cut.rgba[d + 1];
     if (cut.rgba[d + 3] === 0 || m < 20) continue;
     cut.rgba[d] = Math.max(0, cut.rgba[d] - m * 0.95); cut.rgba[d + 2] = Math.max(0, cut.rgba[d + 2] - m * 0.55);
   }
   const thinned = thinLip(cut, 2);
   const tileRows = (findPlot(cut).right - findPlot(cut).left + 1) * PLOT_ASPECT / 2;
-  const pulled = LOT_PULL[f] ? pullForward(cut, Math.round(LOT_PULL[f] * tileRows), PULL_FORCE.has(f))
-    : LOT_SINK[f] ? sinkForward(cut, Math.round(LOT_SINK[f][0] * tileRows), LOT_SINK[f][1]) : 0;
-  const { grown } = extendSlab(cut, PLOT_ASPECT, !!LOT_SINK[f]);   // generated plots come back short front to back
+  // A vibe design's dressing fills the plain rows its base gave up, so it takes out the same number, the quietest ones.
+  const pulled = base !== f && pulledBy[base] ? sinkForward(cut, pulledBy[base], LOT_SINK[base]?.[1] ?? 0.5, 1)
+    : LOT_PULL[base] ? pullForward(cut, Math.round(LOT_PULL[base] * tileRows), PULL_FORCE.has(base))
+    : LOT_SINK[base] ? sinkForward(cut, Math.round(LOT_SINK[base][0] * tileRows), LOT_SINK[base][1]) : 0;
+  if (base === f) pulledBy[f] = pulled;
+  const { grown } = extendSlab(cut, PLOT_ASPECT, !!LOT_SINK[base]);   // generated plots come back short front to back
   const p = findPlot(cut), k = LOT_PLOT / (p.right - p.left + 1);
   const game = resample(cut, Math.round(cut.w * k), Math.round(cut.h * k));
   const id = 'lots/' + f.replace(/\.png$/, '');
@@ -489,7 +504,7 @@ for (const f of readdirSync(join(here, 'raw-lots')).filter((f) => f.endsWith('.p
 // Game ids are `pairs/<name>`. Game output only.
 const PAIR_PURPLE_BG = new Set(['c-tall-d.png']);
 // Magenta that tinted dark windows and glass: pulled back towards grey-blue.
-const PAIR_UNTINT = new Set(['c-wide-a.png', 'c-wide-b.png', 'c-wide-d.png', 'c-tall-b.png', 'c-tall-d.png']);
+const PAIR_UNTINT = new Set(['c-tall-a-wealthy.png', 'c-wide-a.png', 'c-wide-b.png', 'c-wide-d.png', 'c-tall-b.png', 'c-tall-d.png']);
 // Pairs whose building came back at the very back of the plot, behind a big
 // plaza (owner, 2026-11-20; b, d and more of c 2026-11-21): pull the building forward by this many tiles by
 // taking out plain plaza rows in front of it; extendSlab regrows the back.
@@ -539,22 +554,24 @@ function sinkForward(img, n, band, maxBusy = 0.3) {
   return drop.size;
 }
 mkdirSync(join(GAME_OUT, 'pairs'), { recursive: true });
-for (const f of readdirSync(join(here, 'raw-pairs')).filter((f) => f.endsWith('.png')).sort()) {
-  const wide = f.startsWith('c-wide');
+for (const f of basesFirst(readdirSync(join(here, 'raw-pairs')))) {
+  const wide = f.startsWith('c-wide'), base = vibeBase(f);
   execFileSync('sips', ['-s', 'format', 'bmp', join(here, 'raw-pairs', f), '--out', tmp], { stdio: 'ignore' });
   const bmp = readBmp(tmp);
-  if (PAIR_PURPLE_BG.has(f)) for (let i = 0; i < bmp.w * bmp.h; i++) {
+  if ((PAIR_PURPLE_BG.has(base) || (base !== f && purpleCorner(bmp)))) for (let i = 0; i < bmp.w * bmp.h; i++) {
     const r = bmp.rgb[i * 3], g = bmp.rgb[i * 3 + 1], b = bmp.rgb[i * 3 + 2];
     if (Math.min(r, b) > 70 && g < Math.min(r, b) * 0.5 && Math.abs(r - b) < 70) { bmp.rgb[i * 3] = 255; bmp.rgb[i * 3 + 1] = 0; bmp.rgb[i * 3 + 2] = 255; }
   }
   const cut = cutout(bmp);
-  if (PAIR_UNTINT.has(f)) for (let i = 0; i < cut.w * cut.h; i++) {
+  if (PAIR_UNTINT.has(base) || PAIR_UNTINT.has(f)) for (let i = 0; i < cut.w * cut.h; i++) {
     const d = i * 4, m = Math.min(cut.rgba[d], cut.rgba[d + 2]) - cut.rgba[d + 1];
     if (cut.rgba[d + 3] === 0 || m < 20) continue;
     cut.rgba[d] = Math.max(0, cut.rgba[d] - m * 0.95); cut.rgba[d + 2] = Math.max(0, cut.rgba[d + 2] - m * 0.55);
   }
   const thinned = thinLip(cut, wide ? 2 : 1);
-  const pulled = PAIR_PULL[f] ? pullForward(cut, Math.round(PAIR_PULL[f] * (findPlot(cut).right - findPlot(cut).left + 1) * PLOT_ASPECT / (wide ? 2 : 1)), PULL_FORCE.has(f)) : 0;
+  const pulled = base !== f && pulledBy[base] ? sinkForward(cut, pulledBy[base], wide ? 0.25 : 0.5, 1)
+    : PAIR_PULL[base] ? pullForward(cut, Math.round(PAIR_PULL[base] * (findPlot(cut).right - findPlot(cut).left + 1) * PLOT_ASPECT / (wide ? 2 : 1)), PULL_FORCE.has(base)) : 0;
+  if (base === f) pulledBy[f] = pulled;
   const { grown } = extendSlab(cut, wide ? PLOT_ASPECT / 2 : PLOT_ASPECT * 2);
   const p = findPlot(cut), k = (wide ? 202 : 101) / (p.right - p.left + 1);
   const game = resample(cut, Math.round(cut.w * k), Math.round(cut.h * k));

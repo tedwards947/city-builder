@@ -13,7 +13,7 @@
  */
 import { ZONE_R, ZONE_C, ZONE_I } from '../../sim/constants';
 import { RebakeBudget } from '../RebakeBudget';
-import { lotClaySprite, pairClaySprite, drawClaySprite } from './ClaySprites';
+import { lotClaySprite, pairClaySprite, drawClaySprite, type ClayVibe } from './ClaySprites';
 
 /** Screen height of one 3 m floor, in tiles (docs/SCALE.md). */
 export const FLOOR_TILES = 0.12;
@@ -47,6 +47,25 @@ const ART: Record<number, { tall: readonly (readonly [string, number])[]; low: r
   [ZONE_I]: { tall: [], low: [['i-works-a', 3], ['i-works-b', 2], ['i-works-c', 4], ['i-works-d', 3], ['i-works-e', 2], ['i-works-f', 3], ['i-works-g', 2], ['i-works-h', 2]] },
 };
 
+type Vibe = Exclude<ClayVibe, ''>;
+type VibeSet = Partial<Record<Vibe, readonly [string, number]>>;
+/**
+ * One design per vibe for each group (owner, 2026-11-30), each an edit of an approved base drawn at
+ * the base's floors (art/clay-set/raw-lots/<base>-<vibe>.png). A lot that shows its vibe (lotVibe) takes it;
+ * a vibe with no design yet keeps the everyday one.
+ */
+const VIBE_ART: Record<number, { tall?: VibeSet; low: VibeSet }> = {
+  [ZONE_R]: {
+    tall: { communal: ['r-tower-d-communal', 11] },
+    low: { green: ['r-court-b-green', 3], gritty: ['r-slab-a-gritty', 7], communal: ['r-court-a-communal', 5], wealthy: ['r-twin-a-wealthy', 4] },
+  },
+  [ZONE_C]: {
+    tall: { green: ['c-tower-c-green', 13] },
+    low: { green: ['c-mall-a-green', 2], gritty: ['c-mall-c-gritty', 2], communal: ['c-mall-c-communal', 2], wealthy: ['c-mall-a-wealthy', 2] },
+  },
+  [ZONE_I]: { low: {} },
+};
+
 /** Share of merged lots that grow a tower, by zone. Industry builds low works. */
 const TALL_SHARE: Record<number, number> = { [ZONE_R]: 0.6, [ZONE_C]: 0.6, [ZONE_I]: 0 };
 
@@ -56,13 +75,14 @@ const hash = (v: number, k: number): number => {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
 
-/** What stands on a merged lot of `zone` whose anchor has `variant`. */
-export function planBigLot(zone: number, variant: number): BigLotPlan {
+/** What stands on a merged lot of `zone` whose anchor has `variant`; `vibe` swaps in that vibe's design (same form). */
+export function planBigLot(zone: number, variant: number, vibe: ClayVibe = ''): BigLotPlan {
   const tall = hash(variant, 1) < (TALL_SHARE[zone] ?? 0);
   const palette = Math.floor(hash(variant, 2) * 3);
   const art = ART[zone] ?? ART[ZONE_R];
+  const vibeArt = vibe ? (VIBE_ART[zone] ?? VIBE_ART[ZONE_R])[tall ? 'tall' : 'low']?.[vibe] : undefined;
   if (tall) {
-    const [name, floors] = art.tall[Math.floor(hash(variant, 3) * art.tall.length)];
+    const [name, floors] = vibeArt ?? art.tall[Math.floor(hash(variant, 3) * art.tall.length)];
     const w = 1.0 + hash(variant, 4) * 0.4, d = 0.8 + hash(variant, 5) * 0.3;
     return {
       form: 'tower', floors, palette, art: name,
@@ -71,15 +91,15 @@ export function planBigLot(zone: number, variant: number): BigLotPlan {
     };
   }
   if (zone === ZONE_I) {
-    const [name, floors] = art.low[Math.floor(hash(variant, 9) * art.low.length)];
+    const [name, floors] = vibeArt ?? art.low[Math.floor(hash(variant, 9) * art.low.length)];
     return { form: 'works', x: 0.15, y: 0.35, w: 1.7, d: 1.25, floors, podium: { x: 0.2, y: 1.6, w: 0.7, d: 0.25, floors: 1 }, palette, art: name };
   }
   if (zone === ZONE_C) {
-    const [name, floors] = art.low[Math.floor(hash(variant, 9) * art.low.length)];
+    const [name, floors] = vibeArt ?? art.low[Math.floor(hash(variant, 9) * art.low.length)];
     return { form: 'mall', x: 0.12, y: 0.3, w: 1.76, d: 1.35, floors, podium: { x: 0.7, y: 1.65, w: 0.6, d: 0.15, floors: 1 }, palette, art: name };
   }
   // Homes: a perimeter block round a garden, or a long slab (or two short ones).
-  const [name, floors] = art.low[Math.floor(hash(variant, 7) * art.low.length)];
+  const [name, floors] = vibeArt ?? art.low[Math.floor(hash(variant, 7) * art.low.length)];
   return name.startsWith('r-court')
     ? { form: 'courtyard', x: 0.15, y: 0.25, w: 1.7, d: 1.5, floors, podium: null, palette, art: name }
     : { form: 'slab', x: 0.15, y: 0.6, w: 1.7, d: 0.65, floors, podium: null, palette, art: name };
@@ -215,10 +235,11 @@ function bake(zone: number, plan: BigLotPlan, T: number, low: boolean, abandoned
  * Draws the merged lot whose top-left corner is at (sx, sy) on screen, `T`
  * pixels a tile. `alpha` < 1 fades it (hover-to-hide); `low` caps its height.
  */
-export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, low = false): void {
-  const plan = planBigLot(zone, variant);
-  // The clay art, once loaded. With Low buildings on, a tower shows as its low massing instead.
-  const clay = low && plan.form === 'tower' ? undefined : lotClaySprite(plan.art);
+export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, low = false, vibe: ClayVibe = ''): void {
+  let plan = planBigLot(zone, variant, vibe);
+  // The clay art, once loaded (the everyday design until the vibe's has). With Low buildings on, a tower shows as its low massing instead.
+  let clay = low && plan.form === 'tower' ? undefined : lotClaySprite(plan.art);
+  if (!clay && vibe && !(low && plan.form === 'tower')) { plan = planBigLot(zone, variant); clay = lotClaySprite(plan.art); }
   if (clay) {
     if (alpha < 1) ctx.globalAlpha = alpha;
     drawClaySprite(ctx, clay, sx, sy, 2 * T);
@@ -226,7 +247,7 @@ export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: b
     if (alpha < 1) ctx.globalAlpha = 1;
     return;
   }
-  const key = `${zone}|${variant}|${low ? 1 : 0}|${abandoned ? 1 : 0}`;
+  const key = `${zone}|${variant}|${low ? 1 : 0}|${abandoned ? 1 : 0}|${plan.art}`;
   let b = baked.get(key);
   if (!b) { b = bake(zone, plan, T, low, abandoned); baked.set(key, b); if (baked.size > 400) baked.delete(baked.keys().next().value as string); }
   else if (b.tile !== T && rebake.allow(T)) { b = bake(zone, plan, T, low, abandoned); baked.set(key, b); }
@@ -248,13 +269,18 @@ const PAIR_ART: Record<PairShape, readonly (readonly [string, number])[]> = {
   wide: [['c-wide-a', 10], ['c-wide-b', 7], ['c-wide-c', 2], ['c-wide-d', 5]],
   tall: [['c-tall-a', 9], ['c-tall-b', 8], ['c-tall-c', 1], ['c-tall-d', 6]],
 };
+/** One design per vibe for each pair shape (art/clay-set/raw-pairs/<base>-<vibe>.png), like VIBE_ART. */
+const PAIR_VIBE_ART: Record<PairShape, VibeSet> = {
+  wide: { green: ['c-wide-b-green', 7], gritty: ['c-wide-d-gritty', 5], communal: ['c-wide-c-communal', 2], wealthy: ['c-wide-a-wealthy', 10] },
+  tall: { green: ['c-tall-b-green', 8], communal: ['c-tall-d-communal', 6] },
+};
 
 export interface PairPlan { art: string; floors: number }
 
-/** What stands on a merged pair of `shape` whose anchor has `variant`. */
-export function planPair(shape: PairShape, variant: number): PairPlan {
+/** What stands on a merged pair of `shape` whose anchor has `variant`; `vibe` swaps in that vibe's design. */
+export function planPair(shape: PairShape, variant: number, vibe: ClayVibe = ''): PairPlan {
   const list = PAIR_ART[shape];
-  const [art, floors] = list[Math.floor(hash(variant, 11) * list.length)];
+  const [art, floors] = (vibe && PAIR_VIBE_ART[shape][vibe]) || list[Math.floor(hash(variant, 11) * list.length)];
   return { art, floors };
 }
 
@@ -263,17 +289,17 @@ export function pairRise(plan: PairPlan): number {
   return plan.floors * FLOOR_TILES + 0.3;
 }
 
-/** The pair's clay sprite, or undefined while it loads. */
-export function pairSprite(shape: PairShape, variant: number): ReturnType<typeof pairClaySprite> {
-  return pairClaySprite(planPair(shape, variant).art);
+/** The pair's clay sprite (the everyday design until the vibe's has loaded), or undefined while it loads. */
+export function pairSprite(shape: PairShape, variant: number, vibe: ClayVibe = ''): ReturnType<typeof pairClaySprite> {
+  return (vibe && pairClaySprite(planPair(shape, variant, vibe).art)) || pairClaySprite(planPair(shape, variant).art);
 }
 
 /**
  * Draws the merged pair whose top-left corner is at (sx, sy) on screen, `T`
  * pixels a tile. Returns false (nothing drawn) while its art has not loaded.
  */
-export function drawPairLot(ctx: Ctx, shape: PairShape, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1): boolean {
-  const clay = pairSprite(shape, variant);
+export function drawPairLot(ctx: Ctx, shape: PairShape, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, vibe: ClayVibe = ''): boolean {
+  const clay = pairSprite(shape, variant, vibe);
   if (!clay) return false;
   const w = shape === 'wide' ? 2 : 1, d = shape === 'wide' ? 1 : 2;
   if (alpha < 1) ctx.globalAlpha = alpha;
