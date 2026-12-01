@@ -115,6 +115,6 @@ describe('local trust prototype (off by default)', () => {
     chargeQuote(w, first, 1, 1); chargeQuote(w, pcQuote(w, { type: 'bulldoze', tx: 2, ty: 1 }), 2, 1);
     const third = pcQuote(w, { type: 'bulldoze', tx: 1, ty: 2 });
     expect(third.localBlocked).toBe(true);
-    expect(pcNote(third, w)).toContain('neighbourhood');
+    expect(pcNote(third, w)).toContain('neighborhood');
   });
 });

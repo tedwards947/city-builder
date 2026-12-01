@@ -17,7 +17,7 @@ describe('connection point rows', () => {
     expect(joined).toContain('Joined to the outside');
     expect(joined).toContain('Visitors arriving');
     expect(joined).toContain('Export trucks out');
-    expect(joined).toContain('Residents travelling out');
+    expect(joined).toContain('Residents traveling out');
     expect(joined).not.toContain('Build a highway');
 
     w.setRoad(0, ROW, ROAD_NONE);

@@ -262,6 +262,8 @@ The style guide is `docs/COPY_STYLE.md`. Applied in this pass: the level-up pane
 15. **Undefined glyph.** "(−◆1.2)" in the full-time toast. The ◆ is never explained. Either name it in the copy ("−1.2 PC") or drop it.
 16. **Unlocked-building copy.** `lockedBuilding` ("not big enough for this yet") and the "needs a big city" tooltips give no population threshold. Show the number.
 17. **Two names for 2×2 lots.** `bigLot` ("2×2 building") and `bigLotPair` ("Double shop"). Name by what the player sees.
+18. **Per-tick rates in player copy** (PM review 2026-12-01). `tileInfo.maintenance`, `output`, `capacity`, the attraction, airport, station, connection and commuter rows, `railRiders`, and the HUD's `moneyTrend` all say "a tick" or "/tick". Convert them to per day: ×`BALANCE.ticksPerDay` in the code that fills them, not in the strings, and update matching tests. Size S, a good ENG2 or HAIKU1 job.
+19. **Spelling: done.** The owner chose American spelling (2026-12-01). Player-facing strings and their test expectations now use it; code identifiers (for example `neighbourhoodMap`) keep their names.
 
 ## DESIGN
 
