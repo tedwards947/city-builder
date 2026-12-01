@@ -22,6 +22,7 @@ import { goodsDemandMult } from '../goods';
 import { portIndustrialDemandMult } from '../seaport';
 import { buildingDemandMult } from '../buildingTraffic';
 import { commuterWorkerLevels } from '../commuters';
+import { freewayNuisanceIfAny } from '../freewayNuisance';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
@@ -127,7 +128,9 @@ export class LandValueSystem {
       }
     }
 
-    // 2. Each tile's own terms, then the congestion penalty.
+    // 2. Each tile's own terms (living beside a freeway among them: sim/freewayNuisance.ts), then the congestion penalty.
+    const noise = freewayNuisanceIfAny(world);
+    const noisePenalty = BALANCE.freeway.nuisance.landValue / 255;
     for (let y = region.y0; y <= region.y1; y++) {
       const rowNear = y >= sy0 && y <= sy1;
       for (let x = region.x0; x <= region.x1; x++) {
@@ -137,6 +140,7 @@ export class LandValueSystem {
         target += power[i] ? LV.powerBonus   : 0;
         target += water[i] ? LV.waterBonus   : 0;
         target -= poll[i] * LV.pollutionPenalty;
+        if (noise !== null && noise[i] !== 0) target -= noise[i] * noisePenalty;
         if (rowNear && x >= sx0 && x <= sx1) target -= cong[i] * LV.congestionPenalty;
         acc[i] = target;
       }
