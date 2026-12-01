@@ -180,6 +180,11 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 
 Not in these sizes: graphics (deck, corners, pillars, four pieces with rotations), ENGINEER 3's numbers and lab bots, tutorial text, and the interchange suggestion.
 
+**ENGINEER 3's numbers (2026-12-01, after phase 6).** Lab: on seven 20–48k cities, a freeway laid over the city's most jammed straight avenue/highway stretch (19–32 tiles between two crossings; lots on one side cleared), with a diamond at each crossing or a ramp at each end, against the city untouched, after 6 days.
+- **Traffic:** in a jammed 20–30k city the arterial goes from 1.1–1.25× its capacity to about 0.5×, and its over-full tiles from 12–20 to 1–3. The freeway runs a third full. At 40k: 2.0× → 0.85×. The placeholder pieces became the new jam (diamond 160 and ramp 120 were full at 25–30k, 133–166% at 40k), so: ramp 180, diamond 260 (now 50–65% and 60% at 25–30k; at 40k a diamond 90%, a ramp 116%: a big city wants diamonds), trumpet 400 (the freeway it ends), cloverleaf 800 (two freeways). The trumpet and cloverleaf were not exercised (no city had a free run end or two freeways).
+- **Money:** 2,000 a tile to build (was 600) and 0.4 upkeep (was 1). A first spur (a trumpet, 12 pairs and a diamond, about 93,000) is 11–16 days of a 20k city's surplus and a quarter of its bank. A ring round a 25–40k city (1.4–1.8M) is 110–150 days, 8–10 real minutes at 1×, its upkeep 22–33% of the surplus; at 20k it is 160–245 days with upkeep at a third to a half. Piece prices and upkeep unchanged.
+- **PC:** a 24–26 pair run past dense housing costs 43–48% of the PC cap; a 20-pair run about a third. The freeway command charges per pair, so the 50% per-action cap never applies to a drag (reported to the PM, not changed). Piece PC rates unchanged.
+
 Compared with the surface estimate: the junction, pooling, taper, crossing and audit work is gone, but the level and the pieces replace it. The total is a little larger and the risk is lower, because each phase is close to something rail already does.
 
 ### Owner's answers (2026-11-29)
