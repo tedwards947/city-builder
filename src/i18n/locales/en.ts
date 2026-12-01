@@ -161,6 +161,7 @@ export const en: TranslationSchema = {
       connectionExports: "Export trucks out: {n} of {cap} a tick, earning ${amount}/tick",
       connectionResidents: "Residents travelling out: {n} of {cap} a tick",
       connectionCommuters: "Commuters in to fill empty jobs: {n} of {cap} a tick (none while the road in is full)",
+      connectionCommutersRail: "Commuters riding in to fill empty jobs: {n} of {cap} a tick (after visitors)",
       railTrack: "Rail track",
       nearStation: "Near a busy station: grows {pct}% faster",
       railElevated: "Elevated rail track",
