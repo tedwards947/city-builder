@@ -57,7 +57,8 @@ src/
     Autosave.ts
   ui/
     NewGameDialog, SaveLoadPanel, TileInfoPanel, EconPanel, ToastPanel,
-    DemandChart, MusicPanel
+    DemandChart, MusicPanel, hudCollapse (touch screens: toolbar folds behind
+    #tools-toggle, city pane folds to PC/money/population/date; body.hud-touch)
   audio/               MusicManager.ts, compose.ts, tracks/, variants/, sketches/
   i18n/                index.ts, types.ts, locales/en.ts
   data/
