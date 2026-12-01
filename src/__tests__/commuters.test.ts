@@ -1,21 +1,22 @@
-// Commuters (CONNECTIONS_DESIGN.md Q2 option B, sim/commuters.ts): people from
-// the next town drive in at an open highway point to fill jobs the city's own
+// Commuters (CONNECTIONS_DESIGN.md Q2 options B and C, sim/commuters.ts): people from
+// the next town drive in at an open highway point (or ride in by rail) to fill jobs the city's own
 // workers leave empty, and count as extra workers in the growth formula.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, ZONE_I, ZONE_R } from '../sim/constants';
+import { BUILDING_STATION, RAIL_GROUND, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, ZONE_C, ZONE_I, ZONE_R } from '../sim/constants';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { LandValueSystem } from '../sim/systems/LandValueSystem';
 import { resetConnections } from '../sim/connections';
 import { connectionTradeAt } from '../sim/connectionTraffic';
 import { commuters, commuterWorkerLevels, roadEntries } from '../sim/commuters';
-import { roadCapacity, trafficVolume } from '../sim/TrafficData';
+import { railNode, railVolume, roadCapacity, trafficVolume } from '../sim/TrafficData';
+import { openRails } from '../sim/connectionRail';
 import { landWorld } from './pcTestWorld';
 
 const FLOW = BALANCE.transit.flowInterval;
-const CM = BALANCE.connections.commuters as { perEntry: number; workerWeight: number; entryLoadMax: number };
+const CM = BALANCE.connections.commuters as { perEntry: number; workerWeight: number; entryLoadMax: number; rail: number };
 const SIZE = 128, ROW = 64;
 const POINT = ROW * SIZE;
 /** The first city road the highway meets: the end of the entry. */
@@ -94,7 +95,7 @@ describe('commuters', () => {
     expect(c.total * CM.workerWeight).toBeLessThanOrEqual(c.localWorkers + 1e-6);
   });
 
-  it('count as workers in the growth formula: more industry demand, less housing demand', () => {
+  it('count as workers in the growth formula: more industry demand, housing demand unchanged', () => {
     homes(40, 30, 2); industry(40, 60, 3);
     settle();
     expect(commuterWorkerLevels(w)).toBeGreaterThan(0);
@@ -105,7 +106,7 @@ describe('commuters', () => {
     lv.update(w);
     expect(commuterWorkerLevels(w)).toBe(0);
     expect(on.i).toBeGreaterThan(w.stats.iDemand);
-    expect(on.r).toBeLessThan(w.stats.rDemand);
+    expect(on.r).toBe(w.stats.rDemand);
   });
 
   it('none without an open point, in the tutorial, or at perEntry 0', () => {
@@ -125,5 +126,60 @@ describe('commuters', () => {
   it('a loaded city has none until its first traffic pass', () => {
     homes(40, 10, 1); industry(40, 60, 3);
     expect(commuters(w).total).toBe(0);
+  });
+});
+
+// Option C: commuters riding in at a rail point. Track in from the west edge (x 0–29) to a station
+// at x 30–32, a street along y = ROW − 2 (x 20–90) with homes below it and industry above.
+describe('commuters by rail', () => {
+  const RC = BALANCE.connections.rail as { visitors: number };
+  const savedRail = { ...RC };
+  beforeEach(() => {
+    w = landWorld(SIZE);
+    for (let x = 0; x <= 29; x++) expect(w.layTrack(x, ROW)).toBe(true);
+    for (let x = 20; x <= 90; x++) w.setRoad(x, ROW - 2, ROAD_STREET);
+    resetConnections(w);
+    expect(w.placeBuilding(30, ROW, BUILDING_STATION)).toBe(true);
+    expect(w.setRoad(31, ROW - 1, ROAD_STREET)).toBe(true);
+    transit = new TransitSystem();
+    pass = 0;
+  });
+  afterEach(() => { Object.assign(RC, savedRail); });
+  const row = (y: number, x: number, n: number, z: number, level: number) => { for (let k = 0; k < n; k++) zone(x + k, y, z, level); };
+
+  it('ride in from the rail point\'s track to fill empty jobs: riders on the line', () => {
+    row(ROW - 1, 40, 40, ZONE_R, 3); row(ROW - 3, 40, 50, ZONE_I, 3);
+    expect(openRails(w).map((c) => c.tile)).toEqual([POINT]);
+    const c = settle(12);
+    const n = c.byRail.get(POINT) ?? 0;
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThanOrEqual(CM.rail);
+    expect(c.byRoad.size).toBe(0);
+    expect(c.total * CM.workerWeight).toBeLessThanOrEqual(c.localWorkers + 1e-6);
+    // On the track: the line carries their job trips.
+    expect(w.traffic!.jobs.volume[railNode(w.traffic!, POINT + 5, RAIL_GROUND)]).toBeGreaterThanOrEqual(n - 1e-6);
+    expect(railVolume(w.traffic!, POINT + 5)).toBeGreaterThanOrEqual(n - 1e-6);
+    expect(connectionTradeAt(w, POINT)).toMatchObject({ kind: 'rail', commutersIn: n, commutersCapacity: CM.rail });
+  });
+
+  it('share the point\'s room with the visitors, who come first', () => {
+    row(ROW - 1, 40, 40, ZONE_R, 3); row(ROW - 3, 40, 50, ZONE_I, 3);
+    row(ROW - 3, 20, 10, ZONE_C, 3);   // shops: day-trippers ride in too
+    RC.visitors = 12;
+    const c = settle(12);
+    const visitors = connectionTradeAt(w, POINT)!;
+    expect(visitors.dayTrippers).toBeGreaterThan(0);
+    expect(c.byRail.get(POINT) ?? 0).toBeLessThanOrEqual(Math.floor(RC.visitors - visitors.visitorsIn - visitors.dayTrippers) + 1e-6);
+    RC.visitors = Math.floor(visitors.dayTrippers);   // no room left
+    expect(settle(12).byRail.get(POINT) ?? 0).toBe(0);
+  });
+
+  it('none at rail 0, or with the line not open', () => {
+    row(ROW - 1, 40, 40, ZONE_R, 3); row(ROW - 3, 40, 50, ZONE_I, 3);
+    CM.rail = 0;
+    expect(settle(12).total).toBe(0);
+    Object.assign(CM, saved);
+    w.setRoad(31, ROW - 1, ROAD_NONE);   // the station loses its road: the line is not open
+    expect(settle(12).total).toBe(0);
   });
 });

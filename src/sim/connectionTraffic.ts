@@ -105,6 +105,14 @@ addTripProvider((world, market, add) => {
   if (byRail > 0) for (const c of openRails(world)) add(c.tile, trips * byRail / room, RAIL_GROUND);
 });
 
+/** Tourists and day-trippers a tick arriving through point `c` (0 for a point that is not open). */
+export function visitorsArrivingAt(world: World, c: Connection): number {
+  const room = visitorsRoom(world, c);
+  if (!(room > 0)) return 0;
+  const total = gatewayCapacity(world);
+  return (total > 0 ? touristsArriving(world) * room / total : 0) + dayTrippers(world) * room / connectionsRoom(world);
+}
+
 /** Export trucks a tick the highway point took on the last traffic pass (up to its room). */
 function trucksAt(world: World, c: Connection): number {
   return servedAtDoors([c.tile], world.traffic?.exports.field, exportDoorCapacity()) / truckWeight();
@@ -138,7 +146,7 @@ export interface ConnectionTrade {
   /** Residents travelling out through it that it has room for, and the most it can take. */
   residentsOut: number;
   residentsOutCapacity: number;
-  /** Commuters from the next town arriving through it to fill empty jobs (sim/commuters.ts), and the most a point brings. */
+  /** Commuters from the next town arriving through it to fill empty jobs (sim/commuters.ts), and the most a point brings (by road, or riding in by rail). */
   commutersIn: number;
   commutersCapacity: number;
 }
@@ -165,7 +173,7 @@ export function connectionTradeAt(world: World, i: number): ConnectionTrade | nu
     income: exports * BALANCE.port.exportIncomePerTrip,
     residentsOut: open && highway ? servedAtDoors([c.tile], world.traffic?.visitors.field, cfg.residentsOut) : 0,
     residentsOutCapacity: c.kind === 'highway' ? cfg.residentsOut : 0,
-    commutersIn: open && highway ? commuters(world).byRoad.get(c.tile) ?? 0 : 0,
-    commutersCapacity: highway ? BALANCE.connections.commuters.perEntry : 0,
+    commutersIn: open ? (highway ? commuters(world).byRoad : commuters(world).byRail).get(c.tile) ?? 0 : 0,
+    commutersCapacity: highway ? BALANCE.connections.commuters.perEntry : BALANCE.connections.commuters.rail,
   };
 }

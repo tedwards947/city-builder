@@ -210,7 +210,9 @@ export const BALANCE = {
     //   workerWeight  Workers each commuter counts as in the growth formula (counted outsiders never outnumber
     //                 the local workers). At 1–3 growth barely moved (±2%, lab model 2026-11-29); 8 is the pick.
     //   entryLoadMax  Commuters skip an entry already this loaded, and never push its road in over it themselves.
-    commuters: { perEntry: 30, workerWeight: 8, entryLoadMax: 1.0 },
+    //   rail          (Option C.) Commuters a tick riding in at each open rail point, in the room its `rail.visitors`
+    //                 leave after tourists and day-trippers. They go before the road ones. 0 = none.
+    commuters: { perEntry: 30, workerWeight: 8, entryLoadMax: 1.0, rail: 100 },
 
   },
   // ── Leisure and tourism (LEISURE_DESIGN.md, sim/leisure.ts) ──────────────────
