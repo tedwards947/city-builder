@@ -27,15 +27,15 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 
 - **Numbers:** plain digits with thousands separators (4,200), units after the number (4,200 MW, 1,250 units). Money: `$` before the amount ($2M).
 - **Rates:** per day only. Write `/day` in labels and number rows ("Upkeep: $120/day"), and "a day" in sentences ("Saves $2,400 a day"). Never per tick (TODO UI COPY 18).
-- **Warnings:** sentence case, one line, starting with the problem: "No road beside it: build a street or avenue." Use ✗ for a failed requirement and ⚠ for a warning that can be ignored. Do not mix the two for the same kind of message.
-- **State tags:** ALL CAPS, short, only for states the player can see on the map: ABANDONED, ON FIRE!, FULL.
+- **Warnings:** one line, starting with the problem: "No road beside it: build a street or avenue." Use ✗ for a blocker (the action can't happen) and ⚠ for a heads-up you can ignore. Do not mix the two for the same kind of message.
+- **ALL CAPS:** short tags for states the player can see on the map (ABANDONED, ON FIRE!, FULL), and blocking warnings that stop an action (NO ROAD BESIDE IT, NO POWER). Everything else is sentence case. Check blocking warnings in game for legibility at phone width.
 - **Lists of requirements:** a count first, then the list: "2 of 5 missing for level 2: Road access, Power coverage".
 - **Terminal punctuation:** full stop on a sentence; none on a label, a button or a single-line tag.
 - **No leading or trailing spaces** in a string. Join pieces in code, not with padding.
 
 ## Descriptions
 
-- **Tooltips:** one sentence for what it is, one for what it does, at most about 25 words. Put how-to instructions in the tutorial or in the Inspect text, not in the tooltip.
+- **Tooltips:** one sentence for what it is, one for what it does, at most about 25 words (owner, 2026-12-01). Put how-to instructions in the tutorial or in the Inspect text, not in the tooltip.
 - **Numbers in tooltips** come from the balance data, not typed in. Use `balance.ts` (mark placeholders as such in the code, not the player's text).
 - **Do not promise** what the game does not do yet.
 
