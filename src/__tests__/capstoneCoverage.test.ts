@@ -13,7 +13,7 @@ import {
 import { WHOLE_CITY, isServiceCapstone, serviceBaseKind, serviceRange } from '../sim/capstones';
 import { ServiceSystem } from '../sim/systems/ServiceSystem';
 import { buildingSeats, homeSeat } from '../sim/serviceCapacity';
-import { coveredBy, isServiceKind, serviceClosureValue, serviceOpeningValue } from '../sim/serviceValue';
+import { coveredBy, residentsCoveredBy, isServiceKind, serviceClosureValue, serviceOpeningValue } from '../sim/serviceValue';
 import { pcCap, pcQuote } from '../sim/politics';
 import { headcountCost } from '../sim/runningCost';
 import { landWorld, homes, withoutActionCap } from './pcTestWorld';
@@ -201,5 +201,31 @@ describe('running cost', () => {
     for (let x = 39; x <= 48; x++) w.setRoad(x, ROW, ROAD_NONE);
     cover();
     expect(headcountCost(w).capstones[BUILDING_UNIVERSITY]).toBe(0);
+  });
+});
+
+// Charged every tick (runningCost.ts), a capstone's coverage must not walk the whole city again
+// each time a home grows: it is remembered until a road or building changes.
+describe('coverage of standing buildings is remembered', () => {
+  it('while homes grow, and walked again when a road or building changes', () => {
+    university();
+    const first = coveredBy(w, BUILDING_SCHOOL);
+    const uni = w.buildings.find((b) => b.kind === BUILDING_UNIVERSITY)!;
+    const before = residentsCoveredBy(w, uni);
+    // A home on the street grows a level: the map changed, the coverage did not.
+    const i = idx(30, ROW - 1);
+    w.layers.devLevel[i] = 2;
+    w.grid.markDirty(30, ROW - 1);
+    expect(coveredBy(w, BUILDING_SCHOOL)).toBe(first);
+    // Its residents are counted live all the same.
+    expect(residentsCoveredBy(w, uni)).toBe(before - POP + BALANCE.growth.popPerLevel[2]);
+    // A road cut is walked again.
+    w.setRoad(60, ROW, ROAD_NONE);
+    const cut = coveredBy(w, BUILDING_SCHOOL);
+    expect(cut).not.toBe(first);
+    expect(cut.has(idx(80, ROW - 1))).toBe(false);
+    // So is a new building.
+    school();
+    expect(coveredBy(w, BUILDING_SCHOOL)).not.toBe(cut);
   });
 });

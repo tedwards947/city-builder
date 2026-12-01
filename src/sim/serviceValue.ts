@@ -29,8 +29,10 @@
 // comes out ahead while the multiplier is at least 1.
 //
 // Pure: reads the world, changes nothing. Coverage of the buildings already
-// standing is remembered until the map next changes, so pricing a hover every
-// frame walks the roads once for the hovered tile and no more.
+// standing is remembered until a road or building changes (homes growing do
+// not change it), so pricing a hover every frame walks the roads once for the
+// hovered tile and no more, and a service capstone's running cost, charged
+// every tick, does not walk the whole city every tick.
 
 import { isAccessRoad } from './roadRules';
 import { serviceBaseKind, serviceRange } from './capstones';
@@ -73,7 +75,8 @@ export interface ServiceValuePart {
 }
 
 interface KindCoverage {
-  edits: number;
+  /** coverageKey() it was worked out for. */
+  key: number;
   range: number;
   /** How many standing buildings of the kind cover each tile. */
   counts: Map<number, number>;
@@ -82,6 +85,29 @@ interface KindCoverage {
 }
 
 const cache = new WeakMap<World, Map<number, KindCoverage>>();
+const keys = new WeakMap<World, { edits: number; key: number }>();
+
+/**
+ * A fingerprint of what coverage walks depend on: each road tile and its class, and each building's
+ * place and kind (as ServiceSystem's). Worked out again only when the map has changed (grid.edits),
+ * which is most ticks in a growing city; the walks themselves are redone only when this changes.
+ */
+function coverageKey(world: World): number {
+  const edits = world.grid.edits;
+  const had = keys.get(world);
+  if (had && had.edits === edits) return had.key;
+  const roadClass = world.layers.roadClass;
+  const { roads, roadCount } = world.index;
+  let key = 0x811c9dc5 | 0;
+  const mix = (v: number) => { key = Math.imul(key ^ v, 0x9e3779b1); key ^= key >>> 15; };
+  for (let k = 0; k < roadCount; k++) { mix(roads[k]); mix(roadClass[roads[k]]); }
+  mix(roadCount);
+  const width = world.grid.width;
+  for (const b of world.buildings) { mix(b.ty * width + b.tx); mix(b.kind); }
+  mix(world.buildings.length);
+  keys.set(world, { edits, key });
+  return key;
+}
 
 /**
  * The kind whose coverage and value `kind` shares: every park (the 1×1, the 2×2, the big park, the
@@ -91,14 +117,15 @@ export function coverageGroup(kind: number): number {
   return countsAsPark(kind) && BALANCE.service.coverageRange[kind] !== undefined ? BUILDING_PARK : serviceBaseKind(kind);
 }
 
-/** Coverage of every standing building of `kind` (for the park, of any park kind), remembered until the map changes. */
+/** Coverage of every standing building of `kind` (for the park, of any park kind), remembered until a road or building changes. */
 function kindCoverage(world: World, kind: number): KindCoverage {
   let byKind = cache.get(world);
   if (!byKind) { byKind = new Map(); cache.set(world, byKind); }
   let range = BALANCE.service.coverageRange[kind] ?? -1;
   for (const b of world.buildings) if (b.kind !== kind && coverageGroup(b.kind) === kind) range = range * 31 + (serviceRange(b.kind) ?? 0);
+  const key = coverageKey(world);
   const have = byKind.get(kind);
-  if (have && have.edits === world.grid.edits && have.range === range) return have;
+  if (have && have.key === key && have.range === range) return have;
 
   const counts = new Map<number, number>();
   const own = new Map<number, Int32Array>();
@@ -108,7 +135,7 @@ function kindCoverage(world: World, kind: number): KindCoverage {
     own.set(world.grid.idx(b.tx, b.ty), tiles);
     for (let k = 0; k < tiles.length; k++) counts.set(tiles[k], (counts.get(tiles[k]) ?? 0) + 1);
   }
-  const fresh = { edits: world.grid.edits, range, counts, own };
+  const fresh = { key, range, counts, own };
   byKind.set(kind, fresh);
   return fresh;
 }
@@ -117,8 +144,8 @@ function kindCoverage(world: World, kind: number): KindCoverage {
  * How many standing buildings of `kind` cover each tile (tile index → count;
  * a tile that is not covered is absent). The simulation's own coverage, along
  * streets and avenues, so anything that asks "is this home served?" agrees
- * with the coverage preview. Remembered until the map next changes: do not
- * keep the map across ticks, ask again.
+ * with the coverage preview. Remembered until a road or building changes: do
+ * not keep the map across ticks, ask again.
  */
 export function coveredBy(world: World, kind: number): ReadonlyMap<number, number> {
   return kindCoverage(world, kind).counts;
