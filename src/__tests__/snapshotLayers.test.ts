@@ -7,7 +7,7 @@ import { snapshotTile, type TileSnapshot } from '../commands/Command';
 
 /** Layer -> the TileSnapshot field that holds it. */
 const SNAPSHOT: Record<string, keyof TileSnapshot> = {
-  zone: 'zone', roadClass: 'road', rail: 'rail', building: 'building', devLevel: 'dev',
+  zone: 'zone', roadClass: 'road', rail: 'rail', freeway: 'freeway', building: 'building', devLevel: 'dev',
   abandoned: 'abandoned', distress: 'distress', vegetation: 'vegetation',
   visualVariant: 'visualVariant', lot: 'lot',
 };

@@ -205,7 +205,7 @@ export function generateConnections(world: World): Connection[] {
     const edge = edgeOf(width, height, i);
     const along = edge === EDGE_N || edge === EDGE_S ? Math.min(x, width - 1 - x) : Math.min(y, height - 1 - y);
     if (along < corner) continue;
-    if (L.building[i] !== BUILDING_NONE || L.zone[i] !== ZONE_NONE || L.roadClass[i] !== ROAD_NONE || (L.rail[i] & RAIL_SURFACE) !== 0) continue;
+    if (L.building[i] !== BUILDING_NONE || L.zone[i] !== ZONE_NONE || L.roadClass[i] !== ROAD_NONE || (L.rail[i] & RAIL_SURFACE) !== 0 || L.freeway[i] !== 0) continue;
     if (L.terrain[i] === TERRAIN_SAND) continue;   // never on a beach
     const step = inwardStep(width, edge);
     let dry = true;

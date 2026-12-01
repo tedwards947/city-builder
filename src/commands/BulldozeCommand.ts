@@ -5,6 +5,7 @@ import type { PcCharges } from '../sim/politics';
 import type { World, BuildingEntity } from '../sim/World';
 import { ZONE_NONE, ROAD_NONE, RAIL_SURFACE, BUILDING_NONE } from '../sim/constants';
 import { BALANCE } from '../data/balance';
+import { RemoveFreewayCommand } from './BuildFreewayCommand';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
 
 export class BulldozeCommand extends Command {
@@ -17,6 +18,8 @@ export class BulldozeCommand extends Command {
   private pcCharges: PcCharges = NO_PC_CHARGES;
   // The elevated station this took down, if that is all it did.
   private station: BuildingEntity | null = null;
+  // The freeway removal this did, if the tile had only a freeway over it.
+  private freeway: RemoveFreewayCommand | null = null;
 
   constructor(tx: number, ty: number) {
     super();
@@ -41,10 +44,22 @@ export class BulldozeCommand extends Command {
       return true;
     }
     this.station = null;
+    this.freeway = null;
     if (world.layers.zone[i] === ZONE_NONE &&
         world.layers.roadClass[i] === ROAD_NONE &&
         (world.layers.rail[i] & RAIL_SURFACE) === 0 &&   // a subway underneath is not the bulldozer's (RemoveSubwayCommand)
-        world.layers.building[i] === BUILDING_NONE) return false;
+        world.layers.building[i] === BUILDING_NONE) {
+      // Nothing on the ground. A freeway overhead goes now (its whole pair or corner); while a road or
+      // track is under it, the bulldozer takes that first and the freeway stays.
+      const freeway = new RemoveFreewayCommand(this.tx, this.ty);
+      if (!freeway.execute(world)) return false;
+      this.freeway = freeway;
+      this.snaps = null;
+      this.pcCharges = NO_PC_CHARGES;
+      this.cost = 0;   // the freeway command charged the bulldoze price itself
+      world.events.emit('tileCleared', { tx: this.tx, ty: this.ty, displacedPopulation: 0, pcCost: 0, pcReward: 0, hadBuilding: BUILDING_NONE, hadZone: ZONE_NONE, devLevel: 0 });
+      return true;
+    }
     // No funds check: demolition is allowed in debt (it is how a broke city
     // cuts upkeep). It still charges BALANCE.costs.bulldoze.
 
@@ -79,6 +94,7 @@ export class BulldozeCommand extends Command {
 
   undo(world: World): void {
     if (this.station) world.restoreOverheadStation(this.station);
+    if (this.freeway) { this.freeway.undo(world); this.freeway = null; }
     if (this.snaps) restoreTiles(world, this.snaps);
     world.budget.money += this.cost;
     // Reverses both costs and rewards.

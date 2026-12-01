@@ -1,5 +1,6 @@
 import { levelWeight } from '../lots';
 import { trackMaintenance, railFareIncome } from '../rail';
+import { freewayMaintenance } from '../freeway';
 import { World } from '../World';
 import { ZONE_NONE, ZONE_R, ZONE_C, ZONE_I, ROAD_NONE } from '../constants';
 import { BALANCE } from '../../data/balance';
@@ -92,6 +93,7 @@ export class EconomySystem {
       }
     }
     roadMaintenance += trackMaintenance(world);   // rail track is kept up with the roads
+    roadMaintenance += freewayMaintenance(world); // and so are freeways (0 with none)
     // Service buildings (police, fire, school, hospital, park) scale by maintenance.serviceMult.
     const buildingMaintenance = world.buildings.reduce(
       (sum, b) => sum + (BALANCE.buildings[b.kind]?.maintenance ?? 0) * (isServiceKind(b.kind) ? serviceMult : 1), 0);

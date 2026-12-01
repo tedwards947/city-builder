@@ -552,6 +552,11 @@ export const BALANCE = {
     2: { cost: 50,  maintenance: 0.12, capacity: 80,  speedMult: 1.4 }, // Avenue
     3: { cost: 150, maintenance: 0.35, capacity: 200, speedMult: 2.0 }, // Highway
   } as Record<number, { cost: number; maintenance: number; capacity: number; speedMult: number }>,
+  // Freeways (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3 to set: nothing a player can reach
+  // lays a freeway yet. Per TILE, and a freeway is 2 tiles wide, so a straight pair costs twice
+  // this (1,200 to build, 2 to keep up: an elevated rail tile is 1,200 / 1.5, a highway tile 150 / 0.35).
+  // A tile over water costs times costs.bridgeMultiplier. Upkeep is per economy tick, like a road's.
+  freeway: { costPerTile: 600, maintenancePerTile: 1 },
   // Rail (RAIL_DESIGN.md). Placeholder numbers until the balance lab proposes them.
   rail: {
     // Per tile of track, by level (the RAIL_ bits in sim/constants.ts): 1 = ground, 2 = elevated, 4 = subway.

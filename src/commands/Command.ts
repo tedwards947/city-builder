@@ -25,6 +25,8 @@ export interface TileSnapshot {
   road: number;
   /** Rail track on the tile (world.layers.rail). Missing = none. */
   rail?: number;
+  /** The freeway word of the tile (world.layers.freeway). Missing = none. Surface commands never change it. */
+  freeway?: number;
   building: number;
   dev: number;
   // Optional so hand-built snapshots can omit them; restoreTile treats a
@@ -50,6 +52,7 @@ export function snapshotTile(world: World, tx: number, ty: number): TileSnapshot
     zone:     world.layers.zone[i],
     road:     world.layers.roadClass[i],
     rail:     world.layers.rail[i],
+    freeway:  world.layers.freeway[i],
     building: world.layers.building[i],
     dev:      world.layers.devLevel[i],
     abandoned:     world.layers.abandoned[i],
@@ -110,6 +113,7 @@ export function restoreTile(world: World, tx: number, ty: number, snap: TileSnap
   world.layers.zone[i]      = snap.zone;
   world.layers.roadClass[i] = snap.road;
   if (world.layers.rail[i] !== (snap.rail ?? 0)) { world.layers.rail[i] = snap.rail ?? 0; world.railVersion++; }
+  if (world.layers.freeway[i] !== (snap.freeway ?? 0)) { world.layers.freeway[i] = snap.freeway ?? 0; world.freewayVersion++; }
   world.layers.building[i]  = snap.building;
   world.layers.devLevel[i]  = snap.dev;
   world.layers.lot[i]       = snap.lot ?? 0;

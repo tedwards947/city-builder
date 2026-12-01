@@ -34,6 +34,7 @@ export function canHoldTree(world: World, i: number): boolean {
     && L.terrain[i] !== TERRAIN_WATER
     && L.roadClass[i] === ROAD_NONE
     && (L.rail[i] & RAIL_SURFACE) === 0
+    && L.freeway[i] === 0
     && L.building[i] === BUILDING_NONE
     && L.zone[i] === ZONE_NONE;
 }
@@ -106,7 +107,7 @@ export function waterQuote(world: World, tiles: readonly number[], add: boolean)
     seen.add(i);
     const isWater = L.terrain[i] === TERRAIN_WATER;
     if (isWater === add) continue;
-    if (L.roadClass[i] !== ROAD_NONE || (L.rail[i] & RAIL_SURFACE) !== 0 || (!add && L.building[i] !== BUILDING_NONE) || (add && reservedAgainst(world, i, null))) { blocked.push(i); continue; }
+    if (L.roadClass[i] !== ROAD_NONE || (L.rail[i] & RAIL_SURFACE) !== 0 || L.freeway[i] !== 0 || (!add && L.building[i] !== BUILDING_NONE) || (add && reservedAgainst(world, i, null))) { blocked.push(i); continue; }
     out.push(i);
     if (!add) continue;
     const target = L.building[i] !== BUILDING_NONE ? world.buildingAnchorAt(i) : L.zone[i] !== ZONE_NONE ? i : -1;
