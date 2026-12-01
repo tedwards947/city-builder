@@ -88,6 +88,8 @@ export interface TranslationSchema {
       connectionVisitors: string;
       connectionExports: string;
       connectionResidents: string;
+      connectionCommuters: string;
+      connectionCommutersRail: string;
       railTrack: string;
       nearStation: string;
       railElevated: string;

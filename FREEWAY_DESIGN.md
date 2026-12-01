@@ -1,6 +1,6 @@
 # Freeways: Design
 
-*Status: **designing, not building** (owner, 2026-11-29: "let's delay building but let's keep talking about it"). Engine's architecture and estimate for the raised-only model are below.*
+*Status: **building, one phase at a time** (owner, 2026-11-30). Phase 1 (the layer, commands, save field) is #620. Engine stops after each phase for the owner's review. Graphics is on hold until the owner frees it. Engine's architecture and estimate for the raised-only model are below.*
 
 ## Why
 The owner wants a road class above the highway: a freeway or interstate, 2 tiles wide, showing two-way traffic, carrying about 3× a highway's traffic at a higher speed (ENGINEER 3 tunes it). Roles become clear: the street is local, the avenue is the main road, the highway is the fast surface road, and the freeway is the express network you join only at ramps.
@@ -32,7 +32,7 @@ The busiest 41-tile arterial was retagged at 1×/2×/3× highway capacity with s
 - **The owner's cities** (fullcity, golden-1, already on highway trunks): almost no gain (load −2–3%, commutes −2–4%).
 - **2× gives 80–90% of 3×,** and speed alone gives most of the commute gain; at 3× the corridor is mostly over-built (0.2–1.1 load). **Start at 2× plus speed 3.**
 - **Traffic piles up at the ends,** i.e. the ramp areas (golden-1 0.76 → 1.13, a new jam). **Piece capacity matters more than freeway capacity.**
-- A freeway pays only once arterials jam (ENGINEER 3 suggests an unlock at 20k+). **Owner (2026-11-30): unlock at 20k.** With freeway-only entry points on new maps, 20k is also the earliest a new city can join the region by road. Until then its links are rail and the seaport and airport.
+- A freeway pays only once arterials jam (ENGINEER 3 suggests an unlock at 20k+). **Owner (2026-11-30): unlock at 20k.** New maps start with one highway entry point (section 8), so a city has a road link from day one. As that single highway starts to jam, the city nears the freeway unlock.
 
 ## Engine architecture (2026-11-29, raised-only model)
 
@@ -136,20 +136,19 @@ The interchange suggestion (a one-click ghost when a run crosses an avenue) is a
 - **PC.** A run cannot pass over homes, so clearing its corridor costs PC and trust by the existing bulldoze rule. Building beside homes costs trust for each home inside the radius, shown in the preview. Pieces displace homes through the building pipeline. The lasting trust cost of living near a freeway belongs to the PC_DESIGN redesign; the engine supplies the layer.
 
 ### 8. Outside connections
-*Updated for the owner's answer (2026-11-29): new maps get freeway entry points instead of highway points. This replaces engine's earlier "trumpet to a highway connection" proposal.*
+*Updated for the owner's answer (2026-11-30), which replaces the freeway-only plan of 2026-11-29: **new maps start with exactly one highway entry point**, working as today with its short built stub. **Every later road connection is a freeway entry point**, revealed from 20k (when freeways unlock). Rail points are unchanged. The owner's reason: a town's first link to the region should be a highway, not an airport or a train line. This also keeps the tutorial's highway, the lab's road links and the first-year economy as they are.*
 
 - **A `'freeway'` connection kind.** It is a 2-tile mouth at the map edge on the freeway level, and it acts as a freeway port: a run meets it in line. Its trips (visitors, export trucks, residents travelling out, day-trippers) enter at the mouth's lead node, with about 3× a highway point's flow (ENGINEER 3's numbers). `connectionTraffic.ts` places trips on a road tile today, so it must learn to place them on a freeway node.
-- **The generator.** New maps generate freeway points where they generate highway points today. Rail points are unchanged.
+- **The generator.** New maps generate one highway point (with its stub, as today) plus reserved freeway mouths, kept clear of zoning and hidden until revealed. Rail points are unchanged. At 20k at least one freeway mouth is revealed; more can open at later population steps. Whether the first highway can later be upgraded to a freeway in place is open for the build.
 - **Old saves.** They keep their highway points and work as before. `cleanConnections` accepts both kinds. A new kind is an addition, so no `SAVE_VERSION` bump is expected.
-- **The first day of a new city.** A new city has no road link to the region until a freeway reaches a mouth, and a freeway needs a piece to reach the streets. **Owner (2026-11-29): no built stub.** The mouth is bare; a poor or new city cannot connect, and that is intended. The connection becomes a goal to save for. What this needs:
+- **The first day of a new city.** Unchanged from today: the one highway point links the city to the region from day one (owner, 2026-11-30; this replaces the 2026-11-29 "bare mouth, no stub" plan). Freeway mouths are revealed later and are bare: the city links one with a freeway and a piece, so linking them is something to save for. What this needs:
   - `connectionStatus` gives a reason for an unjoined freeway point (`locked`, `cannotAfford`, `notBuilt`) and a rough price of the cheapest link (a trumpet plus the shortest run), so the pin or tooltip can say "you need about N more to connect". The tooltip itself is UI work (ENGINEER 2 or graphics).
-  - The early economy runs with no visitors, export trucks or day-trippers until the link is built. ENGINEER 3 must re-tune the first year for that, and the seaport and airport become the only early gateways.
-- **Freeways as an unlock (owner, decided 2026-11-30: 20k).** Freeways and their pieces unlock at 20k population, using the same unlock rule as the leisure buildings and capstones. The engine cost is small (S, inside phase 5). The point's reason is `locked` until then, and the tooltip names the population needed. Road commuters (CONNECTIONS_DESIGN, option B) reach a new map only after its first freeway link.
+- **Freeways as an unlock (owner, decided 2026-11-30: 20k).** Freeways and their pieces unlock at 20k population, using the same unlock rule as the leisure buildings and capstones. The engine cost is small (S, inside phase 5). The point's reason is `locked` until then, and the tooltip names the population needed. Road commuters (CONNECTIONS_DESIGN, option B) use the highway point from day one and freeway points once linked.
 - **Later ideas (owner, 2026-11-30; TODO bb, not scheduled):**
-  - **Connections that appear as the city grows.** New entry points open at population steps instead of all at map creation. PM note for 7b: the cheap way is for the generator to reserve every mouth on day one (kept clear of zoning) and reveal them at thresholds. Then nothing has to find room at the edge of a built-up city later. Reveal logic is about S on top of 7b.
-  - **Rail as an unlock too.** Watch: with freeways at 20k, locking rail as well leaves a small city with only the seaport and airport as gateways. ENGINEER 3 would re-tune the early game for that.
-- **Fixed maps.** The tutorial map and the title city are built by their own generators. They keep highway points until the owner decides otherwise.
-- **The lab.** Every lab city on a new map loses its road link until the bots can build freeways, so every baseline moves. ENGINEER 3's bots must learn the freeway (or the lab keeps highway points behind a flag) before the generator changes.
+  - **Connections that appear as the city grows.** Now part of the plan for freeway mouths (above): reserved on day one, revealed by population. Further steps past 20k are to be decided.
+  - **Rail as an unlock too.** Now workable, since the highway gives every new city a road link. ENGINEER 3 would check the early game.
+- **Fixed maps.** The tutorial map and the title city keep their highway points, which matches the one-highway rule.
+- **The lab.** New-map lab cities keep one highway link, so early baselines move only where a map used to have more than one highway point. Bots need the freeway only to grade cities past 20k.
 - **Order.** The generator change is the last step. It must not merge before the tool, or new maps would have points no player can reach.
 
 ### `isLimitedAccess(rc)` (ENGINEER 2's refactor)
@@ -175,7 +174,7 @@ Sizes are against known PRs: S ≈ #579, M ≈ #543, L ≈ outside connections P
 | 5 | The tool: 2-wide raised drag, corners, ends, preview, pins, tile panel. Ships with ramp and trumpet, and needs graphics' deck, pillar and piece art | M–L | **yes, first** |
 | 6 | Diamond and cloverleaf (shapes, ports, the crossing-road slowdown) | S–M | yes |
 | 7a | Freeway entry points: the connection kind, the 2-tile mouth as a port, trips at a freeway node, status data for graphics; debug-only, no map generates one yet | M | no |
-| 7b | The generator makes freeway points on new maps (bare mouths, no built stub; reserve mouths so later ones can be revealed by population), with the unjoined reason and link price in `connectionStatus`. Waits for the lab bots and ENGINEER 3's early-game prices | S–M | **yes, changes every new city** |
+| 7b | The generator makes one highway point plus reserved freeway mouths on new maps, revealed from 20k (bare, no stub), with the unjoined reason and link price in `connectionStatus` | S–M | **yes, changes every new city** |
 
 **Open from phase 1, for the owner at phase 5:** on a tile with a road under a freeway, the bulldozer takes the road first and the freeway only once the ground is empty. Engine chose this because a bulldozer dragged along a street would otherwise cut an expensive freeway. The other way round (the freeway first) is a small change.
 
@@ -186,7 +185,7 @@ Compared with the surface estimate: the junction, pooling, taper, crossing and a
 ### Owner's answers (2026-11-29)
 1. **Freeway over elevated rail: refused.** The owner likes it as a mechanic ("freeways blocking elevated rail sounds like a fun game mechanic"): rail goes under at ground level, as a subway, or around. Ground rail may still pass under a freeway. This overrides engine's recommendation, so graphics needs no second height.
 2. **Right angles only** in v1.
-3. **Outside connections become freeway-only on new maps** (owner's A′): new maps generate freeway entry points instead of highway points (rail points unchanged). Old saves keep their highway connections, backward compatible. So phase 7 (the freeway mouth at the edge) is required, not optional, and the map generator changes. Watch: a new city has no road link to the region until it builds a freeway out to a mouth, so the first stretch of freeway plus its piece must be affordable early (ENGINEER 3 tunes), and the tutorial map's highway stub needs a decision.
+3. **Outside connections on new maps** (owner's A′ of 2026-11-29, revised 2026-11-30): one highway point from day one, as today; every later road connection is a freeway point, revealed from 20k. Old saves keep their connections. Rail points are unchanged. Phase 7 is still required for the later points.
 4. **Freeway to freeway (cloverleaf) is in v1.**
 
 ### Questions for the owner
