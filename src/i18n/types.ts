@@ -486,6 +486,10 @@ export interface TranslationSchema {
       pumpDry: string;
     };
     title: { name: string; tagline: string; continue: string; newCity: string; load: string; loading: string; tutorial: string };
+    capstoneClear: {
+      title: string; ask: string; yes: string; no: string; done: string; partial: string; refused: string; none: string;
+      what: { police: { one: string; many: string }; fire: { one: string; many: string }; school: { one: string; many: string }; hospital: { one: string; many: string }; power: { one: string; many: string }; water: { one: string; many: string }; sewage: { one: string; many: string } };
+    };
     tutorial: {
       label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; close: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
       service: { police: string; fire: string; school: string; hospital: string; park: string };
