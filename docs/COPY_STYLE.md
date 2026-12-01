@@ -9,7 +9,7 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 - **Plain and direct.** Say what the player can do, what is wrong, and what to do about it. "Build a school nearby" beats "a school is needed in the vicinity".
 - **Second person for advice**, third person for state. "Build a park nearby" (advice); "Homes here are far from shops" (state).
 - **Warm, not cute.** The tutorial and the title can be playful. Tooltips and warnings stay neutral.
-- **No jargon the player never sees in the UI.** Internal words (tick, interval, threshold, distress) need a plain-language gloss on first use, or should not appear. *Neighbourhood trust* and *identity* become player terms when the PC redesign ships (PC_DESIGN.md). Gloss them in the tutorial and the vibe and neighbourhood views (TODO y), but don't avoid them.
+- **No jargon the player never sees in the UI.** Internal words (tick, interval, threshold, distress) need a plain-language gloss on first use, or should not appear. *Neighborhood trust* and *identity* become player terms when the PC redesign ships (PC_DESIGN.md). Gloss them in the tutorial and the vibe and neighborhood views (TODO y), but don't avoid them.
 
 ## Terms (one word per thing)
 
@@ -19,7 +19,7 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 | Political capital | **PC** next to a number (the HUD, the cursor price, Inspect rows, toasts: "12 PC"); **political capital** in full in prose that explains it (tutorial, tooltips that define it) | "Pol. capital", "Pol. Capital" |
 | Time | **day** (game time shown to players); **quarter** for 90 days (the felt-tax window, owner 2026-11-29). Use ticks only in developer views | "tick" in player copy, "/tick" |
 | Remove a building | **Bulldoze** (verb), **bulldozing** | Clear, Demolish, Demolition |
-| Spelling | **British** (neighbourhood, centre, harbour, colour) | US forms, mixed in one file |
+| Spelling | **American** (neighborhood, center, harbor, color); owner decision 2026-12-01 | British forms ("neighbourhood", "centre"), mixed spellings in one file |
 | Roads | **street**, **avenue**, **highway** (the starting road link to the region), **freeway** (raised, unlocks at 20k), **ramp**, **freeway end** (the trumpet piece); interchange names as the toolbar gives them | "motorway", "interstate", "expressway" |
 | Zoned parcels | **lot** for a merged 2×2 site; **tile** for a grid square | "tiles" when the player means buildings |
 
@@ -52,7 +52,7 @@ When a requirement names a service, say what closes the gap ("A school nearby he
 ## Checklist before merging a string change
 
 - [ ] Key exists in `en.ts` and `types.ts`, and nothing unused is left behind.
-- [ ] Follows the terms table (no `Lv`, no "tick", British spelling).
+- [ ] Follows the terms table (no `Lv`, no "tick", American spelling).
 - [ ] No leading or trailing spaces; caps only for state tags.
 - [ ] Any test that matched the old wording is updated in the same PR.
 - [ ] Read it at phone width in the game, next to the thing it describes.

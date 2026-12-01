@@ -27,7 +27,7 @@ describe('neighbourhood identities (debug-only prototype)', () => {
     const tx = (id.cell % Math.ceil(world.grid.width / 12)) * 12 + 6, ty = Math.floor(id.cell / Math.ceil(world.grid.width / 12)) * 12 + 6;
     expect(identityRow(world, tx, ty, false)).toBe('');
     const row = identityRow(world, tx, ty, true);
-    expect(row).toContain('Neighbourhood:');
+    expect(row).toContain('Neighborhood:');
     expect(row).toContain('density');
     expect(row).not.toContain('identityType');   // the type is translated, not shown as a key
   });
