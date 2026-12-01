@@ -48,4 +48,18 @@ describe('freeway placeholder art', () => {
     expect(far.calls.length).toBeLessThan(near.calls.length);
     expect(off.calls).toEqual([]);
   });
+
+  it('draws a ramp and a trumpet at every rotation, from the building list, with no images', () => {
+    for (const kind of [34, 35]) for (let rot = 0; rot < 4; rot++) {
+      const w = landWorld(64);
+      expect(w.placeBuilding(30, 30, kind, rot), `place ${kind} rot ${rot}`).toBe(true);
+      const { ctx, calls } = recorder();
+      drawFreewayPlaceholder(ctx, w, 0, 0, 24, 0, 0, 63, 63);
+      expect(calls.filter((c) => c === 'fill' || c === 'fillRect').length, `kind ${kind} rot ${rot}`).toBeGreaterThan(3);
+      expect(calls).not.toContain('drawImage');
+      const off = recorder();
+      drawFreewayPlaceholder(off.ctx, w, 0, 0, 24, 0, 0, 5, 5);   // out of view: nothing
+      expect(off.calls.filter((c) => c.startsWith('fill'))).toEqual([]);
+    }
+  });
 });
