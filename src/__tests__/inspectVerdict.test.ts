@@ -63,7 +63,7 @@ describe('the pane', () => {
     const lines = visibleLines(html);
     expect(lines).toBeLessThanOrEqual(10);   // a home with nothing served: the worst case (was 26)
     expect(html).toContain('ti-verdict');
-    expect(text(html)).toMatch(/left for Lv 3:/);
+    expect(text(html)).toMatch(/missing for level 3:/);
     expect(html).toMatch(/<details class="ti-details">/);   // collapsed
     expect(text(html)).toContain('Land value');
     expect(html.indexOf('Land value')).toBeGreaterThan(html.indexOf('<details'));

@@ -250,6 +250,19 @@ Player-facing text (`src/i18n/locales/en.ts`). From the 2026-11-21 copy pass: th
 8. **"MegaDrug"** in `commercialBrands`. The other parody names are light ("Fruit", "Run", "StarCoffee"); this one is a drug joke. Owner's call.
 9. **Long descriptions.** `toolbarDesc.track` is about 60 words; `seaport`, `station`, `stationL`, `airport`, `trackElevated`, `trackSubway` are two or three sentences. Most descriptions are one line. Trim, and move the how-to into the tutorial or inspect text.
 
+### Audit 2026-12-01: style guide and level-up copy
+
+The style guide is `docs/COPY_STYLE.md`. Applied in this pass: the level-up panel ("missing for level 2", "Level 2 of 3", "Chance to grow at each check"), the school line, the traffic-strain toast line, `toReachLevel` (dead key, now `levelOf`), and the hard-coded "Lv" header in `TileInfoPanel.ts`. Still open, not changed:
+
+10. **Growth panel marker.** The "✗" before "N of M missing" reads as a failure of the whole building. Owner's call: keep the ✗, or use a "Needs:" heading instead.
+11. **Two markers for one level.** The header shows both the ●○ dots and "Level 2 of 3". Drop one.
+12. **Warnings in ALL CAPS.** `tileInfo.notConnected` ("✗ NO STREET OR AVENUE BESIDE IT") and the airport and station no-road lines. The style guide allows caps only for state tags. Needs a visual check in game before changing.
+13. **Warning symbols.** `airport.noRoad` uses ⚠ and most other warnings use ✗. Pick per the style guide once item 12 is settled.
+14. **Leading space.** `toast.eventDayDeclined` starts with a space, and `residentsOnly.test.ts` depends on the join. Fix together with that test.
+15. **Undefined glyph.** "(−◆1.2)" in the full-time toast. The ◆ is never explained. Either name it in the copy ("−1.2 PC") or drop it.
+16. **Unlocked-building copy.** `lockedBuilding` ("not big enough for this yet") and the "needs a big city" tooltips give no population threshold. Show the number.
+17. **Two names for 2×2 lots.** `bigLot` ("2×2 building") and `bigLotPair` ("Double shop"). Name by what the player sees.
+
 ## DESIGN
 
 Raised by the owner. Lettered, not ranked.
