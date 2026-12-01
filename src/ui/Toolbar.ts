@@ -103,6 +103,8 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'freeway', icon: 'highway', tool: 'freeway', sepBefore: true, lockedAt: () => capstoneLocks.need('freeway') },
     { key: 'freewayRamp', icon: 'rampUp', tool: 'freewayRamp', lockedAt: () => capstoneLocks.need('freewayRamp') },
     { key: 'freewayTrumpet', icon: 'rampUp', tool: 'freewayTrumpet', lockedAt: () => capstoneLocks.need('freewayTrumpet') },
+    { key: 'freewayDiamond', icon: 'rampUp', tool: 'freewayDiamond', lockedAt: () => capstoneLocks.need('freewayDiamond') },
+    { key: 'freewayCloverleaf', icon: 'rampUp', tool: 'freewayCloverleaf', lockedAt: () => capstoneLocks.need('freewayCloverleaf') },
   ] },
   // Rail (RAIL_DESIGN.md), by level: ground track and its two stations, then
   // elevated, then subway. Each level after the first starts a new group.
@@ -213,7 +215,7 @@ const BUILDING_KIND: Partial<Record<Tool, number>> = {
   rampElevated: BUILDING_RAMP_ELEVATED, stationElevated: BUILDING_STATION_ELEVATED, rampSubway: BUILDING_RAMP_SUBWAY, subwayStation: BUILDING_SUBWAY_STATION,
   police: BUILDING_POLICE, fire: BUILDING_FIRE, school: BUILDING_SCHOOL,
   hospital: BUILDING_HOSPITAL, park: BUILDING_PARK,
-  freewayRamp: 34, freewayTrumpet: 35,   // BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET (sim/constants.ts)
+  freewayRamp: 34, freewayTrumpet: 35, freewayDiamond: 36, freewayCloverleaf: 37,   // BUILDING_FREEWAY_RAMP, _TRUMPET, _DIAMOND, _CLOVERLEAF (sim/constants.ts)
 };
 /** Flat per-tile prices, read when asked so a change to BALANCE shows at once. */
 function flatCost(tool: Tool): number | undefined {

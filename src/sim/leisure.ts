@@ -19,7 +19,7 @@
 import type { World } from './World';
 import { BALANCE, type LeisureRow } from '../data/balance';
 import { footprintTiles } from './buildingShapes';
-import { BUILDING_NONE, ROAD_NONE, TERRAIN_SAND, TERRAIN_WATER, ZONE_NONE, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET } from './constants';
+import { BUILDING_NONE, ROAD_NONE, TERRAIN_SAND, TERRAIN_WATER, ZONE_NONE, isFreewayPieceKind } from './constants';
 import { freewayUnlocked, freewayUnlockPopulation } from './freeway';
 
 const rows = (): Record<number, LeisureRow> => BALANCE.leisure.kinds;
@@ -48,7 +48,7 @@ export function countsAsPark(kind: number): boolean {
 
 /** Residents a city must have had before `kind` can be built (a leisure kind's or a capstone's row); 0 for a kind with no lock. */
 export function unlockPopulation(kind: number): number {
-  if (kind === BUILDING_FREEWAY_RAMP || kind === BUILDING_FREEWAY_TRUMPET) return freewayUnlockPopulation();   // the freeway's pieces unlock with it
+  if (isFreewayPieceKind(kind)) return freewayUnlockPopulation();   // the freeway's pieces unlock with it
   return rows()[kind]?.unlockPopulation ?? BALANCE.capstones.kinds[kind]?.unlockPopulation ?? 0;
 }
 
@@ -59,7 +59,7 @@ export function unlockPopulation(kind: number): number {
  * city has been credited for counts too).
  */
 export function buildingUnlocked(world: World, kind: number): boolean {
-  if (kind === BUILDING_FREEWAY_RAMP || kind === BUILDING_FREEWAY_TRUMPET) return freewayUnlocked(world);   // ?debug=true skips this one
+  if (isFreewayPieceKind(kind)) return freewayUnlocked(world);   // ?debug=true skips this one
   const need = unlockPopulation(kind);
   return need <= 0 || Math.max(world.stats.population, world.politics.peakPopulation) >= need;
 }

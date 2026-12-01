@@ -397,6 +397,8 @@ export interface TranslationSchema {
       freeway: string;
       freewayRamp: string;
       freewayTrumpet: string;
+      freewayDiamond: string;
+      freewayCloverleaf: string;
       res: string;
       com: string;
       ind: string;
@@ -542,6 +544,8 @@ export interface TranslationSchema {
       freeway: string;
       freewayRamp: string;
       freewayTrumpet: string;
+      freewayDiamond: string;
+      freewayCloverleaf: string;
       res: string;
       com: string;
       ind: string;
@@ -633,6 +637,8 @@ export interface TranslationSchema {
     rampElevated: string;
     freewayRamp: string;
     freewayTrumpet: string;
+    freewayDiamond: string;
+    freewayCloverleaf: string;
     rampSubway: string;
     subwayStation: string;
     policeStation: string;

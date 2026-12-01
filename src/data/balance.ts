@@ -121,6 +121,8 @@ export const BALANCE = {
     // Freeway pieces (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3; no player can place one yet.
     34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (2×1)
     35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_TRUMPET (2×2)
+    36: { cost: 25000, maintenance: 20 },  // BUILDING_FREEWAY_DIAMOND (four ramp tiles round a road passing under a freeway). PLACEHOLDER: about 3 ramps.
+    37: { cost: 150000, maintenance: 90 }, // BUILDING_FREEWAY_CLOVERLEAF (6×6). PLACEHOLDER: big and dear, by design.
     // Leisure (LEISURE_DESIGN.md). Parks are dear to run ("upkeep is high for all"; owner 2026-11-20:
     // they earn their keep in growth and land value, not cash). Parks that give park coverage (#447)
     // pay maintenance.serviceMult (0.75) on these, so they are set to land at 30 / 14 / 35 a tick; the
@@ -577,7 +579,13 @@ export const BALANCE = {
     pieces: {
       34: { capacity: 120, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
       35: { capacity: 300, time: 1.5, roads: [3] },       // BUILDING_FREEWAY_TRUMPET: a freeway ends into a highway
-    } as Record<number, { capacity: number; time: number; roads: number[] }>,
+      // The diamond: compact and cheap, but its ramps meet the crossing road at signals. `signalDelay` is the
+      // time (street tiles) it adds to each tile of the crossing road under the deck when the diamond is full
+      // and that road is busy (× the diamond's load × the road's load, each up to 1): it jams the road at peak.
+      36: { capacity: 160, time: 2, roads: [2, 3], signalDelay: 3 },   // BUILDING_FREEWAY_DIAMOND: an avenue or highway under a freeway
+      // The cloverleaf: free-flowing, the only way two freeways meet. Any of its four sides takes a freeway's end or a highway.
+      37: { capacity: 600, time: 0.5, roads: [3] },       // BUILDING_FREEWAY_CLOVERLEAF
+    } as Record<number, { capacity: number; time: number; roads: number[]; signalDelay?: number }>,
     // Living beside a freeway (sim/freewayNuisance.ts, FREEWAY_DESIGN.md §7). One source per pair, per
     // corner block and per piece, felt over the PC nuisance bands (weight 1 within 2 tiles, 0.6 within 4,
     // 0.3 within 6). ENGINEER 3, phase 4 (2026-12-01); 0 switches each part off.
@@ -951,7 +959,9 @@ export const BALANCE = {
       // seaport, 34/35 the freeway pieces). A large building is felt from its nearest tile (a seaport
       // from its yard, not its docks). 9, 11 and 12 have no tuned number yet.
       // 34 = freeway ramp and 35 = trumpet (FREEWAY_DESIGN.md phase 4): a ramp as a freeway pair, a trumpet as two.
-      buildingPerResident: { 1: 0.267, 3: 0.178, 9: 0, 11: 0, 12: 0, 34: 0.03, 35: 0.06 } as Record<number, number>,
+      // 36 = diamond and 37 = cloverleaf (phase 6; engine's PLACEHOLDERS by the same rule of thumb, for ENGINEER 3:
+      // a diamond as two pairs, a cloverleaf as six).
+      buildingPerResident: { 1: 0.267, 3: 0.178, 9: 0, 11: 0, 12: 0, 34: 0.03, 35: 0.06, 36: 0.06, 37: 0.18 } as Record<number, number>,
       // PC per resident at weight 1, for each tile of rail track laid, by level (the RAIL_ bits:
       // 1 ground, 2 elevated, 4 subway). Owner-approved (RAIL_DESIGN.md, 2026-11-19): a tile of
       // ground track is about a seventh of an industrial tile; elevated is worse (pillars and

@@ -74,8 +74,26 @@ describe('the plan of a drag', () => {
     expect(planFreeway(w, T(10, 15), T(10, 10), 'y').units.every((u) => u.shape.kind === 'pair' && u.shape.side === LINK_E)).toBe(true);   // drawn north: partner east
   });
 
-  it('a pointer that has not moved, or strays onto the partner row, is still straight', () => {
-    expect(planFreeway(w, T(10, 10), T(10, 10)).units.length).toBe(1);
+  it('a still click lays a 2×2 block from the tile clicked, and on a free end carries the run on by two pairs', () => {
+    const block = planFreeway(w, T(10, 10), T(10, 10));
+    expect(block.units.length).toBe(2);
+    expect(block.tiles).toEqual([T(10, 10), T(10, 11), T(11, 10), T(11, 11)]);
+    expect(block.cost).toBe(4 * F.costPerTile);
+    expect(build(T(10, 10), T(10, 10))).toBeNull();
+    expect(leadLineLength(at(10, 10))).toBe(2);
+    // A still click on the run's east end (either tile) adds two more pairs eastward; on its west end, westward.
+    expect(build(T(11, 11), T(11, 11))).toBeNull();
+    expect(leadLineLength(at(10, 10))).toBe(4);
+    expect(hasFreeway(w, at(13, 10))).toBe(true);
+    expect(build(T(10, 10), T(10, 10))).toBeNull();
+    expect(hasFreeway(w, at(8, 11))).toBe(true);
+    expect(leadLineLength(at(10, 10))).toBe(6);
+    // In the middle of a run a still click does nothing.
+    expect(planFreeway(w, T(10, 10), T(10, 10)).reason).toBe('notAnEnd');
+    expect(linksOk()).toBe(true);
+  });
+
+  it('a pointer that strays onto the partner row is still straight', () => {
     const p = planFreeway(w, T(10, 10), T(15, 11), 'x');
     expect(p.units.length).toBe(6);
     expect(p.units.every((u) => u.shape.kind === 'pair')).toBe(true);

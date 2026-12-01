@@ -20,7 +20,7 @@ export const PC_OFF: Record<string, unknown> = {
   nuisance: {
     bands: [{ within: 2, weight: 1 }, { within: 4, weight: 0.6 }, { within: 6, weight: 0.3 }],
     industrialPerResident: 0,
-    buildingPerResident: { 1: 0, 3: 0, 34: 0, 35: 0 },
+    buildingPerResident: { 1: 0, 3: 0, 34: 0, 35: 0, 36: 0, 37: 0 },
     freewayPerResident: 0,
   },
   service: {
