@@ -78,11 +78,11 @@ beforeEach(() => {
 afterEach(() => { Object.assign(RL, structuredClone(shipped), { track: BALANCE.rail.track }); T.buildings = shippedRows; });
 
 describe('the network', () => {
-  it('has four nodes a tile: the road and the track on each level', () => {
+  it('has five nodes a tile: the road, the track on each level, and the freeway', () => {
     suburbAndTown();
     const t = traffic();
-    expect(NODES_PER_TILE).toBe(4);
-    expect(t.jobs.volume.length).toBe(4 * 64 * 64);
+    expect(NODES_PER_TILE).toBe(5);
+    expect(t.jobs.volume.length).toBe(5 * 64 * 64);
     expect([railSlot(RAIL_GROUND), railSlot(RAIL_ELEVATED), railSlot(RAIL_SUBWAY)]).toEqual([1, 2, 3]);
     expect(railNode(t, 7, RAIL_SUBWAY)).toBe(3 * t.tiles + 7);
     expect(routeTile(t.jobs.field, railNode(t, 7, RAIL_ELEVATED))).toBe(7);

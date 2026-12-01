@@ -33,7 +33,10 @@ import {
 } from './constants';
 import { BALANCE } from '../data/balance';
 import { reservedAgainst } from './connections';
-import { LINK_N, LINK_E, LINK_S, LINK_W } from './rail';
+
+// The same direction bits as sim/rail.ts (LINK_N …). Not imported from there: rail.ts reads the
+// traffic data, which reads this file, and these are needed as soon as the file loads.
+const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;
 
 const DIRS = [LINK_N, LINK_E, LINK_S, LINK_W] as const;
 const dirIndex = (d: number) => (d === LINK_N ? 0 : d === LINK_E ? 1 : d === LINK_S ? 2 : 3);

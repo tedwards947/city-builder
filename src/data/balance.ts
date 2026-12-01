@@ -556,7 +556,10 @@ export const BALANCE = {
   // lays a freeway yet. Per TILE, and a freeway is 2 tiles wide, so a straight pair costs twice
   // this (1,200 to build, 2 to keep up: an elevated rail tile is 1,200 / 1.5, a highway tile 150 / 0.35).
   // A tile over water costs times costs.bridgeMultiplier. Upkeep is per economy tick, like a road's.
-  freeway: { costPerTile: 600, maintenancePerTile: 1 },
+  // `capacity` and `speedMult` are for the WHOLE 2-wide freeway (only its lead line carries traffic in the
+  // router): 2× a highway's capacity at speed 3 (a highway is 200 at 2.0), where ENGINEER 3's probe (#613)
+  // said to start: 2× gives 80–90% of what 3× does.
+  freeway: { costPerTile: 600, maintenancePerTile: 1, capacity: 400, speedMult: 3 },
   // Rail (RAIL_DESIGN.md). Placeholder numbers until the balance lab proposes them.
   rail: {
     // Per tile of track, by level (the RAIL_ bits in sim/constants.ts): 1 = ground, 2 = elevated, 4 = subway.
