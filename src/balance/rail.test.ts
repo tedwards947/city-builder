@@ -14,7 +14,7 @@ describe('balance lab: rail probe', () => {
     const before = JSON.stringify(BALANCE);
     const { world } = buildLivingCity();
     const buildings = world.buildings.length, money = world.budget.money;
-    const r = railResult(world, 3);
+    const r = railResult(world, 3, { days: 30, seeds: 3 });   // the station-growth run is the slow part (360 days × 100 seeds by default); this test only checks the probe's bookkeeping
     expect(JSON.stringify(BALANCE)).toBe(before);
     expect(world.buildings.length).toBe(buildings);
     expect(world.budget.money).toBe(money);
@@ -24,7 +24,7 @@ describe('balance lab: rail probe', () => {
     } else {
       expect(r.note).toBeTruthy();
     }
-  }, 120_000);
+  }, 30_000);
 
   it('an elevated starter line is two elevated stations and 60 tiles of elevated track, in upkeep', () => {
     expect(starterLineUpkeep(true)).toBe(2 * BALANCE.buildings[BUILDING_STATION_ELEVATED].maintenance + STARTER_TILES * BALANCE.rail.track[RAIL_ELEVATED].maintenance);

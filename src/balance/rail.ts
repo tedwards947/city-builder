@@ -340,7 +340,7 @@ function homeTax(w: World, i: number): number {
 }
 
 /** The rail probe on copies of a saved city, under the BALANCE numbers in force. */
-export function railResult(world: World, days = 180): RailResult {
+export function railResult(world: World, days = 180, growth: { days?: number; seeds?: number } = {}): RailResult {
   const res: RailResult = {
     population: world.stats.population, lineTiles: null, streetTiles: null, suburbAccess: null, streetAccess: null, cityAccess: null,
     railLevels: null, streetLevels: null, freightOnTrack: null, junction3: null, junction4: null, bigResidents: null, oneLine: null, twoLines: null,
@@ -447,7 +447,7 @@ export function railResult(world: World, days = 180): RailResult {
   }
   if (res.oneLine !== null && res.twoLines === null) res.note = (res.note ? res.note + ' ' : '') + 'no room for a second line';
   res.nuisance = railNuisance(world);
-  res.stationGrowth = stationGrowthResult(world);
+  res.stationGrowth = stationGrowthResult(world, growth.days, growth.seeds);
   return res;
 }
 
