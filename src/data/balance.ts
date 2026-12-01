@@ -565,26 +565,30 @@ export const BALANCE = {
   // router): 2× a highway's capacity at speed 3 (a highway is 200 at 2.0), where ENGINEER 3's probe (#613)
   // said to start: 2× gives 80–90% of what 3× does.
   freeway: {
-    costPerTile: 600, maintenancePerTile: 1, capacity: 400, speedMult: 3,
+    costPerTile: 2000, maintenancePerTile: 0.4, capacity: 400, speedMult: 3,
     // Residents before the freeway tool and its pieces unlock (owner, 2026-11-30: 20k; ENGINEER 3: a freeway
     // pays only once arterials jam). The same rule as leisure buildings and capstones (sim/freeway.ts freewayUnlocked).
     unlockPopulation: 20000,
-    // The interchange pieces (sim/freewayPieces.ts), by building kind. PLACEHOLDERS for ENGINEER 3: its
-    // probe found the ramp ends are where a freeway jams, so these are the numbers that matter.
+    // The interchange pieces (sim/freewayPieces.ts), by building kind. The ends are where a freeway jams, so
+    // these are the numbers that matter. The trumpet is sized to the freeway it ends (400) and the cloverleaf to
+    // two of them (800); neither was in the lab's runs (no city has a free run end or two freeways yet).
     //   capacity: trips the piece passes before it counts as full (a highway tile is 200, the freeway 400).
     //             Past free flow it slows by the roads' formula, so a full ramp queues and sheds traffic.
     //   time:     what passing through the piece costs when empty, in street tiles.
     //   roads:    the road classes it may join (1 street, 2 avenue, 3 highway).
     // Their price and upkeep are in `buildings` above, like any building's.
     pieces: {
-      34: { capacity: 120, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
-      35: { capacity: 300, time: 1.5, roads: [3] },       // BUILDING_FREEWAY_TRUMPET: a freeway ends into a highway
+      // ENGINEER 3's lab (2026-12-01): a freeway over a city's most jammed arterial, a piece at each end. At 25–30k
+      // a diamond runs 50–65% full and a ramp 60%; at 40k a diamond 90%, a ramp 116% (a big city wants diamonds).
+      // At the placeholders (120 / 160) both were full at 25–30k and 133–166% at 40k: the new jam.
+      34: { capacity: 180, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
+      35: { capacity: 400, time: 1.5, roads: [3] },       // BUILDING_FREEWAY_TRUMPET: a freeway ends into a highway
       // The diamond: compact and cheap, but its ramps meet the crossing road at signals. `signalDelay` is the
       // time (street tiles) it adds to each tile of the crossing road under the deck when the diamond is full
       // and that road is busy (× the diamond's load × the road's load, each up to 1): it jams the road at peak.
-      36: { capacity: 160, time: 2, roads: [2, 3], signalDelay: 3 },   // BUILDING_FREEWAY_DIAMOND: an avenue or highway under a freeway
+      36: { capacity: 260, time: 2, roads: [2, 3], signalDelay: 3 },   // BUILDING_FREEWAY_DIAMOND: an avenue or highway under a freeway
       // The cloverleaf: free-flowing, the only way two freeways meet. Any of its four sides takes a freeway's end or a highway.
-      37: { capacity: 600, time: 0.5, roads: [3] },       // BUILDING_FREEWAY_CLOVERLEAF
+      37: { capacity: 800, time: 0.5, roads: [3] },       // BUILDING_FREEWAY_CLOVERLEAF
     } as Record<number, { capacity: number; time: number; roads: number[]; signalDelay?: number }>,
     // Living beside a freeway (sim/freewayNuisance.ts, FREEWAY_DESIGN.md §7). One source per pair, per
     // corner block and per piece, felt over the PC nuisance bands (weight 1 within 2 tiles, 0.6 within 4,
