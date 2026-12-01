@@ -11,6 +11,7 @@
 import type { World, PlacementCheck } from '../sim/World';
 import { buildingShape, hasDocks, hasPlatforms, placementRules, platformEnds, platformLevel, rampLevel, shapeRoles, stationPlatform } from '../sim/buildingShapes';
 import { RAIL_GROUND } from '../sim/constants';
+import { isFreewayPiece, freewayPieceLinks } from '../sim/freewayPieces';
 
 /** The anchor that puts the middle of a `kind` building (turned `rot`) on (tx, ty). Odd sizes centre; even sizes take the top-left of the middle four. */
 export function placementAnchor(kind: number, tx: number, ty: number, rot = 0): { tx: number; ty: number } {
@@ -47,6 +48,8 @@ export function placementScore(c: PlacementCheck): number {
  *   a subway or elevated station: track of its level along its platform (two tiles or more) or straight on from an end.
  */
 export function meetsTrack(world: World, kind: number, tx: number, ty: number, rot: number): boolean {
+  // A freeway piece (sim/freewayPieces.ts) turns the same way, to stand at a freeway as its kind needs.
+  if (isFreewayPiece(kind)) return freewayPieceLinks(world, tx, ty, kind, rot).lead >= 0;
   const rail = world.layers.rail;
   const has = (dx: number, dy: number, level = RAIL_GROUND) => world.grid.inBounds(tx + dx, ty + dy) && (rail[world.grid.idx(tx + dx, ty + dy)] & level) !== 0;
   const level = rampLevel(kind);
@@ -74,7 +77,7 @@ export function placementFor(world: World, kind: number, tx: number, ty: number)
   // A station, a ramp and a subway station turn to meet track.
   const twoWay = placementRules(kind).twoWay === true;
   const station = hasPlatforms(kind);
-  const joins = station || rampLevel(kind) !== 0 || twoWay;
+  const joins = station || rampLevel(kind) !== 0 || twoWay || isFreewayPiece(kind);
   const turns = twoWay ? 2 : hasDocks(kind) || joins ? 4 : 1;
   for (let k = 0; k < turns; k++) {
     const rot = turns === 1 ? 0 : twoWay ? (turn + k) & 1 : (turn + k) & 3;

@@ -6,6 +6,8 @@ import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/pl
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
 import { layTestFreeway } from './sim/freewayDemo';
+import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation } from './sim/freeway';
+import { planFreeway } from './input/freewayPlan';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -551,7 +553,12 @@ window.addEventListener(DOCK_CHANGED, () => {
 });
 
 // Capstones show greyed out with the residents they still need (read live, so a new city or a load is picked up).
-capstoneLocks.need = (tool) => { const k = buildingKindForTool(tool); return k !== undefined && !buildingUnlocked(state.world, k) ? unlockPopulation(k) : 0; };
+capstoneLocks.need = (tool) => {
+  if (tool === 'freeway') return freewayUnlocked(state.world) ? 0 : freewayUnlockPopulation();   // the freeway tool unlocks by the same rule (sim/freeway.ts)
+  const k = buildingKindForTool(tool); return k !== undefined && !buildingUnlocked(state.world, k) ? unlockPopulation(k) : 0;
+};
+// ?debug=true: freeways and their pieces can be built on any city (FREEWAY_DESIGN.md).
+freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
@@ -954,6 +961,21 @@ function frame(now: number): void {
       roadPreview.pc = pcTag(q);
       pcPreview = planPcPreview(hoverTile, q);
     }
+  }
+  // The freeway (input/freewayPlan.ts): what a release (or, in Auto, a click) would lay now, both lines of
+  // it, with its price or why it cannot go there. With nothing started yet, the pair under the pointer.
+  if (currentTool === 'freeway' && hoverTile) {
+    const drag = input.freewayDrag;
+    const plan = drag ? planFreeway(state.world, drag.start, drag.end, drag.axis)
+      : roadStart ? planFreeway(state.world, roadStart, hoverTile, null)
+      : planFreeway(state.world, hoverTile, hoverTile, null);
+    const locked = !freewayUnlocked(state.world);
+    roadPreview = {
+      tiles: plan.tiles.length > 0 ? plan.tiles : [hoverTile],
+      ok: plan.affordable,
+      label: locked ? t('ui.freeway.locked', { n: freewayUnlockPopulation().toLocaleString('en-US') })
+        : plan.ok ? '$' + plan.cost.toLocaleString('en-US') : t(`ui.freeway.${plan.reason ?? 'blocked'}`),
+    };
   }
   if (!zonePreview && !roadPreview && hoverTile) {
     pcPreview = hoverPcPreview(state.world, currentTool, hoverTile);

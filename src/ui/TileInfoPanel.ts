@@ -7,7 +7,10 @@ import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_SURFACE } from '../sim/co
 import { railLinks, stationGrowthMask, stationPeak } from '../sim/rail';
 import { transitIsFree } from '../sim/ordinances';
 import { connectionTradeAt } from '../sim/connectionTraffic';
-import { railCapacity, railLoad, railVolume } from '../sim/TrafficData';
+import { railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
+import { hasFreeway, freewayOpenEnd } from '../sim/freeway';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET } from '../sim/constants';
 import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
 import { seatWords, seatsView, homeSeatState } from './capacityFormat';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
@@ -214,6 +217,8 @@ export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_STATION_L]: "buildings.station",
   [BUILDING_STATION_ELEVATED]: "buildings.stationElevated",
   [BUILDING_RAMP_ELEVATED]: "buildings.rampElevated",
+  [BUILDING_FREEWAY_RAMP]: "buildings.freewayRamp",
+  [BUILDING_FREEWAY_TRUMPET]: "buildings.freewayTrumpet",
   [BUILDING_RAMP_SUBWAY]: "buildings.rampSubway",
   [BUILDING_SUBWAY_STATION]: "buildings.subwayStation",
   [BUILDING_LARGE_POWER_PLANT]: "buildings.largePowerPlant",
@@ -499,6 +504,40 @@ export function leisureNote(world: World, i: number, door: number = i): string {
   return t("ui.tileInfo.leisureCrowded", { pct: Math.round(reach * 100) });
 }
 
+/**
+ * A freeway over the tile: its traffic against its capacity (a partner tile shows its lead's), and a note on an
+ * open end. A freeway piece on the tile: what it lacks if it joins nothing, else the traffic through it.
+ */
+export function freewayRows(world: World, i: number): string {
+  const d = world.traffic;
+  const { width } = world.grid;
+  const tone = (load: number): string => (load < 0.5 ? "#5c5" : load < 1 ? "#cc5" : "#e55");
+  const n = (v: number): string => Math.round(v).toLocaleString("en-US");
+  let html = "";
+  const kind = world.layers.building[i];
+  if (isFreewayPiece(kind)) {
+    const b = world.buildingAt(i % width, (i - (i % width)) / width);
+    if (b) {
+      const links = freewayPieceLinks(world, b.tx, b.ty, kind, b.rot ?? 0);
+      const anchor = b.ty * width + b.tx;
+      if (links.lead < 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
+      else if (links.roads.length === 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoRoad")}</div>`;
+      else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", {n: n(freewayPieceVolume(d, anchor)), cap: n(freewayPieceNumbers(kind).capacity)})}</div>`;
+    }
+  }
+  if (hasFreeway(world, i)) {
+    html += `<div class="ti-detail" style="margin-top:4px">${t("ui.freeway.name")}</div>`;
+    if (d) html += `<div class="ti-detail" style="color:${tone(freewayLoad(world, d, i))}">${t("ui.freeway.carries", {n: n(freewayVolume(world, d, i)), cap: n(freewayCapacity())})}</div>`;
+    // An end with nothing joined and no trumpet standing at it.
+    const lead = freewayLeadFor(world, i);
+    const open = [1, 2, 4, 8].some((dir) => freewayOpenEnd(world, i, dir) >= 0);
+    if (open && !freewayPieces(world).some((p) => p.kind === BUILDING_FREEWAY_TRUMPET && p.links.lead === lead)) {
+      html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.notJoined")}</div>`;
+    }
+  }
+  return html;
+}
+
 export function connectionRows(world: World, i: number): string {
   const c = connectionTradeAt(world, i);
   if (!c) return "";
@@ -672,6 +711,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
     }
     html += `<div class="ti-coord">${t("ui.tileInfo.coords", {tx, ty})}</div>`;
     html += connectionRows(world, i);
+    html += freewayRows(world, i);
 
     // ── Building tile ──────────────────────────────────────────────────────────
     if (building !== 0) {

@@ -564,6 +564,9 @@ export const BALANCE = {
   // said to start: 2× gives 80–90% of what 3× does.
   freeway: {
     costPerTile: 600, maintenancePerTile: 1, capacity: 400, speedMult: 3,
+    // Residents before the freeway tool and its pieces unlock (owner, 2026-11-30: 20k; ENGINEER 3: a freeway
+    // pays only once arterials jam). The same rule as leisure buildings and capstones (sim/freeway.ts freewayUnlocked).
+    unlockPopulation: 20000,
     // The interchange pieces (sim/freewayPieces.ts), by building kind. PLACEHOLDERS for ENGINEER 3: its
     // probe found the ramp ends are where a freeway jams, so these are the numbers that matter.
     //   capacity: trips the piece passes before it counts as full (a highway tile is 200, the freeway 400).
