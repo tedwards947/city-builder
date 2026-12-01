@@ -256,7 +256,8 @@ const PLOT_ASPECT = 0.905;
 // Tall buildings came back on a slab that is too short front to back. Grow the
 // slab backwards to the standard shape, behind whatever stands on it, with
 // slab texture taken from the clear strip along its front.
-function extendSlab(img, aspect = PLOT_ASPECT, forceFlat = false) {
+const corner0 = (plotW) => Math.round(plotW * 0.03);
+function extendSlab(img, aspect = PLOT_ASPECT, forceFlat = false, flatFromBack = false) {
   const { w, h, rgba } = img;
   const p = findPlot(img), plotW = p.right - p.left + 1;
   const wantTop = Math.round(p.bottom + 1 - plotW * aspect);
@@ -281,9 +282,14 @@ function extendSlab(img, aspect = PLOT_ASPECT, forceFlat = false) {
   for (let y = Math.round(p.bottom - plotW * 0.06); y > p.bottom - plotW * 0.45 && rows.length < 48; y--) if (plain(y)) rows.push(y);
   let flat = null;
   if (rows.length < 6 || forceFlat) {
-    // The median colour of the ground along the front strip.
+    // The median colour of the ground along the front strip, or (`flatFromBack`, for a front strip
+    // full of tables and stalls) of the slab's two back corners beside the building.
     const ch = [[], [], []];
-    for (let y = Math.round(p.bottom - plotW * 0.095); y <= p.bottom - plotW * 0.06; y++) for (let x = x0; x <= x1; x++) { const d = (y * w + x) * 4; if (rgba[d + 3] > 250) for (let c = 0; c < 3; c++) ch[c].push(rgba[d + c]); }
+    const take = (x, y) => { const d = (y * w + x) * 4; if (rgba[d + 3] > 250) for (let c = 0; c < 3; c++) ch[c].push(rgba[d + c]); };
+    if (flatFromBack) {
+      const side = Math.round(plotW * 0.06), y1 = top + Math.round(plotW * 0.12);
+      for (let y = top + corner0(plotW); y <= y1; y++) for (let k = 0; k < side; k++) { take(p.left + inset + k, y); take(p.right - inset - k, y); }
+    } else for (let y = Math.round(p.bottom - plotW * 0.095); y <= p.bottom - plotW * 0.06; y++) for (let x = x0; x <= x1; x++) take(x, y);
     flat = ch.map((v) => { v.sort((a, b) => a - b); return v[v.length >> 1] ?? 128; });
     rows.length = 0; rows.push(Math.round(p.bottom - plotW * 0.08));
   }
@@ -452,6 +458,8 @@ const LOT_PULL = { 'c-mall-b.png': 1.4 };
 const PULL_FORCE = new Set(['c-wide-c.png', 'c-mall-b.png']);
 // Works standing at the back of the lot behind a busy yard, so they sat higher on screen than the lots
 // beside them (owner, 2026-11-21): [tiles to pull forward, share of the depth from the front to the building].
+// Plazas whose front strip is all tables and stalls: the regrown back takes the back corners' paving colour.
+const LOT_FLAT_BACK = new Set(['c-tower-b-communal.png']);
 const LOT_SINK = { 'i-works-a.png': [0.4, 0.47], 'i-works-b.png': [0.3, 0.37], 'i-works-d.png': [0.3, 0.31], 'i-works-e.png': [0.4, 0.38], 'i-works-g.png': [0.3, 0.36], 'i-works-h.png': [0.3, 0.48] };
 // A vibe design (<base>-green.png etc., an edit of an approved base) gets its base's fixes.
 const vibeBase = (f) => f.replace(/-(green|gritty|communal|wealthy)\.png$/, '.png');
@@ -487,7 +495,7 @@ for (const f of basesFirst(readdirSync(join(here, 'raw-lots')))) {
     : LOT_PULL[base] ? pullForward(cut, Math.round(LOT_PULL[base] * tileRows), PULL_FORCE.has(base))
     : LOT_SINK[base] ? sinkForward(cut, Math.round(LOT_SINK[base][0] * tileRows), LOT_SINK[base][1]) : 0;
   if (base === f) pulledBy[f] = pulled;
-  const { grown } = extendSlab(cut, PLOT_ASPECT, !!LOT_SINK[base]);   // generated plots come back short front to back
+  const { grown } = extendSlab(cut, PLOT_ASPECT, !!LOT_SINK[base], LOT_FLAT_BACK.has(f));   // generated plots come back short front to back
   const p = findPlot(cut), k = LOT_PLOT / (p.right - p.left + 1);
   const game = resample(cut, Math.round(cut.w * k), Math.round(cut.h * k));
   const id = 'lots/' + f.replace(/\.png$/, '');

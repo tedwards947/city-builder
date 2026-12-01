@@ -1220,12 +1220,61 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 227,
     "bottom": 220
   },
+  "lots/c-tower-b-communal": {
+    "w": 258,
+    "h": 462,
+    "left": 28,
+    "right": 229,
+    "bottom": 435
+  },
   "lots/c-tower-c-green": {
     "w": 237,
     "h": 425,
     "left": 18,
     "right": 219,
     "bottom": 401
+  },
+  "lots/c-tower-d-wealthy": {
+    "w": 229,
+    "h": 410,
+    "left": 14,
+    "right": 215,
+    "bottom": 386
+  },
+  "lots/c-tower-e-gritty": {
+    "w": 223,
+    "h": 399,
+    "left": 11,
+    "right": 212,
+    "bottom": 376
+  },
+  "lots/i-works-a-gritty": {
+    "w": 257,
+    "h": 257,
+    "left": 26,
+    "right": 227,
+    "bottom": 220
+  },
+  "lots/i-works-e-green": {
+    "w": 251,
+    "h": 251,
+    "left": 21,
+    "right": 222,
+    "bottom": 215
+  },
+  "lots/i-works-f-communal": {
+    "w": 257,
+    "h": 257,
+    "left": 26,
+    "right": 227,
+    "bottom": 220
+  },
+  "lots/i-works-g-wealthy": {
+    "w": 253,
+    "h": 253,
+    "left": 25,
+    "right": 226,
+    "bottom": 217
   },
   "lots/r-court-a-communal": {
     "w": 256,
@@ -1248,12 +1297,33 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 227,
     "bottom": 219
   },
+  "lots/r-tower-b-gritty": {
+    "w": 288,
+    "h": 516,
+    "left": 43,
+    "right": 244,
+    "bottom": 489
+  },
+  "lots/r-tower-c-wealthy": {
+    "w": 230,
+    "h": 412,
+    "left": 14,
+    "right": 215,
+    "bottom": 388
+  },
   "lots/r-tower-d-communal": {
     "w": 283,
     "h": 506,
     "left": 40,
     "right": 241,
     "bottom": 480
+  },
+  "lots/r-tower-e-green": {
+    "w": 232,
+    "h": 416,
+    "left": 14,
+    "right": 215,
+    "bottom": 394
   },
   "lots/r-twin-a-wealthy": {
     "w": 256,
@@ -1318,12 +1388,26 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 226,
     "bottom": 304
   },
+  "pairs/c-tall-a-wealthy": {
+    "w": 165,
+    "h": 296,
+    "left": 32,
+    "right": 132,
+    "bottom": 271
+  },
   "pairs/c-tall-b-green": {
     "w": 123,
     "h": 220,
     "left": 11,
     "right": 111,
     "bottom": 202
+  },
+  "pairs/c-tall-c-gritty": {
+    "w": 136,
+    "h": 244,
+    "left": 18,
+    "right": 117,
+    "bottom": 223
   },
   "pairs/c-tall-d-communal": {
     "w": 163,

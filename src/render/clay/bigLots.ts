@@ -56,14 +56,16 @@ type VibeSet = Partial<Record<Vibe, readonly [string, number]>>;
  */
 const VIBE_ART: Record<number, { tall?: VibeSet; low: VibeSet }> = {
   [ZONE_R]: {
-    tall: { communal: ['r-tower-d-communal', 11] },
+    tall: { green: ['r-tower-e-green', 18], gritty: ['r-tower-b-gritty', 20], communal: ['r-tower-d-communal', 11], wealthy: ['r-tower-c-wealthy', 15] },
     low: { green: ['r-court-b-green', 3], gritty: ['r-slab-a-gritty', 7], communal: ['r-court-a-communal', 5], wealthy: ['r-twin-a-wealthy', 4] },
   },
   [ZONE_C]: {
-    tall: { green: ['c-tower-c-green', 13] },
+    tall: { green: ['c-tower-c-green', 13], gritty: ['c-tower-e-gritty', 16], communal: ['c-tower-b-communal', 18], wealthy: ['c-tower-d-wealthy', 22] },
     low: { green: ['c-mall-a-green', 2], gritty: ['c-mall-c-gritty', 2], communal: ['c-mall-c-communal', 2], wealthy: ['c-mall-a-wealthy', 2] },
   },
-  [ZONE_I]: { low: {} },
+  [ZONE_I]: {
+    low: { green: ['i-works-e-green', 2], gritty: ['i-works-a-gritty', 3], communal: ['i-works-f-communal', 3], wealthy: ['i-works-g-wealthy', 2] },
+  },
 };
 
 /** Share of merged lots that grow a tower, by zone. Industry builds low works. */
@@ -272,7 +274,7 @@ const PAIR_ART: Record<PairShape, readonly (readonly [string, number])[]> = {
 /** One design per vibe for each pair shape (art/clay-set/raw-pairs/<base>-<vibe>.png), like VIBE_ART. */
 const PAIR_VIBE_ART: Record<PairShape, VibeSet> = {
   wide: { green: ['c-wide-b-green', 7], gritty: ['c-wide-d-gritty', 5], communal: ['c-wide-c-communal', 2], wealthy: ['c-wide-a-wealthy', 10] },
-  tall: { green: ['c-tall-b-green', 8], communal: ['c-tall-d-communal', 6] },
+  tall: { green: ['c-tall-b-green', 8], gritty: ['c-tall-c-gritty', 1], communal: ['c-tall-d-communal', 6], wealthy: ['c-tall-a-wealthy', 9] },
 };
 
 export interface PairPlan { art: string; floors: number }
