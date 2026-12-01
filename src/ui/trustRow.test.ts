@@ -18,7 +18,7 @@ describe('Inspect: the local trust row (debug-only prototype)', () => {
     const w = landWorld(24);
     homes(w, 1, 1, 3, 3);
     const row = trustRow(w, 2, 2);
-    expect(row).toContain('Neighbourhood trust');
+    expect(row).toContain('Neighborhood trust');
     expect(row).toMatch(/\d+ \/ \d+/);
   });
 });
