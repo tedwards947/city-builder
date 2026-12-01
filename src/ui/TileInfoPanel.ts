@@ -845,7 +845,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const isAbandoned = world.layers.abandoned[i] !== 0;
       // A merged lot is one building: say so, with the residents of all its tiles.
       const lot = lotSummary(world, i);
-      const levelText = lot ? t(lot.shape === "square" ? "ui.tileInfo.bigLot" : "ui.tileInfo.bigLotPair") : `Lv ${dev}/${BALANCE.growth.maxLevel}`;
+      const levelText = lot ? t(lot.shape === "square" ? "ui.tileInfo.bigLot" : "ui.tileInfo.bigLotPair") : t("ui.tileInfo.levelOf", {level: dev, max: BALANCE.growth.maxLevel});
       html += `<div class="ti-type">${zoneName} <span class="ti-dots">${dots}</span> ${levelText}</div>`;
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);

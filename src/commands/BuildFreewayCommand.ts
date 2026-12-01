@@ -2,11 +2,14 @@ import { Command } from './Command';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { freewayBuildCost, freewayShapeTiles, freewayRemovalTiles, freewayUnlocked, hasFreeway, type FreewayShape } from '../sim/freeway';
+import type { PcCharges } from '../sim/politics';
+import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
 
 // Lays one freeway unit (sim/freeway.ts): a straight pair or a 2×2 corner
 // block, and joins it to the units next to it in the directions asked for.
-// Costs BALANCE.freeway.costPerTile per tile (more over water). No political
-// capital yet: the nuisance quote is a later phase (FREEWAY_DESIGN.md, phase 4).
+// Costs BALANCE.freeway.costPerTile per tile (more over water), and political
+// capital for the homes beside it (pcQuote's 'freeway' action, phase 4:
+// sim/freewayNuisance.ts), refunded on undo like any charge.
 
 export class BuildFreewayCommand extends Command {
   private readonly tx: number;
@@ -17,6 +20,7 @@ export class BuildFreewayCommand extends Command {
   private done = false;
   private cost = 0;
   private trees: { i: number; veg: number }[] = [];
+  private pcCharges: PcCharges = NO_PC_CHARGES;
 
   /**
    * `links`: LINK_ bits (sim/rail.ts) of the directions in which the new unit
@@ -39,6 +43,8 @@ export class BuildFreewayCommand extends Command {
     const cost = freewayBuildCost(world, this.tx, this.ty, this.shape);
     if (cost === null) return false;
     if (world.budget.money < cost) { this.failReason = 'funds'; return false; }
+    const quote = pcQuote(world, { type: 'freeway', tx: this.tx, ty: this.ty, shape: this.shape });
+    if (!quote.affordable) { this.failReason = 'politicalCapital'; return false; }
     const tiles = freewayShapeTiles(world, this.tx, this.ty, this.shape)!;
     this.trees = tiles.map((i) => ({ i, veg: world.layers.vegetation[i] }));
     if (!world.layFreeway(this.tx, this.ty, this.shape)) return false;
@@ -50,6 +56,7 @@ export class BuildFreewayCommand extends Command {
     this.done = true;
     this.cost = cost;
     world.budget.money -= cost;
+    this.pcCharges = chargeQuote(world, quote, this.tx, this.ty);
     return true;
   }
 
@@ -57,6 +64,8 @@ export class BuildFreewayCommand extends Command {
     if (!this.done) return;
     this.takeBack(world);
     world.budget.money += this.cost;
+    refundCharges(world, this.pcCharges, this.tx, this.ty);
+    this.pcCharges = NO_PC_CHARGES;
     this.done = false;
   }
 

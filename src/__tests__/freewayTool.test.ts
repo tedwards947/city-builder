@@ -19,7 +19,7 @@ import { BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_TRUMPET as TRUMPET, ROA
 import { LINK_E, LINK_N, LINK_S, LINK_W } from '../sim/rail';
 import { freewayRows } from '../ui/TileInfoPanel';
 import { BALANCE } from '../data/balance';
-import { landWorld } from './pcTestWorld';
+import { landWorld, homes } from './pcTestWorld';
 
 const F = BALANCE.freeway;
 let w: World;
@@ -206,6 +206,35 @@ describe('building from the plan', () => {
     expect(build(T(10, 10), T(15, 10), 'x')).toBe('funds');
     expect(w.layers.freeway.every((f) => f === 0)).toBe(true);
     expect(w.budget.money).toBe(5 * F.costPerTile);
+  });
+});
+
+describe('political capital', () => {
+  it('the plan quotes the whole drag once, and the build charges it and refunds it on undo', () => {
+    homes(w, 10, 12, 20, 13);                                              // homes just south of where the run will go
+    const far = planFreeway(w, T(10, 30), T(20, 30), 'x');
+    expect(far.pc?.cost ?? 0).toBe(0);                                      // nobody near: no charge
+    const near = planFreeway(w, T(10, 9), T(20, 9), 'x');
+    expect(near.pc!.cost).toBeGreaterThan(0);
+    w.budget.politicalCapital = 1000;
+    expect(near.affordable).toBe(true);
+    const before = w.budget.politicalCapital;
+    expect(build(T(10, 9), T(20, 9), 'x')).toBeNull();
+    expect(w.budget.politicalCapital).toBeLessThan(before);
+    expect(before - w.budget.politicalCapital).toBeCloseTo(near.pc!.cost, 1);     // what the preview said
+    history.undo();
+    expect(w.budget.politicalCapital).toBeCloseTo(before, 6);
+  });
+
+  it('a city short of political capital is refused, with nothing left half built', () => {
+    homes(w, 10, 12, 20, 13);
+    w.budget.politicalCapital = 0.01;
+    const plan = planFreeway(w, T(10, 9), T(20, 9), 'x');
+    expect(plan.ok).toBe(true);
+    expect(plan.affordable).toBe(false);
+    expect(build(T(10, 9), T(20, 9), 'x')).toBe('politicalCapital');
+    expect(w.layers.freeway.every((f) => f === 0)).toBe(true);
+    expect(w.budget.politicalCapital).toBeCloseTo(0.01, 6);
   });
 });
 

@@ -1,0 +1,78 @@
+// Phone play (owner, 2026-12-01: "they're taking up too much of the screen while I'm trying to play"):
+// on a touch screen the toolbar can be put away behind one button, and the city pane folds down to the
+// figures a player watches (political capital, money, population, date). Tap the pane to unfold it.
+// The tiles keep their size; only what is on screen changes. A mouse and keyboard see no change.
+// Both choices are remembered on the device.
+
+import { TOOLBAR, type ToolbarEntry, type ToolbarItem } from './Toolbar';
+import { iconSvg, type IconName } from './toolbarIcons';
+import type { Tool } from '../input/InputController';
+import { t } from '../i18n';
+
+const TOOLS_KEY = 'hud.toolsHidden';
+const STATS_KEY = 'hud.statsCompact';
+
+const CLOSE_SVG = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+/** The icon the toolbar shows for `tool` (a family member's own icon), or null for no tool. */
+export function toolIcon(tool: Tool, entries: readonly ToolbarEntry[] = TOOLBAR): IconName | null {
+  if (tool === 'none') return null;
+  for (const e of entries) {
+    if (e === 'sep') continue;
+    const items: readonly ToolbarItem[] = 'family' in e ? e.items : [e];
+    const hit = items.find(i => i.tool === tool);
+    if (hit) return hit.icon;
+  }
+  return null;
+}
+
+function load(key: string, dflt: boolean): boolean {
+  try { const v = localStorage.getItem(key); return v === null ? dflt : v === '1'; } catch { return dflt; }
+}
+function save(key: string, on: boolean): void {
+  try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* private window: not remembered */ }
+}
+
+export class HudCollapse {
+  private readonly touch: boolean;
+  private readonly toggle: HTMLButtonElement;
+  private toolsHidden: boolean;
+  private statsCompact: boolean;
+  private tool: Tool = 'none';
+
+  constructor(toggle: HTMLButtonElement, stats: HTMLElement) {
+    this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    this.toggle = toggle;
+    this.toolsHidden = this.touch && load(TOOLS_KEY, false);
+    this.statsCompact = this.touch && load(STATS_KEY, true);
+    document.body.classList.toggle('hud-touch', this.touch);
+    toggle.addEventListener('click', () => this.setToolsHidden(!this.toolsHidden));
+    stats.addEventListener('click', () => { if (this.touch) this.setStatsCompact(!this.statsCompact); });
+    this.apply();
+  }
+
+  /** Call when the armed tool changes: the folded toolbar's button shows it. */
+  setTool(tool: Tool): void { this.tool = tool; this.apply(); }
+
+  /** The tutorial points at a toolbar item or the demand chart: put it back on screen. */
+  reveal(keys: readonly string[]): void {
+    if (!this.touch || keys.length === 0) return;
+    if (keys.includes('demand')) { if (this.statsCompact) this.setStatsCompact(false); }
+    else if (keys.some(k => k !== 'speed') && this.toolsHidden) this.setToolsHidden(false);
+  }
+
+  private setToolsHidden(on: boolean): void { this.toolsHidden = on; save(TOOLS_KEY, on); this.apply(); }
+  private setStatsCompact(on: boolean): void { this.statsCompact = on; save(STATS_KEY, on); this.apply(); }
+
+  private apply(): void {
+    const body = document.body.classList;
+    body.toggle('tools-hidden', this.toolsHidden);
+    body.toggle('stats-compact', this.statsCompact);
+    const icon = this.toolsHidden ? (toolIcon(this.tool) ?? 'menu') : null;
+    this.toggle.innerHTML = icon ? iconSvg(icon) : CLOSE_SVG;
+    this.toggle.classList.toggle('on', this.toolsHidden && this.tool !== 'none');
+    const label = t(this.toolsHidden ? 'ui.hud.showTools' : 'ui.hud.hideTools');
+    this.toggle.setAttribute('aria-label', label);
+    this.toggle.title = label;
+  }
+}

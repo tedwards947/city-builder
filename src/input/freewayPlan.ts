@@ -22,6 +22,7 @@ import {
   type FreewayShape,
 } from '../sim/freeway';
 import type { Axis, TilePos } from './dragPath';
+import { pcQuoteMany, type PcQuote } from '../sim/politics';
 
 const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;
 /** Straight pairs a run needs between two corners (owner 2026-11-29: right angles only, 2 straight tiles between corners). */
@@ -46,8 +47,10 @@ export interface FreewayPlan {
   cost: number;
   /** It can be laid: something to lay, nothing in the way, on the map, corners far enough apart. */
   ok: boolean;
-  /** `ok`, the city has unlocked freeways, and it has the money. */
+  /** `ok`, the city has unlocked freeways, and it has the money and the political capital. */
   affordable: boolean;
+  /** The political capital the whole plan costs (sim/politics.ts pcQuoteMany); only when `ok`. */
+  pc?: PcQuote;
   /** Why it is not `ok`, for the preview's label. */
   reason?: 'blocked' | 'offMap' | 'tooTight' | 'notAnEnd';
 }
@@ -142,6 +145,8 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   }
   if (plan.blocked.length > 0) plan.reason ??= 'blocked';
   plan.ok = plan.units.length > 0 && plan.reason === undefined;
-  plan.affordable = plan.ok && freewayUnlocked(world) && world.budget.money >= plan.cost;
+  // Political capital for the homes beside it: one quote for the whole drag, so each home is counted once.
+  if (plan.ok) plan.pc = pcQuoteMany(world, plan.units.map((u) => ({ type: 'freeway' as const, tx: u.tx, ty: u.ty, shape: u.shape })));
+  plan.affordable = plan.ok && freewayUnlocked(world) && world.budget.money >= plan.cost && (plan.pc?.affordable ?? true);
   return plan;
 }

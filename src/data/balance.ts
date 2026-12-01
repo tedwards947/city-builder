@@ -578,6 +578,13 @@ export const BALANCE = {
       34: { capacity: 120, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
       35: { capacity: 300, time: 1.5, roads: [3] },       // BUILDING_FREEWAY_TRUMPET: a freeway ends into a highway
     } as Record<number, { capacity: number; time: number; roads: number[] }>,
+    // Living beside a freeway (sim/freewayNuisance.ts, FREEWAY_DESIGN.md §7). One source per pair, per
+    // corner block and per piece, felt over the PC nuisance bands (weight 1 within 2 tiles, 0.6 within 4,
+    // 0.3 within 6). ENGINEER 3, phase 4 (2026-12-01); 0 switches each part off.
+    //   pollution:   noise: each tick a tile's pollution is at least this × weight (growth stops above 20).
+    //   landValue:   off a tile's land value target × weight (a service is +35); pollution's own cost comes on top.
+    // The PC for laying one near homes is politicalCapital.nuisance.freewayPerResident.
+    nuisance: { pollution: 12, landValue: 12 },
   },
   // Rail (RAIL_DESIGN.md). Placeholder numbers until the balance lab proposes them.
   rail: {
@@ -941,15 +948,20 @@ export const BALANCE = {
       industrialPerResident: 0.0667,
       // PC per resident at weight 1, by building kind (1 = power plant, 3 =
       // sewage plant, 9 = large power plant, 11 = large sewage plant, 12 =
-      // seaport). A large building is felt from its nearest tile (a seaport
+      // seaport, 34/35 the freeway pieces). A large building is felt from its nearest tile (a seaport
       // from its yard, not its docks). 9, 11 and 12 have no tuned number yet.
-      buildingPerResident: { 1: 0.267, 3: 0.178, 9: 0, 11: 0, 12: 0 } as Record<number, number>,
+      // 34 = freeway ramp and 35 = trumpet (FREEWAY_DESIGN.md phase 4): a ramp as a freeway pair, a trumpet as two.
+      buildingPerResident: { 1: 0.267, 3: 0.178, 9: 0, 11: 0, 12: 0, 34: 0.03, 35: 0.06 } as Record<number, number>,
       // PC per resident at weight 1, for each tile of rail track laid, by level (the RAIL_ bits:
       // 1 ground, 2 elevated, 4 subway). Owner-approved (RAIL_DESIGN.md, 2026-11-19): a tile of
       // ground track is about a seventh of an industrial tile; elevated is worse (pillars and
       // noise over the street); a subway upsets nobody. Stations and ramps cost nothing, except the
       // elevated station: each of its platform tiles with no elevated track yet is charged as a tile of elevated track.
       trackPerResident: { 1: 0.01, 2: 0.015, 4: 0 } as Record<number, number>,
+      // PC per resident at weight 1 for each freeway unit laid (a pair or a corner block: one source each;
+      // sim/freewayNuisance.ts, FREEWAY_DESIGN.md phase 4). Elevated track is 0.015 a tile; a freeway pair
+      // is two tiles of a louder road, 2× that. ENGINEER 3, 2026-12-01.
+      freewayPerResident: 0.03,
     },
     // One-off PC rewards the first time the city's population reaches each
     // threshold, e.g. { population: 1000, reward: 20 }. They may go over the

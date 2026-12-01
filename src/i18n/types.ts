@@ -39,7 +39,7 @@ export interface TranslationSchema {
       needsSchool: string;
       growthBlockedAbandoned: string;
       fullyDeveloped: string;
-      toReachLevel: string;
+      levelOf: string;
       allMetGrowing: string;
       noZone: string;
       improvesAirQuality: string;
@@ -283,6 +283,8 @@ export interface TranslationSchema {
     };
     hud: {
       tile: string;
+      showTools: string;
+      hideTools: string;
       camera: string;
       zoom: string;
       polCapital: string;

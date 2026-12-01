@@ -58,6 +58,7 @@ import { DOCK_CHANGED } from './ui/debugDock';
 import { pcCap, overCapFadePerDay, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
+import { HudCollapse } from './ui/hudCollapse';
 import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance } from './ui/pcPreview';
 import { MilestoneBanner } from './ui/MilestoneBanner';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
@@ -328,6 +329,7 @@ const saveLoadPanel = new SaveLoadPanel(
 const tutorial = new Tutorial({
   onPoint: (keys) => {
     toolbar.setPulse(keys);
+    hudCollapse.reveal(keys);
     document.querySelectorAll('#speedbar .speed[data-speed="2"], #speedbar .speed[data-speed="3"]').forEach(b => b.classList.toggle('tut-pulse', keys.includes('speed')));
     document.getElementById('demand-chart-wrap')?.classList.toggle('tut-pulse', keys.includes('demand'));
   },
@@ -560,6 +562,8 @@ capstoneLocks.need = (tool) => {
 // ?debug=true: freeways and their pieces can be built on any city (FREEWAY_DESIGN.md).
 freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
+// Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
+const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!);
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
   onOverlay: (which) => toggleOverlay(which),
@@ -647,6 +651,7 @@ function setTool(tool: Tool): void {
   sfx.toolPicked(tool);
   tileInfoPanel.setVisible(tool === 'inspect');
   toolbar.setTool(tool);
+  hudCollapse.setTool(tool);
   document.getElementById('hint')?.classList.add('hidden');
 }
 
@@ -886,14 +891,16 @@ function frame(now: number): void {
   const pd = keyPan.direction(performance.now());
   if ((pd.x !== 0 || pd.y !== 0) && !panBlocked()) { const st = panStep(pd, (now - lastPanAt) / 1000); camera.panBy(-st.x, -st.y); }
   lastPanAt = now;
+  // A road edit shows in the traffic within a quarter of a second, even while paused, spread over
+  // frames so a burst of edits does not stall the game (TransitSystem.refreshInFrames). Before the
+  // tick, so a tick never meets an edit the traffic has not started on (it would settle it whole).
+  state.transit.refreshInFrames(state.world);
   state.scheduler.update(now);
   if (!titleUp && !state.world.budget.gameOver && debtPauseDue(debtWatch, state.world, state.world.budget.money) && state.scheduler.speed !== 0) {
     setSpeed(0);
     toastPanel.showToast(t('ui.toast.debtPausedTitle'), t('ui.toast.debtPaused'), 'alert');
   }
-  // A road edit shows in the traffic straight away, even while paused.
-  state.transit.refreshIfRoadsChanged(state.world);
-  // So does what it connects: power, water and services reach a road or zone built while the
+  // A road edit also shows in what it connects: power, water and services reach a road or zone built while the
   // clock is stopped (paused, or game over), instead of showing "No power" until it runs again.
   if (state.history.changes !== state.seenChanges) {
     state.seenChanges = state.history.changes;
@@ -976,6 +983,11 @@ function frame(now: number): void {
       label: locked ? t('ui.freeway.locked', { n: freewayUnlockPopulation().toLocaleString('en-US') })
         : plan.ok ? '$' + plan.cost.toLocaleString('en-US') : t(`ui.freeway.${plan.reason ?? 'blocked'}`),
     };
+    // Homes beside it object (sim/freewayNuisance.ts): tint them, and show the PC price as roads do.
+    if (plan.pc && !locked) {
+      roadPreview.pc = pcTag(plan.pc);
+      pcPreview = planPcPreview(hoverTile, plan.pc);
+    }
   }
   if (!zonePreview && !roadPreview && hoverTile) {
     pcPreview = hoverPcPreview(state.world, currentTool, hoverTile);
