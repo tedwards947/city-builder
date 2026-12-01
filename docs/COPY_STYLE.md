@@ -8,7 +8,7 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 
 - **Plain and direct.** Say what the player can do, what is wrong, and what to do about it. "Build a school nearby" beats "a school is needed in the vicinity".
 - **Second person for advice**, third person for state. "Build a park nearby" (advice); "Homes here are far from shops" (state).
-- **Warm, not cute.** The tutorial and the title can be playful. Tooltips and warnings stay neutral.
+- **Neutral for warnings and tooltips, playful for the rest** (owner, 2026-12-01). Warnings and tooltips state the fact and the fix, no jokes. Toasts about city life, the tutorial and the title can have the game's voice, as long as they stay clear. Examples: "No road beside it: build a street or avenue." (warning) vs "This lot is off the map. A street beside it will fix that." (playful).
 - **No jargon the player never sees in the UI.** Internal words (tick, interval, threshold, distress) need a plain-language gloss on first use, or should not appear. *Neighborhood trust* and *identity* become player terms when the PC redesign ships (PC_DESIGN.md). Gloss them in the tutorial and the vibe and neighborhood views (TODO y), but don't avoid them.
 
 ## Terms (one word per thing)
