@@ -5,6 +5,7 @@ import { isLargeBuilding } from './sim/buildingShapes';
 import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
+import { layTestFreeway } from './sim/freewayDemo';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -369,6 +370,9 @@ tutorialModal.addEventListener('click', (e) => { if (e.target === tutorialModal)
 // After the player places a capstone: offer to bulldoze the small buildings it replaces (TODO.md cc).
 // A redo places it again without asking; the bulldoze step is redone on its own.
 const capstoneClear = new CapstoneClearDialog(() => state.history, (title, text, type) => toastPanel.showToast(title, text, type));
+// ?debug=true: lay a test freeway (src/sim/freewayDemo.ts) at the map centre, or at (x, y), to look at the art.
+if (DEBUG) (window as unknown as { layTestFreeway: (x?: number, y?: number) => number }).layTestFreeway = (x, y) =>
+  layTestFreeway(state.world, x ?? Math.floor(state.world.grid.width / 2), y ?? Math.floor(state.world.grid.height / 2));
 let redoing = false;
 const redo = (): void => { redoing = true; try { state.history.redo(); } finally { redoing = false; } };
 const onCapstonePlaced = (p: { kind: number }): void => {
