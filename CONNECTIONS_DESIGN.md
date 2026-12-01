@@ -1,6 +1,6 @@
 # Outside Connections: Design
 
-*Status: **built and tuned** (2026-11-21): P1–P4 (#465, #472, #476, #479), outbound-room fix (#482), numbers and lab suite (#496, #504), signs (#469), Inspect (#475). Left: rail riders out (P5) and commuters, both later. (Owner asked 2026-11-20: "outside connections now... only highways and rail", with capacity for each and visitors included). Nothing decided yet. The PM walks the questions with the owner one at a time.*
+*Status: **built and tuned** (2026-11-21): P1–P4 (#465, #472, #476, #479), outbound-room fix (#482), numbers and lab suite (#496, #504), signs (#469), Inspect (#475). **Commuters by road (Q2 option B) built 2026-11-30** (ENGINEER 3's recipe, owner GO; see "Commuters, built" below); commuters by rail (option C) next. Left: rail riders out (P5). (Owner asked 2026-11-20: "outside connections now... only highways and rail", with capacity for each and visitors included.)*
 
 ## Why
 Today a city is an island. New maps have no highway in (the generator lays no roads), tourists come only through the $2M airport, and goods leave only by seaport. A road or a line running off the edge of the map means nothing.
@@ -77,6 +77,20 @@ Points are spread over different edges, never in water, and not right next to ea
     - **Tax:** in-commuters live elsewhere and pay no home tax; out-commuters already live and pay here. On these built-out cities, demand only changes how fast the remaining zoned land fills, so a cap of 30–60 is worth roughly nothing in tax.
   - **Full-city data point (fullcity, 48.5k on a full 128 map):** 1,740 job seekers against 2,481 job room. City-wide, 30% of the room sits empty and no seeker is short; by nearest door, 13% of seekers end at a full door and 39% of the room sits empty. At 25% crossing that is 57 trips a tick out and 243 in (industry demand 0.96 → 1.22). The same picture as the generated cities.
   - **So commuters are a traffic feature unless they count for more.** Anything small enough not to jam an entry is too small to move growth. To make commuting a real way to grow without jobs (the Q2 worry), one commuter would have to count as more than one worker in the demand formulas, or commuters would need a different road, such as rail (200 a point) or a dedicated highway class. That is the design question for the plane.
+
+### Commuters, built (option B, road; owner GO 2026-11-30)
+- **What it does (`sim/commuters.ts`):** up to 30 commuters a tick drive in at each open road entry point (highway points today; freeway points join in one place, `roadEntries`, when they exist). They fill jobs the city's own workers leave empty: no more than the empty job room city-wide. Each counts as 8 workers in the growth formula, but the counted outsiders never outnumber the local workers. A point takes only what its entry (the highway in and the first city road it meets) can carry below a load of 1.0, without counting the commuters themselves. So an entry that is already full gets none, and commuters never jam one by themselves. The traffic pass is one daily picture, so the morning wave in and the evening wave out are the same load on the same road, as for local workers. Inspect on the point shows them.
+- **Before and after (Planner, two highway points joined, 2 game years = 720 days, 48 min at 1×, 16 at 3×):**
+
+  | City | Residents at 1 year, off → on | at 2 years | Commuters a tick | Industry demand | Housing demand | Entry peak | Jammed road tiles |
+  |---|---|---|---|---|---|---|---|
+  | fresh jobs-heavy town (128 map) | 2,814 → 2,740 | 5,750 → 5,770 | 1 → 14 → 30 (year 0.5, 1, 2) | 0.64 → 0.72 | 2.0 → 1.76 | already over 1 without them; unchanged | 479 → 484 |
+  | gen-s1-t10000 (11k) | 11,040 → 10,900 | 11,050 → 11,090 | 60 | 0.79 → 1.01 | 1.19 → 0.88 | 0.44 → 0.81 | 435 → 460 |
+  | gen-s1-t12500 (14.8k) | 14,670 → 14,700 | 14,840 → 14,850 | 60 | 0.87 → 1.05 | 1.14 → 0.89 | 0.53 → 0.90 | 571 → 598 |
+
+  The fresh Planner town (15k at 2 years) and smallercity get none: they have no empty jobs (their workers outnumber their job room). Residents move ±2% on both: noise.
+- **Play feel:** a town with empty jobs does not fill faster. Residents end within ±2% of the same run without commuters on every city. On the built-out saves, residents are capped by the zoned land. In the fresh town, housing demand is at its 2.0 ceiling either way. What moves is the demand bars: once a point is joined, industry demand rises by about 0.2 and housing demand falls by about 0.3 (outsiders take jobs that would have pulled residents in). Industry levels move 0–2%. **What a player would notice:** after joining the highway, the industry bar rises and the housing bar falls, and Inspect on the point shows 30 commuters a tick coming in. The town itself looks the same.
+- **Traffic:** no entry newly jams: entry peaks stay at 0.81–0.90 with 0 days over 1.0. But commuters all head for the job door nearest the entry (the jobs market sends every trip to its nearest door, full or not), so the streets past the entry gain 21–27 jammed tiles (5%) on the saves.
 
 ### Q3. The capacity numbers **Decided (owner, 2026-11-20): the PM pick, ENGINEER 3 tunes from there.**
 Highway 30 visitors plus 10 trucks; rail 90 visitors (3×); airport stays at 60. *(PM pick: these as the starting point, then ENGINEER 3 tunes them in the lab.)* Alternative: rail at 2× (60) so the airport keeps more of its point.

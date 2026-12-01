@@ -512,6 +512,7 @@ export function connectionRows(world: World, i: number): string {
     html += `<div class="ti-detail">${t("ui.tileInfo.connectionVisitors", {n: n(c.visitorsIn), cap: n(c.visitorsCapacity)})}</div>`;
     html += `<div class="ti-detail">${t("ui.tileInfo.connectionExports", {n: n(c.exports), cap: n(c.exportCapacity), amount: Math.round(c.income).toLocaleString("en-US")})}</div>`;
     html += `<div class="ti-detail">${t("ui.tileInfo.connectionResidents", {n: n(c.residentsOut), cap: n(c.residentsOutCapacity)})}</div>`;
+    if (c.commutersCapacity > 0) html += `<div class="ti-detail">${t("ui.tileInfo.connectionCommuters", {n: n(c.commutersIn), cap: n(c.commutersCapacity)})}</div>`;
   }
   return html;
 }

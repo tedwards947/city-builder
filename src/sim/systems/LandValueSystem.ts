@@ -21,6 +21,7 @@ import { taxDemandMult, feltTax } from '../tax';
 import { goodsDemandMult } from '../goods';
 import { portIndustrialDemandMult } from '../seaport';
 import { buildingDemandMult } from '../buildingTraffic';
+import { commuterWorkerLevels } from '../commuters';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
@@ -245,12 +246,16 @@ export class LandValueSystem {
       else if (zone[i] === ZONE_I) iDev += levelWeight(dev[i]);
     }
 
-    // rDemand: R grows fast when there are proportionally more jobs (C+I) than residents.
-    const rRatio = (cDev + iDev + 1) / ((rDev + 1) * DM.jobsPerResident);
+    // Commuters from the next town (sim/commuters.ts) count as workers the city didn't house:
+    // home levels on the labour side, never more than the city's own.
+    const commuting = Math.min(rDev, commuterWorkerLevels(world));
+
+    // rDemand: R grows fast when there are proportionally more jobs (C+I) than residents (commuters take some of the jobs).
+    const rRatio = (cDev + iDev + 1) / ((rDev + commuting + 1) * DM.jobsPerResident);
     // cDemand: C grows fast when there's more R pop than commerce can serve.
     const cRatio = (rDev + 1) / (cDev * DM.residentsPerCommerce + 1);
     // iDemand: I grows fast when combined labor+market exceeds industrial capacity.
-    const iRatio = (rDev + cDev + 1) / (iDev * DM.workersPerIndustry + 1);
+    const iRatio = (rDev + commuting + cDev + 1) / (iDev * DM.workersPerIndustry + 1);
 
     // Tax demand multipliers — neutral at default rate, inverse of rate change.
     const { taxRates } = world.budget;

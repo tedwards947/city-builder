@@ -38,6 +38,7 @@ import { openRails } from './connectionRail';
 import { levelWeight } from './lots';
 import { connectionOn, isJoined, openHighways, type Connection } from './connections';
 import { gatewayCapacity, touristsArriving } from './leisureTraffic';
+import { commuters } from './commuters';
 
 const H = () => BALANCE.connections.highway;
 const truckWeight = (): number => (BALANCE.port.truckWeight > 0 ? BALANCE.port.truckWeight : 1);
@@ -137,6 +138,9 @@ export interface ConnectionTrade {
   /** Residents travelling out through it that it has room for, and the most it can take. */
   residentsOut: number;
   residentsOutCapacity: number;
+  /** Commuters from the next town arriving through it to fill empty jobs (sim/commuters.ts), and the most a point brings. */
+  commutersIn: number;
+  commutersCapacity: number;
 }
 
 /** What the point on tile `i` is doing, or null if there is no point there. For Inspect and the overlay. */
@@ -161,5 +165,7 @@ export function connectionTradeAt(world: World, i: number): ConnectionTrade | nu
     income: exports * BALANCE.port.exportIncomePerTrip,
     residentsOut: open && highway ? servedAtDoors([c.tile], world.traffic?.visitors.field, cfg.residentsOut) : 0,
     residentsOutCapacity: c.kind === 'highway' ? cfg.residentsOut : 0,
+    commutersIn: open && highway ? commuters(world).byRoad.get(c.tile) ?? 0 : 0,
+    commutersCapacity: highway ? BALANCE.connections.commuters.perEntry : 0,
   };
 }
