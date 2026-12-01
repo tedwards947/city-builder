@@ -384,6 +384,12 @@ cc. **Offer to bulldoze what a capstone replaces** (owner, 2026-11-30). When a c
 - **The dialog:** shows the upkeep saved a day.
 - **Undo:** the normal undo puts them back.
 Owners: logic with ENG2; the dialog with GRAPHICS if it touches graphics-owned UI files. Not scheduled.
+
+dd. **Students in traffic** (owner, 2026-12-01: option B; **after freeways are finished**). Schools and the university are static today: a school takes 1 job trip, and the university has no traffic row. Plan:
+- **Schools:** a student market. Homes send students to the nearest school in the morning wave, and a full school passes them on to the next door (like `_passOn`).
+- **The university:** draws students from the whole city and from outside through the rail and highway or freeway points, so rail gets a second job beside commuters.
+- **The hook:** students who can't get there in time, because of jams or distance, lower school coverage. Traffic then matters for education.
+Size M. ENGINEER 3 builds and tunes it. Report play feel, and check the per-tick cost, since it adds trips.
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
 
