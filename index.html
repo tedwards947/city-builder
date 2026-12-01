@@ -126,8 +126,8 @@
       body.hud-touch #speedbar { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; }
       body.hud-touch .speed { padding: 6px 8px; min-width: 34px; }
       body.hud-touch #paused-chip { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; }
-      body.hud-touch #music-panel { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; min-width: 0; max-width: calc(100vw - 130px); }
-      body.hud-touch .mp-menu { top: auto; bottom: calc(100% + 6px); max-height: 50vh; }
+      body.hud-touch:not(.title-up) #music-panel { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; min-width: 0; max-width: calc(100vw - 130px); }
+      body.hud-touch:not(.title-up) .mp-menu { top: auto; bottom: calc(100% + 6px); max-height: 50vh; }
       body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
         top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); right: auto; min-width: 0;
         width: auto; max-width: calc(100vw - 350px); max-height: calc(100dvh - 64px); overflow-y: auto; }
