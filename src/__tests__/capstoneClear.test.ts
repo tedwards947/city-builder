@@ -5,10 +5,10 @@ import { describe, it, expect } from 'vitest';
 import { BALANCE } from '../data/balance';
 import { CommandHistory } from '../commands/CommandHistory';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
-import { bulldozeReplaced, replacedBuildings, upkeepPerDay, REPLACED_KINDS } from '../commands/capstoneClear';
+import { bulldozeReplaced, canTakeOver, replacedBuildings, upkeepPerDay, REPLACED_KINDS } from '../commands/capstoneClear';
 import { capstoneKinds, capstoneRow } from '../sim/capstones';
 import { buildingUpkeep } from '../sim/serviceValue';
-import { ROAD_STREET, BUILDING_POLICE, BUILDING_POLICE_HQ, BUILDING_PARK, BUILDING_WATERWORKS, BUILDING_LARGE_WATER_PLANT, TERRAIN_WATER } from '../sim/constants';
+import { BUILDING_NUCLEAR_PLANT, ROAD_STREET, BUILDING_POLICE, BUILDING_POLICE_HQ, BUILDING_PARK, BUILDING_WATERWORKS, BUILDING_LARGE_WATER_PLANT, TERRAIN_WATER } from '../sim/constants';
 import { landWorld, homes } from './pcTestWorld';
 
 /** A city with a road, homes, and `n` of each small kind a capstone replaces, along the road. */
@@ -35,6 +35,7 @@ function capstonePlace(w: ReturnType<typeof city>['w'], history: CommandHistory,
   const [sw] = BALANCE.capstones.kinds[kind].size;
   const ax = 60 - sw, ay = 100;
   if (kind === BUILDING_WATERWORKS) for (let k = 0; k < sw; k++) w.layers.terrain[w.grid.idx(ax + k, ay + 4)] = TERRAIN_WATER;
+  for (let x = ax - 1; x <= ax + sw; x++) w.setRoad(x, ay - 1, ROAD_STREET);   // a street beside it: it is at work
   return history.run(new PlaceBuildingCommand(ax, ay, kind));
 }
 
@@ -101,5 +102,44 @@ describe('bulldozing what a capstone replaces', () => {
     // With no PC in hand, the closures that cost any stay standing.
     expect(r.removed).toBeLessThan(r.total);
     expect(r.left).toBe('politicalCapital');
+  });
+
+  it('no offer when the capstone has no road (it is not at work)', () => {
+    const { w, history } = city(2);
+    const ay = 100, ax = 40;
+    expect(history.run(new PlaceBuildingCommand(ax, ay, BUILDING_POLICE_HQ))).toBe(true);   // far from the road at y=10
+    expect(canTakeOver(w, BUILDING_POLICE_HQ)).toBe(false);
+    expect(bulldozeReplaced(w, history, BUILDING_POLICE_HQ)).toEqual({ removed: 0, total: 0, left: null });
+    // With a street beside it, it can.
+    for (let x = ax - 1; x < ax + 6; x++) w.setRoad(x, ay - 1, ROAD_STREET);
+    w.setRoad(ax - 1, ay, ROAD_STREET);
+    expect(canTakeOver(w, BUILDING_POLICE_HQ)).toBe(true);
+  });
+
+  it('no offer when a utility capstone is too small for what the city uses', () => {
+    const { w, history } = city(2);
+    expect(capstonePlace(w, history, BUILDING_NUCLEAR_PLANT)).toBe(true);
+    for (let x = 55; x < 62; x++) w.setRoad(x, 99, ROAD_STREET);
+    w.stats.powerDemand = 10;
+    expect(canTakeOver(w, BUILDING_NUCLEAR_PLANT)).toBe(true);
+    w.stats.powerDemand = BALANCE.capstones.kinds[BUILDING_NUCLEAR_PLANT].output! + 1;
+    expect(canTakeOver(w, BUILDING_NUCLEAR_PLANT)).toBe(false);
+  });
+
+  it('redo: undo twice, redo twice brings the capstone back and bulldozes them again', () => {
+    const { w, history } = city(2);
+    const small = replacedBuildings(w, BUILDING_POLICE_HQ).length;
+    expect(capstonePlace(w, history, BUILDING_POLICE_HQ)).toBe(true);
+    for (let x = 50; x < 62; x++) w.setRoad(x, 99, ROAD_STREET);
+    expect(bulldozeReplaced(w, history, BUILDING_POLICE_HQ).removed).toBe(small);
+    history.undo(); history.undo();
+    expect(w.buildings.some((b) => b.kind === BUILDING_POLICE_HQ)).toBe(false);
+    expect(replacedBuildings(w, BUILDING_POLICE_HQ).length).toBe(small);
+    history.redo();   // the capstone, no prompt: the dialog is only shown from a fresh placement
+    expect(w.buildings.some((b) => b.kind === BUILDING_POLICE_HQ)).toBe(true);
+    expect(replacedBuildings(w, BUILDING_POLICE_HQ).length).toBe(small);
+    history.redo();   // the batch
+    expect(replacedBuildings(w, BUILDING_POLICE_HQ)).toEqual([]);
+    expect(w.budget.politicalCapital).toBeGreaterThanOrEqual(0);
   });
 });

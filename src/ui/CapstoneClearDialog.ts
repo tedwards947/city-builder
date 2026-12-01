@@ -3,7 +3,7 @@
 
 import type { World } from '../sim/World';
 import type { CommandHistory } from '../commands/CommandHistory';
-import { bulldozeReplaced, replacedBuildings, upkeepPerDay, type ClearResult } from '../commands/capstoneClear';
+import { bulldozeReplaced, canTakeOver, replacedBuildings, upkeepPerDay, type ClearResult } from '../commands/capstoneClear';
 import { capstoneRow } from '../sim/capstones';
 import { BUILDING_NAME } from './TileInfoPanel';
 import { t } from '../i18n';
@@ -37,6 +37,7 @@ export class CapstoneClearDialog {
     this.notify = notify;
     document.getElementById('capstone-clear-no')!.addEventListener('click', () => this.hide());
     document.getElementById('capstone-clear-yes')!.addEventListener('click', () => this.yes());
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open) { e.preventDefault(); e.stopPropagation(); this.hide(); } }, true);
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.hide(); });
   }
 
@@ -45,7 +46,7 @@ export class CapstoneClearDialog {
   /** Ask about the capstone of `kind` just placed in `world`. Nothing to replace: no prompt. */
   offer(world: World, kind: number): void {
     const list = replacedBuildings(world, kind);
-    if (list.length === 0) return;
+    if (list.length === 0 || !canTakeOver(world, kind)) return;
     this.world = world;
     this.kind = kind;
     this.text.textContent = t('ui.capstoneClear.ask', {

@@ -6,7 +6,7 @@ import type { World, BuildingEntity } from '../sim/World';
 import type { CommandHistory } from './CommandHistory';
 import { BulldozeCommand } from './BulldozeCommand';
 import { BALANCE } from '../data/balance';
-import { capstoneRow, type CapstoneNeed } from '../sim/capstones';
+import { capstoneRow, capstoneWorking, isUtilityNeed, type CapstoneNeed } from '../sim/capstones';
 import { buildingUpkeep } from '../sim/serviceValue';
 import { pcQuote } from '../sim/politics';
 import {
@@ -40,6 +40,24 @@ export function upkeepPerDay(buildings: readonly BuildingEntity[]): number {
   return Math.round(perTick * BALANCE.ticksPerDay);
 }
 
+/**
+ * Whether a capstone of `kind` standing in `world` can take over from the small buildings: one is at work
+ * (a street reaches it, and the Waterworks has its water), and a utility capstone's output alone covers
+ * what the city uses now. Otherwise bulldozing them would leave the city short.
+ */
+export function canTakeOver(world: World, kind: number): boolean {
+  const row = capstoneRow(kind);
+  if (!row) return false;
+  const mine = world.buildings.filter((b) => b.kind === kind);
+  if (mine.length === 0 || !mine.some((b) => capstoneWorking(world, b))) return false;
+  if (isUtilityNeed(row.need)) {
+    const s = world.stats;
+    const demand = row.need === 'power' ? s.powerDemand : row.need === 'water' ? s.waterDemand : s.sewageDemand;
+    if ((row.output ?? 0) < demand) return false;
+  }
+  return true;
+}
+
 export interface ClearResult {
   /** How many were bulldozed. */
   removed: number;
@@ -55,7 +73,7 @@ export interface ClearResult {
  * rule; one the city cannot pay for (it would take PC below 0) or that is refused stays standing.
  */
 export function bulldozeReplaced(world: World, history: CommandHistory, kind: number): ClearResult {
-  const list = replacedBuildings(world, kind);
+  const list = canTakeOver(world, kind) ? replacedBuildings(world, kind) : [];
   const result: ClearResult = { removed: 0, total: list.length, left: null };
   if (list.length === 0) return result;
   history.beginBatch();
