@@ -368,6 +368,8 @@ export const en: TranslationSchema = {
         "Not enough political capital for this.",
     },
     hud: {
+      showTools: "Show the tools",
+      hideTools: "Put the tools away",
       tile: "Tile",
       camera: "Camera",
       zoom: "Zoom",

@@ -56,6 +56,7 @@ import { DOCK_CHANGED } from './ui/debugDock';
 import { pcCap, overCapFadePerDay, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
+import { HudCollapse } from './ui/hudCollapse';
 import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance } from './ui/pcPreview';
 import { MilestoneBanner } from './ui/MilestoneBanner';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
@@ -326,6 +327,7 @@ const saveLoadPanel = new SaveLoadPanel(
 const tutorial = new Tutorial({
   onPoint: (keys) => {
     toolbar.setPulse(keys);
+    hudCollapse.reveal(keys);
     document.querySelectorAll('#speedbar .speed[data-speed="2"], #speedbar .speed[data-speed="3"]').forEach(b => b.classList.toggle('tut-pulse', keys.includes('speed')));
     document.getElementById('demand-chart-wrap')?.classList.toggle('tut-pulse', keys.includes('demand'));
   },
@@ -553,6 +555,8 @@ window.addEventListener(DOCK_CHANGED, () => {
 // Capstones show greyed out with the residents they still need (read live, so a new city or a load is picked up).
 capstoneLocks.need = (tool) => { const k = buildingKindForTool(tool); return k !== undefined && !buildingUnlocked(state.world, k) ? unlockPopulation(k) : 0; };
 onePerCity.built = (tool) => builtOnce(state.world, tool);
+// Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
+const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!);
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
   onOverlay: (which) => toggleOverlay(which),
@@ -640,6 +644,7 @@ function setTool(tool: Tool): void {
   sfx.toolPicked(tool);
   tileInfoPanel.setVisible(tool === 'inspect');
   toolbar.setTool(tool);
+  hudCollapse.setTool(tool);
   document.getElementById('hint')?.classList.add('hidden');
 }
 

@@ -282,6 +282,8 @@ export interface TranslationSchema {
     };
     hud: {
       tile: string;
+      showTools: string;
+      hideTools: string;
       camera: string;
       zoom: string;
       polCapital: string;
