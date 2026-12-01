@@ -46,7 +46,7 @@ import { NeighbourhoodOverlay, trustColor } from './NeighbourhoodOverlay';
 import { ChunkCache } from './ChunkCache';
 import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
-import { loadClaySprites, beginClayFrame, pickClaySprite, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
+import { loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar } from './clay/roads';
 import { drawBigLot, beginBigLotFrame, planBigLot, bigLotRise, MAX_LOT_RISE, drawPairLot, pairSprite, planPair, pairRise } from './clay/bigLots';
@@ -751,19 +751,24 @@ export class CanvasRenderer {
     const W = world.grid.width, ax = anchor % W, ay = (anchor - ax) / W;
     const zone = world.layers.zone[anchor], variant = world.layers.visualVariant[anchor];
     const low = this._lowBuildings;
+    const abandoned = world.layers.abandoned[anchor] !== 0;
+    const v = this._vibe;
+    v.egalitarian = (world.layers.vibeEgalitarian[anchor] - 128) / 128;
+    v.green = (world.layers.vibeGreen[anchor] - 128) / 128;
+    v.planned = (world.layers.vibePlanned[anchor] - 128) / 128;
+    const vibe = lotVibe(v, abandoned, anchor, variant);
     let alpha = 1;
     const h = this._lotHover;
     if (h && h.tx >= ax && h.tx < ax + LOT_SIZE[shape].w && h.ty < ay) {
-      const rise = shape === 'square' ? bigLotRise(planBigLot(zone, variant), low) : pairRise(planPair(shape, variant));
+      const rise = shape === 'square' ? bigLotRise(planBigLot(zone, variant, vibe), low) : pairRise(planPair(shape, variant, vibe));
       if (h.ty >= ay - Math.ceil(rise)) alpha = LOT_FADED_ALPHA;
     }
     // The exact tile size, not rounded up: a lot n tiles wide drawn at n × ceil(tile) grew by up to n px
     // and snapped back every 1/16 of zoom, so it jiggled against the ground while zooming.
     const tile = camera.zoom * TILE_SIZE;
     const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay)));
-    const abandoned = world.layers.abandoned[anchor] !== 0;
-    if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low);
-    else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha);
+    if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe);
+    else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
   }
 
   private _drawBigBuilding(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {

@@ -1192,6 +1192,76 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 226,
     "bottom": 219
   },
+  "lots/c-mall-a-green": {
+    "w": 257,
+    "h": 257,
+    "left": 26,
+    "right": 227,
+    "bottom": 220
+  },
+  "lots/c-mall-a-wealthy": {
+    "w": 257,
+    "h": 257,
+    "left": 26,
+    "right": 227,
+    "bottom": 220
+  },
+  "lots/c-mall-c-communal": {
+    "w": 257,
+    "h": 257,
+    "left": 26,
+    "right": 227,
+    "bottom": 220
+  },
+  "lots/c-mall-c-gritty": {
+    "w": 257,
+    "h": 257,
+    "left": 26,
+    "right": 227,
+    "bottom": 220
+  },
+  "lots/c-tower-c-green": {
+    "w": 237,
+    "h": 425,
+    "left": 18,
+    "right": 219,
+    "bottom": 401
+  },
+  "lots/r-court-a-communal": {
+    "w": 256,
+    "h": 256,
+    "left": 26,
+    "right": 227,
+    "bottom": 219
+  },
+  "lots/r-court-b-green": {
+    "w": 256,
+    "h": 256,
+    "left": 25,
+    "right": 227,
+    "bottom": 219
+  },
+  "lots/r-slab-a-gritty": {
+    "w": 256,
+    "h": 256,
+    "left": 25,
+    "right": 227,
+    "bottom": 219
+  },
+  "lots/r-tower-d-communal": {
+    "w": 283,
+    "h": 506,
+    "left": 40,
+    "right": 241,
+    "bottom": 480
+  },
+  "lots/r-twin-a-wealthy": {
+    "w": 256,
+    "h": 256,
+    "left": 26,
+    "right": 227,
+    "bottom": 219
+  },
   "pairs/c-tall-a": {
     "w": 164,
     "h": 294,
@@ -1244,6 +1314,48 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
   "pairs/c-wide-d": {
     "w": 254,
     "h": 340,
+    "left": 25,
+    "right": 226,
+    "bottom": 304
+  },
+  "pairs/c-tall-b-green": {
+    "w": 123,
+    "h": 220,
+    "left": 11,
+    "right": 111,
+    "bottom": 202
+  },
+  "pairs/c-tall-d-communal": {
+    "w": 163,
+    "h": 293,
+    "left": 31,
+    "right": 131,
+    "bottom": 269
+  },
+  "pairs/c-wide-a-wealthy": {
+    "w": 255,
+    "h": 341,
+    "left": 25,
+    "right": 226,
+    "bottom": 305
+  },
+  "pairs/c-wide-b-green": {
+    "w": 255,
+    "h": 341,
+    "left": 25,
+    "right": 226,
+    "bottom": 304
+  },
+  "pairs/c-wide-c-communal": {
+    "w": 256,
+    "h": 342,
+    "left": 25,
+    "right": 227,
+    "bottom": 305
+  },
+  "pairs/c-wide-d-gritty": {
+    "w": 255,
+    "h": 341,
     "left": 25,
     "right": 226,
     "bottom": 304

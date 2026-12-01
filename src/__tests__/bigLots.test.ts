@@ -57,3 +57,33 @@ describe('merged 2×2 lot buildings', () => {
     }
   });
 });
+
+describe('vibe designs for merged lots and pairs', () => {
+  const VIBES = ['green', 'gritty', 'communal', 'wealthy'] as const;
+  it('swaps in a vibe design of the same form, at its base design floors, with its art present', () => {
+    for (const zone of [ZONE_R, ZONE_C, ZONE_I]) for (let v = 0; v < 64; v++) {
+      const base = planBigLot(zone, v);
+      for (const vibe of VIBES) {
+        const p = planBigLot(zone, v, vibe);
+        if (!p.art.endsWith('-' + vibe)) { expect(p).toEqual(base); continue; }   // no design for this vibe yet
+        expect(p.form === 'tower').toBe(base.form === 'tower');
+        expect(CLAY_SPRITE_DATA['lots/' + p.art]).toBeDefined();
+        // An edit of an approved base: drawn at the floors listed for that base.
+        const baseArt = p.art.replace(/-[a-z]+$/, '');
+        const sameBase = Array.from({ length: 512 }, (_, k) => planBigLot(zone, k)).find((q) => q.art === baseArt);
+        if (sameBase) expect(p.floors).toBe(sameBase.floors);
+      }
+      expect(planBigLot(zone, v, '')).toEqual(base);
+    }
+  });
+  it('gives each pair shape up to one design per vibe', () => {
+    for (const shape of ['wide', 'tall'] as const) for (const vibe of VIBES) {
+      const p = planPair(shape, 3, vibe);
+      if (!p.art.endsWith('-' + vibe)) { expect(p).toEqual(planPair(shape, 3)); continue; }
+      expect(p.art.startsWith('c-' + shape)).toBe(true);
+      expect(CLAY_SPRITE_DATA['pairs/' + p.art]).toBeDefined();
+      const base = Array.from({ length: 256 }, (_, k) => planPair(shape, k)).find((q) => q.art === p.art.replace(/-[a-z]+$/, ''));
+      expect(p.floors).toBe(base?.floors);
+    }
+  });
+});
