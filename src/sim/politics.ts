@@ -13,6 +13,7 @@
 
 import { isAccessRoad, isLimitedAccess } from './roadRules';
 import { trackBlocker } from './rail';
+import { freewayShapeBlocker, freewayShapeTiles, type FreewayShape } from './freeway';
 import type { World } from './World';
 import { ROAD_NONE, ZONE_NONE, ZONE_R, ZONE_I, RAIL_ELEVATED } from './constants';
 import { BALANCE } from '../data/balance';
@@ -359,6 +360,8 @@ export interface NuisanceConfig {
   buildingPerResident: Readonly<Record<number, number>>;
   /** PC per resident at weight 1 for each tile of rail track laid, by level (a RAIL_ bit). Missing or 0 = off. */
   trackPerResident?: Readonly<Record<number, number>>;
+  /** PC per resident at weight 1 for each freeway unit laid (sim/freewayNuisance.ts). Missing or 0 = off. */
+  freewayPerResident?: number;
 }
 
 /** What is being placed, for nuisance purposes: a zone or a building kind. */
@@ -390,7 +393,9 @@ export type PcQuoteAction =
   | { type: 'zone'; tx: number; ty: number; zone: number }
   | { type: 'building'; tx: number; ty: number; kind: number; rot?: number }
   | { type: 'road'; tx: number; ty: number; roadClass: number }
-  | { type: 'track'; tx: number; ty: number; level: number };
+  | { type: 'track'; tx: number; ty: number; level: number }
+  // One freeway unit, as BuildFreewayCommand(tx, ty, shape) lays it. A drag quotes its units with pcQuoteMany.
+  | { type: 'freeway'; tx: number; ty: number; shape: FreewayShape };
 
 /** One contribution to a quote: who objects (or is pleased), and by how much. */
 export interface PcPart {
@@ -577,6 +582,13 @@ export function pcQuote(
       // Track goes on no zone, so it displaces nobody; the homes nearby object (below).
       if (trackBlocker(world, tx, ty, action.level) !== null) return q;
       break;
+    case 'freeway': {
+      // A freeway goes over no home (freewayShapeBlocker refuses zones and buildings), so it displaces
+      // nobody; the homes beside it object (below), one source per unit (sim/freewayNuisance.ts).
+      if (freewayShapeBlocker(world, tx, ty, action.shape) !== null) return q;
+      footprint = freewayShapeTiles(world, tx, ty, action.shape) ?? [];
+      break;
+    }
     case 'road': {
       if (!world.isBuildable(tx, ty, true) || layers.roadClass[i] >= action.roadClass) return q;
       displace(i, false);
@@ -594,6 +606,7 @@ export function pcQuote(
   const rate = action.type === 'zone' ? nuisanceRate({ zone: action.zone }, nuisance)
              : action.type === 'building' ? nuisanceRate({ kind: action.kind }, nuisance)
              : action.type === 'track' ? (nuisance.trackPerResident?.[action.level] ?? 0)
+             : action.type === 'freeway' ? (nuisance.freewayPerResident ?? 0)
              : 0;
   const alreadyIndustrial = action.type === 'zone' && layers.zone[i] === ZONE_I;
   // Homes within the bands of `from` (the tiles of what is placed) object at `perResident`.

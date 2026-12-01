@@ -1,5 +1,6 @@
 // Pollution diffusion system.
-// Industry zones and power plants emit pollution each tick.
+// Industry zones and power plants emit pollution each tick; beside a freeway
+// its noise holds pollution at a floor (sim/freewayNuisance.ts).
 // Pollution decays over time and diffuses to neighbouring tiles,
 // reaching a steady state that reflects the city's industrial footprint.
 // The pollution layer feeds back into ZoneGrowthSystem —
@@ -16,6 +17,7 @@ import { ZONE_I, BUILDING_POWER_PLANT, BUILDING_LARGE_POWER_PLANT, BUILDING_SEAP
 import { BALANCE } from '../../data/balance';
 import { ordinanceModifier } from '../ordinances';
 import { FieldBounds, unionRect, growRect } from '../FieldBounds';
+import { freewayNuisanceIfAny } from '../freewayNuisance';
 
 export class PollutionSystem {
   // Reuse buffers to avoid per-tick GC pressure.
@@ -44,6 +46,9 @@ export class PollutionSystem {
     // A seaport's yard smokes too (its docks, over the water, do not).
     const seaportOutput = BALANCE.pollution.seaportOutput * all;
     const terrain = world.layers.terrain;
+    // Freeway noise (sim/freewayNuisance.ts): a floor on pollution beside a freeway, × its weight.
+    const noise = freewayNuisanceIfAny(world);
+    const noiseOutput = noise ? BALANCE.freeway.nuisance.pollution * all / 255 : 0;
 
     if (this.prevPol.length !== n) this.prevPol = new Uint8Array(n);
     if (this.diffBuf.length !== n) this.diffBuf = new Float32Array(n);
@@ -76,6 +81,7 @@ export class PollutionSystem {
         if (building[i] === BUILDING_POWER_PLANT) p = Math.min(255, Math.round(p + powerPlantOutput));
         else if (building[i] === BUILDING_LARGE_POWER_PLANT) p = Math.min(255, Math.round(p + largePowerPlantOutput));
         else if (building[i] === BUILDING_SEAPORT && seaportOutput !== 0 && terrain[i] !== TERRAIN_WATER) p = Math.min(255, Math.round(p + seaportOutput));
+        if (noiseOutput > 0 && noise![i] !== 0) p = Math.max(p, Math.min(255, Math.round(noise![i] * noiseOutput)));
         pol[i] = p;
       }
     }
