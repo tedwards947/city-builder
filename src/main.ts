@@ -1029,7 +1029,7 @@ function frame(now: number): void {
       const deck = check.replaces.freeway.length, refund = replacedDeckRefund(deck);
       pcPreview.money = formatMoney(Math.max(0, BALANCE.buildings[overKind].cost - refund));
       if (!pcPreview.note) {
-        pcPreview.note = deck > 0 ? t('ui.freeway.cloverReplaces', { n: deck, money: formatMoney(refund) }) : t('ui.freeway.cloverReplacesHighway', { n: check.replaces.highway.length });
+        pcPreview.note = deck > 0 ? t('ui.freeway.cloverReplaces', { n: deck, money: refund >= 1000 && refund < 10_000 ? '$' + (refund / 1000).toFixed(1) + 'k' : formatMoney(refund) }) : t('ui.freeway.cloverReplacesHighway', { n: check.replaces.highway.length });
         pcPreview.good = true;
       }
     } else if (!check.ok && !check.offMap && check.blocked.some((i) => state.world.layers.freeway[i] !== 0)) {
