@@ -29,7 +29,7 @@ const OUT: ReadonlyArray<readonly [number, number]> = [[0, -1], [1, 0], [0, 1], 
 const BG = '#0d1b2a';
 const VERGE = 'rgba(116,140,96,0.32)';
 const HINT = '#ffc94a', HINT_EDGE = 'rgba(20,16,4,0.85)';
-const SIGN = { highway: '#2f7d4a', rail: '#2c5d9e' } as const;
+const SIGN: Record<ConnectionKind, string> = { highway: '#2f7d4a', rail: '#2c5d9e', freeway: '#2f7d4a' };
 
 /**
  * The edge whose off-map side the road or track on tile `i` runs on to: the tile is a
@@ -52,6 +52,8 @@ export function drawConnectionStubs(ctx: Ctx, world: World, ox: number, oy: numb
   const { width } = world.grid;
   const span = (STUB_TILES + 2) * T;
   for (const c of world.connections) {
+    // A freeway point (sim/connections.ts, debug-only so far) has no stub art yet: it would be drawn as track. Skipped until it has its own.
+    if (c.kind === 'freeway') continue;
     const tx = c.tile % width, ty = (c.tile - tx) / width;
     const [dx, dy] = OUT[c.edge];
     const ex = ox + (tx + 0.5) * T, ey = oy + (ty + 0.5) * T;   // the point's tile centre

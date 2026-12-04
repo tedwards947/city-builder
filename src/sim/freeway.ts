@@ -203,7 +203,8 @@ export function freewayBlocker(world: World, tx: number, ty: number): FreewayBlo
   if (L.freeway[i] & FREEWAY_PRESENT) return 'hasFreeway';
   if (L.building[i] !== BUILDING_NONE || L.zone[i] !== ZONE_NONE) return 'blocked';
   if (L.rail[i] & RAIL_ELEVATED) return 'blocked';
-  if (reservedAgainst(world, i, null)) return 'blocked';
+  // An outside connection's tile takes its own kind only: a freeway may stand on a freeway point's mouth, nothing else's.
+  if (reservedAgainst(world, i, 'freeway')) return 'blocked';
   return null;
 }
 

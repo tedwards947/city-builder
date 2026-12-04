@@ -156,6 +156,7 @@ export const en: TranslationSchema = {
       connectionPoint: "Outside connection",
       connectionBuildHighway: "Build a highway onto this tile to join it",
       connectionBuildRail: "Build a track onto this tile to join it",
+      connectionBuildFreeway: "Run a freeway to the map's edge here, across both tiles, to join it",
       connectionJoined: "Joined to the outside",
       connectionVisitors: "Visitors arriving: {n} of {cap} a tick",
       connectionExports: "Export trucks out: {n} of {cap} a tick, earning ${amount}/tick",

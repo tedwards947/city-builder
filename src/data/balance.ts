@@ -204,6 +204,10 @@ export const BALANCE = {
     // runs full outbound either way; what splits is what comes in. One point onto an avenue jams it at peak
     // (1.02–1.33 at 20–30k), two don't (0.61–0.98). Export trucks are limited at the points (TrafficData).
     highway: { visitors: 70, exportTrucks: 10, residentsOut: 15, shopPull: 0.07 },
+    // What a joined FREEWAY point carries, per tick (FREEWAY_DESIGN.md §8, phase 7a; sim/connectionTraffic.ts).
+    // PLACEHOLDERS for ENGINEER 3: 3× a highway point, as the design says. Day-trippers use highway.shopPull.
+    // No map has a freeway point yet (debug only), so these move nothing in play.
+    freeway: { visitors: 210, exportTrucks: 30, residentsOut: 45 },
     // What a joined rail point carries, per tick (sim/connectionRail.ts). Owner 2026-11-20: 3× a highway;
     // PLACEHOLDER. Visitors in only: tourists, and day-trippers at highway.shopPull, who ride in from the
     // point's track and get off at whichever station suits them. They pay no fare. No freight, and

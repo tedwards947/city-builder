@@ -128,6 +128,8 @@ export const MARKET_DEFS: readonly MarketDef[] = [
  * each extra door: a street or avenue tile (anything else is ignored) and the
  * trips it can take (0 or less is ignored). Must be a pure function of the
  * world and the balance numbers: the pass re-runs only when what it adds changes.
+ * One other tile is taken: the lead tile of an open FREEWAY point's pair
+ * (connections.ts isFreewayEntryTile), where the door is on the freeway's node.
  *
  * `handicap` (0 if left out) is travel time, in street tiles, added to every
  * trip that ends at this door: the map starts there at `handicap` instead of
@@ -175,7 +177,13 @@ export function extraDoors(world: World, market: MarketKey, add: (roadTile: numb
  * tile instead: riders already on a train. Only an outside rail connection's
  * tile is taken (sim/connectionRail.ts), and only a market whose trips ride
  * can carry them; anywhere else they are ignored.
+ *
+ * With `railLevel` = ON_FREEWAY the trips start on the freeway over the tile:
+ * cars driving in at an open freeway point. Only the lead tile of such a
+ * point's pair is taken (connections.ts isFreewayEntryTile).
  */
+export const ON_FREEWAY = 8;   // not a RAIL_ bit (1, 2, 4)
+
 export type TripProvider = (world: World, market: MarketKey, add: (roadTile: number, trips: number, railLevel?: number) => void) => void;
 
 const tripProviders: TripProvider[] = [];
