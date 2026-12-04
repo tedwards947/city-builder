@@ -180,4 +180,50 @@ describe('touch: tap to aim, then confirm', () => {
     expect(zones()).toBe(0);
     expect(world.layers.building[world.grid.idx(o.tx + 3, o.ty + 3)]).toBe(BUILDING_NONE);
   });
+
+  it('a different world while a plan waits: the plan goes with the old world and the new one is untouched', () => {
+    tool = 'zoneR';
+    const oldWorld = world, oldHistory = history;
+    dragAt([2, 2], [6, 2]);
+    expect(zones()).toBeGreaterThan(1);
+    // A load or new game: the controller is asked for the new world and history.
+    input.cancelAim();                                  // main.startGame does this before it swaps
+    world = new World(64, 64, 2);
+    history = new CommandHistory(world);
+    world.budget.money = 1_000_000;
+    expect(input.aim).toBeNull();
+    expect(zones()).toBe(0);                            // the new city has nothing from the old plan
+    expect(history.canUndo).toBe(false);
+    // The old city's stroke was taken back in the old city, and nothing is left open there.
+    expect(oldWorld.layers.zone.every((z) => z === ZONE_NONE)).toBe(true);
+    expect(oldHistory.canUndo).toBe(false);
+    expect(oldHistory.isBatching).toBe(false);
+  });
+
+  it('even without the call first, the swap never reaches the new history', () => {
+    tool = 'zoneR';
+    const oldWorld = world, oldHistory = history;
+    dragAt([2, 2], [6, 2]);
+    world = new World(64, 64, 2);
+    history = new CommandHistory(world);
+    expect(input.aim).toBeNull();                       // the getter drops the plan against its own (old) history
+    expect(history.canUndo).toBe(false);
+    expect(history.isBatching).toBe(false);
+    expect(oldWorld.layers.zone.every((z) => z === ZONE_NONE)).toBe(true);
+    expect(oldHistory.isBatching).toBe(false);
+  });
+
+  it('another command run after dropping the plan is its own step, and does not carry the plan with it', async () => {
+    tool = 'zoneR';
+    dragAt([2, 2], [6, 2]);
+    expect(history.isBatching).toBe(true);              // the waiting plan holds a step open
+    input.cancelAim();                                  // what main does before the capstone dialog, markers, a load
+    expect(history.isBatching).toBe(false);
+    const { PlaceBuildingCommand } = await import('../commands/PlaceBuildingCommand');
+    expect(history.run(new PlaceBuildingCommand(o.tx + 8, o.ty + 8, BUILDING_PARK))).toBe(true);
+    expect(parkAt(8, 8)).toBe(true);
+    history.undo();
+    expect(parkAt(8, 8)).toBe(false);
+    expect(history.canUndo).toBe(false);                // nothing of the dropped plan is left on the stack
+  });
 });

@@ -284,7 +284,14 @@ function closeTitle(): void {
 }
 
 /** Start playing `world`. `behindTitle`: it is only the backdrop of the title screen, which stays up. */
+/**
+ * Drop a touch plan waiting for ✓ (its undo step is still open). Anything that runs a command, or swaps the city,
+ * calls this first, so the plan is never folded into someone else's step or taken back against another city.
+ * Set once the input controller exists (startGame runs before that, with nothing waiting).
+ */
+let dropAim: () => void = () => {};
 function startGame(world: World, behindTitle = false): void {
+  dropAim();
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
@@ -388,7 +395,7 @@ tutorialModal.addEventListener('click', (e) => { if (e.target === tutorialModal)
 
 // After the player places a capstone: offer to bulldoze the small buildings it replaces (TODO.md cc).
 // A redo places it again without asking; the bulldoze step is redone on its own.
-const capstoneClear = new CapstoneClearDialog(() => state.history, (title, text, type) => toastPanel.showToast(title, text, type));
+const capstoneClear = new CapstoneClearDialog(() => { dropAim(); return state.history; }, (title, text, type) => toastPanel.showToast(title, text, type));
 // ?debug=true: lay a test freeway (src/sim/freewayDemo.ts) at the map centre, or at (x, y), to look at the art.
 if (DEBUG) (window as unknown as { layTestFreeway: (x?: number, y?: number) => number }).layTestFreeway = (x, y) =>
   layTestFreeway(state.world, x ?? Math.floor(state.world.grid.width / 2), y ?? Math.floor(state.world.grid.height / 2));
@@ -475,7 +482,7 @@ const input = new InputController(
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
 const markerPanel = DEBUG ? new MarkerPanel({
   getWorld: () => state.world,
-  getHistory: () => state.history,
+  getHistory: () => { dropAim(); return state.history; },
   camera,
   placing: () => currentTool === 'focus',
   setPlacing: (on) => setTool(on ? 'focus' : 'none'),
@@ -549,6 +556,7 @@ function areaHighlights(now: number): AreaHighlight[] {
 // Touch (mobile audit A2): every pane gets a 44 px ×, and a tap on the map closes the open Budget, Ordinances or
 // Requests pane and does nothing else (it must not place or paint what is under the finger).
 // Touch: a tap with a building tool, or a finished drag, only aims; ✓ places it, ✗ drops it (input.aim, src/ui/AimConfirm.ts).
+dropAim = () => { input.cancelAim(); };
 const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => input.cancelAim());
 /** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
 function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); state.history.undo(); }
