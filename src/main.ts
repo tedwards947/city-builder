@@ -6,7 +6,7 @@ import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/pl
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
 import { layTestFreeway } from './sim/freewayDemo';
-import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation } from './sim/freeway';
+import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRefund } from './sim/freeway';
 import { planFreeway } from './input/freewayPlan';
 import { addFreewayConnection } from './sim/connections';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
@@ -1016,6 +1016,22 @@ function frame(now: number): void {
         // The land is free but there is no water beside it (a water pump): say so at the pointer.
         else if (blocker === 'noWater') pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t('ui.hud.needsWater') };
       }
+    }
+  }
+  // A cloverleaf held over a freeway or a highway that crosses its middle takes those tiles over (sim/freeway.ts
+  // cloverleafReplaces): say what it replaces and show the price with the deck's refund. Off-centre, say why not.
+  if (!zonePreview && !roadPreview && hoverTile && buildingKindForTool(currentTool) === 37) {   // BUILDING_FREEWAY_CLOVERLEAF
+    const a = placementFor(state.world, 37, hoverTile.tx, hoverTile.ty);
+    const check = state.world.checkPlacement(a.tx, a.ty, 37, a.rot);
+    if (check.ok && check.replaces && pcPreview) {
+      const deck = check.replaces.freeway.length, refund = replacedDeckRefund(deck);
+      pcPreview.money = formatMoney(Math.max(0, BALANCE.buildings[37].cost - refund));
+      if (!pcPreview.note) {
+        pcPreview.note = deck > 0 ? t('ui.freeway.cloverReplaces', { n: deck, money: formatMoney(refund) }) : t('ui.freeway.cloverReplacesHighway', { n: check.replaces.highway.length });
+        pcPreview.good = true;
+      }
+    } else if (!check.ok && !check.offMap && check.blocked.some((i) => state.world.layers.freeway[i] !== 0)) {
+      pcPreview = { at: hoverTile, building: { kind: 37, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t('ui.freeway.cloverOffCenter') };
     }
   }
   // Landscape tools: the stroke under way, or the brush under the pointer, and what it would do.

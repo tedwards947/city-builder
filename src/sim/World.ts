@@ -22,10 +22,11 @@ import {
 import { BALANCE } from '../data/balance';
 import type { TrafficData } from './TrafficData';
 import { WorldIndex } from './WorldIndex';
-import { footprintTiles, footprintEdge, placementRules, shapeRoles, hasDocks, type PartRole, rampLevel, stationPlatform, overheadPlatform, platformSides, platformLevel } from './buildingShapes';
+import { CLOVERLEAF_SIZE, footprintTiles, footprintEdge, placementRules, shapeRoles, hasDocks, type PartRole, rampLevel, stationPlatform, overheadPlatform, platformSides, platformLevel } from './buildingShapes';
 import { openWater } from './openWater';
 import { trackBlocker, trackBlocksRoad, besideStationPlatform } from './rail';
-import { layFreeway, linkFreeway, removeFreeway, type FreewayShape } from './freeway';
+import { layFreeway, linkFreeway, removeFreeway, cloverleafReplaces, type FreewayShape } from './freeway';
+import { BUILDING_FREEWAY_CLOVERLEAF } from './constants';
 
 export interface Layers {
   terrain:   Uint8Array;
@@ -150,6 +151,8 @@ export interface PlacementCheck {
   notOpenWater: number[];
   /** Set when the kind is one per city and the city already has one. */
   alreadyBuilt?: true;
+  /** A cloverleaf placed over a freeway or a highway (sim/freeway.ts cloverleafReplaces): the tiles of each it takes over. Missing when it replaces nothing. */
+  replaces?: { freeway: number[]; highway: number[] };
 }
 
 export interface BuildingEntity {
@@ -755,15 +758,19 @@ export class World {
       return { ok: blocked.length === 0 && notOpenWater.length === 0, offMap: false, blocked, noWater: false, notOpenWater };
     }
     const roles = shapeRoles(kind);
+    // A cloverleaf may be placed over a freeway run or a highway that crosses its middle: it takes those tiles over.
+    const over = kind === BUILDING_FREEWAY_CLOVERLEAF ? cloverleafReplaces(this, tx, ty, CLOVERLEAF_SIZE) : null;
+    const replaces = over && over.freeway.length + over.highway.length > 0 ? over : undefined;
     for (let k = 0; k < tiles.length; k++) {
       const i = tiles[k];
       const x = i % width, y = (i - x) / width;
       // A platform may stand on ground track that is already there; nothing else may stand on
       // ground or elevated track. Anything may stand over a subway.
       const surface = this.layers.rail[i] & RAIL_SURFACE;
-      // No building stands under a freeway (sim/freeway.ts).
-      const railFree = railFits(roles[k], kind, surface) && this.layers.freeway[i] === 0;
-      if (!this.isBuildable(x, y) || reservedAgainst(this, i, null) || (tiles.length > 1 && this.layers.roadClass[i] !== ROAD_NONE) || !railFree) blocked.push(i);
+      // No building stands under a freeway (sim/freeway.ts), but a cloverleaf replaces the deck it is centred on.
+      const railFree = railFits(roles[k], kind, surface) && (this.layers.freeway[i] === 0 || (replaces !== undefined && replaces.freeway.includes(i)));
+      const roadFree = tiles.length === 1 || this.layers.roadClass[i] === ROAD_NONE || (replaces !== undefined && replaces.highway.includes(i));
+      if (!this.isBuildable(x, y) || reservedAgainst(this, i, null) || !roadFree || !railFree) blocked.push(i);
       // A ramp's elevated or subway end is new track of that level: not beside a station's platform of that level, like any track.
       else {
         const bit = partRail(roles[k], kind);
@@ -788,7 +795,7 @@ export class World {
     if (placementRules(kind).onePerCity && this.buildings.some((b) => b.kind === kind)) {
       return { ok: false, offMap: false, blocked, noWater, notOpenWater, alreadyBuilt: true };
     }
-    return { ok: blocked.length === 0 && !noWater, offMap: false, blocked, noWater, notOpenWater };
+    return { ok: blocked.length === 0 && !noWater, offMap: false, blocked, noWater, notOpenWater, ...(replaces ? { replaces } : {}) };
   }
 
   /**
@@ -813,8 +820,12 @@ export class World {
   /** Place a `b` building with its anchor at (tx, ty), turned `rot` quarter turns, on every tile of its shape. */
   placeBuilding(tx: number, ty: number, b: number, rot = 0): boolean {
     rot = placementRules(b).noRotation ? 0 : placementRules(b).twoWay ? rot & 1 : rot & 3;
-    if (!this.canPlaceBuilding(tx, ty, b, rot)) return false;
+    const check = this.checkPlacement(tx, ty, b, rot);
+    if (!check.ok) return false;
     const { width } = this.grid;
+    // A cloverleaf over a freeway takes its deck tiles over: the pairs go, and what is left of the run ends at its sides.
+    // (A highway under it goes with the other tiles, below.)
+    if (check.replaces) for (const i of check.replaces.freeway) if (this.layers.freeway[i] !== 0) this.removeFreeway(i % width, (i - (i % width)) / width);
     const anchor = this.grid.idx(tx, ty);
     const placed = footprintTiles(width, this.grid.height, tx, ty, b, rot)!;
     if (placed.length > 0) this.buildingRot[anchor] = rot;   // an elevated station has no tile of its own: its turn is on its entry
