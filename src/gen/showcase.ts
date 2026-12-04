@@ -257,7 +257,7 @@ function plantTrees(sim: Sim, rng: () => number): number {
 
 export function buildShowcase(opts: ShowcaseOptions = {}): { world: World; report: ShowcaseReport } {
   const seed = opts.seed ?? 3, log = opts.log ?? (() => {});
-  const { world } = generateCity({ seed, target: opts.target ?? 19000, style: opts.style ?? 'dense-core', size: 256, log: undefined });
+  const { world } = generateCity({ seed, target: opts.target ?? 19000, style: opts.style ?? 'dense-core', size: 256, fromMiddle: true, log: undefined });
   log(`generated: ${world.stats.population} residents`);
   const notes: string[] = [];
   const sim = startSim(world);
