@@ -20,6 +20,9 @@ import { BUILDING_FREEWAY_RAMP as RAMP, BUILDING_PARK, ROAD_HIGHWAY, ROAD_STREET
 import { LINK_E, LINK_S, LINK_W } from '../sim/rail';
 import { BALANCE } from '../data/balance';
 import { landWorld } from './pcTestWorld';
+import { CommandHistory } from '../commands/CommandHistory';
+import { planFreeway } from '../input/freewayPlan';
+import { buildFreeway } from '../input/InputController';
 
 const T = BALANCE.transit as unknown as { flowInterval: number; buildings: Record<number, unknown> };
 const F = BALANCE.connections.freeway;
@@ -226,6 +229,27 @@ describe('what travels through an open freeway point', () => {
     w.tutorial = { step: 0 };
     expect(openFreeways(w)).toEqual([]);
     expect(connectionTradeAt(w, MOUTH())!.open).toBe(false);
+  });
+
+  it('the tool lines a run up with the mouth, whichever way it is drawn', () => {
+    expect(addFreewayConnection(w, MOUTH())).toBe(true);                  // mouth (0, 20) and (0, 21)
+    const history = new CommandHistory(w);
+    // Drawn from inland to the edge along row 20: by the right-hand rule its second lane would be row 19,
+    // half on the mouth. The plan puts it on row 21 instead.
+    const plan = planFreeway(w, { tx: 10, ty: 20 }, { tx: 0, ty: 20 }, 'x');
+    expect(plan.ok).toBe(true);
+    expect(plan.tiles).toContainEqual({ tx: 0, ty: 21 });
+    expect(plan.tiles).not.toContainEqual({ tx: 0, ty: 19 });
+    expect(buildFreeway(w, history, { tx: 10, ty: 20 }, { tx: 0, ty: 20 }, 'x')).toBeNull();
+    expect(isJoined(w, w.connections[0])).toBe(true);
+    // Drawn along row 21, the lower mouth tile: also lined up (lead on row 21, partner on row 20).
+    history.undo();
+    expect(buildFreeway(w, history, { tx: 10, ty: 21 }, { tx: 0, ty: 21 }, 'x')).toBeNull();
+    expect(isJoined(w, w.connections[0])).toBe(true);
+    // Drawn out from the edge, it already lined up.
+    history.undo();
+    expect(buildFreeway(w, history, { tx: 0, ty: 20 }, { tx: 10, ty: 20 }, 'x')).toBeNull();
+    expect(isJoined(w, w.connections[0])).toBe(true);
   });
 
   it('Inspect says how to join it, then what passes through', () => {

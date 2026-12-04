@@ -50,7 +50,8 @@ describe('freeway placeholder art', () => {
   });
 
   it('draws a ramp and a trumpet at every rotation, from the building list, with no images', () => {
-    for (const kind of [34, 35]) for (let rot = 0; rot < 4; rot++) {
+    for (const kind of [34, 35, 36, 37]) for (let rot = 0; rot < 4; rot++) {
+      if (kind === 37 && rot > 0) continue;   // the cloverleaf is never turned
       const w = landWorld(64);
       expect(w.placeBuilding(30, 30, kind, rot), `place ${kind} rot ${rot}`).toBe(true);
       const { ctx, calls } = recorder();
