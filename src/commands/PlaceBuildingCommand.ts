@@ -8,8 +8,11 @@ import type { World } from '../sim/World';
 import { buildingUnlocked } from '../sim/leisure';
 import { BALANCE } from '../data/balance';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
+import { freewayRemovalTiles, replacedDeckRefund } from '../sim/freeway';
 
 // Places a utility or service building.
+// A cloverleaf may go over a freeway or a highway that crosses its middle (sim/freeway.ts cloverleafReplaces):
+// it takes those tiles over, the deck's build price comes off its own, and one undo puts the run and the road back exactly.
 // Building over populated residential displaces residents and costs political
 // capital, exactly like bulldozing it would.
 
@@ -22,6 +25,8 @@ export class PlaceBuildingCommand extends Command {
   private snaps: { i: number; snap: TileSnapshot }[] | null = null;
   // Tiles outside the footprint where placing dug new subway track (a subway station's platform).
   private dug: number[] = [];
+  // Freeway tiles OUTSIDE the footprint whose stored links change when a cloverleaf takes over part of a run (the pairs it now ends at).
+  private joined: { i: number; word: number }[] = [];
   private cost = 0;
   // Political capital changes applied at execute.
   private pcCharges: PcCharges = NO_PC_CHARGES;
@@ -45,7 +50,8 @@ export class PlaceBuildingCommand extends Command {
       if (why === 'noWater' || why === 'notOpenWater' || why === 'alreadyBuilt') this.failReason = why;
       return false;
     }
-    const cost = BALANCE.buildings[this.kind]?.cost ?? 0;
+    // The deck a cloverleaf replaces is worth what it cost to lay: that comes off the price (never below 0).
+    const cost = Math.max(0, (BALANCE.buildings[this.kind]?.cost ?? 0) - replacedDeckRefund(where.replaces?.freeway.length ?? 0));
     if (world.budget.money < cost) { this.failReason = 'funds'; return false; }
 
     // Residents displaced and what that costs, over every tile of the building's shape.
@@ -70,6 +76,12 @@ export class PlaceBuildingCommand extends Command {
       const i = world.grid.idx(this.tx + dx, this.ty + dy);
       if (!footprint.includes(i) && !(world.layers.rail[i] & RAIL_SUBWAY)) this.dug.push(i);
     }
+    this.joined = [];
+    for (const t of where.replaces?.freeway ?? []) {
+      for (const n of freewayRemovalTiles(world, t)) {
+        if (!footprint.includes(n) && !this.joined.some((j) => j.i === n)) this.joined.push({ i: n, word: world.layers.freeway[n] });
+      }
+    }
     this.cost = cost;
     world.budget.money -= this.cost;
     this.pcCharges = chargeQuote(world, quote, this.tx, this.ty);
@@ -88,6 +100,13 @@ export class PlaceBuildingCommand extends Command {
       if (st) world.removeOverheadStation(st);
     }
     if (this.snaps) restoreTiles(world, this.snaps);
+    // The run a cloverleaf cut: its tiles in the footprint are back (above); join the pairs outside to them again.
+    for (const { i, word } of this.joined) {
+      world.layers.freeway[i] = word;
+      world.freewayVersion++;
+      world.grid.markDirty(i % world.grid.width, (i - (i % world.grid.width)) / world.grid.width);
+    }
+    this.joined = [];
     for (const i of this.dug) {
       world.layers.rail[i] &= ~RAIL_SUBWAY;
       world.railVersion++;

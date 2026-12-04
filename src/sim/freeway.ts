@@ -28,7 +28,7 @@
 
 import type { World } from './World';
 import {
-  BUILDING_NONE, ZONE_NONE, RAIL_ELEVATED, TERRAIN_WATER, VEG_NONE,
+  BUILDING_NONE, ZONE_NONE, RAIL_ELEVATED, RAIL_SURFACE, ROAD_HIGHWAY, TERRAIN_WATER, VEG_NONE,
   FREEWAY_LINKS, FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_SIDE_SHIFT, FREEWAY_CORNER, FREEWAY_QUAD_SHIFT,
 } from './constants';
 import { BALANCE } from '../data/balance';
@@ -297,6 +297,40 @@ export function removeFreeway(world: World, tx: number, ty: number): boolean {
   for (const t of unit) { fw[t] = 0; markDirty(world, t); }
   world.freewayVersion++;
   return true;
+}
+
+/**
+ * What a cloverleaf (a `size` × `size` block anchored at (tx, ty); sim/freewayPieces.ts) placed OVER what is
+ * already there would replace (owner, 2026-12-04), as a rail station drops onto existing track:
+ *   freeway  deck tiles in its footprint that it takes over: straight pairs of a run that crosses (or ends in)
+ *            the block along its MIDDLE two rows or its middle two columns, where a side takes a run's end.
+ *            Once they are gone, what is left of the run ends at the block's side, in line, and joins it.
+ *   highway  highway road tiles on those middle rows or columns: the road is cut to the block's sides, which
+ *            each take a highway, so its traffic passes through the cloverleaf.
+ * Any other freeway (off the middle, a corner block) or road in the footprint is not replaceable: it blocks.
+ */
+export function cloverleafReplaces(world: World, tx: number, ty: number, size: number): { freeway: number[]; highway: number[] } {
+  const out = { freeway: [] as number[], highway: [] as number[] };
+  const { width } = world.grid, L = world.layers, m = size / 2 - 1;
+  const mid = (d: number): boolean => d === m || d === m + 1;
+  for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
+    if (!world.grid.inBounds(tx + dx, ty + dy) || !(mid(dx) || mid(dy))) continue;
+    const i = (ty + dy) * width + tx + dx;
+    if (hasFreeway(world, i) && !isFreewayCorner(world, i)) {
+      // Its partner must be in the same band: a pair lying across the middle rows (same column), or across the middle columns.
+      const side = freewaySide(world, i);
+      const across = side === LINK_N || side === LINK_S;
+      const p = across ? dy + (side === LINK_S ? 1 : -1) : dx + (side === LINK_E ? 1 : -1);
+      if (across ? mid(dy) && mid(p) : mid(dx) && mid(p)) out.freeway.push(i);
+    }
+    if (L.roadClass[i] === ROAD_HIGHWAY && (L.rail[i] & RAIL_SURFACE) === 0) out.highway.push(i);
+  }
+  return out;
+}
+
+/** What the replaced deck tiles are worth against a cloverleaf's price: what they cost to lay (BALANCE.freeway.costPerTile each; a cloverleaf stands on land). */
+export function replacedDeckRefund(tiles: number): number {
+  return tiles * BALANCE.freeway.costPerTile;
 }
 
 /** The unit of tile `i` and every tile joined to it from outside: what removeFreeway changes. Empty with no freeway. */
