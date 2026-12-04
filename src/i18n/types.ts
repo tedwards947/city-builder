@@ -84,6 +84,7 @@ export interface TranslationSchema {
       connectionPoint: string;
       connectionBuildHighway: string;
       connectionBuildRail: string;
+      connectionBuildFreeway: string;
       connectionJoined: string;
       connectionVisitors: string;
       connectionExports: string;

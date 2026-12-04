@@ -31,14 +31,15 @@ import type { World, BuildingEntity } from './World';
 import { BALANCE, type LeisureRow } from '../data/balance';
 import { BUILDING_PARK, ZONE_R, RAIL_GROUND } from './constants';
 import { coveredBy } from './serviceValue';
-import { openHighways } from './connections';
+import { openHighways, openFreeways, freewayEntryLead } from './connections';
 import { openRails } from './connectionRail';
-import { addDoorProvider, addTripProvider, servedAtDoors, type TrafficField } from './TrafficData';
+import { addDoorProvider, addTripProvider, servedAtDoors, ON_FREEWAY, type TrafficField } from './TrafficData';
 
 const rows = (): Record<number, LeisureRow> => BALANCE.leisure.kinds;
 const gateways = (): Record<number, number> => BALANCE.leisure.gateways;
 const highwayVisitors = (): number => Math.max(0, BALANCE.connections.highway.visitors);
 const railVisitors = (): number => Math.max(0, BALANCE.connections.rail.visitors);
+const freewayVisitors = (): number => Math.max(0, BALANCE.connections.freeway.visitors);
 
 const roadCache = new WeakMap<World, { edits: number; byAnchor: Map<number, number[]> }>();
 
@@ -104,6 +105,7 @@ export function gatewayCapacity(world: World): number {
   }
   cap += openHighways(world).length * highwayVisitors();
   cap += openRails(world).length * railVisitors();
+  cap += openFreeways(world).length * freewayVisitors();
   return cap;
 }
 
@@ -125,6 +127,9 @@ export function gatewayRoads(world: World): Gateway[] {
   // So is a joined rail point: they ride in on its track and get off at a station.
   const riders = railVisitors();
   if (riders > 0) for (const c of openRails(world)) out.push({ capacity: riders, roads: [c.tile], level: RAIL_GROUND });
+  // And a joined freeway point: they drive in on the freeway, at the lead tile of the pair on its mouth.
+  const drivers = freewayVisitors();
+  if (drivers > 0) for (const c of openFreeways(world)) out.push({ capacity: drivers, roads: [freewayEntryLead(world, c)], level: ON_FREEWAY });
   return out;
 }
 

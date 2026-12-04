@@ -24,6 +24,7 @@ import {
 } from '../sim/freeway';
 import type { Axis, TilePos } from './dragPath';
 import { pcQuoteMany, type PcQuote } from '../sim/politics';
+import { connectionTiles } from '../sim/connections';
 
 const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;
 /** Straight pairs a run needs between two corners (owner 2026-11-29: right angles only, 2 straight tiles between corners). */
@@ -54,6 +55,16 @@ export interface FreewayPlan {
   pc?: PcQuote;
   /** Why it is not `ok`, for the preview's label. */
   reason?: 'blocked' | 'offMap' | 'tooTight' | 'notAnEnd' | 'touching';
+}
+
+/** Whether the planned tiles cover one tile of some freeway point's mouth and not the other. */
+function halfOnMouth(world: World, planned: ReadonlySet<number>): boolean {
+  for (const c of world.connections) {
+    if (c.kind !== 'freeway') continue;
+    const [a, b] = connectionTiles(world, c);
+    if (planned.has(a) !== planned.has(b)) return true;
+  }
+  return false;
 }
 
 /** How near (in tiles, each way) a start must be to the free end of a run to start on that end instead. */
@@ -229,6 +240,12 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   if (plan.reason === 'touching' && !extending && !otherSide) {
     const flipped = planFreeway(world, rawStart, end, axis, true);
     if (flipped.ok) return flipped;
+  }
+  // The same for a freeway point's mouth at the map's edge (sim/connections.ts): a fresh run that would cover
+  // only one of its two tiles joins nothing, so it is planned with its partner on the other side if that covers both.
+  if (plan.ok && !extending && !otherSide && halfOnMouth(world, planned)) {
+    const flipped = planFreeway(world, rawStart, end, axis, true);
+    if (flipped.ok && !halfOnMouth(world, new Set(flipped.tiles.map((t) => t.ty * width + t.tx)))) return flipped;
   }
   return plan;
 }

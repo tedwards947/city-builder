@@ -8,6 +8,7 @@ import { World } from './sim/World';
 import { layTestFreeway } from './sim/freewayDemo';
 import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation } from './sim/freeway';
 import { planFreeway } from './input/freewayPlan';
+import { addFreewayConnection } from './sim/connections';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -166,6 +167,11 @@ if (DEBUG) {
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
     mergeLot: (tx: number, ty: number, shape: LotShape = 'square') => mergeLot(state.world, tx, ty, true, shape),
+    /**
+     * Add a freeway entry point (FREEWAY_DESIGN.md phase 7a; no map generates one yet): its mouth is edge tile
+     * (tx, ty) and the next tile along that edge. Returns whether it was added. Run a freeway onto both tiles to join it.
+     */
+    addFreewayPoint: (tx: number, ty: number) => state.world.grid.inBounds(tx, ty) && addFreewayConnection(state.world, state.world.grid.idx(tx, ty)),
   };
 }
 

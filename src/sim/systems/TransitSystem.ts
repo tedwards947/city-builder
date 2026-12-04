@@ -92,7 +92,7 @@
 import { isAccessRoad, isLimitedAccess } from '../roadRules';
 import { doorTile, levelWeight } from '../lots';
 import { World } from '../World';
-import { isEntryTile } from '../connections';
+import { isEntryTile, openFreeways, freewayEntryLead } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
 import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from '../constants';
 import { railLinks, rampOther, isLevelCrossing, LINK_N, LINK_E, LINK_S, LINK_W } from '../rail';
@@ -104,7 +104,7 @@ import {
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
   bestAccessRoad, neighbourIndex, roadCapacity, trafficVolume, travelTime,
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
-  freewayCapacity, freewayJoins, hasFreewayJoinProviders, type MarketDef } from '../TrafficData';
+  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers, freewayPieceCrossing } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
@@ -247,6 +247,7 @@ export class TransitSystem {
   private _sigNodes: number[] = [];
   private _sigSaved: number[] = [];
   private readonly _pcSignal: number[] = [];   // per piece kind: signalDelay, read once per pass
+  private _fwEntry: number[] = [];             // the lead tiles of open freeway points' pairs: doors and trips may be on their freeway nodes
   // Portals: station access road ↔ platform node, both ways, as linked lists per node.
   private _xHead!: Int32Array;      // first portal out of each node, -1 = none
   private _xNext: number[] = [];
@@ -420,6 +421,8 @@ export class TransitSystem {
     // Freeways, and what joins them to the roads.
     if (world.freewayVersion !== 0) {
       h = Math.imul(h ^ world.freewayVersion, 0x85ebca6b);
+      // Freeway points at the edge (a point added or removed changes where trips may enter).
+      for (const c of world.connections) if (c.kind === 'freeway') h = Math.imul(h ^ (c.tile + 1), 0x9e3779b1);
       if (hasFreewayJoinProviders()) {
         freewayJoins(world, (lead, road, time) => {
           h = Math.imul(h ^ lead, 0x9e3779b1);
@@ -898,6 +901,8 @@ export class TransitSystem {
     for (const i of this._pieceTiles) pieceKind[i] = 0;
     this._pieceTiles.length = 0;
     this._sigTiles.length = 0; this._sigNodes.length = 0;
+    // Open freeway points (connections.ts): the lead tile of each one's pair, where its doors and trips are.
+    this._fwEntry = world.freewayVersion === 0 ? [] : openFreeways(world).map((c) => freewayEntryLead(world, c));
     if (world.freewayVersion === 0) { this._fwCount = 0; this._fwLeads = 0; return; }
     const push = (node: number) => {
       if (this._fwCount >= this._fwNodes.length) { const grown = new Int32Array(Math.max(64, this._fwNodes.length * 2)); grown.set(this._fwNodes); this._fwNodes = grown; }
@@ -1218,11 +1223,18 @@ export class TransitSystem {
     // Building doors may start at more than 0 (a handicap: see DoorProvider). Zone doors never do.
     let handicapped = false;
     const doorStart = this._doorStart;
+    const fwEntry = this._fwEntry;
     if (market !== undefined && hasDoorProviders()) {
       const bldCap = this._bldCap;
       for (let k = 0; k < roadCount; k++) bldCap[roads[k]] = 0;
       extraDoors(world, market, (ri, cap, handicap = 0) => {
         if (!(cap > 0) || ri < 0 || ri >= roadClass.length) return;
+        // An open freeway point (connections.ts): its door is on the freeway's node over the pair's lead tile.
+        if (roadClass[ri] === ROAD_NONE && fwEntry.length > 0 && fwEntry.includes(ri)) {
+          const node = FREEWAY_SLOT * this._n + ri;
+          if (shut === undefined || shut[node] === 0) doorCap[node] += cap;
+          return;
+        }
         if (shut !== undefined && shut[ri] !== 0) return;   // a full door, on a limited market's second try
         const rc = roadClass[ri];
         if (rc === ROAD_NONE || (isLimitedAccess(rc) && !isEntryTile(world, ri))) return;   // a highway has doors only at an outside connection
@@ -1255,6 +1267,14 @@ export class TransitSystem {
       dist[ri] = start;
       parent[ri] = -1;
       this._push(ri, start);
+    }
+    // Doors at open freeway points: on the freeway's node, starting at 0 like any plain door.
+    for (let k = 0; k < fwEntry.length; k++) {
+      const node = FREEWAY_SLOT * this._n + fwEntry[k];
+      if (doorCap[node] === 0) continue;
+      dist[node] = 0;
+      parent[node] = -1;
+      this._push(node, 0);
     }
 
     let count = 0;
@@ -1327,6 +1347,16 @@ export class TransitSystem {
     if (market !== undefined) {
       extraTrips(world, market, (ri, n, railLevel = 0) => {
         if (!(n > 0) || ri < 0 || ri >= roadClass.length) return;
+        if (railLevel === ON_FREEWAY) {
+          // Cars driving in at an open freeway point: they start on the freeway's node there, nowhere else.
+          if (!this._fwEntry.includes(ri)) return;
+          const node = FREEWAY_SLOT * this._n + ri;
+          const trips = n * scale;
+          if (nowhere || !(field.dist[node] < Infinity) || field.dist[node] > reach) { stranded += trips; return; }
+          flow[node] += trips;
+          total += trips;
+          return;
+        }
         if (railLevel !== 0) {
           // Riders coming in on a train: they start on the track of an outside rail connection, nowhere else.
           if (!(world.layers.rail[ri] & railLevel) || !isRailEntryTile(world, ri)) return;
@@ -1644,6 +1674,7 @@ export class TransitSystem {
     for (let k = 0; k < count; k++) {
       const door = order[k];
       if (parent[door] >= 0) { if (handicapped) continue; break; }   // doors come first in `order` (travel time 0) unless some have a handicap
+      if (door >= this._n) continue;   // a freeway point's door: what does not fit there stays there (the search below walks road tiles only)
       let excess = -room[door];
       if (excess <= 1e-6) continue;
 

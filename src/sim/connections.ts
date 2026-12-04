@@ -29,8 +29,16 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_NONE, RAIL_GROUND, RAIL_SURFACE, ROAD_HIGHWAY, ROAD_NONE, TERRAIN_SAND, TERRAIN_WATER, ZONE_NONE } from './constants';
 import { mulberry32 } from './rng';
+import { hasFreeway, isFreewayCorner, isFreewayLead, freewayUnit } from './freeway';
 
-export type ConnectionKind = 'highway' | 'rail';
+/**
+ * 'freeway' (FREEWAY_DESIGN.md §8, phase 7a): a 2-tile MOUTH on the edge, on the freeway's level. The point's
+ * `tile` and the next edge tile along (east of it on the north and south edges, south of it on the east and west
+ * edges) are the mouth. It is joined when one freeway pair lies on exactly those two tiles: the end of a run that
+ * comes to the edge. Its trips enter and leave on that pair's lead tile (a freeway node). No map generates one yet:
+ * addFreewayConnection is for ?debug=true and tests.
+ */
+export type ConnectionKind = 'highway' | 'rail' | 'freeway';
 
 /** The edge of the map a point is on. */
 export const EDGE_N = 0, EDGE_E = 1, EDGE_S = 2, EDGE_W = 3;
@@ -65,10 +73,65 @@ export function connectionCounts(width: number, height: number): { highway: numb
   return { highway: row.highway, rail: row.rail };
 }
 
-/** The point on tile `i`, if there is one. */
+/** One step along an edge, to the second tile of a freeway point's mouth: the change in tile index. */
+function alongStep(width: number, edge: number): number {
+  return edge === EDGE_N || edge === EDGE_S ? 1 : width;
+}
+
+/** The two tiles of a freeway point's mouth: its `tile` and the next one along the edge. For any other kind, its one tile. */
+export function connectionTiles(world: World, c: Connection): number[] {
+  return c.kind === 'freeway' ? [c.tile, c.tile + alongStep(world.grid.width, c.edge)] : [c.tile];
+}
+
+/** The point on tile `i`, if there is one (either tile of a freeway point's mouth). */
 export function connectionOn(world: World, i: number): Connection | null {
-  for (const c of world.connections) if (c.tile === i) return c;
+  for (const c of world.connections) {
+    if (c.tile === i) return c;
+    if (c.kind === 'freeway' && c.tile + alongStep(world.grid.width, c.edge) === i) return c;
+  }
   return null;
+}
+
+/**
+ * The lead tile of the freeway pair that joins freeway point `c`, or -1 if it is not joined: one pair must lie on
+ * exactly the mouth's two tiles. Its node is where the point's trips enter and leave.
+ */
+export function freewayEntryLead(world: World, c: Connection): number {
+  if (c.kind !== 'freeway') return -1;
+  const [a, b] = connectionTiles(world, c);
+  if (!hasFreeway(world, a) || isFreewayCorner(world, a)) return -1;
+  const unit = freewayUnit(world, a);
+  if (unit.length !== 2 || !unit.includes(b)) return -1;
+  return isFreewayLead(world, a) ? a : b;
+}
+
+/** The freeway points that carry traffic: those a freeway pair stands on. None in the tutorial city. */
+export function openFreeways(world: World): Connection[] {
+  if (world.connections.length === 0 || world.tutorial) return [];
+  return world.connections.filter((c) => c.kind === 'freeway' && freewayEntryLead(world, c) >= 0);
+}
+
+/** Whether trips may start and end on the freeway node of tile `i`: only the lead tile of an open freeway point's pair. */
+export function isFreewayEntryTile(world: World, i: number): boolean {
+  if (world.connections.length === 0 || world.tutorial) return false;
+  for (const c of world.connections) if (c.kind === 'freeway' && freewayEntryLead(world, c) === i) return true;
+  return false;
+}
+
+/**
+ * Add a freeway point whose mouth is edge tile `tile` and the next one along (connectionTiles). False if either
+ * is not a plain edge tile, they are not on one edge, or a point is already on one of them. For ?debug=true and
+ * tests: no map generates freeway points yet (phase 7b).
+ */
+export function addFreewayConnection(world: World, tile: number): boolean {
+  const { width, height } = world.grid;
+  const edge = edgeOf(width, height, tile);
+  if (edge < 0) return false;
+  const second = tile + alongStep(width, edge);
+  if (edgeOf(width, height, second) !== edge) return false;
+  if (connectionOn(world, tile) || connectionOn(world, second)) return false;
+  world.connections = [...world.connections, { kind: 'freeway', tile, edge }];
+  return true;
 }
 
 /** Whether tile `i` is a point of another kind than `kind` (so `kind`'s road or track may not go there). Null kind: any point. */
@@ -79,6 +142,7 @@ export function reservedAgainst(world: World, i: number, kind: ConnectionKind | 
 
 /** Whether the point has been joined: a highway (or ground track) stands on its tile. */
 export function isJoined(world: World, c: Connection): boolean {
+  if (c.kind === 'freeway') return freewayEntryLead(world, c) >= 0;
   // A highway specifically (an outside connection's road), not "limited access": sim/roadRules.ts.
   return c.kind === 'highway' ? world.layers.roadClass[c.tile] === ROAD_HIGHWAY : (world.layers.rail[c.tile] & RAIL_GROUND) !== 0;
 }
@@ -111,14 +175,16 @@ export function isEntryTile(world: World, i: number): boolean {
 export interface ConnectionStatus extends Connection {
   tx: number;
   ty: number;
-  /** A highway (or ground track) stands on its tile. */
+  /** A highway (or ground track) stands on its tile; for a freeway point, a freeway pair on its mouth. */
   joined: boolean;
+  /** Every tile of the point: one, or a freeway point's two mouth tiles (for the art: draw the mouth across both). */
+  tiles: number[];
 }
 
 /** Every point, with where it is and whether it is joined. For the map art, the overlay and Inspect. */
 export function connectionStatus(world: World): ConnectionStatus[] {
   const { width } = world.grid;
-  return world.connections.map((c) => ({ ...c, tx: c.tile % width, ty: (c.tile - c.tile % width) / width, joined: isJoined(world, c) }));
+  return world.connections.map((c) => ({ ...c, tx: c.tile % width, ty: (c.tile - c.tile % width) / width, joined: isJoined(world, c), tiles: connectionTiles(world, c) }));
 }
 
 /** Every edge tile but the corners, in a fixed order: north (west to east), east (north to south), south, west. */
@@ -182,7 +248,7 @@ export function generateConnections(world: World): Connection[] {
   const have = { highway: 0, rail: 0 };
   const dist = (a: number, b: number): number => Math.hypot(a % width - b % width, Math.floor(a / width) - Math.floor(b / width));
   const apart = (i: number): boolean => out.every((c) => dist(c.tile, i) >= gap);
-  const take = (kind: ConnectionKind, i: number): void => { out.push({ kind, tile: i, edge: edgeOf(width, height, i) }); have[kind]++; };
+  const take = (kind: 'highway' | 'rail', i: number): void => { out.push({ kind, tile: i, edge: edgeOf(width, height, i) }); have[kind]++; };
 
   // 1. What already runs to the edge. One that runs straight in from the edge is taken before one that runs along it.
   for (const straight of [true, false]) {
@@ -215,7 +281,7 @@ export function generateConnections(world: World): Connection[] {
     if (land[i]) onMain.push(i);
   }
   const rng = mulberry32((world.seed ^ 0x0C0221EC) >>> 0);
-  const pick = (kind: ConnectionKind): void => {
+  const pick = (kind: 'highway' | 'rail'): void => {
     for (const list of [onMain, free]) {
       let best = -1, bestScore = -1;
       for (const i of list) {
@@ -252,9 +318,15 @@ export function cleanConnections(saved: unknown, width: number, height: number):
   if (!Array.isArray(saved)) return out;
   const seen = new Set<number>();
   for (const c of saved) {
-    if (!c || (c.kind !== 'highway' && c.kind !== 'rail')) continue;
+    if (!c || (c.kind !== 'highway' && c.kind !== 'rail' && c.kind !== 'freeway')) continue;
     const edge = edgeOf(width, height, c.tile);
     if (edge < 0 || seen.has(c.tile)) continue;
+    if (c.kind === 'freeway') {
+      // Both tiles of the mouth must be plain tiles of one edge, and free.
+      const second = c.tile + alongStep(width, edge);
+      if (edgeOf(width, height, second) !== edge || seen.has(second)) continue;
+      seen.add(second);
+    }
     seen.add(c.tile);
     out.push({ kind: c.kind, tile: c.tile, edge });
   }
