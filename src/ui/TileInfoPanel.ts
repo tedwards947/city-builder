@@ -674,12 +674,25 @@ export class TileInfoPanel {
     if (!v) this.el.classList.add("hidden");
   }
 
+  /** The tile the pane is showing now ("tx,ty"), and the one the player closed it on (touch ×): the pane stays shut until another tile is shown or `reopen`. */
+  private shownFor: string | null = null;
+  private dismissedFor: string | null = null;
+  /** Close the pane for the tile it is showing (the touch ×). */
+  dismiss(): void { this.dismissedFor = this.shownFor; this.el.classList.add("hidden"); }
+  /** A new touch on the map: the pane may show again, even for the tile it was closed on. */
+  reopen(): void { this.dismissedFor = null; }
+  /** The pane's element, for the close button to sit on. */
+  get element(): HTMLElement { return this.el; }
+
   update(world: World, tile: {tx: number; ty: number} | null, paused = false): void {
     if (!this.visible) return;
     if (!tile || !world.grid.inBounds(tile.tx, tile.ty)) {
       this.el.classList.add("hidden");
       return;
     }
+    this.shownFor = `${tile.tx},${tile.ty}`;
+    if (this.dismissedFor === this.shownFor) { this.el.classList.add("hidden"); return; }
+    this.dismissedFor = null;
     this.el.classList.remove("hidden");
     this._render(world, tile.tx, tile.ty, paused);
   }

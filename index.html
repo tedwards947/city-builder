@@ -137,7 +137,7 @@
          above the music box. */
       body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
         top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); right: auto !important; min-width: 0;
-        width: min(380px, calc(100vw - 400px)); max-width: none; max-height: calc(100dvh - 120px); overflow-y: auto; }
+        width: min(380px, calc(100vw - 400px)); max-width: none; max-height: calc(100dvh - 52px - 136px); overflow-y: auto; }
       /* Fly-outs and the open toolbar draw over these panels, not under them. */
       body.hud-touch #hud { z-index: 55; }
       body.hud-touch #speedbar, body.hud-touch #paused-chip { z-index: 56; }
@@ -158,12 +158,22 @@
       /* Portrait: the toolbar three wide (140px), the panels below the folded city pane and left of the toolbar's
          column, whether or not it is put away, so the right-hand strip of the map stays free to play on. */
       body.hud-touch #toolbar { grid-template-columns: repeat(3, 40px); }
-      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log { top: 132px; width: min(380px, calc(100vw - 168px)); max-height: calc(100dvh - 210px); }
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log { top: 132px; width: min(380px, calc(100vw - 168px)); max-height: calc(100dvh - 132px - 136px); }
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
       body.hud-touch .tb-fly { max-width: calc(100vw - 168px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
     /* Text fields at 16px or more, so iOS does not zoom the page when one is focused (and leave it zoomed). */
     body.hud-touch input[type=number], body.hud-touch input[type=text], body.hud-touch select { font-size: 16px; }
+    /* Touch panes (mobile audit A2, A7): a 44px × over each pane's top-right corner (src/ui/PaneClose.ts), and the
+       toasts in a lane of their own at the bottom left, above the music box, so they never stack on a pane or Inspect. */
+    .pane-close { display: none; position: fixed; z-index: 57; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 0 8px 0 8px; background: rgba(255,255,255,0.1); color: #eee; font-size: 26px; line-height: 1; cursor: pointer; pointer-events: auto; }
+    @media (max-width: 600px), (max-height: 500px) {
+      body.hud-touch #toast-container { top: auto !important; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)) !important; transform: none; width: min(320px, calc(100vw - 160px)); align-items: flex-start; }
+      /* One toast at a time, the newest, its message cut to two lines: about 64px of lane, which the panes leave free. */
+      body.hud-touch #toast-container .toast:not(:last-child) { display: none; }
+      body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
+      body.hud-touch #toast-container .toast > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    }
     /* A long press on the HUD should not start selecting its text. */
     body.hud-touch #hud, body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #music-panel, body.hud-touch #tile-info { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     /* There is no Shift key on a phone: hide the hint that says to hold it. */

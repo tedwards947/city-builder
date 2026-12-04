@@ -615,6 +615,7 @@ export const en: TranslationSchema = {
       loading: "Loading…",
       tutorial: "Tutorial",
     },
+    pane: { close: "Close" },
     capstoneClear: {
       title: "Clear out the old ones?",
       ask: "Bulldoze the {count} {what} the {capstone} replaces? Saves {amount} a day.",

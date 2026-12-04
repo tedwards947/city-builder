@@ -9,6 +9,7 @@ import { layTestFreeway } from './sim/freewayDemo';
 import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRefund } from './sim/freeway';
 import { planFreeway } from './input/freewayPlan';
 import { addFreewayConnection } from './sim/connections';
+import { PaneClose } from './ui/PaneClose';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -540,6 +541,38 @@ function areaHighlights(now: number): AreaHighlight[] {
   const pulse = 0.65 + 0.35 * Math.abs(Math.sin(now / 260));
   for (const b of state.history?.cuttingOff ?? []) out.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, tiles: b.tiles, alpha: pulse, warn: true });
   return out;
+}
+
+// Touch (mobile audit A2): every pane gets a 44 px ×, and a tap on the map closes the open Budget, Ordinances or
+// Requests pane and does nothing else (it must not place or paint what is under the finger).
+const paneClose = new PaneClose(document.body, [
+  { el: () => document.getElementById('econ-panel'), close: () => { if (econPanel.isOpen) econPanel.toggle(); } },
+  { el: () => document.getElementById('ordinance-panel'), close: () => { ordinancePanel.close(); } },
+  { el: () => document.getElementById('request-log'), close: () => { requestLog.close(); } },
+  { el: () => tileInfoPanel.element, close: () => tileInfoPanel.dismiss() },
+], () => document.body.classList.contains('hud-touch'));
+/** Close the open Budget, Ordinances or Requests pane; false if none is open. */
+function closeOpenPane(): boolean {
+  if (econPanel.isOpen) { econPanel.toggle(); return true; }
+  return ordinancePanel.close() || requestLog.close();
+}
+{
+  const game = document.getElementById('game')!;
+  const down = new Set<number>(), swallowed = new Set<number>();
+  game.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    const first = down.size === 0;
+    down.add(e.pointerId);
+    if (e.target === canvas) tileInfoPanel.reopen();
+    // That tap closes the pane and is not a tap on the map; a second finger of the same gesture is not one either.
+    if (e.target === canvas && ((first && closeOpenPane()) || swallowed.size > 0)) { swallowed.add(e.pointerId); e.stopPropagation(); }
+  }, true);
+  for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) {
+    game.addEventListener(type, (e) => {
+      if (swallowed.has(e.pointerId)) e.stopPropagation();
+      if (type !== 'pointermove') { swallowed.delete(e.pointerId); down.delete(e.pointerId); }
+    }, true);
+  }
 }
 
 /** The Budget, Ordinances and Requests panels open in the same spot: opening one closes the others. */
@@ -1087,6 +1120,7 @@ function frame(now: number): void {
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();
+  paneClose.update();
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
   econPanel.update();
