@@ -1,17 +1,17 @@
 // Freeways phase 3 (FREEWAY_DESIGN.md): the interchange pieces (sim/freewayPieces.ts). A piece is a
 // building; where it stands decides what it joins; in the traffic system it is one node with its
-// own capacity and delay. Ramp and trumpet only.
+// own capacity and delay. Ramp and freeway end (the trumpet until 2026-12-04; reshaped then).
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { freewayNode, freewayVolume, trafficVolume, type TrafficData } from '../sim/TrafficData';
 import {
-  freewayPieceLinks, freewayPieceJoined, freewayPieces, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, isFreewayPiece,
+  freewayPieceLinks, freewayPieceJoined, freewayPieceFeet, freewayPieces, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, isFreewayPiece,
 } from '../sim/freewayPieces';
 import { buildingShape } from '../sim/buildingShapes';
 import {
-  BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_TRUMPET as TRUMPET, BUILDING_PARK,
+  BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_END as TRUMPET, BUILDING_PARK,
   ROAD_STREET, ROAD_AVENUE, ROAD_HIGHWAY, ZONE_R, ZONE_C, ZONE_I,
 } from '../sim/constants';
 import { LINK_E, LINK_N, LINK_S, LINK_W } from '../sim/rail';
@@ -61,7 +61,7 @@ describe('the pieces as buildings', () => {
   it('are building kinds with a shape, a price and traffic numbers', () => {
     expect(isFreewayPiece(RAMP) && isFreewayPiece(TRUMPET)).toBe(true);
     expect(isFreewayPiece(BUILDING_PARK)).toBe(false);
-    expect(buildingShape(RAMP).length).toBe(2);
+    expect(buildingShape(RAMP)).toEqual([[0, 0], [1, 0], [2, 0], [3, 0]]);   // stub, two climbing tiles, merge tile
     expect(buildingShape(TRUMPET).length).toBe(4);
     for (const kind of [RAMP, TRUMPET]) {
       expect(BALANCE.buildings[kind].cost).toBeGreaterThan(0);
@@ -97,46 +97,51 @@ describe('the pieces as buildings', () => {
 });
 
 describe('what a ramp joins', () => {
-  // The run: leads on row 20, partners on row 21, x 10–30.
+  // The run: leads on row 20, partners on row 21, x 10–30. A ramp lies ALONGSIDE it, on row 19 or row 22.
   beforeEach(() => runEast(10, 30, 20));
 
-  it('a freeway beside its high end, on either side of the run, and the roads at its low end', () => {
-    // South of the run: high end (15, 22) under the partner row, low end (15, 23). Rotation 3 points the high end north.
-    road(24, 10, 20);
-    const south = links(15, 23, RAMP, 3);
-    expect(south.lead).toBe(idx(15, 20));           // the lead of the pair it stands beside, though it touches the partner
-    expect(south.roads).toEqual([idx(15, 24)]);
+  it('a freeway beside its merge tile, on either side of the run, and the road straight beyond its stub', () => {
+    // South of the run: stub (13, 22), merge tile (16, 22) under the partner row. The road is beyond the stub, at (12, 22).
+    w.setRoad(12, 22, ROAD_STREET);
+    const south = links(13, 22, RAMP, 0);
+    expect(south.lead).toBe(idx(16, 20));           // the lead of the pair beside the merge tile, though it touches the partner
+    expect(south.roads).toEqual([idx(12, 22)]);
     expect(freewayPieceJoined(south)).toBe(true);
-    // North of the run: high end (18, 19) beside the lead row, low end (18, 18). Rotation 1 points the high end south.
-    road(17, 16, 20);
-    const north = links(18, 18, RAMP, 1);
-    expect(north.lead).toBe(idx(18, 20));
-    expect(north.roads).toEqual([idx(18, 17)]);
+    // North of the run, turned half round: stub (22, 19), merge tile (19, 19) beside the lead row. The road is at (23, 19).
+    w.setRoad(23, 19, ROAD_AVENUE);
+    const north = links(22, 19, RAMP, 2);
+    expect(north.lead).toBe(idx(19, 20));
+    expect(north.roads).toEqual([idx(23, 19)]);
+    // Its feet: the stub, facing the road.
+    expect(freewayPieceFeet(w, 13, 22, RAMP, 0)).toEqual([{ tile: idx(13, 22), dir: LINK_W }]);
+    expect(freewayPieceFeet(w, 22, 19, RAMP, 2)).toEqual([{ tile: idx(22, 19), dir: LINK_E }]);
   });
 
-  it('the roads on either side of its low end too, but none beside its high end', () => {
-    w.setRoad(14, 23, ROAD_STREET); w.setRoad(16, 23, ROAD_AVENUE); w.setRoad(14, 22, ROAD_STREET);
-    expect(links(15, 23, RAMP, 3).roads.sort()).toEqual([idx(14, 23), idx(16, 23)].sort());
+  it('only the road straight beyond its stub: none beside the stub or beside the strip', () => {
+    w.setRoad(13, 23, ROAD_STREET); w.setRoad(14, 23, ROAD_AVENUE); w.setRoad(17, 22, ROAD_STREET);
+    expect(links(13, 22, RAMP, 0).roads).toEqual([]);
+    expect(freewayPieceJoined(links(13, 22, RAMP, 0))).toBe(false);
   });
 
-  it('nothing when it is not side-on to a straight pair: a gap, the end of the run in line, a corner', () => {
-    expect(links(15, 24, RAMP, 3).lead).toBe(-1);                 // one tile short: (15, 22) is empty
-    expect(links(33, 20, RAMP, 2).lead).toBe(-1);                 // in line with the run's east end, high end (32, 20): not side-on
+  it('nothing when its merge tile is not beside a straight pair: a gap, side-on, past the end, a corner', () => {
+    expect(links(13, 23, RAMP, 0).lead).toBe(-1);                 // one row away: (16, 22) is empty
+    expect(links(15, 16, RAMP, 1).lead).toBe(-1);                 // side-on: it points at the run, merge tile (15, 19), as the old ramp stood
+    expect(links(29, 22, RAMP, 0).lead).toBe(-1);                 // its merge tile (32, 22) is past the run's east end
     expect(w.layFreeway(40, 40, { kind: 'corner', inner: 0, leadInner: true })).toBe(true);
-    expect(links(40, 43, RAMP, 3).lead).toBe(-1);                 // high end (40, 42) under a corner block
+    expect(links(37, 42, RAMP, 0).lead).toBe(-1);                 // merge tile (40, 42) under a corner block
   });
 
   it('only the road classes its row allows', () => {
-    road(24, 10, 20);
+    w.setRoad(12, 22, ROAD_STREET);
     P[RAMP].roads = [ROAD_AVENUE, ROAD_HIGHWAY];
-    expect(links(15, 23, RAMP, 3).roads).toEqual([]);
+    expect(links(13, 22, RAMP, 0).roads).toEqual([]);
     P[RAMP].roads = [ROAD_STREET];
-    expect(links(15, 23, RAMP, 3).roads).toEqual([idx(15, 24)]);
+    expect(links(13, 22, RAMP, 0).roads).toEqual([idx(12, 22)]);
   });
 });
 
-describe('what a trumpet joins', () => {
-  it('the free end of a run, in line, and a highway on its other side', () => {
+describe('what a freeway end joins', () => {
+  it('the free end of a run, in line, and the road straight beyond each lane on its other side', () => {
     runEast(20, 30, 20);
     // West end of the run: the block (18, 20)–(19, 21) at rotation 0 has the run to its east and the road ports to its west.
     road(20, 10, 17, ROAD_HIGHWAY);
@@ -150,11 +155,17 @@ describe('what a trumpet joins', () => {
     expect(e.roads).toEqual([idx(33, 21)]);
   });
 
-  it('a highway only: a street or an avenue at its port joins nothing', () => {
+  it('any road: a street or an avenue too, one for each of its two lanes', () => {
     runEast(20, 30, 20);
     road(20, 10, 17, ROAD_AVENUE);
-    expect(links(18, 20, TRUMPET, 0).roads).toEqual([]);
-    expect(freewayPieceJoined(links(18, 20, TRUMPET, 0))).toBe(false);
+    expect(links(18, 20, TRUMPET, 0).roads).toEqual([idx(17, 20)]);
+    expect(freewayPieceJoined(links(18, 20, TRUMPET, 0))).toBe(true);
+    road(21, 10, 17, ROAD_STREET);
+    expect(links(18, 20, TRUMPET, 0).roads).toEqual([idx(17, 20), idx(17, 21)]);
+    expect(freewayPieceFeet(w, 18, 20, TRUMPET, 0)).toEqual([{ tile: idx(18, 20), dir: LINK_W }, { tile: idx(18, 21), dir: LINK_W }]);
+    // A road beside the block, not beyond a lane, joins nothing.
+    w.setRoad(18, 19, ROAD_STREET);
+    expect(links(18, 20, TRUMPET, 0).roads.length).toBe(2);
   });
 
   it('nothing when the run does not end there: off by a row, beside the run, or the run goes on', () => {
@@ -180,9 +191,9 @@ describe('what a trumpet joins', () => {
 
 describe('pieces in the traffic system', () => {
   // Homes and shops in the west, industry in the east, on one long street along y = 10. A freeway
-  // along y = 20 (partners y = 21), x 12–50. A ramp at each end, north of the run: low end on row 18,
-  // high end on row 19, and a street from the low end up to the main street.
-  const WEST = () => idx(14, 18), EAST = () => idx(48, 18);
+  // along y = 20 (partners y = 21), x 12–50. A ramp at each end, alongside the run on row 19: the west one
+  // x 14–17 (stub 14), the east one x 45–48 (stub 48), and a street from beyond each stub up to the main street.
+  const WEST = () => idx(14, 19), EAST = () => idx(48, 19);
   const MID_STREET = () => idx(30, 10), MID_LEAD = () => idx(30, 20);
   function town(): void {
     road(10, 2, 60);
@@ -190,12 +201,15 @@ describe('pieces in the traffic system', () => {
     for (let x = 4; x <= 6; x++) zone(x, 11, ZONE_C, 2);
     for (let x = 55; x <= 58; x++) zone(x, 9, ZONE_I, 3);
   }
+  function ramps(): void {
+    for (const [x, rot, street] of [[14, 0, 13], [48, 2, 49]]) {
+      expect(w.placeBuilding(x, 19, RAMP, rot)).toBe(true);
+      for (let y = 11; y <= 19; y++) expect(w.setRoad(street, y, ROAD_STREET)).toBe(true);
+    }
+  }
   function freewayWithRamps(): void {
     runEast(12, 50, 20);
-    for (const x of [14, 48]) {
-      expect(w.placeBuilding(x, 18, RAMP, 1)).toBe(true);
-      for (let y = 11; y <= 17; y++) expect(w.setRoad(x, y, ROAD_STREET)).toBe(true);
-    }
+    ramps();
   }
 
   it('two ramps carry the through traffic onto the freeway and off it', () => {
@@ -234,10 +248,10 @@ describe('pieces in the traffic system', () => {
     freewayWithRamps();
     P[RAMP].capacity = 100000;
     P[RAMP].time = 2;
-    const a = traffic().jobs.field.dist[idx(14, 17)];              // the street tile at the west ramp's low end
+    const a = traffic().jobs.field.dist[idx(13, 19)];              // the street tile beyond the west ramp's stub
     P[RAMP].time = 3;
     transit = new TransitSystem();   // from scratch, as above
-    const b = traffic().jobs.field.dist[idx(14, 17)];
+    const b = traffic().jobs.field.dist[idx(13, 19)];
     expect(b - a).toBeCloseTo(2, 3);                                // two ramps, 1 tile more each
   });
 
@@ -247,7 +261,7 @@ describe('pieces in the traffic system', () => {
     const t = traffic();
     expect(freewayVolume(w, t, MID_LEAD())).toBeGreaterThan(1);
     const version = t.version;
-    const doze = new BulldozeCommand(48, 18);
+    const doze = new BulldozeCommand(46, 19);
     expect(doze.execute(w)).toBe(true);
     transit.refreshIfRoadsChanged(w);                              // a piece coming or going counts as a road edit
     expect(w.traffic!.version).toBeGreaterThan(version);
@@ -261,23 +275,20 @@ describe('pieces in the traffic system', () => {
 
   it('a ramp built before its freeway joins when the freeway arrives', () => {
     town();
-    for (const x of [14, 48]) {
-      expect(w.placeBuilding(x, 18, RAMP, 1)).toBe(true);
-      for (let y = 11; y <= 17; y++) expect(w.setRoad(x, y, ROAD_STREET)).toBe(true);
-    }
+    ramps();
     expect(trafficVolume(traffic(), freewayNode(w.traffic!, WEST()))).toBe(0);
     runEast(12, 50, 20);
     expect(freewayVolume(w, traffic(), MID_LEAD())).toBeGreaterThan(1);
   });
 
-  it('a trumpet ends the freeway into a highway', () => {
+  it('a freeway end brings the freeway down to a road', () => {
     // The main street stops at x 20 and starts again at x 44; between them only the freeway joins west to east.
     road(10, 2, 20);
     road(10, 44, 60);
     for (let x = 4; x <= 9; x++) zone(x, 9, ZONE_R, 2);
     for (let x = 55; x <= 58; x++) zone(x, 9, ZONE_I, 3);
     expect(traffic().jobs.field.dist[idx(6, 10)]).toBe(Infinity);
-    // Highways lead from each street down to row 20, where a trumpet meets each end of the run (x 26–38).
+    // Highways lead from each street down to row 20, where a freeway end meets each end of the run (x 26–38).
     for (let y = 11; y <= 20; y++) { w.setRoad(20, y, ROAD_HIGHWAY); w.setRoad(44, y, ROAD_HIGHWAY); }
     road(20, 21, 23, ROAD_HIGHWAY);
     road(20, 41, 43, ROAD_HIGHWAY);
@@ -303,4 +314,4 @@ describe('pieces in the traffic system', () => {
 });
 
 // Keep the direction names used (a reader's map of the rotations above).
-void [LINK_N, LINK_E];
+void [LINK_N];

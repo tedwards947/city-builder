@@ -119,9 +119,9 @@ export const BALANCE = {
     17: { cost: 15000, maintenance: 10 },  // BUILDING_RAMP_SUBWAY (2×1) Owner-approved 2026-11-19.
     18: { cost: 60000, maintenance: 40 },  // BUILDING_SUBWAY_STATION (2× a train station: the hole is the cost) Owner-approved 2026-11-19.
     // Freeway pieces (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3; no player can place one yet.
-    34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (2×1)
-    35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_TRUMPET (2×2)
-    36: { cost: 25000, maintenance: 20 },  // BUILDING_FREEWAY_DIAMOND (four ramp tiles round a road passing under a freeway). PLACEHOLDER: about 3 ramps.
+    34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (1×4)
+    35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_END (2×2; was the trumpet)
+    36: { cost: 25000, maintenance: 20 },  // BUILDING_FREEWAY_DIAMOND (four ramps round a road passing under a freeway). PLACEHOLDER: about 3 ramps.
     37: { cost: 150000, maintenance: 90 }, // BUILDING_FREEWAY_CLOVERLEAF (6×6). PLACEHOLDER: big and dear, by design.
     // Leisure (LEISURE_DESIGN.md). Parks are dear to run ("upkeep is high for all"; owner 2026-11-20:
     // they earn their keep in growth and land value, not cash). Parks that give park coverage (#447)
@@ -574,7 +574,7 @@ export const BALANCE = {
     // pays only once arterials jam). The same rule as leisure buildings and capstones (sim/freeway.ts freewayUnlocked).
     unlockPopulation: 20000,
     // The interchange pieces (sim/freewayPieces.ts), by building kind. The ends are where a freeway jams, so
-    // these are the numbers that matter. The trumpet is sized to the freeway it ends (400) and the cloverleaf to
+    // these are the numbers that matter. The freeway end is sized to the freeway it ends (400) and the cloverleaf to
     // two of them (800); neither was in the lab's runs (no city has a free run end or two freeways yet).
     //   capacity: trips the piece passes before it counts as full (a highway tile is 200, the freeway 400).
     //             Past free flow it slows by the roads' formula, so a full ramp queues and sheds traffic.
@@ -586,7 +586,7 @@ export const BALANCE = {
       // a diamond runs 50–65% full and a ramp 60%; at 40k a diamond 90%, a ramp 116% (a big city wants diamonds).
       // At the placeholders (120 / 160) both were full at 25–30k and 133–166% at 40k: the new jam.
       34: { capacity: 180, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
-      35: { capacity: 400, time: 1.5, roads: [3] },       // BUILDING_FREEWAY_TRUMPET: a freeway ends into a highway
+      35: { capacity: 400, time: 1.5, roads: [1, 2, 3] }, // BUILDING_FREEWAY_END: a freeway comes down to any road (owner, 2026-12-04; was the trumpet, highway only)
       // The diamond: compact and cheap, but its ramps meet the crossing road at signals. `signalDelay` is the
       // time (street tiles) it adds to each tile of the crossing road under the deck when the diamond is full
       // and that road is busy (× the diamond's load × the road's load, each up to 1): it jams the road at peak.

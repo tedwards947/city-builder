@@ -15,7 +15,7 @@ import {
 } from '../sim/freeway';
 import { freewayPieceLinks } from '../sim/freewayPieces';
 import { buildingUnlocked, unlockPopulation } from '../sim/leisure';
-import { BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_TRUMPET as TRUMPET, ROAD_HIGHWAY, ROAD_STREET, TERRAIN_WATER, ZONE_R } from '../sim/constants';
+import { BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_END as TRUMPET, ROAD_HIGHWAY, ROAD_STREET, TERRAIN_WATER, ZONE_R } from '../sim/constants';
 import { LINK_E, LINK_N, LINK_S, LINK_W } from '../sim/rail';
 import { freewayRows } from '../ui/TileInfoPanel';
 import { BALANCE } from '../data/balance';
@@ -336,28 +336,34 @@ describe('the unlock', () => {
 });
 
 describe('the tools', () => {
-  it('the freeway tool drags; the ramp and trumpet tools place buildings', () => {
+  it('the freeway tool drags; the ramp and freeway end tools place buildings', () => {
     expect(isPaintTool('freeway')).toBe(true);
     expect(buildingKindForPlacing('freewayRamp')).toBe(RAMP);
-    expect(buildingKindForPlacing('freewayTrumpet')).toBe(TRUMPET);
+    expect(buildingKindForPlacing('freewayEnd')).toBe(TRUMPET);
     expect(commandForTool('freewayRamp', 20, 20, w)).toBeInstanceOf(PlaceBuildingCommand);
     expect(commandForTool('freeway', 20, 20, w)).toBeNull();                // it lays a whole plan, not a tile
   });
 
   it('a ramp held beside a freeway turns to stand at it, on either side', () => {
     expect(build(T(10, 20), T(30, 20), 'x')).toBeNull();                    // lead row 20, partner row 21
-    w.setRoad(20, 24, ROAD_STREET);
-    // South of the run: pointing at (20, 22), the tile under the partner row, puts its high end there and its low end at (20, 23).
+    w.setRoad(18, 22, ROAD_STREET);
+    // South of the run: pointing at (20, 22), the row under the partner row, lays it alongside: stub (19, 22), merge tile (22, 22).
     const p = placementFor(w, RAMP, 20, 22);
     expect(p.check.ok).toBe(true);
+    expect([p.tx, p.ty, p.rot]).toEqual([19, 22, 0]);
     const links = freewayPieceLinks(w, p.tx, p.ty, RAMP, p.rot);
-    expect(links.lead).toBe(at(20, 20));
-    expect(links.roads).toEqual([at(20, 24)]);
-    const n = placementFor(w, RAMP, 15, 18);
-    expect(freewayPieceLinks(w, n.tx, n.ty, RAMP, n.rot).lead).toBe(at(15, 20));
+    expect(links.lead).toBe(at(22, 20));
+    expect(links.roads).toEqual([at(18, 22)]);
+    // North of the run, on row 19: merge tile (17, 19).
+    const n = placementFor(w, RAMP, 15, 19);
+    expect(freewayPieceLinks(w, n.tx, n.ty, RAMP, n.rot).lead).toBe(at(17, 20));
+    // Held across the run's line of travel (beyond its end), no turn meets it: it still fits, joined to nothing.
+    const off = placementFor(w, RAMP, 40, 5);
+    expect(off.check.ok).toBe(true);
+    expect(freewayPieceLinks(w, off.tx, off.ty, RAMP, off.rot).lead).toBe(-1);
   });
 
-  it('a trumpet held at the end of a run turns to meet it', () => {
+  it('a freeway end held at the end of a run turns to meet it', () => {
     expect(build(T(20, 20), T(30, 20), 'x')).toBeNull();
     w.setRoad(17, 20, ROAD_HIGHWAY);
     const p = placementFor(w, TRUMPET, 18, 20);

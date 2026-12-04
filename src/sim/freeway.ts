@@ -137,7 +137,7 @@ function openFace(world: World, i: number, dir: number): number {
 /**
  * A free end of a run: if the unit of tile `i` is open towards `dir` through
  * tile `i` and nothing is joined there yet, the other tile of that face;
- * else -1. Where a piece that ends a run (a trumpet) meets it.
+ * else -1. Where a piece that ends a run (a freeway end) meets it.
  */
 export function freewayOpenEnd(world: World, i: number, dir: number): number {
   const other = openFace(world, i, dir);

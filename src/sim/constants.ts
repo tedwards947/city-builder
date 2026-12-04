@@ -61,9 +61,9 @@ export const BUILDING_RAMP_ELEVATED      = 16;  // 2×1 ramp: ground track at th
 export const BUILDING_RAMP_SUBWAY        = 17;  // 2×1 ramp: ground track at the anchor end, subway at the other
 export const BUILDING_STATION_ELEVATED   = 33;  // elevated train station: a 3-tile platform overhead and nothing on the ground (sim/buildingShapes.ts overheadPlatform; owner 2026-11-21)
 // Freeway interchange pieces (FREEWAY_DESIGN.md; shapes in sim/buildingShapes.ts, what each joins in sim/freewayPieces.ts).
-export const BUILDING_FREEWAY_RAMP       = 34;  // 2×1: its high end beside a freeway, its low end at a road
-export const BUILDING_FREEWAY_TRUMPET    = 35;  // 2×2: a freeway run ends into it on one side, a highway leaves on the other
-export const BUILDING_FREEWAY_DIAMOND    = 36;  // four ramp tiles at the corners where a road passes under a freeway
+export const BUILDING_FREEWAY_RAMP       = 34;  // 1×4 alongside a freeway: a stub at a road, two climbing tiles, a merge tile beside the run
+export const BUILDING_FREEWAY_END        = 35;  // 2×2 in line with a run's end, down to the ground: each lane joins the road straight beyond (was the trumpet)
+export const BUILDING_FREEWAY_DIAMOND    = 36;  // four ramps (1×4 each) round a road passing under a freeway
 export const BUILDING_FREEWAY_CLOVERLEAF = 37;  // 6×6: each side takes the end of a freeway run or a highway
 /** Whether `kind` is a freeway interchange piece (what each joins: sim/freewayPieces.ts). */
 export function isFreewayPieceKind(kind: number): boolean {
