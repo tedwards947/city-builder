@@ -12,6 +12,8 @@ import {
   isFreewayEntryTile, isJoined, openFreeways, openHighways, EDGE_W, EDGE_N,
 } from '../sim/connections';
 import { connectionExportIncome, connectionTradeAt, dayTrippers } from '../sim/connectionTraffic';
+import { commuters } from '../sim/commuters';
+import { freewayPieceNumbers } from '../sim/freewayPieces';
 import { gatewayCapacity, gatewayRoads } from '../sim/leisureTraffic';
 import { freewayBlocker } from '../sim/freeway';
 import { serialize, deserialize } from '../persistence/Serializer';
@@ -173,7 +175,7 @@ describe('what travels through an open freeway point', () => {
     expect(trade.exports).toBeLessThanOrEqual(F.exportTrucks + 1e-6);
     expect(trade.exportCapacity).toBe(F.exportTrucks);
     expect(connectionExportIncome(w)).toBeCloseTo(trade.exports * BALANCE.port.exportIncomePerTrip, 5);
-    expect(trade.commutersCapacity).toBe(0);
+    expect(trade.commutersCapacity).toBe(BALANCE.connections.commuters.perFreeway);
   });
 
   it('residents travel out through it, and no more set out than it takes', () => {
@@ -214,6 +216,35 @@ describe('what travels through an open freeway point', () => {
     expect(freewayVolume(w, t, idx(5, 21))).toBeGreaterThan(0);
     expect(connectionTradeAt(w, MOUTH())!.dayTrippers).toBeCloseTo(trips, 5);
     expect(trafficVolume(t, idx(15, 14))).toBeGreaterThan(trips * 0.9);   // and come down the ramp's street
+  });
+
+  it('commuters drive in on the freeway to fill empty jobs, once the point is open and joined, and never past the ramp', () => {
+    town();
+    for (let x = 10; x <= 28; x++) zone(x, 9, ZONE_R, 3);               // enough local workers that outsiders may come
+    for (let x = 30; x <= 39; x++) zone(x, 11, ZONE_I, 3);              // and more jobs than the town's homes fill
+    expect(addFreewayConnection(w, MOUTH())).toBe(true);
+    const mouth = w.connections.find((c) => c.kind === 'freeway')!;
+    const settle = () => { for (let k = 0; k < 6; k++) traffic(); return commuters(w); };
+    expect(settle().byFreeway.size).toBe(0);                             // not joined: nobody comes
+    runEast(0, 20, 20);
+    mouth.unlockAt = 2_000_000;                                           // joined but locked: nobody comes
+    expect(settle().byFreeway.size).toBe(0);
+    mouth.unlockAt = 0;
+    const c = settle();
+    const n = c.byFreeway.get(MOUTH()) ?? 0;
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThanOrEqual(BALANCE.connections.commuters.perFreeway);
+    expect(w.traffic!.jobs.volume[freewayNode(w.traffic!, idx(5, 20))]).toBeGreaterThanOrEqual(n - 1e-6);   // on the freeway
+    expect(connectionTradeAt(w, MOUTH())!.commutersIn).toBe(n);
+    // However many may come, they stop at what the ramp takes.
+    const CM = BALANCE.connections.commuters as { perFreeway: number };
+    const saved = CM.perFreeway;
+    try {
+      CM.perFreeway = 100_000;
+      const big = settle().byFreeway.get(MOUTH()) ?? 0;
+      const ramp = freewayPieceNumbers(RAMP).capacity * BALANCE.connections.commuters.entryLoadMax;
+      expect(big).toBeLessThanOrEqual(ramp);
+    } finally { CM.perFreeway = saved; }
   });
 
   it('carries nothing while the run does not reach the city, or in the tutorial city', () => {

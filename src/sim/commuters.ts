@@ -32,9 +32,11 @@
 //              the local workers. Housing demand is left alone (owner
 //              2026-11-30: joining the region is a boost).
 //
-// Which points are road entries: open highway points today. When freeway
-// entry points arrive (FREEWAY_DESIGN.md, phase 7a) they join here, in
-// `roadEntries`; nothing else needs to know the kind.
+// Which points are road entries: open highway points (`perEntry` each), and
+// open, joined freeway points (`perFreeway` each, FREEWAY_DESIGN.md §8). A
+// freeway point's commuters start on the freeway over the lead tile of the pair
+// on its mouth, and its room is measured along the freeway and through the piece
+// that lets them off (a ramp, a diamond), so they never jam the way in themselves.
 //
 // Worked out from the last traffic pass, once per pass (TrafficData.version),
 // so every call within one pass gives the same answer. Nothing is saved: a
@@ -42,8 +44,10 @@
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { addTripProvider, roadCapacity, trafficVolume, type TrafficData } from './TrafficData';
-import { openHighways, type Connection } from './connections';
+import { addTripProvider, roadCapacity, trafficVolume, freewayCapacity, freewayNode, ON_FREEWAY, FREEWAY_SLOT, type TrafficData } from './TrafficData';
+import { openHighways, openFreeways, freewayEntryLead, type Connection } from './connections';
+import { freewayPieces, freewayPieceNumbers } from './freewayPieces';
+
 import { openRails } from './connectionRail';
 import { visitorsArrivingAt } from './connectionTraffic';
 import { RAIL_GROUND, ROAD_NONE } from './constants';
@@ -61,6 +65,8 @@ export interface Commuters {
   byRoad: Map<number, number>;
   /** Commuters a tick riding in at each rail point's tile. */
   byRail: Map<number, number>;
+  /** Commuters a tick driving in at each open freeway point, by the point's tile (they start at its lead tile). */
+  byFreeway: Map<number, number>;
   /** All commuters a tick. */
   total: number;
   /** Job room the local workers left empty on the last pass (trips a tick). */
@@ -69,15 +75,15 @@ export interface Commuters {
   localWorkers: number;
 }
 
-const NONE: Commuters = { byRoad: new Map(), byRail: new Map(), total: 0, emptyJobs: 0, localWorkers: 0 };
+const NONE: Commuters = { byRoad: new Map(), byRail: new Map(), byFreeway: new Map(), total: 0, emptyJobs: 0, localWorkers: 0 };
 const cache = new WeakMap<World, { data: TrafficData; version: number; tuning: string; out: Commuters }>();
 
 /** The commuters this traffic pass carries, decided from the last one. */
 export function commuters(world: World): Commuters {
   const data = world.traffic;
   const cfg = C();
-  if (!data || !(cfg.perEntry > 0 || cfg.rail > 0)) return NONE;
-  const tuning = `${cfg.perEntry},${cfg.rail},${cfg.workerWeight},${cfg.entryLoadMax},${BALANCE.connections.rail.visitors}`;
+  if (!data || !(cfg.perEntry > 0 || cfg.rail > 0 || cfg.perFreeway > 0)) return NONE;
+  const tuning = `${cfg.perEntry},${cfg.rail},${cfg.perFreeway},${cfg.workerWeight},${cfg.entryLoadMax},${BALANCE.connections.rail.visitors}`;
   const had = cache.get(world);
   if (had && had.data === data && had.version === data.version && had.tuning === tuning) return had.out;
   const out = decide(world, data, had?.out ?? NONE);
@@ -88,7 +94,8 @@ export function commuters(world: World): Commuters {
 function decide(world: World, data: TrafficData, prev: Commuters): Commuters {
   const entries = C().perEntry > 0 ? roadEntries(world) : [];
   const rails = C().rail > 0 ? openRails(world) : [];
-  if (entries.length === 0 && rails.length === 0) return NONE;
+  const freeways = C().perFreeway > 0 ? openFreeways(world) : [];
+  if (entries.length === 0 && rails.length === 0 && freeways.length === 0) return NONE;
   const cfg = C();
   const field = data.jobs.field;
   // City-wide: room at every job door, and the job trips the city's own homes put on the road.
@@ -99,7 +106,7 @@ function decide(world: World, data: TrafficData, prev: Commuters): Commuters {
   // Counted at `workerWeight` each, outsiders may not outnumber the local workers.
   const weight = Math.max(1, cfg.workerWeight);
   let left = Math.floor(Math.min(emptyJobs, localWorkers / weight));
-  const byRoad = new Map<number, number>(), byRail = new Map<number, number>();
+  const byRoad = new Map<number, number>(), byRail = new Map<number, number>(), byFreeway = new Map<number, number>();
   let total = 0;
   // By rail first: no road to jam. Each point's room left after the visitors it brings.
   for (const c of rails) {
@@ -111,6 +118,19 @@ function decide(world: World, data: TrafficData, prev: Commuters): Commuters {
     total += n;
     left -= n;
   }
+  // Then by freeway, built for it, before the highway points.
+  if (freeways.length > 0) {
+    const pieces = new Map(freewayPieces(world).map((p) => [p.anchor, p.kind]));
+    for (const c of freeways) {
+      if (left <= 0) break;
+      const lead = freewayEntryLead(world, c);
+      const n = Math.min(cfg.perFreeway, left, freewayEntryRoom(world, data, lead, pieces, prev.byFreeway.get(c.tile) ?? 0));
+      if (n <= 0) continue;
+      byFreeway.set(c.tile, n);
+      total += n;
+      left -= n;
+    }
+  }
   for (const c of entries) {
     if (left <= 0) break;
     const n = Math.min(cfg.perEntry, left, entryRoom(world, data, c.tile, prev.byRoad.get(c.tile) ?? 0));
@@ -119,7 +139,7 @@ function decide(world: World, data: TrafficData, prev: Commuters): Commuters {
     total += n;
     left -= n;
   }
-  return { byRoad, byRail, total, emptyJobs, localWorkers };
+  return { byRoad, byRail, byFreeway, total, emptyJobs, localWorkers };
 }
 
 /**
@@ -142,6 +162,31 @@ function entryRoom(world: World, data: TrafficData, start: number, own: number):
   return room === Infinity ? 0 : Math.max(0, Math.floor(room));
 }
 
+/**
+ * As entryRoom, for a freeway point whose pair's lead tile is `lead`: along the freeway (its capacity), through
+ * the piece that lets them off (that piece's capacity: `pieces` maps anchor tile → kind), then any highway, up to
+ * and including the first city road.
+ */
+function freewayEntryRoom(world: World, data: TrafficData, lead: number, pieces: ReadonlyMap<number, number>, own: number): number {
+  const field = data.jobs.field, roadClass = world.layers.roadClass, tiles = data.tiles;
+  const maxLoad = C().entryLoadMax, deck = FREEWAY_SLOT * tiles;
+  let room = Infinity;
+  for (let node = freewayNode(data, lead), steps = 0; node >= 0 && steps < tiles; node = field.parent[node], steps++) {
+    const base = Math.max(0, trafficVolume(data, node) - own);
+    if (node >= deck) {
+      const kind = pieces.get(node - deck);
+      room = Math.min(room, (kind !== undefined ? freewayPieceNumbers(kind).capacity : freewayCapacity()) * maxLoad - base);
+      continue;
+    }
+    if (node >= tiles) break;          // track: not a way cars come in
+    const rc = roadClass[node];
+    if (rc === ROAD_NONE) break;
+    room = Math.min(room, roadCapacity(rc) * maxLoad - base);
+    if (!isLimitedAccess(rc)) break;   // the first city road it meets is the end of the entry
+  }
+  return room === Infinity ? 0 : Math.max(0, Math.floor(room));
+}
+
 /** Workers the growth formula counts for the commuters, in home levels (a local home level sends `tripsRtoI` job trips). */
 export function commuterWorkerLevels(world: World): number {
   const c = commuters(world);
@@ -156,4 +201,9 @@ addTripProvider((world, market, add) => {
   const c = commuters(world);
   for (const [tile, n] of c.byRoad) add(tile, n);
   for (const [tile, n] of c.byRail) add(tile, n, RAIL_GROUND);
+  for (const [tile, n] of c.byFreeway) {
+    const p = world.connections.find((k) => k.tile === tile && k.kind === 'freeway');
+    const lead = p ? freewayEntryLead(world, p) : -1;
+    if (lead >= 0) add(lead, n, ON_FREEWAY);
+  }
 });
