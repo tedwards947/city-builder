@@ -246,6 +246,9 @@ export class InputController {
     const p = this._getLocal(e);
     this.pointers.set(e.pointerId, p);
     if (this.pointers.size === 1) {
+      // A finger has no hover: without this a clean tap left Inspect (and the placement preview) on whatever
+      // tile the last drag ended on (docs/MOBILE_AUDIT.md).
+      this.onHover(this.camera.screenToTile(p.sx, p.sy));
       this.lastSingle = p;
       this.downPos = p;
       this.isDragging = false;

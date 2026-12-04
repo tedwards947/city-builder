@@ -442,3 +442,19 @@ describe('auto road route and price', () => {
     expect(planAutoRoad(world, tiles, ROAD_AVENUE).affordable).toBe(false);
   });
 });
+
+describe('InputController hover on touch', () => {
+  it('a tap with no movement reports the tapped tile (a finger has no hover)', () => {
+    const world = new World(64, 64, 1);
+    const camera = new Camera(800, 600);
+    camera.zoom = 1;
+    camera.centerOnTile(32, 32);
+    const canvas = new FakeCanvas();
+    const seen: { tx: number; ty: number }[] = [];
+    new InputController(canvas as unknown as HTMLCanvasElement, camera, () => world, () => new CommandHistory(world), () => 'inspect', (t) => seen.push(t));
+    const sx = (20.5 * TILE_SIZE - camera.x) * camera.zoom, sy = (40.5 * TILE_SIZE - camera.y) * camera.zoom;
+    canvas.fire('pointerdown', { clientX: sx, clientY: sy, pointerType: 'touch' });
+    canvas.fire('pointerup', { clientX: sx, clientY: sy, pointerType: 'touch' });
+    expect(seen.at(-1)).toEqual({ tx: 20, ty: 40 });
+  });
+});

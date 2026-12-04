@@ -136,6 +136,21 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 Balance Lab: targets, tuner, grading and the tuned numbers (`src/balance/`, `scripts/balance*.mjs`).
 
 Done and merged:
+- Mobile audit (2026-12-04; docs/MOBILE_AUDIT.md): phone, big phone and iPad, portrait and landscape, touch. Fixed:
+  - Inspect showed a stale tile on a clean tap;
+  - landscape phones lost Undo, Redo, Budget and Menu off the bottom of the toolbar (it is now four wide), and the New game dialog lost its Start button (dialogs scroll);
+  - phone panes were squeezed to a word per line by an inline `right` (they now take a set width left of the toolbar's column);
+  - fly-outs ran off the left edge and drew under panes;
+  - small targets, the 16px seed field, no text selection, the Shift hint.
+
+  Open for the owner (ranked in the doc):
+  - a × on panes;
+  - Inspect on the far side and a touch path to its Details;
+  - aim-then-confirm building;
+  - a toast lane;
+  - touch wording;
+  - the overlay key and the drag tag in `render/`;
+  - `viewport-fit=cover`.
 - Freeway numbers (2026-12-01, after phase 6; FREEWAY_DESIGN.md): pieces ramp 180, trumpet 400, diamond 260, cloverleaf 800 (the placeholders became the new jam); freeway 2,000 a tile to build, 0.4 upkeep (a ring's upkeep was 50–100% of a city's surplus). Over a jammed arterial at 20–30k: 1.1–1.25× capacity → 0.5×. Spur 11–16 days of a 20k city's surplus; ring 110–150 days at 25–40k. Open with the PM: PC is charged per pair, so the 50% cap never bounds a drag.
 - Phone layout (2026-12-01, owner's screenshot): on a narrow or short touch screen the speed bar moves top left, the music box bottom left (song list opens upward), and Budget, Ordinances and Requests open left of the HUD column (below the city pane in portrait, full width with the toolbar put away) and scroll; before, they ran off the left edge and the speed bar and music box covered the city pane.
 - Phone HUD (2026-12-01, owner: the toolbar and info pane took too much of the screen on a phone): on a touch screen a button above the toolbar puts it away (showing the armed tool's icon while folded) and brings it back; the city pane folds to PC, money, population and date, tap to unfold (folded by default on a phone); the Tile/Camera/Zoom pane is hidden. Both choices remembered per device; the tutorial unfolds what it points at. Mouse and keyboard unchanged. Next if wanted: aim-then-confirm placement, long-press tooltips, save on going to the background.
