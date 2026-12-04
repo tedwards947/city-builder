@@ -136,6 +136,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 Balance Lab: targets, tuner, grading and the tuned numbers (`src/balance/`, `scripts/balance*.mjs`).
 
 Done and merged:
+- Diamond capacity 260 → 720 (2026-12-04, FREEWAY_DESIGN.md): four ramps in the diamond's footprint out-carried it (124% full against 58% at a 30k suburb's crossing). Now it is four ramps' worth, and the better deal at a crossing: same or better avenue relief for 25k against 32k, less upkeep, half the PC.
 - Mobile audit (2026-12-04; docs/MOBILE_AUDIT.md): phone, big phone and iPad, portrait and landscape, touch. Fixed:
   - Inspect showed a stale tile on a clean tap;
   - landscape phones lost Undo, Redo, Budget and Menu off the bottom of the toolbar (it is now four wide), and the New game dialog lost its Start button (dialogs scroll);
