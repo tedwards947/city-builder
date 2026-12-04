@@ -177,6 +177,11 @@
       body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
       body.hud-touch #toast-container .toast > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     }
+    /* Tap to aim, then confirm (src/ui/AimConfirm.ts): the ✓ and ✗ beside the aimed spot, on a touch screen only. */
+    #aim-confirm { position: fixed; z-index: 58; gap: 8px; pointer-events: none; }
+    #aim-confirm button { pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); font-size: 28px; line-height: 1; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; box-shadow: 0 3px 10px rgba(0,0,0,0.5); }
+    #aim-yes { background: #2f9e66; }
+    #aim-no { background: #b84a4a; }
     /* A long press on the HUD should not start selecting its text. */
     body.hud-touch #hud, body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #music-panel, body.hud-touch #tile-info { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     /* Inspect on a touch screen (mobile audit A3, A4): the pane takes touches (a tap opens and closes Details) and sits on

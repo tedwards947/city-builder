@@ -164,7 +164,8 @@ export function commandForTool(tool: Tool, tx: number, ty: number, world?: World
 //   tap   — may become a tap (apply tool on release) or turn into a pan
 //   pan   — panning only; never applies a tool
 //   paint — drag-painting a stroke
-type Gesture = 'tap' | 'pan' | 'paint';
+//   undecided — (touch, with a plan waiting for ✓) a finger down that is not yet a drag, a tap or half of a two-finger pan
+type Gesture = 'tap' | 'pan' | 'paint' | 'undecided';
 
 interface Stroke {
   tool: Tool;
@@ -176,6 +177,7 @@ interface Stroke {
   visited: Set<number>;     // tile indices already handled in this stroke
   brushed: number[] | null; // landscape tools: the tiles gathered so far, in order (applied on release)
   planned: boolean;         // the freeway tool: nothing is laid while dragging; the whole plan is laid on release
+  released: boolean;        // touch: the finger is up and the stroke waits for ✓ (confirmAim) or ✗ (cancelAim)
 }
 
 export class InputController {
@@ -203,6 +205,10 @@ export class InputController {
   underground = false;
   /** Set by main with ?debug=true only: markers can then be edited, and this gives the zoom a new focus marker records. */
   markerZoom: (() => number) | null = null;
+  /** This gesture began with a finger (a mouse and a pen are unchanged). */
+  private touchGesture = false;
+  /** Touch: a tap with a building (or fill, or an auto road's end) tool aims here and waits for ✓; nothing is placed yet. */
+  private aimTap: { tool: Tool; world: World; tile: TilePos } | null = null;
   // Auto road mode: the start tile, once clicked, until the road is built or abandoned.
   private autoStart: { tool: Tool; world: World; tile: TilePos } | null = null;
 
@@ -257,8 +263,12 @@ export class InputController {
       // Touch and pen report button 0.
       const primary = e.button === 0;
       this.downButton = e.button;
+      this.touchGesture = e.pointerType === 'touch';
       if (!primary) {
         this.gesture = 'pan';
+      } else if (this.touchGesture && this.stroke?.released && isPaintTool(tool) && !this._autoRoadTool(tool) && !this._zoneFillTool(tool)) {
+        // A plan is waiting for ✓: this finger may be a new plan, a re-aim (a tap) or half of a two-finger pan (which leaves the plan be).
+        this.gesture = 'undecided';
       } else if (this._autoRoadTool(tool) || this._zoneFillTool(tool)) {
         this.gesture = 'tap';       // a click acts (road start / end, zone fill); a drag pans
       } else if (isPaintTool(tool)) {
@@ -270,7 +280,8 @@ export class InputController {
     } else if (this.pointers.size === 2) {
       // A second finger turns the gesture into pan/zoom. If the first finger
       // had started a paint stroke, revert it — it was not meant as paint.
-      this._abortStroke();
+      // (A stroke already released and waiting for ✓ is not that finger's: it stays.)
+      if (!this.stroke?.released) this._abortStroke();
       this.gesture = 'pan';
       const pts = [...this.pointers.values()];
       this.lastPinchDist = Math.hypot(pts[0].sx - pts[1].sx, pts[0].sy - pts[1].sy);
@@ -289,6 +300,14 @@ export class InputController {
       const tile = this.camera.screenToTile(p.sx, p.sy);
       if (this.gesture === 'paint') {
         this._extendStroke(tile);
+      } else if (this.gesture === 'undecided') {
+        // A drag with a plan waiting: it is a new plan, from where the finger went down.
+        if (this.downPos && Math.hypot(p.sx - this.downPos.sx, p.sy - this.downPos.sy) > this.dragThreshold) {
+          this._abortStroke();
+          this.gesture = 'paint';
+          this._beginStroke(this.getTool(), this.camera.screenToTile(this.downPos.sx, this.downPos.sy));
+          this._extendStroke(tile);
+        }
       } else {
         const dx = p.sx - this.lastSingle.sx;
         const dy = p.sy - this.lastSingle.sy;
@@ -325,13 +344,20 @@ export class InputController {
     if (this.pointers.size === 0 && p) {
       if (this.gesture === 'paint') {
         this._extendStroke(this.camera.screenToTile(p.sx, p.sy));
-        this._endStroke();
+        if (this.touchGesture) this._releaseStroke(); else this._endStroke();
+      } else if (this.gesture === 'undecided') {
+        // A tap with a plan waiting: aim again, with a new one-tile plan here.
+        const tile = this.camera.screenToTile(p.sx, p.sy);
+        this._abortStroke();
+        if (this.getWorld().grid.inBounds(tile.tx, tile.ty)) {
+          this._beginStroke(this.getTool(), tile);
+          this._releaseStroke();
+        }
       } else if (this.gesture === 'tap' && !this.isDragging) {
         const tile = this.camera.screenToTile(p.sx, p.sy);
         if (this.getWorld().grid.inBounds(tile.tx, tile.ty)) {
-          if (this._autoRoadTool(this.getTool())) this._autoRoadClick(tile);
-          else if (this._zoneFillTool(this.getTool())) this._zoneFillClick(tile);
-          else this._applyTool(tile.tx, tile.ty);
+          if (this.touchGesture && this._needsConfirm(this.getTool())) this.aimTap = { tool: this.getTool(), world: this.getWorld(), tile };
+          else this._tapAction(tile);
         }
       } else if (this.gesture === 'pan' && !this.isDragging && this.downButton === 2) {
         // A right-click (not a right-drag, which pans) abandons a started road.
@@ -345,7 +371,7 @@ export class InputController {
     // Browser took the gesture away (e.g. system swipe): keep what was painted
     // as a normal undo step, but never apply a tap.
     this.pointers.delete(e.pointerId);
-    if (this.pointers.size === 0) this._endStroke();
+    if (this.pointers.size === 0 && !this.stroke?.released) { if (this.touchGesture) this._releaseStroke(); else this._endStroke(); }
     this._afterRelease();
   }
 
@@ -374,6 +400,57 @@ export class InputController {
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     this.camera.zoomAt(sx, sy, wheelZoomFactor(e.deltaY, e.deltaMode, e.ctrlKey));
+  }
+
+  // ── Touch: aim, then confirm ────────────────────────────────────────────────
+  // A finger cannot hover, so on touch nothing is built by the tap or drag itself: a tap with a building tool aims
+  // (the ghost and price show at the tile, as a mouse hover gives them), and a drag shows its plan. A ✓ (src/ui/AimConfirm.ts)
+  // places or lays it; a ✗, or aiming again, drops it. A mouse and a pen are unchanged.
+
+  /** A tap with `tool` builds something at the tapped tile (so it aims first on touch). An auto road's first tap only marks its start. */
+  private _needsConfirm(tool: Tool): boolean {
+    if (this._autoRoadTool(tool)) return this.autoRoadStart !== null;
+    return BUILDING_TOOL_KIND[tool] !== undefined || this._zoneFillTool(tool);
+  }
+
+  private _tapAction(tile: TilePos): void {
+    if (this._autoRoadTool(this.getTool())) this._autoRoadClick(tile);
+    else if (this._zoneFillTool(this.getTool())) this._zoneFillClick(tile);
+    else this._applyTool(tile.tx, tile.ty);
+  }
+
+  /** Touch: the finger is up. Keep the stroke (and its open undo step) for ✓ or ✗. */
+  private _releaseStroke(): void {
+    const s = this.stroke;
+    if (s) s.released = true;
+  }
+
+  /** What is waiting for ✓ or ✗: the tile it is aimed at, or the end of the dragged plan. Null if nothing, or if the tool or world has changed since. */
+  get aim(): { tool: Tool; tile: TilePos; kind: 'tap' | 'stroke' } | null {
+    const a = this.aimTap, s = this.stroke;
+    if (a && (a.tool !== this.getTool() || a.world !== this.getWorld())) { this.aimTap = null; return null; }
+    if (a) return { tool: a.tool, tile: a.tile, kind: 'tap' };
+    if (s?.released) {
+      if (s.tool !== this.getTool() || s.world !== this.getWorld()) { this.cancelAim(); return null; }
+      return { tool: s.tool, tile: s.last, kind: 'stroke' };
+    }
+    return null;
+  }
+
+  /** ✓: place what was aimed at, or lay the dragged plan (one undo step, as a mouse's would be). */
+  confirmAim(): void {
+    const a = this.aim;
+    if (!a) return;
+    if (a.kind === 'tap') { this.aimTap = null; this._tapAction(a.tile); }
+    else this._endStroke();
+  }
+
+  /** ✗ (or the tool changed, or Undo): drop the aim, and take back a dragged plan. Returns whether there was one. */
+  cancelAim(): boolean {
+    const had = this.aimTap !== null || this.stroke?.released === true;
+    this.aimTap = null;
+    if (this.stroke?.released) this._abortStroke();
+    return had;
   }
 
   // ── Auto road mode ──────────────────────────────────────────────────────────
@@ -494,6 +571,7 @@ export class InputController {
       visited: new Set(),
       brushed: landscape ? [] : null,
       planned,
+      released: false,
     };
     if (planned) return;
     if (landscape) this._brush([tile]); else this._paintTiles([tile]);

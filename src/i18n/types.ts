@@ -503,6 +503,7 @@ export interface TranslationSchema {
     };
     title: { name: string; tagline: string; continue: string; newCity: string; load: string; loading: string; tutorial: string };
     pane: { close: string };
+    aim: { confirm: string; cancel: string };
     capstoneClear: {
       title: string; ask: string; yes: string; no: string; done: string; partial: string; refused: string; none: string;
       what: { police: { one: string; many: string }; fire: { one: string; many: string }; school: { one: string; many: string }; hospital: { one: string; many: string }; power: { one: string; many: string }; water: { one: string; many: string }; sewage: { one: string; many: string } };
@@ -513,6 +514,8 @@ export interface TranslationSchema {
       note: { budgetRed: string; budgetBlack: string; budgetDebt: string };
       progress: { streets: string; homes: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };
       step: { camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
+      /** The same steps worded for a touch screen. */
+      stepTouch: { camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
     };
     roadMode: {
       manual: string;

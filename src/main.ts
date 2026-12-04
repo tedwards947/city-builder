@@ -10,6 +10,7 @@ import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRe
 import { planFreeway } from './input/freewayPlan';
 import { addFreewayConnection } from './sim/connections';
 import { PaneClose } from './ui/PaneClose';
+import { AimConfirm } from './ui/AimConfirm';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -309,6 +310,8 @@ function startGame(world: World, behindTitle = false): void {
   milestoneBanner.setWorld(world);
   requestFeedback.setWorld(world);
   watchCapstones(world);
+  // A phone starts closer in (mobile audit A9): about 40 px a tile, not the 24 px a fingertip cannot place on.
+  if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600) camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, 40 / TILE_SIZE));
   camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
   tutorial.attach(world, camera);
   document.getElementById('hint')?.classList.remove('hidden');
@@ -545,6 +548,11 @@ function areaHighlights(now: number): AreaHighlight[] {
 
 // Touch (mobile audit A2): every pane gets a 44 px ×, and a tap on the map closes the open Budget, Ordinances or
 // Requests pane and does nothing else (it must not place or paint what is under the finger).
+// Touch: a tap with a building tool, or a finished drag, only aims; ✓ places it, ✗ drops it (input.aim, src/ui/AimConfirm.ts).
+const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => input.cancelAim());
+/** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
+function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); state.history.undo(); }
+function redoStep(): void { input.cancelAim(); sfx.redo(state.history.canRedo); redo(); }
 let infoAnchorFor = '';
 const paneClose = new PaneClose(document.body, [
   { el: () => document.getElementById('econ-panel'), close: () => { if (econPanel.isOpen) econPanel.toggle(); } },
@@ -619,8 +627,8 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'save':   saveLoadPanel.showSave(); break;
       case 'load':   saveLoadPanel.showLoad(); break;
       case 'tutorial': askTutorial(); break;
-      case 'undo':   sfx.undo(state.history.canUndo); state.history.undo(); break;
-      case 'redo':   sfx.redo(state.history.canRedo); redo(); break;
+      case 'undo':   undo(); break;
+      case 'redo':   redoStep(); break;
       case 'budget':     togglePanel('budget'); break;
       case 'ordinances': togglePanel('ordinances'); break;
       case 'requests':   togglePanel('requests'); break;
@@ -777,12 +785,11 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (key === 'z' && !e.altKey) {
       e.preventDefault();
-      if (e.shiftKey) { sfx.redo(state.history.canRedo); redo(); }
-      else { sfx.undo(state.history.canUndo); state.history.undo(); }
+      if (e.shiftKey) redoStep();
+      else undo();
     } else if (key === 'y' && e.ctrlKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      sfx.redo(state.history.canRedo);
-      redo();
+      redoStep();
     }
     return; // leave every other Ctrl/Cmd combo (reload, copy, …) to the browser
   }
@@ -1140,6 +1147,13 @@ function frame(now: number): void {
   requestLog.update();
   keepToastsClear();
   paneClose.update();
+  {
+    const aim = input.aim;
+    aimConfirm.update(aim ? {
+      x: camera.worldToScreenX(Projection.tileToWorldX(aim.tile.tx + 0.5)), y: camera.worldToScreenY(Projection.tileToWorldY(aim.tile.ty + 0.5)),
+      half: TILE_SIZE * camera.zoom / 2,
+    } : null, window.innerWidth, window.innerHeight);
+  }
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
   econPanel.update();
