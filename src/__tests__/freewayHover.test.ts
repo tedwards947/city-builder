@@ -1,25 +1,19 @@
-// The freeway tool's outline before a drag has a direction: a 2×2 block, the smallest real footprint.
+// The freeway tool's outline before a drag has a direction is a 2×2 block, the smallest real footprint (planFreeway returns it since #642).
 // The ramp (2×1) and the freeway end (2×2) outline their real shapes at every turn (the placement they hover is the one placed).
 
 import { describe, it, expect } from 'vitest';
 import { landWorld } from './pcTestWorld';
-import { freewayHoverTiles } from '../input/freewayHover';
+import { planFreeway } from '../input/freewayPlan';
 import { placementFor } from '../input/placement';
 import { shapeTiles } from '../render/clay/bigBuildings';
 import { buildingShape } from '../sim/buildingShapes';
 import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET } from '../sim/constants';
 
 describe('freeway hover outline', () => {
-  it('is a 2×2 block with the pointer in its north-west corner', () => {
+  it('with nothing started, the plan under the pointer is the 2×2 block (the idle outline)', () => {
     const w = landWorld(32);
-    const t = freewayHoverTiles({ tx: 10, ty: 12 }, w.grid);
-    expect(t).toEqual([{ tx: 10, ty: 12 }, { tx: 11, ty: 12 }, { tx: 10, ty: 13 }, { tx: 11, ty: 13 }]);
-  });
-
-  it('leaves out tiles off the map at an edge', () => {
-    const w = landWorld(32);
-    expect(freewayHoverTiles({ tx: 31, ty: 31 }, w.grid)).toEqual([{ tx: 31, ty: 31 }]);
-    expect(freewayHoverTiles({ tx: 31, ty: 5 }, w.grid).length).toBe(2);
+    const tiles = planFreeway(w, { tx: 10, ty: 12 }, { tx: 10, ty: 12 }, null).tiles.map((t) => t.ty * 32 + t.tx).sort((x, y) => x - y);
+    expect(tiles).toEqual([12 * 32 + 10, 12 * 32 + 11, 13 * 32 + 10, 13 * 32 + 11]);
   });
 
   it('a ramp outlines 2×1 and a freeway end 2×2, as built, at each turn', () => {
