@@ -544,8 +544,11 @@ export function connectionRows(world: World, i: number): string {
   const c = connectionTradeAt(world, i);
   if (!c) return "";
   const n = (v: number): string => (Math.round(v * 10) / 10).toLocaleString("en-US");
+  // A freeway point (owner's wording, 2026-12-04): locked until its population, then "not joined" until a freeway runs to it.
+  if (c.kind === 'freeway' && c.locked) return `<div class="ti-detail">${t("ui.tileInfo.connectionFreewayLocked", {n: c.unlockAt.toLocaleString("en-US")})}</div>`;
+  if (c.kind === 'freeway' && !c.joined) return `<div class="ti-detail" style="color:#e8b030">${t("ui.tileInfo.connectionFreewayOpen")}</div>`;
   if (!c.joined) {
-    const how = c.kind === 'highway' ? t("ui.tileInfo.connectionBuildHighway") : c.kind === 'freeway' ? t("ui.tileInfo.connectionBuildFreeway") : t("ui.tileInfo.connectionBuildRail");
+    const how = c.kind === 'highway' ? t("ui.tileInfo.connectionBuildHighway") : t("ui.tileInfo.connectionBuildRail");
     return `<div class="ti-detail">${t("ui.tileInfo.connectionPoint")}</div><div class="ti-detail" style="color:#e8b030">${how}</div>`;
   }
   let html = `<div class="ti-detail">${t("ui.tileInfo.connectionPoint")}</div><div class="ti-detail">${t("ui.tileInfo.connectionJoined")}</div>`;

@@ -92,7 +92,7 @@
 import { isAccessRoad, isLimitedAccess } from '../roadRules';
 import { doorTile, levelWeight } from '../lots';
 import { World } from '../World';
-import { isEntryTile, openFreeways, freewayEntryLead } from '../connections';
+import { isEntryTile, openFreeways, freewayEntryLead, connectionLocked } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
 import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from '../constants';
 import { railLinks, rampOther, isLevelCrossing, LINK_N, LINK_E, LINK_S, LINK_W } from '../rail';
@@ -422,7 +422,7 @@ export class TransitSystem {
     if (world.freewayVersion !== 0) {
       h = Math.imul(h ^ world.freewayVersion, 0x85ebca6b);
       // Freeway points at the edge (a point added or removed changes where trips may enter).
-      for (const c of world.connections) if (c.kind === 'freeway') h = Math.imul(h ^ (c.tile + 1), 0x9e3779b1);
+      for (const c of world.connections) if (c.kind === 'freeway') h = Math.imul(h ^ (c.tile + 1) ^ (connectionLocked(world, c) ? 0x40000000 : 0), 0x9e3779b1);   // a point opening counts as a road edit
       if (hasFreewayJoinProviders()) {
         freewayJoins(world, (lead, road, time) => {
           h = Math.imul(h ^ lead, 0x9e3779b1);

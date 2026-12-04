@@ -36,7 +36,7 @@ import { addDoorProvider, addTripProvider, servedAtDoors, ON_FREEWAY, FREEWAY_SL
 import { RAIL_GROUND, ZONE_C } from './constants';
 import { openRails } from './connectionRail';
 import { levelWeight } from './lots';
-import { connectionOn, isJoined, openHighways, openFreeways, freewayEntryLead, type Connection } from './connections';
+import { connectionOn, connectionLocked, isJoined, openHighways, openFreeways, freewayEntryLead, type Connection } from './connections';
 import { gatewayCapacity, touristsArriving } from './leisureTraffic';
 import { commuters } from './commuters';
 
@@ -153,6 +153,9 @@ export interface ConnectionTrade {
   kind: Connection['kind'];
   /** A highway (or ground track) stands on its tile. */
   joined: boolean;
+  /** A freeway point the city is still too small for (connections.ts connectionLocked), and the population it opens at (0: no lock). */
+  locked: boolean;
+  unlockAt: number;
   /** It carries traffic: a highway point with a highway on it, or a rail point whose track leads to a station with a road. Never in the tutorial city. */
   open: boolean;
   /** Tourists arriving through it, and the most it can bring. */
@@ -186,6 +189,8 @@ export function connectionTradeAt(world: World, i: number): ConnectionTrade | nu
   return {
     kind: c.kind,
     joined: isJoined(world, c),
+    locked: connectionLocked(world, c),
+    unlockAt: freeway ? c.unlockAt ?? 0 : 0,
     open,
     visitorsIn: total > 0 ? touristsArriving(world) * room / total : 0,
     visitorsCapacity: road ? cfg.visitors : BALANCE.connections.rail.visitors,

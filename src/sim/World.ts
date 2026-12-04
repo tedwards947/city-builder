@@ -383,7 +383,7 @@ export class World {
       generateForests(this.layers.vegetation, this.layers.terrain, width, height, seed, terrainOptions.vegAmount ?? 'low');
       this.grid.markAllDirty();
     }
-    this.connections = generateConnections(this);
+    this.connections = generateConnections(this, true);   // a new map: one highway point, rail points, freeway points
   }
 
   private _generateTerrain(): void {
