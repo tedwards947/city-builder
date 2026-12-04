@@ -169,15 +169,23 @@
     .pane-close { display: none; position: fixed; z-index: 57; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 0 8px 0 8px; background: rgba(255,255,255,0.1); color: #eee; font-size: 26px; line-height: 1; cursor: pointer; pointer-events: auto; }
     @media (max-width: 600px), (max-height: 500px) {
       body.hud-touch #toast-container { top: auto !important; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)) !important; transform: none; width: min(320px, calc(100vw - 160px)); align-items: flex-start; }
-      /* One toast at a time, the newest, its message cut to two lines: about 64px of lane, which the panes leave free. */
-      body.hud-touch #toast-container .toast:not(:last-child) { display: none; }
+      /* One toast at a time, its message cut to two lines: about 64px of lane, which the panes leave free. A warning or
+         alert is never pushed out by a newer info toast: info shows only when nothing else is up, the newest of each. */
+      body.hud-touch #toast-container .toast.info:has(~ .toast) { display: none; }
+      body.hud-touch #toast-container .toast:not(.info):has(~ .toast:not(.info)) { display: none; }
+      body.hud-touch #toast-container:has(.toast:not(.info)) .toast.info { display: none; }
       body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
       body.hud-touch #toast-container .toast > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     }
     /* A long press on the HUD should not start selecting its text. */
     body.hud-touch #hud, body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #music-panel, body.hud-touch #tile-info { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    /* There is no Shift key on a phone: hide the hint that says to hold it. */
-    body.hud-touch .ti-hint { display: none; }
+    /* Inspect on a touch screen (mobile audit A3, A4): the pane takes touches (a tap opens and closes Details) and sits on
+       the far side of the screen from the tapped tile (src/main.ts sets data-anchor), mirroring where the panes go. */
+    body.hud-touch #tile-info { pointer-events: auto; transform: none; top: auto; bottom: auto; left: auto; right: auto; max-width: min(300px, calc(100vw - 168px)); overflow-y: auto; }
+    body.hud-touch #tile-info[data-anchor="top"] { top: 132px; left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - 132px - 136px)); }
+    body.hud-touch #tile-info[data-anchor="bottom"] { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - 132px - 136px)); }
+    body.hud-touch #tile-info[data-anchor="left"] { top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); max-height: calc(100dvh - 52px - 136px); max-width: min(var(--ti-room-w, 999px), 300px); }
+    body.hud-touch #tile-info[data-anchor="right"] { top: 52px; right: 210px; max-height: calc(100dvh - 52px - 16px); max-width: min(var(--ti-room-w, 999px), 300px); }
     /* A dialog taller than the screen (New game on a phone on its side) scrolls instead of losing its buttons. */
     .modal { overflow-y: auto; }
     .modal-box { margin: auto; }

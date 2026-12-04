@@ -48,6 +48,8 @@ export interface TranslationSchema {
       coverageWholeCity: string;
       details: string;
       detailsHint: string;
+      detailsHintTouch: string;
+      detailsHintTouchOpen: string;
       allServicesInReach: string;
       unmetLeft: string;
       costs: string;

@@ -667,6 +667,29 @@ export class TileInfoPanel {
     window.addEventListener("keydown", (e) => { if (e.key === "Shift") this.shift = true; });
     window.addEventListener("keyup", (e) => { if (e.key === "Shift") this.shift = false; });
     window.addEventListener("blur", () => { this.shift = false; });
+    // On a touch screen there is no Shift: a tap on the pane opens and closes Details (mobile audit A4).
+    this.el.addEventListener("click", (e) => {
+      if (!this.touch()) return;
+      e.preventDefault();   // the summary's own toggle would fight this one
+      this.touchDetails = !this.touchDetails;
+      this.lastKey = "";
+      this.lastHtml = "";
+      if (this.last) this._render(this.last.world, this.last.tx, this.last.ty, this.last.paused);
+    });
+  }
+
+  /** Whether this is a touch screen (the phone HUD is on). */
+  private touch(): boolean { return document.body.classList.contains("hud-touch"); }
+  private touchDetails = false;
+  private last: { world: World; tx: number; ty: number; paused: boolean } | null = null;
+  /** Where on the screen the pane sits (touch only; see the `#tile-info[data-anchor]` rules in index.html): away from the tapped tile, so it never covers it. */
+  setAnchor(a: "top" | "bottom" | "left" | "right" | null, room?: number): void {
+    if (a === null) delete this.el.dataset.anchor; else this.el.dataset.anchor = a;
+    // The pane is no bigger than the room it has on that side of the tile (height above or below it, width beside it).
+    const wide = a === "left" || a === "right";
+    // (Custom properties, so the rules in index.html keep their own caps and take the smaller.)
+    if (a !== null && !wide && room !== undefined) this.el.style.setProperty("--ti-room-h", Math.max(80, Math.floor(room)) + "px"); else this.el.style.removeProperty("--ti-room-h");
+    if (a !== null && wide && room !== undefined) this.el.style.setProperty("--ti-room-w", Math.max(150, Math.floor(room)) + "px"); else this.el.style.removeProperty("--ti-room-w");
   }
 
   setVisible(v: boolean): void {
@@ -703,17 +726,19 @@ export class TileInfoPanel {
 
   private _render(world: World, tx: number, ty: number, paused = false): void {
     // Rebuild only when the tile or its data changed (also keeps the Details toggle where the player left it).
-    const key = `${tx},${ty},${world.tick},${world.grid.edits},${paused},${this.shift}`;
+    this.last = { world, tx, ty, paused };
+    const touch = this.touch();
+    const key = `${tx},${ty},${world.tick},${world.grid.edits},${paused},${this.shift},${this.touchDetails}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
-    const html = tileInfoHtml(world, tx, ty, paused, DEBUG, DEBUG || this.shift);
+    const html = tileInfoHtml(world, tx, ty, paused, DEBUG, DEBUG || this.shift || (touch && this.touchDetails), touch);
     if (html === this.lastHtml) return;
     this.lastHtml = html;
     this.el.innerHTML = html;
   }
 }
 
-export function tileInfoHtml(world: World, tx: number, ty: number, paused = false, debug = DEBUG, detailsOpen = debug): string {
+export function tileInfoHtml(world: World, tx: number, ty: number, paused = false, debug = DEBUG, detailsOpen = debug, touch = false): string {
     const i = world.grid.idx(tx, ty);
     const terrain = world.layers.terrain[i];
     const zone = world.layers.zone[i];
@@ -954,7 +979,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         }
       }
       html += `<details class="ti-details"${detailsOpen ? " open" : ""}><summary style="cursor:pointer;color:#9ab">${t("ui.tileInfo.details")}</summary>${det}</details>`;
-      if (!detailsOpen) html += `<div class="ti-hint" style="color:#789;font-size:10px">${t("ui.tileInfo.detailsHint")}</div>`;
+      // The hint says how to open Details: Shift on a desktop, a tap on a touch screen (and, there, how to close it again).
+      if (touch || !detailsOpen) html += `<div class="ti-hint" style="color:#789;font-size:${touch ? 11 : 10}px">${t(touch ? (detailsOpen ? "ui.tileInfo.detailsHintTouchOpen" : "ui.tileInfo.detailsHintTouch") : "ui.tileInfo.detailsHint")}</div>`;
 
       // ── Empty tile ─────────────────────────────────────────────────────────────
     } else {
