@@ -132,15 +132,46 @@
       body.hud-touch #paused-chip { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; }
       body.hud-touch:not(.title-up) #music-panel { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; min-width: 0; max-width: calc(100vw - 130px); }
       body.hud-touch:not(.title-up) .mp-menu { top: auto; bottom: calc(100% + 6px); max-height: 50vh; }
+      /* `right` is !important: main.ts sets it inline beside the HUD column (the desktop place), which squeezed these
+         panels to a word per line on a phone (mobile audit, docs/MOBILE_AUDIT.md). They take a set width and stop
+         above the music box. */
       body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
-        top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); right: auto; min-width: 0;
-        width: auto; max-width: calc(100vw - 350px); max-height: calc(100dvh - 64px); overflow-y: auto; }
+        top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); right: auto !important; min-width: 0;
+        width: min(380px, calc(100vw - 400px)); max-width: none; max-height: calc(100dvh - 120px); overflow-y: auto; }
+      /* Fly-outs and the open toolbar draw over these panels, not under them. */
+      body.hud-touch #hud { z-index: 55; }
+      body.hud-touch #speedbar, body.hud-touch #paused-chip { z-index: 56; }
+      /* The song list, the zone +/- and the speed buttons were 22-28px: big enough to hit with a thumb. */
+      body.hud-touch .ep-btn { min-width: 34px; min-height: 34px; }
+      body.hud-touch .speed { padding: 9px 8px; }
+      body.hud-touch .mp-menu-item { padding: 10px 8px; }
+    }
+    /* A phone on its side: the toolbar goes four wide so Undo, Redo and Menu are not below the screen's edge. */
+    @media (max-height: 500px) {
+      body.hud-touch #toolbar { grid-template-columns: repeat(4, 40px); }
+      body.hud-touch .tut-card { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; width: min(520px, calc(100vw - 400px)); }
+      /* The music box stays left of the toolbar, and a tall fly-out (Views) scrolls. */
+      body.hud-touch:not(.title-up) #music-panel { max-width: calc(100vw - 420px); }
+      body.hud-touch .tb-fly { max-height: calc(100dvh - 66px); overflow-y: auto; }
     }
     @media (max-width: 600px) {
-      /* Portrait: below the folded city pane, left of the toolbar; the whole width when the toolbar is put away. */
-      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log { top: 132px; max-width: calc(100vw - 124px); max-height: calc(100dvh - 144px); }
-      body.hud-touch.tools-hidden #econ-panel, body.hud-touch.tools-hidden #ordinance-panel, body.hud-touch.tools-hidden #request-log { max-width: calc(100vw - 16px); }
+      /* Portrait: the toolbar three wide (140px), the panels below the folded city pane and left of the toolbar's
+         column, whether or not it is put away, so the right-hand strip of the map stays free to play on. */
+      body.hud-touch #toolbar { grid-template-columns: repeat(3, 40px); }
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log { top: 132px; width: min(380px, calc(100vw - 168px)); max-height: calc(100dvh - 210px); }
+      /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
+      body.hud-touch .tb-fly { max-width: calc(100vw - 168px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
+    /* Text fields at 16px or more, so iOS does not zoom the page when one is focused (and leave it zoomed). */
+    body.hud-touch input[type=number], body.hud-touch input[type=text], body.hud-touch select { font-size: 16px; }
+    /* A long press on the HUD should not start selecting its text. */
+    body.hud-touch #hud, body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #music-panel, body.hud-touch #tile-info { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    /* There is no Shift key on a phone: hide the hint that says to hold it. */
+    body.hud-touch .ti-hint { display: none; }
+    /* A dialog taller than the screen (New game on a phone on its side) scrolls instead of losing its buttons. */
+    .modal { overflow-y: auto; }
+    .modal-box { margin: auto; }
+    @media (max-height: 500px) { .modal-box { padding: 16px 20px; } .modal-box h2 { margin-bottom: 10px; } .field { margin-bottom: 10px; } }
     /* ── Toolbar: icon palette under the stats panel (built by src/ui/Toolbar.ts) ── */
     #hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     #toolbar { position: relative; pointer-events: auto; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 6px; padding: 6px; display: grid; grid-template-columns: repeat(2, 40px); gap: 4px; }
