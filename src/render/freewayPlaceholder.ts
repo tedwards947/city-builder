@@ -11,18 +11,18 @@
 //   - a pale edge (the barrier) on every side the run does not continue through: the long sides and the ends;
 //   - a dashed lane line between the two lines of the run (pair: the shared edge; corner: round the inner tile);
 //   - a soft shadow on the ground, and square pillars every two tiles under the deck's front edge.
-// Interchange pieces (sim/freewayPieces.ts) are drawn here too, by `drawFreewayPiece`: the RAMP is a wedge rising
-// from the street to the deck's height, the TRUMPET a descending slab with a loop road at its foot, the DIAMOND four corner ramps either side of the crossing road, the CLOVERLEAF a cross of two raised arms over four corner loops. Both stand on
+// Interchange pieces (sim/freewayPieces.ts) are drawn here too, by `drawFreewayPiece`: the RAMP is a strip alongside the run rising
+// from its stub to the deck's height, the END a descending slab with a loop road at its foot (to be redrawn by graphics), the DIAMOND four such ramps round the crossing road, the CLOVERLEAF a cross of two raised arms over four corner loops. Both stand on
 // the ground (no deck tile in the layer) and are drawn from their `buildingShape`, turned by `rot`; one that joins
 // nothing yet (`freewayPieceJoined`) is drawn rust-coloured.
-// The DIAMOND is four corner ramps either side of the crossing road; the CLOVERLEAF a cross of two raised arms
+// The DIAMOND is four alongside ramps round the crossing road; the CLOVERLEAF a cross of two raised arms
 // with a loop road in each corner.
 
 import type { World } from '../sim/World';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined } from '../sim/freewayPieces';
 import { buildingShape } from '../sim/buildingShapes';
 import { hasFreeway, freewayLinks, freewayUnit, isFreewayLead, isFreewayCorner, freewaySide } from '../sim/freeway';
-import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -140,19 +140,22 @@ export function drawFreewayPiece(ctx: Ctx, world: World, tx: number, ty: number,
   // Every tile of the piece is paved at the ground.
   ctx.fillStyle = COLOUR.pad;
   for (const [dx, dy] of tiles) ctx.fillRect(Math.floor(sx + (tx + dx) * T), Math.floor(sy + (ty + dy) * T), Math.ceil(T), Math.ceil(T));
-  if (kind === BUILDING_FREEWAY_RAMP) {
-    // From the street (the anchor's far edge, ground) up to the high end's far edge, deck height. Walls first, then the surface.
-    const a = 0.12, b = 0.88;
-    poly([[0, a, 0], [2, a, 1], [2, a, 0], [0, a, 0]], COLOUR.face);
-    poly([[0, b, 0], [2, b, 1], [2, b, 0], [0, b, 0]], COLOUR.face);
-    poly([[0, a, 0], [2, a, 1], [2, b, 1], [0, b, 0]], top);
+  // One alongside ramp in row `v`, from its stub's outer edge at u = `from` to its merge tile's far edge at u = `to`
+  // (four tiles): flat on the stub, climbing over the next two, at deck height on the merge tile.
+  const strip = (from: number, to: number, v: number): void => {
+    const s = Math.sign(to - from), a = v + 0.12, b = v + 0.88, u1 = from + s, u3 = from + 3 * s;
+    for (const w of [a, b]) poly([[u1, w, 0], [u3, w, 1], [to, w, 1], [to, w, 0]], COLOUR.face);
+    poly([[from, a, 0], [u1, a, 0], [u3, a, 1], [to, a, 1], [to, b, 1], [u3, b, 1], [u1, b, 0], [from, b, 0]], top);
     if (T >= 8) {
-      const edge = (v: number): void => { ctx.strokeStyle = COLOUR.edge; ctx.lineWidth = Math.max(2, T * 0.07); const [x0, y0] = pt(0, v, 0), [x1, y1] = pt(2, v, 1); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
-      edge(a); edge(b);
       ctx.strokeStyle = COLOUR.lane; ctx.lineWidth = Math.max(1, T * 0.06); ctx.setLineDash([T * 0.2, T * 0.2]);
-      const [x0, y0] = pt(0, 0.5, 0), [x1, y1] = pt(2, 0.5, 1); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath();
+      ([[from, 0], [u1, 0], [u3, 1], [to, 1]] as const).forEach(([u, h], k) => { const [x, y] = pt(u, v + 0.5, h); if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke(); ctx.setLineDash([]);
     }
-  } else if (kind === BUILDING_FREEWAY_TRUMPET) {
+  };
+  if (kind === BUILDING_FREEWAY_RAMP) {
+    strip(0, 4, 0);
+  } else if (kind === BUILDING_FREEWAY_END) {
     // A slab two tiles wide down from the run's end (east, deck height) to the middle of the block, and a loop road
     // at its foot that takes the traffic round and out to the highway on the west.
     poly([[1, 0.08, 0], [2, 0.08, 1], [2, 0.08, 0], [1, 0.08, 0]], COLOUR.face);
@@ -168,18 +171,8 @@ export function drawFreewayPiece(ctx: Ctx, world: World, tx: number, ty: number,
     // The way out west, along the middle of the block.
     ctx.strokeStyle = top; ctx.lineWidth = T * 0.34; ctx.beginPath(); { const [x0, y0] = pt(0, 1, 0), [x1, y1] = pt(0.3, 1, 0); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); } ctx.stroke();
   } else if (kind === BUILDING_FREEWAY_DIAMOND) {
-    // Four single-tile ramps at the corners, each rising from the outside edge to the deck's edge (rows 1–2 at rotation 0).
-    for (const [dx, dy] of [[0, 0], [2, 0], [0, 3], [2, 3]] as const) {
-      const [v0, v1] = dy === 0 ? [dy, dy + 1] : [dy + 1, dy];   // towards the deck: south from the top pair, north from the bottom pair
-      poly([[dx + 0.12, v0, 0], [dx + 0.12, v1, 1], [dx + 0.12, v1, 0], [dx + 0.12, v0, 0]], COLOUR.face);
-      poly([[dx + 0.88, v0, 0], [dx + 0.88, v1, 1], [dx + 0.88, v1, 0], [dx + 0.88, v0, 0]], COLOUR.face);
-      poly([[dx + 0.12, v0, 0], [dx + 0.12, v1, 1], [dx + 0.88, v1, 1], [dx + 0.88, v0, 0]], top);
-      if (T >= 8) {
-        ctx.strokeStyle = COLOUR.lane; ctx.lineWidth = Math.max(1, T * 0.06); ctx.setLineDash([T * 0.18, T * 0.18]);
-        const [x0, y0] = pt(dx + 0.5, v0, 0), [x1, y1] = pt(dx + 0.5, v1, 1);
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
-      }
-    }
+    // Four alongside ramps, their stubs beside the crossing road (column 4 at rotation 0), the deck on rows 1–2.
+    for (const v of [0, 3]) { strip(4, 0, v); strip(5, 9, v); }
   } else if (kind === BUILDING_FREEWAY_CLOVERLEAF) {
     // A loop road in each corner, on the ground; then the two raised arms crossing in the middle.
     const n = 6;

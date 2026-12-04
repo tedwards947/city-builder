@@ -145,15 +145,15 @@ describe('a freeway point', () => {
 });
 
 describe('what travels through an open freeway point', () => {
-  // A street along y = 10 with homes, shops and industry on it. A ramp at x 15 goes up to a freeway
+  // A street along y = 10 with homes, shops and industry on it. A street at x 15 leads down to a ramp (x 16–19, row 19) onto a freeway
   // along rows 20–21 that runs west to the map's edge, where the point is.
   function town(): void {
     for (let x = 2; x <= 40; x++) expect(w.setRoad(x, 10, ROAD_STREET)).toBe(true);
     for (let x = 4; x <= 9; x++) zone(x, 9, ZONE_R, 2);
     for (let x = 4; x <= 9; x++) zone(x, 11, ZONE_C, 3);
     for (let x = 30; x <= 35; x++) zone(x, 9, ZONE_I, 3);
-    for (let y = 11; y <= 17; y++) expect(w.setRoad(15, y, ROAD_STREET)).toBe(true);
-    expect(w.placeBuilding(15, 18, RAMP, 1)).toBe(true);                  // low (15, 18), high (15, 19), beside the lead row 20
+    for (let y = 11; y <= 19; y++) expect(w.setRoad(15, y, ROAD_STREET)).toBe(true);
+    expect(w.placeBuilding(16, 19, RAMP, 0)).toBe(true);                  // stub (16, 19) at the street's end, merge tile (19, 19) beside the lead row 20
   }
 
   it('export trucks drive out along the freeway, up to its room, and earn as at a highway point', () => {
@@ -219,7 +219,7 @@ describe('what travels through an open freeway point', () => {
   it('carries nothing while the run does not reach the city, or in the tutorial city', () => {
     town();
     expect(addFreewayConnection(w, MOUTH())).toBe(true);
-    runEast(0, 10, 20);                                                   // stops short of the ramp at x 15
+    runEast(0, 10, 20);                                                   // stops short of the ramp's merge tile at x 19
     const t = traffic();
     expect(t.exports.field.doorLoad[freewayNode(t, idx(0, 20))]).toBe(0);
     expect(connectionExportIncome(w)).toBe(0);

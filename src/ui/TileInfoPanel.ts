@@ -10,7 +10,7 @@ import { connectionTradeAt } from '../sim/connectionTraffic';
 import { railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
 import { hasFreeway, freewayOpenEnd } from '../sim/freeway';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
-import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET } from '../sim/constants';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END } from '../sim/constants';
 import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
 import { seatWords, seatsView, homeSeatState } from './capacityFormat';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
@@ -218,7 +218,7 @@ export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_STATION_ELEVATED]: "buildings.stationElevated",
   [BUILDING_RAMP_ELEVATED]: "buildings.rampElevated",
   [BUILDING_FREEWAY_RAMP]: "buildings.freewayRamp",
-  [BUILDING_FREEWAY_TRUMPET]: "buildings.freewayTrumpet",
+  [BUILDING_FREEWAY_END]: "buildings.freewayEnd",
   36: "buildings.freewayDiamond",       // BUILDING_FREEWAY_DIAMOND
   37: "buildings.freewayCloverleaf",    // BUILDING_FREEWAY_CLOVERLEAF
   [BUILDING_RAMP_SUBWAY]: "buildings.rampSubway",
@@ -530,10 +530,10 @@ export function freewayRows(world: World, i: number): string {
   if (hasFreeway(world, i)) {
     html += `<div class="ti-detail" style="margin-top:4px">${t("ui.freeway.name")}</div>`;
     if (d) html += `<div class="ti-detail" style="color:${tone(freewayLoad(world, d, i))}">${t("ui.freeway.carries", {n: n(freewayVolume(world, d, i)), cap: n(freewayCapacity())})}</div>`;
-    // An end with nothing joined and no trumpet standing at it.
+    // An end with nothing joined and no freeway end standing at it.
     const lead = freewayLeadFor(world, i);
     const open = [1, 2, 4, 8].some((dir) => freewayOpenEnd(world, i, dir) >= 0);
-    if (open && !freewayPieces(world).some((p) => (p.kind === BUILDING_FREEWAY_TRUMPET || p.kind === 37) && p.links.leads.includes(lead))) {   // a trumpet or a cloverleaf (37) ends a run
+    if (open && !freewayPieces(world).some((p) => (p.kind === BUILDING_FREEWAY_END || p.kind === 37) && p.links.leads.includes(lead))) {   // a freeway end or a cloverleaf (37) ends a run
       html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.notJoined")}</div>`;
     }
   }

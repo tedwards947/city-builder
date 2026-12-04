@@ -320,6 +320,9 @@ function showLoadNotes(world: World): void {
   if (world.loadNotes.stationsRebuilt) {
     toastPanel.showToast(t('ui.toast.stationsRebuiltTitle'), t('ui.toast.stationsRebuilt', { n: world.loadNotes.stationsRebuilt }), 'info');
   }
+  if (world.loadNotes.freewayPiecesRemoved) {
+    toastPanel.showToast(t('ui.toast.freewayPiecesTitle'), t('ui.toast.freewayPieces', { n: world.loadNotes.freewayPiecesRemoved, money: formatMoney(world.loadNotes.freewayPiecesRefund ?? 0) }), 'info');
+  }
   world.loadNotes = {};
 }
 

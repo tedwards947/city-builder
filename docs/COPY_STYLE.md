@@ -20,7 +20,7 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 | Time | **day** (game time shown to players); **quarter** for 90 days (the felt-tax window, owner 2026-11-29). Use ticks only in developer views | "tick" in player copy, "/tick" |
 | Remove a building | **Bulldoze** (verb), **bulldozing** | Clear, Demolish, Demolition |
 | Spelling | **American** (neighborhood, center, harbor, color); owner decision 2026-12-01 | British forms ("neighbourhood", "centre"), mixed spellings in one file |
-| Roads | **street**, **avenue**, **highway** (the starting road link to the region), **freeway** (raised, unlocks at 20k), **ramp**, **freeway end** (the trumpet piece); interchange names as the toolbar gives them | "motorway", "interstate", "expressway" |
+| Roads | **street**, **avenue**, **highway** (the starting road link to the region), **freeway** (raised, unlocks at 20k), **ramp**, **freeway end** (the 2×2 piece that brings a freeway down to a road); interchange names as the toolbar gives them | "motorway", "interstate", "expressway" |
 | Zoned parcels | **lot** for a merged 2×2 site; **tile** for a grid square | "tiles" when the player means buildings |
 
 ## Formats

@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_TRUMPET, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -268,18 +268,22 @@ for (const kind of [BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY]) {
   setBuildingShape(kind, [[0, 0], [1, 0]], ['rampLow', 'rampHigh']);
 }
 // The freeway pieces (FREEWAY_DESIGN.md; what each joins is in sim/freewayPieces.ts, which must agree
-// with these shapes). Both stand on the ground and turn four ways. RAMP: 2×1, the anchor is the LOW end
-// (at a road) and (1, 0) at rotation 0 the HIGH end, which stands beside the freeway. TRUMPET: a 2×2
-// block, anchor at its top-left; at rotation 0 the freeway run ends into its east side and the highway
-// leaves from its west side. (Shapes for the debug build: graphics may resize them before a player sees one.)
-setBuildingShape(BUILDING_FREEWAY_RAMP, [[0, 0], [1, 0]]);
-setBuildingShape(BUILDING_FREEWAY_TRUMPET, block(2, 2));
-// DIAMOND: four ramp tiles that do NOT touch, at the corners where a road passes under a freeway. At
-// rotation 0 the freeway runs west–east on rows 1 and 2 and the road north–south in column 1; the ramps
-// are (0, 0), (2, 0), (0, 3) and (2, 3), the anchor the north-west one. It turns two ways (rotation 1: the
-// freeway runs north–south). CLOVERLEAF: a CLOVERLEAF_SIZE block, anchor at its top-left, the same every
+// with these shapes). All stand on the ground. Shapes from the owner-approved mock-ups (2026-12-04).
+// RAMP: a 1×4 strip that runs ALONGSIDE a freeway and turns four ways. At rotation 0 the anchor (0, 0) is
+// the STUB, at ground level, which joins the road straight beyond it at (−1, 0); (1, 0) and (2, 0) climb;
+// (3, 0) is the MERGE tile, which stands beside the run (on either side of the strip).
+// END: a 2×2 block in line with a run's end, ramping down to the ground. Anchor at its top-left; at
+// rotation 0 the run ends into its east side and each of its two lanes joins the road straight beyond
+// its west side.
+setBuildingShape(BUILDING_FREEWAY_RAMP, [[0, 0], [1, 0], [2, 0], [3, 0]]);
+setBuildingShape(BUILDING_FREEWAY_END, block(2, 2));
+// DIAMOND: four ramps (each as the RAMP above) round a road passing under a freeway. At rotation 0 the
+// freeway runs west–east on rows 1 and 2 and the road north–south in column 4; the ramps lie in rows 0
+// and 3, columns 0–3 and 5–8, with their stubs beside the road (columns 3 and 5) and their merge tiles
+// at the far ends. The anchor is the north-west tile. It turns two ways (rotation 1: the freeway runs
+// north–south). CLOVERLEAF: a CLOVERLEAF_SIZE block, anchor at its top-left, the same every
 // way round, so it is never turned. Each of its four sides takes a freeway's end or a highway at its middle two tiles.
-setBuildingShape(BUILDING_FREEWAY_DIAMOND, [[0, 0], [2, 0], [0, 3], [2, 3]]);
+setBuildingShape(BUILDING_FREEWAY_DIAMOND, [0, 3].flatMap((dy) => [0, 1, 2, 3, 5, 6, 7, 8].map((dx): [number, number] => [dx, dy])));
 setPlacementRules(BUILDING_FREEWAY_DIAMOND, { twoWay: true });
 setBuildingShape(BUILDING_FREEWAY_CLOVERLEAF, block(CLOVERLEAF_SIZE, CLOVERLEAF_SIZE));
 setPlacementRules(BUILDING_FREEWAY_CLOVERLEAF, { noRotation: true });
