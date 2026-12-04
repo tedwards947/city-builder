@@ -1,0 +1,433 @@
+// Freeway art (FREEWAY_DESIGN.md phase 5), drawn in code in the clay look like the roads and the elevated rail.
+// The owner's picks (2026-12-04, art/clay-set mock-up rounds 1–6): the Brutalist look, the deck 9 m up.
+// Reads the sim only through sim/freeway.ts and sim/freewayPieces.ts.
+//
+// Geometry, in tiles (one tile is 17 m, docs/SCALE.md):
+//   - a pair is 2 tiles wide: two carriageways of three lanes, a concrete barrier on the outer edges and down the
+//     middle (the pair's shared edge);
+//   - a corner block is a quarter disc of radius 2 round the block's corner on the inside of the bend, so the lanes
+//     curve and line up with the pairs on both open faces;
+//   - the deck is DECK_M metres up at 0.04 tile of screen a metre (the house style: 0.12 tile a 3 m floor);
+//   - hammerhead piers stand under the deck's front edge, where they can be seen, never on a road or track;
+//   - the deck's face shows board-marked concrete, its underside a band of shade in the gap above the ground.
+// The END piece (2×2) ramps the run's two carriageways straight down onto the road beyond it. A RAMP (1×4) runs
+// alongside the run: from a street-width foot at the road it climbs beside the deck and, at deck height, its outer
+// barrier eases in on a curve to meet the freeway's (an acceleration lane). A DIAMOND is four such ramps round
+// the road passing under. The cloverleaf is drawn plainly in the same concrete until it has its own design.
+// A run end that joins nothing, and a piece that joins nothing, read as unfinished: raw pale concrete, red-and-white
+// barriers and no lane paint (rebar too, on a run's end).
+
+import type { World } from '../sim/World';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined } from '../sim/freewayPieces';
+import { buildingShape } from '../sim/buildingShapes';
+import { hasFreeway, freewayLinks, isFreewayLead, isFreewayCorner, freewaySide } from '../sim/freeway';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
+
+type Ctx = CanvasRenderingContext2D;
+type Pt = [number, number, number];
+const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;
+
+/** The deck's height, in metres, and in tiles of screen (docs/SCALE.md). */
+export const DECK_M = 9;
+export const FREEWAY_LIFT = DECK_M * 0.04;
+
+const C = {
+  asphalt: '#66696d', lane: '#eeeee8', edgeLine: '#e9c94e',
+  barrier: '#d3ccbf', barrierDark: '#a59e92',
+  face: '#aaa397', faceDark: '#827b70', marks: 'rgba(70,62,52,0.2)',
+  pier: '#b7b0a3', pierDark: '#837c71',
+  raw: '#d9d3c4', underside: 'rgba(12,16,20,0.42)', shadow: 'rgba(15,20,25,0.22)',
+  hazard: '#d2412f', hazardLight: '#f4f1ea', rebar: '#8a5a3c', giveWay: '#ece5d2',
+  verge: '#4b6a45', vergeEdge: '#40603b',   // the mown grass a piece stands in
+};
+const FACE_H = 0.15;   // the deck's face, in tiles of screen
+const ROAD_ASPHALT = ['', '#63676e', '#585c63', '#42464d'];   // street, avenue, highway (clay/roads.ts)
+
+// Across one carriageway (1 tile), from its outer edge: barrier, edge line, two dashed lane lines, inner edge line.
+const BAR = 0.07, EDGE_OUT = 0.14, DASH = [0.41, 0.68], EDGE_IN = 0.93;
+
+interface Unit { bottom: number; draw: (pass: 'shadow' | 'pier' | 'deck') => void }
+
+/** A ramp's lane width and how far its merge runs, in tiles (owner, 2026-12-04: slim, one lane of 5 m; a long merge). */
+const RAMP_W = 0.3, RAMP_MERGE = 2;
+
+/** The freeway over the tiles x0..x1, y0..y1 (the view), with the map's origin at screen (sx, sy) and `T` pixels a tile. */
+export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: number, x0: number, y0: number, x1: number, y1: number): void {
+  const { width, height } = world.grid;
+  const pieces = world.buildings.filter((b) => isFreewayPiece(b.kind));
+  if (world.freewayVersion === 0 && pieces.length === 0) return;
+  const L = FREEWAY_LIFT * T;
+  // A deck is lifted up the page, so rows below the view can show in it.
+  const xa = Math.max(0, x0 - 2), xb = Math.min(width - 1, x1 + 2), ya = Math.max(0, y0 - 1), yb = Math.min(height - 1, y1 + 2);
+  const free = (tx: number, ty: number): boolean => { if (!world.grid.inBounds(tx, ty)) return false; const i = ty * width + tx; return world.layers.roadClass[i] === 0 && world.layers.rail[i] === 0; };
+  const pieceAt = (tx: number, ty: number): boolean => world.grid.inBounds(tx, ty) && isFreewayPiece(world.layers.building[ty * width + tx]);
+  const units: Unit[] = [];
+  const seen = new Set<number>();
+  for (let ty = ya; ty <= yb; ty++) for (let tx = xa; tx <= xb; tx++) {
+    const i = ty * width + tx;
+    if (!hasFreeway(world, i)) continue;
+    if (isFreewayCorner(world, i)) {
+      const q = (world.layers.freeway[i] >> FREEWAY_QUAD_SHIFT) & 3, bx = tx - (q & 1), by = ty - (q >> 1), key = by * width + bx;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      units.push(cornerUnit(ctx, sx, sy, T, L, bx, by, (world.layers.freeway[i] >> FREEWAY_SIDE_SHIFT) & 3, free));
+    } else if (isFreewayLead(world, i)) {
+      const side = freewaySide(world, i), links = freewayLinks(world, i);
+      const px = side === LINK_E ? 1 : side === LINK_W ? -1 : 0, py = side === LINK_S ? 1 : side === LINK_N ? -1 : 0;
+      const alongX = py !== 0;   // the run goes east–west when the partner is north or south
+      // An end with no join is unfinished, unless a piece takes it or it runs off the map (a freeway point's mouth).
+      const open = (dir: number, ox: number, oy: number): boolean => !(links & dir) && world.grid.inBounds(tx + ox, ty + oy) && !pieceAt(tx + ox, ty + oy);
+      const ends = alongX ? { a: open(LINK_W, -1, 0), b: open(LINK_E, 1, 0) } : { a: open(LINK_N, 0, -1), b: open(LINK_S, 0, 1) };
+      units.push(pairUnit(ctx, sx, sy, T, L, Math.min(tx, tx + px), Math.min(ty, ty + py), alongX, ends, (tx + ty) % 2 === 0, free));
+    }
+  }
+  for (const b of pieces) {
+    if (b.tx < x0 - 7 || b.tx > x1 + 7 || b.ty < y0 - 7 || b.ty > y1 + 8) continue;
+    units.push(...pieceUnits(ctx, world, b.tx, b.ty, b.kind, b.rot ?? 0, sx, sy, T, L, free));
+  }
+  if (units.length === 0) return;
+  units.sort((a, b) => a.bottom - b.bottom);
+  ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  for (const u of units) u.draw('shadow');
+  for (const u of units) u.draw('pier');
+  for (const u of units) u.draw('deck');
+  ctx.restore();
+}
+
+/** The face under a deck outline: the outline again, a face's depth lower, with two board-mark lines across it. */
+function face(ctx: Ctx, path: Path2D, T: number, marks: boolean): void {
+  const h = FACE_H * T;
+  ctx.save(); ctx.translate(0, h); ctx.fillStyle = C.face; ctx.fill(path); ctx.restore();
+  ctx.save(); ctx.translate(0, h * 0.5); ctx.fillStyle = C.faceDark; ctx.globalAlpha = 0.3; ctx.fill(path); ctx.restore();
+  if (marks && T >= 14) {
+    ctx.strokeStyle = C.marks; ctx.lineWidth = 1;
+    for (const f of [0.38, 0.72]) { ctx.save(); ctx.translate(0, h * f); ctx.stroke(path); ctx.restore(); }
+  }
+}
+
+/** A hammerhead pier standing at ground point (gx, gy), up to the deck's underside. */
+function pier(ctx: Ctx, gx: number, gy: number, T: number, L: number): void {
+  const top = gy - L + FACE_H * T * 0.9;
+  if (gy - top < 1) return;
+  const w = T * 0.24, g = ctx.createLinearGradient(gx - w / 2, 0, gx + w / 2, 0);
+  g.addColorStop(0, C.pier); g.addColorStop(1, C.pierDark); ctx.fillStyle = g;
+  ctx.fillRect(gx - w / 2, top, w, gy - top);
+  const cap = Math.min(T * 0.1, (gy - top) * 0.5);
+  ctx.fillStyle = C.pierDark; ctx.beginPath();
+  ctx.moveTo(gx - T * 0.36, top); ctx.lineTo(gx + T * 0.36, top); ctx.lineTo(gx + T * 0.12, top + cap); ctx.lineTo(gx - T * 0.12, top + cap); ctx.fill();
+}
+
+/** Red-and-white barrier blocks filling (x, y, w, h), striped along its length. */
+function hazard(ctx: Ctx, x: number, y: number, w: number, h: number, vertical: boolean): void {
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = C.hazardLight; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = C.hazard;
+  const n = Math.max(2, Math.round((vertical ? h : w) / Math.max(3, Math.min(w, h) * 1.4)));
+  for (let k = 0; k < n; k += 2) { if (vertical) ctx.fillRect(x, y + (k * h) / n, w, h / n); else ctx.fillRect(x + (k * w) / n, y, w / n, h); }
+  ctx.restore();
+}
+
+function rebar(ctx: Ctx, x: number, y: number, len: number, vertical: boolean, dir: number, T: number): void {
+  if (T < 10) return;
+  ctx.strokeStyle = C.rebar; ctx.lineWidth = Math.max(1, T * 0.02); ctx.beginPath();
+  for (let k = 1; k < 8; k++) {
+    const p = (k / 8) * len;
+    if (vertical) { ctx.moveTo(x, y + p); ctx.lineTo(x + dir * T * 0.12, y + p - T * 0.02); } else { ctx.moveTo(x + p, y); ctx.lineTo(x + p + T * 0.02, y + dir * T * 0.12); }
+  }
+  ctx.stroke();
+}
+
+/** A straight pair: (ex, ey) its top-left tile, `alongX` an east–west run (2 tiles deep), else north–south (2 wide). */
+function pairUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, ex: number, ey: number, alongX: boolean, ends: { a: boolean; b: boolean }, legs: boolean, free: (tx: number, ty: number) => boolean): Unit {
+  const X = (u: number): number => sx + u * T, Y = (v: number): number => sy + v * T;
+  const w = alongX ? 1 : 2, d = alongX ? 2 : 1;
+  const x0 = X(ex), y0 = Y(ey) - L, pw = w * T, ph = d * T;
+  const rect = new Path2D(); rect.rect(Math.floor(x0), Math.floor(y0), Math.ceil(pw), Math.ceil(ph));
+  return {
+    bottom: ey + d,
+    draw: (pass) => {
+      if (pass === 'shadow') {
+        ctx.fillStyle = C.shadow; ctx.fillRect(Math.floor(x0 + L * 0.9), Math.floor(Y(ey) + 0.05 * T), Math.ceil(pw), Math.ceil(ph));
+        return;
+      }
+      if (pass === 'pier') {
+        // The deck's underside in its own shade, seen in the gap under the front edge; then the piers.
+        ctx.fillStyle = C.underside; ctx.fillRect(Math.floor(x0), Math.floor(Y(ey)), Math.ceil(pw), Math.ceil(ph));
+        if (alongX && legs && free(ex, ey + 1)) pier(ctx, X(ex + 0.5), Y(ey + 2), T, L);
+        if (!alongX && ends.b) for (const k of [0, 1]) if (free(ex + k, ey)) pier(ctx, X(ex + k + 0.5), Y(ey + 1), T, L);
+        return;
+      }
+      face(ctx, rect, T, true);
+      ctx.fillStyle = C.asphalt; ctx.fill(rect);
+      if (T < 6) return;
+      // Lanes across the run: offsets from the pair's first edge, mirrored for the second carriageway.
+      const off = (k: number): number[] => [k, 2 - k];
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, pw, ph); ctx.clip();
+      const line = (o: number, colour: string, wpx: number, dash: number[] = []): void => {
+        ctx.strokeStyle = colour; ctx.lineWidth = wpx; ctx.setLineDash(dash); ctx.beginPath();
+        if (alongX) { ctx.moveTo(x0 - 1, y0 + o * T); ctx.lineTo(x0 + pw + 1, y0 + o * T); } else { ctx.moveTo(x0 + o * T, y0 - 1); ctx.lineTo(x0 + o * T, y0 + ph + 1); }
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      if (T >= 10) {
+        const lw = Math.max(1, T * 0.03), dash = [T * 0.22, T * 0.28];
+        for (const o of [...off(EDGE_OUT), ...off(EDGE_IN)]) line(o, C.edgeLine, lw);
+        for (const k of DASH) for (const o of off(k)) line(o, C.lane, lw, dash);
+      }
+      for (const o of [BAR / 2, 2 - BAR / 2]) line(o, C.barrier, BAR * T);
+      line(1, C.barrier, BAR * 1.2 * T);
+      if (T >= 14) for (const o of [BAR, 2 - BAR]) line(o, C.barrierDark, Math.max(1, T * 0.015));
+      ctx.restore();
+      // An open end: red-and-white barriers across it and rebar sticking out.
+      const t = Math.max(2, T * 0.09);
+      for (const [isOpen, far] of [[ends.a, false], [ends.b, true]] as const) {
+        if (!isOpen) continue;
+        if (alongX) { hazard(ctx, far ? x0 + pw - t : x0, y0, t, ph, true); rebar(ctx, far ? x0 + pw : x0, y0, ph, true, far ? 1 : -1, T); }
+        else { hazard(ctx, x0, far ? y0 + ph - t : y0, pw, t, false); rebar(ctx, x0, far ? y0 + ph : y0, pw, false, far ? 1 : -1, T); }
+      }
+    },
+  };
+}
+
+/** A corner block: (bx, by) its north-west tile, `inner` the quarter on the inside of the bend (0 NW, 1 NE, 2 SW, 3 SE). */
+function cornerUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, bx: number, by: number, inner: number, free: (tx: number, ty: number) => boolean): Unit {
+  const cxT = bx + ((inner & 1) ? 2 : 0), cyT = by + ((inner >> 1) ? 2 : 0);
+  const a0 = [0, Math.PI / 2, -Math.PI / 2, Math.PI][inner], a1 = a0 + Math.PI / 2;
+  const cx = sx + cxT * T, cyG = sy + cyT * T, cy = cyG - L;
+  const disc = (lifted: boolean): Path2D => { const p = new Path2D(); const y = lifted ? cy : cyG; p.moveTo(cx, y); p.arc(cx, y, 2 * T, a0, a1); p.closePath(); return p; };
+  const deck = disc(true);
+  return {
+    bottom: by + 2,
+    draw: (pass) => {
+      if (pass === 'shadow') { ctx.save(); ctx.translate(L * 0.9, 0.05 * T); ctx.fillStyle = C.shadow; ctx.fill(disc(false)); ctx.restore(); return; }
+      if (pass === 'pier') {
+        ctx.fillStyle = C.underside; ctx.fill(disc(false));
+        // Piers under the south-facing part of the arc.
+        for (const f of [0.25, 0.5, 0.75]) {
+          const a = a0 + f * (a1 - a0);
+          if (Math.sin(a) < 0.3) continue;
+          const gx = cxT + Math.cos(a) * 1.85, gy = cyT + Math.sin(a) * 1.85;
+          if (free(Math.floor(gx), Math.floor(gy - 0.01))) pier(ctx, sx + gx * T, sy + gy * T, T, L);
+        }
+        return;
+      }
+      face(ctx, deck, T, false);
+      ctx.fillStyle = C.asphalt; ctx.fill(deck);
+      if (T < 6) return;
+      const arc = (r: number, colour: string, w: number, dash: number[] = []): void => {
+        ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath(); ctx.arc(cx, cy, r * T, a0, a1); ctx.stroke(); ctx.setLineDash([]);
+      };
+      ctx.save(); ctx.clip(deck);
+      if (T >= 10) {
+        const lw = Math.max(1, T * 0.03), dash = [T * 0.22, T * 0.28];
+        for (const r of [EDGE_OUT, EDGE_IN, 2 - EDGE_OUT, 2 - EDGE_IN]) arc(r, C.edgeLine, lw);
+        for (const k of DASH) { arc(k, C.lane, lw, dash); arc(2 - k, C.lane, lw, dash); }
+      }
+      arc(2 - BAR / 2, C.barrier, BAR * T); arc(1, C.barrier, BAR * 1.2 * T);
+      ctx.fillStyle = C.barrier; ctx.beginPath(); ctx.arc(cx, cy, BAR * T, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    },
+  };
+}
+
+/**
+ * One interchange piece anchored at (tx, ty), turned `rot`. Local coordinates (u, v, h) are in tiles at rotation 0
+ * from the anchor tile's top-left corner, h a share of the deck's height; they turn about the anchor tile's centre as
+ * building shapes do (sim/buildingShapes.ts).
+ */
+function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number, rot: number, sx: number, sy: number, T: number, L: number, free: (tx: number, ty: number) => boolean): Unit[] {
+  const links = freewayPieceLinks(world, tx, ty, kind, rot), joined = freewayPieceJoined(links);
+  const r = rot & 3, { width } = world.grid;
+  const turn = (a: number, b: number): [number, number] => (r === 0 ? [a, b] : r === 1 ? [-b, a] : r === 2 ? [-a, -b] : [b, -a]);
+  const pt = ([u, v, h]: Pt): [number, number] => { const [ra, rb] = turn(u - 0.5, v - 0.5); return [sx + (tx + 0.5 + ra) * T, sy + (ty + 0.5 + rb) * T - h * L]; };
+  /** The map tile under local tile (cu, cv). */
+  const tileAt = (cu: number, cv: number): [number, number] => { const [a, b] = turn(cu, cv); return [tx + a, ty + b]; };
+  const path = (pts: Pt[]): Path2D => { const p = new Path2D(); pts.forEach((q, k) => { const [x, y] = pt(q); if (k === 0) p.moveTo(x, y); else p.lineTo(x, y); }); p.closePath(); return p; };
+  const seg = (a: Pt, b: Pt, colour: string, w: number, dash: number[] = []): void => {
+    const [x0, y0] = pt(a), [x1, y1] = pt(b); ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+  };
+  const line = (pts: Pt[], colour: string, w: number, dash: number[] = []): void => {
+    if (pts.length < 2) return;
+    ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = dash.length ? 'butt' : 'round'; ctx.setLineDash(dash);
+    const p = new Path2D(); pts.forEach((q, k) => { const [x, y] = pt(q); if (k === 0) p.moveTo(x, y); else p.lineTo(x, y); }); ctx.stroke(p);
+    ctx.setLineDash([]); ctx.lineCap = 'butt';
+  };
+  /** Whether the local direction (du, dv) points down the screen: a wall facing it is seen. */
+  const facesViewer = (du: number, dv: number): boolean => turn(du, dv)[1] > 0.5;
+  const top = joined ? C.asphalt : C.raw;
+  const unfinished = (u: number, a: number, b: number): void => {
+    const [x, y0] = pt([u, a, 1]), [x2, y1] = pt([u, b, 1]), vertical = Math.abs(y1 - y0) > Math.abs(x2 - x);
+    const t = T * 0.09;
+    hazard(ctx, Math.min(x, x2) - (vertical ? t / 2 : 0), Math.min(y0, y1) - (vertical ? 0 : t / 2), vertical ? t : Math.abs(x2 - x), vertical ? Math.abs(y1 - y0) : t, vertical);
+  };
+  const rowOf = (cells: [number, number][]): number => Math.max(...cells.map(([cu, cv]) => tileAt(cu, cv)[1]));
+  const verge = (cells: [number, number][]): void => {
+    for (const [cu, cv] of cells) {
+      const [wx, wy] = tileAt(cu, cv), px = Math.floor(sx + wx * T), py = Math.floor(sy + wy * T), s2 = Math.ceil(T);
+      ctx.fillStyle = C.vergeEdge; ctx.fillRect(px, py, s2, s2);
+      ctx.fillStyle = C.verge; ctx.fillRect(px + 1, py + 1, s2 - 2, s2 - 2);
+    }
+  };
+
+  /**
+   * A ramp alongside the run, in local coordinates: its foot is the tile in column `fc`, row `rw`, at the road's side
+   * (towards −`dir` along u); it climbs towards `dir` and merges over the last two tiles. `into` (+1 or −1) is the side
+   * the freeway is on, across v. At the foot it narrows evenly from the street's width to one lane; it climbs over
+   * the next tiles and merges into the freeway's outer lane over the last two, and on screen its line is one smooth S.
+   */
+  const slip = (fc: number, rw: number, dir: 1 | -1, into: 1 | -1): Unit[] => {
+    const W = RAMP_W, MERGE = RAMP_MERGE, cells: [number, number][] = [0, 1, 2, 3].map((k) => [fc + dir * k, rw]);
+    const u0 = fc + (dir > 0 ? 0 : 1), ce = 4 - MERGE;               // the foot's edge; where the climb ends (along u)
+    const edge = into > 0 ? rw + 1 : rw, v0 = rw + 0.5, vEnd = edge + into * W / 2;
+    const ease = (f: number): number => { const t = Math.min(1, Math.max(0, f)); return t * t * (3 - 2 * t); };
+    const N = 64, cen: Pt[] = [], widths: number[] = [];
+    // Its line on screen is one smooth S from the foot to the end of the merge, level at both ends. Height pushes a
+    // point up the screen, so where local v runs up and down the screen (sv ±1) the sideways position is worked out
+    // from that screen line and the height; where v runs across the screen (sv 0) the two don't meet and v just eases.
+    const sv = turn(0, 1)[1], LT = FREEWAY_LIFT;
+    const Y0 = v0 * sv, Y3 = vEnd * sv - LT;
+    for (let k = 0; k <= N; k++) {
+      const a = 4 * (k / N), u = u0 + dir * a, h = ease((a - 0.35) / (ce - 0.35)), s2 = ease(a / 4);
+      const v = sv !== 0 ? (Y0 + (Y3 - Y0) * s2 + h * LT) / sv : v0 + (vEnd - v0) * s2;
+      cen.push([u, v, h]);
+      widths.push(W + (0.5 - W) * (1 - ease(a / 0.8)));
+    }
+    const side = (sgn: number): Pt[] => cen.map(([u, v, h], k) => {
+      const [u1, v1] = cen[Math.min(N, k + 1)], [ua, va] = cen[Math.max(0, k - 1)];
+      const du = u1 - ua, dv = v1 - va, l = Math.hypot(du, dv) || 1;
+      return [u - (dv / l) * sgn * widths[k] / 2, v + (du / l) * sgn * widths[k] / 2, h];
+    });
+    const sOut = (dir > 0 ? -1 : 1) * into;                            // the normal's sign on the side away from the freeway
+    const out = side(sOut), inn = side(-sOut);
+    const kw = 0.07 * T;
+    const kerbOf = (pts: Pt[]): Pt[] => pts.map(([u, v, h], k) => { const c = cen[k]; const du = u - c[0], dv = v - c[1], l = Math.hypot(du, dv) || 1; return [u + (du / l) * (kw / T / 2), v + (dv / l) * (kw / T / 2), h]; });
+    const outK = kerbOf(out), innK = kerbOf(inn), vBar = edge + into * BAR / 2;
+    // The nose: where the ramp's inner edge reaches the freeway's edge; from there it is part of the freeway.
+    const kmRaw = inn.findIndex(([, v, h]) => h > 0.99 && (into > 0 ? v >= edge : v <= edge)), km = kmRaw < 0 ? N : kmRaw;
+    const kf = Math.max(0, cen.findIndex(([, , h]) => h > 0.995));
+    const outerSeen = facesViewer(0, -into);
+    const stop = edge + into * (EDGE_OUT + 0.03);
+    const clampIn = (pts: Pt[]): Pt[] => pts.map(([u, v, h]) => [u, into > 0 ? Math.min(v, stop) : Math.max(v, stop), h]);
+    const band = (from: number, to: number): void => {
+      const pts = [...out.slice(from, to + 1), ...clampIn(inn.slice(from, to + 1)).reverse()];
+      if (!joined) { ctx.fillStyle = C.raw; ctx.fill(path(pts)); return; }
+      const g = ctx.createLinearGradient(...pt(cen[0]), ...pt(cen[Math.round(N * 0.25)]));
+      g.addColorStop(0, ROAD_ASPHALT[1]); g.addColorStop(1, C.asphalt);
+      ctx.fillStyle = from > 0 ? C.asphalt : g; ctx.fill(path(pts));
+    };
+    const marks = (): void => {
+      if (!joined || T < 10) return;
+      // Which way it runs: traffic keeps right, so the carriageway beside it runs along (n.y, −n.x), n pointing from
+      // the freeway to the ramp: an on-ramp climbs from the street, an off-ramp comes down to it (with a give-way line).
+      const [nx, ny] = turn(0, -into), [ax, ay] = turn(dir, 0), onRamp = ax * ny + ay * -nx > 0;
+      const k0 = Math.round(N * 0.16), [x0, y0] = pt(cen[k0]), [x1, y1] = pt(cen[k0 + 3]);
+      const ang = Math.atan2(y1 - y0, x1 - x0) + (onRamp ? 0 : Math.PI), al = 0.18 * T, aw = 0.08 * T;
+      ctx.save(); ctx.translate(x0, y0); ctx.rotate(ang); ctx.fillStyle = C.lane; ctx.beginPath();
+      ctx.moveTo(al / 2, 0); ctx.lineTo(al / 2 - aw, -aw * 0.8); ctx.lineTo(al / 2 - aw, -aw * 0.3); ctx.lineTo(-al / 2, -aw * 0.3);
+      ctx.lineTo(-al / 2, aw * 0.3); ctx.lineTo(al / 2 - aw, aw * 0.3); ctx.lineTo(al / 2 - aw, aw * 0.8); ctx.closePath(); ctx.fill(); ctx.restore();
+      if (!onRamp) line([[u0 + dir * 0.05, inn[0][1], 0], [u0 + dir * 0.05, out[0][1], 0]], C.giveWay, Math.max(2, T * 0.04), [T * 0.06, T * 0.05]);
+    };
+    const main: Unit = {
+      bottom: rowOf(cells) + 1,
+      draw: (pass) => {
+        if (pass === 'shadow') {
+          ctx.save(); ctx.translate(L * 0.6, 0); ctx.fillStyle = C.shadow;
+          ctx.fill(path([...out.slice(0, kf + 1).map(([u, v]) => [u, v, 0] as Pt), ...inn.slice(0, kf + 1).map(([u, v]) => [u, v, 0] as Pt).reverse()])); ctx.restore();
+          return;
+        }
+        if (pass === 'pier') {
+          if (outerSeen) for (let k = 14; k < kf; k += 14) {
+            const [u, v, h] = out[k], [wx, wy] = tileAt(Math.floor(u), Math.floor(v));
+            if (h > 0.3 && free(wx, wy)) { const [gx, gy] = pt([u, v, 0]); pier(ctx, gx, gy, T, h * L); }
+          }
+          return;
+        }
+        if (outerSeen) { ctx.fillStyle = C.face; ctx.fill(path([...outK.slice(0, kf + 1), ...outK.slice(0, kf + 1).map(([u, v]) => [u, v, 0] as Pt).reverse()])); }
+        band(0, kf);
+        line(outK.slice(0, kf + 1), C.barrier, kw); line(innK.slice(0, Math.min(kf, km) + 1), C.barrier, kw);
+        marks();
+      },
+    };
+    // After the deck: the stretch at deck height, its merge across into the outer lane, the nose and the merge line.
+    const merge: Unit = {
+      bottom: rowOf(cells) + 3,
+      draw: (pass) => {
+        if (pass !== 'deck') return;
+        band(kf, N);
+        if (km < N) line(cen.slice(km).map(([u, , h]) => [u, vBar, h] as Pt), top, BAR * T * 1.3);
+        line(outK.slice(kf), C.barrier, kw);
+        if (kf < km) line(innK.slice(kf, km + 1), C.barrier, kw);
+        if (km < N) {
+          if (joined && T >= 10) {
+            const lv = cen.slice(km).map(([u, , h]) => [u, edge + into * EDGE_OUT, h] as Pt);
+            line(lv, C.asphalt, Math.max(2, T * 0.05)); line(lv, C.lane, Math.max(1, T * 0.03), [T * 0.12, T * 0.12]);
+          }
+          const [x, y] = pt([inn[km][0], vBar, 1]); ctx.fillStyle = C.barrier; ctx.beginPath(); ctx.arc(x, y, kw * 0.8, 0, Math.PI * 2); ctx.fill();
+        }
+        if (!joined) unfinished(cen[N][0] - dir * 0.05, edge - into * 0.6, edge);
+      },
+    };
+    return [main, merge];
+  };
+  /** Which side of a ramp's strip (local v +1 or −1) the freeway is on: where links found it, else where a pair stands. */
+  const rampSide = (): 1 | -1 => {
+    for (const s of [1, -1] as const) { const [wx, wy] = tileAt(3, s); if (world.grid.inBounds(wx, wy) && hasFreeway(world, wy * width + wx)) return s; }
+    return 1;
+  };
+
+  if (kind === BUILDING_FREEWAY_RAMP) return slip(0, 0, 1, rampSide());
+  if (kind === BUILDING_FREEWAY_DIAMOND) return [...slip(3, 0, -1, 1), ...slip(5, 0, 1, 1), ...slip(3, 3, -1, -1), ...slip(5, 3, 1, -1)];
+
+  let maxDy = 0; for (const [, dy] of buildingShape(kind, rot)) maxDy = Math.max(maxDy, dy);
+  const cells = buildingShape(kind, 0) as [number, number][];
+  /**
+   * The END: the run's two carriageways come in at the block's east side (u 2, deck height) and ramp straight down to
+   * the ground at its west side (u 0), where each meets the road beyond it at a junction (the road code draws it).
+   */
+  const drawEnd = (): void => {
+    for (const [v, dv] of [[0, -1], [2, 1]] as const) if (facesViewer(0, dv)) { ctx.fillStyle = C.face; ctx.fill(path([[0, v, 0], [2, v, 0], [2, v, 1]])); }
+    ctx.fillStyle = top; ctx.fill(path([[0, 0, 0], [2, 0, 1], [2, 2, 1], [0, 2, 0]]));
+    if (joined && T >= 10) {
+      const lw = Math.max(1, T * 0.03), dash = [T * 0.22, T * 0.28];
+      for (const k of [EDGE_OUT, EDGE_IN, 2 - EDGE_OUT, 2 - EDGE_IN]) seg([0, k, 0], [2, k, 1], C.edgeLine, lw);
+      for (const k of DASH) { seg([0, k, 0], [2, k, 1], C.lane, lw, dash); seg([0, 2 - k, 0], [2, 2 - k, 1], C.lane, lw, dash); }
+      // A give-way line across the carriageway coming down (traffic keeps right: the one on v 0–1).
+      seg([0.06, 0.1, 0.03], [0.06, 0.94, 0.03], C.giveWay, Math.max(2, T * 0.05), [T * 0.06, T * 0.05]);
+    }
+    seg([0, 1, 0], [2, 1, 1], C.barrier, BAR * 1.2 * T);
+    for (const k of [BAR / 2, 2 - BAR / 2]) seg([0, k, 0], [2, k, 1], C.barrier, BAR * T);
+    if (!joined) unfinished(1.95, 0.05, 1.95);   // across the high end, where the run should come in
+  };
+  /** Loop roads on the ground in the four corners, and the two raised arms crossing in the middle. */
+  const drawCloverleaf = (): void => {
+    const n = 6;
+    for (const [cu, cv] of [[1.5, 1.5], [n - 1.5, 1.5], [1.5, n - 1.5], [n - 1.5, n - 1.5]] as const) {
+      const ring = (w: number, colour: string, dash: number[] = []): void => {
+        ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
+        for (let k = 0; k <= 40; k++) { const th = (k / 40) * Math.PI * 2, [x, y] = pt([cu + 0.95 * Math.cos(th), cv + 0.95 * Math.sin(th), 0]); if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      ring(T * 0.44, C.barrier); ring(T * 0.34, top);
+      if (joined && T >= 10) ring(Math.max(1, T * 0.03), C.lane, [T * 0.16, T * 0.16]);
+    }
+    const arm = (u0: number, v0: number, u1: number, v1: number): void => {
+      const corners: Pt[] = [[u0, v0, 1], [u1, v0, 1], [u1, v1, 1], [u0, v1, 1]];
+      ctx.save(); ctx.translate(0, FACE_H * T); ctx.fillStyle = C.face; ctx.fill(path(corners)); ctx.restore();
+      ctx.fillStyle = top; ctx.fill(path(corners));
+      if (T < 8) return;
+      const along = u1 - u0 > v1 - v0;
+      const edge = (o: number, w: number): void => { if (along) seg([u0, o, 1], [u1, o, 1], C.barrier, w); else seg([o, v0, 1], [o, v1, 1], C.barrier, w); };
+      const [lo, hi] = along ? [v0, v1] : [u0, u1];
+      edge(lo + BAR / 2, BAR * T); edge(hi - BAR / 2, BAR * T); edge((lo + hi) / 2, BAR * 1.2 * T);
+    };
+    arm(2, 0, 4, n); arm(0, 2, n, 4);
+  };
+  return [{
+    bottom: ty + maxDy + 1,
+    draw: (pass) => {
+      if (pass !== 'deck') return;
+      verge(cells);
+      if (kind === BUILDING_FREEWAY_END) drawEnd();
+      else if (kind === BUILDING_FREEWAY_CLOVERLEAF) drawCloverleaf();
+    },
+  }];
+}
