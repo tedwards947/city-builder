@@ -208,6 +208,7 @@ export const en: TranslationSchema = {
     freeway: {
       blocked: "Something is in the way", offMap: "Off the map", tooTight: "Too close to the last corner: 2 straight tiles first",
       notAnEnd: "A freeway is already here. Start from its open end", locked: "Unlocks at {n} residents",
+      touching: "Line up with the freeway's end",
       name: "Freeway overhead", carries: "Carries {n} / {cap}", notJoined: "Open end: finish it with a trumpet, or carry it on",
       pieceNoFreeway: "Not joined: no freeway where it needs one", pieceNoRoad: "Not joined: no road it can use beside it", pieceTraffic: "Passing through: {n} / {cap}",
     },

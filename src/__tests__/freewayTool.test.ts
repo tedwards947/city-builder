@@ -7,7 +7,7 @@ import type { World } from '../sim/World';
 import { CommandHistory } from '../commands/CommandHistory';
 import { BuildFreewayCommand } from '../commands/BuildFreewayCommand';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
-import { planFreeway, MIN_STRAIGHT } from '../input/freewayPlan';
+import { planFreeway, freewaySnapStart, MIN_STRAIGHT } from '../input/freewayPlan';
 import { buildFreeway, buildingKindForPlacing, isPaintTool, commandForTool } from '../input/InputController';
 import { placementFor, resetPlacementTurn } from '../input/placement';
 import {
@@ -197,10 +197,59 @@ describe('building from the plan', () => {
     expect(build(T(20, 10), T(25, 10), 'x')).toBeNull();
     expect(build(T(10, 10), T(19, 10), 'x')).toBeNull();                    // ends beside the first run's west end, in line
     expect(leadLineLength(at(10, 10))).toBe(16);
-    // Out of line by a row, it does not join.
-    expect(build(T(10, 21), T(19, 21), 'x')).toBeNull();
-    expect(build(T(20, 20), T(25, 20), 'x')).toBeNull();
-    expect(leadLineLength(at(10, 21))).toBe(10);
+  });
+
+  it('a start within two tiles of a free end starts ON that end: the owner\'s case becomes a joined corner', () => {
+    // An east–west run (lead row 10, partner row 11) ending at x 20. Then a north–south run begun one tile
+    // off its end, at (21, 10), and dragged south.
+    expect(build(T(10, 10), T(20, 10), 'x')).toBeNull();
+    expect(freewaySnapStart(w, T(21, 10))).toEqual(T(20, 10));
+    expect(build(T(21, 10), T(21, 20), 'y')).toBeNull();
+    expect(linksOk()).toBe(true);
+    expect(w.layers.freeway.some((f) => (f & 0x110) === 0x110)).toBe(true);   // a corner block was laid
+    expect(isFreewayCorner(w, at(21, 10))).toBe(true);
+    expect(leadLineLength(at(10, 10))).toBeGreaterThan(11 + 3 + 5);          // one line from the west end round the corner and south
+    expect(hasFreeway(w, at(22, 20)) || hasFreeway(w, at(21, 20))).toBe(true);
+  });
+
+  it('snapped, straight on carries the run on and a still click adds two pairs; three tiles away nothing snaps', () => {
+    expect(build(T(10, 10), T(20, 10), 'x')).toBeNull();
+    expect(freewaySnapStart(w, T(22, 12))).toEqual(T(20, 11));               // two tiles each way: the nearer end tile
+    expect(freewaySnapStart(w, T(23, 10))).toEqual(T(23, 10));               // three away: left alone
+    expect(freewaySnapStart(w, T(15, 10))).toEqual(T(15, 10));               // on a freeway tile: never moved
+    expect(build(T(22, 11), T(26, 11), 'x')).toBeNull();                     // begun two tiles past the end, dragged on east
+    expect(leadLineLength(at(10, 10))).toBe(17);
+    expect(build(T(27, 9), T(27, 9))).toBeNull();                            // a still click beside the new end: two more pairs
+    expect(leadLineLength(at(10, 10))).toBe(19);
+    expect(linksOk()).toBe(true);
+    // The preview before the click is the same plan: its tiles are where the pairs will go, not under the pointer.
+    expect(planFreeway(w, T(29, 12), T(29, 12)).tiles).toEqual([T(29, 10), T(29, 11), T(30, 10), T(30, 11)]);
+  });
+
+  it('a run may not lie edge to edge with another without joining it', () => {
+    expect(build(T(10, 10), T(20, 10), 'x')).toBeNull();                     // rows 10–11
+    // Alongside it, on the next two rows, well away from its ends.
+    const beside = planFreeway(w, T(13, 12), T(17, 12), 'x');
+    expect(beside.ok).toBe(false);
+    expect(beside.reason).toBe('touching');
+    expect(build(T(13, 12), T(17, 12), 'x')).toBe('plan');
+    // A run that ends side-on against it.
+    expect(planFreeway(w, T(15, 20), T(15, 12), 'y').reason).toBe('touching');
+    // With a tile's gap it is fine.
+    expect(planFreeway(w, T(13, 13), T(17, 13), 'x').ok).toBe(true);
+    expect(planFreeway(w, T(15, 20), T(15, 13), 'y').ok).toBe(true);
+    // Meeting its free end in line still joins (and is not "touching").
+    expect(build(T(30, 10), T(21, 10), 'x')).toBeNull();
+    expect(leadLineLength(at(10, 10))).toBe(21);
+    expect(linksOk()).toBe(true);
+  });
+
+  it('a run that would end against another run\'s end out of line is refused, not left touching', () => {
+    expect(build(T(20, 10), T(25, 10), 'x')).toBeNull();                     // rows 10–11, west end at x 20
+    // Drawn from the far west towards it one row low (rows 11–12): its end would touch the first run's end tile.
+    const low = planFreeway(w, T(10, 11), T(19, 11), 'x');
+    expect(low.reason).toBe('touching');
+    expect(planFreeway(w, T(10, 10), T(19, 10), 'x').ok).toBe(true);         // in line: fine
   });
 
   it('two corners need straight tiles between them', () => {
