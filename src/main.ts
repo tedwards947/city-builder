@@ -1,6 +1,6 @@
 import { isAccessRoad } from './sim/roadRules';
 import { KeyPan, panKeyOf, panStep, TAP_TILES } from './input/keyPan';
-import { TILE_SIZE } from './render/Projection';
+import { TILE_SIZE, Projection } from './render/Projection';
 import { isLargeBuilding } from './sim/buildingShapes';
 import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
@@ -545,6 +545,7 @@ function areaHighlights(now: number): AreaHighlight[] {
 
 // Touch (mobile audit A2): every pane gets a 44 px ×, and a tap on the map closes the open Budget, Ordinances or
 // Requests pane and does nothing else (it must not place or paint what is under the finger).
+let infoAnchorFor = '';
 const paneClose = new PaneClose(document.body, [
   { el: () => document.getElementById('econ-panel'), close: () => { if (econPanel.isOpen) econPanel.toggle(); } },
   { el: () => document.getElementById('ordinance-panel'), close: () => { ordinancePanel.close(); } },
@@ -1114,6 +1115,24 @@ function frame(now: number): void {
   trafficTuning?.update();
   politicsTuning?.update();
   economyTuning?.update();
+  // Touch: the Inspect pane opens on the far side of the screen from the tapped tile, chosen when the tile changes
+  // (not as the map is panned under it): left/right on a wide screen, below/above on a tall one.
+  if (hoverTile && document.body.classList.contains('hud-touch')) {
+    const key = hoverTile.tx + ',' + hoverTile.ty;
+    if (key !== infoAnchorFor) {
+      infoAnchorFor = key;
+      const x = camera.worldToScreenX(Projection.tileToWorldX(hoverTile.tx + 0.5)), y = camera.worldToScreenY(Projection.tileToWorldY(hoverTile.ty + 0.5));
+      const half = TILE_SIZE * camera.zoom / 2 + 10, W = window.innerWidth, H = window.innerHeight;
+      // Room each side leaves between the tile and the pane's far edge (the pane's anchors are in index.html); take the roomier.
+      if (W > H) {
+        const left = x - half - 8 - 8, right = W - 210 - (x + half + 8);
+        tileInfoPanel.setAnchor(right >= left ? 'right' : 'left', right >= left ? right : left);
+      } else {
+        const above = y - half - 132, below = H - 62 - (y + half);
+        tileInfoPanel.setAnchor(below >= above ? 'bottom' : 'top', below >= above ? below : above);
+      }
+    }
+  }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   badgeTooltip.update(currentTool === 'inspect');
   requestLogState.open = state.world.politics.requests.length;

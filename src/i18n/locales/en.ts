@@ -84,6 +84,8 @@ export const en: TranslationSchema = {
       coverageWholeCity: "Coverage: the whole city",
       details: "Details",
       detailsHint: "Hold Shift for details",
+      detailsHintTouch: "Tap for details",
+      detailsHintTouchOpen: "Tap to hide details",
       allServicesInReach: "✓ All services in reach",
       unmetLeft: "{n} of {total} missing for level {level}: {list}",
       costs: "Costs: ${amount}/day",

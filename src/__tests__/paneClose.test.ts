@@ -23,7 +23,7 @@ let tileEl: FakeEl;
 beforeEach(() => {
   tileEl = new FakeEl(); tileEl.hiddenClass = true;
   const g = globalThis as Record<string, unknown>;
-  g.document = { getElementById: () => tileEl, createElement: () => new FakeEl() };
+  g.document = { getElementById: () => tileEl, createElement: () => new FakeEl(), body: { classList: { contains: () => false } } };
   g.window = { addEventListener: () => { /* none */ } };
 });
 
@@ -66,5 +66,37 @@ describe('Inspect pane ×', () => {
     panel.reopen();                                // a new touch on the map
     panel.update(w, { tx: 6, ty: 5 });
     expect(tileEl.hiddenClass).toBe(false);
+  });
+
+  it('on touch, a tap on the pane opens and closes Details, and the pane can be placed away from the tapped tile', async () => {
+    const { TileInfoPanel } = await import('../ui/TileInfoPanel');
+    const { ROAD_STREET } = await import('../sim/constants');
+    const { home } = await import('./pcTestWorld');
+    (globalThis as Record<string, unknown>).document = {
+      getElementById: () => tileEl, createElement: () => new FakeEl(),
+      body: { classList: { contains: (c: string) => c === 'hud-touch' } },
+    };
+    (tileEl as unknown as { dataset: Record<string, string> }).dataset = {};
+    (tileEl.style as unknown as Record<string, unknown>).setProperty = (k: string, v: string) => { tileEl.style[k] = v; };
+    (tileEl.style as unknown as Record<string, unknown>).removeProperty = (k: string) => { delete tileEl.style[k]; };
+    const w = landWorld(32);
+    for (let x = 2; x < 20; x++) w.setRoad(x, 10, ROAD_STREET);
+    home(w, 8, 9, 2);
+    const panel = new TileInfoPanel();
+    panel.setVisible(true);
+    panel.update(w, { tx: 8, ty: 9 });
+    expect(tileEl.innerHTML).toContain('Tap for details');
+    expect(tileEl.innerHTML).not.toContain('<details class="ti-details" open');
+    const click = tileEl.listeners.click[0];
+    click({ preventDefault() { /* none */ } });
+    expect(tileEl.innerHTML).toContain('<details class="ti-details" open');
+    expect(tileEl.innerHTML).toContain('Tap to hide details');
+    click({ preventDefault() { /* none */ } });
+    expect(tileEl.innerHTML).toContain('Tap for details');
+    panel.setAnchor('bottom', 200);
+    expect(tileEl.style['--ti-room-h']).toBe('200px');
+    expect((tileEl as unknown as { dataset: Record<string, string> }).dataset.anchor).toBe('bottom');
+    panel.setAnchor(null);
+    expect((tileEl as unknown as { dataset: Record<string, string> }).dataset.anchor).toBeUndefined();
   });
 });
