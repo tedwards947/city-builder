@@ -40,8 +40,9 @@ describe('how many points a map has', () => {
   it('a new map gets them when it is made', () => {
     expect(new World(32, 32, 3).connections).toEqual([]);
     const w = new World(128, 128, 5);
-    expect(of(w, 'highway')).toHaveLength(2);
+    expect(of(w, 'highway')).toHaveLength(1);                             // a new map: one highway point, the rest freeway points (freewayPoints.test.ts)
     expect(of(w, 'rail')).toHaveLength(2);
+    expect(generateConnections(w).filter((c) => c.kind === 'highway')).toHaveLength(2);   // a map from before: by the table
   });
 });
 
@@ -92,7 +93,7 @@ describe('where the points go', () => {
   it('the same map and seed always give the same points, and the city\'s own random numbers are not used', () => {
     const a = new World(256, 256, 77, { mapType: 'river' }), b = new World(256, 256, 77, { mapType: 'river' });
     expect(a.connections).toEqual(b.connections);
-    expect(generateConnections(a)).toEqual(a.connections);
+    expect(generateConnections(a, true)).toEqual(a.connections);
     expect(new World(256, 256, 78, { mapType: 'river' }).connections).not.toEqual(a.connections);
     const untouched = b.rng();
     generateConnections(a);

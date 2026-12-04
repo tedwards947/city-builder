@@ -369,7 +369,7 @@ export class CanvasRenderer {
     if (roadPreview !== null) this._drawRoadPreview(ctx, world, camera, ts, roadPreview);
     if (zonePreview !== null) this._drawZonePreview(ctx, camera, ts, zonePreview);
     if (landscape !== null) this._drawLandscapePreview(ctx, world, camera, ts, landscape);
-    drawConnectionHints(ctx, world, ox0, oy0, ts, now, tool === 'highway' ? 'highway' : tool === 'rail' ? 'rail' : null);
+    drawConnectionHints(ctx, world, ox0, oy0, ts, now, tool === 'highway' ? 'highway' : tool === 'rail' ? 'rail' : tool === 'freeway' ? 'freeway' : null);
     if (hoverTile && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) this._drawHover(ctx, world, camera, ts, hoverTile, tool, pcPreview !== null && !pcPreview.ok, pcPreview?.warning === true);
 
     const tlsx = camera.worldToScreenX(0);

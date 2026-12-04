@@ -172,6 +172,8 @@ if (DEBUG) {
      * (tx, ty) and the next tile along that edge. Returns whether it was added. Run a freeway onto both tiles to join it.
      */
     addFreewayPoint: (tx: number, ty: number) => state.world.grid.inBounds(tx, ty) && addFreewayConnection(state.world, state.world.grid.idx(tx, ty)),
+    /** Open every locked freeway point now, whatever the city's size (debug only). */
+    openFreewayPoints: () => { state.world.connections = state.world.connections.map((c) => ({ kind: c.kind, tile: c.tile, edge: c.edge })); },
   };
 }
 

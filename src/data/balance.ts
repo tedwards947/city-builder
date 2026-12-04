@@ -206,8 +206,16 @@ export const BALANCE = {
     highway: { visitors: 70, exportTrucks: 10, residentsOut: 15, shopPull: 0.07 },
     // What a joined FREEWAY point carries, per tick (FREEWAY_DESIGN.md §8, phase 7a; sim/connectionTraffic.ts).
     // PLACEHOLDERS for ENGINEER 3: 3× a highway point, as the design says. Day-trippers use highway.shopPull.
-    // No map has a freeway point yet (debug only), so these move nothing in play.
-    freeway: { visitors: 210, exportTrucks: 30, residentsOut: 45 },
+    // `points`: how many a NEW map gets, by its smaller side (owner, 2026-12-04: 128 → 1, 256 → 2, 512 → 4).
+    // `unlockAt`: the population each opens at, in the order they are chosen; the same on every map, so a small
+    // map has the 20k one only. A point is on the map from day one, shown locked (sim/connections.ts).
+    freeway: {
+      visitors: 210, exportTrucks: 30, residentsOut: 45,
+      // Maps under `minSize` get none (they cannot reach 20k).
+      minSize: 128,
+      points: [{ upTo: 128, count: 1 }, { upTo: 256, count: 2 }, { upTo: 512, count: 4 }] as { upTo: number; count: number }[],
+      unlockAt: [20000, 40000, 80000, 120000],
+    },
     // What a joined rail point carries, per tick (sim/connectionRail.ts). Owner 2026-11-20: 3× a highway;
     // PLACEHOLDER. Visitors in only: tourists, and day-trippers at highway.shopPull, who ride in from the
     // point's track and get off at whichever station suits them. They pay no fare. No freight, and

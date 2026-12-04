@@ -44,7 +44,7 @@ export function serialize(world: World): WorldSnapshot {
     buildings: world.buildings.map(b => ({ ...b })),
     ...(world.markers.length > 0 ? { markers: world.markers.map(m => ({ ...m })) } : {}),
     ...(world.tutorial ? { tutorial: { ...world.tutorial } } : {}),
-    connections: world.connections.map((c) => ({ kind: c.kind, tile: c.tile })),
+    connections: world.connections.map((c) => ({ kind: c.kind, tile: c.tile, ...(c.unlockAt ? { unlockAt: c.unlockAt } : {}) })),
     ...(world.eventClock ? { eventClock: { ...world.eventClock } } : {}),
     ...(world.lastEvent ? { lastEvent: { ...world.lastEvent } } : {}),
     // The derived layers (SaveFormat.DERIVED_LAYERS: coverage, road networks, congestion, accessibility) are

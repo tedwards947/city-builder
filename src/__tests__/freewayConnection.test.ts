@@ -137,8 +137,8 @@ describe('a freeway point', () => {
       .toEqual([{ kind: 'freeway', tile: at(0, 30), edge: EDGE_W }]);     // a corner mouth, an inland one, then: a rail point on the mouth and a mouth overlapping it are both dropped
   });
 
-  it('no map generates one: a new world and the size table know only highway and rail points', () => {
-    const fresh = new WorldClass(128, 128, 7);
+  it('a small new map generates none; the size table knows only highway and rail points (freeway points: freewayPoints.test.ts)', () => {
+    const fresh = new WorldClass(64, 64, 7);
     expect(fresh.connections.some((c) => c.kind === 'freeway')).toBe(false);
     expect(Object.keys(connectionCounts(128, 128)).sort()).toEqual(['highway', 'rail']);
   });
