@@ -8,7 +8,6 @@ import { World } from './sim/World';
 import { layTestFreeway } from './sim/freewayDemo';
 import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation } from './sim/freeway';
 import { planFreeway } from './input/freewayPlan';
-import { freewayHoverTiles } from './input/freewayHover';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -979,8 +978,7 @@ function frame(now: number): void {
       : planFreeway(state.world, hoverTile, hoverTile, null);
     const locked = !freewayUnlocked(state.world);
     roadPreview = {
-      // Before the drag has a direction, show the smallest real footprint: a 2×2 block (a freeway is always 2 wide).
-      tiles: !drag && !roadStart ? freewayHoverTiles(hoverTile, state.world.grid) : plan.tiles.length > 0 ? plan.tiles : [hoverTile],
+      tiles: plan.tiles.length > 0 ? plan.tiles : [hoverTile],
       ok: plan.affordable,
       label: locked ? t('ui.freeway.locked', { n: freewayUnlockPopulation().toLocaleString('en-US') })
         : plan.ok ? '$' + plan.cost.toLocaleString('en-US') : t(`ui.freeway.${plan.reason ?? 'blocked'}`),
