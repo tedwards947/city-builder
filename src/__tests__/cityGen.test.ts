@@ -79,6 +79,20 @@ describe('large-city generator', () => {
     expect(saveCityText(c.world, 'x', 0)).not.toBe(saveCityText(a.world, 'x', 0));
   });
 
+  it('grows the city from the map\'s highway point, not the middle', () => {
+    // The nearest home, shop or factory to the highway point: the Balance Lab joins that point and grades its road.
+    const nearest = (w: typeof a.world) => {
+      const hw = w.connections.find((c) => c.kind === 'highway')!;
+      const W = w.grid.width, hx = hw.tile % W, hy = (hw.tile - hx) / W;
+      let d = Infinity;
+      for (let i = 0; i < w.layers.zone.length; i++) if (w.layers.zone[i] !== ZONE_NONE) d = Math.min(d, Math.hypot(i % W - hx, Math.floor(i / W) - hy));
+      return d;
+    };
+    const middle = generateCity({ seed: 3, target: 2500, size: 128, settleTicks: 40, fromMiddle: true });
+    expect(nearest(a.world)).toBeLessThan(20);
+    expect(nearest(a.world)).toBeLessThan(nearest(middle.world));
+  });
+
   for (const style of STYLES) {
     it(`builds a working ${style} city`, () => {
       const c = generateCity({ seed: 5, target: 2000, size: 128, style, settleTicks: 20 });
