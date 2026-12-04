@@ -15,7 +15,7 @@ import { connectionExportIncome, connectionTradeAt, dayTrippers } from '../sim/c
 import { gatewayCapacity, gatewayRoads } from '../sim/leisureTraffic';
 import { freewayBlocker } from '../sim/freeway';
 import { serialize, deserialize } from '../persistence/Serializer';
-import { connectionRows } from '../ui/TileInfoPanel';
+import { connectionRows, freewayRows } from '../ui/TileInfoPanel';
 import { BUILDING_FREEWAY_RAMP as RAMP, BUILDING_PARK, ROAD_HIGHWAY, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I } from '../sim/constants';
 import { LINK_E, LINK_S, LINK_W } from '../sim/rail';
 import { BALANCE } from '../data/balance';
@@ -263,3 +263,26 @@ describe('what travels through an open freeway point', () => {
 });
 
 void LINK_E;
+
+describe('Inspect on a joined freeway entry point', () => {
+  it('the mouth shows the connection, not the open-end hint; the far open end shows the hint', () => {
+    expect(addFreewayConnection(w, MOUTH())).toBe(true);
+    runEast(0, 6, 20);
+    expect(freewayEntryLead(w, w.connections[0])).toBeGreaterThanOrEqual(0);   // joined
+    const hint = 'Open end';
+    for (const y of [20, 21]) {
+      const mouth = idx(0, y);
+      expect(connectionRows(w, mouth)).toContain('Joined');
+      expect(freewayRows(w, mouth)).not.toContain(hint);
+    }
+    // The run's far end is open: the hint is there, on both of its tiles.
+    for (const y of [20, 21]) expect(freewayRows(w, idx(6, y))).toContain(hint);
+    // The pairs between carry no hint.
+    expect(freewayRows(w, idx(3, 20))).not.toContain(hint);
+  });
+
+  it('a run that does not reach a joined mouth still hints at its open end on the edge tile', () => {
+    runEast(0, 6, 20);   // no point here: the end at the edge is an open end like any other
+    expect(freewayRows(w, idx(0, 20))).toContain('Open end');
+  });
+});

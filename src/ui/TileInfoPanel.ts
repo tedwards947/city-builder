@@ -9,6 +9,7 @@ import { transitIsFree } from '../sim/ordinances';
 import { connectionTradeAt } from '../sim/connectionTraffic';
 import { railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
 import { hasFreeway, freewayOpenEnd } from '../sim/freeway';
+import { freewayEntryLead, connectionTiles } from '../sim/connections';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
 import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END } from '../sim/constants';
 import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
@@ -532,7 +533,11 @@ export function freewayRows(world: World, i: number): string {
     if (d) html += `<div class="ti-detail" style="color:${tone(freewayLoad(world, d, i))}">${t("ui.freeway.carries", {n: n(freewayVolume(world, d, i)), cap: n(freewayCapacity())})}</div>`;
     // An end with nothing joined and no freeway end standing at it.
     const lead = freewayLeadFor(world, i);
-    const open = [1, 2, 4, 8].some((dir) => freewayOpenEnd(world, i, dir) >= 0);
+    // The mouth of a joined entry point: its end at the map's edge is the connection, not an open end (the far end of the run is).
+    const atMouth = world.connections.some((c) => c.kind === 'freeway' && freewayEntryLead(world, c) >= 0 && connectionTiles(world, c).includes(i));
+    const { width: gw, height: gh } = world.grid, gx = i % gw, gy = (i - gx) / gw;
+    const offMap = (dir: number): boolean => (dir === 1 ? gy === 0 : dir === 2 ? gx === gw - 1 : dir === 4 ? gy === gh - 1 : gx === 0);
+    const open = [1, 2, 4, 8].some((dir) => freewayOpenEnd(world, i, dir) >= 0 && !(atMouth && offMap(dir)));
     if (open && !freewayPieces(world).some((p) => (p.kind === BUILDING_FREEWAY_END || p.kind === 37) && p.links.leads.includes(lead))) {   // a freeway end or a cloverleaf (37) ends a run
       html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.notJoined")}</div>`;
     }
