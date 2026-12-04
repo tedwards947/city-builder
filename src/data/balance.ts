@@ -229,7 +229,9 @@ export const BALANCE = {
     //   entryLoadMax  Commuters skip an entry already this loaded, and never push its road in over it themselves.
     //   rail          (Option C.) Commuters a tick riding in at each open rail point, in the room its `rail.visitors`
     //                 leave after tourists and day-trippers. They go before the road ones. 0 = none.
-    commuters: { perEntry: 30, workerWeight: 8, entryLoadMax: 1.0, rail: 100 },
+    //   perFreeway    Commuters a tick driving in at each open, joined freeway point (3× a highway point, as its
+    //                 other numbers). They start on the freeway and go after rail, before the highway points.
+    commuters: { perEntry: 30, workerWeight: 8, entryLoadMax: 1.0, rail: 100, perFreeway: 90 },
 
   },
   // ── Leisure and tourism (LEISURE_DESIGN.md, sim/leisure.ts) ──────────────────
