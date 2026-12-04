@@ -411,6 +411,8 @@ dd. **Students in traffic** (owner, 2026-12-01: option B; **after freeways are f
 - **The university:** draws students from the whole city and from outside through the rail and highway or freeway points, so rail gets a second job beside commuters.
 - **The hook:** students who can't get there in time, because of jams or distance, lower school coverage. Traffic then matters for education.
 Size M. ENGINEER 3 builds and tunes it. Report play feel, and check the per-tick cost, since it adds trips.
+
+ee. **Freeways get their own toolbar button** (owner, 2026-12-04). Today the five freeway tools (Freeway, Ramp, Freeway end, Diamond, Cloverleaf) sit in the Roads family with placeholder icons. Give them a family of their own, with its own button, locked until 20k like the tools (?debug=true skips it). GRAPHICS (Toolbar.ts is graphics-owned), together with the freeway icons. Size S.
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
 
