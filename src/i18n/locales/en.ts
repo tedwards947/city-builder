@@ -212,7 +212,7 @@ export const en: TranslationSchema = {
       notAnEnd: "A freeway is already here. Start from its open end", locked: "Unlocks at {n} residents",
       touching: "Line up with the freeway's end",
       cloverReplaces: "Replaces {n} freeway tiles: {money} off", cloverReplacesHighway: "Replaces {n} highway tiles",
-      cloverOffCenter: "Center the cloverleaf on the freeway",
+      cloverOffCenter: "Center the cloverleaf on the freeway", endOffEnd: "Place the freeway end at the end of the freeway",
       name: "Freeway overhead", carries: "Carries {n} / {cap}", notJoined: "Open end: finish it with a freeway end, or carry it on",
       pieceNoFreeway: "Not joined: no freeway where it needs one", pieceNoRoad: "Not joined: no road it can use beside it", pieceTraffic: "Passing through: {n} / {cap}",
     },
