@@ -136,6 +136,13 @@ The interchange suggestion (a one-click ghost when a run crosses an avenue) is a
 - **PC.** A run cannot pass over homes, so clearing its corridor costs PC and trust by the existing bulldoze rule. Building beside homes costs trust for each home inside the radius, shown in the preview. Pieces displace homes through the building pipeline. The lasting trust cost of living near a freeway belongs to the PC_DESIGN redesign; the engine supplies the layer.
 
 ### 8. Outside connections
+
+**Owner's 7b decisions (2026-12-04), superseding anything below that differs:**
+- **Count by map size:** small (128) gets 1 freeway entry point, medium (256) gets 2, large (512) gets 4. They sit beside the one starting highway, and rail is unchanged.
+- **Thresholds, the same on every map:** 20k, 40k, 80k, 120k, in that order. Small has 20k only; medium has 20k and 40k.
+- **Visible from day one, locked:** a greyed mouth at the edge until its threshold. No hidden reservation of the land in front; the player plans around it.
+- **Wording:** locked "Freeway link to the region. Opens at 20,000 people." Open but not joined: "Freeway link to the region: not joined. Run a freeway here to connect." **No cost-to-connect estimate** (owner), so connectionStatus gives no link price.
+- **Art (gate 1, 2026-12-04):** Brutalist, 9 m deck. The ramp becomes a 1×4 strip alongside the run (ground stub, 2 climbing tiles, a merge tile), and four of them around a crossing road read as a diamond. The **freeway end replaces the trumpet**: a 2×2 in line with the run's end, ramping down to join any road with two lanes side by side. The cloverleaf is unchanged.
 *Updated for the owner's answer (2026-11-30), which replaces the freeway-only plan of 2026-11-29: **new maps start with exactly one highway entry point**, working as today with its short built stub. **Every later road connection is a freeway entry point**, revealed from 20k (when freeways unlock). Rail points are unchanged. The owner's reason: a town's first link to the region should be a highway, not an airport or a train line. This also keeps the tutorial's highway, the lab's road links and the first-year economy as they are.*
 
 - **A `'freeway'` connection kind.** It is a 2-tile mouth at the map edge on the freeway level, and it acts as a freeway port: a run meets it in line. Its trips (visitors, export trucks, residents travelling out, day-trippers) enter at the mouth's lead node, with about 3× a highway point's flow (ENGINEER 3's numbers). `connectionTraffic.ts` places trips on a road tile today, so it must learn to place them on a freeway node.
