@@ -10,7 +10,7 @@ import { updateDebt, type DebtWarnings } from '../debt';
 import { taxIncomeMult, noteIncomeBeforeTaxLevel, sampleTax } from '../tax';
 import { goodsIncomeMult } from '../goods';
 import { exportIncome } from '../seaport';
-import { connectionExportIncome } from '../connectionTraffic';
+import { connectionExportIncome, visitorSpendingIncome } from '../connectionTraffic';
 import { buildingTripIncome } from '../buildingTraffic';
 import { leisureTicketIncome } from '../leisureTraffic';
 import { eventTicketIncome } from '../eventDays';
@@ -76,7 +76,7 @@ export class EconomySystem {
     // What is not tax is never scaled by it: what the seaports earn from exports (trade), what
     // buildings earn per trip they take (an airport's passengers), tickets at the attractions
     // (sim/leisureTraffic.ts) and at the stadium on an event day (sim/eventDays.ts), and the fares
-    // riders pay at the stations.
+    // riders pay at the stations, and what shoppers from outside spend (sim/connectionTraffic.ts).
     // (Added one at a time, in this order, so the total stays bit for bit what it was.)
     const taxed = income;
     income += exportIncome(world);
@@ -85,6 +85,7 @@ export class EconomySystem {
     income += leisureTicketIncome(world);
     income += eventTicketIncome(world);
     income += railFareIncome(world);
+    income += visitorSpendingIncome(world);    // shoppers from outside: 0 with no open point
     noteIncomeBeforeTaxLevel(world, taxBase, income - taxed);
     for (let k = 0; k < roadCount; k++) {
       const i = roads[k];

@@ -24,6 +24,9 @@
 //                  level, in whole trips, up to the room the point has left
 //                  after its tourists and its share of the day-trippers. So
 //                  opening a freeway point really adds visitors.
+//   VISITOR        Each of those shoppers from outside (day-trippers and
+//   SPENDING       regional shoppers) spends `visitorSpend` in the city's
+//                  shops: money a tick, not tax (visitorSpendingIncome).
 //   RESIDENTS OUT  Homes send it visitors (a door in the 'visitors' market,
 //                  beside the airport's), up to `residentsOut` a tick. They
 //                  pay nothing. The room is a real limit (the market is
@@ -147,6 +150,18 @@ addTripProvider((world, market, add) => {
     if (n > 0) add(freewayEntryLead(world, c), n, ON_FREEWAY);
   }
 });
+
+/**
+ * Money a tick from shoppers from outside (BALANCE.connections.visitorSpend for each): the day-trippers by highway
+ * and rail, and every open freeway point's regional shoppers. Not tax. 0 with no open point.
+ */
+export function visitorSpendingIncome(world: World): number {
+  const per = BALANCE.connections.visitorSpend;
+  if (!(per > 0)) return 0;
+  let shoppers = dayTrippers(world);
+  if (F().shopPull > 0) for (const c of openFreeways(world)) shoppers += regionalShoppers(world, c);
+  return shoppers * per;
+}
 
 /** Tourists and day-trippers a tick arriving through point `c` (0 for a point that is not open). */
 export function visitorsArrivingAt(world: World, c: Connection): number {

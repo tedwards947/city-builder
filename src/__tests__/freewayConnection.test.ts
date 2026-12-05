@@ -11,7 +11,7 @@ import {
   addFreewayConnection, cleanConnections, connectionOn, connectionStatus, connectionTiles, connectionCounts, freewayEntryLead,
   isFreewayEntryTile, isJoined, openFreeways, openHighways, EDGE_W, EDGE_N,
 } from '../sim/connections';
-import { connectionExportIncome, connectionTradeAt, dayTrippers, regionalShoppers } from '../sim/connectionTraffic';
+import { connectionExportIncome, connectionTradeAt, dayTrippers, regionalShoppers, visitorSpendingIncome } from '../sim/connectionTraffic';
 import { commuters } from '../sim/commuters';
 import { freewayPieceNumbers } from '../sim/freewayPieces';
 import { gatewayCapacity, gatewayRoads } from '../sim/leisureTraffic';
@@ -231,6 +231,7 @@ describe('what travels through an open freeway point', () => {
       const local = dayTrippers(w), regional = regionalShoppers(w, point);
       expect(regional).toBeGreaterThan(0);
       expect(regional).toBeGreaterThanOrEqual(local);                     // the local pull again, on top, while there is room
+      expect(visitorSpendingIncome(w)).toBeCloseTo((local + regional) * BALANCE.connections.visitorSpend, 6);   // they all spend
       cfg.shopPull = 0;
       expect(regionalShoppers(w, point)).toBe(0);                         // off
       expect(dayTrippers(w)).toBe(local);                                 // the day-trippers do not depend on it

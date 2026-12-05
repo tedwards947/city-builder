@@ -172,6 +172,7 @@ export interface TranslationSchema {
       runningCosts: string;
       ordinances: string;
       lostFares: string;
+      visitorSpending: string;
       satisfaction: string;
       growth: string;
       polCapital: string;
