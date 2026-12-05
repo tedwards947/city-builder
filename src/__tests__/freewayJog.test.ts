@@ -12,6 +12,7 @@ import { freewayLinks, hasFreeway } from '../sim/freeway';
 import { freewayPieceLinks, freewayPieceJoined } from '../sim/freewayPieces';
 import { BUILDING_FREEWAY_RAMP as RAMP, ROAD_AVENUE, ROAD_STREET } from '../sim/constants';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { LINK_E, LINK_N, LINK_S, LINK_W } from '../sim/rail';
 import { BALANCE } from '../data/balance';
 import { landWorld } from './pcTestWorld';
@@ -277,6 +278,30 @@ describe("a plan half on a freeway point's mouth", () => {
     expect(plan.ok).toBe(true);
     expect(build(T(43, S - 8), T(43, S), 'y')).toBeNull();
     expect(mouthCovered()).toEqual([true, true]);
+  });
+
+  it('bulldozing one of the two pairs that cover a mouth takes both, and undo puts both back', () => {
+    expect(addFreewayConnection(w, at(42, S))).toBe(true);
+    expect(build(T(36, S - 1), T(46, S - 1), 'x')).toBeNull();            // along the edge: rows S − 1 and S, over the mouth
+    expect(mouthCovered()).toEqual([true, true]);
+    const before = Array.from(w.layers.freeway), tiles = deck();
+    // A pair away from the mouth goes alone.
+    expect(history.run(new BulldozeCommand(38, S - 1))).toBe(true);
+    expect(deck()).toBe(tiles - 2);
+    history.undo();
+    expect(Array.from(w.layers.freeway)).toEqual(before);
+    // The pair on the mouth's second tile: the pair on its first tile goes too, and nothing else.
+    expect(history.run(new BulldozeCommand(43, S - 1))).toBe(true);
+    expect(mouthCovered()).toEqual([false, false]);
+    expect(deck()).toBe(tiles - 4);
+    expect(hasFreeway(w, at(41, S)) && hasFreeway(w, at(44, S))).toBe(true);
+    expect(freewayLinks(w, at(41, S - 1)) & LINK_E).toBe(0);              // the runs left are open ends
+    expect(freewayLinks(w, at(44, S - 1)) & LINK_W).toBe(0);
+    history.undo();
+    expect(Array.from(w.layers.freeway)).toEqual(before);
+    history.redo();
+    expect(mouthCovered()).toEqual([false, false]);
+    expect(deck()).toBe(tiles - 4);
   });
 
   it('a freeway point cannot be added where a deck already stands', () => {
