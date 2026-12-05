@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { BALANCE } from '../data/balance';
 import { ordinanceMoneyPerTick } from '../sim/ordinances';
 import { lostFareIncome } from '../sim/rail';
+import { visitorSpendingIncome } from '../sim/connectionTraffic';
 import { taxLevelRange, setTaxLevel, taxEffect } from '../sim/tax';
 import { headcountCost } from '../sim/runningCost';
 import { pcCap } from '../sim/politics';
@@ -34,16 +35,18 @@ function demandColor(d: number): string {
 }
 
 /**
- * The budget lines per tick, which add up: tax + other − upkeep − running = net, and net is what the
+ * The budget lines per tick, which add up: tax + visitors + other − upkeep − running = net, and net is what the
  * money does (budget.income − budget.expenses once the tax level is the one last collected at). `tax`
  * and `net` follow the tax `level` (default: the current one), so the slider previews the whole sum.
  */
-export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; other: number; upkeep: number; running: number; ordinances: number; net: number } {
+export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; visitors: number; other: number; upkeep: number; running: number; ordinances: number; net: number } {
   const e = taxEffect(world, level);
   const ordinances = Math.min(ordinanceMoneyPerTick(world), world.budget.expenses);
   const running = Math.min(headcountCost(world).total, world.budget.expenses - ordinances);
   const upkeep = world.budget.expenses - ordinances - running;
-  return { tax: e.income, other: e.otherIncome, upkeep, running, ordinances, net: e.net };
+  // Visitor spending is part of the income that is not tax, shown on its own line.
+  const visitors = Math.min(visitorSpendingIncome(world), e.otherIncome);
+  return { tax: e.income, visitors, other: e.otherIncome - visitors, upkeep, running, ordinances, net: e.net };
 }
 
 export class EconPanel {
@@ -74,6 +77,8 @@ export class EconPanel {
     set('econ-tax-min', range.min + '%'); set('econ-tax-max', range.max + '%');
     const lines = budgetLines(world);
     set('econ-tax-income', perDay(lines.tax));
+    (document.getElementById('econ-visitors-line') as HTMLElement).hidden = lines.visitors <= 0;
+    set('econ-visitors', perDay(lines.visitors));
     set('econ-other-income', perDay(lines.other));
     set('econ-upkeep', perDay(-lines.upkeep));
     set('econ-running', perDay(-lines.running));

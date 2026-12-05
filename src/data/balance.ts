@@ -207,6 +207,12 @@ export const BALANCE = {
     // runs full outbound either way; what splits is what comes in. One point onto an avenue jams it at peak
     // (1.02–1.33 at 20–30k), two don't (0.61–0.98). Export trucks are limited at the points (TrafficData).
     highway: { visitors: 70, exportTrucks: 10, residentsOut: 15, shopPull: 0.07 },
+    // Visitor spending (owner 2026-12-05, ENGINEER 3): money a tick for each shopper from outside, the highway's
+    // and rail's day-trippers and the freeway's regional shoppers (sim/connectionTraffic.ts visitorSpendingIncome).
+    // Not tax, so the tax level does not scale it, like fares and export trucks (a truck earns port.exportIncomePerTrip,
+    // 8). A 20k city's highway day-trippers (about 70 a tick) earn about 540 a day; a small town's few shops draw few.
+    // 0 = off.
+    visitorSpend: 1,
     // What a joined FREEWAY point carries, per tick (FREEWAY_DESIGN.md §8, phase 7a; sim/connectionTraffic.ts).
     // PLACEHOLDERS for ENGINEER 3: 3× a highway point, as the design says. Day-trippers use highway.shopPull.
     // `shopPull` (owner 2026-12-05, ENGINEER 3's proposal A): each open freeway point ALSO brings regional shoppers,

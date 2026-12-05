@@ -9,7 +9,8 @@ import { BUILDING_PLAZA, ROAD_AVENUE, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, ZONE
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { EconomySystem } from '../sim/systems/EconomySystem';
 import { connectionOn, isEntryTile, openHighways, resetConnections } from '../sim/connections';
-import { connectionExportIncome, connectionTradeAt, dayTrippers } from '../sim/connectionTraffic';
+import { connectionExportIncome, connectionTradeAt, dayTrippers, visitorSpendingIncome } from '../sim/connectionTraffic';
+import { budgetLines } from '../ui/EconPanel';
 import { beginTutorial, endTutorial } from '../tutorial/rules';
 import { cityPull, gatewayCapacity, gatewayRoads, hasGateway, touristsArriving } from '../sim/leisureTraffic';
 import { addDoorProvider, addTripProvider, trafficVolume } from '../sim/TrafficData';
@@ -287,6 +288,33 @@ describe('day-trippers', () => {
       expect(tourists).toBeGreaterThan(0);
       expect(dayTrippers(w)).toBe(Math.floor(H.visitors - tourists));
     } finally { (H as { shopPull: number }).shopPull = pull; }
+  });
+
+  it('they spend visitorSpend each in the city: money that is not tax, on its own Budget line (owner 2026-12-05)', () => {
+    shops(20, 60);
+    const trips = dayTrippers(w);
+    expect(trips).toBeGreaterThan(0);
+    expect(visitorSpendingIncome(w)).toBe(trips * BALANCE.connections.visitorSpend);
+    traffic();
+    const economy = new EconomySystem();
+    const C = BALANCE.connections as { visitorSpend: number };
+    const per = C.visitorSpend;
+    try {
+      let before = w.budget.money;
+      economy.update(w);
+      const withSpend = w.budget.money - before;
+      const lines = budgetLines(w);
+      expect(lines.visitors).toBeCloseTo(trips * per, 6);
+      expect(lines.tax + lines.visitors + lines.other - lines.upkeep - lines.running - lines.ordinances).toBeCloseTo(lines.net, 6);
+      C.visitorSpend = 0;
+      expect(visitorSpendingIncome(w)).toBe(0);
+      before = w.budget.money;
+      economy.update(w);
+      expect(withSpend - (w.budget.money - before)).toBeCloseTo(trips * per, 6);   // the tax level does not scale it
+      expect(budgetLines(w).visitors).toBe(0);
+    } finally { C.visitorSpend = per; }
+    w.setRoad(0, ROW, ROAD_NONE);
+    expect(visitorSpendingIncome(w)).toBe(0);                             // no open point: nobody comes, nobody spends
   });
 
   it('none without a joined highway, and none at shopPull 0', () => {
