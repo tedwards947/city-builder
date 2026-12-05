@@ -26,7 +26,7 @@ import { CLOVERLEAF_SIZE, footprintTiles, footprintEdge, placementRules, shapeRo
 import { openWater } from './openWater';
 import { trackBlocker, trackBlocksRoad, besideStationPlatform } from './rail';
 import { layFreeway, linkFreeway, removeFreeway, cloverleafReplaces, freewayEndReplaces, type FreewayShape } from './freeway';
-import { BUILDING_FREEWAY_CLOVERLEAF, BUILDING_FREEWAY_END } from './constants';
+import { BUILDING_FREEWAY_CLOVERLEAF, BUILDING_FREEWAY_END, isFreewayPieceKind } from './constants';
 
 export interface Layers {
   terrain:   Uint8Array;
@@ -849,7 +849,9 @@ export class World {
       this.layers.distress[i] = 0;
       this.layers.visualVariant[i] = Math.floor(this.rng() * 256);
       this.buildingId[i] = anchor + 1;
-      this.grid.markDirty(i % width, (i - (i % width)) / width);
+      // A freeway piece's feet make the road beside them a junction (render/drawnRoads.ts): redraw around it too.
+      if (isFreewayPieceKind(b)) this.grid.markDirtyNear(i % width, (i - (i % width)) / width);
+      else this.grid.markDirty(i % width, (i - (i % width)) / width);
     }
     // A subway station's platform: subway track under three tiles, whatever stands on them.
     // An elevated station's: elevated track over three tiles (trees under it go, as under any elevated track).
@@ -1075,7 +1077,8 @@ export class World {
         if (L.building[i] !== b.kind) continue;
         L.building[i] = BUILDING_NONE;
         L.visualVariant[i] = 0;
-        this.grid.markDirty(i % width, (i - (i % width)) / width);
+        if (isFreewayPieceKind(b.kind)) this.grid.markDirtyNear(i % width, (i - (i % width)) / width);
+        else this.grid.markDirty(i % width, (i - (i % width)) / width);
       }
       this.buildings = this.buildings.filter((o) => o !== b);
       this.budget.money += BALANCE.buildings[b.kind]?.cost ?? 0;
@@ -1118,6 +1121,7 @@ export class World {
       const { width } = this.grid;
       const anchor = this.buildingAnchorAt(this.grid.idx(tx, ty));
       const ax = anchor % width, ay = (anchor - ax) / width;
+      const piece = isFreewayPieceKind(this.layers.building[anchor]);      // the road beside its feet is a plain road again
       for (const i of whole) {
         this.layers.zone[i] = ZONE_NONE;
         this.layers.building[i] = BUILDING_NONE;
@@ -1127,7 +1131,8 @@ export class World {
         this.layers.distress[i] = 0;
         this.layers.visualVariant[i] = 0;
         this.buildingId[i] = 0;
-        this.grid.markDirty(i % width, (i - (i % width)) / width);
+        if (piece) this.grid.markDirtyNear(i % width, (i - (i % width)) / width);
+        else this.grid.markDirty(i % width, (i - (i % width)) / width);
       }
       this.buildings = this.buildings.filter(b => !(b.tx === ax && b.ty === ay));
       this.buildingRot[anchor] = 0;
