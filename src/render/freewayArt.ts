@@ -12,8 +12,8 @@
 //   - the deck's face shows board-marked concrete, its underside a band of shade in the gap above the ground.
 // The END piece (2×2) ramps the run's two carriageways straight down onto the road beyond it. A RAMP (1×4) runs
 // alongside the run: from a street-width foot at the road it climbs beside the deck and, at deck height, its outer
-// barrier eases in on a curve to meet the freeway's (an acceleration lane). A DIAMOND is four such ramps round
-// the road passing under. The cloverleaf is drawn plainly in the same concrete until it has its own design.
+// barrier eases in on a curve to meet the freeway's (an acceleration lane).
+// The cloverleaf is drawn plainly in the same concrete until it has its own design.
 // A run end that joins nothing, and a piece that joins nothing, read as unfinished: raw pale concrete, red-and-white
 // barriers and no lane paint (rebar too, on a run's end).
 
@@ -23,7 +23,7 @@ import { freewayNode, freewayVolume, freewayCapacity, freewayLeadFor } from '../
 import { CAR_COLOURS, TRUCK_LEN } from './clay/roads';
 import { buildingShape } from '../sim/buildingShapes';
 import { hasFreeway, freewayLinks, isFreewayLead, isFreewayCorner, freewaySide } from '../sim/freeway';
-import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number, number];
@@ -490,7 +490,6 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
   };
 
   if (kind === BUILDING_FREEWAY_RAMP) return slip(0, 0, 1, rampSide());
-  if (kind === BUILDING_FREEWAY_DIAMOND) return [...slip(3, 0, -1, 1), ...slip(5, 0, 1, 1), ...slip(3, 3, -1, -1), ...slip(5, 3, 1, -1)];
 
   let maxDy = 0; for (const [, dy] of buildingShape(kind, rot)) maxDy = Math.max(maxDy, dy);
   const cells = buildingShape(kind, 0) as [number, number][];

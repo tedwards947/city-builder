@@ -67,7 +67,7 @@ describe('the pieces as buildings', () => {
       expect(BALANCE.buildings[kind].cost).toBeGreaterThan(0);
       expect(freewayPieceNumbers(kind).capacity).toBeGreaterThan(0);
     }
-    expect(freewayPieceNumbers(BUILDING_PARK)).toEqual({ capacity: 1, time: 0, roads: [], signalDelay: 0 });
+    expect(freewayPieceNumbers(BUILDING_PARK)).toEqual({ capacity: 1, time: 0, roads: [] });
   });
 
   it('are placed, charged, bulldozed and undone like any building, and need no freeway to be placed', () => {

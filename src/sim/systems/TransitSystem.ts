@@ -106,7 +106,7 @@ import {
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
   freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
-import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers, freewayPieceCrossing } from '../freewayPieces';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
 import '../buildingTraffic';   // registers the doors and trips of BALANCE.transit.buildings
 import '../leisureTraffic';    // registers the attractions' doors and the tourists (LEISURE_DESIGN.md)
@@ -242,11 +242,6 @@ export class TransitSystem {
   private _railRamp!: Uint8Array;    // 1 = the high or deep end of a ramp: passing it takes rail.rampTime longer
   private _crossings: number[] = []; // tiles that are level crossings
   private _crossSaved: number[] = [];
-  // Road tiles under a diamond's deck, each with the diamond's node: its signals slow them (_updateCosts).
-  private _sigTiles: number[] = [];
-  private _sigNodes: number[] = [];
-  private _sigSaved: number[] = [];
-  private readonly _pcSignal: number[] = [];   // per piece kind: signalDelay, read once per pass
   private _fwEntry: number[] = [];             // the lead tiles of open freeway points' pairs: doors and trips may be on their freeway nodes
   // Portals: station access road ↔ platform node, both ways, as linked lists per node.
   private _xHead!: Int32Array;      // first portal out of each node, -1 = none
@@ -586,8 +581,8 @@ export class TransitSystem {
     let pieceRoads = '';
     for (const kind in BALANCE.freeway.pieces) {
       const p = freewayPieceNumbers(Number(kind));
-      this._pcCap[kind] = p.capacity; this._pcTime[kind] = p.time; this._pcSignal[kind] = p.signalDelay;
-      tuning += `,${p.capacity},${p.time},${p.signalDelay}`;
+      this._pcCap[kind] = p.capacity; this._pcTime[kind] = p.time;
+      tuning += `,${p.capacity},${p.time}`;
       pieceRoads += `${kind}:${p.roads.join('')},`;
     }
     // Which roads a piece may join decides the links, not only the costs: link again when it changes.
@@ -900,7 +895,6 @@ export class TransitSystem {
     const pieceKind = this._pieceKind;
     for (const i of this._pieceTiles) pieceKind[i] = 0;
     this._pieceTiles.length = 0;
-    this._sigTiles.length = 0; this._sigNodes.length = 0;
     // Open freeway points (connections.ts): the lead tile of each one's pair, where its doors and trips are.
     this._fwEntry = world.freewayVersion === 0 ? [] : openFreeways(world).map((c) => freewayEntryLead(world, c));
     if (world.freewayVersion === 0) { this._fwCount = 0; this._fwLeads = 0; return; }
@@ -934,8 +928,6 @@ export class TransitSystem {
       for (const l of links.leads) { this._addPortal(node, base + l, -1, 0); this._addPortal(base + l, node, -1, 0); }
       for (const r of links.roads) { this._addPortal(node, r, -1, 0); this._addPortal(r, node, -1, 0); }
       this._fwJoins++;
-      // A diamond's signals slow the crossing road's tiles under the deck (_updateCosts).
-      for (const t of freewayPieceCrossing(world, b.tx, b.ty, b.kind, b.rot ?? 0)) { this._sigTiles.push(t); this._sigNodes.push(node); }
     }
     for (let q = 0; q < this._fwLeads; q++) {
       const node = nodes[q], i = node - base, links = fw[i] & FREEWAY_LINKS;
@@ -991,9 +983,6 @@ export class TransitSystem {
     // A level crossing's road tile is costed again below, from what it cost before this loop.
     const crossings = this._crossings, saved = this._crossSaved;
     for (let q = 0; q < crossings.length; q++) saved[q] = cost[crossings[q]];
-    // So is a road tile under a diamond's deck (its signals).
-    const sigTiles = this._sigTiles, sigNodes = this._sigNodes, sigSaved = this._sigSaved;
-    for (let q = 0; q < sigTiles.length; q++) sigSaved[q] = cost[sigTiles[q]];
     for (let k = 0; k < roadCount; k++) {
       const i = roads[k];
       const rc = roadClass[i];
@@ -1004,22 +993,6 @@ export class TransitSystem {
       // just filled up sheds traffic gradually instead of all at once.
       // (0 = a tile that had no cost yet.)
       cost[i] = cost[i] === 0 || this._firstIteration ? target : cost[i] + (target - cost[i]) * COST_EASE;
-    }
-    // A diamond's signals (BALANCE.freeway.pieces[…].signalDelay): the crossing road's tiles under the deck
-    // wait signalDelay × the diamond's load × the road's own load (each counted up to 1), as cars wait at a
-    // level crossing: the lights turn against the road in proportion to the ramps' traffic, and only a busy
-    // road queues at them. Costed from what the tile cost before the loop above, so the delay is not eased twice.
-    for (let q = 0; q < sigTiles.length; q++) {
-      const i = sigTiles[q], rc = roadClass[i], node = sigNodes[q];
-      if (rc === ROAD_NONE) continue;
-      const kind = this._pieceKind[node - FREEWAY_SLOT * this._n];
-      const signal = this._pcSignal[kind] ?? 0;
-      const roadRatio = trafficVolume(data, i) / roadCapacity(rc);
-      const pieceRatio = trafficVolume(data, node) / (this._pcCap[kind] || 1);
-      const over = Math.min(roadRatio, CONGESTION_CAP) - T.freeFlow;
-      const target = classCost[rc] * (over > 0 ? 1 + T.congestionDelay * over : 1) + signal * Math.min(1, pieceRatio) * Math.min(1, roadRatio);
-      const was = sigSaved[q];
-      cost[i] = was === 0 || this._firstIteration ? target : was + (target - was) * COST_EASE;
     }
     // Freeway lead tiles: costed like a road, with the freeway's own speed and capacity.
     if (this._fwCount > 0) {

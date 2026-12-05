@@ -63,11 +63,11 @@ export const BUILDING_STATION_ELEVATED   = 33;  // elevated train station: a 3-t
 // Freeway interchange pieces (FREEWAY_DESIGN.md; shapes in sim/buildingShapes.ts, what each joins in sim/freewayPieces.ts).
 export const BUILDING_FREEWAY_RAMP       = 34;  // 1×4 alongside a freeway: a stub at a road, two climbing tiles, a merge tile beside the run
 export const BUILDING_FREEWAY_END        = 35;  // 2×2 in line with a run's end, down to the ground: each lane joins the road straight beyond (was the trumpet)
-export const BUILDING_FREEWAY_DIAMOND    = 36;  // four ramps (1×4 each) round a road passing under a freeway
+// 36 was the freeway diamond (removed 2026-12-05: a save's diamonds become four ramps each, persistence/freewayDiamond.ts). Do not reuse the number.
 export const BUILDING_FREEWAY_CLOVERLEAF = 37;  // 6×6: each side takes the end of a freeway run or a highway
 /** Whether `kind` is a freeway interchange piece (what each joins: sim/freewayPieces.ts). */
 export function isFreewayPieceKind(kind: number): boolean {
-  return kind >= BUILDING_FREEWAY_RAMP && kind <= BUILDING_FREEWAY_CLOVERLEAF;
+  return kind >= BUILDING_FREEWAY_RAMP && kind <= BUILDING_FREEWAY_CLOVERLEAF && kind !== 36;
 }
 export const BUILDING_SUBWAY_STATION     = 18;  // 1×1 entrance over a 3-tile subway platform (sim/buildingShapes.ts subwayPlatform)
 export const BUILDING_AIRPORT            = 13;  // 12×5, one per city, never turned (shape and rules in sim/buildingShapes.ts)

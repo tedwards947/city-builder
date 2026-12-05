@@ -9,11 +9,13 @@ import { removeOldFreewayPieces } from '../persistence/freewayReshape';
 import { drawnRoadAt, drawnRoadsAround } from '../render/drawnRoads';
 import { hasFreeway } from '../sim/freeway';
 import {
-  BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_END as END, BUILDING_FREEWAY_DIAMOND as DIAMOND, BUILDING_PARK,
+  BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_END as END, BUILDING_PARK,
   ROAD_NONE, ROAD_STREET, ROAD_AVENUE,
 } from '../sim/constants';
 import { LINK_S } from '../sim/rail';
 import { landWorld } from './pcTestWorld';
+
+const DIAMOND = 36;   // the diamond's number then (the piece was removed on 2026-12-05)
 
 /** A city with a freeway along rows 20–21 (x 10–40), a freeway end at its west end and a park. */
 function city() {
