@@ -209,11 +209,18 @@ export const BALANCE = {
     highway: { visitors: 70, exportTrucks: 10, residentsOut: 15, shopPull: 0.07 },
     // What a joined FREEWAY point carries, per tick (FREEWAY_DESIGN.md §8, phase 7a; sim/connectionTraffic.ts).
     // PLACEHOLDERS for ENGINEER 3: 3× a highway point, as the design says. Day-trippers use highway.shopPull.
+    // `shopPull` (owner 2026-12-05, ENGINEER 3's proposal A): each open freeway point ALSO brings regional shoppers,
+    // this many a tick for each developed commerce level, on top of the city's day-trippers and up to the room
+    // the point has left (sim/connectionTraffic.ts regionalShoppers). Without it the day-trippers are one pool
+    // shared between the points, so opening a freeway point added none. ENGINEER 3 (2026-12-05, medium 20k cities,
+    // a spur to the 20k point): at 0.07 (the local pull) the point brings 2× the shoppers it did (58–154 a tick
+    // against 29–77); at 0.14 (3×) they fill the landing road, so commuters (who skip a full entry) stop and
+    // export trucks can drop (19 → 2 a tick in one city).
     // `points`: how many a NEW map gets, by its smaller side (owner, 2026-12-04: 128 → 1, 256 → 2, 512 → 4).
     // `unlockAt`: the population each opens at, in the order they are chosen; the same on every map, so a small
     // map has the 20k one only. A point is on the map from day one, shown locked (sim/connections.ts).
     freeway: {
-      visitors: 210, exportTrucks: 30, residentsOut: 45,
+      visitors: 210, exportTrucks: 30, residentsOut: 45, shopPull: 0.07,
       // Maps under `minSize` get none (they cannot reach 20k).
       minSize: 128,
       points: [{ upTo: 128, count: 1 }, { upTo: 256, count: 2 }, { upTo: 512, count: 4 }] as { upTo: number; count: number }[],

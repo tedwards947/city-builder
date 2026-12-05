@@ -11,7 +11,7 @@ import {
   addFreewayConnection, cleanConnections, connectionOn, connectionStatus, connectionTiles, connectionCounts, freewayEntryLead,
   isFreewayEntryTile, isJoined, openFreeways, openHighways, EDGE_W, EDGE_N,
 } from '../sim/connections';
-import { connectionExportIncome, connectionTradeAt, dayTrippers } from '../sim/connectionTraffic';
+import { connectionExportIncome, connectionTradeAt, dayTrippers, regionalShoppers } from '../sim/connectionTraffic';
 import { commuters } from '../sim/commuters';
 import { freewayPieceNumbers } from '../sim/freewayPieces';
 import { gatewayCapacity, gatewayRoads } from '../sim/leisureTraffic';
@@ -208,7 +208,8 @@ describe('what travels through an open freeway point', () => {
     runEast(0, 20, 20);
     expect(gatewayCapacity(w)).toBe(F.visitors);
     expect(gatewayRoads(w)).toEqual([{ capacity: F.visitors, roads: [idx(0, 20)], level: 8 }]);
-    const trips = dayTrippers(w);
+    const point = w.connections.find((c) => c.kind === 'freeway')!;
+    const trips = dayTrippers(w) + regionalShoppers(w, point);
     expect(trips).toBeGreaterThan(0);
     const t = traffic();
     // The shoppers from outside drive the freeway from the edge to the ramp.
@@ -216,6 +217,31 @@ describe('what travels through an open freeway point', () => {
     expect(freewayVolume(w, t, idx(5, 21))).toBeGreaterThan(0);
     expect(connectionTradeAt(w, MOUTH())!.dayTrippers).toBeCloseTo(trips, 5);
     expect(trafficVolume(t, idx(15, 14))).toBeGreaterThan(trips * 0.9);   // and come down the ramp's street
+  });
+
+  it('brings regional shoppers of its own on top of the day-trippers, up to its room (owner 2026-12-05)', () => {
+    town();
+    expect(addFreewayConnection(w, MOUTH())).toBe(true);
+    const point = w.connections.find((c) => c.kind === 'freeway')!;
+    expect(regionalShoppers(w, point)).toBe(0);                           // not joined: nobody comes
+    runEast(0, 20, 20);
+    const cfg = F as { shopPull: number; visitors: number };
+    const saved = { ...cfg };
+    try {
+      const local = dayTrippers(w), regional = regionalShoppers(w, point);
+      expect(regional).toBeGreaterThan(0);
+      expect(regional).toBeGreaterThanOrEqual(local);                     // the local pull again, on top, while there is room
+      cfg.shopPull = 0;
+      expect(regionalShoppers(w, point)).toBe(0);                         // off
+      expect(dayTrippers(w)).toBe(local);                                 // the day-trippers do not depend on it
+      cfg.shopPull = 100;
+      expect(regionalShoppers(w, point)).toBeLessThanOrEqual(Math.floor(cfg.visitors - local));   // never past the point's room
+      cfg.visitors = Math.floor(local);
+      expect(regionalShoppers(w, point)).toBe(0);                         // no room left
+      cfg.visitors = saved.visitors;
+      point.unlockAt = 2_000_000;
+      expect(regionalShoppers(w, point)).toBe(0);                         // locked
+    } finally { cfg.shopPull = saved.shopPull; cfg.visitors = saved.visitors; point.unlockAt = 0; }
   });
 
   it('commuters drive in on the freeway to fill empty jobs, once the point is open and joined, and never past the ramp', () => {
