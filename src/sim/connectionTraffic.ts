@@ -17,6 +17,13 @@
 //                  after the tourists. They start at the point's tile as
 //                  shopping trips and go to the shops like anyone else. The
 //                  airport brings none: it counts attractions only.
+//   REGIONAL       (Freeway points only; owner 2026-12-05, ENGINEER 3's
+//   SHOPPERS       proposal A.) Each open freeway point also brings shoppers
+//                  from the wider region on top of the day-trippers:
+//                  `freeway.shopPull` a tick for each developed commerce
+//                  level, in whole trips, up to the room the point has left
+//                  after its tourists and its share of the day-trippers. So
+//                  opening a freeway point really adds visitors.
 //   RESIDENTS OUT  Homes send it visitors (a door in the 'visitors' market,
 //                  beside the airport's), up to `residentsOut` a tick. They
 //                  pay nothing. The room is a real limit (the market is
@@ -102,6 +109,22 @@ export function dayTrippers(world: World): number {
   return Math.max(0, Math.min(Math.floor(commerceLevels(world) * pull), Math.floor(room - tourists)));
 }
 
+/**
+ * Regional shoppers a tick arriving by freeway point `c`, on top of the day-trippers: `freeway.shopPull` for each
+ * commerce level, in whole trips, up to the room the point has left after its tourists and its share of the
+ * day-trippers. 0 for a point that is not an open freeway point.
+ */
+export function regionalShoppers(world: World, c: Connection): number {
+  const pull = F().shopPull;
+  if (c.kind !== 'freeway' || !(pull > 0)) return 0;
+  const room = visitorsRoom(world, c);
+  if (!(room > 0)) return 0;
+  const total = gatewayCapacity(world);
+  const tourists = total > 0 ? touristsArriving(world) * room / total : 0;
+  const local = dayTrippers(world) * room / connectionsRoom(world);
+  return Math.max(0, Math.min(Math.floor(commerceLevels(world) * pull), Math.floor(room - tourists - local)));
+}
+
 // Day-trippers start at the open points as shopping trips, shared by what each point can bring:
 // on a highway point's tile, or riding in on a rail point's track.
 addTripProvider((world, market, add) => {
@@ -116,12 +139,21 @@ addTripProvider((world, market, add) => {
   if (byFreeway > 0) for (const c of openFreeways(world)) add(freewayEntryLead(world, c), trips * byFreeway / room, ON_FREEWAY);
 });
 
+// Regional shoppers start on the freeway over each open freeway point's lead tile, like its day-trippers.
+addTripProvider((world, market, add) => {
+  if (market !== 'shopping' || !(F().shopPull > 0)) return;
+  for (const c of openFreeways(world)) {
+    const n = regionalShoppers(world, c);
+    if (n > 0) add(freewayEntryLead(world, c), n, ON_FREEWAY);
+  }
+});
+
 /** Tourists and day-trippers a tick arriving through point `c` (0 for a point that is not open). */
 export function visitorsArrivingAt(world: World, c: Connection): number {
   const room = visitorsRoom(world, c);
   if (!(room > 0)) return 0;
   const total = gatewayCapacity(world);
-  return (total > 0 ? touristsArriving(world) * room / total : 0) + dayTrippers(world) * room / connectionsRoom(world);
+  return (total > 0 ? touristsArriving(world) * room / total : 0) + dayTrippers(world) * room / connectionsRoom(world) + regionalShoppers(world, c);
 }
 
 /** The node the point's doors are on: a highway point's tile, or the freeway's node over a freeway point's lead tile (-1 if not joined). */
@@ -161,7 +193,7 @@ export interface ConnectionTrade {
   /** Tourists arriving through it, and the most it can bring. */
   visitorsIn: number;
   visitorsCapacity: number;
-  /** Day-trippers arriving through it, heading for the shops. They share `visitorsCapacity` with the tourists. */
+  /** Day-trippers arriving through it, heading for the shops, with a freeway point's regional shoppers. They share `visitorsCapacity` with the tourists. */
   dayTrippers: number;
   /** Export trucks leaving through it that it has room for, the most it can take, and what they earn. */
   exports: number;
@@ -194,7 +226,7 @@ export function connectionTradeAt(world: World, i: number): ConnectionTrade | nu
     open,
     visitorsIn: total > 0 ? touristsArriving(world) * room / total : 0,
     visitorsCapacity: road ? cfg.visitors : BALANCE.connections.rail.visitors,
-    dayTrippers: room > 0 ? dayTrippers(world) * room / connectionsRoom(world) : 0,
+    dayTrippers: room > 0 ? dayTrippers(world) * room / connectionsRoom(world) + regionalShoppers(world, c) : 0,
     exports,
     exportCapacity: road ? cfg.exportTrucks : 0,
     income: exports * BALANCE.port.exportIncomePerTrip,
