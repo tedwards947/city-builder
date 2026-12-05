@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -277,14 +277,8 @@ for (const kind of [BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY]) {
 // its west side.
 setBuildingShape(BUILDING_FREEWAY_RAMP, [[0, 0], [1, 0], [2, 0], [3, 0]]);
 setBuildingShape(BUILDING_FREEWAY_END, block(2, 2));
-// DIAMOND: four ramps (each as the RAMP above) round a road passing under a freeway. At rotation 0 the
-// freeway runs west–east on rows 1 and 2 and the road north–south in column 4; the ramps lie in rows 0
-// and 3, columns 0–3 and 5–8, with their stubs beside the road (columns 3 and 5) and their merge tiles
-// at the far ends. The anchor is the north-west tile. It turns two ways (rotation 1: the freeway runs
-// north–south). CLOVERLEAF: a CLOVERLEAF_SIZE block, anchor at its top-left, the same every
-// way round, so it is never turned. Each of its four sides takes a freeway's end or a highway at its middle two tiles.
-setBuildingShape(BUILDING_FREEWAY_DIAMOND, [0, 3].flatMap((dy) => [0, 1, 2, 3, 5, 6, 7, 8].map((dx): [number, number] => [dx, dy])));
-setPlacementRules(BUILDING_FREEWAY_DIAMOND, { twoWay: true });
+// CLOVERLEAF: a CLOVERLEAF_SIZE block, anchor at its top-left, the same every way round, so it is never turned.
+// Each of its four sides takes a freeway's end or a highway at its middle two tiles.
 setBuildingShape(BUILDING_FREEWAY_CLOVERLEAF, block(CLOVERLEAF_SIZE, CLOVERLEAF_SIZE));
 setPlacementRules(BUILDING_FREEWAY_CLOVERLEAF, { noRotation: true });
 // The subway station: its shape is the one-tile entrance. Its platform is underground (subwayPlatform).

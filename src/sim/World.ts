@@ -268,7 +268,7 @@ export class World {
   /** Set while this is the tutorial city (tutorial/rules.ts): the tutorial-only rules apply. Saved. */
   tutorial?: TutorialState;
   /** What upgrading an old save changed that the player should be told once (persistence/SaveFormat.ts upgradeNotes). Not saved. */
-  loadNotes: { stationsRebuilt?: number; freewayPiecesRemoved?: number; freewayPiecesRefund?: number } = {};
+  loadNotes: { stationsRebuilt?: number; freewayPiecesRemoved?: number; freewayPiecesRefund?: number; freewayDiamondsConverted?: number; freewayDiamondsRemoved?: number; freewayDiamondsRefund?: number } = {};
   /**
    * Running total of what passive regeneration has added to (or drained
    * from) political capital. Undo compares it with its value when a command

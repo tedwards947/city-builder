@@ -121,8 +121,8 @@ export const BALANCE = {
     // Freeway pieces (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3; no player can place one yet.
     34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (1×4)
     35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_END (2×2; was the trumpet)
-    36: { cost: 25000, maintenance: 20 },  // BUILDING_FREEWAY_DIAMOND (four ramps round a road passing under a freeway). PLACEHOLDER: about 3 ramps.
-    // The cloverleaf's upkeep: 90 → 45 (owner 2026-12-05, ENGINEER 3): the diamond's upkeep per trip it carries
+    // (36 was the freeway diamond: 25,000 and 20 upkeep. Removed 2026-12-05; persistence/freewayDiamond.ts.)
+    // The cloverleaf's upkeep: 90 → 45 (owner 2026-12-05, ENGINEER 3): the upkeep per trip the diamond had (a piece since removed)
     // (20 for 720; 45 for 1,600). In the owner's freeway-test city its two cloverleaves carried 85 and 445 trips and
     // cost 1,440 a day of a −2.6k day; at 45 that is 720. The price stays: big and dear to build, by design.
     37: { cost: 150000, maintenance: 45 }, // BUILDING_FREEWAY_CLOVERLEAF (6×6)
@@ -617,17 +617,9 @@ export const BALANCE = {
       // At the placeholders (120 / 160) both were full at 25–30k and 133–166% at 40k: the new jam.
       34: { capacity: 180, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
       35: { capacity: 800, time: 1.5, roads: [1, 2, 3] }, // BUILDING_FREEWAY_END: a freeway comes down to any road (owner, 2026-12-04; was the trumpet, highway only)
-      // The diamond: compact and cheap, but its ramps meet the crossing road at signals. `signalDelay` is the
-      // time (street tiles) it adds to each tile of the crossing road under the deck when the diamond is full
-      // and that road is busy (× the diamond's load × the road's load, each up to 1): it jams the road at peak.
-      // ENGINEER 3 (2026-12-04): the diamond is four ramps in one footprint, so it carries four ramps' worth (4 × 180).
-      // At 260 four hand-placed ramps beat it: at a 30k suburb's crossing a diamond ran 124% full (the new jam) where
-      // four ramps ran 58% each. At 720 it runs 44% and eases the avenue as well or better (0.85 vs 0.92), for 25k
-      // against 32k, 20 upkeep against 32, and half the PC. Its signals stay: the cost of one compact piece.
-      36: { capacity: 720, time: 2, roads: [2, 3], signalDelay: 3 },   // BUILDING_FREEWAY_DIAMOND: an avenue or highway under a freeway
       // The cloverleaf: free-flowing, the only way two freeways meet. Any of its four sides takes a freeway's end or a highway.
       37: { capacity: 1600, time: 0.5, roads: [3] },      // BUILDING_FREEWAY_CLOVERLEAF
-    } as Record<number, { capacity: number; time: number; roads: number[]; signalDelay?: number }>,
+    } as Record<number, { capacity: number; time: number; roads: number[] }>,
     // Living beside a freeway (sim/freewayNuisance.ts, FREEWAY_DESIGN.md §7). One source per pair, per
     // corner block and per piece, felt over the PC nuisance bands (weight 1 within 2 tiles, 0.6 within 4,
     // 0.3 within 6). ENGINEER 3, phase 4 (2026-12-01); 0 switches each part off.
@@ -1001,9 +993,8 @@ export const BALANCE = {
       // seaport, 34/35 the freeway pieces). A large building is felt from its nearest tile (a seaport
       // from its yard, not its docks). 9, 11 and 12 have no tuned number yet.
       // 34 = freeway ramp and 35 = trumpet (FREEWAY_DESIGN.md phase 4): a ramp as a freeway pair, a trumpet as two.
-      // 36 = diamond and 37 = cloverleaf (phase 6; engine's PLACEHOLDERS by the same rule of thumb, for ENGINEER 3:
-      // a diamond as two pairs, a cloverleaf as six).
-      buildingPerResident: { 1: 0.267, 3: 0.178, 9: 0, 11: 0, 12: 0, 34: 0.03, 35: 0.06, 36: 0.06, 37: 0.18 } as Record<number, number>,
+      // 37 = cloverleaf (phase 6; engine's PLACEHOLDER by the same rule of thumb, for ENGINEER 3: as six pairs).
+      buildingPerResident: { 1: 0.267, 3: 0.178, 9: 0, 11: 0, 12: 0, 34: 0.03, 35: 0.06, 37: 0.18 } as Record<number, number>,
       // PC per resident at weight 1, for each tile of rail track laid, by level (the RAIL_ bits:
       // 1 ground, 2 elevated, 4 subway). Owner-approved (RAIL_DESIGN.md, 2026-11-19): a tile of
       // ground track is about a seventh of an industrial tile; elevated is worse (pillars and

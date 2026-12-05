@@ -20,9 +20,13 @@
 //       the layers and they are used as they are. The number went up so that an older build refuses a newer
 //       save rather than loading a city with no coverage.
 //  13 — the freeway ramp and diamond changed shape: old ones are removed and refunded (persistence/freewayReshape.ts)
+//       Still 13: the freeway diamond was removed (2026-12-05). Any save's diamonds become four ramps each on every
+//       load (persistence/freewayDiamond.ts); no number change, as a save without diamonds is as it was and an
+//       older build reads the ramps as ramps.
 
 import { shrinkStations } from './stationResize';
 import { removeOldFreewayPieces } from './freewayReshape';
+import { convertFreewayDiamonds } from './freewayDiamond';
 
 export const SAVE_VERSION = 13;
 
@@ -108,7 +112,7 @@ export interface WorldSnapshot {
    * Never saved: set by an upgrade step (migrate) that changed something the
    * player should be told about, and shown once after the load (World.loadNotes).
    */
-  upgradeNotes?: { stationsRebuilt?: number; freewayPiecesRemoved?: number; freewayPiecesRefund?: number };
+  upgradeNotes?: { stationsRebuilt?: number; freewayPiecesRemoved?: number; freewayPiecesRefund?: number; freewayDiamondsConverted?: number; freewayDiamondsRemoved?: number; freewayDiamondsRefund?: number };
   // Typed arrays are stored as-is — IndexedDB handles structured clone.
   // For wire transport (Phase 8), Serializer will convert to/from ArrayBuffer.
   // The layers marked optional that are in DERIVED_LAYERS are in saves up to version 11 only.
@@ -222,7 +226,10 @@ export function migrate(raw: unknown): SaveRecord {
   if ((rec as { version: number }).version === 10) rec = { ...rec, version: 11 };
   if ((rec as { version: number }).version === 11) rec = { ...rec, version: 12 };   // nothing to change: its derived layers are used as saved
   if ((rec as { version: number }).version === 12) rec = { ...rec, version: 13, snapshot: removeOldFreewayPieces(rec.snapshot) };
-  if ((rec as { version: number }).version === 13) return rec;
+  if ((rec as { version: number }).version === 13) {
+    const snapshot = convertFreewayDiamonds(rec.snapshot);       // the same object when the city has none
+    return snapshot === rec.snapshot ? rec : { ...rec, snapshot };
+  }
   if ((rec as { version: number }).version > SAVE_VERSION) throw new NewerSaveError((rec as { version: number }).version);
   throw new Error(`Unknown save version: ${(rec as { version: number }).version}`);
 }

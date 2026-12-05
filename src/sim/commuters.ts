@@ -36,7 +36,7 @@
 // open, joined freeway points (`perFreeway` each, FREEWAY_DESIGN.md §8). A
 // freeway point's commuters start on the freeway over the lead tile of the pair
 // on its mouth, and its room is measured along the freeway and through the piece
-// that lets them off (a ramp, a diamond), so they never jam the way in themselves.
+// that lets them off (a ramp), so they never jam the way in themselves.
 //
 // Worked out from the last traffic pass, once per pass (TrafficData.version),
 // so every call within one pass gives the same answer. Nothing is saved: a

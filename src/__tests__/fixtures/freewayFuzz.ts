@@ -35,7 +35,7 @@ export type WorldKind = 'blank' | 'town' | 'city';
 export type Op =
   /** A drag. `via`: corners the pointer went round on its way (every tile between is its trail, as the real pointer leaves it); none: it went straight at the end. */
   | { t: 'drag'; sx: number; sy: number; ex: number; ey: number; axis: 'x' | 'y' | null; via?: [number, number][] }
-  | { t: 'piece'; tool: 'freewayRamp' | 'freewayEnd' | 'freewayDiamond' | 'freewayCloverleaf'; x: number; y: number }
+  | { t: 'piece'; tool: 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf'; x: number; y: number }
   | { t: 'road'; tool: 'road' | 'avenue' | 'highway'; x: number; y: number }
   | { t: 'bulldoze'; x: number; y: number }
   | { t: 'entry'; x: number; y: number }
@@ -401,7 +401,7 @@ export function* randomOps(seed: number, steps: number, run: () => FuzzRun): Gen
       }
     } else if (r < 0.58) {
       const [x, y] = rnd() < 0.6 ? near(ends, 3) : rnd() < 0.5 ? near(decks, 3) : tile();
-      yield { t: 'piece', tool: pick(['freewayRamp', 'freewayEnd', 'freewayDiamond', 'freewayCloverleaf'] as const), x, y };
+      yield { t: 'piece', tool: pick(['freewayRamp', 'freewayEnd', 'freewayCloverleaf'] as const), x, y };
     } else if (r < 0.70) {
       const [x, y] = rnd() < 0.5 ? near(decks, 2) : rnd() < 0.5 ? near(pieceTiles, 3) : tile();
       yield { t: 'bulldoze', x, y };

@@ -59,7 +59,7 @@ describe('freeway art', () => {
   });
 
   it('draws every piece at every rotation, with no images', () => {
-    for (const kind of [34, 35, 36, 37]) for (let rot = 0; rot < 4; rot++) {
+    for (const kind of [34, 35, 37]) for (let rot = 0; rot < 4; rot++) {
       if (kind === 37 && rot > 0) continue;   // the cloverleaf is never turned
       const w = landWorld(64);
       expect(w.placeBuilding(30, 30, kind, rot), `place ${kind} rot ${rot}`).toBe(true);

@@ -13,11 +13,12 @@ The owner wants a road class above the highway: a freeway or interstate, 2 tiles
 | Piece | Joins | Character |
 |---|---|---|
 | Ramp | freeway to the road beside it, one direction | small, cheap |
-| Diamond | freeway over a crossing avenue or highway | compact; traffic queues at the signals on the crossing road |
 | Cloverleaf | freeway to freeway, or a busy highway | big, expensive, free-flowing |
 | Trumpet | a freeway ending into a highway | where the freeway stops |
 
-The choice of piece and place is the gameplay: a diamond is cheap but jams the crossing road at peak; a cloverleaf flows but eats land, and that neighbourhood pays trust. Living under a freeway is a nuisance, so it costs nearby trust (PC_DESIGN redesign).
+**The diamond was removed (owner, 2026-12-05): the pieces are the ramp, the freeway end (was the trumpet) and the cloverleaf.** Since the reshape (#648) a diamond was four ramps placed at once with a signal delay on the road under it, and "the player won't be able to tell the difference". A save's diamonds become four ramps each on load (`persistence/freewayDiamond.ts`). Mentions of the diamond below are history.
+
+The choice of piece and place is the gameplay: ramps are cheap but each carries little; a cloverleaf flows but eats land, and that neighbourhood pays trust. Living under a freeway is a nuisance, so it costs nearby trust (PC_DESIGN redesign).
 
 ## Open
 - **Interchange suggestion (TODO investigation):** when a freeway is dragged across an avenue, offer the right piece as a one-click ghost.
@@ -94,7 +95,6 @@ In the router, a piece is **one extra node with its own capacity and delay**, li
 | Piece | Links | Engine notes |
 |---|---|---|
 | Ramp | 1 freeway port, 1 road port | low capacity |
-| Diamond | 2 freeway ports (the run passes through), 2 road ports on the crossing road | also slows and narrows the crossing road tile under it, reusing the level-crossing code path |
 | Cloverleaf | 4 freeway ports, or 2 freeway and 2 road | high capacity, little delay; the only way two freeways meet |
 | Trumpet | 1 freeway port, 1–2 highway ports | the only legal end of a run |
 

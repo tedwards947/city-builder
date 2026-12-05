@@ -229,6 +229,9 @@ export interface TranslationSchema {
       stationsRebuiltTitle: string;
       freewayPiecesTitle: string;
       freewayPieces: string;
+      freewayDiamondsTitle: string;
+      freewayDiamondsConverted: string;
+      freewayDiamondsRemoved: string;
       lotMergedTitle: string;
       lotMergedMsg: string;
       lotMergedPairMsg: string;
@@ -404,7 +407,6 @@ export interface TranslationSchema {
       freeway: string;
       freewayRamp: string;
       freewayEnd: string;
-      freewayDiamond: string;
       freewayCloverleaf: string;
       res: string;
       com: string;
@@ -555,7 +557,6 @@ export interface TranslationSchema {
       freeway: string;
       freewayRamp: string;
       freewayEnd: string;
-      freewayDiamond: string;
       freewayCloverleaf: string;
       res: string;
       com: string;
@@ -648,7 +649,6 @@ export interface TranslationSchema {
     rampElevated: string;
     freewayRamp: string;
     freewayEnd: string;
-    freewayDiamond: string;
     freewayCloverleaf: string;
     rampSubway: string;
     subwayStation: string;
