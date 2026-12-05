@@ -26,6 +26,7 @@ import { connectionOn, connectionLocked, edgeOf, isJoined, type Connection, type
 import { ROAD_HIGHWAY, ROAD_NONE } from '../../sim/constants';
 import { drawClayRoad } from './roads';
 import { drawRailTile } from './rail';
+import { FREEWAY_LIFT } from '../freewayArt';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -103,8 +104,8 @@ export function drawConnectionStubs(ctx: Ctx, world: World, ox: number, oy: numb
   }
 }
 
-/** Height of the freeway's deck above the ground, in tiles, and its front face (as render/freewayPlaceholder.ts). */
-const DECK_LIFT = 7 / 17, DECK_FACE = 0.16;
+/** Height of the freeway's deck above the ground, in tiles (render/freewayArt.ts: 9 m), and its front face. */
+const DECK_LIFT = FREEWAY_LIFT, DECK_FACE = 0.15;
 
 /**
  * A freeway point's mouth, off the map (placeholder art): a raised deck two tiles wide from the mouth's two tiles
