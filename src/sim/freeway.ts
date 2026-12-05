@@ -328,7 +328,32 @@ export function cloverleafReplaces(world: World, tx: number, ty: number, size: n
   return out;
 }
 
-/** What the replaced deck tiles are worth against a cloverleaf's price: what they cost to lay (BALANCE.freeway.costPerTile each; a cloverleaf stands on land). */
+/**
+ * What a freeway end (a 2×2 block anchored at (tx, ty), turned `rot`; sim/freewayPieces.ts) placed OVER the end
+ * of a run would replace (owner, 2026-12-04): the four deck tiles of the run's LAST TWO pairs, when its block
+ * is exactly on them and faces the run. The pairs must be straight, lie across the block, and be joined to each
+ * other and to a third straight pair beyond (the run's new end, which the piece then joins); the outer pair must
+ * be the run's free end. Anything else: nothing (and the freeway in the footprint blocks, as before).
+ */
+export function freewayEndReplaces(world: World, tx: number, ty: number, rot: number): number[] {
+  const r = rot & 3, { width } = world.grid, fw = world.layers.freeway;
+  const turn = (dx: number, dy: number): [number, number] => (r === 0 ? [dx, dy] : r === 1 ? [-dy, dx] : r === 2 ? [-dx, -dy] : [dy, -dx]);
+  const dirOf = (dx: number, dy: number) => (dx > 0 ? LINK_E : dx < 0 ? LINK_W : dy > 0 ? LINK_S : LINK_N);
+  const at = (dx: number, dy: number): number => {
+    const [x, y] = turn(dx, dy);
+    return world.grid.inBounds(tx + x, ty + y) ? (ty + y) * width + tx + x : -1;
+  };
+  const run = dirOf(...turn(1, 0)), across = dirOf(...turn(0, 1));   // towards the run; from a pair's row-0 tile to its other tile
+  for (let c = 0; c <= 2; c++) {
+    const a = at(c, 0);
+    if (a < 0 || at(c, 1) < 0 || !hasFreeway(world, a) || isFreewayCorner(world, a) || freewaySide(world, a) !== across) return [];
+  }
+  if (freewayOpenEnd(world, at(0, 0), opposite(run)) !== at(0, 1)) return [];
+  if (!(fw[at(0, 0)] & run) || !(fw[at(1, 0)] & run)) return [];
+  return [at(0, 0), at(0, 1), at(1, 0), at(1, 1)];
+}
+
+/** What the replaced deck tiles are worth against the price of the piece that replaces them (a cloverleaf, a freeway end): what they cost to lay (BALANCE.freeway.costPerTile each; a cloverleaf stands on land). */
 export function replacedDeckRefund(tiles: number): number {
   return tiles * BALANCE.freeway.costPerTile;
 }

@@ -1085,19 +1085,21 @@ function frame(now: number): void {
     }
   }
   // A cloverleaf held over a freeway or a highway that crosses its middle takes those tiles over (sim/freeway.ts
-  // cloverleafReplaces): say what it replaces and show the price with the deck's refund. Off-centre, say why not.
-  if (!zonePreview && !roadPreview && hoverTile && buildingKindForTool(currentTool) === 37) {   // BUILDING_FREEWAY_CLOVERLEAF
-    const a = placementFor(state.world, 37, hoverTile.tx, hoverTile.ty);
-    const check = state.world.checkPlacement(a.tx, a.ty, 37, a.rot);
+  // cloverleafReplaces), and so does a freeway end held on a run's last two pairs (freewayEndReplaces): say what
+  // it replaces and show the price with the deck's refund. Held on a freeway anywhere else, say why not.
+  const overKind = buildingKindForTool(currentTool);
+  if (!zonePreview && !roadPreview && hoverTile && (overKind === 37 || overKind === 35)) {   // BUILDING_FREEWAY_CLOVERLEAF, BUILDING_FREEWAY_END
+    const a = placementFor(state.world, overKind, hoverTile.tx, hoverTile.ty);
+    const check = state.world.checkPlacement(a.tx, a.ty, overKind, a.rot);
     if (check.ok && check.replaces && pcPreview) {
       const deck = check.replaces.freeway.length, refund = replacedDeckRefund(deck);
-      pcPreview.money = formatMoney(Math.max(0, BALANCE.buildings[37].cost - refund));
+      pcPreview.money = formatMoney(Math.max(0, BALANCE.buildings[overKind].cost - refund));
       if (!pcPreview.note) {
-        pcPreview.note = deck > 0 ? t('ui.freeway.cloverReplaces', { n: deck, money: formatMoney(refund) }) : t('ui.freeway.cloverReplacesHighway', { n: check.replaces.highway.length });
+        pcPreview.note = deck > 0 ? t('ui.freeway.cloverReplaces', { n: deck, money: refund >= 1000 && refund < 10_000 ? '$' + (refund / 1000).toFixed(1) + 'k' : formatMoney(refund) }) : t('ui.freeway.cloverReplacesHighway', { n: check.replaces.highway.length });
         pcPreview.good = true;
       }
     } else if (!check.ok && !check.offMap && check.blocked.some((i) => state.world.layers.freeway[i] !== 0)) {
-      pcPreview = { at: hoverTile, building: { kind: 37, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t('ui.freeway.cloverOffCenter') };
+      pcPreview = { at: hoverTile, building: { kind: overKind, tx: a.tx, ty: a.ty, rot: a.rot }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(overKind === 37 ? 'ui.freeway.cloverOffCenter' : 'ui.freeway.endOffEnd') };
     }
   }
   // Landscape tools: the stroke under way, or the brush under the pointer, and what it would do.

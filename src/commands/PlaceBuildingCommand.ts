@@ -13,6 +13,7 @@ import { freewayRemovalTiles, replacedDeckRefund } from '../sim/freeway';
 // Places a utility or service building.
 // A cloverleaf may go over a freeway or a highway that crosses its middle (sim/freeway.ts cloverleafReplaces):
 // it takes those tiles over, the deck's build price comes off its own, and one undo puts the run and the road back exactly.
+// The same for a freeway end placed on a run's last two pairs (freewayEndReplaces).
 // Building over populated residential displaces residents and costs political
 // capital, exactly like bulldozing it would.
 
@@ -50,7 +51,7 @@ export class PlaceBuildingCommand extends Command {
       if (why === 'noWater' || why === 'notOpenWater' || why === 'alreadyBuilt') this.failReason = why;
       return false;
     }
-    // The deck a cloverleaf replaces is worth what it cost to lay: that comes off the price (never below 0).
+    // The deck a cloverleaf or a freeway end replaces is worth what it cost to lay: that comes off the price (never below 0).
     const cost = Math.max(0, (BALANCE.buildings[this.kind]?.cost ?? 0) - replacedDeckRefund(where.replaces?.freeway.length ?? 0));
     if (world.budget.money < cost) { this.failReason = 'funds'; return false; }
 
