@@ -307,7 +307,8 @@ function pointSite(world: World, i: number): boolean {
 
 /**
  * A new map's freeway points, given its highway and rail points: freewayPointCount of them, each a 2-tile mouth
- * on sites as above, apart from every other point. An edge with no highway point is preferred, then one with no
+ * on sites as above. The first (20k) is `freeway.firstNear` tiles from the highway point (owner 2026-12-05,
+ * proposal B: a spur the 20k city can afford); the rest are apart from every other point. An edge with no highway point is preferred, then one with no
  * freeway point yet. Their `unlockAt` is BALANCE.connections.freeway.unlockAt, in the order chosen. From the
  * city's seed with a generator of its own, so the highway and rail points are where they were before these existed.
  */
@@ -325,7 +326,28 @@ function freewayPoints(world: World, others: readonly Connection[]): Connection[
   }
   const dist = (a: number, b: number): number => Math.hypot(a % width - b % width, Math.floor(a / width) - Math.floor(b / width));
   const rng = mulberry32((world.seed ^ 0x0F2EE3A7) >>> 0);
-  for (let k = 0; k < count; k++) {
+  // The first one (the 20k point) goes near the highway point, where the city grows from, so the spur to it is
+  // short: `firstNear` tiles away, nearest the band's middle, the gap (or the band's near end, if less) from any rail point. A wider
+  // band if nothing fits, then the rule below.
+  const highway = others.find((c) => c.kind === 'highway');
+  const near0 = C.freeway.firstNear;
+  if (highway && near0) {
+    const mid = (near0[0] + near0[1]) / 2, railGap = Math.min(C.minGap * size, near0[0]);
+    for (const [lo, hi] of [[near0[0], near0[1]], [near0[0] * 0.75, near0[1] * 1.5]]) {
+      let best = -1, bestScore = Infinity;
+      for (const i of sites) {
+        const roll = rng();   // drawn for every site, as below
+        if (!land[i]) continue;
+        const d = dist(highway.tile, i);
+        if (d < lo || d > hi) continue;
+        if (others.some((c) => c.kind !== 'highway' && dist(c.tile, i) < railGap)) continue;
+        const score = Math.abs(d - mid) + 4 * roll;
+        if (score < bestScore) { bestScore = score; best = i; }
+      }
+      if (best >= 0) { out.push({ kind: 'freeway', tile: best, edge: edgeOf(width, height, best), unlockAt: C.freeway.unlockAt[0] }); break; }
+    }
+  }
+  for (let k = out.length; k < count; k++) {
     const points = [...others, ...out];
     let best = -1, bestScore = -1;
     // The main land first, at the full gap; then anywhere; then at half the gap (a small or watery map).

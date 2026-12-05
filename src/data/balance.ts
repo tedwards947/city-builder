@@ -215,6 +215,9 @@ export const BALANCE = {
       minSize: 128,
       points: [{ upTo: 128, count: 1 }, { upTo: 256, count: 2 }, { upTo: 512, count: 4 }] as { upTo: number; count: number }[],
       unlockAt: [20000, 40000, 80000, 120000],
+      // The first point's distance from the highway point, in tiles (owner 2026-12-05, ENGINEER 3 proposal B):
+      // the city grows from the highway point, so a 20k city's spur is 40–60 tiles, not 100+.
+      firstNear: [40, 60] as [number, number],
     },
     // What a joined rail point carries, per tick (sim/connectionRail.ts). Owner 2026-11-20: 3× a highway;
     // PLACEHOLDER. Visitors in only: tourists, and day-trippers at highway.shopPull, who ride in from the
@@ -576,17 +579,18 @@ export const BALANCE = {
   // this (1,200 to build, 2 to keep up: an elevated rail tile is 1,200 / 1.5, a highway tile 150 / 0.35).
   // A tile over water costs times costs.bridgeMultiplier. Upkeep is per economy tick, like a road's.
   // `capacity` and `speedMult` are for the WHOLE 2-wide freeway (only its lead line carries traffic in the
-  // router): 2× a highway's capacity at speed 3 (a highway is 200 at 2.0), where ENGINEER 3's probe (#613)
-  // said to start: 2× gives 80–90% of what 3× does.
+  // router): 4× a highway's capacity at speed 3 (a highway is 200 at 2.0). It was 400 (2×, ENGINEER 3's probe
+  // #613); owner 2026-12-05: 800, because a 20k commute corridor ran a 400 freeway 1.2–2.1× full (500–840
+  // trips) and at 800 it fits (0.76–1.13×) (ENGINEER 3's commute lab).
   freeway: {
-    costPerTile: 2000, maintenancePerTile: 0.4, capacity: 400, speedMult: 3,
+    costPerTile: 2000, maintenancePerTile: 0.4, capacity: 800, speedMult: 3,
     // Residents before the freeway tool and its pieces unlock (owner, 2026-11-30: 20k; ENGINEER 3: a freeway
     // pays only once arterials jam). The same rule as leisure buildings and capstones (sim/freeway.ts freewayUnlocked).
     unlockPopulation: 20000,
     // The interchange pieces (sim/freewayPieces.ts), by building kind. The ends are where a freeway jams, so
-    // these are the numbers that matter. The freeway end is sized to the freeway it ends (400) and the cloverleaf to
-    // two of them (800); neither was in the lab's runs (no city has a free run end or two freeways yet).
-    //   capacity: trips the piece passes before it counts as full (a highway tile is 200, the freeway 400).
+    // these are the numbers that matter. The freeway end is sized to the freeway it ends (800) and the cloverleaf to
+    // two of them (1,600) (owner 2026-12-05, with the freeway at 800; were 400 and 800).
+    //   capacity: trips the piece passes before it counts as full (a highway tile is 200, the freeway 800).
     //             Past free flow it slows by the roads' formula, so a full ramp queues and sheds traffic.
     //   time:     what passing through the piece costs when empty, in street tiles.
     //   roads:    the road classes it may join (1 street, 2 avenue, 3 highway).
@@ -596,7 +600,7 @@ export const BALANCE = {
       // a diamond runs 50–65% full and a ramp 60%; at 40k a diamond 90%, a ramp 116% (a big city wants diamonds).
       // At the placeholders (120 / 160) both were full at 25–30k and 133–166% at 40k: the new jam.
       34: { capacity: 180, time: 2, roads: [1, 2, 3] },   // BUILDING_FREEWAY_RAMP
-      35: { capacity: 400, time: 1.5, roads: [1, 2, 3] }, // BUILDING_FREEWAY_END: a freeway comes down to any road (owner, 2026-12-04; was the trumpet, highway only)
+      35: { capacity: 800, time: 1.5, roads: [1, 2, 3] }, // BUILDING_FREEWAY_END: a freeway comes down to any road (owner, 2026-12-04; was the trumpet, highway only)
       // The diamond: compact and cheap, but its ramps meet the crossing road at signals. `signalDelay` is the
       // time (street tiles) it adds to each tile of the crossing road under the deck when the diamond is full
       // and that road is busy (× the diamond's load × the road's load, each up to 1): it jams the road at peak.
@@ -606,7 +610,7 @@ export const BALANCE = {
       // against 32k, 20 upkeep against 32, and half the PC. Its signals stay: the cost of one compact piece.
       36: { capacity: 720, time: 2, roads: [2, 3], signalDelay: 3 },   // BUILDING_FREEWAY_DIAMOND: an avenue or highway under a freeway
       // The cloverleaf: free-flowing, the only way two freeways meet. Any of its four sides takes a freeway's end or a highway.
-      37: { capacity: 800, time: 0.5, roads: [3] },       // BUILDING_FREEWAY_CLOVERLEAF
+      37: { capacity: 1600, time: 0.5, roads: [3] },      // BUILDING_FREEWAY_CLOVERLEAF
     } as Record<number, { capacity: number; time: number; roads: number[]; signalDelay?: number }>,
     // Living beside a freeway (sim/freewayNuisance.ts, FREEWAY_DESIGN.md §7). One source per pair, per
     // corner block and per piece, felt over the PC nuisance bands (weight 1 within 2 tiles, 0.6 within 4,

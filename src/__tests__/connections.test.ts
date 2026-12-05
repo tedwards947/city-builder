@@ -71,8 +71,10 @@ describe('where the points go', () => {
         expect(along, where).toBeGreaterThanOrEqual(C.cornerGap * size);
         for (const o of w.connections) {
           if (o === c) continue;
+          // The 20k freeway point sits near the highway point (and so may near a rail point) on purpose (freeway.firstNear, owner 2026-12-05).
+          const pair = [c, o].some((p) => p.kind === 'freeway' && p.unlockAt === C.freeway.unlockAt[0]);
           const [ox, oy] = xy(w, o);
-          expect(Math.hypot(x - ox, y - oy), where).toBeGreaterThanOrEqual(C.minGap * size);
+          expect(Math.hypot(x - ox, y - oy), where).toBeGreaterThanOrEqual(pair ? Math.min(C.minGap * size, C.freeway.firstNear[0] * 0.75) : C.minGap * size);
         }
       }
     }

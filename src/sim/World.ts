@@ -25,8 +25,8 @@ import { WorldIndex } from './WorldIndex';
 import { CLOVERLEAF_SIZE, footprintTiles, footprintEdge, placementRules, shapeRoles, hasDocks, type PartRole, rampLevel, stationPlatform, overheadPlatform, platformSides, platformLevel } from './buildingShapes';
 import { openWater } from './openWater';
 import { trackBlocker, trackBlocksRoad, besideStationPlatform } from './rail';
-import { layFreeway, linkFreeway, removeFreeway, cloverleafReplaces, type FreewayShape } from './freeway';
-import { BUILDING_FREEWAY_CLOVERLEAF } from './constants';
+import { layFreeway, linkFreeway, removeFreeway, cloverleafReplaces, freewayEndReplaces, type FreewayShape } from './freeway';
+import { BUILDING_FREEWAY_CLOVERLEAF, BUILDING_FREEWAY_END } from './constants';
 
 export interface Layers {
   terrain:   Uint8Array;
@@ -151,7 +151,7 @@ export interface PlacementCheck {
   notOpenWater: number[];
   /** Set when the kind is one per city and the city already has one. */
   alreadyBuilt?: true;
-  /** A cloverleaf placed over a freeway or a highway (sim/freeway.ts cloverleafReplaces): the tiles of each it takes over. Missing when it replaces nothing. */
+  /** A cloverleaf placed over a freeway or a highway, or a freeway end placed on a run's last two pairs (sim/freeway.ts cloverleafReplaces, freewayEndReplaces): the tiles of each it takes over. Missing when it replaces nothing. */
   replaces?: { freeway: number[]; highway: number[] };
 }
 
@@ -759,7 +759,9 @@ export class World {
     }
     const roles = shapeRoles(kind);
     // A cloverleaf may be placed over a freeway run or a highway that crosses its middle: it takes those tiles over.
-    const over = kind === BUILDING_FREEWAY_CLOVERLEAF ? cloverleafReplaces(this, tx, ty, CLOVERLEAF_SIZE) : null;
+    // A freeway end may be placed on a run's last two pairs: it takes them over and joins the run's new end.
+    const over = kind === BUILDING_FREEWAY_CLOVERLEAF ? cloverleafReplaces(this, tx, ty, CLOVERLEAF_SIZE)
+      : kind === BUILDING_FREEWAY_END ? { freeway: freewayEndReplaces(this, tx, ty, rot), highway: [] as number[] } : null;
     const replaces = over && over.freeway.length + over.highway.length > 0 ? over : undefined;
     for (let k = 0; k < tiles.length; k++) {
       const i = tiles[k];
@@ -823,7 +825,7 @@ export class World {
     const check = this.checkPlacement(tx, ty, b, rot);
     if (!check.ok) return false;
     const { width } = this.grid;
-    // A cloverleaf over a freeway takes its deck tiles over: the pairs go, and what is left of the run ends at its sides.
+    // A cloverleaf (or a freeway end) over a freeway takes its deck tiles over: the pairs go, and what is left of the run ends at its sides.
     // (A highway under it goes with the other tiles, below.)
     if (check.replaces) for (const i of check.replaces.freeway) if (this.layers.freeway[i] !== 0) this.removeFreeway(i % width, (i - (i % width)) / width);
     const anchor = this.grid.idx(tx, ty);
