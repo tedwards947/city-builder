@@ -226,4 +226,31 @@ describe('touch: tap to aim, then confirm', () => {
     expect(parkAt(8, 8)).toBe(false);
     expect(history.canUndo).toBe(false);                // nothing of the dropped plan is left on the stack
   });
+
+  it('a finger on the map with another finger on a control (✓, ✗, a pane) is a pan: the waiting plan stays, nothing is painted', () => {
+    tool = 'zoneR';
+    dragAt([2, 2], [6, 2]);
+    const n = zones();
+    input.outsideTouches = () => 1;                     // main: a finger is down on ✓
+    dragAt([8, 8], [10, 10]);                           // the other finger moves on the map
+    expect(zones()).toBe(n);                            // not a new plan, and the old one is not dropped
+    expect(input.aim).toMatchObject({ kind: 'stroke', tile: { tx: o.tx + 6, ty: o.ty + 2 } });
+    input.outsideTouches = () => 0;
+    input.confirmAim();
+    expect(zones()).toBe(n);
+  });
+
+  it('a second touch on a control while a finger paints on the map takes that stroke back and pans from then on', () => {
+    tool = 'zoneR';
+    const a = at(2, 2), b = at(6, 2);
+    canvas.fire('pointerdown', { ...a });
+    canvas.fire('pointermove', { clientX: b.clientX, clientY: b.clientY });
+    expect(zones()).toBeGreaterThan(1);                 // painting live
+    input.touchElsewhere();                             // a finger lands on ✓
+    expect(zones()).toBe(0);                            // that was a pinch, not a stroke
+    canvas.fire('pointermove', { clientX: b.clientX + 30, clientY: b.clientY });
+    canvas.fire('pointerup', { clientX: b.clientX + 30, clientY: b.clientY });
+    expect(zones()).toBe(0);
+    expect(input.aim).toBeNull();
+  });
 });

@@ -37,17 +37,43 @@ export class AimConfirm {
   get shown(): boolean { return this.root.style.display !== 'none'; }
 
   /**
-   * Show the buttons beside the aim at screen (x, y) (the tile's centre, `half` px to its edge), or hide them with `null`.
-   * They sit above the tile, or below it near the top of the screen, and stay inside the window.
+   * Show the buttons beside the aim, or hide them with `null`. `plan` is the aimed spot or the dragged plan, as a screen
+   * rectangle: they sit clear of it (above, else below, else to a side), inside the window, and clear of the controls
+   * they could otherwise cover (the tools, a fly-out, the speed bar, the music box, a pane), taking the first free place.
    */
-  update(at: { x: number; y: number; half: number } | null, width: number, height: number): void {
-    if (!at) { this.root.style.display = 'none'; return; }
+  update(plan: Box | null, width: number, height: number): void {
+    if (!plan) { this.root.style.display = 'none'; return; }
     this.root.style.display = 'flex';
-    const w = 2 * AIM_BUTTON + GAP;
-    const left = Math.min(Math.max(8, at.x - w / 2), width - w - 8);
-    const above = at.y - at.half - AIM_BUTTON - 10;
-    const top = above >= 56 ? above : Math.min(at.y + at.half + 10, height - AIM_BUTTON - 8);
-    this.root.style.left = Math.round(left) + 'px';
-    this.root.style.top = Math.round(top) + 'px';
+    const w = 2 * AIM_BUTTON + GAP, h = AIM_BUTTON, m = 10;
+    const cx = (plan.x0 + plan.x1) / 2, cy = (plan.y0 + plan.y1) / 2;
+    const clampX = (x: number): number => Math.min(Math.max(8, x), width - w - 8);
+    const clampY = (y: number): number => Math.min(Math.max(8, y), height - h - 8);
+    const candidates: [number, number][] = [
+      [clampX(cx - w / 2), plan.y0 - h - m], [clampX(cx - w / 2), plan.y1 + m],
+      [plan.x0 - w - m, clampY(cy - h / 2)], [plan.x1 + m, clampY(cy - h / 2)],
+    ];
+    const obstacles = obstacleBoxes();
+    const free = (x: number, y: number): boolean =>
+      x >= 8 && y >= 8 && x + w <= width - 8 && y + h <= height - 8 && !obstacles.some((o) => x < o.x1 && x + w > o.x0 && y < o.y1 && y + h > o.y0);
+    const spot = candidates.find(([x, y]) => free(x, y)) ?? [clampX(cx - w / 2), clampY(plan.y0 - h - m)];
+    this.root.style.left = Math.round(spot[0]) + 'px';
+    this.root.style.top = Math.round(spot[1]) + 'px';
   }
+}
+
+/** A screen rectangle. */
+export interface Box { x0: number; y0: number; x1: number; y1: number }
+
+/** The controls that sit over the map and must stay uncovered (and tappable) beside a ✓. */
+const OBSTACLES = ['#toolbar', '.tb-fly', '#tools-toggle', '#paused-chip', '#speedbar', '#music-panel', '#citystats', '#econ-panel', '#ordinance-panel', '#request-log', '#tile-info', '#toast-container'];
+function obstacleBoxes(): Box[] {
+  const out: Box[] = [];
+  for (const sel of OBSTACLES) {
+    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+      if (el.classList.contains('hidden') || el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+    }
+  }
+  return out;
 }

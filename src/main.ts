@@ -557,6 +557,17 @@ function areaHighlights(now: number): AreaHighlight[] {
 // Requests pane and does nothing else (it must not place or paint what is under the finger).
 // Touch: a tap with a building tool, or a finished drag, only aims; ✓ places it, ✗ drops it (input.aim, src/ui/AimConfirm.ts).
 dropAim = () => { input.cancelAim(); };
+// Touches anywhere on the page (a finger on ✓, ✗, a pane): a finger on the map while one is down is half of a two-finger gesture.
+{
+  const outside = new Set<number>();
+  input.outsideTouches = () => outside.size;
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || e.target === canvas) return;
+    outside.add(e.pointerId);
+    input.touchElsewhere();
+  }, true);
+  for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => { outside.delete(e.pointerId); }, true);
+}
 const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => input.cancelAim());
 /** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
 function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); state.history.undo(); }
@@ -594,6 +605,7 @@ function closeOpenPane(): boolean {
 
 /** The Budget, Ordinances and Requests panels open in the same spot: opening one closes the others. */
 function togglePanel(which: 'budget' | 'ordinances' | 'requests'): void {
+  dropAim();   // a pane is no place for a plan's ✓ to float over
   if (which !== 'budget' && econPanel.isOpen) econPanel.toggle();
   if (which !== 'ordinances') ordinancePanel.close();
   if (which !== 'requests') requestLog.close();
@@ -1143,7 +1155,7 @@ function frame(now: number): void {
         const left = x - half - 8 - 8, right = W - 210 - (x + half + 8);
         tileInfoPanel.setAnchor(right >= left ? 'right' : 'left', right >= left ? right : left);
       } else {
-        const above = y - half - 132, below = H - 62 - (y + half);
+        const above = y - half - 132, below = H - 132 - (y + half);
         tileInfoPanel.setAnchor(below >= above ? 'bottom' : 'top', below >= above ? below : above);
       }
     }
@@ -1157,10 +1169,13 @@ function frame(now: number): void {
   paneClose.update();
   {
     const aim = input.aim;
-    aimConfirm.update(aim ? {
-      x: camera.worldToScreenX(Projection.tileToWorldX(aim.tile.tx + 0.5)), y: camera.worldToScreenY(Projection.tileToWorldY(aim.tile.ty + 0.5)),
-      half: TILE_SIZE * camera.zoom / 2,
-    } : null, window.innerWidth, window.innerHeight);
+    if (aim) {
+      const t0 = Math.min(aim.tile.tx, aim.from.tx), t1 = Math.max(aim.tile.tx, aim.from.tx) + 1, u0 = Math.min(aim.tile.ty, aim.from.ty), u1 = Math.max(aim.tile.ty, aim.from.ty) + 1;
+      aimConfirm.update({
+        x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
+        y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
+      }, window.innerWidth, window.innerHeight);
+    } else aimConfirm.update(null, window.innerWidth, window.innerHeight);
   }
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();

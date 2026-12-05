@@ -207,6 +207,11 @@ export class InputController {
   markerZoom: (() => number) | null = null;
   /** This gesture began with a finger (a mouse and a pen are unchanged). */
   private touchGesture = false;
+  /**
+   * Touches down on the page but not on the map (a finger on ✓, ✗, a pane or the toolbar), set by main. A finger on the map
+   * while one of those is down is half of a two-finger gesture, not a one-finger drag (it must not paint or drop a waiting plan).
+   */
+  outsideTouches: () => number = () => 0;
   /** Touch: a tap with a building (or fill, or an auto road's end) tool aims here and waits for ✓; nothing is placed yet. */
   private aimTap: { tool: Tool; world: World; tile: TilePos } | null = null;
   // Auto road mode: the start tile, once clicked, until the road is built or abandoned.
@@ -266,6 +271,8 @@ export class InputController {
       this.touchGesture = e.pointerType === 'touch';
       if (!primary) {
         this.gesture = 'pan';
+      } else if (this.touchGesture && this.outsideTouches() > 0) {
+        this.gesture = 'pan';       // the other finger of this gesture is on the page's controls: pan only
       } else if (this.touchGesture && this.stroke?.released && isPaintTool(tool) && !this._autoRoadTool(tool) && !this._zoneFillTool(tool)) {
         // A plan is waiting for ✓: this finger may be a new plan, a re-aim (a tap) or half of a two-finger pan (which leaves the plan be).
         this.gesture = 'undecided';
@@ -419,6 +426,17 @@ export class InputController {
     else this._applyTool(tile.tx, tile.ty);
   }
 
+  /**
+   * A second touch landed somewhere that is not the map while a finger is on it: that finger is half of a two-finger
+   * gesture, so a stroke it was painting is taken back, and it pans from here on. (A plan already waiting stays.)
+   */
+  touchElsewhere(): void {
+    if (this.pointers.size === 0) return;
+    if (!this.stroke?.released) this._abortStroke();
+    this.gesture = 'pan';
+    this.isDragging = true;
+  }
+
   /** Touch: the finger is up. Keep the stroke (and its open undo step) for ✓ or ✗. */
   private _releaseStroke(): void {
     const s = this.stroke;
@@ -426,13 +444,13 @@ export class InputController {
   }
 
   /** What is waiting for ✓ or ✗: the tile it is aimed at, or the end of the dragged plan. Null if nothing, or if the tool or world has changed since. */
-  get aim(): { tool: Tool; tile: TilePos; kind: 'tap' | 'stroke' } | null {
+  get aim(): { tool: Tool; tile: TilePos; from: TilePos; kind: 'tap' | 'stroke' } | null {
     const a = this.aimTap, s = this.stroke;
     if (a && (a.tool !== this.getTool() || a.world !== this.getWorld())) { this.aimTap = null; return null; }
-    if (a) return { tool: a.tool, tile: a.tile, kind: 'tap' };
+    if (a) return { tool: a.tool, tile: a.tile, from: a.tile, kind: 'tap' };
     if (s?.released) {
       if (s.tool !== this.getTool() || s.world !== this.getWorld()) { this.cancelAim(); return null; }
-      return { tool: s.tool, tile: s.last, kind: 'stroke' };
+      return { tool: s.tool, tile: s.last, from: s.start, kind: 'stroke' };
     }
     return null;
   }
