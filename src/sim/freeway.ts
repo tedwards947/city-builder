@@ -32,7 +32,7 @@ import {
   FREEWAY_LINKS, FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_SIDE_SHIFT, FREEWAY_CORNER, FREEWAY_QUAD_SHIFT,
 } from './constants';
 import { BALANCE } from '../data/balance';
-import { reservedAgainst } from './connections';
+import { reservedAgainst, connectionTiles } from './connections';
 
 // The same direction bits as sim/rail.ts (LINK_N …). Not imported from there: rail.ts reads the
 // traffic data, which reads this file, and these are needed as soon as the file loads.
@@ -278,14 +278,47 @@ export function layFreeway(world: World, tx: number, ty: number, shape: FreewayS
 }
 
 /**
+ * Every unit that goes when the unit over tile `i` is taken down: that unit, and with it any unit left covering
+ * ONE tile of a freeway point's mouth (sim/connections.ts). A deck covers both tiles of a mouth or neither
+ * (planFreeway's 'halfMouth'), so where two units cover a mouth between them, taking one takes the other.
+ * Empty with no freeway on `i`.
+ */
+function unitsToRemove(world: World, i: number): number[][] {
+  const first = freewayUnit(world, i);
+  if (first.length === 0) return [];
+  const units = [first];
+  const gone = new Set(first);
+  const mouths = world.connections.filter((c) => c.kind === 'freeway').map((c) => connectionTiles(world, c));
+  for (let grew = mouths.length > 0; grew;) {
+    grew = false;
+    for (const [a, b] of mouths) {
+      const left = gone.has(a) && !gone.has(b) ? b : gone.has(b) && !gone.has(a) ? a : -1;
+      if (left < 0 || !hasFreeway(world, left)) continue;
+      const unit = freewayUnit(world, left);
+      units.push(unit);
+      for (const t of unit) gone.add(t);
+      grew = true;
+    }
+  }
+  return units;
+}
+
+/**
  * Take down the freeway unit over (tx, ty): the whole pair or corner block.
  * The units it was joined to lose that join and become open ends. What is
- * under it is not touched. False if no freeway is there.
+ * under it is not touched. False if no freeway is there. A unit that would be
+ * left covering half of a freeway point's mouth goes with it (unitsToRemove).
  */
 export function removeFreeway(world: World, tx: number, ty: number): boolean {
   if (!world.grid.inBounds(tx, ty)) return false;
-  const unit = freewayUnit(world, world.grid.idx(tx, ty));
-  if (unit.length === 0) return false;
+  const units = unitsToRemove(world, world.grid.idx(tx, ty));
+  if (units.length === 0) return false;
+  for (const unit of units) removeUnit(world, unit);
+  world.freewayVersion++;
+  return true;
+}
+
+function removeUnit(world: World, unit: number[]): void {
   const fw = world.layers.freeway;
   for (const t of unit) {
     for (const d of DIRS) {
@@ -295,8 +328,6 @@ export function removeFreeway(world: World, tx: number, ty: number): boolean {
     }
   }
   for (const t of unit) { fw[t] = 0; markDirty(world, t); }
-  world.freewayVersion++;
-  return true;
 }
 
 /**
@@ -358,9 +389,12 @@ export function replacedDeckRefund(tiles: number): number {
   return tiles * BALANCE.freeway.costPerTile;
 }
 
-/** The unit of tile `i` and every tile joined to it from outside: what removeFreeway changes. Empty with no freeway. */
+/**
+ * The unit of tile `i` (and any unit that goes with it, unitsToRemove) and every tile joined to them from outside:
+ * what removeFreeway changes. Empty with no freeway.
+ */
 export function freewayRemovalTiles(world: World, i: number): number[] {
-  const unit = freewayUnit(world, i);
+  const unit = unitsToRemove(world, i).flat();
   const out = [...unit];
   for (const t of unit) {
     for (const d of DIRS) {
