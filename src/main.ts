@@ -1050,8 +1050,8 @@ function frame(now: number): void {
   // it, with its price or why it cannot go there. With nothing started yet, the pair under the pointer.
   if (currentTool === 'freeway' && hoverTile) {
     const drag = input.freewayDrag;
-    const plan = drag ? planFreeway(state.world, drag.start, drag.end, drag.axis)
-      : roadStart ? planFreeway(state.world, roadStart, hoverTile, null)
+    const plan = drag ? planFreeway(state.world, drag.start, drag.end, drag.axis, false, drag.trail)
+      : roadStart ? planFreeway(state.world, roadStart, hoverTile, null, false, input.autoRoadTrail)
       : planFreeway(state.world, hoverTile, hoverTile, null);
     const locked = !freewayUnlocked(state.world);
     roadPreview = {

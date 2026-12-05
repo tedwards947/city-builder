@@ -740,7 +740,7 @@ export const en: TranslationSchema = {
       street: "Build a street",
       avenue: "Build a wider avenue (4× capacity)",
       highway: "Build a highway (10× capacity)",
-      freeway: "Build a raised freeway, 2 tiles wide. It passes over roads, rail and water, and joins the city only at ramps and freeway ends. Drag a line; drag across to turn one corner. Start on an open end to carry a freeway on.",
+      freeway: "Build a raised freeway, 2 tiles wide. It passes over roads, rail and water, and joins the city only at ramps and freeway ends. Drag a line; turn once for a corner, or turn and turn back for an S-curve. Start on an open end to carry a freeway on.",
       freewayRamp: "Place a ramp (1×4) alongside a freeway, with a road straight beyond its low end. It turns to meet the freeway; press X to turn it yourself. A small ramp is where a freeway jams.",
       freewayEnd: "Place a freeway end (2×2) where a freeway stops, to bring it down to the ground. Each lane joins the road straight beyond it. It turns to meet the freeway; press X to turn it yourself.",
       freewayDiamond: "Place a diamond where an avenue or highway passes under a freeway: four ramps round the crossing, along 9 tiles of straight freeway. Cheaper than four ramps, but its signals slow the road under it when it is busy.",

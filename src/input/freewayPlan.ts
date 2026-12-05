@@ -5,15 +5,21 @@
 // build both use it, so what the player sees is what is built.
 //
 // The pointer draws the LEAD line; the partner line goes beside it:
-//   - a fresh run puts the partner on the right of the way it is drawn
-//     (drawn east, the partner is to the south);
+//   - a fresh run puts the partner south of a lead line drawn east or west, and
+//     east of one drawn north or south: where the press showed it, so the run
+//     grows from the pressed block whichever way it is drawn;
 //   - a drag that starts on the free end of a run CONTINUES that run and keeps
 //     its sides, whichever of its two tiles the pointer is on.
 // A click with no drag lays a 2×2 block (two pairs), or carries a run on by two pairs.
-// A drag is straight, or has ONE right-angle corner (a 2×2 block): the first
-// leg runs along the axis the pointer first moved on, the second leg ends in
-// line with the pointer. More corners take more drags. Right angles only, and
-// two corners need at least MIN_STRAIGHT straight pairs between them.
+// A drag is straight, has ONE right-angle corner (a 2×2 block), or has TWO that
+// turn opposite ways: a jog, an S or Z, which ends on a line parallel to the
+// one it began on (owner 2026-12-05). The first leg runs along the axis the
+// pointer first moved on, and the last leg ends in line with the pointer.
+// Which of the L and the jog a drag gets follows the pointer's trail: where it
+// left the first leg's line is where the jog turns off it. More corners take
+// more drags. Right angles only. A corner drawn off the end of a corner block
+// needs MIN_STRAIGHT straight pairs first; the two corners of one jog may
+// stand back to back (the tightest jog moves the freeway two tiles sideways).
 
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
@@ -29,6 +35,12 @@ import { connectionTiles } from '../sim/connections';
 const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;
 /** Straight pairs a run needs between two corners (owner 2026-11-29: right angles only, 2 straight tiles between corners). */
 export const MIN_STRAIGHT = 2;
+/** Columns the pointer must be past a jog's first corner block before the drag is a jog and not an L: room for the second block's far column and two pairs. */
+export const JOG_AHEAD = 4;
+/** Columns the pointer must have run along the last leg's line (within a row of where it is now) before the drag is a jog: a pointer going straight across from start to end, on the slant, gets an L. */
+export const JOG_SETTLED = 3;
+/** How near (in tiles, each way) a fresh run that would touch a freeway looks for that freeway's free end, to jog out of it instead. */
+export const JOG_REACH = 6;
 
 /** One unit of a plan, as BuildFreewayCommand takes it. */
 export interface FreewayPlanUnit {
@@ -74,12 +86,12 @@ export const SNAP_TILES = 2;
  * Where a drag or click that starts on `start` really starts: on the nearest free end of a run within
  * SNAP_TILES tiles each way, if there is one; else on `start` itself. A start on a freeway tile is not moved.
  */
-export function freewaySnapStart(world: World, start: TilePos): TilePos {
+export function freewaySnapStart(world: World, start: TilePos, reach = SNAP_TILES): TilePos {
   const { width } = world.grid;
   if (!world.grid.inBounds(start.tx, start.ty) || hasFreeway(world, start.ty * width + start.tx)) return start;
   let best: TilePos = start, bestDist = Infinity;
-  for (let dy = -SNAP_TILES; dy <= SNAP_TILES; dy++) {
-    for (let dx = -SNAP_TILES; dx <= SNAP_TILES; dx++) {
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
       const x = start.tx + dx, y = start.ty + dy;
       if (!world.grid.inBounds(x, y)) continue;
       const i = y * width + x;
@@ -99,9 +111,12 @@ const neg = ([x, y]: Vec): Vec => [-x, -y];
 /**
  * The plan for a drag from `start` to `end`. `axis` is the axis of the first
  * leg ('x' or 'y'); null takes the longer way first (Auto mode, where there is
- * no first movement to go by).
+ * no first movement to go by). `trail` is the tiles the pointer has been on,
+ * in order (a drag); it decides between an L and a jog, and where the jog
+ * turns. Without one, only a start that was moved onto a run's end from off
+ * its line jogs (the run is carried on beside where the drag began).
  */
-export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Axis | null = null, otherSide = false): FreewayPlan {
+export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Axis | null = null, otherSide = false, trail: readonly TilePos[] | null = null, reach = SNAP_TILES): FreewayPlan {
   const rawStart = start;
   const plan: FreewayPlan = { units: [], tiles: [], blocked: [], cost: 0, ok: false, affordable: false };
   const { width } = world.grid;
@@ -113,7 +128,7 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   const still = end.tx === start.tx && end.ty === start.ty;
   // A start beside the free end of a run starts ON that end (owner 2026-12-03): the run is carried on, not begun
   // again a tile off it.
-  start = freewaySnapStart(world, start);
+  start = freewaySnapStart(world, start, reach);
 
   // The way the first leg runs. A drag that has not left its tile yet runs east.
   const ex = end.tx - start.tx, ey = end.ty - start.ty;
@@ -122,7 +137,11 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
 
   // Where the lead line starts, and which side the partner is on.
   let lx = start.tx, ly = start.ty;
-  let s: Vec = otherSide ? [d[1], -d[0]] : [-d[1], d[0]];   // the right-hand side of d (screen y grows downward), unless asked for the other
+  // A fresh run keeps its partner on the side the press showed (the 2×2 block under a still pointer), whichever
+  // way it is then drawn, so the first step of a drag never moves it (owner 2026-12-05): SOUTH of the lead row
+  // for a run east or west, EAST of the lead column for a run north or south. Unless asked for the other side.
+  const shown: Vec = d[0] !== 0 ? [0, 1] : [1, 0];
+  let s: Vec = otherSide ? neg(shown) : shown;
   let extending = false, fromCorner = false;
   const si = start.ty * width + start.tx;
   let endOther = -1;
@@ -148,50 +167,99 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
     fromCorner = isFreewayCorner(world, si);
   }
 
-  // The pointer in the run's own coordinates: `along` the first leg from the first new lead tile, `perp` towards the partner side.
-  const px = end.tx - lx, py = end.ty - ly;
-  const along = px * d[0] + py * d[1], perp = px * s[0] + py * s[1];
-  const at = (k: number, r: number): [number, number] => [lx + k * d[0] + r * s[0], ly + k * d[1] + r * s[1]];
-  const back = linkOf(neg(d));
-  const pair = (k: number, r: number, side: Vec, links: number, tryLinks: number): void => {
-    const [x, y] = at(k, r);
-    plan.units.push({ tx: x, ty: y, shape: { kind: 'pair', side: linkOf(side) }, links, tryLinks });
-  };
-  // The first unit joins the run it continues; a fresh run joins a free end behind it if one happens to be there.
-  const firstLinks = (n: number) => (n > 0 ? [back, 0] : extending ? [back, 0] : [0, back]);
-
   // The far end of the plan: its last lead and partner tiles and the way it is heading (for a run it meets there).
-  let farLead: [number, number], farPartner: [number, number], farDir: Vec;
-  if (still || perp === 0 || perp === 1) {
-    // Straight: the pointer is on the lead line or the partner line.
-    const last = still ? 1 : Math.max(0, along);
-    for (let k = 0; k <= last; k++) {
-      const [links, tries] = firstLinks(k);
-      pair(k, 0, s, links, tries | (k === last ? linkOf(d) : 0));
+  let farLead: [number, number] = [lx, ly], farPartner: [number, number] = [lx + s[0], ly + s[1]], farDir: Vec = d;
+  const firstAt = (k: number, r: number): [number, number] => [lx + k * d[0] + r * s[0], ly + k * d[1] + r * s[1]];
+
+  /**
+   * One leg from (ox, oy) heading `dd` with its partner on side `ss`, and what follows it: straight to the
+   * pointer if it is on the leg's two rows; else `m` pairs (as many as reach the pointer's column, unless
+   * `jogAt` gives fewer), a corner block, and the rest. After the first corner of a jog the rest is another
+   * such leg, which turns back the way the first one ran.
+   */
+  const leg = (ox: number, oy: number, dd: Vec, ss: Vec, isFirst: boolean, jogAt: number | null): void => {
+    const at = (k: number, r: number): [number, number] => [ox + k * dd[0] + r * ss[0], oy + k * dd[1] + r * ss[1]];
+    const px = end.tx - ox, py = end.ty - oy;
+    const along = px * dd[0] + py * dd[1], perp = px * ss[0] + py * ss[1];
+    const back = linkOf(neg(dd));
+    // The first unit joins the run it continues; a fresh run joins a free end behind it if one happens to be there.
+    const linksOf = (n: number): [number, number] => (n > 0 || !isFirst || extending ? [back, 0] : [0, back]);
+    const pair = (k: number, r: number, side: Vec, links: number, tryLinks: number): void => {
+      const [x, y] = at(k, r);
+      plan.units.push({ tx: x, ty: y, shape: { kind: 'pair', side: linkOf(side) }, links, tryLinks });
+    };
+    if ((isFirst && still) || perp === 0 || perp === 1) {
+      // Straight: the pointer is on the lead line or the partner line.
+      const last = isFirst && still ? 1 : Math.max(0, along);
+      for (let k = 0; k <= last; k++) {
+        const [links, tries] = linksOf(k);
+        pair(k, 0, ss, links, tries | (k === last ? linkOf(dd) : 0));
+      }
+      farLead = at(last, 0); farPartner = at(last, 1); farDir = dd;
+      return;
     }
-    farLead = at(last, 0); farPartner = at(last, 1); farDir = d;
-  } else {
-    // One corner. Turning towards the partner side, the lead line takes the outside of the bend;
+    // A corner. Turning towards the partner side, the lead line takes the outside of the bend;
     // turning away from it, the inside.
     const toPartner = perp >= 2;
-    const d2: Vec = toPartner ? s : neg(s);
-    const m = Math.max(0, toPartner ? along - 1 : along);     // pairs before the corner block
-    if (fromCorner && m < MIN_STRAIGHT) plan.reason = 'tooTight';
-    for (let k = 0; k < m; k++) { const [links, tries] = firstLinks(k); pair(k, 0, s, links, tries); }
+    const d2: Vec = toPartner ? ss : neg(ss);
+    const m = jogAt ?? Math.max(0, toPartner ? along - 1 : along);     // pairs before the corner block
+    if (isFirst && fromCorner && m < MIN_STRAIGHT) plan.reason = 'tooTight';
+    for (let k = 0; k < m; k++) { const [links, tries] = linksOf(k); pair(k, 0, ss, links, tries); }
     // The block: columns m and m + 1 of both lines. Its inner tile is in the first column, on the side it turns to.
     const corners = [at(m, 0), at(m + 1, 0), at(m, 1), at(m + 1, 1)];
     const nx = Math.min(...corners.map((c) => c[0])), ny = Math.min(...corners.map((c) => c[1]));
     const [ix, iy] = at(m, toPartner ? 1 : 0);
-    const [links, tries] = firstLinks(m);
+    const [links, tries] = linksOf(m);
     plan.units.push({ tx: nx, ty: ny, shape: { kind: 'corner', inner: (ix - nx) + 2 * (iy - ny), leadInner: !toPartner }, links, tryLinks: tries });
-    // The second leg, from just past the block to the pointer's row. Its lead column is the block's far
-    // column when the lead went round the outside, its near one when it took the inside.
-    const col = toPartner ? m + 1 : m, side: Vec = toPartner ? neg(d) : d;
+    // The next leg, from just past the block. Its lead column is the block's far column when the lead went
+    // round the outside, its near one when it took the inside.
+    const col = toPartner ? m + 1 : m, side: Vec = toPartner ? neg(dd) : dd;
+    if (jogAt !== null) {
+      const [x, y] = at(col, toPartner ? 2 : -1);
+      leg(x, y, d2, side, false, null);
+      return;
+    }
+    // An L: straight on to the pointer's row.
     const from = toPartner ? 2 : -1, to = perp, step = toPartner ? 1 : -1;
     const back2 = linkOf(neg(d2));
     for (let r = from; toPartner ? r <= to : r >= to; r += step) pair(col, r, side, back2, r === to ? linkOf(d2) : 0);
     farLead = at(col, to); farPartner = at(toPartner ? m : m + 1, to); farDir = d2;
+  };
+
+  // An L or a jog? In the first leg's own coordinates (`along` it from the first new lead tile, `perp` towards
+  // the partner side): the jog's first block stands where the pointer's trail last left the leg's two rows,
+  // and the drag is a jog once the pointer is JOG_AHEAD columns past it and has run JOG_SETTLED columns along
+  // the line it is on now. With no trail, only a start that was moved onto the run's end from off its line
+  // jogs, at once.
+  let jogAt: number | null = null;
+  {
+    const coords = (t: TilePos): [number, number] => [(t.tx - lx) * d[0] + (t.ty - ly) * d[1], (t.tx - lx) * s[0] + (t.ty - ly) * s[1]];
+    const [along, perp] = coords(end);
+    if (!still && perp !== 0 && perp !== 1) {
+      const toPartner = perp >= 2;
+      const points = trail && trail.length > 0 ? trail : [rawStart];
+      let left: number | null = null;                        // the column the trail last left the leg's rows at
+      for (let i = points.length - 1; i >= 0; i--) {
+        const [a, r] = coords(points[i]);
+        if (r === 0 || r === 1) { left = a; break; }
+      }
+      let m: number | null = left === null ? 0 : trail && trail.length > 1 ? Math.max(0, toPartner ? left - 1 : left) : null;
+      if (m !== null && fromCorner) m = Math.max(m, MIN_STRAIGHT);
+      let settled = true;
+      if (trail && trail.length > 1) {
+        let entered = along;                                 // the column the trail came to the pointer's line at, to stay
+        for (let i = points.length - 1; i >= 0; i--) {
+          const [a, r] = coords(points[i]);
+          if (Math.abs(r - perp) > 1) break;
+          entered = a;
+        }
+        // And it crossed from the first line to this one steeply (no shallower than one row a column): a slant is no jog.
+        settled = along - entered >= JOG_SETTLED && (left === null || entered - left <= Math.abs(perp));
+      }
+      if (m !== null && settled && along >= m + JOG_AHEAD) jogAt = m;
+    }
   }
+  leg(lx, ly, d, s, true, jogAt);
 
   // What it covers, what is in the way, and the price.
   const planned = new Set<number>();
@@ -221,7 +289,7 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
       if (isFreewayLead(world, ai) && freewayOpenEnd(world, ai, linkOf(neg(dir))) === bi) { joined.add(ai); joined.add(bi); }
     };
     meets(farLead, farPartner, farDir);
-    if (!extending) meets(at(0, 0), at(0, 1), neg(d));
+    if (!extending) meets(firstAt(0, 0), firstAt(0, 1), neg(d));
     touching: for (const i of planned) {
       const x = i % width, y = (i - x) / width;
       for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
@@ -238,13 +306,21 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   // A fresh run that would touch another without joining may line up with it with its partner on the other
   // side (a run drawn towards a free end from the far side has its right hand on the wrong side of it).
   if (plan.reason === 'touching' && !extending && !otherSide) {
-    const flipped = planFreeway(world, rawStart, end, axis, true);
+    const flipped = planFreeway(world, rawStart, end, axis, true, trail, reach);
     if (flipped.ok) return flipped;
+  }
+  // Still touching a freeway, or on one: a run begun beside another, further from its free end than a start is
+  // moved. If that end is near and a jog out of it reaches the pointer, carry the run on from it (owner
+  // 2026-12-05) instead of refusing. Only a jog: anything else from that end is not what was drawn.
+  const onFreeway = plan.reason === 'blocked' && plan.blocked.every((t) => hasFreeway(world, t.ty * width + t.tx));
+  if ((plan.reason === 'touching' || onFreeway) && !extending && !otherSide && reach < JOG_REACH) {
+    const jog = planFreeway(world, rawStart, end, axis, false, trail, JOG_REACH);
+    if (jog.ok && jog.units.filter((u) => u.shape.kind === 'corner').length === 2) return jog;
   }
   // The same for a freeway point's mouth at the map's edge (sim/connections.ts): a fresh run that would cover
   // only one of its two tiles joins nothing, so it is planned with its partner on the other side if that covers both.
   if (plan.ok && !extending && !otherSide && halfOnMouth(world, planned)) {
-    const flipped = planFreeway(world, rawStart, end, axis, true);
+    const flipped = planFreeway(world, rawStart, end, axis, true, trail, reach);
     if (flipped.ok && !halfOnMouth(world, new Set(flipped.tiles.map((t) => t.ty * width + t.tx)))) return flipped;
   }
   return plan;
