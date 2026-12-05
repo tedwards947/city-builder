@@ -397,37 +397,164 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
     for (const k of [BAR / 2, 2 - BAR / 2]) seg([0, k, 0], [2, k, 1], C.barrier, BAR * T);
     if (!joined) unfinished(1.95, 0.05, 1.95);   // across the high end, where the run should come in
   };
-  /** Loop roads on the ground in the four corners, and the two raised arms crossing in the middle. */
-  const drawCloverleaf = (): void => {
-    const n = 6;
-    for (const [cu, cv] of [[1.5, 1.5], [n - 1.5, 1.5], [1.5, n - 1.5], [n - 1.5, n - 1.5]] as const) {
-      const ring = (w: number, colour: string, dash: number[] = []): void => {
-        ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.setLineDash(dash); ctx.beginPath();
-        for (let k = 0; k <= 40; k++) { const th = (k / 40) * Math.PI * 2, [x, y] = pt([cu + 0.95 * Math.cos(th), cv + 0.95 * Math.sin(th), 0]); if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-        ctx.stroke(); ctx.setLineDash([]);
-      };
-      ring(T * 0.44, C.barrier); ring(T * 0.34, top);
-      if (joined && T >= 10) ring(Math.max(1, T * 0.03), C.lane, [T * 0.16, T * 0.16]);
+  /** A raised road along `cen` (local u, v, h), `w` tiles wide: its face, top, barriers and lane marks. */
+  const road = (cen: Pt[], w: number, freeway: boolean, pass: 'shadow' | 'pier' | 'deck'): void => {
+    const n = cen.length - 1;
+    const at = (o: number): Pt[] => cen.map(([u, v, h], k) => {
+      const [u1, v1] = cen[Math.min(n, k + 1)], [ua, va] = cen[Math.max(0, k - 1)];
+      const du = u1 - ua, dv = v1 - va, l = Math.hypot(du, dv) || 1;
+      return [u - (dv / l) * (o - w / 2), v + (du / l) * (o - w / 2), h];
+    });
+    const left = at(0), right = at(w), poly = [...left, ...right.slice().reverse()];
+    if (pass === 'shadow') { ctx.save(); ctx.translate(L * 0.6, 0); ctx.fillStyle = C.shadow; ctx.fill(path(poly.map(([u, v]) => [u, v, 0] as Pt))); ctx.restore(); return; }
+    if (pass === 'pier') {
+      const step = Math.max(1, Math.round(n / Math.max(1, Math.hypot(cen[n][0] - cen[0][0], cen[n][1] - cen[0][1]) / 1.2)));
+      for (let k = Math.round(step / 2); k < n; k += step) { const [u, v, h] = cen[k]; if (h > 0.3) { const [gx, gy] = pt([u, v, 0]); pier(ctx, gx, gy, T, h * L); } }
+      return;
     }
-    const arm = (u0: number, v0: number, u1: number, v1: number): void => {
-      const corners: Pt[] = [[u0, v0, 1], [u1, v0, 1], [u1, v1, 1], [u0, v1, 1]];
-      ctx.save(); ctx.translate(0, FACE_H * T); ctx.fillStyle = C.face; ctx.fill(path(corners)); ctx.restore();
-      ctx.fillStyle = top; ctx.fill(path(corners));
-      if (T < 8) return;
-      const along = u1 - u0 > v1 - v0;
-      const edge = (o: number, w: number): void => { if (along) seg([u0, o, 1], [u1, o, 1], C.barrier, w); else seg([o, v0, 1], [o, v1, 1], C.barrier, w); };
-      const [lo, hi] = along ? [v0, v1] : [u0, u1];
-      edge(lo + BAR / 2, BAR * T); edge(hi - BAR / 2, BAR * T); edge((lo + hi) / 2, BAR * 1.2 * T);
-    };
-    arm(2, 0, 4, n); arm(0, 2, n, 4);
+    const top2 = path(poly);
+    ctx.save(); ctx.translate(0, FACE_H * T); ctx.fillStyle = C.face; ctx.fill(top2); ctx.restore();
+    ctx.fillStyle = top; ctx.fill(top2);
+    if (T < 8) return;
+    const ln = (pts: Pt[], colour: string, wpx: number, dash: number[] = []): void => line(pts, colour, wpx, dash);
+    if (freeway && joined && T >= 10) {
+      const lw = Math.max(1, T * 0.03), dash = [T * 0.22, T * 0.28];
+      for (const o of [EDGE_OUT, EDGE_IN, w - EDGE_OUT, w - EDGE_IN]) ln(at(o), C.edgeLine, lw);
+      for (const k of DASH) { ln(at(k), C.lane, lw, dash); ln(at(w - k), C.lane, lw, dash); }
+    } else if (!freeway && joined && T >= 10 && w > 0.7) ln(at(w / 2), C.lane, Math.max(1, T * 0.03), [T * 0.18, T * 0.2]);
+    ln(at(BAR / 2), C.barrier, BAR * T); ln(at(w - BAR / 2), C.barrier, BAR * T);
+    if (freeway) ln(at(w / 2), C.barrier, BAR * 1.2 * T);
   };
-  return [{
+  const sample = (f: (t: number) => Pt, n = 40): Pt[] => Array.from({ length: n + 1 }, (_, k) => f(k / n));
+  const easeT = (x: number): number => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  /** The north–south arm humps over the east–west one, up to 13 m, only where it crosses it, so the loops join both at deck height. */
+  const humpH = (v: number): number => 1 + (13 / DECK_M - 1) * easeT((v - 2) / 0.9) * easeT((4 - v) / 0.9);
+  /**
+   * The cloverleaf (owner's pick, 2026-12-05: the classic): the east–west arm straight through at deck height, the
+   * north–south arm humping over it, and a snug loop in each quarter for the left turns (in the north-west quarter:
+   * off the east–west arm going west, three quarters round, onto the north–south arm going south), at deck height,
+   * its legs right against the decks. Their sides show only over open ground; piers stand under them on open ground.
+   */
+  const cloverleaf = (pass: 'shadow' | 'pier' | 'deck'): void => {
+    const ew = sample((t) => [6 * t, 3, 1], 12);
+    const ns = sample((t) => [3, 6 * t, humpH(6 * t)], 48);
+    // Snug loops (owner, 2026-12-05: the first draft's shape, not a longer taper): short straight legs along each
+    // arm's edge, tucked against it, and a 270° loop between them.
+    // The legs lie right against the decks (their outer kerbs on the decks' barriers), and the whole loop is at deck
+    // height, so its two legs meet level and its eye has one clean outline.
+    const LW = 0.42, r = 0.72, e = 2 - LW / 2, c0 = e - r;
+    const n1 = 12, n2 = 72, n3 = 12;
+    const nw: Pt[] = [
+      ...sample((t) => [2.0 - (2.0 - c0) * t, e, 1], n1),
+      ...sample((t) => { const th = Math.PI / 2 + t * 1.5 * Math.PI; return [c0 + r * Math.cos(th), c0 + r * Math.sin(th), 1]; }, n2).slice(1),
+      ...sample((t) => [e, c0 + (2.0 - c0) * t, 1], n3).slice(1),
+    ];
+    const N = nw.length - 1;
+    const loops = ([[false, false], [true, false], [false, true], [true, true]] as const).map(([fu, fv]) => nw.map(([u, v, h]) => [fu ? 6 - u : u, fv ? 6 - v : v, h] as Pt));
+    /** Whether a point lies on the deck a loop end merges into: the east–west deck at its start, the north–south at its end. */
+    const onDeck = (k: number, [u, v]: Pt): boolean => (k <= n1 ? v > 2.1 && v < 3.9 : k >= N - n3 ? u > 2.1 && u < 3.9 : false);
+    /** Whether a kerb point lies inside the loop's other leg: the legs overlap in the loop's inner corner. */
+    const inLeg = ([u, v]: Pt): boolean => {
+      const a = u > 3 ? 6 - u : u, b = v > 3 ? 6 - v : v, lo = e - LW / 2 + 0.01, hi = e + LW / 2 + 0.01;
+      return (a > lo && a < hi && b >= c0 + 0.02 && b <= 2.02) || (b > lo && b < hi && a >= c0 + 0.02 && a <= 2.02)
+        || (b > 1.97 && a >= c0 - 0.01 && a <= 2.02) || (a > 1.97 && b >= c0 - 0.01 && b <= 2.02);   // the deck side: it merges there
+    };
+    const edges = (cen: Pt[]): [Pt[], Pt[]] => {
+      const at = (o: number): Pt[] => cen.map(([u, v, h], k) => {
+        const [u1, v1] = cen[Math.min(N, k + 1)], [ua, va] = cen[Math.max(0, k - 1)];
+        const du = u1 - ua, dv = v1 - va, l = Math.hypot(du, dv) || 1;
+        return [u - (dv / l) * o, v + (du / l) * o, h];
+      });
+      return [at(-LW / 2), at(LW / 2)];
+    };
+    const kw = 0.07 * T;
+    const loop = (cen: Pt[], from: number, to = N): void => {
+      const [a, b] = edges(cen);
+      const poly = [...a.slice(from, to + 1), ...b.slice(from, to + 1).reverse()];
+      if (pass === 'shadow') { ctx.save(); ctx.translate(L * 0.6, 0); ctx.fillStyle = C.shadow; ctx.fill(path(poly.map(([u, v]) => [u, v, 0] as Pt))); ctx.restore(); return; }
+      if (pass === 'pier') {
+        for (let k = n1 + 6; k < N - n3; k += 15) {
+          const [u, v, h] = cen[k], [wx, wy] = tileAt(Math.floor(u), Math.floor(v));
+          if (!(u > 1.9 && u < 4.1) && !(v > 1.9 && v < 4.1) && free(wx, wy)) { const [gx, gy] = pt([u, v, 0]); pier(ctx, gx, gy, T, h * L); }
+        }
+        return;
+      }
+      if (from === 0 && to === N) {
+        // The face only where the loop stands over open ground, not where it lies on a deck.
+        const off: number[] = []; for (let k = 0; k <= N; k++) if (!onDeck(k, cen[k])) off.push(k);
+        const k0 = off[0], k1 = off[off.length - 1];
+        ctx.save(); ctx.translate(0, FACE_H * T); ctx.fillStyle = C.face; ctx.fill(path([...a.slice(k0, k1 + 1), ...b.slice(k0, k1 + 1).reverse()])); ctx.restore();
+      }
+      ctx.fillStyle = top; ctx.fill(path(poly));
+      if (T < 8) return;
+      // Barriers in runs, stopping where they reach the deck they merge into; a rounded nose where each run ends on it.
+      for (const side of [a, b]) {
+        let run: Pt[] = [];
+        const flush = (): void => { if (run.length > 1) line(run, C.barrier, kw); run = []; };
+        for (let k = from; k <= to; k++) {
+          if (onDeck(k, side[k])) {
+            if (run.length > 1) { const [x, y] = pt(run[run.length - 1]); ctx.fillStyle = C.barrier; ctx.beginPath(); ctx.arc(x, y, kw * 0.8, 0, Math.PI * 2); ctx.fill(); }
+            flush();
+          } else if (inLeg(side[k])) flush();
+          else run.push(side[k]);
+        }
+        flush();
+      }
+      if (joined && T >= 10 && from === 0 && to === N) line(cen.slice(n1, N - n3 + 1), C.lane, Math.max(1, T * 0.03), [T * 0.16, T * 0.18]);
+    };
+    // Back to front: the north loops (the east–west deck hides their sides), the deck, the south loops, then the
+    // north–south arm over everything.
+    const [north, south] = [loops.filter((c) => c[N >> 1][1] < 3), loops.filter((c) => c[N >> 1][1] > 3)];
+    for (const c of north) loop(c, 0);
+    road(ew, 2, true, pass);
+    for (const c of south) loop(c, 0);
+    if (pass === 'deck') {
+      // The north–south arm is a bridge over the east–west one: its shadow falls across the lower deck (to the right,
+      // like every shadow in the game), clipped to that deck.
+      ctx.save();
+      ctx.clip(path([[0, 2, 1], [6, 2, 1], [6, 4, 1], [0, 4, 1]]));
+      ctx.fillStyle = 'rgba(15,20,25,0.32)';
+      const sh = 0.32, sv = 0.06;
+      ctx.fill(path([[2 + sh, 2 + sv, 1], [4 + sh, 2 + sv, 1], [4 + sh, 4 + sv, 1], [2 + sh, 4 + sv, 1]]));
+      ctx.restore();
+    }
+    road(ns, 2, true, pass);
+    if (pass === 'deck' && T >= 8) {
+      // Heavier parapets on the bridge span, where it crosses the lower deck.
+      const span = (o: number): Pt[] => sample((t) => { const v = 2.04 + 1.92 * t; return [o, v, humpH(v)]; }, 16);
+      for (const o of [2 + BAR / 2, 4 - BAR / 2]) { line(span(o), C.barrierDark, BAR * T * 1.9); line(span(o), C.barrier, BAR * T * 1.3); }
+    }
+    if (pass !== 'deck' || T < 8) return;
+    // The merges, as on the ramps: beside each leg the deck's barrier opens, a dashed merge line takes the place of
+    // its edge line, and a rounded nose ends the barrier where the loop leaves it (worked out in the north-west
+    // quarter, mirrored into the others).
+    const kw2 = 0.07 * T;
+    for (const [fu, fv] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+      const m = ([u, v, h]: Pt): Pt => [fu ? 6 - u : u, fv ? 6 - v : v, h];
+      // Leg A along the east–west deck's edge (v 2), leg B along the north–south deck's (u 2), from the loop to the crossing.
+      for (const along of [(o: number, x: number): Pt => [x, 2 + o, 1], (o: number, x: number): Pt => [2 + o, x, 1]]) {
+        const span = (o: number): Pt[] => [m(along(o, c0)), m(along(o, 2.0))];
+        line(span(BAR / 2), top, BAR * T * 1.4);
+        if (joined && T >= 10) {
+          line(span(EDGE_OUT), top, Math.max(2, T * 0.05));
+          line(span(EDGE_OUT), C.lane, Math.max(1, T * 0.03), [T * 0.12, T * 0.12]);
+        }
+        const [x, y] = pt(m(along(BAR / 2, c0))); ctx.fillStyle = C.barrier; ctx.beginPath(); ctx.arc(x, y, kw2 * 0.85, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  };
+  const end: Unit = {
     bottom: ty + maxDy + 1,
     draw: (pass) => {
+      if (kind === BUILDING_FREEWAY_CLOVERLEAF) {
+        if (pass === 'deck') verge(cells);
+        cloverleaf(pass);
+        return;
+      }
       if (pass !== 'deck') return;
       verge(cells);
       if (kind === BUILDING_FREEWAY_END) drawEnd();
-      else if (kind === BUILDING_FREEWAY_CLOVERLEAF) drawCloverleaf();
     },
-  }];
+  };
+  return [end];
 }
