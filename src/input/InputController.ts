@@ -37,6 +37,7 @@ import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_
 import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
 import { ZONE_R, ZONE_C, ZONE_I, ROAD_NONE, VEG_NONE, BUILDING_NONE, ROAD_STREET, ROAD_AVENUE, ROAD_HIGHWAY, BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK } from '../sim/constants';
 import { tilesBetween, dominantAxis, axisLockedLine } from './dragPath';
+import { connectionOn, reservedAgainst } from '../sim/connections';
 import type { Axis, TilePos } from './dragPath';
 import { wheelZoomFactor } from './wheelZoom';
 import { autoRoadPath } from './autoRoad';
@@ -175,6 +176,7 @@ interface Stroke {
   last: TilePos;
   axis: Axis | null;        // roads only: locked once the pointer leaves the start tile
   visited: Set<number>;     // tile indices already handled in this stroke
+  saidReserved?: boolean;   // the stroke has told the player a connection tile is kept for another kind
   brushed: number[] | null; // landscape tools: the tiles gathered so far, in order (applied on release)
   planned: boolean;         // the freeway tool: nothing is laid while dragging; the whole plan is laid on release
   trail: TilePos[];         // the freeway tool: the tiles the pointer has been on, in order (the plan's jog follows it)
@@ -542,7 +544,7 @@ export class InputController {
     // start is kept, so the player can pick a nearer end.
     const history = this.getHistory();
     history.beginBatch();
-    let refused: FailReason | undefined;
+    let refused: FailReason | undefined, kept: FailReason | null = null;
     for (let k = 0; k < path.length; k++) {
       const { tx, ty } = path[k];
       // A track line says what each tile is: track of some level (a ground line bridges with
@@ -553,8 +555,9 @@ export class InputController {
         : step.ramp === 'high' ? null
         : (this.getWorld().getRail(tx, ty) & step.level) !== 0 ? null     // track that is already there
         : new BuildTrackCommand(tx, ty, step.level);
-      if (!cmd) continue;
-      if (!history.run(cmd) && cmd.failReason) { refused = cmd.failReason; break; }
+      if (!cmd || history.run(cmd)) continue;
+      if (cmd.failReason) { refused = cmd.failReason; break; }
+      kept ??= this._reservedFor(this.getWorld(), tool, this.getWorld().grid.idx(tx, ty));
     }
     if (refused) {
       history.cancelBatch();
@@ -563,6 +566,8 @@ export class InputController {
     }
     history.endBatch();
     this.autoStart = null;
+    // A tile of the route was an outside connection's, kept for another kind: it was skipped, so say why.
+    if (kept) this.onRejected?.(kept);
   }
 
   // ── Zone fill mode ──────────────────────────────────────────────────────────
@@ -698,8 +703,19 @@ export class InputController {
         if (world.layers.zone[i] === zone) continue;
       }
       const cmd = commandForTool(tool, tx, ty, this.getWorld(), this.underground, this.markerZoom?.());
-      if (cmd) this._run(history, cmd);
+      if (!cmd || history.run(cmd)) continue;
+      if (cmd.failReason) { this.onRejected?.(cmd.failReason); continue; }
+      const kept = s.saidReserved ? null : this._reservedFor(world, tool, i);
+      if (kept) { s.saidReserved = true; this.onRejected?.(kept); }
     }
+  }
+
+  /** A road tool refused on an outside connection's tile that is kept for another kind (a freeway or rail point, or a highway point for a lesser road): which, else null. */
+  private _reservedFor(world: World, tool: Tool, i: number): FailReason | null {
+    const cls = ROAD_TOOL_CLASS[tool];
+    if (cls === undefined || !reservedAgainst(world, i, cls === ROAD_HIGHWAY ? 'highway' : null)) return null;
+    const c = connectionOn(world, i);
+    return !c ? null : c.kind === 'freeway' ? 'reservedFreeway' : c.kind === 'rail' ? 'reservedRail' : 'reservedHighway';
   }
 
   private _endStroke(): void {

@@ -8,6 +8,8 @@ import { CommandHistory } from '../commands/CommandHistory';
 import { InputController } from '../input/InputController';
 import { PageTouches } from '../input/pageTouches';
 import type { Tool } from '../input/InputController';
+import { addFreewayConnection } from '../sim/connections';
+import type { FailReason } from '../commands/Command';
 import { ZONE_NONE, ZONE_R, BUILDING_PARK, BUILDING_NONE, TERRAIN_WATER } from '../sim/constants';
 
 type Handler = (e: unknown) => void;
@@ -35,6 +37,7 @@ describe('touch: tap to aim, then confirm', () => {
   let at: (dx: number, dy: number) => { clientX: number; clientY: number };
   let input: InputController;
   let roadMode: 'manual' | 'auto' = 'manual';
+  let rejected: FailReason[] = [];
   const tapAt = (dx: number, dy: number, pointerType = 'touch', pointerId = 1) => {
     const p = at(dx, dy);
     canvas.fire('pointerdown', { ...p, pointerType, pointerId });
@@ -60,9 +63,10 @@ describe('touch: tap to aim, then confirm', () => {
     camera.centerOnTile(o.tx + 6, o.ty + 6);
     const camX0 = camera.x, camY0 = camera.y, zoom0 = camera.zoom;
     at = (dx, dy) => ({ clientX: ((o.tx + dx + 0.5) * TILE_SIZE - camX0) * zoom0, clientY: ((o.ty + dy + 0.5) * TILE_SIZE - camY0) * zoom0 });
-    input = new InputController(canvas as unknown as HTMLCanvasElement, camera, () => world, () => history, () => tool, () => {}, undefined, () => roadMode);
+    input = new InputController(canvas as unknown as HTMLCanvasElement, camera, () => world, () => history, () => tool, () => {}, (r) => rejected.push(r), () => roadMode);
     world.budget.money = 1_000_000;
     roadMode = 'manual';
+    rejected = [];
   });
 
   it('a mouse still builds on the click', () => {
@@ -206,6 +210,54 @@ describe('touch: tap to aim, then confirm', () => {
     input.confirmAim();
     expect(roadAt(3)).toBeGreaterThan(0);
     expect(roadAt(4)).toBe(0);
+  });
+
+  it('a highway on a freeway point builds nothing and says why, once (drag and auto mode); a street on the highway point too', () => {
+    // A freeway point on the top edge, in view: put the camera so that edge tile is on screen.
+    const fx = 20;
+    expect(addFreewayConnection(world, world.grid.idx(fx, 0))).toBe(true);
+    camera.centerOnTile(fx, 6);
+    const cx = camera.x, cy = camera.y, z = camera.zoom;
+    const scr = (tx: number, ty: number) => ({ clientX: ((tx + 0.5) * TILE_SIZE - cx) * z, clientY: ((ty + 0.5) * TILE_SIZE - cy) * z });
+    const tap = (tx: number, ty: number) => { canvas.fire('pointerdown', scr(tx, ty)); canvas.fire('pointerup', scr(tx, ty)); };
+    tool = 'highway';
+    tap(fx, 0);
+    input.confirmAim();
+    expect(world.layers.roadClass[world.grid.idx(fx, 0)]).toBe(0);
+    expect(rejected).toEqual(['reservedFreeway']);
+    // A drag over both tiles of the point's mouth says it once.
+    rejected = [];
+    canvas.fire('pointerdown', scr(fx - 1, 0));
+    for (const tx of [fx, fx + 1, fx + 2]) canvas.fire('pointermove', scr(tx, 0));
+    canvas.fire('pointerup', scr(fx + 2, 0));
+    input.confirmAim();
+    expect(rejected).toEqual(['reservedFreeway']);
+    expect(world.layers.roadClass[world.grid.idx(fx - 1, 0)]).toBe(3);
+    // Auto mode: the route is laid but the point's tiles are skipped, and it says why.
+    input.cancelAim();
+    rejected = [];
+    roadMode = 'auto';
+    tap(fx + 1, 2);
+    tap(fx + 1, 0);
+    input.confirmAim();
+    expect(world.layers.roadClass[world.grid.idx(fx + 1, 2)]).toBe(3);
+    expect(world.layers.roadClass[world.grid.idx(fx + 1, 0)]).toBe(0);
+    expect(rejected).toEqual(['reservedFreeway']);
+    // A street on the highway point.
+    const hp = world.connections.find((c) => c.kind === 'highway');
+    expect(hp).toBeDefined();
+    if (hp) {
+      roadMode = 'manual';
+      rejected = [];
+      tool = 'road';
+      const W = world.grid.width, hx = hp.tile % W, hy = (hp.tile / W) | 0;
+      camera.centerOnTile(hx, hy);
+      const ax = camera.x, ay = camera.y;
+      const p = { clientX: ((hx + 0.5) * TILE_SIZE - ax) * z, clientY: ((hy + 0.5) * TILE_SIZE - ay) * z };
+      canvas.fire('pointerdown', p); canvas.fire('pointerup', p);
+      input.confirmAim();
+      expect(rejected).toEqual(['reservedHighway']);
+    }
   });
 
   it('with no tool, a tap and a drag change nothing', () => {

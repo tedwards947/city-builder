@@ -289,6 +289,9 @@ export interface TranslationSchema {
       needsDockSite: string;
       onePerCity: string;
       lockedBuilding: string;
+      reservedHighway: string;
+      reservedFreeway: string;
+      reservedRail: string;
       noPoliticalCapital: string;
     };
     hud: {
