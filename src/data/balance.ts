@@ -122,7 +122,10 @@ export const BALANCE = {
     34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (1×4)
     35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_END (2×2; was the trumpet)
     36: { cost: 25000, maintenance: 20 },  // BUILDING_FREEWAY_DIAMOND (four ramps round a road passing under a freeway). PLACEHOLDER: about 3 ramps.
-    37: { cost: 150000, maintenance: 90 }, // BUILDING_FREEWAY_CLOVERLEAF (6×6). PLACEHOLDER: big and dear, by design.
+    // The cloverleaf's upkeep: 90 → 45 (owner 2026-12-05, ENGINEER 3): the diamond's upkeep per trip it carries
+    // (20 for 720; 45 for 1,600). In the owner's freeway-test city its two cloverleaves carried 85 and 445 trips and
+    // cost 1,440 a day of a −2.6k day; at 45 that is 720. The price stays: big and dear to build, by design.
+    37: { cost: 150000, maintenance: 45 }, // BUILDING_FREEWAY_CLOVERLEAF (6×6)
     // Leisure (LEISURE_DESIGN.md). Parks are dear to run ("upkeep is high for all"; owner 2026-11-20:
     // they earn their keep in growth and land value, not cash). Parks that give park coverage (#447)
     // pay maintenance.serviceMult (0.75) on these, so they are set to land at 30 / 14 / 35 a tick; the
