@@ -373,6 +373,11 @@ export function freewayRemovalTiles(world: World, i: number): number[] {
 
 const upkeepCache = new WeakMap<World, { version: number; upkeep: number }>();
 
+/** Upkeep a game day of a freeway run of `tiles` tiles (both lines counted), for the tool's preview. */
+export function freewayRunUpkeepPerDay(tiles: number): number {
+  return tiles * BALANCE.freeway.maintenancePerTile * BALANCE.ticksPerDay;
+}
+
 /** Upkeep of all freeway per economy tick (BALANCE.freeway.maintenancePerTile for each tile). Recounted only after a freeway changes. */
 export function freewayMaintenance(world: World): number {
   const hit = upkeepCache.get(world);

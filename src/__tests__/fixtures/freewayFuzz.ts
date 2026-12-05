@@ -27,8 +27,6 @@ import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, TERRAIN_WATER } from '../../sim
 export function env(name: string): string | undefined {
   return (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process?.env[name];
 }
-/** Report known issues too (FREEWAY_FUZZ_STRICT=1). */
-export const STRICT = env('FREEWAY_FUZZ_STRICT') === '1';
 const LINK = { N: 1, E: 2, S: 4, W: 8 } as const;
 const opposite = (d: number): number => (d === 1 ? 4 : d === 4 ? 1 : d === 2 ? 8 : 2);
 
@@ -165,10 +163,9 @@ export function layerViolations(w: World): string[] {
   for (const c of w.connections) {
     if (c.kind !== 'freeway') continue;
     const [a, b] = connectionTiles(w, c);
-    // KNOWN ISSUE (reported to the PM 2026-12-05): a run drawn on from an existing end is never checked against a mouth
-    // (planFreeway's halfOnMouth runs only for fresh runs), so a deck can cover one mouth tile and not the other. Left out
-    // unless FREEWAY_FUZZ_STRICT=1, so the rest of the fuzz stays green until it is settled.
-    if (STRICT && hasFreeway(w, a) !== hasFreeway(w, b)) out.push(`entry mouth ${xy(a)}/${xy(b)} is half covered`);
+    // A deck never covers one mouth tile and not the other: planFreeway refuses such a plan ('halfMouth'), fresh
+    // or carried on from an end (it found this, 2026-12-05).
+    if (hasFreeway(w, a) !== hasFreeway(w, b)) out.push(`entry mouth ${xy(a)}/${xy(b)} is half covered`);
     if (freewayEntryLead(w, c) >= 0) {
       const u = freewayUnit(w, a);
       if (u.length !== 2 || !u.includes(b)) out.push(`entry mouth ${xy(a)} is joined by something that is not a lone pair`);
