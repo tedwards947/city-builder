@@ -74,18 +74,25 @@ describe('where a freeway point goes', () => {
     }
   });
 
-  it('on a different edge from the highway where it can be', () => {
-    let other = 0, maps = 0;
-    for (let seed = 1; seed <= 12; seed++) {
-      const w = new World(128, 128, seed, { mapType: 'river' });
-      const fw = of(w, 'freeway')[0];
-      if (!fw) continue;
-      maps++;
-      if (fw.edge !== of(w, 'highway')[0].edge) other++;
+  it('the first (20k) point is 40–60 tiles from the highway point, the city\'s start (owner 2026-12-05)', () => {
+    let inBand = 0, maps = 0;
+    for (const size of [128, 256, 512]) {
+      for (let seed = 1; seed <= 8; seed++) {
+        for (const mapType of ['river', 'classic'] as const) {
+          const w = new World(size, size, seed, { mapType });
+          const fw = of(w, 'freeway').find((c) => c.unlockAt === 20000);
+          if (!fw) continue;
+          maps++;
+          const d = dist(w, fw.tile, of(w, 'highway')[0].tile);
+          expect(d).toBeGreaterThanOrEqual(30);
+          expect(d).toBeLessThanOrEqual(90);                              // the wider band at worst
+          if (d >= 40 && d <= 60) inBand++;
+        }
+      }
     }
-    expect(maps).toBeGreaterThanOrEqual(10);
-    expect(other).toBe(maps);
-  });
+    expect(maps).toBeGreaterThanOrEqual(40);
+    expect(inBand / maps).toBeGreaterThanOrEqual(0.9);
+  }, 60_000);   // 48 maps
 
   it('reserves only its two mouth tiles: the land in front is the player\'s', () => {
     const w = landWorld(64);

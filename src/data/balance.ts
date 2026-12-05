@@ -215,6 +215,9 @@ export const BALANCE = {
       minSize: 128,
       points: [{ upTo: 128, count: 1 }, { upTo: 256, count: 2 }, { upTo: 512, count: 4 }] as { upTo: number; count: number }[],
       unlockAt: [20000, 40000, 80000, 120000],
+      // The first point's distance from the highway point, in tiles (owner 2026-12-05, ENGINEER 3 proposal B):
+      // the city grows from the highway point, so a 20k city's spur is 40–60 tiles, not 100+.
+      firstNear: [40, 60] as [number, number],
     },
     // What a joined rail point carries, per tick (sim/connectionRail.ts). Owner 2026-11-20: 3× a highway;
     // PLACEHOLDER. Visitors in only: tourists, and day-trippers at highway.shopPull, who ride in from the
