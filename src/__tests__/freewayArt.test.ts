@@ -73,3 +73,23 @@ describe('freeway art', () => {
     }
   });
 });
+
+describe('freeway traffic', () => {
+  it('draws cars on a busy freeway, none without traffic data or when zoomed far out', async () => {
+    const { makeTrafficData, freewayNode, freewayCapacity } = await import('../sim/TrafficData');
+    const { isFreewayLead } = await import('../sim/freeway');
+    const w = landWorld(64);
+    layTestFreeway(w, 30, 20);
+    const none = recorder();
+    drawFreeway(none.ctx, w, 0, 0, 24, 0, 0, 63, 63, 1000);
+    expect(none.calls).not.toContain('roundRect');
+    const td = makeTrafficData(64 * 64);
+    for (let i = 0; i < 64 * 64; i++) if (isFreewayLead(w, i)) td.jobs.volume[freewayNode(td, i)] = freewayCapacity() * 0.6;
+    w.traffic = td;
+    const busy = recorder(), far = recorder();
+    drawFreeway(busy.ctx, w, 0, 0, 24, 0, 0, 63, 63, 1000);
+    drawFreeway(far.ctx, w, 0, 0, 8, 0, 0, 63, 63, 1000);
+    expect(busy.calls.filter((c) => c === 'roundRect').length).toBeGreaterThan(50);
+    expect(far.calls).not.toContain('roundRect');
+  });
+});

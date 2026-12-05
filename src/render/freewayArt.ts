@@ -18,7 +18,9 @@
 // barriers and no lane paint (rebar too, on a run's end).
 
 import type { World } from '../sim/World';
-import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined } from '../sim/freewayPieces';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers } from '../sim/freewayPieces';
+import { freewayNode, freewayVolume, freewayCapacity, freewayLeadFor } from '../sim/TrafficData';
+import { CAR_COLOURS, TRUCK_LEN } from './clay/roads';
 import { buildingShape } from '../sim/buildingShapes';
 import { hasFreeway, freewayLinks, isFreewayLead, isFreewayCorner, freewaySide } from '../sim/freeway';
 import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_DIAMOND, BUILDING_FREEWAY_CLOVERLEAF, FREEWAY_QUAD_SHIFT, FREEWAY_SIDE_SHIFT } from '../sim/constants';
@@ -46,13 +48,75 @@ const ROAD_ASPHALT = ['', '#63676e', '#585c63', '#42464d'];   // street, avenue,
 // Across one carriageway (1 tile), from its outer edge: barrier, edge line, two dashed lane lines, inner edge line.
 const BAR = 0.07, EDGE_OUT = 0.14, DASH = [0.41, 0.68], EDGE_IN = 0.93;
 
-interface Unit { bottom: number; draw: (pass: 'shadow' | 'pier' | 'deck') => void }
+interface Unit { bottom: number; draw: (pass: 'shadow' | 'pier' | 'deck') => void; cars?: () => void }
+
+// ── Traffic ─────────────────────────────────────────────────────────────────
+// Cars on the freeway, drawn like the road cars (clay/roads.ts): each lane is a row of slots moving along it, filled
+// as the traffic's load says, so cars stream from tile to tile with no agents. Traffic keeps right. A jammed stretch
+// (load over 1) crawls with its brake lights on.
+
+/** This frame's traffic drawing (set by drawFreeway), or null when cars are not drawn. */
+let flow: { ctx: Ctx; T: number; time: number; density: number } | null = null;
+/** How busy a stretch is: trips ÷ capacity, and the share of them that is goods (vans and lorries). */
+interface Busy { load: number; goods: number }
+/** Lane centres across a carriageway, in tiles from its outer edge (between its edge lines). */
+const LANE_AT = [0.27, 0.545, 0.81];
+const SLOT = 0.36, FREE_SPEED = 1.8, JAM_SPEED = 0.25, FILL_AT_CAPACITY = 0.62;
+const hash3 = (a: number, b: number, c: number): number => {
+  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+/** One car (or van, kind 1, or lorry, kind 2) centred at screen (x, y), heading `ang` radians on screen. */
+function drawCar(ctx: Ctx, x: number, y: number, ang: number, kind: number, colour: number, braking: boolean, T: number): void {
+  const len = (kind === 2 ? TRUCK_LEN : kind === 1 ? 0.3 : 0.25) * T, wid = (kind === 2 ? 0.17 : 0.15) * T, col = CAR_COLOURS[colour];
+  ctx.save(); ctx.translate(x, y);
+  ctx.save(); ctx.translate(T * 0.012, T * 0.028); ctx.rotate(ang);
+  ctx.fillStyle = 'rgba(20,24,28,0.3)'; ctx.beginPath(); ctx.roundRect(-len / 2, -wid / 2, len, wid, wid * 0.4); ctx.fill();
+  ctx.restore();
+  ctx.rotate(ang);
+  ctx.fillStyle = kind === 2 ? CAR_COLOURS[0] : col; ctx.beginPath(); ctx.roundRect(-len / 2, -wid / 2, len, wid, wid * 0.4); ctx.fill();
+  if (kind === 2) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(len / 2 - len * 0.28, -wid / 2, len * 0.28, wid, wid * 0.35); ctx.fill();
+  } else if (T >= 16) {
+    ctx.fillStyle = 'rgba(30,40,55,0.8)'; ctx.beginPath(); ctx.roundRect(-len * 0.27, -wid * 0.37, len * 0.56, wid * 0.74, wid * 0.22); ctx.fill();
+    ctx.fillStyle = col; ctx.fillRect(-len * (kind === 1 ? 0.24 : 0.17), -wid * 0.37, len * (kind === 1 ? 0.38 : 0.27), wid * 0.74);
+  }
+  if (braking) { ctx.fillStyle = '#ff4a3d'; ctx.fillRect(-len / 2, -wid * 0.42, len * 0.08, wid * 0.26); ctx.fillRect(-len / 2, wid * 0.16, len * 0.08, wid * 0.26); }
+  ctx.restore();
+}
+
+/**
+ * The cars in one lane: `scr(s)` is the screen point `s` tiles along it (0 to `len`), `base` where the lane starts in
+ * a coordinate shared with the lanes it runs on from (so cars flow from tile to tile), `dir` +1 if traffic runs the way
+ * `s` grows. `skip(s)` hides cars there (under a bridge).
+ */
+function laneCars(scr: (s: number) => [number, number], len: number, base: number, dir: number, key: number, busy: Busy, skip?: (s: number) => boolean): void {
+  const f = flow;
+  if (!f || !(busy.load > 0.04)) return;
+  const fill = Math.min(1, busy.load * FILL_AT_CAPACITY) * f.density, braking = busy.load > 1;
+  const shift = dir * FREE_SPEED * (braking ? JAM_SPEED : 1) * f.time;
+  const k0 = Math.floor((base - shift - 0.3) / SLOT), k1 = Math.ceil((base + len - shift + 0.3) / SLOT);
+  // A lorry (9 m, longer than a slot) takes its slot and the one behind it, as on the roads: only even slots hold
+  // lorries, so they never chain, and it sits half a slot back.
+  const lorry = (k: number): boolean => (k & 1) === 0 && hash3(k, key, 1) < fill && hash3(k, key, 3) < busy.goods * 0.3;
+  for (let k = k0; k <= k1; k++) {
+    if (hash3(k, key, 1) >= fill || lorry(k + dir)) continue;
+    const isLorry = lorry(k), h = hash3(k, key, 3);
+    const sAt = k * SLOT + shift + (hash3(k, key, 2) - 0.5) * 0.1 - base - (isLorry ? dir * SLOT / 2 : 0);
+    if (sAt < 0 || sAt >= len || (skip && skip(sAt))) continue;
+    const [x, y] = scr(sAt), [xa, ya] = scr(Math.max(0, sAt - 0.05)), [xb, yb] = scr(Math.min(len, sAt + 0.05));
+    const ang = Math.atan2(yb - ya, xb - xa) + (dir < 0 ? Math.PI : 0);
+    drawCar(f.ctx, x, y, ang, isLorry ? 2 : h < busy.goods * 0.45 && h >= busy.goods * 0.3 ? 1 : 0, Math.floor(hash3(k, key, 4) * CAR_COLOURS.length), braking, f.T);
+  }
+}
 
 /** A ramp's lane width and how far its merge runs, in tiles (owner, 2026-12-04: slim, one lane of 5 m; a long merge). */
 const RAMP_W = 0.3, RAMP_MERGE = 2;
 
 /** The freeway over the tiles x0..x1, y0..y1 (the view), with the map's origin at screen (sx, sy) and `T` pixels a tile. */
-export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: number, x0: number, y0: number, x1: number, y1: number): void {
+export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: number, x0: number, y0: number, x1: number, y1: number, now = 0): void {
   const { width, height } = world.grid;
   const pieces = world.buildings.filter((b) => isFreewayPiece(b.kind));
   if (world.freewayVersion === 0 && pieces.length === 0) return;
@@ -63,6 +127,12 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
   const pieceAt = (tx: number, ty: number): boolean => world.grid.inBounds(tx, ty) && isFreewayPiece(world.layers.building[ty * width + tx]);
   const units: Unit[] = [];
   const seen = new Set<number>();
+  const d = world.traffic;
+  /** How busy the freeway over tile `i` is (its unit's lead line carries the traffic). */
+  const busyAt = (i: number): Busy => {
+    const vol = d ? freewayVolume(world, d, i) : 0, lead = d ? freewayLeadFor(world, i) : -1;
+    return { load: vol / freewayCapacity(), goods: d && vol > 0 && lead >= 0 ? d.goods.volume[freewayNode(d, lead)] / vol : 0 };
+  };
   for (let ty = ya; ty <= yb; ty++) for (let tx = xa; tx <= xb; tx++) {
     const i = ty * width + tx;
     if (!hasFreeway(world, i)) continue;
@@ -70,7 +140,7 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
       const q = (world.layers.freeway[i] >> FREEWAY_QUAD_SHIFT) & 3, bx = tx - (q & 1), by = ty - (q >> 1), key = by * width + bx;
       if (seen.has(key)) continue;
       seen.add(key);
-      units.push(cornerUnit(ctx, sx, sy, T, L, bx, by, (world.layers.freeway[i] >> FREEWAY_SIDE_SHIFT) & 3, free));
+      units.push(cornerUnit(ctx, sx, sy, T, L, bx, by, (world.layers.freeway[i] >> FREEWAY_SIDE_SHIFT) & 3, free, busyAt(i)));
     } else if (isFreewayLead(world, i)) {
       const side = freewaySide(world, i), links = freewayLinks(world, i);
       const px = side === LINK_E ? 1 : side === LINK_W ? -1 : 0, py = side === LINK_S ? 1 : side === LINK_N ? -1 : 0;
@@ -78,7 +148,7 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
       // An end with no join is unfinished, unless a piece takes it or it runs off the map (a freeway point's mouth).
       const open = (dir: number, ox: number, oy: number): boolean => !(links & dir) && world.grid.inBounds(tx + ox, ty + oy) && !pieceAt(tx + ox, ty + oy);
       const ends = alongX ? { a: open(LINK_W, -1, 0), b: open(LINK_E, 1, 0) } : { a: open(LINK_N, 0, -1), b: open(LINK_S, 0, 1) };
-      units.push(pairUnit(ctx, sx, sy, T, L, Math.min(tx, tx + px), Math.min(ty, ty + py), alongX, ends, (tx + ty) % 2 === 0, free));
+      units.push(pairUnit(ctx, sx, sy, T, L, Math.min(tx, tx + px), Math.min(ty, ty + py), alongX, ends, (tx + ty) % 2 === 0, free, busyAt(i)));
     }
   }
   for (const b of pieces) {
@@ -91,8 +161,16 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
   for (const u of units) u.draw('shadow');
   for (const u of units) u.draw('pier');
   for (const u of units) u.draw('deck');
+  // Cars, over every deck (a car on a bridge's lower road hides itself under the span).
+  if (d && T >= TRAFFIC_MIN_TILE) {
+    flow = { ctx, T, time: now / 1000, density: T < TRAFFIC_FULL_TILE ? 0.5 : 1 };
+    for (const u of units) u.cars?.();
+    flow = null;
+  }
   ctx.restore();
 }
+/** Tile sizes below which no cars are drawn, and below which they are thinned (as the road cars, CanvasRenderer). */
+const TRAFFIC_MIN_TILE = 12, TRAFFIC_FULL_TILE = 20;
 
 /** The face under a deck outline: the outline again, a face's depth lower, with two board-mark lines across it. */
 function face(ctx: Ctx, path: Path2D, T: number, marks: boolean): void {
@@ -138,13 +216,22 @@ function rebar(ctx: Ctx, x: number, y: number, len: number, vertical: boolean, d
 }
 
 /** A straight pair: (ex, ey) its top-left tile, `alongX` an east–west run (2 tiles deep), else north–south (2 wide). */
-function pairUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, ex: number, ey: number, alongX: boolean, ends: { a: boolean; b: boolean }, legs: boolean, free: (tx: number, ty: number) => boolean): Unit {
+function pairUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, ex: number, ey: number, alongX: boolean, ends: { a: boolean; b: boolean }, legs: boolean, free: (tx: number, ty: number) => boolean, busy: Busy): Unit {
   const X = (u: number): number => sx + u * T, Y = (v: number): number => sy + v * T;
   const w = alongX ? 1 : 2, d = alongX ? 2 : 1;
   const x0 = X(ex), y0 = Y(ey) - L, pw = w * T, ph = d * T;
   const rect = new Path2D(); rect.rect(Math.floor(x0), Math.floor(y0), Math.ceil(pw), Math.ceil(ph));
   return {
     bottom: ey + d,
+    cars: () => {
+      // Three lanes each way. East–west: the north carriageway runs west, the south east; north–south: the west
+      // carriageway runs south, the east north (traffic keeps right).
+      for (let lane = 0; lane < 3; lane++) for (const cw of [0, 1]) {
+        const o = cw === 0 ? LANE_AT[lane] : 2 - LANE_AT[lane], key = (alongX ? ey : ex) * 8 + lane * 2 + cw;
+        if (alongX) laneCars((s) => [X(ex + s), Y(ey + o) - L], 1, ex, cw === 0 ? -1 : 1, key, busy);
+        else laneCars((s) => [X(ex + o), Y(ey + s) - L], 1, ey, cw === 0 ? 1 : -1, key, busy);
+      }
+    },
     draw: (pass) => {
       if (pass === 'shadow') {
         ctx.fillStyle = C.shadow; ctx.fillRect(Math.floor(x0 + L * 0.9), Math.floor(Y(ey) + 0.05 * T), Math.ceil(pw), Math.ceil(ph));
@@ -189,7 +276,7 @@ function pairUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, ex: nu
 }
 
 /** A corner block: (bx, by) its north-west tile, `inner` the quarter on the inside of the bend (0 NW, 1 NE, 2 SW, 3 SE). */
-function cornerUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, bx: number, by: number, inner: number, free: (tx: number, ty: number) => boolean): Unit {
+function cornerUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, bx: number, by: number, inner: number, free: (tx: number, ty: number) => boolean, busy: Busy): Unit {
   const cxT = bx + ((inner & 1) ? 2 : 0), cyT = by + ((inner >> 1) ? 2 : 0);
   const a0 = [0, Math.PI / 2, -Math.PI / 2, Math.PI][inner], a1 = a0 + Math.PI / 2;
   const cx = sx + cxT * T, cyG = sy + cyT * T, cy = cyG - L;
@@ -197,6 +284,14 @@ function cornerUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, bx: 
   const deck = disc(true);
   return {
     bottom: by + 2,
+    cars: () => {
+      // Round the bend: going the way the angle grows, the right-hand side is the inside, so the inner carriageway
+      // runs that way and the outer one back.
+      for (let lane = 0; lane < 3; lane++) for (const cw of [0, 1]) {
+        const r = cw === 0 ? LANE_AT[lane] : 2 - LANE_AT[lane];
+        laneCars((s) => { const th = a0 + s / r; return [cx + r * T * Math.cos(th), cy + r * T * Math.sin(th)]; }, r * Math.PI / 2, 0, cw === 0 ? 1 : -1, bx * 131 + by * 17 + lane * 2 + cw, busy);
+      }
+    },
     draw: (pass) => {
       if (pass === 'shadow') { ctx.save(); ctx.translate(L * 0.9, 0.05 * T); ctx.fillStyle = C.shadow; ctx.fill(disc(false)); ctx.restore(); return; }
       if (pass === 'pier') {
@@ -236,6 +331,9 @@ function cornerUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, bx: 
  */
 function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number, rot: number, sx: number, sy: number, T: number, L: number, free: (tx: number, ty: number) => boolean): Unit[] {
   const links = freewayPieceLinks(world, tx, ty, kind, rot), joined = freewayPieceJoined(links);
+  const traffic = world.traffic, vol = traffic ? freewayPieceVolume(traffic, ty * world.grid.width + tx) : 0;
+  const busy: Busy = { load: vol / freewayPieceNumbers(kind).capacity, goods: traffic && vol > 0 ? traffic.goods.volume[freewayNode(traffic, ty * world.grid.width + tx)] / vol : 0 };
+  const keyBase = (ty * world.grid.width + tx) * 64;
   const r = rot & 3, { width } = world.grid;
   const turn = (a: number, b: number): [number, number] => (r === 0 ? [a, b] : r === 1 ? [-b, a] : r === 2 ? [-a, -b] : [b, -a]);
   const pt = ([u, v, h]: Pt): [number, number] => { const [ra, rb] = turn(u - 0.5, v - 0.5); return [sx + (tx + 0.5 + ra) * T, sy + (ty + 0.5 + rb) * T - h * L]; };
@@ -250,6 +348,21 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
     ctx.strokeStyle = colour; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = dash.length ? 'butt' : 'round'; ctx.setLineDash(dash);
     const p = new Path2D(); pts.forEach((q, k) => { const [x, y] = pt(q); if (k === 0) p.moveTo(x, y); else p.lineTo(x, y); }); ctx.stroke(p);
     ctx.setLineDash([]); ctx.lineCap = 'butt';
+  };
+  /** A path through local points: its length (on the ground, in tiles) and the screen point `s` tiles along it. */
+  const along = (pts: Pt[]): { len: number; at: (s: number) => [number, number] } => {
+    const cum = [0];
+    for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+    const len = cum[cum.length - 1];
+    return {
+      len,
+      at: (sv: number): [number, number] => {
+        let k = 1;
+        while (k < cum.length - 1 && cum[k] < sv) k++;
+        const f = Math.min(1, Math.max(0, (sv - cum[k - 1]) / ((cum[k] - cum[k - 1]) || 1))), a = pts[k - 1], b = pts[k];
+        return pt([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]);
+      },
+    };
   };
   /** Whether the local direction (du, dv) points down the screen: a wall facing it is seen. */
   const facesViewer = (du: number, dv: number): boolean => turn(du, dv)[1] > 0.5;
@@ -314,11 +427,11 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
       g.addColorStop(0, ROAD_ASPHALT[1]); g.addColorStop(1, C.asphalt);
       ctx.fillStyle = from > 0 ? C.asphalt : g; ctx.fill(path(pts));
     };
+    // Which way it runs: traffic keeps right, so the carriageway beside it runs along (n.y, −n.x), n pointing from the
+    // freeway to the ramp: an on-ramp climbs from the street, an off-ramp comes down to it (with a give-way line).
+    const [nx, ny] = turn(0, -into), [ax, ay] = turn(dir, 0), onRamp = ax * ny + ay * -nx > 0;
     const marks = (): void => {
       if (!joined || T < 10) return;
-      // Which way it runs: traffic keeps right, so the carriageway beside it runs along (n.y, −n.x), n pointing from
-      // the freeway to the ramp: an on-ramp climbs from the street, an off-ramp comes down to it (with a give-way line).
-      const [nx, ny] = turn(0, -into), [ax, ay] = turn(dir, 0), onRamp = ax * ny + ay * -nx > 0;
       const k0 = Math.round(N * 0.16), [x0, y0] = pt(cen[k0]), [x1, y1] = pt(cen[k0 + 3]);
       const ang = Math.atan2(y1 - y0, x1 - x0) + (onRamp ? 0 : Math.PI), al = 0.18 * T, aw = 0.08 * T;
       ctx.save(); ctx.translate(x0, y0); ctx.rotate(ang); ctx.fillStyle = C.lane; ctx.beginPath();
@@ -348,8 +461,10 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
       },
     };
     // After the deck: the stretch at deck height, its merge across into the outer lane, the nose and the merge line.
+    const path1 = along(cen);
     const merge: Unit = {
       bottom: rowOf(cells) + 3,
+      cars: () => { if (joined) laneCars(path1.at, path1.len, 0, onRamp ? 1 : -1, keyBase + fc * 4 + rw, busy); },
       draw: (pass) => {
         if (pass !== 'deck') return;
         band(kf, N);
@@ -429,6 +544,19 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
   const easeT = (x: number): number => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   /** The north–south arm humps over the east–west one, up to 13 m, only where it crosses it, so the loops join both at deck height. */
   const humpH = (v: number): number => 1 + (13 / DECK_M - 1) * easeT((v - 2) / 0.9) * easeT((4 - v) / 0.9);
+  // Snug loops (owner, 2026-12-05: the first draft's shape, not a longer taper): short straight legs along each
+  // arm's edge, tucked against it, and a 270° loop between them.
+  // The legs lie right against the decks (their outer kerbs on the decks' barriers), and the whole loop is at deck
+  // height, so its two legs meet level and its eye has one clean outline.
+  const LW = 0.42, loopR = 0.72, e = 2 - LW / 2, c0 = e - loopR;
+  const n1 = 12, n2 = 72, n3 = 12;
+  const nw: Pt[] = [
+    ...sample((t) => [2.0 - (2.0 - c0) * t, e, 1], n1),
+    ...sample((t) => { const th = Math.PI / 2 + t * 1.5 * Math.PI; return [c0 + loopR * Math.cos(th), c0 + loopR * Math.sin(th), 1]; }, n2).slice(1),
+    ...sample((t) => [e, c0 + (2.0 - c0) * t, 1], n3).slice(1),
+  ];
+  const N = nw.length - 1;
+  const loops = ([[false, false], [true, false], [false, true], [true, true]] as const).map(([fu, fv]) => nw.map(([u, v, h]) => [fu ? 6 - u : u, fv ? 6 - v : v, h] as Pt));
   /**
    * The cloverleaf (owner's pick, 2026-12-05: the classic): the east–west arm straight through at deck height, the
    * north–south arm humping over it, and a snug loop in each quarter for the left turns (in the north-west quarter:
@@ -438,19 +566,6 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
   const cloverleaf = (pass: 'shadow' | 'pier' | 'deck'): void => {
     const ew = sample((t) => [6 * t, 3, 1], 12);
     const ns = sample((t) => [3, 6 * t, humpH(6 * t)], 48);
-    // Snug loops (owner, 2026-12-05: the first draft's shape, not a longer taper): short straight legs along each
-    // arm's edge, tucked against it, and a 270° loop between them.
-    // The legs lie right against the decks (their outer kerbs on the decks' barriers), and the whole loop is at deck
-    // height, so its two legs meet level and its eye has one clean outline.
-    const LW = 0.42, r = 0.72, e = 2 - LW / 2, c0 = e - r;
-    const n1 = 12, n2 = 72, n3 = 12;
-    const nw: Pt[] = [
-      ...sample((t) => [2.0 - (2.0 - c0) * t, e, 1], n1),
-      ...sample((t) => { const th = Math.PI / 2 + t * 1.5 * Math.PI; return [c0 + r * Math.cos(th), c0 + r * Math.sin(th), 1]; }, n2).slice(1),
-      ...sample((t) => [e, c0 + (2.0 - c0) * t, 1], n3).slice(1),
-    ];
-    const N = nw.length - 1;
-    const loops = ([[false, false], [true, false], [false, true], [true, true]] as const).map(([fu, fv]) => nw.map(([u, v, h]) => [fu ? 6 - u : u, fv ? 6 - v : v, h] as Pt));
     /** Whether a point lies on the deck a loop end merges into: the east–west deck at its start, the north–south at its end. */
     const onDeck = (k: number, [u, v]: Pt): boolean => (k <= n1 ? v > 2.1 && v < 3.9 : k >= N - n3 ? u > 2.1 && u < 3.9 : false);
     /** Whether a kerb point lies inside the loop's other leg: the legs overlap in the loop's inner corner. */
@@ -545,6 +660,28 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
   };
   const end: Unit = {
     bottom: ty + maxDy + 1,
+    cars: () => {
+      if (!joined) return;
+      if (kind === BUILDING_FREEWAY_END) {
+        // The carriageway on v 0–1 comes down to the road (west at rotation 0), the other climbs from it.
+        for (let lane = 0; lane < 3; lane++) {
+          const c = LANE_AT[lane];
+          laneCars((sv) => pt([2 - sv, c, (2 - sv) / 2]), 2, 0, 1, keyBase + lane, busy);
+          laneCars((sv) => pt([sv, 2 - c, sv / 2]), 2, 0, 1, keyBase + 8 + lane, busy);
+        }
+      } else if (kind === BUILDING_FREEWAY_CLOVERLEAF) {
+        // The arms carry on the runs' lanes (sharing their coordinate, so cars flow through); the east–west arm's cars
+        // hide under the bridge. Each loop runs off the east–west arm and onto the north–south one (mirrored loops
+        // run the other way round, as traffic keeps right).
+        for (let lane = 0; lane < 3; lane++) for (const cw of [0, 1]) {
+          const c = LANE_AT[lane];
+          const v = cw === 0 ? 2 + c : 4 - c, u = cw === 0 ? 2 + c : 4 - c;
+          laneCars((sv) => pt([sv, v, 1]), 6, tx, cw === 0 ? -1 : 1, keyBase + 16 + lane * 2 + cw, busy, (sv) => sv > 2 && sv < 4);
+          laneCars((sv) => pt([u, sv, humpH(sv)]), 6, ty, cw === 0 ? 1 : -1, keyBase + 24 + lane * 2 + cw, busy);
+        }
+        loops.forEach((c, n) => { const p2 = along(c); laneCars(p2.at, p2.len, 0, n === 1 || n === 2 ? -1 : 1, keyBase + 40 + n, busy); });
+      }
+    },
     draw: (pass) => {
       if (kind === BUILDING_FREEWAY_CLOVERLEAF) {
         if (pass === 'deck') verge(cells);
