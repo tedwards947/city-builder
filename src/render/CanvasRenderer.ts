@@ -336,7 +336,7 @@ export class CanvasRenderer {
       drawElevatedLayer(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
       drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_ELEVATED);
       drawElevatedIslandTops(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
-      drawFreeway(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);   // freeway decks over everything below (render/freewayArt.ts)
+      drawFreeway(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1, now);   // freeway decks over everything below (render/freewayArt.ts)
       if (!underground) this._redrawInFront(ctx, world, camera, ts);
       // Capstone aircraft in the air or taxiing (clay/capstoneAnim.ts), above the buildings.
       drawCapstoneFlights(ctx, world, ox, oy, ts, now);
