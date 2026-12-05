@@ -46,6 +46,7 @@ describe('freeway fuzz: not vacuous', { timeout: 120_000 }, () => {
     const tally: Record<string, number> = {};
     for (const seed of [11, 12, 13, 14, 15, 16]) { check('blank', seed, 120, tally); check('town', seed, 120, tally); }
     for (const what of ['drag', 'bulldoze', 'undo', 'redo', 'saveload', 'traffic']) expect(tally[what] ?? 0, what).toBeGreaterThan(0);
+    expect(tally.jog ?? 0, 'two-corner drags (jogs) that were laid').toBeGreaterThan(0);
     expect(tally.freewayRamp ?? 0, 'ramps').toBeGreaterThan(0);
     expect(tally.freewayCloverleaf ?? 0, 'cloverleafs').toBeGreaterThan(0);
   });
