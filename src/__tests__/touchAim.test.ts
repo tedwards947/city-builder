@@ -34,6 +34,7 @@ describe('touch: tap to aim, then confirm', () => {
   let world: World, history: CommandHistory, camera: Camera, canvas: FakeCanvas, tool: Tool, o: { tx: number; ty: number };
   let at: (dx: number, dy: number) => { clientX: number; clientY: number };
   let input: InputController;
+  let roadMode: 'manual' | 'auto' = 'manual';
   const tapAt = (dx: number, dy: number, pointerType = 'touch', pointerId = 1) => {
     const p = at(dx, dy);
     canvas.fire('pointerdown', { ...p, pointerType, pointerId });
@@ -59,8 +60,9 @@ describe('touch: tap to aim, then confirm', () => {
     camera.centerOnTile(o.tx + 6, o.ty + 6);
     const camX0 = camera.x, camY0 = camera.y, zoom0 = camera.zoom;
     at = (dx, dy) => ({ clientX: ((o.tx + dx + 0.5) * TILE_SIZE - camX0) * zoom0, clientY: ((o.ty + dy + 0.5) * TILE_SIZE - camY0) * zoom0 });
-    input = new InputController(canvas as unknown as HTMLCanvasElement, camera, () => world, () => history, () => tool, () => {});
+    input = new InputController(canvas as unknown as HTMLCanvasElement, camera, () => world, () => history, () => tool, () => {}, undefined, () => roadMode);
     world.budget.money = 1_000_000;
+    roadMode = 'manual';
   });
 
   it('a mouse still builds on the click', () => {
@@ -172,6 +174,38 @@ describe('touch: tap to aim, then confirm', () => {
     expect(zones()).toBeGreaterThan(1);
     expect(input.aim).toBeNull();
     expect(history.canUndo).toBe(true);
+  });
+
+  it('a tap whose finger wobbles over a tile edge lays one tile of road, not two (and a real drag still paints)', () => {
+    tool = 'highway';
+    const roadAt = (dx: number) => world.layers.roadClass[world.grid.idx(o.tx + dx, o.ty + 3)];
+    // Down 2 px short of tile 3's right edge, wobble 4 px across into tile 4, lift there.
+    const c = at(3, 3), edge = c.clientX + TILE_SIZE / 2;
+    canvas.fire('pointerdown', { clientX: edge - 2, clientY: c.clientY });
+    canvas.fire('pointermove', { clientX: edge + 2, clientY: c.clientY });
+    canvas.fire('pointerup', { clientX: edge + 2, clientY: c.clientY });
+    expect(input.aim).toMatchObject({ kind: 'stroke', from: { tx: o.tx + 3, ty: o.ty + 3 }, tile: { tx: o.tx + 3, ty: o.ty + 3 } });
+    input.confirmAim();
+    expect(roadAt(3)).toBeGreaterThan(0);
+    expect(roadAt(4)).toBe(0);
+    dragAt([6, 3], [8, 3]);
+    input.confirmAim();
+    expect([roadAt(6), roadAt(7), roadAt(8)].every((r) => r > 0)).toBe(true);
+  });
+
+  it('auto mode: two wobbly taps on the same tile lay one tile of road', () => {
+    tool = 'highway';
+    roadMode = 'auto';
+    const roadAt = (dx: number) => world.layers.roadClass[world.grid.idx(o.tx + dx, o.ty + 3)];
+    const c = at(3, 3), edge = c.clientX + TILE_SIZE / 2;
+    for (let k = 0; k < 2; k++) {
+      canvas.fire('pointerdown', { clientX: edge - 2, clientY: c.clientY });
+      canvas.fire('pointermove', { clientX: edge + 2, clientY: c.clientY });
+      canvas.fire('pointerup', { clientX: edge + 2, clientY: c.clientY });
+    }
+    input.confirmAim();
+    expect(roadAt(3)).toBeGreaterThan(0);
+    expect(roadAt(4)).toBe(0);
   });
 
   it('with no tool, a tap and a drag change nothing', () => {

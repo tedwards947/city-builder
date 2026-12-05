@@ -208,6 +208,8 @@ export class InputController {
   markerZoom: (() => number) | null = null;
   /** This gesture began with a finger (a mouse and a pen are unchanged). */
   private touchGesture = false;
+  /** Touch: the painting finger has moved past the drag threshold. Until it has, it is a tap on its first tile (a finger wobbles). */
+  private paintMoved = false;
   /**
    * Touches down on the page but not on the map (a finger on ✓, ✗, a pane or the toolbar), set by main. A finger on the map
    * while one of those is down is half of a two-finger gesture, not a one-finger drag (it must not paint or drop a waiting plan).
@@ -278,6 +280,7 @@ export class InputController {
       const primary = e.button === 0;
       this.downButton = e.button;
       this.touchGesture = e.pointerType === 'touch';
+      this.paintMoved = false;
       if (!primary) {
         this.gesture = 'pan';
       } else if (this.touchGesture && this.outsideTouches() > 0) {
@@ -315,12 +318,15 @@ export class InputController {
     if (this.pointers.size === 1 && this.lastSingle) {
       const tile = this.camera.screenToTile(p.sx, p.sy);
       if (this.gesture === 'paint') {
-        this._extendStroke(tile);
+        // A finger that has not moved past the threshold is still a tap: one tile, however small the tiles are drawn.
+        if (!this.paintMoved && this.touchGesture && this.downPos && Math.hypot(p.sx - this.downPos.sx, p.sy - this.downPos.sy) <= this.dragThreshold) { /* wobble */ }
+        else { this.paintMoved = true; this._extendStroke(tile); }
       } else if (this.gesture === 'undecided') {
         // A drag with a plan waiting: it is a new plan, from where the finger went down.
         if (this.downPos && Math.hypot(p.sx - this.downPos.sx, p.sy - this.downPos.sy) > this.dragThreshold) {
           this._abortStroke();
           this.gesture = 'paint';
+          this.paintMoved = true;
           this._beginStroke(this.getTool(), this.camera.screenToTile(this.downPos.sx, this.downPos.sy));
           this._extendStroke(tile);
         }
@@ -359,18 +365,18 @@ export class InputController {
     this.pointers.delete(e.pointerId);
     if (this.pointers.size === 0 && p) {
       if (this.gesture === 'paint') {
-        this._extendStroke(this.camera.screenToTile(p.sx, p.sy));
+        if (this.paintMoved || !this.touchGesture) this._extendStroke(this.camera.screenToTile(p.sx, p.sy));
         if (this.touchGesture) this._releaseStroke(); else this._endStroke();
       } else if (this.gesture === 'undecided') {
-        // A tap with a plan waiting: aim again, with a new one-tile plan here.
-        const tile = this.camera.screenToTile(p.sx, p.sy);
+        // A tap with a plan waiting: aim again, with a new one-tile plan here (where the finger went down: it wobbles on the way up).
+        const at = this.downPos ?? p, tile = this.camera.screenToTile(at.sx, at.sy);
         this._abortStroke();
         if (this.getWorld().grid.inBounds(tile.tx, tile.ty)) {
           this._beginStroke(this.getTool(), tile);
           this._releaseStroke();
         }
       } else if (this.gesture === 'tap' && !this.isDragging) {
-        const tile = this.camera.screenToTile(p.sx, p.sy);
+        const at = this.touchGesture && this.downPos ? this.downPos : p, tile = this.camera.screenToTile(at.sx, at.sy);
         if (this.getWorld().grid.inBounds(tile.tx, tile.ty)) {
           if (this.touchGesture && this._needsConfirm(this.getTool())) this.aimTap = { tool: this.getTool(), world: this.getWorld(), tile };
           else this._tapAction(tile);

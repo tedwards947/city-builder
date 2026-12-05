@@ -85,6 +85,7 @@ Size: **S** under a day, **M** a few days, **L** a week or more.
 | A10 | All touch devices | Road tool in Auto mode: tap a start, then change your mind. You can only drop it with Esc or a right-click. On touch you must switch tools. | Tapping the start tile again (or a small × chip there) abandons it. | S | Proposal (interaction) |
 | A11 | Phones, portrait | Turn on the Traffic view. Its key runs off the right edge ("4× ov…") and sits under the music box. | Wrap the key into rows that fit the width, above the music box. The key is drawn on the canvas, in `render/`. | S | Proposal (graphics) |
 | A12 | All touch devices | Drag a freeway (or a road with a price) towards the right edge. The tag beside the finger is cut off ("Some…"), and on a real phone your thumb sits on it. | On touch, draw the tag above the finger and flip it at the edges. This is in `render/`. | S | Proposal (graphics) |
+| A13 | All touch devices (owner, 2026-12-05) | A one-tile highway (say, off an outside connection) could not be laid by touch. With a road tool in drag mode the first finger painted at once, and a few pixels of wobble over a tile edge made the tap a two-tile road. In Auto mode, and when re-aiming, the tile was read where the finger lifted, so two taps on "the same" tile could land on neighbours. | On touch a painting finger is a tap on its first tile until it moves past the 6 px drag threshold, and taps read the tile where the finger went down (`InputController`). A mouse and a pen are unchanged. | S | **Fixed** |
 
 ### Polish
 
