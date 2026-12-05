@@ -432,6 +432,8 @@ dd. **Students in traffic** (owner, 2026-12-01: option B; **after freeways are f
 Size M. ENGINEER 3 builds and tunes it. Report play feel, and check the per-tick cost, since it adds trips.
 
 ee. **Freeways get their own toolbar button** (owner, 2026-12-04). Today the five freeway tools (Freeway, Ramp, Freeway end, Diamond, Cloverleaf) sit in the Roads family with placeholder icons. Give them a family of their own, with its own button, locked until 20k like the tools (?debug=true skips it). GRAPHICS (Toolbar.ts is graphics-owned), together with the freeway icons. Size S.
+
+ff. **Freeway landings that feed two roads** (ENG3's proposal e, 2026-12-05; parked). In the owner's freeway-test city the freeway landed all its traffic at one district entrance. A landing piece could also link to the second road beyond its landing, so one landing feeds two entrances. Size M–L. The owner picked the jam-direction Inspect line and upkeep in the preview first. They said no to a warning when a piece cuts a road and no to a twin-ramp hint (2026-12-05).
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
 
