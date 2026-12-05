@@ -111,8 +111,8 @@ export function isPaintTool(tool: Tool): boolean {
  * it was laid; else why not: a FailReason worth telling the player (funds,
  * locked), or 'plan' when the plan itself cannot be laid (the preview says why).
  */
-export function buildFreeway(world: World, history: CommandHistory, start: TilePos, end: TilePos, axis: Axis | null): FailReason | 'plan' | null {
-  const plan = planFreeway(world, start, end, axis);
+export function buildFreeway(world: World, history: CommandHistory, start: TilePos, end: TilePos, axis: Axis | null, trail: readonly TilePos[] | null = null): FailReason | 'plan' | null {
+  const plan = planFreeway(world, start, end, axis, false, trail);
   if (!plan.ok) return 'plan';
   history.beginBatch();
   for (const u of plan.units) {
@@ -177,6 +177,7 @@ interface Stroke {
   visited: Set<number>;     // tile indices already handled in this stroke
   brushed: number[] | null; // landscape tools: the tiles gathered so far, in order (applied on release)
   planned: boolean;         // the freeway tool: nothing is laid while dragging; the whole plan is laid on release
+  trail: TilePos[];         // the freeway tool: the tiles the pointer has been on, in order (the plan's jog follows it)
   released: boolean;        // touch: the finger is up and the stroke waits for ✓ (confirmAim) or ✗ (cancelAim)
 }
 
@@ -215,7 +216,7 @@ export class InputController {
   /** Touch: a tap with a building (or fill, or an auto road's end) tool aims here and waits for ✓; nothing is placed yet. */
   private aimTap: { tool: Tool; world: World; tile: TilePos } | null = null;
   // Auto road mode: the start tile, once clicked, until the road is built or abandoned.
-  private autoStart: { tool: Tool; world: World; tile: TilePos } | null = null;
+  private autoStart: { tool: Tool; world: World; tile: TilePos; trail: TilePos[] } | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -233,7 +234,15 @@ export class InputController {
     this.getWorld = getWorld;
     this.getHistory = getHistory;
     this.getTool = getTool;
-    this.onHover = onHover;
+    // The freeway in Auto mode: the tiles the pointer passes between the two clicks are its trail (freewayPlan.ts).
+    this.onHover = (tile) => {
+      const a = this.autoStart;
+      if (a && a.tool === 'freeway' && a.trail.length < 4096) {
+        const last = a.trail[a.trail.length - 1];
+        if (last.tx !== tile.tx || last.ty !== tile.ty) for (const t of tilesBetween(last, tile).slice(1)) a.trail.push(t);
+      }
+      onHover(tile);
+    };
     this.onRejected = onRejected;
     this.getRoadMode = getRoadMode;
     this.getZoneMode = getZoneMode;
@@ -491,6 +500,11 @@ export class InputController {
     return a.tile;
   }
 
+  /** The freeway being laid in auto mode: the tiles the pointer has passed since its start, in order. Null otherwise. */
+  get autoRoadTrail(): readonly TilePos[] | null {
+    return this.autoRoadStart && this.autoStart ? this.autoStart.trail : null;
+  }
+
   /** Abandon the road being laid in auto mode, if any. Returns whether there was one. */
   cancelAutoRoad(): boolean {
     const had = this.autoRoadStart !== null;
@@ -502,12 +516,12 @@ export class InputController {
     const start = this.autoRoadStart;
     const tool = this.getTool();
     if (!start) {
-      this.autoStart = { tool, world: this.getWorld(), tile };
+      this.autoStart = { tool, world: this.getWorld(), tile, trail: [tile] };
       return;
     }
     if (tool === 'freeway') {
       // The freeway's plan (freewayPlan.ts): all of it or none. A plan that cannot be laid keeps the start.
-      const why = buildFreeway(this.getWorld(), this.getHistory(), start, tile, null);
+      const why = buildFreeway(this.getWorld(), this.getHistory(), start, tile, null, this.autoStart?.trail ?? null);
       if (why === null) this.autoStart = null;
       else if (why !== 'plan') this.onRejected?.(why);
       return;
@@ -589,6 +603,7 @@ export class InputController {
       visited: new Set(),
       brushed: landscape ? [] : null,
       planned,
+      trail: [tile],
       released: false,
     };
     if (planned) return;
@@ -596,9 +611,9 @@ export class InputController {
   }
 
   /** The freeway being dragged out (nothing is laid until release): where it started, where the pointer is, and its first leg's axis. Null otherwise. */
-  get freewayDrag(): { start: TilePos; end: TilePos; axis: Axis | null } | null {
+  get freewayDrag(): { start: TilePos; end: TilePos; axis: Axis | null; trail: readonly TilePos[] } | null {
     const s = this.stroke;
-    return s && s.planned && s.world === this.getWorld() ? { start: s.start, end: s.last, axis: s.axis } : null;
+    return s && s.planned && s.world === this.getWorld() ? { start: s.start, end: s.last, axis: s.axis, trail: s.trail } : null;
   }
 
   /** The landscape stroke under way, as tile indices, or null. */
@@ -639,6 +654,8 @@ export class InputController {
     if (s.planned) {
       // The freeway: only note where the pointer is. Its first leg runs along the axis it first moved on.
       if (s.axis === null) s.axis = dominantAxis(s.start, tile);
+      // The trail takes every tile on the way, so a fast pointer leaves no gaps (bounded: a very long scribble stops adding).
+      if (s.trail.length < 4096) for (const t of tilesBetween(s.last, tile).slice(1)) s.trail.push(t);
       s.last = tile;
       return;
     }
@@ -685,7 +702,7 @@ export class InputController {
     this.stroke = null;
     if (s.planned) {
       if (s.world !== this.getWorld()) return;
-      const why = buildFreeway(s.world, s.history, s.start, s.last, s.axis);
+      const why = buildFreeway(s.world, s.history, s.start, s.last, s.axis, s.trail);
       if (why !== null && why !== 'plan') this.onRejected?.(why);
     } else if (s.brushed) this._applyBrushed(s);
     else s.history.endBatch();

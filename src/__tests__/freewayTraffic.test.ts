@@ -14,6 +14,9 @@ import { BUILDING_STATION, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I } from '../sim/co
 import { LINK_E, LINK_N, LINK_S, LINK_W } from '../sim/rail';
 import { BALANCE } from '../data/balance';
 import { landWorld } from './pcTestWorld';
+import { buildFreeway } from '../input/InputController';
+import { isFreewayLead } from '../sim/freeway';
+import { CommandHistory } from '../commands/CommandHistory';
 
 const T = BALANCE.transit as unknown as { flowInterval: number; buildings: Record<number, unknown> };
 const F = BALANCE.freeway as { capacity: number; speedMult: number };
@@ -147,6 +150,27 @@ describe('a freeway joined to the street at both ends', () => {
     expect(freewayVolume(w, traffic(), MID_LEAD())).toBe(0);
     expect(w.linkFreeway(idx(31, 20), LINK_W)).toBe(true);
     expect(freewayVolume(w, traffic(), MID_LEAD())).toBeGreaterThan(1);
+  });
+
+  it('goes through a jog: two corner blocks back to back, as the tool lays them (owner 2026-12-05)', () => {
+    town();
+    w.budget.money = 10_000_000;
+    w.politics.peakPopulation = 1_000_000;
+    // East along rows 20–21, off south at x 30, and on east along rows 22–23: the tightest jog, two tiles sideways.
+    const trail: { tx: number; ty: number }[] = [];
+    for (let x = 12; x <= 30; x++) trail.push({ tx: x, ty: 20 });
+    trail.push({ tx: 30, ty: 21 });
+    for (let x = 30; x <= 50; x++) trail.push({ tx: x, ty: 22 });
+    expect(buildFreeway(w, new CommandHistory(w), { tx: 12, ty: 20 }, { tx: 50, ty: 22 }, 'x', trail)).toBeNull();
+    const cornerTiles = Array.from(w.layers.freeway.keys()).filter((i) => (w.layers.freeway[i] & 0x110) === 0x110);
+    expect(cornerTiles.length).toBe(8);
+    expect(isFreewayLead(w, idx(50, 22))).toBe(true);
+    joins = [[idx(12, 20), idx(12, 10), 1], [idx(50, 22), idx(50, 10), 1]];
+    const t = traffic();
+    for (const i of cornerTiles) expect(freewayVolume(w, t, i)).toBeGreaterThan(1);
+    expect(freewayVolume(w, t, idx(20, 20))).toBeGreaterThan(1);
+    expect(freewayVolume(w, t, idx(40, 22))).toBeGreaterThan(1);
+    expect(freewayLinksOk()).toBe(true);
   });
 
   it('goes round a corner', () => {

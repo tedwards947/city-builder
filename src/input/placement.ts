@@ -91,7 +91,10 @@ export function placementFor(world: World, kind: number, tx: number, ty: number)
     for (const a of anchors) {
       const check = world.checkPlacement(a.tx, a.ty, kind, rot);
       // A station prefers the first way that fits AND meets track; failing that, the first way that fits.
-      const score = placementScore(check) + (joins && !meetsTrack(world, kind, a.tx, a.ty, rot) ? 0.5 : 0);
+      // A freeway piece that meets a freeway either way round (a ramp alongside a run) prefers the turn whose
+      // ground end touches a road it can join (owner 2026-12-05); with both or neither, the first way stands.
+      const noRoad = isFreewayPiece(kind) && freewayPieceLinks(world, a.tx, a.ty, kind, rot).roads.length === 0;
+      const score = placementScore(check) + (joins && !meetsTrack(world, kind, a.tx, a.ty, rot) ? 0.5 : noRoad ? 0.25 : 0);
       if (score < bestScore) { bestScore = score; best = { tx: a.tx, ty: a.ty, rot, check }; }
       if (score === 0) break;
     }

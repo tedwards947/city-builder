@@ -62,16 +62,35 @@ beforeEach(() => {
 afterEach(() => { freewayUnlock.skip = false; });
 
 describe('the plan of a drag', () => {
-  it('straight: the pointer draws the lead line and the partner goes on its right', () => {
+  it('straight: the pointer draws the lead line; the partner goes south of a run east or west, east of a run north or south', () => {
     const east = planFreeway(w, T(10, 10), T(15, 10), 'x');
     expect(east.ok).toBe(true);
     expect(east.units.length).toBe(6);
     expect(east.units.every((u) => u.shape.kind === 'pair' && u.shape.side === LINK_S && u.ty === 10)).toBe(true);
     expect(east.tiles.length).toBe(12);
     expect(east.cost).toBe(12 * F.costPerTile);
-    expect(planFreeway(w, T(15, 10), T(10, 10), 'x').units.every((u) => u.shape.kind === 'pair' && u.shape.side === LINK_N)).toBe(true);   // drawn west: partner north
-    expect(planFreeway(w, T(10, 10), T(10, 15), 'y').units.every((u) => u.shape.kind === 'pair' && u.shape.side === LINK_W)).toBe(true);   // drawn south: partner west
+    expect(planFreeway(w, T(15, 10), T(10, 10), 'x').units.every((u) => u.shape.kind === 'pair' && u.shape.side === LINK_S)).toBe(true);   // drawn west: partner south still
+    expect(planFreeway(w, T(10, 10), T(10, 15), 'y').units.every((u) => u.shape.kind === 'pair' && u.shape.side === LINK_E)).toBe(true);   // drawn south: partner east
     expect(planFreeway(w, T(10, 15), T(10, 10), 'y').units.every((u) => u.shape.kind === 'pair' && u.shape.side === LINK_E)).toBe(true);   // drawn north: partner east
+  });
+
+  it('the first step of a drag never moves the block the press showed: every way, the run starts on the pressed tile with its partner where it was', () => {
+    // The press shows the 2×2 block with the pressed tile at its north-west: (20, 20), (21, 20), (20, 21), (21, 21).
+    const press = planFreeway(w, T(20, 20), T(20, 20));
+    expect(press.tiles).toEqual([T(20, 20), T(20, 21), T(21, 20), T(21, 21)]);
+    const shown = new Set(press.tiles.map((t) => t.tx + ',' + t.ty));
+    for (const [dx, dy, axis, side, partner] of [[1, 0, 'x', LINK_S, T(20, 21)], [-1, 0, 'x', LINK_S, T(20, 21)], [0, 1, 'y', LINK_E, T(21, 20)], [0, -1, 'y', LINK_E, T(21, 20)]] as const) {
+      for (const n of [1, 2, 6]) {
+        const plan = planFreeway(w, T(20, 20), T(20 + n * dx, 20 + n * dy), axis, false, [T(20, 20), T(20 + dx, 20 + dy)]);
+        expect(plan.ok).toBe(true);
+        // The first unit is the pressed tile and its partner, both inside the block the press showed.
+        expect([plan.units[0].tx, plan.units[0].ty, plan.units[0].shape]).toEqual([20, 20, { kind: 'pair', side }]);
+        expect(plan.tiles[0]).toEqual(T(20, 20));
+        expect(plan.tiles[1]).toEqual(partner);
+        expect(shown.has(plan.tiles[1].tx + ',' + plan.tiles[1].ty)).toBe(true);
+        expect(plan.units.every((u) => u.shape.kind === 'pair' && u.shape.side === side)).toBe(true);
+      }
+    }
   });
 
   it('a still click lays a 2×2 block from the tile clicked, and on a free end carries the run on by two pairs', () => {
@@ -128,9 +147,9 @@ describe('the plan of a drag', () => {
 
   it('the first leg follows the axis the pointer first moved on; with none, the longer way goes first', () => {
     const yFirst = planFreeway(w, T(10, 10), T(16, 20), 'y');
-    expect(yFirst.units[0].shape).toEqual({ kind: 'pair', side: LINK_W });  // heading south first
+    expect(yFirst.units[0].shape).toEqual({ kind: 'pair', side: LINK_E });  // heading south first
     const auto = planFreeway(w, T(10, 10), T(16, 20), null);
-    expect(auto.units[0].shape).toEqual({ kind: 'pair', side: LINK_W });
+    expect(auto.units[0].shape).toEqual({ kind: 'pair', side: LINK_E });
     expect(planFreeway(w, T(10, 10), T(20, 16), null).units[0].shape).toEqual({ kind: 'pair', side: LINK_S });
   });
 
