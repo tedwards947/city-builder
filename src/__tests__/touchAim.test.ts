@@ -6,6 +6,7 @@ import { Camera } from '../render/Camera';
 import { TILE_SIZE } from '../render/Projection';
 import { CommandHistory } from '../commands/CommandHistory';
 import { InputController } from '../input/InputController';
+import { PageTouches } from '../input/pageTouches';
 import type { Tool } from '../input/InputController';
 import { ZONE_NONE, ZONE_R, BUILDING_PARK, BUILDING_NONE, TERRAIN_WATER } from '../sim/constants';
 
@@ -252,5 +253,30 @@ describe('touch: tap to aim, then confirm', () => {
     canvas.fire('pointerup', { clientX: b.clientX + 30, clientY: b.clientY });
     expect(zones()).toBe(0);
     expect(input.aim).toBeNull();
+  });
+
+  it('a lost "up" leaves no stale outside touch: blur, a hidden page, or a primary touch on the map clears it', () => {
+    const touches = new PageTouches();
+    input.outsideTouches = () => touches.size;
+    tool = 'zoneR';
+    // A finger went down on ✓ and its "up" was lost: without a guard every map touch is half a pinch and paints nothing.
+    touches.add(7);
+    dragAt([2, 2], [6, 2]);
+    expect(zones()).toBe(0);
+    // The browser's primary touch on the map means no other finger is down: the stale entry goes, and the next drag paints.
+    touches.mapDown(true);
+    expect(touches.size).toBe(0);
+    dragAt([2, 2], [6, 2]);
+    expect(zones()).toBeGreaterThan(1);
+    input.cancelAim();
+    // A real second finger (not primary) leaves the entry alone.
+    touches.add(8);
+    touches.mapDown(false);
+    expect(touches.size).toBe(1);
+    // Window blur / page hidden: main calls clear().
+    touches.clear();
+    expect(touches.size).toBe(0);
+    dragAt([2, 2], [6, 2]);
+    expect(zones()).toBeGreaterThan(1);
   });
 });

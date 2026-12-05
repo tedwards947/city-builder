@@ -11,6 +11,7 @@ import { planFreeway } from './input/freewayPlan';
 import { addFreewayConnection } from './sim/connections';
 import { PaneClose } from './ui/PaneClose';
 import { AimConfirm } from './ui/AimConfirm';
+import { PageTouches } from './input/pageTouches';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -557,16 +558,20 @@ function areaHighlights(now: number): AreaHighlight[] {
 // Requests pane and does nothing else (it must not place or paint what is under the finger).
 // Touch: a tap with a building tool, or a finished drag, only aims; ✓ places it, ✗ drops it (input.aim, src/ui/AimConfirm.ts).
 dropAim = () => { input.cancelAim(); };
-// Touches anywhere on the page (a finger on ✓, ✗, a pane): a finger on the map while one is down is half of a two-finger gesture.
+// Touches anywhere on the page (a finger on ✓, ✗, a pane): a finger on the map while one is down is half of a two-finger
+// gesture. The set is cleared whenever a lost "up" could have left an entry behind (src/input/pageTouches.ts).
 {
-  const outside = new Set<number>();
+  const outside = new PageTouches();
   input.outsideTouches = () => outside.size;
   document.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || e.target === canvas) return;
+    if (e.pointerType !== 'touch') return;
+    if (e.target === canvas) { outside.mapDown(e.isPrimary); return; }
     outside.add(e.pointerId);
     input.touchElsewhere();
   }, true);
-  for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => { outside.delete(e.pointerId); }, true);
+  for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => { outside.remove(e.pointerId); }, true);
+  window.addEventListener('blur', () => outside.clear());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') outside.clear(); });
 }
 const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => input.cancelAim());
 /** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
