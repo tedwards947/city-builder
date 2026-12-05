@@ -187,7 +187,9 @@ export class Tutorial {
       this.button(t('ui.tutorial.leaveNo'), false, () => { this.confirming = false; this.show(); });
       return;
     }
-    this.text.textContent = t('ui.tutorial.step.' + (s.copy?.(world) ?? s.id), s.vars?.(world));
+    // On a touch screen the steps speak of taps, fingers and the ✓ (mobile audit A9, P5).
+    const touch = document.body.classList.contains('hud-touch');
+    this.text.textContent = t('ui.tutorial.' + (touch ? 'stepTouch.' : 'step.') + (s.copy?.(world) ?? s.id), s.vars?.(world));
     if (last) {
       this.button(t('ui.tutorial.close'), true, () => { this.ui.cardClosed = true; this.lastCheck = -Infinity; this.finish(); });
       return;
