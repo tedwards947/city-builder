@@ -89,3 +89,18 @@ describe('the pane', () => {
     expect(visibleLines(html)).toBeLessThanOrEqual(8);
   });
 });
+
+describe('Details hint on touch (mobile audit A4)', () => {
+  it('a touch screen says "Tap for details" (and how to hide them), never Shift; a desktop is unchanged', () => {
+    const w = town();
+    const closed = tileInfoHtml(w, 8, 9, false, false, false, true);
+    expect(closed).toContain('Tap for details');
+    expect(closed).not.toContain('Shift');
+    const open = tileInfoHtml(w, 8, 9, false, false, true, true);
+    expect(open).toContain('Tap to hide details');
+    expect(open).toContain('<details class="ti-details" open');
+    // Desktop: the Shift hint only while closed, as before.
+    expect(tileInfoHtml(w, 8, 9, false, false, false)).toContain('Hold Shift for details');
+    expect(tileInfoHtml(w, 8, 9, false, false, true)).not.toContain('ti-hint');
+  });
+});

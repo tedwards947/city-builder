@@ -1,6 +1,6 @@
 import { isAccessRoad } from './sim/roadRules';
 import { KeyPan, panKeyOf, panStep, TAP_TILES } from './input/keyPan';
-import { TILE_SIZE } from './render/Projection';
+import { TILE_SIZE, Projection } from './render/Projection';
 import { isLargeBuilding } from './sim/buildingShapes';
 import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
@@ -9,6 +9,7 @@ import { layTestFreeway } from './sim/freewayDemo';
 import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRefund } from './sim/freeway';
 import { planFreeway } from './input/freewayPlan';
 import { addFreewayConnection } from './sim/connections';
+import { PaneClose } from './ui/PaneClose';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { dayOfWeek } from './sim/calendar';
@@ -540,6 +541,39 @@ function areaHighlights(now: number): AreaHighlight[] {
   const pulse = 0.65 + 0.35 * Math.abs(Math.sin(now / 260));
   for (const b of state.history?.cuttingOff ?? []) out.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, tiles: b.tiles, alpha: pulse, warn: true });
   return out;
+}
+
+// Touch (mobile audit A2): every pane gets a 44 px ×, and a tap on the map closes the open Budget, Ordinances or
+// Requests pane and does nothing else (it must not place or paint what is under the finger).
+let infoAnchorFor = '';
+const paneClose = new PaneClose(document.body, [
+  { el: () => document.getElementById('econ-panel'), close: () => { if (econPanel.isOpen) econPanel.toggle(); } },
+  { el: () => document.getElementById('ordinance-panel'), close: () => { ordinancePanel.close(); } },
+  { el: () => document.getElementById('request-log'), close: () => { requestLog.close(); } },
+  { el: () => tileInfoPanel.element, close: () => tileInfoPanel.dismiss() },
+], () => document.body.classList.contains('hud-touch'));
+/** Close the open Budget, Ordinances or Requests pane; false if none is open. */
+function closeOpenPane(): boolean {
+  if (econPanel.isOpen) { econPanel.toggle(); return true; }
+  return ordinancePanel.close() || requestLog.close();
+}
+{
+  const game = document.getElementById('game')!;
+  const down = new Set<number>(), swallowed = new Set<number>();
+  game.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    const first = down.size === 0;
+    down.add(e.pointerId);
+    if (e.target === canvas) tileInfoPanel.reopen();
+    // That tap closes the pane and is not a tap on the map; a second finger of the same gesture is not one either.
+    if (e.target === canvas && ((first && closeOpenPane()) || swallowed.size > 0)) { swallowed.add(e.pointerId); e.stopPropagation(); }
+  }, true);
+  for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) {
+    game.addEventListener(type, (e) => {
+      if (swallowed.has(e.pointerId)) e.stopPropagation();
+      if (type !== 'pointermove') { swallowed.delete(e.pointerId); down.delete(e.pointerId); }
+    }, true);
+  }
 }
 
 /** The Budget, Ordinances and Requests panels open in the same spot: opening one closes the others. */
@@ -1083,12 +1117,31 @@ function frame(now: number): void {
   trafficTuning?.update();
   politicsTuning?.update();
   economyTuning?.update();
+  // Touch: the Inspect pane opens on the far side of the screen from the tapped tile, chosen when the tile changes
+  // (not as the map is panned under it): left/right on a wide screen, below/above on a tall one.
+  if (hoverTile && document.body.classList.contains('hud-touch')) {
+    const key = hoverTile.tx + ',' + hoverTile.ty;
+    if (key !== infoAnchorFor) {
+      infoAnchorFor = key;
+      const x = camera.worldToScreenX(Projection.tileToWorldX(hoverTile.tx + 0.5)), y = camera.worldToScreenY(Projection.tileToWorldY(hoverTile.ty + 0.5));
+      const half = TILE_SIZE * camera.zoom / 2 + 10, W = window.innerWidth, H = window.innerHeight;
+      // Room each side leaves between the tile and the pane's far edge (the pane's anchors are in index.html); take the roomier.
+      if (W > H) {
+        const left = x - half - 8 - 8, right = W - 210 - (x + half + 8);
+        tileInfoPanel.setAnchor(right >= left ? 'right' : 'left', right >= left ? right : left);
+      } else {
+        const above = y - half - 132, below = H - 62 - (y + half);
+        tileInfoPanel.setAnchor(below >= above ? 'bottom' : 'top', below >= above ? below : above);
+      }
+    }
+  }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   badgeTooltip.update(currentTool === 'inspect');
   requestLogState.open = state.world.politics.requests.length;
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();
+  paneClose.update();
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
   econPanel.update();

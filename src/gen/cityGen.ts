@@ -73,6 +73,8 @@ export interface GenOptions {
   wedges?: number;
   /** The layout before 2026-11-17: one industrial wedge, no buffer, no closer avenues at 50k+. */
   legacyLayout?: boolean;
+  /** Centre the city on the map's middle instead of growing it from the highway point. */
+  fromMiddle?: boolean;
   /** Progress lines. */
   log?: (line: string) => void;
 }
@@ -169,9 +171,23 @@ export function generateCity(opts: GenOptions): GenResult {
   const isWater = (i: number) => L.terrain[i] === TERRAIN_WATER;
 
   // ── Centre and the industrial wedges ─────────────────────────────────────
-  let X0 = W >> 1, Y0 = H >> 1;
-  for (let r = 0; r < W && isWater(Y0 * W + X0); r++) { X0 = (W >> 1) + r; }
   const cityRadius = Math.min(W * 0.48, Math.sqrt((opts.target / 12) * 2.4 / Math.PI) + S);
+  let X0 = W >> 1, Y0 = H >> 1;
+  // A player's city grows from the map's highway point (a new map has one, at the edge), so the centre is
+  // inward from it, as far in as keeps the city on the map: the Balance Lab's connections suite joins the
+  // nearest highway point and grades the avenue it meets. The legacy layout keeps the map's middle.
+  const hw = legacy || opts.fromMiddle ? undefined : world.connections.find((c) => c.kind === 'highway');
+  if (hw) {
+    const m = Math.min(Math.ceil(cityRadius) + 2, W >> 1);
+    const hx = hw.tile % W, hy = (hw.tile - hx) / W;
+    X0 = Math.max(m, Math.min(W - 1 - m, hx));
+    Y0 = Math.max(m, Math.min(H - 1 - m, hy));
+  }
+  // On water, step toward the map's middle until on land.
+  for (let k = 0; k < W && isWater(Y0 * W + X0); k++) {
+    X0 += Math.sign((W >> 1) - X0) || 1;
+    Y0 += Math.sign((H >> 1) - Y0);
+  }
   let axis = 0, best = -1;
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;

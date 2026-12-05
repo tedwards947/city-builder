@@ -229,7 +229,9 @@ export const BALANCE = {
     //   entryLoadMax  Commuters skip an entry already this loaded, and never push its road in over it themselves.
     //   rail          (Option C.) Commuters a tick riding in at each open rail point, in the room its `rail.visitors`
     //                 leave after tourists and day-trippers. They go before the road ones. 0 = none.
-    commuters: { perEntry: 30, workerWeight: 8, entryLoadMax: 1.0, rail: 100 },
+    //   perFreeway    Commuters a tick driving in at each open, joined freeway point (3× a highway point, as its
+    //                 other numbers). They start on the freeway and go after rail, before the highway points.
+    commuters: { perEntry: 30, workerWeight: 8, entryLoadMax: 1.0, rail: 100, perFreeway: 90 },
 
   },
   // ── Leisure and tourism (LEISURE_DESIGN.md, sim/leisure.ts) ──────────────────
@@ -598,7 +600,11 @@ export const BALANCE = {
       // The diamond: compact and cheap, but its ramps meet the crossing road at signals. `signalDelay` is the
       // time (street tiles) it adds to each tile of the crossing road under the deck when the diamond is full
       // and that road is busy (× the diamond's load × the road's load, each up to 1): it jams the road at peak.
-      36: { capacity: 260, time: 2, roads: [2, 3], signalDelay: 3 },   // BUILDING_FREEWAY_DIAMOND: an avenue or highway under a freeway
+      // ENGINEER 3 (2026-12-04): the diamond is four ramps in one footprint, so it carries four ramps' worth (4 × 180).
+      // At 260 four hand-placed ramps beat it: at a 30k suburb's crossing a diamond ran 124% full (the new jam) where
+      // four ramps ran 58% each. At 720 it runs 44% and eases the avenue as well or better (0.85 vs 0.92), for 25k
+      // against 32k, 20 upkeep against 32, and half the PC. Its signals stay: the cost of one compact piece.
+      36: { capacity: 720, time: 2, roads: [2, 3], signalDelay: 3 },   // BUILDING_FREEWAY_DIAMOND: an avenue or highway under a freeway
       // The cloverleaf: free-flowing, the only way two freeways meet. Any of its four sides takes a freeway's end or a highway.
       37: { capacity: 800, time: 0.5, roads: [3] },       // BUILDING_FREEWAY_CLOVERLEAF
     } as Record<number, { capacity: number; time: number; roads: number[]; signalDelay?: number }>,

@@ -200,8 +200,8 @@ export function connectionTradeAt(world: World, i: number): ConnectionTrade | nu
     income: exports * BALANCE.port.exportIncomePerTrip,
     residentsOut: open && road ? servedAtDoors([doorNode(world, c)], world.traffic?.visitors.field, cfg.residentsOut) : 0,
     residentsOutCapacity: road ? cfg.residentsOut : 0,
-    // Commuters drive in at highway points and ride in at rail points; a freeway point brings none yet (phase 7b, ENGINEER 3).
-    commutersIn: open && !freeway ? (highway ? commuters(world).byRoad : commuters(world).byRail).get(c.tile) ?? 0 : 0,
-    commutersCapacity: freeway ? 0 : highway ? BALANCE.connections.commuters.perEntry : BALANCE.connections.commuters.rail,
+    // Commuters drive in at highway and freeway points and ride in at rail points (sim/commuters.ts).
+    commutersIn: open ? (freeway ? commuters(world).byFreeway : highway ? commuters(world).byRoad : commuters(world).byRail).get(c.tile) ?? 0 : 0,
+    commutersCapacity: freeway ? BALANCE.connections.commuters.perFreeway : highway ? BALANCE.connections.commuters.perEntry : BALANCE.connections.commuters.rail,
   };
 }

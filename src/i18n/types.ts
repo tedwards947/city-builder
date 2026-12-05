@@ -48,6 +48,8 @@ export interface TranslationSchema {
       coverageWholeCity: string;
       details: string;
       detailsHint: string;
+      detailsHintTouch: string;
+      detailsHintTouchOpen: string;
       allServicesInReach: string;
       unmetLeft: string;
       costs: string;
@@ -500,6 +502,7 @@ export interface TranslationSchema {
       pumpDry: string;
     };
     title: { name: string; tagline: string; continue: string; newCity: string; load: string; loading: string; tutorial: string };
+    pane: { close: string };
     capstoneClear: {
       title: string; ask: string; yes: string; no: string; done: string; partial: string; refused: string; none: string;
       what: { police: { one: string; many: string }; fire: { one: string; many: string }; school: { one: string; many: string }; hospital: { one: string; many: string }; power: { one: string; many: string }; water: { one: string; many: string }; sewage: { one: string; many: string } };
