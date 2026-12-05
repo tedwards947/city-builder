@@ -155,7 +155,7 @@ export function isFreewayEntryTile(world: World, i: number): boolean {
 
 /**
  * Add a freeway point whose mouth is edge tile `tile` and the next one along (connectionTiles). False if either
- * is not a plain edge tile, they are not on one edge, or a point is already on one of them. For ?debug=true and
+ * is not a plain edge tile, they are not on one edge, or a point or a freeway is already on one of them. For ?debug=true and
  * tests: no map generates freeway points yet (phase 7b).
  */
 export function addFreewayConnection(world: World, tile: number): boolean {
@@ -165,6 +165,7 @@ export function addFreewayConnection(world: World, tile: number): boolean {
   const second = tile + alongStep(width, edge);
   if (edgeOf(width, height, second) !== edge) return false;
   if (connectionOn(world, tile) || connectionOn(world, second)) return false;
+  if (world.layers.freeway[tile] !== 0 || world.layers.freeway[second] !== 0) return false;   // a deck is already on the mouth
   world.connections = [...world.connections, { kind: 'freeway', tile, edge }];
   return true;
 }

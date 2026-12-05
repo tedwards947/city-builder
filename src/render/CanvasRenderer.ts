@@ -137,6 +137,8 @@ export interface PcTag {
   warn?: boolean;
   /** The note is good news: drawn in green. */
   good?: boolean;
+  /** What it costs to keep, after the price and PC: "$410/day upkeep" (the freeway and its pieces). */
+  upkeep?: string;
 }
 
 export interface RoadPreview {
@@ -1264,10 +1266,12 @@ export class CanvasRenderer {
     const sep = label && pcText ? ' · ' : '';
     const wLabel = ctx.measureText(label + sep).width;
     const wPc = ctx.measureText(pcText).width;
+    const upkeep = pc?.upkeep ? (label || pcText ? ' · ' : '') + pc.upkeep : '';
+    const wUpkeep = upkeep ? ctx.measureText(upkeep).width : 0;
     const note = pc?.note ?? '';
     ctx.font = SMALL;
     const wNote = note ? ctx.measureText(note).width : 0;
-    const w = Math.max(wLabel + wPc, wNote), h = note ? 34 : 20;
+    const w = Math.max(wLabel + wPc + wUpkeep, wNote), h = note ? 34 : 20;
     ctx.fillStyle = 'rgba(10,18,28,0.88)';
     ctx.fillRect(x - 5, y - 10, w + 10, h);
     if (pc && !pc.ok) {
@@ -1281,6 +1285,10 @@ export class CanvasRenderer {
     if (pcText) {
       ctx.fillStyle = pc!.ok ? '#7dd8c0' : '#f77';
       ctx.fillText(pcText, x + wLabel, y);
+    }
+    if (upkeep) {
+      ctx.fillStyle = '#9ab';
+      ctx.fillText(upkeep, x + wLabel + wPc, y);
     }
     if (note) {
       ctx.font = SMALL;
@@ -1333,7 +1341,7 @@ export class CanvasRenderer {
     });
     ctx.setLineDash([]);
     if (preview.label || preview.money) {
-      this._drawPriceTag(ctx, camera, ts, at, preview.money ?? '', true, { text: preview.label, ok, note: preview.note, warn: preview.warning, good: preview.good });
+      this._drawPriceTag(ctx, camera, ts, at, preview.money ?? '', true, { text: preview.label, ok, note: preview.note, warn: preview.warning, good: preview.good, upkeep: preview.upkeep });
     }
   }
 

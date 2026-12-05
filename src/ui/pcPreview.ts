@@ -36,6 +36,8 @@ export interface PcPreview {
   warning?: boolean;
   /** True when the note is good news (residents a new school would seat): shown green. */
   good?: boolean;
+  /** Upkeep after the price and PC, "$410/day upkeep": the freeway pieces. */
+  upkeep?: string;
 }
 
 /** The engine action a tool performs on a tile, or null for tools that change nothing. */

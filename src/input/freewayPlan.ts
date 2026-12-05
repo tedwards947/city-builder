@@ -66,17 +66,17 @@ export interface FreewayPlan {
   /** The political capital the whole plan costs (sim/politics.ts pcQuoteMany); only when `ok`. */
   pc?: PcQuote;
   /** Why it is not `ok`, for the preview's label. */
-  reason?: 'blocked' | 'offMap' | 'tooTight' | 'notAnEnd' | 'touching';
+  reason?: 'blocked' | 'offMap' | 'tooTight' | 'notAnEnd' | 'touching' | 'halfMouth';
 }
 
-/** Whether the planned tiles cover one tile of some freeway point's mouth and not the other. */
-function halfOnMouth(world: World, planned: ReadonlySet<number>): boolean {
+/** The mouth tile the planned tiles cover of a freeway point whose other mouth tile they do not; -1 if none. */
+function halfOnMouth(world: World, planned: ReadonlySet<number>): number {
   for (const c of world.connections) {
     if (c.kind !== 'freeway') continue;
     const [a, b] = connectionTiles(world, c);
-    if (planned.has(a) !== planned.has(b)) return true;
+    if (planned.has(a) !== planned.has(b)) return planned.has(a) ? a : b;
   }
-  return false;
+  return -1;
 }
 
 /** How near (in tiles, each way) a start must be to the free end of a run to start on that end instead. */
@@ -299,6 +299,13 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
       }
     }
   }
+  // A freeway point's mouth at the map's edge is two tiles (sim/connections.ts). A plan that covers one and not
+  // the other joins nothing and leaves the mouth half under a deck, so it is refused: a fresh run, a run
+  // carried on from an end, and either partner side alike (ENG2's fuzz test, 2026-12-05).
+  if (plan.reason === undefined) {
+    const half = halfOnMouth(world, planned);
+    if (half >= 0) { plan.reason = 'halfMouth'; plan.blocked.push({ tx: half % width, ty: (half - half % width) / width }); }
+  }
   plan.ok = plan.units.length > 0 && plan.reason === undefined;
   // Political capital for the homes beside it: one quote for the whole drag, so each home is counted once.
   if (plan.ok) plan.pc = pcQuoteMany(world, plan.units.map((u) => ({ type: 'freeway' as const, tx: u.tx, ty: u.ty, shape: u.shape })));
@@ -317,11 +324,11 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
     const jog = planFreeway(world, rawStart, end, axis, false, trail, JOG_REACH);
     if (jog.ok && jog.units.filter((u) => u.shape.kind === 'corner').length === 2) return jog;
   }
-  // The same for a freeway point's mouth at the map's edge (sim/connections.ts): a fresh run that would cover
-  // only one of its two tiles joins nothing, so it is planned with its partner on the other side if that covers both.
-  if (plan.ok && !extending && !otherSide && halfOnMouth(world, planned)) {
+  // A fresh run half on a mouth is planned with its partner on the other side, if that covers both tiles. A run
+  // carried on from an end has its sides fixed, so its refusal stands.
+  if (plan.reason === 'halfMouth' && !extending && !otherSide) {
     const flipped = planFreeway(world, rawStart, end, axis, true, trail, reach);
-    if (flipped.ok && !halfOnMouth(world, new Set(flipped.tiles.map((t) => t.ty * width + t.tx)))) return flipped;
+    if (flipped.ok) return flipped;
   }
   return plan;
 }
