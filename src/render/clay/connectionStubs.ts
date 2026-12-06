@@ -26,7 +26,7 @@ import { connectionOn, connectionLocked, edgeOf, isJoined, type Connection, type
 import { ROAD_HIGHWAY, ROAD_NONE } from '../../sim/constants';
 import { drawClayRoad } from './roads';
 import { drawRailTile } from './rail';
-import { FREEWAY_LIFT } from '../freewayArt';
+import { FREEWAY_LIFT, drawFreewayStub } from '../freewayArt';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -55,7 +55,7 @@ export function offMapSide(world: World, i: number, kind: ConnectionKind): numbe
  * Every point's stub and sign, off the map. `ox, oy`: screen position of tile (0, 0);
  * `T`: pixels a tile. Drawn after the chunk layer, before the map's edge line.
  */
-export function drawConnectionStubs(ctx: Ctx, world: World, ox: number, oy: number, T: number, cw: number, ch: number): void {
+export function drawConnectionStubs(ctx: Ctx, world: World, ox: number, oy: number, T: number, cw: number, ch: number, now = 0): void {
   if (world.connections.length === 0) return;
   const { width } = world.grid;
   const span = (STUB_TILES + 2) * T;
@@ -64,7 +64,7 @@ export function drawConnectionStubs(ctx: Ctx, world: World, ox: number, oy: numb
     const [dx, dy] = OUT[c.edge];
     const ex = ox + (tx + 0.5) * T, ey = oy + (ty + 0.5) * T;   // the point's tile centre
     if (ex < -span || ey < -span || ex > cw + span || ey > ch + span) continue;
-    if (c.kind === 'freeway') { drawFreewayMouth(ctx, world, c, ox, oy, T); continue; }
+    if (c.kind === 'freeway') { drawFreewayMouth(ctx, world, c, ox, oy, T, now); continue; }
     const joined = isJoined(world, c);
     const along = dx !== 0;   // the stub runs east–west
     ctx.save();
@@ -111,7 +111,7 @@ const DECK_LIFT = FREEWAY_LIFT, DECK_FACE = 0.15;
  * A freeway point's mouth, off the map (placeholder art): a raised deck two tiles wide from the mouth's two tiles
  * out to the region, fading into the dark, with the sign. Grey and faint while the point is locked.
  */
-function drawFreewayMouth(ctx: Ctx, world: World, c: Connection, ox: number, oy: number, T: number): void {
+function drawFreewayMouth(ctx: Ctx, world: World, c: Connection, ox: number, oy: number, T: number, now: number): void {
   const { width } = world.grid;
   const tx = c.tile % width, ty = (c.tile - tx) / width;
   const [dx, dy] = OUT[c.edge];
@@ -122,25 +122,8 @@ function drawFreewayMouth(ctx: Ctx, world: World, c: Connection, ox: number, oy:
   const y0 = oy + (dy > 0 ? ty + 1 : dy < 0 ? ty - STUB_TILES : ty) * T;
   const lift = DECK_LIFT * T;
   ctx.save();
-  ctx.globalAlpha = locked ? 0.6 : joined ? 1 : 0.8;
-  ctx.fillStyle = 'rgba(10,14,20,0.4)';
-  ctx.fillRect(x0 + 0.14 * T, y0, w, h);                                   // its shadow on the ground
-  ctx.fillStyle = locked ? '#2c2e31' : '#3d4045';
-  ctx.fillRect(x0, y0 - lift + h, w, DECK_FACE * T);                       // the front face
-  ctx.fillStyle = locked ? '#5f6164' : '#8b8e93';
-  ctx.fillRect(x0, y0 - lift, w, h);                                       // the deck
-  if (T >= 8) {
-    ctx.strokeStyle = locked ? '#8a8c8f' : '#e6e8ea'; ctx.lineWidth = Math.max(2, T * 0.07);
-    ctx.beginPath();
-    if (along) { ctx.moveTo(x0, y0 - lift); ctx.lineTo(x0 + w, y0 - lift); ctx.moveTo(x0, y0 - lift + h); ctx.lineTo(x0 + w, y0 - lift + h); }
-    else { ctx.moveTo(x0, y0 - lift); ctx.lineTo(x0, y0 - lift + h); ctx.moveTo(x0 + w, y0 - lift); ctx.lineTo(x0 + w, y0 - lift + h); }
-    ctx.stroke();
-    ctx.strokeStyle = locked ? '#8a8c8f' : '#f4d95c'; ctx.lineWidth = Math.max(1, T * 0.06); ctx.setLineDash([T * 0.2, T * 0.2]);
-    ctx.beginPath();
-    if (along) { ctx.moveTo(x0, y0 - lift + h / 2); ctx.lineTo(x0 + w, y0 - lift + h / 2); }
-    else { ctx.moveTo(x0 + w / 2, y0 - lift); ctx.lineTo(x0 + w / 2, y0 - lift + h); }
-    ctx.stroke(); ctx.setLineDash([]);
-  }
+  // The deck itself, as on the map (render/freewayArt.ts), in the point's state.
+  drawFreewayStub(ctx, world, c.edge, tx, ty, STUB_TILES, ox, oy, T, locked ? 'locked' : joined ? 'joined' : 'open', now);
   // Fade out into the dark: clear at the map edge, solid by the deck's end.
   const g = ctx.createLinearGradient(dx > 0 ? x0 : dx < 0 ? x0 + w : 0, dy > 0 ? y0 : dy < 0 ? y0 + h : 0, dx > 0 ? x0 + w : dx < 0 ? x0 : 0, dy > 0 ? y0 + h : dy < 0 ? y0 : 0);
   g.addColorStop(0, 'rgba(13,27,42,0)'); g.addColorStop(0.35, 'rgba(13,27,42,0.1)'); g.addColorStop(1, BG);

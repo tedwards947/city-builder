@@ -148,7 +148,9 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
       // An end with no join is unfinished, unless a piece takes it or it runs off the map (a freeway point's mouth).
       const open = (dir: number, ox: number, oy: number): boolean => !(links & dir) && world.grid.inBounds(tx + ox, ty + oy) && !pieceAt(tx + ox, ty + oy);
       const ends = alongX ? { a: open(LINK_W, -1, 0), b: open(LINK_E, 1, 0) } : { a: open(LINK_N, 0, -1), b: open(LINK_S, 0, 1) };
-      units.push(pairUnit(ctx, sx, sy, T, L, Math.min(tx, tx + px), Math.min(ty, ty + py), alongX, ends, (tx + ty) % 2 === 0, free, busyAt(i)));
+      // A north–south run carrying on off the map's south edge into a freeway point's mouth: its deck runs on, no face.
+      const offSouth = !alongX && Math.min(ty, ty + py) + 1 >= height;
+      units.push(pairUnit(ctx, sx, sy, T, L, Math.min(tx, tx + px), Math.min(ty, ty + py), alongX, ends, (tx + ty) % 2 === 0, free, busyAt(i), offSouth));
     }
   }
   for (const b of pieces) {
@@ -171,6 +173,50 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
 }
 /** Tile sizes below which no cars are drawn, and below which they are thinned (as the road cars, CanvasRenderer). */
 const TRAFFIC_MIN_TILE = 12, TRAFFIC_FULL_TILE = 20;
+
+/**
+ * A freeway point's mouth off the map (connections, render/clay/connectionStubs.ts): the deck carried on `tiles` tiles
+ * beyond the edge from the point's two mouth tiles (the first at (tx, ty)), towards `edge` (0 N, 1 E, 2 S, 3 W). The map's
+ * origin is at screen (sx, sy), `T` pixels a tile. LOCKED: raw concrete, no paint, barriered at the map's edge. OPEN (not
+ * joined): a finished deck, barriered at the map's edge until a run meets it. JOINED: open, and cars stream off to the
+ * region and back on the run's own lanes.
+ */
+export function drawFreewayStub(ctx: Ctx, world: World, edge: number, tx: number, ty: number, tiles: number, sx: number, sy: number, T: number, state: 'locked' | 'open' | 'joined', now = 0): void {
+  const [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][edge];
+  const L = FREEWAY_LIFT * T, alongX = dx !== 0, d = world.traffic, { width } = world.grid;
+  // The run's traffic, from the lead tile on the mouth (either of its two tiles).
+  let busy: Busy = { load: 0, goods: 0 };
+  if (state === 'joined' && d) {
+    const i0 = ty * width + tx, i1 = alongX ? i0 + width : i0 + 1, lead = isFreewayLead(world, i0) ? i0 : isFreewayLead(world, i1) ? i1 : -1;
+    if (lead >= 0) { const vol = freewayVolume(world, d, lead); busy = { load: vol / freewayCapacity(), goods: vol > 0 ? d.goods.volume[freewayNode(d, lead)] / vol : 0 }; }
+  }
+  const units: Unit[] = [];
+  for (let k = 1; k <= tiles; k++) {
+    const ex = alongX ? tx + dx * k : tx, ey = alongX ? ty : ty + dy * k;
+    units.push(pairUnit(ctx, sx, sy, T, L, ex, ey, alongX, { a: false, b: false }, (ex + ey) % 2 === 0, () => true, busy));
+  }
+  units.sort((a, b) => a.bottom - b.bottom);
+  ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  for (const u of units) u.draw('shadow');
+  for (const u of units) u.draw('pier');
+  for (const u of units) u.draw('deck');
+  // The deck's top, as a screen rectangle (the stub's tiles, lifted).
+  const kx0 = alongX ? (dx > 0 ? tx + 1 : tx - tiles) : tx, ky0 = alongX ? ty : (dy > 0 ? ty + 1 : ty - tiles);
+  const rx = sx + kx0 * T, ry = sy + ky0 * T - L, rw = (alongX ? tiles : 2) * T, rh = (alongX ? 2 : tiles) * T;
+  if (state === 'locked') {
+    // Not built yet: bare concrete, the paint and asphalt washed out.
+    ctx.fillStyle = C.raw; ctx.globalAlpha = 0.82; ctx.fillRect(Math.floor(rx), Math.floor(ry), Math.ceil(rw), Math.ceil(rh)); ctx.globalAlpha = 1;
+  }
+  if (state === 'joined') {
+    if (T >= TRAFFIC_MIN_TILE && d) { flow = { ctx, T, time: now / 1000, density: T < TRAFFIC_FULL_TILE ? 0.5 : 1 }; for (const u of units) u.cars?.(); flow = null; }
+  } else {
+    // Closed at the map's edge: red-and-white barriers across both carriageways.
+    const t = Math.max(2, T * 0.09);
+    if (alongX) hazard(ctx, dx > 0 ? rx : rx + rw - t, ry, t, rh, true);
+    else hazard(ctx, rx, dy > 0 ? ry : ry + rh - t, rw, t, false);
+  }
+  ctx.restore();
+}
 
 /** The face under a deck outline: the outline again, a face's depth lower, with two board-mark lines across it. */
 function face(ctx: Ctx, path: Path2D, T: number, marks: boolean): void {
@@ -216,7 +262,7 @@ function rebar(ctx: Ctx, x: number, y: number, len: number, vertical: boolean, d
 }
 
 /** A straight pair: (ex, ey) its top-left tile, `alongX` an east–west run (2 tiles deep), else north–south (2 wide). */
-function pairUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, ex: number, ey: number, alongX: boolean, ends: { a: boolean; b: boolean }, legs: boolean, free: (tx: number, ty: number) => boolean, busy: Busy): Unit {
+function pairUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, ex: number, ey: number, alongX: boolean, ends: { a: boolean; b: boolean }, legs: boolean, free: (tx: number, ty: number) => boolean, busy: Busy, noFace = false): Unit {
   const X = (u: number): number => sx + u * T, Y = (v: number): number => sy + v * T;
   const w = alongX ? 1 : 2, d = alongX ? 2 : 1;
   const x0 = X(ex), y0 = Y(ey) - L, pw = w * T, ph = d * T;
@@ -233,18 +279,19 @@ function pairUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, ex: nu
       }
     },
     draw: (pass) => {
+      // Carrying on off the map, its shadow and underside would fall on the mouth's deck (drawn before it): skip them.
       if (pass === 'shadow') {
-        ctx.fillStyle = C.shadow; ctx.fillRect(Math.floor(x0 + L * 0.9), Math.floor(Y(ey) + 0.05 * T), Math.ceil(pw), Math.ceil(ph));
+        if (!noFace) { ctx.fillStyle = C.shadow; ctx.fillRect(Math.floor(x0 + L * 0.9), Math.floor(Y(ey) + 0.05 * T), Math.ceil(pw), Math.ceil(ph)); }
         return;
       }
       if (pass === 'pier') {
         // The deck's underside in its own shade, seen in the gap under the front edge; then the piers.
-        ctx.fillStyle = C.underside; ctx.fillRect(Math.floor(x0), Math.floor(Y(ey)), Math.ceil(pw), Math.ceil(ph));
+        if (!noFace) { ctx.fillStyle = C.underside; ctx.fillRect(Math.floor(x0), Math.floor(Y(ey)), Math.ceil(pw), Math.ceil(ph)); }
         if (alongX && legs && free(ex, ey + 1)) pier(ctx, X(ex + 0.5), Y(ey + 2), T, L);
         if (!alongX && ends.b) for (const k of [0, 1]) if (free(ex + k, ey)) pier(ctx, X(ex + k + 0.5), Y(ey + 1), T, L);
         return;
       }
-      face(ctx, rect, T, true);
+      if (!noFace) face(ctx, rect, T, true);
       ctx.fillStyle = C.asphalt; ctx.fill(rect);
       if (T < 6) return;
       // Lanes across the run: offsets from the pair's first edge, mirrored for the second carriageway.
