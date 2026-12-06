@@ -68,6 +68,7 @@ import {identityAt} from "../sim/identity";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
+import {roadBusyText, roadFeelText} from "./roadFeelInfo";
 
 /** The lot's problems as chips, in the colours of the map badges ('' if it has none). */
 function problemChips(world: World, i: number): string {
@@ -862,6 +863,10 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       // A road over capacity says who is on it and where they are going (ui/jamInfo.ts).
       const jam = jamLine(world, tx, ty);
       if (jam) html += `<div class="ti-detail" style="color:#e55">${jam}</div>`;
+      if (debug) {
+        const busy = roadBusyText(world, tx, ty);
+        if (busy) html += `<div class="ti-detail" style="color:#9ab">${busy}</div>`;
+      }
       if (cong > 0) {
         const penalty = Math.round(
           (cong / 255) * BALANCE.transit.congestionGrowthPenalty * 100,
@@ -916,6 +921,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (debug) {
         det += trustRow(world, tx, ty);
         det += identityRow(world, tx, ty, true);
+        const feel = roadFeelText(world, tx, ty);
+        if (feel) det += `<div class="ti-detail" style="color:#9ab">${feel}</div>`;
         const distress = world.layers.distress[i];
         if (!isAbandoned && distress > 0) {
           det += `<div class="ti-detail" style="color:#cc5">${t("ui.tileInfo.distress", {distress, threshold: BALANCE.abandonment.abandonThreshold})}</div>`;
