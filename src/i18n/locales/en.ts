@@ -89,6 +89,16 @@ export const en: TranslationSchema = {
       allServicesInReach: "✓ All services in reach",
       unmetLeft: "{n} of {total} missing for level {level}: {list}",
       costs: "Costs: ${amount}/day",
+      jam: {
+        one: "Jammed: mostly {who} heading to {where}.",
+        two: "Jammed: mostly {who1} heading to {where1} and {who2} heading to {where2}.",
+        and: "{a} and {b}",
+        at: "{place} {dir}",
+        entrance: "This entrance is full.",
+        who: { jobs: "commuters", shopping: "shoppers", goods: "delivery trucks", exports: "export trucks", visitors: "people leaving town", leisure: "visitors to attractions", event: "fans" },
+        where: { jobs: "the industrial blocks", shopping: "the shops", goods: "the industrial blocks", exports: "the port or the edge of town", visitors: "the edge of town", leisure: "the attractions", event: "the stadium" },
+        dir: { n: "north", ne: "northeast", e: "east", se: "southeast", s: "south", sw: "southwest", w: "west", nw: "northwest", here: "nearby" },
+      },
       verdict: {
         growing: "Growing ✓", full: "Fully developed ✓", stuck: "Stuck: needs {what}", abandoned: "Abandoned",
         abandonedNoRoad: "Abandoned: no road", abandonedWhy: "Abandoned: {why}",

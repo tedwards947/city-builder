@@ -53,6 +53,12 @@ export interface TranslationSchema {
       allServicesInReach: string;
       unmetLeft: string;
       costs: string;
+      jam: {
+        one: string; two: string; and: string; at: string; entrance: string;
+        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string };
+        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string };
+        dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
+      };
       verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedNoRoad' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
       stationPlatform: string;
       maintenance: string;
