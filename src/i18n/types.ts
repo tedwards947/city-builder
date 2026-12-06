@@ -408,6 +408,7 @@ export interface TranslationSchema {
       crime: string;
       fire: string;
       vibe: string;
+      landValueMap: string;
       schoolMap: string;
       healthMap: string;
       policeMap: string;
@@ -559,6 +560,7 @@ export interface TranslationSchema {
       crime: string;
       fire: string;
       vibe: string;
+      landValueMap: string;
       schoolMap: string;
       healthMap: string;
       policeMap: string;

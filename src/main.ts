@@ -447,7 +447,7 @@ let hoverTile: { tx: number; ty: number } | null = null;
 /** The last tile the pointer was over on the map (it stays when the pointer leaves for a button). */
 let lastMapTile: { tx: number; ty: number } | null = null;
 // At most one overlay is shown at a time.
-type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods';
+type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'landValue';
 let overlay: Overlay = 'none';
 
 // A refused click or drag says why, at most once every few seconds per reason

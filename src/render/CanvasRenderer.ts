@@ -65,7 +65,7 @@ const LOT_FADED_ALPHA = 0.22;
 /** Zone and dezone tools: they act on a whole merged lot. */
 const isZoneTool = (tool: string): boolean => tool.startsWith('zone');
 
-export type MapOverlay = 'none' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods';
+export type MapOverlay = 'none' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'landValue';
 
 /** Everything about a frame besides the world and the camera. All optional. */
 export interface RenderOptions {
@@ -162,6 +162,25 @@ const _fireOverlayColors: string[] = Array.from({ length: 256 }, (_, v) => {
   return `rgba(255,128,0,${alpha.toFixed(3)})`;
 });
 
+// The land value map (the owner judges the road hierarchy by it, ROAD_HIERARCHY.md): every zoned tile tinted by its
+// value on a purple → blue → green → yellow ramp, readable without red/green. The key's four bands are Inspect's
+// (TileInfoPanel: low under 60, medium under 110, good under 160, prime above).
+const LAND_VALUE_STOPS: readonly (readonly [number, readonly [number, number, number]])[] = [
+  [20, [72, 30, 110]], [85, [52, 96, 170]], [135, [40, 165, 130]], [200, [250, 222, 60]],
+];
+const _landValueColors: string[] = Array.from({ length: 256 }, (_, v) => {
+  const S = LAND_VALUE_STOPS;
+  let k = 1;
+  while (k < S.length - 1 && v > S[k][0]) k++;
+  const [a, ca] = S[k - 1], [b, cb] = S[k], f = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  const c = ca.map((x, n) => Math.round(x + (cb[n] - x) * f));
+  return `rgba(${c[0]},${c[1]},${c[2]},0.62)`;
+});
+/** A label's first letter in capitals (Inspect's band names are lower case, for the middle of a sentence). */
+const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+/** The land value key: each Inspect band's colour (at its middle) and its range. */
+const LAND_VALUE_BANDS: readonly (readonly [number, string, string])[] = [[30, 'landValue.low', '0–59'], [85, 'landValue.medium', '60–109'], [135, 'landValue.good', '110–159'], [200, 'landValue.prime', '160+']];
+
 /** The key shown bottom-left while an overlay is on: [swatch colour, label]. */
 const OVERLAY_LEGENDS: Record<Exclude<MapOverlay, 'none'>, readonly (readonly [string, string])[]> = {
   crime: [['rgba(255,0,0,0.1)', 'Low'], ['rgba(255,0,0,0.4)', 'Moderate'], ['rgba(255,0,0,0.8)', 'High']],
@@ -169,6 +188,7 @@ const OVERLAY_LEGENDS: Record<Exclude<MapOverlay, 'none'>, readonly (readonly [s
   vibe:  [],   // its own key, _drawVibeLegend
   // Debug-only (NeighbourhoodOverlay.ts): each neighbourhood's trust; its key is built from the localised strings in _drawOverlayLegend.
   neighbourhoods: [],
+  landValue: [],   // built from the localised band names in _drawOverlayLegend
   // The marks themselves are drawn by _drawSeatView (main.ts passes seatView for these four).
   school: [['#7db8f0', 'Seats free'], ['#e0b050', 'School full / home without a seat']],
   health: [['#7db8f0', 'Beds free'], ['#e0b050', 'Hospital full / home without a bed']],
@@ -403,8 +423,8 @@ export class CanvasRenderer {
   private _drawLots(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, ts: number, overlay: MapOverlay, now: number): void {
     const p = resolvePalette(world.character, BALANCE.character.axisMax);
     const tsi = Math.ceil(ts) + 1;
-    const crimeOverlay = overlay === 'crime', fireOverlay = overlay === 'fire', vibeOverlay = overlay === 'vibe';
-    const hasOverlay = crimeOverlay || fireOverlay || vibeOverlay;   // the school and health maps tint no tiles
+    const crimeOverlay = overlay === 'crime', fireOverlay = overlay === 'fire', vibeOverlay = overlay === 'vibe', landValueOverlay = overlay === 'landValue';
+    const hasOverlay = crimeOverlay || fireOverlay || vibeOverlay || landValueOverlay;   // the school and health maps tint no tiles
     const clayTile = Math.ceil(ts);
     beginClayFrame(clayTile, now);
     beginWildTreeFrame(clayTile, now);
@@ -535,6 +555,11 @@ export class CanvasRenderer {
         if (vibeOverlay) {
           const fill = vibeTint(world.layers.vibeGreen[i], world.layers.vibeEgalitarian[i], world.layers.vibePlanned[i]);
           if (fill !== null) { ctx.fillStyle = fill; ctx.fillRect(sxi, syi, tsi, tsi); }
+        }
+
+        if (landValueOverlay && zone !== ZONE_NONE) {
+          ctx.fillStyle = _landValueColors[world.layers.landValue[i]];
+          ctx.fillRect(sxi, syi, tsi, tsi);
         }
 
         if (crimeOverlay && crimeV > 10) {
@@ -990,7 +1015,9 @@ export class CanvasRenderer {
     ctx.textAlign = 'left';   // the badges leave it centred
     const entries = overlay === 'neighbourhoods'
       ? [[trustColor(1, 0.8), tr('ui.neighbourhoodLegend.full')], [trustColor(0.5, 0.8), tr('ui.neighbourhoodLegend.half')], [trustColor(0, 0.8), tr('ui.neighbourhoodLegend.empty')], ['rgba(255,255,255,0.85)', tr('ui.neighbourhoodLegend.edges')]] as const
-      : OVERLAY_LEGENDS[overlay];
+      : overlay === 'landValue'
+        ? LAND_VALUE_BANDS.map(([v, key, range]) => [_landValueColors[v].replace(/,0\.62\)$/, ',0.95)'), cap(tr(key)) + ' ' + range] as const)
+        : OVERLAY_LEGENDS[overlay];
     // A dark backing, so the key reads over a bright city.
     let total = 0;
     for (const [, label] of entries) total += 28 + ctx.measureText(label).width;

@@ -32,7 +32,7 @@ import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
-export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods';
+export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'landValue';
 export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
@@ -186,6 +186,7 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'crime', icon: 'crime', overlay: 'crime', hotkey: 'c' },
     { key: 'fire', icon: 'fire', overlay: 'fire', hotkey: 'f' },
     { key: 'vibe', icon: 'vibe', overlay: 'vibe', hotkey: 'v' },
+    { key: 'landValueMap', icon: 'landValue', overlay: 'landValue', hotkey: 'm' },
     { key: 'schoolMap', icon: 'school', overlay: 'school', hotkey: 'g' },
     { key: 'healthMap', icon: 'hospital', overlay: 'health', hotkey: 'b' },
     { key: 'policeMap', icon: 'police', overlay: 'police', hotkey: 'p' },
