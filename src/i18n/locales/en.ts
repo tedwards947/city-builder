@@ -581,6 +581,7 @@ export const en: TranslationSchema = {
       ordinances: "Ordinances",
       requests: "Requests",
       roads: "Roads",
+      freeways: "Freeways",
       zones: "Zones",
       utilities: "Utilities",
       services: "Services",

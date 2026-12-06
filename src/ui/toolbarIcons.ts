@@ -40,6 +40,12 @@ const ICONS = {
   stationElevated: p('M3 12h18M3 15h18M6 15v6M18 15v6M5 8l7-4 7 4M8 8v4M16 8v4'),
   trackSubway: p('M3 20v-8a9 9 0 0 1 18 0v8M8 20v-7M16 20v-7M8 15h8M8 18h8'),
   rampUp: p('M2 19h5l10-8h5M2 19v2h20v-10M7 19l10-8'),
+  // Freeways: the open road to the horizon (owner's pick, 2026-12-06); a ramp curving up alongside the deck to merge;
+  // a freeway ending at a crossing road; a cloverleaf from above.
+  freeway: p('M10 2L3 22M14 2l7 20M12 3v2M12 8.5v3M12 15.5v5'),
+  freewayRamp: p('M2 4h20M2 9h20M4 6.5h2.5M10.75 6.5h2.5M17.5 6.5h2.5M2 21c7 0 9-7 15-9.6M2 17c5 0 6.5-5 10.5-7'),
+  freewayEnd: p('M3 2v20M8 2v20M22 5H8M22 19H8M22 12H8M20 8.5h-2.5M13.5 8.5h-2.5M20 15.5h-2.5M13.5 15.5h-2.5'),
+  freewayCloverleaf: p('M10 2v20M14 2v20M2 10h20M2 14h20') + '<circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/>',
   portal: p('M2 20V9h20v11M6 20v-6a6 6 0 0 1 12 0v6M2 13h4M18 13h4'),
   subway: p('M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM8 16V8l4 5 4-5v8'),
   underground: p('M2 9h20M2 9l3-4h14l3 4M4 13h16M6 17h12M9 21h6'),

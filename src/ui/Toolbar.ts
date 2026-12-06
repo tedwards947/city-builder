@@ -99,11 +99,14 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'street', icon: 'street', tool: 'road', hotkey: '2' },
     { key: 'avenue', icon: 'avenue', tool: 'avenue', hotkey: 'a' },
     { key: 'highway', icon: 'highway', tool: 'highway', hotkey: 'h' },
-    // Freeways (FREEWAY_DESIGN.md; engine, placeholder icons): the raised run and its two pieces, locked until the unlock population.
-    { key: 'freeway', icon: 'highway', tool: 'freeway', sepBefore: true, lockedAt: () => capstoneLocks.need('freeway') },
-    { key: 'freewayRamp', icon: 'rampUp', tool: 'freewayRamp', lockedAt: () => capstoneLocks.need('freewayRamp') },
-    { key: 'freewayEnd', icon: 'rampUp', tool: 'freewayEnd', lockedAt: () => capstoneLocks.need('freewayEnd') },
-    { key: 'freewayCloverleaf', icon: 'rampUp', tool: 'freewayCloverleaf', lockedAt: () => capstoneLocks.need('freewayCloverleaf') },
+  ] },
+  // Freeways (FREEWAY_DESIGN.md; their own tile, owner 2026-12-05): the raised run and its pieces, locked until the
+  // unlock population.
+  { family: 'freeways', icon: 'freeway', items: [
+    { key: 'freeway', icon: 'freeway', tool: 'freeway', lockedAt: () => capstoneLocks.need('freeway') },
+    { key: 'freewayRamp', icon: 'freewayRamp', tool: 'freewayRamp', lockedAt: () => capstoneLocks.need('freewayRamp') },
+    { key: 'freewayEnd', icon: 'freewayEnd', tool: 'freewayEnd', lockedAt: () => capstoneLocks.need('freewayEnd') },
+    { key: 'freewayCloverleaf', icon: 'freewayCloverleaf', tool: 'freewayCloverleaf', lockedAt: () => capstoneLocks.need('freewayCloverleaf') },
   ] },
   // Rail (RAIL_DESIGN.md), by level: ground track and its two stations, then
   // elevated, then subway. Each level after the first starts a new group.
