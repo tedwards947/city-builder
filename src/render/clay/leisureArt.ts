@@ -20,6 +20,7 @@ import type { EventStatus } from '../../sim/eventDays';
 import { t as tr } from '../../i18n';
 import { leisureClaySprite, drawClaySprite } from './ClaySprites';
 import { LEISURE_SPRITES } from './leisureSpriteData';
+import { CJK_SANS } from '../canvasFont';
 
 const DESIGNS: Record<number, readonly string[]> = {
   [BUILDING_MUSEUM]: ['museum'],
@@ -229,7 +230,7 @@ function drawLights(ctx: CanvasRenderingContext2D, X: (u: number) => number, Y: 
 function drawPin(ctx: CanvasRenderingContext2D, x: number, y: number, tile: number, label: string, today: boolean, sec: number, progress = -1): void {
   const fs = Math.round(Math.max(11, Math.min(16, tile * 0.24)));
   ctx.save();
-  ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`;
+  ctx.font = `600 ${fs}px Inter, system-ui, ${CJK_SANS}`;
   ctx.textAlign = 'left';
   // Ball area on the left (1.75 em), then the words, then a right margin clear of the pill's round end.
   const textW = Math.ceil(ctx.measureText(label).width), padL = fs * 1.75, padR = fs * 0.95;

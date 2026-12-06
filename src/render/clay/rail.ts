@@ -14,6 +14,7 @@ import type { World } from '../../sim/World';
 import { subwayPlatform, overheadPlatform } from '../../sim/buildingShapes';
 import { BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, RAIL_ELEVATED, RAIL_SUBWAY } from '../../sim/constants';
 import { RAIL_SPRITES } from './railSpriteData';
+import { CJK_SANS } from '../canvasFont';
 
 type Ctx = CanvasRenderingContext2D;
 /** A piece of track as a sampler: s in [0, 1] → point and unit heading, in tile units from the tile's corner. */
@@ -573,7 +574,7 @@ export function drawSubwayEntrance(ctx: Ctx, px: number, py: number, T: number):
   ctx.fillStyle = '#183f73'; box(0.795, 0.52, 0.17, 0.16, 0.035);
   ctx.fillStyle = '#2366b8'; box(0.795, 0.51, 0.17, 0.15, 0.035);
   ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `800 ${Math.round(0.13 * T)}px Archivo, "Helvetica Neue", Arial, sans-serif`;
+  ctx.font = `800 ${Math.round(0.13 * T)}px Archivo, "Helvetica Neue", Arial, ${CJK_SANS}`;
   ctx.fillText('M', X(0.88), Y(0.59));
   ctx.restore();
 }

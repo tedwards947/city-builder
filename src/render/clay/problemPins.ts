@@ -14,6 +14,7 @@ import { isAccessRoad } from '../../sim/roadRules';
 import { doorTile } from '../../sim/lots';
 import type { World } from '../../sim/World';
 import { ZONE_NONE, ZONE_R, BUILDING_NONE } from '../../sim/constants';
+import { CJK_SANS } from '../canvasFont';
 
 export type ProblemKind = 'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road';
 export const PROBLEM_KINDS: readonly ProblemKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road'];
@@ -217,7 +218,7 @@ export function drawProblemBadge(ctx: CanvasRenderingContext2D, x: number, y: nu
   }
   if (count > 1 && r > 9) {
     const text = String(count);
-    ctx.font = `700 ${Math.round(r * 0.62)}px system-ui, sans-serif`;
+    ctx.font = `700 ${Math.round(r * 0.62)}px system-ui, ${CJK_SANS}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(text).width + r * 0.4, bx = x + r * 0.75, by = y - r * 0.75;
     ctx.fillStyle = '#1b1e24';

@@ -4,6 +4,7 @@
 import type { World } from '../sim/World';
 import type { Camera } from './Camera';
 import { TILE_SIZE } from './Projection';
+import { CJK_SANS } from './canvasFont';
 
 const PIN = '#ff4fa3';
 
@@ -34,10 +35,10 @@ export function drawMarkerPins(ctx: CanvasRenderingContext2D, world: World, came
     ctx.strokeStyle = '#fff';
     ctx.stroke();
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.font = 'bold 11px system-ui, ' + CJK_SANS;
     ctx.fillText(String(k + 1), x, top + 0.5);
     if (m.label) {
-      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.font = 'bold 11px system-ui, ' + CJK_SANS;
       ctx.textAlign = 'left';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.75)';

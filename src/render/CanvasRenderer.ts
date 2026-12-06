@@ -56,6 +56,7 @@ import { findProblemClusters, drawProblemBadge, pinRadius, crimeProblem, healthP
 import { drawCommuteRoutes } from './clay/commuteRoute';
 import { BALANCE } from '../data/balance';
 import { ZONE_NONE, ZONE_R, ROAD_NONE, ROAD_STREET, ROAD_AVENUE, VEG_NONE, BUILDING_NONE } from '../sim/constants';
+import { CJK_SANS } from './canvasFont';
 
 /** A tall merged-lot building's opacity while the pointer is on a tile behind it. */
 const LOT_FADED_ALPHA = 0.22;
@@ -944,7 +945,7 @@ export class CanvasRenderer {
       [tr('ui.vibeLegend.planned'), [[rgba(VIBE_COLORS[2][0], strong), tr('ui.vibeLegend.plannedUp')], [rgba(VIBE_COLORS[2][1], strong), tr('ui.vibeLegend.plannedDown')]]],
       [tr('ui.vibeLegend.strength'), [[rgba(G, strong), tr('ui.vibeLegend.strong')], [rgba(G, mild), tr('ui.vibeLegend.mild')], [null, tr('ui.vibeLegend.neutral')]]],
     ];
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     const rowH = 16, titleW = 62, x0 = 12;
@@ -984,7 +985,7 @@ export class CanvasRenderer {
     if (overlay === 'vibe') { this._drawVibeLegend(ctx, viewportH); return; }
     const lx = 12, ly = viewportH - 30;
     ctx.globalAlpha = 1.0;
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';   // the badges leave it centred
     const entries = overlay === 'neighbourhoods'
@@ -1218,7 +1219,7 @@ export class CanvasRenderer {
   private _drawTagLines(ctx: CanvasRenderingContext2D, x: number, y: number, lines: readonly { text: string; tone: TagTone }[]): void {
     if (lines.length === 0) return;
     const COLOUR: Record<TagTone, string> = { title: '#ffffff', money: '#7dd87d', bad: '#ff7a6a', pc: '#7dd8c0', warn: '#e0b050', good: '#7dd87d', dim: '#9aabb8' };
-    const font = (tone: TagTone) => (tone === 'title' ? '600 ' : '500 ') + '12px system-ui, sans-serif';
+    const font = (tone: TagTone) => (tone === 'title' ? '600 ' : '500 ') + '12px system-ui, ' + CJK_SANS;
     ctx.save();
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     let w = 0;
@@ -1258,7 +1259,7 @@ export class CanvasRenderer {
   private _drawPriceTag(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, at: { tx: number; ty: number }, label: string, ok: boolean, pc?: PcTag): void {
     const x = camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts + 8;
     const y = camera.worldToScreenY(Projection.tileToWorldY(at.ty)) + ts / 2;
-    const FONT = '600 12px system-ui, sans-serif', SMALL = '500 10px system-ui, sans-serif';
+    const FONT = '600 12px system-ui, ' + CJK_SANS, SMALL = '500 10px system-ui, ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = FONT;
@@ -1439,7 +1440,7 @@ export class CanvasRenderer {
         ctx.strokeStyle = '#7dd8c0'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); this._strokeTileSet(ctx, doors, X, Y); ctx.setLineDash([]);
         if (ts >= 10) {
           const mx = (X(doors[0].x) + X(doors[doors.length - 1].x + 1)) / 2, my = Y(doors[0].y) - 4;
-          ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+          ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", ' + CJK_SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
           ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(16,22,29,0.85)'; ctx.strokeText(tr('ui.airport.roadHere'), mx, my);
           ctx.fillStyle = '#7dd8c0'; ctx.fillText(tr('ui.airport.roadHere'), mx, my);
         }

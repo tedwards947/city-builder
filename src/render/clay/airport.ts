@@ -14,6 +14,7 @@
 
 import { AIRPORT_SPRITES, type AirportSpriteMeta } from './airportSpriteData';
 import { t as tr } from '../../i18n';
+import { CJK_SANS } from '../canvasFont';
 
 interface Loaded { img: HTMLImageElement; m: AirportSpriteMeta }
 let sprites: Record<string, Loaded> | null = null;
@@ -156,7 +157,7 @@ export function drawAirport(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
   for (const [a, b] of [[R.x0 + 0.08, R.x0 + 0.45], [R.x1 - 0.45, R.x1 - 0.08]]) for (let k = 0; k < 6; k++) ctx.fillRect(X(a), Y(ry0) + rh * (0.1 + k * 0.14), (b - a) * tile, rh * 0.08);
   for (const x of [R.x0 + 2.3, R.x1 - 2.9]) for (const sg of [-1, 1]) ctx.fillRect(X(x), Y(R.y) + sg * rh * 0.22 - rh * 0.06, 0.6 * tile, rh * 0.12);
   if (tile >= 14) {
-    ctx.font = `bold ${Math.round(0.42 * tile)}px -apple-system, "Helvetica Neue", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `bold ${Math.round(0.42 * tile)}px -apple-system, "Helvetica Neue", ${CJK_SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const [txt, x, rot] of [['9', R.x0 + 0.85, Math.PI / 2], ['27', R.x1 - 0.85, -Math.PI / 2]] as const) { ctx.save(); ctx.translate(X(x), Y(R.y)); ctx.rotate(rot); ctx.fillText(txt, 0, 0); ctx.restore(); }
   }
   // Lights: white along the edges, green at the landing end, red at the far end, blue by the taxiways,
@@ -237,7 +238,7 @@ export function drawAirportNoRoad(ctx: CanvasRenderingContext2D, ox: number, oy:
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = Math.max(1.5, tile * 0.06); ctx.setLineDash([Math.max(3, tile * 0.18), Math.max(2, tile * 0.12)]);
   ctx.strokeRect(x0, y0, w, tile); ctx.setLineDash([]);
   const text = tr('ui.airport.noRoad'), fs = Math.round(Math.max(11, Math.min(15, tile * 0.32)));
-  ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "Segoe UI", ${CJK_SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const tw = ctx.measureText(text).width + fs * 1.2, th = fs * 1.9, cx = x0 + w / 2, cy = y0 - th * 0.75;
   ctx.fillStyle = 'rgba(16,22,29,0.88)'; ctx.beginPath(); ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, th / 2); ctx.fill();
   ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.5; ctx.stroke();

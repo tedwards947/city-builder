@@ -17,6 +17,7 @@ import { cellIdentities } from '../sim/identity';
 import { pcCap } from '../sim/politics';
 import { Projection } from './Projection';
 import { t } from '../i18n';
+import { CJK_SANS } from './canvasFont';
 
 /** Tile size (px) from which each cell shows its identity label. */
 const LABEL_MIN_TILE = 12;
@@ -101,7 +102,7 @@ export class NeighbourhoodOverlay {
       const lines = [c.type ?? t('ui.neighbourhoodLegend.fewHomes')];
       if (c.drift) lines.push(`→ ${c.drift}`);
       if (c.frac !== null) lines.push(t('ui.neighbourhoodLegend.trustPct', { pct: Math.round(Math.max(0, c.frac) * 100) }));
-      ctx.font = 'bold 11px sans-serif';
+      ctx.font = 'bold 11px ' + CJK_SANS;
       let w = 0;
       for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
       if (w + 16 > X(c.x0 + cs) - X(c.x0)) continue;   // no room in the cell at this zoom
@@ -109,7 +110,7 @@ export class NeighbourhoodOverlay {
       ctx.fillStyle = 'rgba(13,27,42,0.78)';
       ctx.fillRect(Math.round(cx - w / 2 - 6), Math.round(cy - h / 2), Math.ceil(w + 12), h);
       lines.forEach((l, k) => {
-        ctx.font = k === 0 ? 'bold 11px sans-serif' : '11px sans-serif';
+        ctx.font = k === 0 ? 'bold 11px ' + CJK_SANS : '11px ' + CJK_SANS;
         ctx.fillStyle = k === 0 ? '#e8eef2' : l.startsWith('→') ? '#f0c060' : c.frac !== null ? trustColor(c.frac, 1) : '#9ab';
         ctx.fillText(l, cx, cy - h / 2 + 3 + lh * k + lh / 2);
       });

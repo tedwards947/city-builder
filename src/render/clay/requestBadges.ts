@@ -6,6 +6,7 @@
 
 import type { OpenRequest } from '../../sim/requests';
 import { seedTile } from './tileOutline';
+import { CJK_SANS } from '../canvasFont';
 
 export const REQUEST_COLOUR = '#2f9c86';
 const MET_COLOUR = '#3a9a4a', MISSED_COLOUR = '#7a7f87';
@@ -149,7 +150,7 @@ export function drawRequestBadge(ctx: CanvasRenderingContext2D, b: RequestBadge)
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#12303a';
-    ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 10px system-ui, ' + CJK_SANS; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(b.count), px, py + 0.5);
   }
 }

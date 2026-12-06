@@ -29,6 +29,7 @@ import {
 import { capstoneClaySprite, clayTreeImage, drawClaySprite } from './ClaySprites';
 import { TREE_SPECS, type TreeName } from './lotDressing';
 import { aircraftHome, drawRotor } from './capstoneAnim';
+import { CJK_SANS } from '../canvasFont';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = readonly [number, number];
@@ -151,7 +152,7 @@ function fireGround(ctx: Ctx, sx: number, sy: number, w: number, T: number, a: A
   for (const x of [e0 + 1.55, e1 - 2.05]) for (const sg of [-1, 1]) ctx.fillRect(X(x), Y(0.5) + sg * rh * 0.22 - rh * 0.06, 0.5 * T, rh * 0.12);
   for (let x = e0 + 2.3; x < e1 - 2.3; x += 0.5) ctx.fillRect(X(x), Y(0.5) - pw / 2, 0.25 * T, pw);
   if (T >= 16) {
-    ctx.font = `bold ${Math.round(0.3 * T)}px -apple-system, "Helvetica Neue", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `bold ${Math.round(0.3 * T)}px -apple-system, "Helvetica Neue", ${CJK_SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const [txt, x, rot] of [['9', e0 + 0.75, Math.PI / 2], ['27', e1 - 0.75, -Math.PI / 2]] as const) { ctx.save(); ctx.translate(X(x), Y(0.5)); ctx.rotate(rot); ctx.fillText(txt, 0, 0); ctx.restore(); }
   }
 

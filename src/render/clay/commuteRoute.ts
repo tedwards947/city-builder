@@ -11,6 +11,7 @@ import { BALANCE } from '../../data/balance';
 import { type TrafficField, bestAccessRoad, travelTime } from '../../sim/TrafficData';
 import { t } from '../../i18n';
 import { routeFrom, routeTile } from '../TrafficOverlay';
+import { CJK_SANS } from '../canvasFont';
 
 export type TripKey = 'jobs' | 'shops' | 'customers' | 'workers';
 
@@ -43,7 +44,7 @@ export function tripGrade(time: number): 0 | 1 | 2 {
 export const TRIP_COLOUR = ['#7fd48a', '#f0b04c', '#ff6b5e'] as const;
 
 function pill(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, colour: string, size: number): void {
-  ctx.font = `700 ${size}px system-ui, sans-serif`;
+  ctx.font = `700 ${size}px system-ui, ${CJK_SANS}`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + size;
   ctx.fillStyle = '#1b1e24';
