@@ -469,6 +469,7 @@ export interface TranslationSchema {
       ordinances: string;
       requests: string;
       roads: string;
+      freeways: string;
       zones: string;
       utilities: string;
       services: string;
