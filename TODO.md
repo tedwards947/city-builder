@@ -439,6 +439,11 @@ ee. **Freeways get their own toolbar button** (owner, 2026-12-04). Today the fiv
 ff. **Freeway landings that feed two roads** (ENG3's proposal e, 2026-12-05; parked). In the owner's freeway-test city the freeway landed all its traffic at one district entrance. A landing piece could also link to the second road beyond its landing, so one landing feeds two entrances. Size M–L. The owner picked the jam-direction Inspect line and upkeep in the preview first. They said no to a warning when a piece cuts a road and no to a twin-ramp hint (2026-12-05).
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
+gg. **Language switcher and more languages** (owner, 2026-12-06). Simplified Chinese and Japanese are coming first: HAIKU1 translates, CITY-ONCALL QCs, and ENG2 does the plumbing. The language is picked by ?lang= or the browser's language for now. Later:
+- a language switcher in the menu, remembered per player
+- Traditional Chinese (zh-TW / zh-HK; zh-* maps to Simplified for now)
+- canvas text in render/* (graphics) checked for CJK fonts
+
 
 
    - **ENGINE's part is built** (spot finder, camera tour, launch rule, Continue / New city / Load, a placeholder title). Still owed: the real showcase save from ENGINEER 3 (replace `public/showcase/showcase.citysave.json`, now a small generated city), and the screen's look and the logo from GRAPHICS (`#title-screen` in `index.html`).
