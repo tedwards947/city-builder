@@ -337,7 +337,7 @@ export class CanvasRenderer {
     this.chunks.draw(ctx, world, camera, bounds);
     // 1a. Outside connections: the stubs and signs off the map's edge (clay/connectionStubs.ts).
     const ox0 = camera.worldToScreenX(Projection.tileToWorldX(0)), oy0 = camera.worldToScreenY(Projection.tileToWorldY(0));
-    drawConnectionStubs(ctx, world, ox0, oy0, ts, cw, ch);
+    drawConnectionStubs(ctx, world, ox0, oy0, ts, cw, ch, now);
 
     // 1a'. The tile grid, on the ground: under the trees, sprites and cars (drawn over them it cuts across every building).
     if (camera.zoom >= 1.2) this._drawTileGrid(ctx, camera, bounds);
