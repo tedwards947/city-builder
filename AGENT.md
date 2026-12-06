@@ -60,7 +60,8 @@ src/
     DemandChart, MusicPanel, hudCollapse (touch screens: toolbar folds behind
     #tools-toggle, city pane folds to PC/money/population/date; body.hud-touch)
   audio/               MusicManager.ts, compose.ts, tracks/, variants/, sketches/
-  i18n/                index.ts, types.ts, locales/en.ts, zh.ts (Simplified Chinese), ja.ts
+  i18n/                index.ts, types.ts, locales/en.ts, zh.ts (Simplified Chinese), ja.ts, en.snapshot.json
+                       (CI guard: every en key needs zh and ja; after translating run `npm run i18n:snapshot`)
   data/
     balance.ts
   __tests__/
