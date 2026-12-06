@@ -1,6 +1,7 @@
 // Zone growth. Eligible tiles (zoned + powered + road access) develop
 // gradually at a low random probability per tick.
 
+import { roadGrowthMult } from '../roadHierarchy';
 import { isAccessRoad } from '../roadRules';
 import { stationGrowthMask } from '../rail';
 import { leisureGrowthMult } from '../leisureTraffic';
@@ -142,7 +143,9 @@ export class ZoneGrowthSystem {
       const station = nearStation !== null && nearStation[i] === 1 && zone[i] !== ZONE_I ? BALANCE.rail.stationGrowth.mult : 1;
       // Homes growing to level 3 want leisure in reach (sim/leisureTraffic.ts); without it they grow slower.
       const leisure = zone[i] === ZONE_R ? leisureGrowthMult(world, i, dev[i] + 1) : 1;
-      if (world.rng() < baseP * demandMult * congestionMult * accessMult * shortagePenalty * ordinance * station * leisure) {
+      // Road hierarchy (sim/roadHierarchy.ts; prototype, 1 while off): homes like quiet streets, shops busy roads.
+      const roadFeel = roadGrowthMult(world, i);
+      if (world.rng() < baseP * demandMult * congestionMult * accessMult * shortagePenalty * ordinance * station * leisure * roadFeel) {
         dev[i]++;
         if (dev[i] === 1) markDeveloped(world, i);   // built up from empty: its years start now
         world.grid.markDirty(x, y);
