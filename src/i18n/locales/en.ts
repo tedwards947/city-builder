@@ -215,6 +215,7 @@ export const en: TranslationSchema = {
       cutoff: { name: "Cut off", tip: "Nothing is in reach: homes need shops or jobs, and businesses need homes, connected by road. Zone what is missing nearby or connect the roads." },
       road: { name: "No road access", tip: "These lots do not touch a street or avenue, so nothing can be built on them. Run a road alongside. Highways do not count." },
       death: { name: "Recent death", tip: "A resident died here recently. Sickness was too high for too long." },
+      freeway: { name: "Freeway not joined", tip: "This freeway piece or open end joins nothing, so no cars use it. Finish an open end with a freeway end or a cloverleaf, or carry it on; give a ramp a freeway beside it and a road at its foot. Inspect it to see what is missing." },
       lots: "{count} lots",
     },
     route: { jobs: "work: {time} of {limit}", shops: "shops: {time} of {limit}", customers: "customers: {time} of {limit}", workers: "workers: {time} of {limit}", none: "no shops or jobs in reach", noCustomers: "no customers in reach", noWorkers: "no workers in reach" },

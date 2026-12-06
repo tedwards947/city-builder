@@ -19,7 +19,7 @@ import { CJK_SANS } from '../canvasFont';
 export type ProblemKind = 'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road';
 export const PROBLEM_KINDS: readonly ProblemKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road'];
 /** What a badge can show: a problem, or a recent death. */
-export type BadgeKind = ProblemKind | 'death';
+export type BadgeKind = ProblemKind | 'death' | 'freeway';
 
 /** A lot counts toward a district above these (the levels the old per-lot markers used). */
 export const CRIME_MIN = 40;
@@ -157,13 +157,15 @@ export function pinRadius(count: number): number {
 
 export const PROBLEM_COLOUR: Record<BadgeKind, string> = {
   crime: '#d8453a', health: '#1fa894', power: '#d99a1c', water: '#3d8fe0', commute: '#8a63d2', cutoff: '#8a63d2', road: '#9a6b3f', death: '#6b6f78',
+  freeway: '#c4482b',   // the red of an unfinished freeway end's barriers
 };
 const BOLT: readonly (readonly [number, number])[] = [[0.05, -0.6], [-0.36, 0.1], [-0.04, 0.1], [-0.14, 0.6], [0.36, -0.12], [0.05, -0.12], [0.24, -0.6]];
 
 /**
  * A round clay badge centred on (x, y): a shield with "!" for crime, a cross
  * for health, a bolt for no power, a drop for no water, a clock for a long
- * commute, a bar for cut off, a road for no road access, a headstone for a recent death. `count` above 1
+ * commute, a bar for cut off, a road for no road access, a broken deck for a freeway not joined, a headstone for a
+ * recent death. `count` above 1
  * adds a number tab.
  */
 export function drawProblemBadge(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, kind: BadgeKind, count = 1): void {
@@ -209,6 +211,12 @@ export function drawProblemBadge(ctx: CanvasRenderingContext2D, x: number, y: nu
     ctx.fillStyle = colour;
     ctx.fillRect(x - r * 0.05, y - r * 0.42, r * 0.1, r * 0.24);
     ctx.fillRect(x - r * 0.06, y - r * 0.02, r * 0.12, r * 0.3);
+  } else if (kind === 'freeway') {
+    // A deck broken in the middle: two slabs on piers, a gap between them.
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.roundRect(s < 0 ? x - r * 0.6 : x + r * 0.14, y - r * 0.3, r * 0.46, r * 0.26, r * 0.06); ctx.fill();
+      ctx.fillRect(x + s * r * 0.37 - r * 0.06, y - r * 0.05, r * 0.12, r * 0.42);
+    }
   } else {
     // Headstone: a rounded slab with a small cross cut into it.
     ctx.beginPath(); ctx.roundRect(x - r * 0.32, y - r * 0.48, r * 0.64, r * 0.96, [r * 0.32, r * 0.32, 0, 0]); ctx.fill();
