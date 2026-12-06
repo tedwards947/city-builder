@@ -298,6 +298,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       stationRiders: "{n} 名乘客",
       stationNoRoad: "没有道路",
     },
+    landValueLegend: { tax: "土地价值越高，住宅和商店缴纳的税越多。" },
     neighbourhoodLegend: {
       full: "信任已满",
       half: "一半",
@@ -981,7 +982,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       crime: "切换犯罪热力图叠加层",
       fire: "切换火灾风险叠加层",
       vibe: "切换街区氛围叠加层",
-      landValueMap: "切换土地价值图层：每块地的价值。安静的街道、公园和公共服务会提高土地价值，噪音和拥堵会降低土地价值。",
+      landValueMap: "切换土地价值图层：每块地的价值。安静的街道、公园和公共服务会提高土地价值，噪音和拥堵会降低土地价值。土地价值越高，住宅和商店缴纳的税越多。",
       schoolMap: "切换学校学位：每所学校的满载情况，以及范围内没有学位的住宅",
       healthMap: "切换医院床位：每家医院的满载情况，以及范围内没有床位的住宅",
       policeMap: "切换警力覆盖：每座警察局的满载情况，以及它没有容量覆盖的范围内住宅",
