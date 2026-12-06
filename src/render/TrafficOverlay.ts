@@ -33,6 +33,7 @@ import {
   bestAccessRoad, neighbourIndex, shownRoadLoad, railLoad, railVolume, freewayLoad, NODES_PER_TILE,
 } from '../sim/TrafficData';
 import { BALANCE } from '../data/balance';
+import { CJK_SANS } from './canvasFont';
 
 type Ctx = CanvasRenderingContext2D;
 type RGB = readonly [number, number, number];
@@ -323,14 +324,14 @@ export class TrafficOverlay {
       ctx.fillStyle = '#fff'; ctx.fill();
       ctx.beginPath(); ctx.arc(j.x, j.y, r, 0, Math.PI * 2);
       ctx.fillStyle = RIDER_OVER; ctx.fill();
-      ctx.font = `bold ${Math.max(10, Math.round(r * 1.5))}px sans-serif`;
+      ctx.font = `bold ${Math.max(10, Math.round(r * 1.5))}px ${CJK_SANS}`;
       ctx.fillStyle = '#fff';
       ctx.fillText('!', j.x, j.y + 1);
     }
     // Stations: riders boarding, at the middle of the building.
     const stations = data?.rail.stations ?? [];
     if (stations.length > 0) {
-      ctx.font = `bold ${Math.max(11, Math.min(15, Math.round(ts * 0.34)))}px sans-serif`;
+      ctx.font = `bold ${Math.max(11, Math.min(15, Math.round(ts * 0.34)))}px ${CJK_SANS}`;
       for (const s of stations) {
         const ax = s.anchor % width, ay = (s.anchor - ax) / width;
         const tiles = stationTiles(world, s.anchor);   // an elevated station has none on the ground: its platform
@@ -545,7 +546,7 @@ export class TrafficOverlay {
       ]],
     ];
     if (showTrace) rows.push([t("ui.trafficLegend.onHover"), MARKET_DEFS.map((def): [string, string] => [MARKET_COLOR[def.key], t(`ui.trafficLegend.market.${def.key}`)])]);
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     const rowH = 16;
     const x0 = 12, y0 = camera.viewportH - 30 - (rows.length - 1) * rowH;
