@@ -5,6 +5,7 @@ import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, ZONE_C } from '../sim/constants';
 import { busyAt, roadFeelIfAny, roadGrowthMult, roadLandValue } from '../sim/roadHierarchy';
+import { waterDistanceIfOn, waterfrontLandValue } from '../sim/waterfront';
 
 const signed = (n: number): string => (n < 0 ? '−' : '+') + Math.abs(Math.round(n));
 
@@ -36,4 +37,15 @@ export function roadBusyText(world: World, tx: number, ty: number): string {
   const i = ty * world.grid.width + tx;
   const b = busyAt(world, i);
   return world.layers.roadClass[i] > 1 || b > 0 ? `Road busyness: ${b.toFixed(2)} (1 = full noise)` : '';
+}
+
+/** "Waterfront: +12 land value (water 2 tiles away)" for a home or shop near water while waterfront is on (sim/waterfront.ts). */
+export function waterfrontText(world: World, tx: number, ty: number): string {
+  const dist = waterDistanceIfOn(world);
+  if (!dist) return '';
+  const i = ty * world.grid.width + tx;
+  const v = waterfrontLandValue(world, dist, i);
+  if (v === 0) return '';
+  const d = dist[i];
+  return `Waterfront: ${signed(v)} land value (water ${d} tile${d === 1 ? '' : 's'} away)`;
 }

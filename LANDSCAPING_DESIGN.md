@@ -128,3 +128,24 @@ These are worked out by hand from the formulas; the suite would confirm them.
 - **`pollution.vegDecayMult`**: leave at 0.95 until land.treeBuffer is measured.
 
 Water stays money-only (no PC), as decided. A PC cost can come later if play shows players flooding neighbourhoods casually.
+
+## Waterfront land value (prototype; owner 2026-12-06)
+
+**On only with `?debug=true`** (`BALANCE.waterfront.enabled`, set in `main.ts`), beside the road hierarchy (ROAD_HIERARCHY.md), so the owner can judge both together. Code: `src/sim/waterfront.ts`, read by `LandValueSystem`. Inspect (debug): "Waterfront: +10 land value (water 2 tiles away)", under the Road feel row.
+
+- **Who:** homes and shops. Industry gets nothing.
+- **How far:** by Chebyshev distance to the nearest water tile, so a diagonal counts as beside it. The bonus is +16 at 1 tile, +10 at 2 and +4 at 3 (`bonus`). Only the nearest water counts, so a second canal adds nothing.
+- **A view:** right on the water, each water tile beside a lot counts as half a developed neighbour (`view` × `landValue.neighborBonus`), at most 3 of them. Without this the shore row scored *below* the row behind it, because water doesn't count as a neighbour.
+- **Which water:** a 4-connected body of at least `minBody` (12) tiles. A smaller body gives size / `fullBody` (60) of the bonus. The sea, rivers, big lakes and canals joined to them give all of it; a dug 12-tile pond gives a fifth. Compact ponds have the most shore for their price, so they were the money printer.
+
+**Lab (2026-12-06):**
+- **Test town:** planned grid, 120 days, with a free river along one edge and two canals dug from it into the homes (82 tiles, $61,500).
+  - With the road hierarchy: +221 a day, so the canal repays in **~280 days (0.8 of a game year, about 19 real minutes at 1×)**.
+  - Without the hierarchy: ~480 days.
+  - A standalone 39-tile canal (65% of the bonus): ~440 days.
+  - These are young towns (homes at level 1.3). A mature city earns more tax per lot, so a canal there repays sooner. But the canal also takes lots that would otherwise be homes.
+- **Shoreline homes (with the hierarchy):** canal front 139 and the row behind 136, 95% Good; inland homes 116, 75% Good. Prime (160) needs a park beside the water as well.
+- **Existing cities, 60 days:**
+  - golden-1 income +0.01% alone, the same with the hierarchy.
+  - fullcity +0.07%.
+  - 47 of golden-1's 55 homes near water sit by ponds under 12 tiles, which count for nothing.

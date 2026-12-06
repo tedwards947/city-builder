@@ -590,6 +590,18 @@ export const BALANCE = {
     2: { cost: 50,  maintenance: 0.12, capacity: 80,  speedMult: 1.4 }, // Avenue
     3: { cost: 150, maintenance: 0.35, capacity: 200, speedMult: 2.0 }, // Highway
   } as Record<number, { cost: number; maintenance: number; capacity: number; speedMult: number }>,
+  // Waterfront land value (owner 2026-12-06; sim/waterfront.ts). PROTOTYPE: on only with ?debug=true (main.ts), beside
+  // the road hierarchy. Homes and shops get bonus[d − 1] at Chebyshev distance d from the nearest water of a body of at
+  // least minBody tiles (sea, lake, river, a dug canal); the nearest water only, so canals never add up.
+  // A body smaller than fullBody gives its share (size / fullBody): a dug 12-tile pond gives a fifth, so ponds
+  // dotted through a district do not print money; a canal joined to the sea or a river gets the full bonus.
+  waterfront: {
+    enabled: false as boolean,
+    bonus: [16, 10, 4] as number[],
+    view: 0.5,      // right on the water, each water tile beside it (at most 3) is worth this many developed neighbours
+    minBody: 12,
+    fullBody: 60,
+  },
   // Road hierarchy (owner 2026-12-06, option A; sim/roadHierarchy.ts). PROTOTYPE: on only with ?debug=true (main.ts).
   // Homes like quiet streets, shops like busy roads. Avenues and highways are "busy" in proportion to the trips they
   // carry, not their class: a quiet avenue barely counts, a full one does.
