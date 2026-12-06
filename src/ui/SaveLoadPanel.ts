@@ -82,13 +82,13 @@ export class SaveLoadPanel {
 
   /** Download the current city as a save file. */
   private _export(): void {
-    const name = prompt(t('ui.saveLoad.exportNamePrompt'), 'My City');
+    const name = prompt(t('ui.saveLoad.exportNamePrompt'), t('ui.saveLoad.defaultCityName'));
     if (name === null) return; // cancelled
-    const text = this.manager.exportGame(this.getWorld(), name || 'My City');
+    const text = this.manager.exportGame(this.getWorld(), name || t('ui.saveLoad.defaultCityName'));
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = saveFileName(name || 'My City');
+    a.download = saveFileName(name || t('ui.saveLoad.defaultCityName'));
     document.body.appendChild(a);
     a.click();
     a.remove();

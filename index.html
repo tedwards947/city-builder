@@ -7,6 +7,9 @@
   <title>Concretta</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* CJK: pick the system font that has the right glyph shapes for the language. */
+    html[lang^="zh"] body, html[lang^="zh"] button, html[lang^="zh"] input, html[lang^="zh"] select, html[lang^="zh"] textarea { font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif; }
+    html[lang^="ja"] body, html[lang^="ja"] button, html[lang^="ja"] input, html[lang^="ja"] select, html[lang^="ja"] textarea { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Yu Gothic", Meiryo, -apple-system, BlinkMacSystemFont, sans-serif; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a1a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #eee; touch-action: none; }
     /* A game, not a page: no text selection or long-press callout anywhere (owner, 2026-12-04: a stray
        selection got stuck on the HUD text). Fields the player types into keep it. */

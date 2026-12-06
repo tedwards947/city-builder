@@ -200,6 +200,10 @@ export interface TranslationSchema {
       overKicker: string; overTitle: string; overText: string; inOffice: string; peakPopulation: string; finalBalance: string;
       years: string; months: string; loadSave: string; newCity: string;
     };
+    music: {
+      nowPlaying: string; none: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
+      styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical', string>;
+    };
     saveLoad: {
       saveGame: string;
       loadGame: string;
@@ -207,6 +211,7 @@ export interface TranslationSchema {
       saveNamePrompt: string;
       exportFile: string;
       exportNamePrompt: string;
+      defaultCityName: string;
       importFile: string;
       importFailed: string;
       loadFailed: string;

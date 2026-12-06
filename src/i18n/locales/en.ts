@@ -285,6 +285,10 @@ export const en: TranslationSchema = {
       loadSave: "Load save",
       newCity: "New city",
     },
+    music: {
+      nowPlaying: "Now Playing", none: "None", pickSong: "Pick a song", musicVolume: "Music volume", effectsVolume: "Effects volume", songs: "Songs", loading: "Songs are still loading…",
+      styles: { ambient: "Ambient", classical: "Classical", country: "Country", edm: "Electronic", molam: "Molam", tropical: "Tropical House" },
+    },
     saveLoad: {
       saveGame: "Save Game",
       loadGame: "Load Game",
@@ -292,6 +296,7 @@ export const en: TranslationSchema = {
       saveNamePrompt: "Save name:",
       exportFile: "Export to file…",
       exportNamePrompt: "Name for the exported city:",
+      defaultCityName: "My City",
       importFile: "Import from file…",
       importFailed: "Could not load that file: {reason}",
       loadFailed: "Could not load that city: {reason}",
