@@ -68,6 +68,7 @@ import {identityAt} from "../sim/identity";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
+import {landValueEffect} from "./landValueInfo";
 import {roadBusyText, roadFeelText} from "./roadFeelInfo";
 
 /** The lot's problems as chips, in the colours of the map badges ('' if it has none). */
@@ -931,7 +932,12 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
 
       const landValue = world.layers.landValue[i];
       const lvKey = landValue < 60 ? "landValue.low" : landValue < 110 ? "landValue.medium" : landValue < 160 ? "landValue.good" : "landValue.prime";
-      det += `<div class="ti-detail">${t("ui.tileInfo.landValue", {value: landValue, label: t(lvKey)})}</div>`;
+      const lvEffect = landValueEffect(world, tx, ty);
+      const lvParams = {value: landValue, label: t(lvKey)};
+      if (lvEffect && lvEffect.mult !== null) det += `<div class="ti-detail">${t("ui.tileInfo.landValueTax", {...lvParams, mult: (Math.round(lvEffect.mult * 10) / 10).toFixed(1)})}</div>`;
+      else if (lvEffect) det += `<div class="ti-detail">${t("ui.tileInfo.landValueIndustry", lvParams)}</div>`;
+      else det += `<div class="ti-detail">${t("ui.tileInfo.landValue", lvParams)}</div>`;
+      if (lvEffect?.drag) det += `<div class="ti-detail" style="color:#c9a">${t(`ui.tileInfo.landValueHeldBack.${lvEffect.drag}`)}</div>`;
 
       const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
       if (pollution > 0) det += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: pollution, label: t(level3(pollution))})}</div>`;
