@@ -65,9 +65,9 @@ export const ja: DeepPartial<TranslationSchema> = {
       distress:
         "困窮度：{distress}/{threshold}。条件が満たされず、廃墟になるおそれがあります",
       landValue: "地価：{value}（{label}）",
-      landValueTax: "地価：{value}（{label}）、税収は{mult}倍",
-      landValueIndustry: "地価：{value}（{label}）。工業は一定の税率",
-      landValueHeldBack: { traffic: "近くの渋滞で下がっています", industry: "隣の工業で下がっています", pollution: "汚染で下がっています" },
+      landValueTax: "地価：{value}（{label}）、{mult}倍の税を納めます",
+      landValueIndustry: "地価：{value}（{label}）。工業は一定の税率で納めます。",
+      landValueHeldBack: { traffic: "近くの交通渋滞で抑えられています", industry: "隣の工業で抑えられています", pollution: "汚染で抑えられています" },
       pollution: "汚染：{value}（{label}）",
       crime: "犯罪：{value}（{label}）",
       education: "教育：{value}（{label}）",
