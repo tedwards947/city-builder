@@ -115,3 +115,19 @@ describe('one-per-city items', () => {
     expect([...once].sort()).toEqual(['airport', 'fireHq', 'generalHospital', 'museum', 'nuclearPlant', 'policeHq', 'sewageWorks', 'stadium', 'university', 'waterworks']);
   });
 });
+
+describe('toolbar prices in other languages', () => {
+  it('keeps the amount apart from its unit, and builds both from the locale', async () => {
+    const { setLocale, loadLocale } = await import('../i18n');
+    const road = toolPrice('road');
+    expect(road.amount && road.cost?.startsWith(road.amount)).toBe(true);
+    try {
+      await loadLocale('ja');
+      const ja = toolPrice('road');
+      expect(ja.amount).toBe(road.amount);
+      expect(ja.cost).toBe(`${road.amount}／マス`);
+      expect(ja.upkeep).toMatch(/／マス／ティック$/);
+      expect(toolPrice('hospital').upkeep).toMatch(/／ティック$/);
+    } finally { setLocale('en'); }
+  });
+});

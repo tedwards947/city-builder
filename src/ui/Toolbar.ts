@@ -249,23 +249,31 @@ function money(n: number): string {
   return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(2));
 }
 
-/** Price and upkeep of a tool, read from BALANCE so they cannot drift from the sim. */
-export function toolPrice(tool: Tool): { cost?: string; upkeep?: string } {
+/**
+ * Price and upkeep of a tool, read from BALANCE so they cannot drift from the sim. `cost` is the price with its unit
+ * ("$40 / tile", localised); `amount` the price alone, for the fly-out's narrow column.
+ */
+export function toolPrice(tool: Tool): { cost?: string; amount?: string; upkeep?: string } {
   const roadClass = roadClassForTool(tool);
   if (roadClass !== undefined) {
-    const rc = BALANCE.roadClasses[roadClass];
-    return { cost: money(rc.cost) + ' / tile', upkeep: money(rc.maintenance) + '/tile/tick' };
+    const rc = BALANCE.roadClasses[roadClass], price = money(rc.cost);
+    return { cost: t('ui.toolbar.perTile', { price }), amount: price, upkeep: t('ui.toolbar.perTilePerTick', { price: money(rc.maintenance) }) };
   }
   const kind = BUILDING_KIND[tool];
   if (kind !== undefined) {
-    const b = BALANCE.buildings[kind];
-    return { cost: money(b.cost), upkeep: money(buildingUpkeep(kind)) + '/tick' };
+    const b = BALANCE.buildings[kind], price = money(b.cost);
+    return { cost: price, amount: price, upkeep: t('ui.toolbar.perTick', { price: money(buildingUpkeep(kind)) }) };
   }
   const flat = flatCost(tool);
   // A tool whose price is set to 0 (zoning, since it became free) is free, not "$0 / tile".
-  if (flat === 0) return { cost: t('ui.toolbar.free') };
-  return flat !== undefined ? { cost: money(flat) + (tool === 'trees' ? ' / tree' : ' / tile') } : {};
+  if (flat === 0) return { cost: t('ui.toolbar.free'), amount: t('ui.toolbar.free') };
+  if (flat === undefined) return {};
+  const price = money(flat);
+  return { cost: t(tool === 'trees' ? 'ui.toolbar.perTree' : 'ui.toolbar.perTile', { price }), amount: price };
 }
+
+/** A label and its value side by side, in the order the language puts them. */
+const labelled = (label: string, value: string): string => t('ui.toolbar.labelValue', { label, value });
 
 /** Every pickable item, families flattened. */
 export function toolbarItems(): ToolbarItem[] {
@@ -465,11 +473,11 @@ export class Toolbar {
       row.type = 'button';
       row.appendChild(node('span', 'tb-name')).textContent = t('ui.toolbar.' + item.key);
       if (SHOW_PC_NEAR_HOMES && item.tool !== undefined && toolNuisanceRadius(item.tool) > 0) {
-        row.appendChild(node('span', 'tb-pc')).textContent = PC_SYMBOL + ' ' + t('ui.toolbar.pcNearHomes');
+        row.appendChild(node('span', 'tb-pc')).textContent = labelled(PC_SYMBOL, t('ui.toolbar.pcNearHomes'));
       }
-      const cost = item.tool !== undefined ? toolPrice(item.tool).cost : undefined;
+      const amount = item.tool !== undefined ? toolPrice(item.tool).amount : undefined;
       if (blocked) row.appendChild(node('span', 'tb-lock')).textContent = blocked;
-      else if (cost) row.appendChild(node('span', 'tb-cost')).textContent = cost.replace(' / tile', '').replace(' / tree', '');
+      else if (amount) row.appendChild(node('span', 'tb-cost')).textContent = amount;
       if (blocked) row.setAttribute('aria-disabled', 'true');
       row.addEventListener('click', () => { if (blockedLabel(item)) return; this.open = null; this.pick(item); this.render(); });
       this.hover(row, () => this.itemTip(item), fly);
@@ -581,14 +589,14 @@ export class Toolbar {
     const kind = item.tool !== undefined ? BUILDING_KIND[item.tool] : undefined;
     const earns = kind !== undefined && (BALANCE.politicalCapital.service.perResident[kind] ?? 0) > 0;
     return {
-      pc: radius > 0 ? PC_SYMBOL + ' ' + t('ui.toolbar.pcWithin', { n: radius })
-        : earns ? PC_SYMBOL + ' ' + t('ui.toolbar.pcEarns') : undefined,
+      pc: radius > 0 ? labelled(PC_SYMBOL, t('ui.toolbar.pcWithin', { n: radius }))
+        : earns ? labelled(PC_SYMBOL, t('ui.toolbar.pcEarns')) : undefined,
       pcNote: radius > 0 ? t('ui.toolbar.pcAvoid') : undefined,
       name: t('ui.toolbar.' + item.key),
       desc: t('ui.toolbarDesc.' + item.key),
       cost: price.cost,
-      upkeep: price.upkeep ? t('ui.toolbar.upkeep') + ' ' + price.upkeep : undefined,
-      hotkey: item.hotkey ? t('ui.toolbar.shortcut') + ' ' + hotkeyLabel(item.hotkey, IS_MAC) : undefined,
+      upkeep: price.upkeep ? labelled(t('ui.toolbar.upkeep'), price.upkeep) : undefined,
+      hotkey: item.hotkey ? labelled(t('ui.toolbar.shortcut'), hotkeyLabel(item.hotkey, IS_MAC)) : undefined,
       hint: item.tool !== undefined && onePerCity.built(item.tool) ? t('ui.toolbar.builtOnce')
         : isRoad
         ? (this.roadMode === 'auto' ? t('ui.roadMode.auto') + ': ' + t('ui.roadMode.autoDesc')

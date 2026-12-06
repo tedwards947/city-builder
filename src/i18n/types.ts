@@ -488,6 +488,13 @@ export interface TranslationSchema {
       menu: string;
       upkeep: string;
       shortcut: string;
+      /** A price per tile, per tree, per tick, per tile per tick: {price} is the amount. */
+      perTile: string;
+      perTree: string;
+      perTick: string;
+      perTilePerTick: string;
+      /** A label and its value side by side ("Upkeep: $40/tick"); swap them for languages that put the value first. */
+      labelValue: string;
       free: string;
       pcNearHomes: string;
       lockedAt: string;
