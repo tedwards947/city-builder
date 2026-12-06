@@ -18,7 +18,7 @@
 // barriers and no lane paint (rebar too, on a run's end).
 
 import type { World } from '../sim/World';
-import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers } from '../sim/freewayPieces';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
 import { freewayNode, freewayVolume, freewayCapacity, freewayLeadFor } from '../sim/TrafficData';
 import { CAR_COLOURS, TRUCK_LEN } from './clay/roads';
 import { buildingShape } from '../sim/buildingShapes';
@@ -217,6 +217,42 @@ export function drawFreewayStub(ctx: Ctx, world: World, edge: number, tx: number
   }
   ctx.restore();
 }
+
+/**
+ * Where a "not joined" pin goes (render/clay/problemPins.ts, kind 'freeway'): over each piece that joins nothing, and
+ * at each run end that meets nothing (not a piece, not the map's edge: a freeway point's mouth carries it on). In tiles
+ * from the map's corner, at deck height. Worked out again only when the freeway layer or the buildings change.
+ */
+export function freewayUnjoinedSpots(world: World): readonly { x: number; y: number }[] {
+  const memo = spotsMemo;
+  if (memo && memo.world === world && memo.fv === world.freewayVersion && memo.edits === world.grid.edits) return memo.spots;
+  const { width, height } = world.grid, spots: { x: number; y: number }[] = [];
+  for (const p of freewayPieces(world)) {
+    if (freewayPieceJoined(p.links)) continue;
+    const b = world.buildings.find((q) => q.ty * width + q.tx === p.anchor);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [dx, dy] of buildingShape(p.kind, b?.rot ?? 0)) { x0 = Math.min(x0, dx); y0 = Math.min(y0, dy); x1 = Math.max(x1, dx); y1 = Math.max(y1, dy); }
+    const ax = p.anchor % width, ay = (p.anchor - ax) / width;
+    spots.push({ x: ax + (x0 + x1 + 1) / 2, y: ay + (y0 + y1 + 1) / 2 });
+  }
+  if (world.freewayVersion !== 0) {
+    const pieceAt = (tx: number, ty: number): boolean => world.grid.inBounds(tx, ty) && isFreewayPiece(world.layers.building[ty * width + tx]);
+    for (let i = 0; i < width * height; i++) {
+      if (!hasFreeway(world, i) || isFreewayCorner(world, i) || !isFreewayLead(world, i)) continue;
+      const tx = i % width, ty = (i - tx) / width, side = freewaySide(world, i), links = freewayLinks(world, i);
+      const alongX = side === LINK_N || side === LINK_S, mid = side === LINK_S || side === LINK_E ? 1 : 0;
+      const ends: [number, number, number][] = alongX ? [[LINK_W, -1, 0], [LINK_E, 1, 0]] : [[LINK_N, 0, -1], [LINK_S, 0, 1]];
+      for (const [dir, ox, oy] of ends) {
+        if ((links & dir) || !world.grid.inBounds(tx + ox, ty + oy) || pieceAt(tx + ox, ty + oy)) continue;
+        // The middle of the pair's open end: across the pair, on the lead's edge that faces the open side.
+        spots.push(alongX ? { x: tx + (ox > 0 ? 1 : 0), y: ty + mid } : { x: tx + mid, y: ty + (oy > 0 ? 1 : 0) });
+      }
+    }
+  }
+  spotsMemo = { world, fv: world.freewayVersion, edits: world.grid.edits, spots };
+  return spots;
+}
+let spotsMemo: { world: World; fv: number; edits: number; spots: { x: number; y: number }[] } | null = null;
 
 /** The face under a deck outline: the outline again, a face's depth lower, with two board-mark lines across it. */
 function face(ctx: Ctx, path: Path2D, T: number, marks: boolean): void {

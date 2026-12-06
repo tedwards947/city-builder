@@ -296,6 +296,10 @@ export const zh: DeepPartial<TranslationSchema> = {
         name: "近期死亡",
         tip: "这里最近有居民去世。疾病水平长时间过高所致。",
       },
+      freeway: {
+        name: "快速路未连通",
+        tip: "这段快速路构件或开放端没有连接任何道路，因此没有车辆使用。用快速路终点或苜蓿叶立交收尾开放端，或继续延伸；匝道需要旁边有快速路、底端有道路。查看它以了解缺少什么。",
+      },
       lots: "{count} 块地",
     },
     route: {

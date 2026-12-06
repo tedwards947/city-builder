@@ -16,7 +16,7 @@ import { eventStatus } from '../sim/eventDays';
 import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
 import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND } from '../sim/constants';
-import { drawFreeway } from './freewayArt';
+import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { drawTrains } from './clay/trains';
@@ -238,7 +238,7 @@ const PROBLEM_BADGE_MIN_TILE = 30;
 /** Below this tile size, districts of one or two lots get no pin. */
 const PROBLEM_SMALL_PIN_MIN_TILE = 10;
 const PROBLEM_PIN_REFRESH_MS = 400;
-const BADGE_KINDS: readonly BadgeKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road', 'death'];
+const BADGE_KINDS: readonly BadgeKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road', 'death', 'freeway'];
 
 /** How many rows behind a building its upper floors can reach on screen (a 26-floor tower rises about 2.4 tiles). */
 const IN_FRONT_ROWS = 3;
@@ -935,6 +935,13 @@ export class CanvasRenderer {
         if (x < -r || y < -r || x > cw + r || y > ch + r) continue;
         badge(x, y, r, pin.kind, pin.count);
       }
+    }
+    // Freeway pieces and run ends that join nothing: a pin on each at every zoom (there are only ever a few), at deck height.
+    const fr = ts >= PROBLEM_BADGE_MIN_TILE ? ts * 0.16 : 9, lift = FREEWAY_LIFT * ts;
+    for (const s of freewayUnjoinedSpots(world)) {
+      const x = camera.worldToScreenX(s.x * TILE_SIZE), y = camera.worldToScreenY(s.y * TILE_SIZE) - lift;
+      if (x < -fr || y < -fr || x > cw + fr || y > ch + fr) continue;
+      badge(x, y, fr, 'freeway', 1);
     }
   }
 

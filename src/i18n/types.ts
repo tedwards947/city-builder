@@ -160,7 +160,7 @@ export interface TranslationSchema {
       identityType: { familySuburb: string; workingClass: string; leafyWealthy: string; downtown: string; creative: string };
     };
     /** Map badges: `name` is the chip / tooltip title, `tip` what it means and what to do. */
-    badge: Record<'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road' | 'death', { name: string; tip: string }> & { lots: string };
+    badge: Record<'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road' | 'death' | 'freeway', { name: string; tip: string }> & { lots: string };
     /** Labels on the trip drawn when a lot is inspected. */
     route: { jobs: string; shops: string; customers: string; workers: string; none: string; noCustomers: string; noWorkers: string };
     airport: { noRoad: string; roadHere: string };
