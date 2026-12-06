@@ -1008,7 +1008,9 @@ export class CanvasRenderer {
 
   private _drawOverlayLegend(ctx: CanvasRenderingContext2D, overlay: Exclude<MapOverlay, 'none'>, viewportH: number): void {
     if (overlay === 'vibe') { this._drawVibeLegend(ctx, viewportH); return; }
-    const lx = 12, ly = viewportH - 30;
+    // The land value key has a line under its bands saying what the value does (owner, 2026-12-06).
+    const note = overlay === 'landValue' ? tr('ui.landValueLegend.tax') : '';
+    const lx = 12, ly = viewportH - 30 - (note ? 18 : 0);
     ctx.globalAlpha = 1.0;
     ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
@@ -1022,7 +1024,8 @@ export class CanvasRenderer {
     let total = 0;
     for (const [, label] of entries) total += 28 + ctx.measureText(label).width;
     ctx.fillStyle = 'rgba(13,27,42,0.78)';
-    ctx.fillRect(lx - 6, ly - 6, total - 2, 22);
+    ctx.fillRect(lx - 6, ly - 6, Math.max(total - 2, note ? ctx.measureText(note).width + 12 : 0), note ? 40 : 22);
+    if (note) { ctx.fillStyle = '#ccc'; ctx.fillText(note, lx, ly + 23); }
     let lxOff = lx;
     for (const [color, label] of entries) {
       ctx.fillStyle = color;
