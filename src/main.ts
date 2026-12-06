@@ -583,7 +583,8 @@ dropAim = () => { input.cancelAim(); };
   window.addEventListener('blur', () => outside.clear());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') outside.clear(); });
 }
-const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => input.cancelAim());
+// ✗ drops the aim and an Auto road's start with it (the start's marker is part of the same plan).
+const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => { input.cancelAim(); input.cancelAutoRoad(); });
 /** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
 function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); state.history.undo(); }
 function redoStep(): void { input.cancelAim(); sfx.redo(state.history.canRedo); redo(); }
@@ -1198,12 +1199,15 @@ function frame(now: number): void {
   paneClose.update();
   {
     const aim = input.aim;
-    if (aim) {
-      const t0 = Math.min(aim.tile.tx, aim.from.tx), t1 = Math.max(aim.tile.tx, aim.from.tx) + 1, u0 = Math.min(aim.tile.ty, aim.from.ty), u1 = Math.max(aim.tile.ty, aim.from.ty) + 1;
+    // Touch, an Auto road started and no end aimed yet: ✗ alone beside the start, to drop it (audit A10).
+    const start = !aim && document.body.classList.contains('hud-touch') ? input.autoRoadStart : null;
+    const a = aim ?? (start ? { tile: start, from: start } : null);
+    if (a) {
+      const t0 = Math.min(a.tile.tx, a.from.tx), t1 = Math.max(a.tile.tx, a.from.tx) + 1, u0 = Math.min(a.tile.ty, a.from.ty), u1 = Math.max(a.tile.ty, a.from.ty) + 1;
       aimConfirm.update({
         x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
         y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
-      }, window.innerWidth, window.innerHeight);
+      }, window.innerWidth, window.innerHeight, !aim);
     } else aimConfirm.update(null, window.innerWidth, window.innerHeight);
   }
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
