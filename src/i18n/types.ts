@@ -703,3 +703,6 @@ export interface TranslationSchema {
     [key: string]: string;
   };
 }
+
+/** A translation file may leave keys out; the English string is used for any it misses. */
+export type DeepPartial<T> = T extends readonly string[] ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;

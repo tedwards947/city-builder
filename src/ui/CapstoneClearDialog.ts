@@ -53,7 +53,7 @@ export class CapstoneClearDialog {
       count: list.length,
       what: t(whatKey(kind, list.length)),
       capstone: t(BUILDING_NAME[kind]),
-      amount: '$' + upkeepPerDay(list).toLocaleString(),
+      amount: '$' + upkeepPerDay(list).toLocaleString('en-US'),
     });
     this.el.classList.remove('hidden');
     (document.getElementById('capstone-clear-yes') as HTMLButtonElement).focus();

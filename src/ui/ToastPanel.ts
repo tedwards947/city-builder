@@ -15,11 +15,11 @@ const tile = (tx: number, ty: number): ToastPlace => ({ x0: tx, y0: ty, x1: tx, 
 
 /** "3 fires burning with no fire station in reach · 2 buildings damaged". Empty when there is nothing to say. */
 export function fireReportText(burning: number, damaged: number): string {
-  const hurt = damaged === 1 ? t('ui.toast.fireDamagedOne') : damaged > 1 ? t('ui.toast.fireDamagedMany', { n: damaged }) : '';
+  const hurt = damaged === 1 ? t('ui.toast.fireDamagedOne', { n: 1 }) : damaged > 1 ? t('ui.toast.fireDamagedMany', { n: damaged }) : '';
   if (burning <= 0) {
-    return damaged === 1 ? t('ui.toast.fireDamagedOnlyOne') : damaged > 1 ? t('ui.toast.fireDamagedOnlyMany', { n: damaged }) : '';
+    return damaged === 1 ? t('ui.toast.fireDamagedOnlyOne', { n: 1 }) : damaged > 1 ? t('ui.toast.fireDamagedOnlyMany', { n: damaged }) : '';
   }
-  const fires = burning === 1 ? t('ui.toast.fireBurningOne') : t('ui.toast.fireBurningMany', { n: burning });
+  const fires = burning === 1 ? t('ui.toast.fireBurningOne', { n: 1 }) : t('ui.toast.fireBurningMany', { n: burning });
   return hurt ? `${fires} · ${hurt}` : fires;
 }
 
@@ -152,7 +152,7 @@ export class ToastPanel {
       this.showToast(t('ui.toast.lowFundsTitle'), t('ui.toast.lowFundsMsg', { days: Math.max(1, Math.round(p.daysLeft)) }), 'warning');
     };
     this.handlers['debtWarning'] = (p: CityEvents['debtWarning']) => {
-      const money = (n: number) => '$' + Math.round(Math.abs(n)).toLocaleString();
+      const money = (n: number) => '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
       if (p.level === 'half') this.showToast(t('ui.toast.debtHalfTitle'), t('ui.toast.debtHalfMsg', { money: money(p.money), limit: money(p.limit) }), 'warning');
       // With the countdown off (debtGraceDays 0) there is no vote to warn of.
       else this.showToast(t('ui.toast.debtLimitTitle'), t(BALANCE.budget.debtGraceDays > 0 ? 'ui.toast.debtLimitMsg' : 'ui.toast.debtLimitNoVoteMsg', { limit: money(p.limit) }), 'alert');
