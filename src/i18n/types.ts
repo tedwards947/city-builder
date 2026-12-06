@@ -28,6 +28,9 @@ export interface TranslationSchema {
       bigLotStreak: string;
       distress: string;
       landValue: string;
+      landValueTax: string;
+      landValueIndustry: string;
+      landValueHeldBack: Record<'traffic' | 'industry' | 'pollution', string>;
       pollution: string;
       crime: string;
       education: string;

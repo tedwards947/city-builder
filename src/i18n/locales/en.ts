@@ -64,6 +64,9 @@ export const en: TranslationSchema = {
       distress:
         "Distress: {distress}/{threshold} — conditions unmet, risk of abandonment",
       landValue: "Land value: {value} ({label})",
+      landValueTax: "Land value: {value} ({label}), pays {mult}× tax",
+      landValueIndustry: "Land value: {value} ({label}). Industry pays a fixed rate",
+      landValueHeldBack: { traffic: "Held back by traffic jams nearby", industry: "Held back by industry next door", pollution: "Held back by pollution" },
       pollution: "Pollution: {value} ({label})",
       crime: "Crime: {value} ({label})",
       education: "Education: {value} ({label})",
