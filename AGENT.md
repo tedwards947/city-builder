@@ -60,7 +60,7 @@ src/
     DemandChart, MusicPanel, hudCollapse (touch screens: toolbar folds behind
     #tools-toggle, city pane folds to PC/money/population/date; body.hud-touch)
   audio/               MusicManager.ts, compose.ts, tracks/, variants/, sketches/
-  i18n/                index.ts, types.ts, locales/en.ts
+  i18n/                index.ts, types.ts, locales/en.ts, zh.ts (Simplified Chinese), ja.ts
   data/
     balance.ts
   __tests__/
@@ -288,3 +288,6 @@ Usage runs out fast with many sessions at once, so every session follows these:
 - **Browser screenshots only when a visual change needs eyes**, and mock pages only when the owner asked for a review.
 - **Routine, well-specified jobs go to HAIKU1** (status checks, small doc edits, re-running scripts, nightly summaries).
 - **Compaction is the owner's job** (`/compact`). When you reach a natural pause (a PR merged, waiting on someone), end your message to the owner or PM with "good time to compact".
+
+**Translations (owner, 2026-12-06).** Player text ships in English, Simplified Chinese and Japanese (`src/i18n/locales/en.ts`, `zh.ts`, `ja.ts`). The language comes from `?lang=` or the browser's language, and a missing key falls back to English at runtime. **Any new or changed English string ships with its zh and ja strings in the same PR.** If you can't translate it well, ask HAIKU1 (`city-builder-06`), the standing translator, before merging. Terms follow `docs/LOC_GLOSSARY.md`. Style follows `docs/COPY_STYLE.md`. Big batches (a whole feature's strings) get a QC pass from CITY-ONCALL, routed through the PM. Never build player text by joining strings in code: use templates with `{placeholders}`, since word order differs by language.
+
