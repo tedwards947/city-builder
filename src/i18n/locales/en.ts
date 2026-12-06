@@ -296,7 +296,7 @@ export const en: TranslationSchema = {
       newCity: "New city",
     },
     music: {
-      nowPlaying: "Now Playing", none: "None", pickSong: "Pick a song", musicVolume: "Music volume", effectsVolume: "Effects volume", songs: "Songs", loading: "Songs are still loading…",
+      nowPlaying: "Now Playing", none: "None", trackLoading: "Loading…", pickSong: "Pick a song", musicVolume: "Music volume", effectsVolume: "Effects volume", songs: "Songs", loading: "Songs are still loading…",
       styles: { ambient: "Ambient", classical: "Classical", country: "Country", edm: "Electronic", molam: "Molam", tropical: "Tropical House" },
     },
     saveLoad: {
@@ -462,9 +462,9 @@ export const en: TranslationSchema = {
     },
     ordinances: {
       title: "Ordinances",
-      upkeep: "upkeep",
-      perDay: "/ day",
-      then: "then",
+      upkeepLine: "upkeep {pc} / day",
+      keepPerDay: "{amounts} / day",
+      thenLine: "then {keep}",
       suspended: "suspended",
       suspendedNote: "Paused while the city is in political debt. No effect, no upkeep.",
       askEnact: "Enact {name}?",
