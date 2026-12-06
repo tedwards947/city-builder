@@ -69,7 +69,7 @@ import {developedYears, isEstablished, establishedAfterYears} from "../sim/estab
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
 import {landValueEffect} from "./landValueInfo";
-import {roadBusyText, roadFeelText} from "./roadFeelInfo";
+import {roadBusyText, roadFeelText, waterfrontText} from "./roadFeelInfo";
 
 /** The lot's problems as chips, in the colours of the map badges ('' if it has none). */
 function problemChips(world: World, i: number): string {
@@ -924,6 +924,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         det += identityRow(world, tx, ty, true);
         const feel = roadFeelText(world, tx, ty);
         if (feel) det += `<div class="ti-detail" style="color:#9ab">${feel}</div>`;
+        const shore = waterfrontText(world, tx, ty);
+        if (shore) det += `<div class="ti-detail" style="color:#9ab">${shore}</div>`;
         const distress = world.layers.distress[i];
         if (!isAbandoned && distress > 0) {
           det += `<div class="ti-detail" style="color:#cc5">${t("ui.tileInfo.distress", {distress, threshold: BALANCE.abandonment.abandonThreshold})}</div>`;
