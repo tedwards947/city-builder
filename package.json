@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "i18n:snapshot": "I18N_SNAPSHOT=write vitest run src/__tests__/i18nGuard.test.ts",
     "bench": "node scripts/bench.mjs",
     "gen-city": "node scripts/gen-city.mjs",
     "gen-showcase": "node scripts/gen-showcase.mjs",
