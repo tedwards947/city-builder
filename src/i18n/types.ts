@@ -207,7 +207,7 @@ export interface TranslationSchema {
       years: string; months: string; loadSave: string; newCity: string;
     };
     music: {
-      nowPlaying: string; none: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
+      nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
       styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical', string>;
     };
     saveLoad: {
@@ -356,9 +356,9 @@ export interface TranslationSchema {
     };
     ordinances: {
       title: string;
-      upkeep: string;
-      perDay: string;
-      then: string;
+      upkeepLine: string;
+      keepPerDay: string;
+      thenLine: string;
       suspended: string;
       suspendedNote: string;
       askEnact: string;

@@ -469,6 +469,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     },
     music: {
       nowPlaying: "正在播放",
+      trackLoading: "加载中…",
       none: "无",
       pickSong: "选择歌曲",
       musicVolume: "音乐音量",
@@ -637,9 +638,9 @@ export const zh: DeepPartial<TranslationSchema> = {
     },
     ordinances: {
       title: "法令",
-      upkeep: "维护",
-      perDay: "/天",
-      then: "之后",
+      upkeepLine: "维护 {pc} /天",
+      keepPerDay: "{amounts} /天",
+      thenLine: "之后 {keep}",
       suspended: "已暂停",
       suspendedNote: "城市负债期间暂停。无效果，无维护费。",
       askEnact: "颁布{name}？",

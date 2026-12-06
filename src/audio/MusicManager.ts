@@ -1,4 +1,5 @@
 import type { Track } from './types';
+import { t as tr } from '../i18n';
 import { makeRoom, playInstrument } from './instruments';
 
 const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -261,7 +262,7 @@ export class MusicManager {
   }
 
   public getTrackName(): string { 
-    if (this.tracks.length === 0) return "Loading...";
+    if (this.tracks.length === 0) return tr('ui.music.trackLoading');
     return this.tracks[this.currentTrackIndex].name; 
   }
   

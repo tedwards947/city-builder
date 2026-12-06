@@ -1,6 +1,8 @@
 // How political capital amounts are written everywhere in the interface:
 // a diamond and a number, e.g. "◆ 12", "+◆ 9", "−◆ 3.5".
 
+import { t } from '../i18n';
+
 export const PC_SYMBOL = '◆';
 
 /** A PC amount without a sign: whole numbers as they are, small fractions to one decimal. */
@@ -22,7 +24,7 @@ export function pcDelta(delta: number): string {
  */
 export function pcRate(perDay: number): string {
   if (Math.abs(perDay) < 0.05) return '';
-  return (perDay < 0 ? '−' : '+') + Math.abs(perDay).toFixed(1) + '/day';
+  return t('ui.econ.perDay', { amount: (perDay < 0 ? '−' : '+') + Math.abs(perDay).toFixed(1) });
 }
 
 /**

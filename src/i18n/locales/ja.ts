@@ -287,7 +287,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       newCity: "新しい市",
     },
     music: {
-      nowPlaying: "再生中", none: "なし", pickSong: "曲を選ぶ",
+      nowPlaying: "再生中", none: "なし", trackLoading: "読み込み中…", pickSong: "曲を選ぶ",
       musicVolume: "音楽の音量", effectsVolume: "効果音の音量", songs: "曲", loading: "曲を読み込み中です…",
       styles: { ambient: "アンビエント", classical: "クラシック", country: "カントリー", edm: "エレクトロニック", molam: "モーラム", tropical: "トロピカルハウス" },
     },
@@ -451,9 +451,9 @@ export const ja: DeepPartial<TranslationSchema> = {
     },
     ordinances: {
       title: "条例",
-      upkeep: "維持費",
-      perDay: "／日",
-      then: "その後",
+      upkeepLine: "維持費 {pc} ／日",
+      keepPerDay: "{amounts} ／日",
+      thenLine: "その後 {keep}",
       suspended: "停止中",
       suspendedNote: "市が政治的負債を抱えている間は停止します。効果も維持費もありません。",
       askEnact: "{name} を制定しますか？",

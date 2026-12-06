@@ -41,7 +41,7 @@ export function ordinancePrice(world: World, o: OrdinanceDef): { enact: string; 
   if (dailyMoney > 0) keep.push('$' + dailyMoney.toLocaleString('en-US'));
   return {
     enact: PC_SYMBOL + ' ' + pcAmount(enactCost),
-    keep: keep.length ? keep.join(' + ') + ' ' + t('ui.ordinances.perDay') : '',
+    keep: keep.length ? t('ui.ordinances.keepPerDay', { amounts: keep.join(' + ') }) : '',
   };
 }
 
@@ -103,7 +103,7 @@ export class OrdinancePanel {
     this.root.textContent = '';
     const head = el('div', 'ord-head', t('ui.ordinances.title'));
     const upkeep = ordinanceUpkeep(world);
-    if (upkeep > 0) head.append(el('span', 'ord-upkeep', t('ui.ordinances.upkeep') + ' ' + PC_SYMBOL + ' ' + pcAmount(upkeep) + ' ' + t('ui.ordinances.perDay')));
+    if (upkeep > 0) head.append(el('span', 'ord-upkeep', t('ui.ordinances.upkeepLine', { pc: PC_SYMBOL + ' ' + pcAmount(upkeep) })));
     this.root.append(head);
 
     const list = el('div', 'ord-list');
@@ -122,7 +122,7 @@ export class OrdinancePanel {
       const price = ordinancePrice(world, o);
       const cost = el('div', 'ord-cost');
       cost.append(el('span', 'ord-pc', price.enact));
-      if (price.keep) cost.append(el('small', '', t('ui.ordinances.then') + ' ' + price.keep));
+      if (price.keep) cost.append(el('small', '', t('ui.ordinances.thenLine', { keep: price.keep })));
       const on = state === 'on' || state === 'suspended';
       const sw = el('button', 'ord-switch' + (on ? ' on' : ''));
       sw.type = 'button';
