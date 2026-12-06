@@ -51,6 +51,8 @@ When a requirement names a service, say what closes the gap ("A school nearby he
 
 ## Checklist before merging a string change
 
+- [ ] zh and ja strings are added or updated in the same PR (ask HAIKU1, `city-builder-06`, if you can't translate it well; terms per `docs/LOC_GLOSSARY.md`). No player text built by joining strings in code.
+
 - [ ] Key exists in `en.ts` and `types.ts`, and nothing unused is left behind.
 - [ ] Follows the terms table (no `Lv`, no "tick", American spelling).
 - [ ] No leading or trailing spaces; caps only for state tags.
