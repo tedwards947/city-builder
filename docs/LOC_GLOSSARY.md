@@ -22,6 +22,7 @@ Status: drafted 2026-12-06 by HAIKU1; reviewed by CITY-ONCALL (QC) the same day,
 | neighborhood trust | 街区信任 | 地区の信頼 | Gloss in tutorial later; see style guide. |
 | identity (neighborhood type) | 街区性格 | 地区の性格 | Player term once the PC redesign ships. |
 | level | 级 | レベル | "level 2 of 3" becomes 第 2 级 / 全 3 级 and レベル 2 / 3. |
+| land value | 土地价值 (toolbar button: 地价) | 地価 (button and label the same) | Map view and tile info use the full term. Bands: zh 低 / 中 / 良好 / 黄金, ja 低い / 普通 / 良い / 最上級. |
 | bulldoze | 拆除 | 撤去 | The tool (label too) and its verb. "Bulldoze" in the English is a verb; the Japanese noun 撤去 keeps it neutral. |
 | ordinance | 法令 | 条例 | zh: SimCity 4 term, short enough for the budget row. |
 | capstone | 地标建筑 | シンボル建築 | Large unique buildings that replace older ones. |
