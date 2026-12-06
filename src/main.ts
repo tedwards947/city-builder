@@ -154,6 +154,9 @@ const state = {
 // refusal toast. Without ?debug=true shipped play is unchanged.
 if (DEBUG) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: object }).localTrust,
   { enabled: true, cityGate: false, homeShare: 0.25, refillDays: 30, spill: 0.15 });
+// ?debug=true also plays the road hierarchy prototype (owner 2026-12-06, option A; sim/roadHierarchy.ts): homes like
+// quiet streets, shops like busy avenues. Without ?debug=true shipped play is unchanged.
+if (DEBUG) (BALANCE.roads.hierarchy as { enabled: boolean }).enabled = true;
 
 // Developer tools, only with ?debug=true.
 const trafficTuning = DEBUG

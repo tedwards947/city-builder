@@ -23,6 +23,7 @@ import { portIndustrialDemandMult } from '../seaport';
 import { buildingDemandMult } from '../buildingTraffic';
 import { commuterWorkerLevels } from '../commuters';
 import { freewayNuisanceIfAny } from '../freewayNuisance';
+import { roadHierarchyOn, updateRoadFeel, roadLandValue, jamShares } from '../roadHierarchy';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
@@ -116,9 +117,12 @@ export class LandValueSystem {
     // 1. Highest congestion on a road within 2 tiles.
     for (let y = sy0; y <= sy1; y++) cong.fill(0, y * width + sx0, y * width + sx1 + 1);
     const { roads, roadCount } = world.index;
+    // Road hierarchy (prototype): the jam penalty counts trips, not how full the road is, so a full street (20 trips)
+    // weighs a quarter of a full avenue (80). Avenues and highways are as before (sim/roadHierarchy.ts jamShare).
+    const share = roadHierarchyOn() ? jamShares() : null;
     for (let k = 0; k < roadCount; k++) {
       const ri = roads[k];
-      const c = congestion[ri];
+      const c = share === null ? congestion[ri] : Math.round(congestion[ri] * share[roadClass[ri]]);
       if (c === 0 || roadClass[ri] === 0) continue;
       const rx = ri % width, ry = (ri - rx) / width;
       const ax0 = Math.max(sx0, rx - 2), ax1 = Math.min(sx1, rx + 2);
@@ -131,6 +135,9 @@ export class LandValueSystem {
     // 2. Each tile's own terms (living beside a freeway among them: sim/freewayNuisance.ts), then the congestion penalty.
     const noise = freewayNuisanceIfAny(world);
     const noisePenalty = BALANCE.freeway.nuisance.landValue / 255;
+    // Road hierarchy (sim/roadHierarchy.ts; prototype, off unless enabled): quiet streets for homes, busy roads for shops.
+    const feel = roadHierarchyOn() ? updateRoadFeel(world) : null;
+    const shopJam = BALANCE.roads.hierarchy.shopJam;
     for (let y = region.y0; y <= region.y1; y++) {
       const rowNear = y >= sy0 && y <= sy1;
       for (let x = region.x0; x <= region.x1; x++) {
@@ -141,7 +148,8 @@ export class LandValueSystem {
         target += water[i] ? LV.waterBonus   : 0;
         target -= poll[i] * LV.pollutionPenalty;
         if (noise !== null && noise[i] !== 0) target -= noise[i] * noisePenalty;
-        if (rowNear && x >= sx0 && x <= sx1) target -= cong[i] * LV.congestionPenalty;
+        if (rowNear && x >= sx0 && x <= sx1) target -= cong[i] * LV.congestionPenalty * (feel !== null && zone[i] === ZONE_C ? shopJam : 1);
+        if (feel !== null) target += roadLandValue(world, feel, i);
         acc[i] = target;
       }
     }

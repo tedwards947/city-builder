@@ -590,6 +590,38 @@ export const BALANCE = {
     2: { cost: 50,  maintenance: 0.12, capacity: 80,  speedMult: 1.4 }, // Avenue
     3: { cost: 150, maintenance: 0.35, capacity: 200, speedMult: 2.0 }, // Highway
   } as Record<number, { cost: number; maintenance: number; capacity: number; speedMult: number }>,
+  // Road hierarchy (owner 2026-12-06, option A; sim/roadHierarchy.ts). PROTOTYPE: on only with ?debug=true (main.ts).
+  // Homes like quiet streets, shops like busy roads. Avenues and highways are "busy" in proportion to the trips they
+  // carry, not their class: a quiet avenue barely counts, a full one does.
+  //   busyVolume    trips on an avenue or highway tile that count as fully busy (an avenue's capacity is 80).
+  //   highwayMult   a highway's trips count this much more (it is louder for the same traffic).
+  //   reach         homes feel a busy road within this many tiles (manhattan); weight 1 beside it, falling to 1/2 at the edge.
+  //   quietBonus    land value for a home whose road access is streets only, × (1 − the noise it feels).
+  //   noisePenalty  land value off a home at full noise.
+  //   shopBonus     land value for a shop fronting a busy avenue or highway, × how busy (the busiest it touches).
+  //   quietShopPenalty  land value off a shop with no busy road beside it, × (1 − how busy): no passing trade.
+  //   streetJamShare    what a street's congestion counts for in land value's jam penalty (avenues and highways 1):
+  //                     a full street carries a quarter of a full avenue's trips; 0.5 keeps some of the old sting.
+  //   shopJam       share of the jam penalty shops feel (traffic is their customers).
+  //   homeGrowth    homes grow up to this much faster on a quiet street and this much slower at full noise (× growth chance).
+  //   shopGrowth    shops grow up to this much faster fronting a busy road.
+  // Industry is indifferent (its tax does not read land value).
+  roads: {
+    hierarchy: {
+      enabled: false as boolean,
+      busyVolume: 80,
+      highwayMult: 1.5,
+      reach: 2,
+      quietBonus: 10,
+      noisePenalty: 12,
+      shopBonus: 18,
+      quietShopPenalty: 16,
+      streetJamShare: 0.5,
+      shopJam: 0.25,
+      homeGrowth: 0.15,
+      shopGrowth: 0.2,
+    },
+  },
   // Freeways (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3 to set: nothing a player can reach
   // lays a freeway yet. Per TILE, and a freeway is 2 tiles wide, so a straight pair costs twice
   // this (1,200 to build, 2 to keep up: an elevated rail tile is 1,200 / 1.5, a highway tile 150 / 0.35).
