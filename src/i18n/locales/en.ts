@@ -394,6 +394,9 @@ export const en: TranslationSchema = {
       needsDockSite: "A seaport needs its yard on free land and its docks on open water.",
       onePerCity: "The city already has one. Only one can be built.",
       lockedBuilding: "The city is not big enough for this yet.",
+      reservedHighway: "This tile is the highway's way into the map. Only a highway can go here.",
+      reservedFreeway: "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
+      reservedRail: "This tile is the railway's way into the map. Only track can go here.",
       noPoliticalCapital:
         "Not enough political capital for this.",
     },

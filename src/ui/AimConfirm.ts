@@ -1,6 +1,7 @@
 // The ✓ and ✗ of "tap to aim, then confirm" (mobile audit A8, docs/MOBILE_AUDIT.md). On a touch screen a tap with a
 // building tool, or a finished drag, only aims: the ghost and price show at the spot, and these two buttons sit beside it.
 // ✓ places or lays it; ✗ drops it. A mouse never sees them.
+// An Auto road's start (the first tap) shows ✗ alone: there is nothing to confirm yet, but it can be dropped (audit A10).
 
 import { t } from '../i18n';
 
@@ -40,11 +41,13 @@ export class AimConfirm {
    * Show the buttons beside the aim, or hide them with `null`. `plan` is the aimed spot or the dragged plan, as a screen
    * rectangle: they sit clear of it (above, else below, else to a side), inside the window, and clear of the controls
    * they could otherwise cover (the tools, a fly-out, the speed bar, the music box, a pane), taking the first free place.
+   * `cancelOnly`: show ✗ alone (an Auto road's start, with no end aimed yet).
    */
-  update(plan: Box | null, width: number, height: number): void {
+  update(plan: Box | null, width: number, height: number, cancelOnly = false): void {
     if (!plan) { this.root.style.display = 'none'; return; }
     this.root.style.display = 'flex';
-    const w = 2 * AIM_BUTTON + GAP, h = AIM_BUTTON, m = 10;
+    this.yes.style.display = cancelOnly ? 'none' : '';
+    const w = cancelOnly ? AIM_BUTTON : 2 * AIM_BUTTON + GAP, h = AIM_BUTTON, m = 10;
     const cx = (plan.x0 + plan.x1) / 2, cy = (plan.y0 + plan.y1) / 2;
     const clampX = (x: number): number => Math.min(Math.max(8, x), width - w - 8);
     const clampY = (y: number): number => Math.min(Math.max(8, y), height - h - 8);

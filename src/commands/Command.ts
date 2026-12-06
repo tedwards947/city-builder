@@ -7,7 +7,9 @@ import type { World } from '../sim/World';
 import { BUILDING_NONE, isFreewayPieceKind } from '../sim/constants';
 
 /** Why execute() refused, when the reason is worth telling the player. */
-export type FailReason = 'funds' | 'politicalCapital' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | 'locked';
+// reserved*: a road tool on an outside connection's tile kept for another kind (sim/connections.ts reservedAgainst).
+// The road command itself fails without a reason (an auto route skips such a tile); the input says it once.
+export type FailReason = 'funds' | 'politicalCapital' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | 'locked' | 'reservedHighway' | 'reservedFreeway' | 'reservedRail';
 
 export abstract class Command {
   /**
