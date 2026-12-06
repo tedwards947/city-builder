@@ -43,6 +43,18 @@ export class Grid {
     this.edits++;
   }
 
+  /**
+   * Mark the tile and every chunk within `reach` tiles of it. For a change that alters how its NEIGHBOURS are
+   * drawn (a freeway piece's foot makes the road beside it a junction): they may be in the next chunk.
+   */
+  markDirtyNear(tx: number, ty: number, reach = 2): void {
+    for (const dy of [-reach, reach]) for (const dx of [-reach, reach]) {
+      const x = Math.min(this.width - 1, Math.max(0, tx + dx)), y = Math.min(this.height - 1, Math.max(0, ty + dy));
+      this.dirtyChunks.add(this.chunkIdOf(x, y));
+    }
+    this.markDirty(tx, ty);
+  }
+
   markAllDirty(): void {
     this.edits++;
     for (let i = 0; i < this.chunkCols * this.chunkRows; i++) {

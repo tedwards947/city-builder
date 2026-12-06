@@ -12,9 +12,11 @@ import { freewayLinks, hasFreeway } from '../sim/freeway';
 import { freewayPieceLinks, freewayPieceJoined } from '../sim/freewayPieces';
 import { BUILDING_FREEWAY_RAMP as RAMP, ROAD_AVENUE, ROAD_STREET } from '../sim/constants';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { LINK_E, LINK_N, LINK_S, LINK_W } from '../sim/rail';
 import { BALANCE } from '../data/balance';
 import { landWorld } from './pcTestWorld';
+import { addFreewayConnection, connectionTiles } from '../sim/connections';
 
 let w: World;
 let history: CommandHistory;
@@ -236,5 +238,76 @@ describe('a ramp turns its ground end to the road', () => {
     expect(both.check.ok).toBe(true);
     expect(both.rot).toBe(plain.rot);
     expect(freewayPieceLinks(w, both.tx, both.ty, RAMP, both.rot).roads.length).toBe(1);
+  });
+});
+
+// ENG2's fuzz test (2026-12-05): a run carried on from an end was never checked against a freeway point's mouth,
+// so its last pair could cover one mouth tile and not the other.
+describe("a plan half on a freeway point's mouth", () => {
+  const S = 47;                                                           // the south edge row
+  const mouthCovered = () => connectionTiles(w, w.connections[0]).map((i) => hasFreeway(w, i));
+
+  it("is refused when the run is carried on from an end (ENG2's layout)", () => {
+    expect(addFreewayConnection(w, at(42, S))).toBe(true);                // mouth (42, S) and (43, S)
+    expect(build(T(29, S - 10), T(29, S - 2), 'x')).toBeNull();
+    const before = deck();
+    const plan = planFreeway(w, T(31, S - 1), T(42, S - 4), 'y');
+    expect(plan.ok).toBe(false);
+    expect(plan.reason).toBe('halfMouth');
+    expect(plan.blocked.length).toBeGreaterThan(0);
+    expect(build(T(31, S - 1), T(42, S - 4), 'y')).not.toBeNull();
+    expect(deck()).toBe(before);
+    expect(mouthCovered()).toEqual([false, false]);
+  });
+
+  it('is refused for a fresh run when neither side covers both tiles', () => {
+    expect(addFreewayConnection(w, at(42, S))).toBe(true);
+    // Along the edge row, stopping on the first mouth tile: the partner to the south is off the map, and to the
+    // north the run is half on the mouth.
+    expect(planFreeway(w, T(36, S), T(42, S), 'x').ok).toBe(false);
+    const north = planFreeway(w, T(36, S), T(42, S), 'x', true);
+    expect(north.ok).toBe(false);
+    expect(north.reason).toBe('halfMouth');
+    expect(build(T(36, S), T(42, S), 'x')).not.toBeNull();
+    expect(deck()).toBe(0);
+  });
+
+  it('still flips a fresh run that can cover both tiles, and a run in line joins', () => {
+    expect(addFreewayConnection(w, at(42, S))).toBe(true);
+    const plan = planFreeway(w, T(43, S - 8), T(43, S), 'y');             // lead on the mouth's second tile: the partner goes west
+    expect(plan.ok).toBe(true);
+    expect(build(T(43, S - 8), T(43, S), 'y')).toBeNull();
+    expect(mouthCovered()).toEqual([true, true]);
+  });
+
+  it('bulldozing one of the two pairs that cover a mouth takes both, and undo puts both back', () => {
+    expect(addFreewayConnection(w, at(42, S))).toBe(true);
+    expect(build(T(36, S - 1), T(46, S - 1), 'x')).toBeNull();            // along the edge: rows S − 1 and S, over the mouth
+    expect(mouthCovered()).toEqual([true, true]);
+    const before = Array.from(w.layers.freeway), tiles = deck();
+    // A pair away from the mouth goes alone.
+    expect(history.run(new BulldozeCommand(38, S - 1))).toBe(true);
+    expect(deck()).toBe(tiles - 2);
+    history.undo();
+    expect(Array.from(w.layers.freeway)).toEqual(before);
+    // The pair on the mouth's second tile: the pair on its first tile goes too, and nothing else.
+    expect(history.run(new BulldozeCommand(43, S - 1))).toBe(true);
+    expect(mouthCovered()).toEqual([false, false]);
+    expect(deck()).toBe(tiles - 4);
+    expect(hasFreeway(w, at(41, S)) && hasFreeway(w, at(44, S))).toBe(true);
+    expect(freewayLinks(w, at(41, S - 1)) & LINK_E).toBe(0);              // the runs left are open ends
+    expect(freewayLinks(w, at(44, S - 1)) & LINK_W).toBe(0);
+    history.undo();
+    expect(Array.from(w.layers.freeway)).toEqual(before);
+    history.redo();
+    expect(mouthCovered()).toEqual([false, false]);
+    expect(deck()).toBe(tiles - 4);
+  });
+
+  it('a freeway point cannot be added where a deck already stands', () => {
+    expect(build(T(20, S - 6), T(20, S), 'y')).toBeNull();                // columns 20 and 21 to the edge
+    expect(addFreewayConnection(w, at(21, S))).toBe(false);               // its first tile is under the deck
+    expect(addFreewayConnection(w, at(19, S))).toBe(false);               // its second tile is
+    expect(addFreewayConnection(w, at(22, S))).toBe(true);
   });
 });

@@ -221,7 +221,6 @@ export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_RAMP_ELEVATED]: "buildings.rampElevated",
   [BUILDING_FREEWAY_RAMP]: "buildings.freewayRamp",
   [BUILDING_FREEWAY_END]: "buildings.freewayEnd",
-  36: "buildings.freewayDiamond",       // BUILDING_FREEWAY_DIAMOND
   37: "buildings.freewayCloverleaf",    // BUILDING_FREEWAY_CLOVERLEAF
   [BUILDING_RAMP_SUBWAY]: "buildings.rampSubway",
   [BUILDING_SUBWAY_STATION]: "buildings.subwayStation",

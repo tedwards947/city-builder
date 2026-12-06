@@ -6,7 +6,9 @@ import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/pl
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
 import { layTestFreeway } from './sim/freewayDemo';
-import { freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRefund } from './sim/freeway';
+import { freewayRunUpkeepPerDay, freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRefund } from './sim/freeway';
+import { isFreewayPiece } from './sim/freewayPieces';
+import { buildingUpkeep } from './sim/serviceValue';
 import { planFreeway } from './input/freewayPlan';
 import { addFreewayConnection } from './sim/connections';
 import { PaneClose } from './ui/PaneClose';
@@ -336,6 +338,14 @@ function showLoadNotes(world: World): void {
   }
   if (world.loadNotes.freewayPiecesRemoved) {
     toastPanel.showToast(t('ui.toast.freewayPiecesTitle'), t('ui.toast.freewayPieces', { n: world.loadNotes.freewayPiecesRemoved, money: formatMoney(world.loadNotes.freewayPiecesRefund ?? 0) }), 'info');
+  }
+  const { freewayDiamondsConverted: made, freewayDiamondsRemoved: gone } = world.loadNotes;
+  if (made || gone) {
+    const parts = [
+      made ? t('ui.toast.freewayDiamondsConverted', { n: made }) : '',
+      gone ? t('ui.toast.freewayDiamondsRemoved', { n: gone, money: formatMoney(world.loadNotes.freewayDiamondsRefund ?? 0) }) : '',
+    ];
+    toastPanel.showToast(t('ui.toast.freewayDiamondsTitle'), parts.filter(Boolean).join(' '), 'info');
   }
   world.loadNotes = {};
 }
@@ -677,6 +687,11 @@ function pcTag(q: PcQuote): { text: string; ok: boolean; note?: string } | undef
   const text = pcLabel(q);
   if (!text || isQuietNuisance(q)) return undefined;   // neighbours objecting to a zone: the tint says it
   return { text, ok: q.affordable, note: pcNote(q, state.world) };
+}
+
+/** "$410/day upkeep" for a price tag. */
+function upkeepPerDayText(perDay: number): string {
+  return t('ui.freeway.upkeepPerDay', { money: formatMoney(Math.round(perDay)) });
 }
 
 /** The homes a plan would upset, tinted; the plan's own tag carries the price. */
@@ -1065,6 +1080,8 @@ function frame(now: number): void {
       roadPreview.pc = pcTag(plan.pc);
       pcPreview = planPcPreview(hoverTile, plan.pc);
     }
+    // What the run costs to keep, a day, after its price and PC (owner 2026-12-05).
+    if (plan.ok && !locked) roadPreview.pc = { ...(roadPreview.pc ?? { text: '', ok: true }), upkeep: upkeepPerDayText(freewayRunUpkeepPerDay(plan.tiles.length)) };
   }
   if (!zonePreview && !roadPreview && hoverTile) {
     pcPreview = hoverPcPreview(state.world, currentTool, hoverTile);
@@ -1107,6 +1124,11 @@ function frame(now: number): void {
   const landscape = isLandscapeTool(currentTool) && hoverTile && state.world.grid.inBounds(hoverTile.tx, hoverTile.ty)
     ? landscapePreview(state.world, currentTool, strokeTiles ?? brushTiles(state.world, hoverTile.tx, hoverTile.ty, landscapeBrush()), hoverTile)
     : null;
+  // A freeway piece (ramp, end, cloverleaf): its upkeep a day after its price and PC (owner 2026-12-05).
+  {
+    const kind = buildingKindForTool(currentTool);
+    if (pcPreview?.money && kind !== undefined && isFreewayPiece(kind)) pcPreview.upkeep = upkeepPerDayText(buildingUpkeep(kind) * BALANCE.ticksPerDay);
+  }
   if (landscape) pcPreview = null;
   // Seats and beds on the map while placing a school or hospital, or looking at one.
   let seatView: { kind: number; gained: readonly number[] } | null = null;

@@ -27,16 +27,15 @@ import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, TERRAIN_WATER } from '../../sim
 export function env(name: string): string | undefined {
   return (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process?.env[name];
 }
-/** Report known issues too (FREEWAY_FUZZ_STRICT=1). */
-export const STRICT = env('FREEWAY_FUZZ_STRICT') === '1';
 const LINK = { N: 1, E: 2, S: 4, W: 8 } as const;
 const opposite = (d: number): number => (d === 1 ? 4 : d === 4 ? 1 : d === 2 ? 8 : 2);
 
 export type WorldKind = 'blank' | 'town' | 'city';
 
 export type Op =
-  | { t: 'drag'; sx: number; sy: number; ex: number; ey: number; axis: 'x' | 'y' | null }
-  | { t: 'piece'; tool: 'freewayRamp' | 'freewayEnd' | 'freewayDiamond' | 'freewayCloverleaf'; x: number; y: number }
+  /** A drag. `via`: corners the pointer went round on its way (every tile between is its trail, as the real pointer leaves it); none: it went straight at the end. */
+  | { t: 'drag'; sx: number; sy: number; ex: number; ey: number; axis: 'x' | 'y' | null; via?: [number, number][] }
+  | { t: 'piece'; tool: 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf'; x: number; y: number }
   | { t: 'road'; tool: 'road' | 'avenue' | 'highway'; x: number; y: number }
   | { t: 'bulldoze'; x: number; y: number }
   | { t: 'entry'; x: number; y: number }
@@ -164,10 +163,9 @@ export function layerViolations(w: World): string[] {
   for (const c of w.connections) {
     if (c.kind !== 'freeway') continue;
     const [a, b] = connectionTiles(w, c);
-    // KNOWN ISSUE (reported to the PM 2026-12-05): a run drawn on from an existing end is never checked against a mouth
-    // (planFreeway's halfOnMouth runs only for fresh runs), so a deck can cover one mouth tile and not the other. Left out
-    // unless FREEWAY_FUZZ_STRICT=1, so the rest of the fuzz stays green until it is settled.
-    if (STRICT && hasFreeway(w, a) !== hasFreeway(w, b)) out.push(`entry mouth ${xy(a)}/${xy(b)} is half covered`);
+    // A deck never covers one mouth tile and not the other: planFreeway refuses such a plan ('halfMouth'), fresh
+    // or carried on from an end (it found this, 2026-12-05).
+    if (hasFreeway(w, a) !== hasFreeway(w, b)) out.push(`entry mouth ${xy(a)}/${xy(b)} is half covered`);
     if (freewayEntryLead(w, c) >= 0) {
       const u = freewayUnit(w, a);
       if (u.length !== 2 || !u.includes(b)) out.push(`entry mouth ${xy(a)} is joined by something that is not a lone pair`);
@@ -199,6 +197,16 @@ export function trafficViolations(w: World): string[] {
   for (const p of freewayPieces(w)) {
     const v = freewayPieceVolumeSafe(d, p.anchor);
     if (!Number.isFinite(v)) out.push(`piece at anchor ${p.anchor}: volume ${v}`);
+  }
+  return out;
+}
+
+/** The tiles a pointer leaves going from (sx, sy) through each corner to (ex, ey), one axis at a time (the freeway tool's trail). */
+export function trailOf(sx: number, sy: number, via: readonly [number, number][], ex: number, ey: number): { tx: number; ty: number }[] {
+  const out = [{ tx: sx, ty: sy }];
+  for (const [tx, ty] of [...via, [ex, ey] as [number, number]]) {
+    let { tx: x, ty: y } = out[out.length - 1];
+    while (x !== tx || y !== ty) { if (x !== tx) x += Math.sign(tx - x); else y += Math.sign(ty - y); out.push({ tx: x, ty: y }); }
   }
   return out;
 }
@@ -253,12 +261,12 @@ export class FuzzRun {
     const attempt = (run: () => boolean): void => {
       const ok = run();
       const after = stateFp(w);
-      if (ok) { this.steps.push({ before, after }); this.redos.length = 0; this.ok[op.t === 'piece' ? op.tool : op.t] = (this.ok[op.t === 'piece' ? op.tool : op.t] ?? 0) + 1; }
+      if (ok) { this.steps.push({ before, after }); this.redos.length = 0; if (op.t === 'drag' && op.via?.length === 2) this.ok.jog = (this.ok.jog ?? 0) + 1; this.ok[op.t === 'piece' ? op.tool : op.t] = (this.ok[op.t === 'piece' ? op.tool : op.t] ?? 0) + 1; }
       else if (after !== before) this.fail(`${op.t}: refused, but it changed the world (money, PC or tiles)`);
     };
     switch (op.t) {
       case 'drag':
-        attempt(() => buildFreeway(w, h, { tx: op.sx, ty: op.sy }, { tx: op.ex, ty: op.ey }, op.axis) === null);
+        attempt(() => buildFreeway(w, h, { tx: op.sx, ty: op.sy }, { tx: op.ex, ty: op.ey }, op.axis, op.via ? trailOf(op.sx, op.sy, op.via, op.ex, op.ey) : null) === null);
         break;
       case 'piece': case 'road': case 'bulldoze': {
         const tool: Tool = op.t === 'bulldoze' ? 'bulldoze' : op.tool;
@@ -365,15 +373,35 @@ export function* randomOps(seed: number, steps: number, run: () => FuzzRun): Gen
     const r = rnd();
     if (r < 0.38) {
       const [sx, sy] = rnd() < 0.55 ? near(ends, 2) : tile();
-      let ex = sx, ey = sy;
+      const clampX = (x: number): number => Math.min(width - 2, Math.max(1, x)), clampY = (y: number): number => Math.min(height - 2, Math.max(1, y));
       const m = rnd();
-      if (m < 0.2) { /* a still click */ }
-      else if (m < 0.55) { if (rnd() < 0.5) ex = Math.min(width - 2, Math.max(1, sx + int(25) - 12)); else ey = Math.min(height - 2, Math.max(1, sy + int(25) - 12)); }
-      else { ex = Math.min(width - 2, Math.max(1, sx + int(25) - 12)); ey = Math.min(height - 2, Math.max(1, sy + int(25) - 12)); }
-      yield { t: 'drag', sx, sy, ex, ey, axis: pick([null, 'x', 'y'] as const) };
+      if (m < 0.14) {
+        yield { t: 'drag', sx, sy, ex: sx, ey: sy, axis: pick([null, 'x', 'y'] as const) };                 // a still click
+      } else if (m < 0.34) {
+        const ex = rnd() < 0.5 ? clampX(sx + int(25) - 12) : sx, ey = ex === sx ? clampY(sy + int(25) - 12) : sy;
+        yield { t: 'drag', sx, sy, ex, ey, axis: pick([null, 'x', 'y'] as const) };                         // straight
+      } else if (m < 0.50) {
+        const ex = clampX(sx + int(25) - 12), ey = clampY(sy + int(25) - 12);
+        yield { t: 'drag', sx, sy, ex, ey, axis: pick([null, 'x', 'y'] as const) };                         // a slant, with no trail
+      } else if (m < 0.62) {
+        // An L drawn round its corner, with the trail that says so.
+        const alongX = rnd() < 0.5, a = 3 + int(14), b = (rnd() < 0.5 ? -1 : 1) * (2 + int(12));
+        yield alongX ? { t: 'drag', sx, sy, ex: clampX(sx + a), ey: clampY(sy + b), axis: 'x', via: [[clampX(sx + a), sy]] } : { t: 'drag', sx, sy, ex: clampX(sx + b), ey: clampY(sy + a), axis: 'y', via: [[sx, clampY(sy + a)]] };
+      } else {
+        // A jog (S or Z): along, across, along again. Offsets from the tightest to wide; the corners back to back or far apart; either way along.
+        const alongX = rnd() < 0.5, sgn = rnd() < 0.5 ? -1 : 1, across = (rnd() < 0.5 ? -1 : 1) * (1 + int(rnd() < 0.5 ? 4 : 12));
+        const first = 1 + int(rnd() < 0.5 ? 4 : 12), last = 2 + int(rnd() < 0.5 ? 6 : 14);
+        if (alongX) {
+          const x1 = clampX(sx + sgn * first), y1 = clampY(sy + across), x2 = clampX(x1 + sgn * last);
+          yield { t: 'drag', sx, sy, ex: x2, ey: y1, axis: 'x', via: [[x1, sy], [x1, y1]] };
+        } else {
+          const y1 = clampY(sy + sgn * first), x1 = clampX(sx + across), y2 = clampY(y1 + sgn * last);
+          yield { t: 'drag', sx, sy, ex: x1, ey: y2, axis: 'y', via: [[sx, y1], [x1, y1]] };
+        }
+      }
     } else if (r < 0.58) {
       const [x, y] = rnd() < 0.6 ? near(ends, 3) : rnd() < 0.5 ? near(decks, 3) : tile();
-      yield { t: 'piece', tool: pick(['freewayRamp', 'freewayEnd', 'freewayDiamond', 'freewayCloverleaf'] as const), x, y };
+      yield { t: 'piece', tool: pick(['freewayRamp', 'freewayEnd', 'freewayCloverleaf'] as const), x, y };
     } else if (r < 0.70) {
       const [x, y] = rnd() < 0.5 ? near(decks, 2) : rnd() < 0.5 ? near(pieceTiles, 3) : tile();
       yield { t: 'bulldoze', x, y };

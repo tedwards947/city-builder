@@ -4,7 +4,7 @@
 // This gives us undo for free and will give us replays later.
 
 import type { World } from '../sim/World';
-import { BUILDING_NONE } from '../sim/constants';
+import { BUILDING_NONE, isFreewayPieceKind } from '../sim/constants';
 
 /** Why execute() refused, when the reason is worth telling the player. */
 export type FailReason = 'funds' | 'politicalCapital' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | 'locked';
@@ -133,7 +133,9 @@ export function restoreTile(world: World, tx: number, ty: number, snap: TileSnap
     world.buildings.push(rot ? { tx, ty, kind: snap.building, rot } : { tx, ty, kind: snap.building });
   }
   world.roadNetDirty = true;
-  world.grid.markDirty(tx, ty);
+  // A freeway piece coming or going changes how the road beside its feet is drawn (render/drawnRoads.ts).
+  if (isFreewayPieceKind(prevBuilding) || isFreewayPieceKind(snap.building)) world.grid.markDirtyNear(tx, ty);
+  else world.grid.markDirty(tx, ty);
 }
 
 // The political cost of wiping a tile lives with the rest of the political

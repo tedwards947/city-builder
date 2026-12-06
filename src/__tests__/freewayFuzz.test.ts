@@ -46,8 +46,19 @@ describe('freeway fuzz: not vacuous', { timeout: 120_000 }, () => {
     const tally: Record<string, number> = {};
     for (const seed of [11, 12, 13, 14, 15, 16]) { check('blank', seed, 120, tally); check('town', seed, 120, tally); }
     for (const what of ['drag', 'bulldoze', 'undo', 'redo', 'saveload', 'traffic']) expect(tally[what] ?? 0, what).toBeGreaterThan(0);
+    expect(tally.jog ?? 0, 'two-corner drags (jogs) that were laid').toBeGreaterThan(0);
     expect(tally.freewayRamp ?? 0, 'ramps').toBeGreaterThan(0);
     expect(tally.freewayCloverleaf ?? 0, 'cloverleafs').toBeGreaterThan(0);
+  });
+});
+
+describe('freeway fuzz: failures found, kept as tests', { timeout: 120_000 }, () => {
+  it('bulldozing one pair of a run that lies over a freeway point\'s mouth (town, seed 139; 2026-12-05)', () => {
+    expect(replay('town', [
+      { t: 'entry', x: 75, y: 95 },
+      { t: 'drag', sx: 85, sy: 89, ex: 71, ey: 94, axis: 'x', via: [[77, 89], [77, 94]] },
+      { t: 'bulldoze', x: 76, y: 94 },
+    ])).toBeNull();
   });
 });
 

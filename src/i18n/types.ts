@@ -166,7 +166,7 @@ export interface TranslationSchema {
     neighbourhoodLegend: { full: string; half: string; empty: string; edges: string; trustPct: string; fewHomes: string };
     vibeLegend: { green: string; greenUp: string; greenDown: string; egal: string; egalUp: string; egalDown: string; planned: string; plannedUp: string; plannedDown: string; strength: string; strong: string; mild: string; neutral: string; note: string };
     trafficLegend: { roads: string; track: string; commute: string; onHover: string; empty: string; free: string; busy: string; full: string; over2: string; over4: string; riders: string; overCapacity: string; short: string; long: string; cutOff: string; market: { shopping: string; jobs: string; goods: string; exports: string; visitors: string; leisure: string; event: string } };
-    freeway: { blocked: string; offMap: string; tooTight: string; notAnEnd: string; touching: string; cloverReplaces: string; cloverReplacesHighway: string; cloverOffCenter: string; endOffEnd: string; locked: string; name: string; carries: string; notJoined: string; pieceNoFreeway: string; pieceNoRoad: string; pieceTraffic: string };
+    freeway: { blocked: string; offMap: string; tooTight: string; notAnEnd: string; touching: string; halfMouth: string; upkeepPerDay: string; cloverReplaces: string; cloverReplacesHighway: string; cloverOffCenter: string; endOffEnd: string; locked: string; name: string; carries: string; notJoined: string; pieceNoFreeway: string; pieceNoRoad: string; pieceTraffic: string };
     rail: { offMap: string; blocked: string; hasTrack: string; crossing: string; noRoute: string };
     econ: {
       title: string;
@@ -178,6 +178,7 @@ export interface TranslationSchema {
       runningCosts: string;
       ordinances: string;
       lostFares: string;
+      visitorSpending: string;
       satisfaction: string;
       growth: string;
       polCapital: string;
@@ -234,6 +235,9 @@ export interface TranslationSchema {
       stationsRebuiltTitle: string;
       freewayPiecesTitle: string;
       freewayPieces: string;
+      freewayDiamondsTitle: string;
+      freewayDiamondsConverted: string;
+      freewayDiamondsRemoved: string;
       lotMergedTitle: string;
       lotMergedMsg: string;
       lotMergedPairMsg: string;
@@ -409,7 +413,6 @@ export interface TranslationSchema {
       freeway: string;
       freewayRamp: string;
       freewayEnd: string;
-      freewayDiamond: string;
       freewayCloverleaf: string;
       res: string;
       com: string;
@@ -560,7 +563,6 @@ export interface TranslationSchema {
       freeway: string;
       freewayRamp: string;
       freewayEnd: string;
-      freewayDiamond: string;
       freewayCloverleaf: string;
       res: string;
       com: string;
@@ -653,7 +655,6 @@ export interface TranslationSchema {
     rampElevated: string;
     freewayRamp: string;
     freewayEnd: string;
-    freewayDiamond: string;
     freewayCloverleaf: string;
     rampSubway: string;
     subwayStation: string;
