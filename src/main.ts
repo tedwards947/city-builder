@@ -1261,7 +1261,7 @@ function frame(now: number): void {
   statMoneyTrend.title = t('ui.hud.moneyTrend', { amount: (net > 0 ? '+' : '') + formatMoney(net) });
   debtUi.update();
   toastPanel.checkFull(state.world);
-  setHud(statPop, state.world.stats.population.toLocaleString());
+  setHud(statPop, state.world.stats.population.toLocaleString('en-US'));
   // Demand / supply; red while demand outruns supply.
   const utility = (el: HTMLElement, demand: number, supply: number) => {
     setHud(el, `${demand} / ${supply}`);

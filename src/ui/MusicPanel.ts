@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { MusicManager } from '../audio/MusicManager';
 import type { Track } from '../audio/types';
 
@@ -12,7 +13,7 @@ function displayName(trackName: string): string {
 }
 
 /** Song picker sections, in display order. */
-const STYLES: [Track['genre'], string][] = [['ambient', 'Ambient'], ['classical', 'Classical'], ['country', 'Country'], ['edm', 'Electronic'], ['molam', 'Molam'], ['tropical', 'Tropical House']];
+const STYLES: Track['genre'][] = ['ambient', 'classical', 'country', 'edm', 'molam', 'tropical'];
 
 /** The effects volume the panel's FX slider controls (SoundEffects implements this). */
 export interface EffectsSettings {
@@ -52,28 +53,28 @@ export class MusicPanel {
     this.el.id = 'music-panel';
     this.el.innerHTML = `
       <div class="mp-track-info">
-        <span class="mp-label">Now Playing</span>
-        <span class="mp-track-name" id="mp-track-box"><span class="mp-marquee" id="mp-track-name">None</span></span>
+        <span class="mp-label">${t('ui.music.nowPlaying')}</span>
+        <span class="mp-track-name" id="mp-track-box"><span class="mp-marquee" id="mp-track-name">${t('ui.music.none')}</span></span>
       </div>
       <div class="mp-controls">
         <button class="mp-btn" id="mp-play-pause">▶</button>
         <button class="mp-btn" id="mp-next">⏭</button>
-        <button class="mp-btn" id="mp-list" title="Pick a song" aria-label="Pick a song"
+        <button class="mp-btn" id="mp-list" title="${t('ui.music.pickSong')}" aria-label="${t('ui.music.pickSong')}"
                 aria-haspopup="true" aria-expanded="false" aria-controls="mp-menu">☰</button>
       </div>
       <div class="mp-levels">
         <div class="mp-level">
           <span class="mp-level-ico" aria-hidden="true">♪</span>
           <input class="mp-volume" id="mp-volume" type="range" min="0" max="100" step="1"
-                 aria-label="Music volume" title="Music volume">
+                 aria-label="${t('ui.music.musicVolume')}" title="${t('ui.music.musicVolume')}">
         </div>
         ${effects ? `<div class="mp-level">
           <span class="mp-level-ico" aria-hidden="true">FX</span>
           <input class="mp-volume" id="mp-sfx-volume" type="range" min="0" max="100" step="1"
-                 aria-label="Effects volume" title="Effects volume">
+                 aria-label="${t('ui.music.effectsVolume')}" title="${t('ui.music.effectsVolume')}">
         </div>` : ''}
       </div>
-      <div class="mp-menu" id="mp-menu" role="menu" aria-label="Songs" hidden></div>
+      <div class="mp-menu" id="mp-menu" role="menu" aria-label="${t('ui.music.songs')}" hidden></div>
     `;
 
     document.body.appendChild(this.el);
@@ -146,10 +147,11 @@ export class MusicPanel {
     if (tracks.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'mp-menu-empty';
-      empty.textContent = 'Songs are still loading…';
+      empty.textContent = t('ui.music.loading');
       this.menuEl.append(empty);
     }
-    for (const [genre, label] of STYLES) {
+    for (const genre of STYLES) {
+      const label = t(`ui.music.styles.${genre}`);
       const names = tracks.filter(t => t.genre === genre).map(t => t.name)
         .sort((a, b) => displayName(a).localeCompare(displayName(b)));
       if (names.length === 0) continue;

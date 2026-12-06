@@ -15,7 +15,7 @@ import { debtHud, timeInOffice } from './debtFormat';
 
 const REVIVE_AMOUNT = 500_000;
 /** The debt limit in full ("$5,242"): the HUD's short money format drops too much of a small limit. */
-const full = (n: number) => '$' + Math.round(n).toLocaleString();
+const full = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 
 export interface DebtUiHooks {
   getWorld: () => World;
@@ -80,7 +80,7 @@ export class DebtUi {
         const time = timeInOffice(Math.floor(world.tick / BALANCE.ticksPerDay));
         document.getElementById('game-over-text')!.textContent = t('ui.debt.overText', { days: s.graceDays });
         document.getElementById('game-over-time')!.textContent = t(time.unit === 'years' ? 'ui.debt.years' : 'ui.debt.months', { n: time.n });
-        document.getElementById('game-over-peak')!.textContent = Math.max(world.politics.peakPopulation, world.stats.population).toLocaleString();
+        document.getElementById('game-over-peak')!.textContent = Math.max(world.politics.peakPopulation, world.stats.population).toLocaleString('en-US');
         document.getElementById('game-over-balance')!.textContent = this.hooks.formatMoney(money);
       }
     }

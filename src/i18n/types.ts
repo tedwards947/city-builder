@@ -206,6 +206,10 @@ export interface TranslationSchema {
       overKicker: string; overTitle: string; overText: string; inOffice: string; peakPopulation: string; finalBalance: string;
       years: string; months: string; loadSave: string; newCity: string;
     };
+    music: {
+      nowPlaying: string; none: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
+      styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical', string>;
+    };
     saveLoad: {
       saveGame: string;
       loadGame: string;
@@ -213,6 +217,7 @@ export interface TranslationSchema {
       saveNamePrompt: string;
       exportFile: string;
       exportNamePrompt: string;
+      defaultCityName: string;
       importFile: string;
       importFailed: string;
       loadFailed: string;
@@ -713,3 +718,6 @@ export interface TranslationSchema {
     [key: string]: string;
   };
 }
+
+/** A translation file may leave keys out; the English string is used for any it misses. */
+export type DeepPartial<T> = T extends readonly string[] ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;

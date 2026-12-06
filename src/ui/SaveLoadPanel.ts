@@ -2,7 +2,7 @@ import { AUTOSAVE_BACKUP_SLOT } from '../persistence/Autosave';
 import type { SaveManager } from '../persistence/SaveManager';
 import type { World } from '../sim/World';
 import type { SlotInfo } from '../persistence/SaveFormat';
-import { t } from '../i18n';
+import { localeTag, t } from '../i18n';
 import { SAVE_FILE_EXTENSION, saveFileName } from '../persistence/SaveFile';
 
 const TOTAL_SLOTS = 5;
@@ -16,7 +16,7 @@ function formatMoney(n: number): string {
 }
 
 function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString(undefined, {
+  return new Date(ts).toLocaleDateString(localeTag(), {
     month: 'short', day: 'numeric', year: 'numeric',
   });
 }
@@ -82,13 +82,13 @@ export class SaveLoadPanel {
 
   /** Download the current city as a save file. */
   private _export(): void {
-    const name = prompt(t('ui.saveLoad.exportNamePrompt'), 'My City');
+    const name = prompt(t('ui.saveLoad.exportNamePrompt'), t('ui.saveLoad.defaultCityName'));
     if (name === null) return; // cancelled
-    const text = this.manager.exportGame(this.getWorld(), name || 'My City');
+    const text = this.manager.exportGame(this.getWorld(), name || t('ui.saveLoad.defaultCityName'));
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = saveFileName(name || 'My City');
+    a.download = saveFileName(name || t('ui.saveLoad.defaultCityName'));
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -151,7 +151,7 @@ export class SaveLoadPanel {
         <div class="sl-slot-main">
           <span class="sl-name"></span>
           <span class="sl-detail">${formatDate(info.meta.savedAt)}</span>
-          <span class="sl-detail">${info.meta.population.toLocaleString()} ${t('ui.saveLoad.pop')} · ${formatMoney(info.meta.money)}</span>
+          <span class="sl-detail">${info.meta.population.toLocaleString('en-US')} ${t('ui.saveLoad.pop')} · ${formatMoney(info.meta.money)}</span>
           ${mapDesc ? `<span class="sl-detail sl-map">${mapDesc}</span>` : ''}
         </div>
         <button class="sl-delete" title="${t('common.delete')}" data-slot="${slot}">✕</button>

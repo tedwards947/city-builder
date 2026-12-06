@@ -26,7 +26,7 @@ function demandLabel(d: number): string {
 /** "+$1,240/day"; the sign is always shown. */
 function perDay(perTick: number): string {
   const n = Math.round(perTick * BALANCE.ticksPerDay);
-  return t('ui.econ.perDay', { amount: (n < 0 ? '−$' : '+$') + Math.abs(n).toLocaleString() });
+  return t('ui.econ.perDay', { amount: (n < 0 ? '−$' : '+$') + Math.abs(n).toLocaleString('en-US') });
 }
 function demandColor(d: number): string {
   if (d >= 1.2) return '#5c5';
