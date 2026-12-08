@@ -46,7 +46,7 @@ import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { NeighbourhoodOverlay, trustColor } from './NeighbourhoodOverlay';
 import { ChunkCache } from './ChunkCache';
-import { makeStructurePainter, chunkEmitters } from './structurePainter';
+import { makeStructurePainter, chunkEmitters, mergedLotVibe } from './structurePainter';
 import { CHUNK_SIZE } from '../sim/Grid';
 import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
@@ -69,9 +69,16 @@ const STRUCTURE_REPAINTS_PER_FRAME = 8;
  * The standing layer's memory cap: 96 MB, or 32 MB on a touch screen (iPad and phone Safari give a page far less).
  * Zoomed out a full screen of it is about 17–24 MB on a large monitor.
  */
+const coarsePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function structureCapBytes(): number {
-  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  return (coarse ? 32 : 96) * 1024 * 1024;
+  return (coarsePointer() ? 32 : 96) * 1024 * 1024;
+}
+/**
+ * The ground layer's memory cap: 128 MB, or 48 MB on a touch screen. Its chunks are bigger zoomed in (a full screen
+ * at the closest zoom is 25–50 MB), and before the cap a Large map kept every chunk it had seen (about 256 MB at zoom 1).
+ */
+function groundCapBytes(): number {
+  return (coarsePointer() ? 48 : 128) * 1024 * 1024;
 }
 
 /** A tall merged-lot building's opacity while the pointer is on a tile behind it. */
@@ -262,16 +269,22 @@ const IN_FRONT_ROWS = 3;
 export class CanvasRenderer {
   readonly ctx: CanvasRenderingContext2D;
   /** The static layer (terrain, roads, flat buildings), cached per chunk. */
-  readonly chunks = new ChunkCache(chunkPainter, { onPaint: (id) => this.structures.markStale(id) });
+  readonly chunks = new ChunkCache(chunkPainter, { onPaint: (id) => this.structures.markStale(id), capBytes: groundCapBytes(), evictOnZoom: true });
   /**
    * The standing layer (wild trees and one-tile sprites), cached per chunk while zoomed out to STRUCTURE_MAX_TILE
    * (render/structurePainter.ts, PERF_TRIAGE.md R1). Its memory is capped and off-screen chunks go when the zoom changes.
    */
   readonly structures = new ChunkCache(
-    makeStructurePainter({ groundTileSize: (w, tx, ty) => this.chunks.tileSizeAt(w, tx, ty), clayTreeMinTile: CLAY_TREE_MIN_TILE }),
+    makeStructurePainter({
+      groundTileSize: (w, tx, ty) => this.chunks.tileSizeAt(w, tx, ty), clayTreeMinTile: CLAY_TREE_MIN_TILE,
+      low: () => this._lowBuildings, excluded: () => this._fadedLots,
+    }),
     { externalDirty: true, contentBudget: STRUCTURE_REPAINTS_PER_FRAME, capBytes: structureCapBytes(), evictOnZoom: true },
   );
   private _structureEpoch = -1;
+  private _structureLow = false;
+  /** Merged lots faded because the pointer is behind them: left out of the standing layer and drawn per frame. */
+  private readonly _fadedLots = new Set<number>();
   private readonly canvas: HTMLCanvasElement;
 
   private _clayEffects: ClayEffect[] = [];
@@ -492,40 +505,48 @@ export class CanvasRenderer {
     // Umbrellas and towels on the sand near beach parks (clay/beachProps.ts).
     const beachTiles = beginBeachFrame(world);
 
-    // Zoomed out, wild trees and one-tile sprites come from the cached standing layer (structurePainter.ts); the
-    // loop below then only draws them for a chunk that has no picture yet. Merged lots, big buildings, cars,
-    // fire and smoke are still drawn here, over it, with the things that stand in front put back over them.
+    // Zoomed out, wild trees, one-tile sprites and merged lots come from the cached standing layer
+    // (structurePainter.ts); the loop below then only draws them for a chunk that has no picture yet, and a merged
+    // lot faded because the pointer is behind it. Big buildings, cars, fire and smoke are still drawn here, over
+    // it, with the things that stand in front put back over them.
     // `window.__liveStructures = true` (debug, for comparing and measuring) draws them per tile as before.
     const structured = ts <= STRUCTURE_MAX_TILE && !(globalThis as { __liveStructures?: boolean }).__liveStructures;
     const cols = world.grid.chunkCols;
     if (structured) {
       const epoch = clayArtEpoch() * 4 + wildTreesEpoch();
-      if (epoch !== this._structureEpoch) {
-        // A design or the trees arrived: every chunk checks whether it now looks different.
-        this._structureEpoch = epoch;
+      if (epoch !== this._structureEpoch || this._lowBuildings !== this._structureLow) {
+        // A design or the trees arrived, or Low buildings was switched: every chunk checks whether it now looks different.
+        this._structureEpoch = epoch; this._structureLow = this._lowBuildings;
         for (let id = 0; id < cols * world.grid.chunkRows; id++) this.structures.markStale(id);
       }
+      this._updateFadedLots(world);
       this.structures.update(world, bounds, camera.zoom, now);
       this.structures.draw(ctx, world, camera, bounds);
     }
     const cachedAt = (tx: number, ty: number): boolean => structured && this.structures.hasPicture(((ty / CHUNK_SIZE) | 0) * cols + ((tx / CHUNK_SIZE) | 0));
-    /** Puts the standing layer back over (tx0..tx1, row ty)'s lower part: what leans up into it from the row in front. */
-    const frontFix = (tx0: number, tx1: number, ty: number): void => {
-      if (structured && ty + 1 < world.grid.height) this.structures.blit(ctx, world, camera, tx0, ty + 0.2, tx1 + 1, ty + 1);
+    /**
+     * Puts the standing layer back over what was just drawn on tiles (tx0..tx1, ty0..ty1): whatever stands in the
+     * rows in front leans up into it (a roof 0.21 tile, trees 0.75, a tower up to MAX_LOT_RISE). Not the top
+     * 0.35 of the back row, where things behind lean down into it.
+     */
+    const frontFix = (tx0: number, tx1: number, ty0: number, ty1: number): void => {
+      if (!structured || ty1 + 1 >= world.grid.height) return;
+      this.structures.blit(ctx, world, camera, tx0, Math.max(ty0 + 0.35, ty1 + 1 - MAX_LOT_RISE - 0.1), tx1 + 1, ty1 + 1);
     };
+    const fadedLots = this._fadedLots;
     const drawLot = (la: number): void => {
       this._drawMergedLot(ctx, world, camera, la);
       if (!structured || la < 0) return;
       const sh = lotShape(world, la);
       if (!sh) return;
       const W = world.grid.width, ax = la % W, ay = (la - ax) / W;
-      frontFix(ax, ax + LOT_SIZE[sh].w - 1, ay + LOT_SIZE[sh].h - 1);
+      frontFix(ax, ax + LOT_SIZE[sh].w - 1, ay, ay + LOT_SIZE[sh].h - 1);
     };
     const drawBig = (anchor: number, kind: number): void => {
       this._drawBigBuilding(ctx, world, camera, anchor, kind, now);
       if (!structured) return;
       const W = world.grid.width, ax = anchor % W, ay = (anchor - ax) / W, box = shapeBox(kind, world.buildingRotAt(anchor));
-      frontFix(ax + box.minX, ax + box.maxX, ay + box.maxY);
+      frontFix(ax + box.minX, ax + box.maxX, ay + box.minY, ay + box.maxY);
     };
 
     for (let ty = bounds.y0; ty <= bounds.y1; ty++) {
@@ -600,7 +621,8 @@ export class CanvasRenderer {
         const lotQ = world.layers.lot[i];
         if (lotQ === 3 || lotQ === 6 || lotQ === 8) {
           const la = world.lotAnchor(i);
-          drawLot(la);
+          // In a cached chunk the lot is already on screen, unless it is faded (left out of the cache).
+          if (!cached || fadedLots.has(la)) drawLot(la);
           const sh = la >= 0 ? lotShape(world, la) : null;
           if (sh) { const W = world.grid.width, ax = la % W; this._noteInFront(world, ax, ax + (sh === 'tall' ? 0 : 1), (la - ax) / W, () => this._drawMergedLot(ctx, world, camera, la)); }
         }
@@ -679,8 +701,12 @@ export class CanvasRenderer {
           const count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
-          // Trees and roofs in the row in front lean up over the road: put them back over the cars.
-          if (count > 0 && ty + 1 < world.grid.height && cachedAt(tx, ty) && this._standsAt(world, tx, ty + 1)) frontFix(tx, tx, ty);
+          // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
+          // whole tile where a tower stands just in front, else below the lip of whatever is behind).
+          if (count > 0 && ty + 1 < world.grid.height && cachedAt(tx, ty) && this._standsAt(world, tx, ty + 1)) {
+            const W = world.grid.width, tower = world.layers.lot[(ty + 1) * W + tx] !== 0 || (ty + 2 < world.grid.height && world.layers.lot[(ty + 2) * W + tx] !== 0);
+            this.structures.blit(ctx, world, camera, tx, tower ? ty : ty + 0.2, tx + 1, ty + 1);
+          }
         }
       }
 
@@ -693,7 +719,8 @@ export class CanvasRenderer {
       for (let ty = Math.max(0, bounds.y0); ty <= yMax; ty++) for (let tx = Math.max(0, bounds.x0 - 1); tx <= Math.min(W - 1, bounds.x1 + 1); tx++) {
         if (tx >= bounds.x0 && tx <= bounds.x1 && ty <= bounds.y1) continue;   // drawn in the loop
         const i = ty * W + tx, q = world.layers.lot[i];
-        if (q === 3 || q === 6 || q === 8) drawLot(world.lotAnchor(i));
+        // Cached, these are in the chunks they reach already; only a faded one is drawn.
+        if (q === 3 || q === 6 || q === 8) { const la = world.lotAnchor(i); if (!structured || fadedLots.has(la)) drawLot(la); }
       }
     }
 
@@ -1600,6 +1627,40 @@ export class CanvasRenderer {
   }
 
   /** Whether the chunk holding this tile was drawn large enough that its trees are clay sprites, not flat ones. */
+  /**
+   * Which merged lots the pointer is behind (as _drawMergedLot fades them); when that changes, the chunks those lots
+   * reach check themselves, so the standing layer leaves the faded ones out (and puts them back).
+   */
+  private _updateFadedLots(world: World): void {
+    const h = this._lotHover, now = new Set<number>();
+    if (h && world.grid.inBounds(h.tx, h.ty)) {
+      const W = world.grid.width, reach = Math.ceil(MAX_LOT_RISE) + 1;
+      for (let y = h.ty + 1; y <= Math.min(world.grid.height - 1, h.ty + reach); y++) for (let x = Math.max(0, h.tx - 1); x <= h.tx; x++) {
+        const la = world.lotAnchor(y * W + x);
+        if (la < 0 || now.has(la)) continue;
+        const shape = lotShape(world, la);
+        if (!shape) continue;
+        const ax = la % W, ay = (la - ax) / W;
+        if (h.tx < ax || h.tx >= ax + LOT_SIZE[shape].w || h.ty >= ay) continue;
+        const zone = world.layers.zone[la], variant = world.layers.visualVariant[la], v = mergedLotVibe(world, la);
+        const rise = shape === 'square' ? bigLotRise(planBigLot(zone, variant, v), this._lowBuildings) : pairRise(planPair(shape, variant, v));
+        if (h.ty >= ay - Math.ceil(rise)) now.add(la);
+      }
+    }
+    const old = this._fadedLots;
+    if (now.size === old.size && [...now].every((a) => old.has(a))) return;
+    const touch = (la: number): void => {
+      const W = world.grid.width, ax = la % W, ay = (la - ax) / W, cols = world.grid.chunkCols;
+      const cx0 = Math.max(0, Math.floor((ax - 1) / CHUNK_SIZE)), cx1 = Math.min(cols - 1, Math.floor((ax + 4) / CHUNK_SIZE));
+      const cy0 = Math.max(0, Math.floor((ay - MAX_LOT_RISE - 1) / CHUNK_SIZE)), cy1 = Math.min(world.grid.chunkRows - 1, Math.floor((ay + 3) / CHUNK_SIZE));
+      for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) this.structures.markStale(cy * cols + cx);
+    };
+    for (const la of old) touch(la);
+    for (const la of now) touch(la);
+    old.clear();
+    for (const la of now) old.add(la);
+  }
+
   /** Whether ground or elevated track lies in the rows just behind (tx, ty): a building there is redrawn over passing trains. */
   private _trackBehind(world: World, tx: number, ty: number): boolean {
     const W = world.grid.width, rail = world.layers.rail;
