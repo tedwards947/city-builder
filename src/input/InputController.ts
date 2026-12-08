@@ -195,6 +195,13 @@ export class InputController {
   private readonly getZoneMode: () => ZoneMode;
 
   private readonly pointers = new Map<number, { sx: number; sy: number }>();
+  /**
+   * Which of `pointers` are fingers, and when each was last heard from (a counter, not a clock). A finger whose "up"
+   * never arrives would stay in `pointers` for good, and every later finger would count as the second of a pinch: the
+   * map stuck in zoom, nothing placeable (owner, 2026-12-07). See `_dropStaleTouches`.
+   */
+  private readonly touchSeen = new Map<number, number>();
+  private touchClock = 0;
   private lastSingle: { sx: number; sy: number } | null = null;
   private lastPinchDist = 0;
   private lastPinchMid: { sx: number; sy: number } | null = null;
@@ -254,6 +261,12 @@ export class InputController {
     canvas.addEventListener('pointermove',   this._move.bind(this));
     canvas.addEventListener('pointerup',     this._up.bind(this));
     canvas.addEventListener('pointercancel', this._cancel.bind(this));
+    // Capture lost without an up (the element hidden, the browser took the touch): the pointer is gone all the same.
+    canvas.addEventListener('lostpointercapture', (e: Event) => { if (this.pointers.has((e as PointerEvent).pointerId)) this._cancel(e as PointerEvent); });
+    // The browser's own list of fingers down: anything tracked beyond it is stale (a lost up).
+    const reconcile = (e: Event) => this.reconcileTouches((e as TouchEvent).touches?.length ?? 0);
+    canvas.addEventListener('touchstart', reconcile, { passive: true });
+    canvas.addEventListener('touchend', reconcile, { passive: true });
     canvas.addEventListener('wheel',         this._wheel.bind(this), { passive: false });
     // Right-drag pans, so the browser context menu must not open.
     canvas.addEventListener('contextmenu',   (e) => e.preventDefault());
@@ -266,9 +279,12 @@ export class InputController {
 
   private _down(e: PointerEvent): void {
     e.preventDefault();
+    // The browser's primary touch is the first finger of a gesture: no other finger is down, so any still listed are stale.
+    if (e.pointerType === 'touch' && e.isPrimary === true) this._dropStaleTouches(0);
     this.canvas.setPointerCapture(e.pointerId);
     const p = this._getLocal(e);
     this.pointers.set(e.pointerId, p);
+    if (e.pointerType === 'touch') this.touchSeen.set(e.pointerId, ++this.touchClock);
     if (this.pointers.size === 1) {
       // A finger has no hover: without this a clean tap left Inspect (and the placement preview) on whatever
       // tile the last drag ended on (docs/MOBILE_AUDIT.md).
@@ -317,6 +333,7 @@ export class InputController {
       return;
     }
     this.pointers.set(e.pointerId, p);
+    if (this.touchSeen.has(e.pointerId)) this.touchSeen.set(e.pointerId, ++this.touchClock);
     if (this.pointers.size === 1 && this.lastSingle) {
       const tile = this.camera.screenToTile(p.sx, p.sy);
       if (this.gesture === 'paint') {
@@ -365,6 +382,7 @@ export class InputController {
   private _up(e: PointerEvent): void {
     const p = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
+    this.touchSeen.delete(e.pointerId);
     if (this.pointers.size === 0 && p) {
       if (this.gesture === 'paint') {
         if (this.paintMoved || !this.touchGesture) this._extendStroke(this.camera.screenToTile(p.sx, p.sy));
@@ -395,7 +413,30 @@ export class InputController {
     // Browser took the gesture away (e.g. system swipe): keep what was painted
     // as a normal undo step, but never apply a tap.
     this.pointers.delete(e.pointerId);
+    this.touchSeen.delete(e.pointerId);
     if (this.pointers.size === 0 && !this.stroke?.released) { if (this.touchGesture) this._releaseStroke(); else this._endStroke(); }
+    this._afterRelease();
+  }
+
+  /**
+   * The browser says `down` fingers are on the screen (TouchEvent.touches, which counts fingers on the page's controls
+   * too, so it is never fewer than are really on the map): fingers tracked beyond that lost their "up", so the ones
+   * heard from longest ago are dropped. Called on every touchstart and touchend on the map.
+   */
+  reconcileTouches(down: number): void {
+    if (this.touchSeen.size > down) this._dropStaleTouches(down);
+  }
+
+  /** Every finger dropped, as if its touch was cancelled (the window lost focus, the page was hidden). */
+  resetTouches(): void { this._dropStaleTouches(0); }
+
+  /** Drop tracked fingers, oldest heard from first, until `keep` are left; then settle as after a cancel. */
+  private _dropStaleTouches(keep: number): void {
+    if (this.touchSeen.size <= keep) return;
+    const oldest = [...this.touchSeen.entries()].sort((a, b) => a[1] - b[1]);
+    for (const [id] of oldest.slice(0, this.touchSeen.size - keep)) { this.pointers.delete(id); this.touchSeen.delete(id); }
+    // As a cancel does: a stroke still painting is kept as its own undo step and waits for ✓; nothing is tapped.
+    if (this.pointers.size === 0 && this.stroke && !this.stroke.released) { if (this.touchGesture) this._releaseStroke(); else this._endStroke(); }
     this._afterRelease();
   }
 
