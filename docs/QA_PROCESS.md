@@ -5,7 +5,7 @@
 ## Why
 CI, the nightly balance lab and each agent's own real-click check all test the change that was made. Nobody tests the live game as a whole. The owner has been our main bug finder, merges deploy straight to the live site, and bugs live in chat. This adds an independent daily check and a bug list.
 
-**Who:** CITY-ONCALL runs it. It's on another machine and doesn't merge, so it stays independent. The PM triages and routes.
+**Who:** CITY-ONCALL runs it. It doesn't merge or write the features it tests, so it stays independent (it runs on the same machine as the engineers). The PM triages and routes.
 
 ## 1. Daily smoke test of the live site
 **Where:** https://city-builder-dmz.pages.dev/ (production), with `?music=off`, in a muted browser, using real mouse and touch events (not `element.click()`). Note the deployed commit (latest main) in the report.
@@ -47,7 +47,7 @@ One issue per bug. Title: what's wrong, in plain words. Body:
 ## Rules
 - **CITY-ONCALL never merges, reverts or pushes to main.** It may open an issue, and (when asked) a PR for a fix that someone else merges.
 - **Don't fix bugs found in QA unasked.** The PM routes them (ENG2 for routine bugs, graphics for render and UI, engine and ENG3 for sim).
-- **Its machine only.** Close the browser after each run.
+- **One muted headless browser at a time.** Close it after each run.
 - **Keep it cheap:** if a run finds nothing two days in a row on the same theme, retire that theme.
 
 ## Check-in (2026-12-13)
