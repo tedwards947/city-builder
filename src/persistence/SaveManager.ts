@@ -14,6 +14,7 @@ import { SAVE_VERSION, migrate } from './SaveFormat';
 import { serialize, deserialize, type VibeBootstrapper } from './Serializer';
 import type { World } from '../sim/World';
 import { encodeSaveFile, decodeSaveFile } from './SaveFile';
+import { rememberView, type SavedView } from './savedView';
 
 export const DEFAULT_USER_ID = 'local';
 
@@ -21,6 +22,11 @@ export class SaveManager {
   private readonly store: IStore;
   readonly userId: string;
   private readonly bootstrapper?: VibeBootstrapper;
+  /**
+   * The camera view to store with a save of `world` (persistence/savedView.ts), on every save path:
+   * slot, autosave and file. Null (or none set): no view is stored.
+   */
+  viewSource: ((world: World) => SavedView | null) | null = null;
 
   constructor(store: IStore, userId: string = DEFAULT_USER_ID, bootstrapper?: VibeBootstrapper) {
     this.store = store;
@@ -39,10 +45,14 @@ export class SaveManager {
 
   /** A city from the text of a save file. Throws a readable Error if the file is no good. */
   importGame(text: string): World {
-    return deserialize(decodeSaveFile(text).snapshot, this.bootstrapper);
+    const record = decodeSaveFile(text);
+    const world = deserialize(record.snapshot, this.bootstrapper);
+    rememberView(world, record.meta?.view);
+    return world;
   }
 
   private _meta(world: World, name: string): SaveMeta {
+    const view = this.viewSource?.(world) ?? null;
     return {
       name,
       savedAt:    Date.now(),
@@ -54,6 +64,7 @@ export class SaveManager {
         height:      world.grid.height,
         waterAmount: world.terrainOptions.waterAmount ?? 'medium',
       },
+      ...(view ? { view } : {}),
     };
   }
 
@@ -84,6 +95,7 @@ export class SaveManager {
     try {
       const record = migrate(raw);
       world = deserialize(record.snapshot, this.bootstrapper);
+      rememberView(world, record.meta?.view);
     } catch (err) {
       await keep();
       throw err;

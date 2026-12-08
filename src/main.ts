@@ -45,6 +45,7 @@ import { LocalStore } from './persistence/LocalStore';
 import { SaveManager } from './persistence/SaveManager';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
+import { applyView, savedViewOf, viewOfCamera, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
 import { SoundEffects } from './audio/SoundEffects';
 import { NewGameDialog } from './ui/NewGameDialog';
@@ -219,6 +220,8 @@ const store   = new LocalStore();
 const manager = new SaveManager(store, 'local', {
   bootstrapVibes: (world) => new VibeSystem().bootstrapVibes(world),
 });
+// Every save (slot, autosave, file) keeps the camera view, so a loaded city opens where it was left.
+manager.viewSource = (world) => (world === state.world ? viewOfCamera(camera) : null);
 const autosave = new Autosave(manager, () => state.world, undefined, () =>
   toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert'));
 
@@ -261,8 +264,8 @@ const titleScreen = new TitleScreen({
   onContinue: () => {
     if (!savedWorld) return;
     // With no showcase the title sits over the player's own city, paused: just carry on in it.
-    if (state.world === savedWorld) { closeTitle(); setSpeed(1); showLoadNotes(savedWorld); for (const notice of afterTitle.splice(0)) notice(); }
-    else startGame(savedWorld);
+    if (state.world === savedWorld) { closeTitle(); restoreView(savedWorld); setSpeed(1); showLoadNotes(savedWorld); for (const notice of afterTitle.splice(0)) notice(); }
+    else startGame(savedWorld, false, savedViewOf(savedWorld));
   },
   onNew: () => newGameDialog.show(),
   onLoad: () => saveLoadPanel.showLoad(),
@@ -298,7 +301,11 @@ function closeTitle(): void {
  * Set once the input controller exists (startGame runs before that, with nothing waiting).
  */
 let dropAim: () => void = () => {};
-function startGame(world: World, behindTitle = false): void {
+/**
+ * `view`: the camera view the city was saved with (persistence/savedView.ts), for the player's own loaded cities
+ * only; none (a new city, the tutorial, the showcase, an old save) centres the map as before.
+ */
+function startGame(world: World, behindTitle = false, view: SavedView | null = null): void {
   dropAim();
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
@@ -325,15 +332,24 @@ function startGame(world: World, behindTitle = false): void {
   milestoneBanner.setWorld(world);
   requestFeedback.setWorld(world);
   watchCapstones(world);
-  // A phone starts closer in (mobile audit A9): about 40 px a tile, not the 24 px a fingertip cannot place on.
-  if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600) camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, 40 / TILE_SIZE));
-  camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
+  if (view) applyView(camera, view, world.grid.width, world.grid.height);
+  else {
+    // A phone starts closer in (mobile audit A9): about 40 px a tile, not the 24 px a fingertip cannot place on.
+    if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600) camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, 40 / TILE_SIZE));
+    camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
+  }
   tutorial.attach(world, camera);
   document.getElementById('hint')?.classList.remove('hidden');
   if (!behindTitle) {
     showLoadNotes(world);
     for (const notice of afterTitle.splice(0)) notice();
   }
+}
+
+/** Put the camera back where `world` was saved, if its save kept a view (Continue over the player's own city, toured behind the title). */
+function restoreView(world: World): void {
+  const view = savedViewOf(world);
+  if (view) applyView(camera, view, world.grid.width, world.grid.height);
 }
 
 /** Tell the player, once, what upgrading their old save changed (never for the title's showcase). */
@@ -358,7 +374,7 @@ function showLoadNotes(world: World): void {
 const saveLoadPanel = new SaveLoadPanel(
   manager,
   () => state.world,
-  (world) => startGame(world),
+  (world) => startGame(world, false, savedViewOf(world)),
 );
 
 // ── Tutorial (TUTORIAL_DESIGN.md) ─────────────────────────────────────────────
@@ -1335,7 +1351,7 @@ async function boot(): Promise<void> {
     if (titleUp) afterTitle.push(notice); else notice();
   }
   if (!titleUp) {
-    if (saved) startGame(saved);
+    if (saved) startGame(saved, false, savedViewOf(saved));
     return;
   }
   savedWorld = saved;
