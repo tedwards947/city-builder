@@ -9,6 +9,8 @@ ENGINEER 3, 2026-12-08, for the owner's late-game rethink (a growth ladder to 1M
   - an older Intel Air is about ×2–3 slower;
   - drawing on a Mac uses the GPU, so the frame numbers here (software rendering) are pessimistic.
 
+> **Correction (2026-12-08, later):** the Node sim timings below were taken through Vite's SSR loader, which reads every imported constant and helper through a getter on each use. The shipped build inlines them, so the hot loops here run **about 2–4× slower than in the game**. Bundled the way the game ships (rolldown), a 1M tick is ~108 ms (not ~235): traffic 62 ms, zone growth 10, land value 4.3, economy 4.0, pollution 3.5, services 3.2, vibe 2.8, fire 2.3, power/water/sewage ~2.2 each. At 100k it is ~11 ms. The ranking is about the same, traffic first by far. The frame times (Chrome, built bundle) were not affected. Details in [PERF_TRIAGE.md](PERF_TRIAGE.md#correction-sim-numbers-bundled).
+
 ## 1. Can the game run a full Large map?
 
 **Short answer: not today.** One bug makes 250k+ unplayable: waterfront land value rescans the whole map for every tile near water. That shipped to everyone with #713.

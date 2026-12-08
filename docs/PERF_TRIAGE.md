@@ -9,7 +9,32 @@ ENGINEER 3, 2026-12-08, for the PM and the owner. Measurement and reading only: 
 - **Sim:** Node, 20 game days after a warm-up, every system timed, plus a CPU profile at 1M.
 - **Frames:** `npm run bench` (headless Chrome, software canvas, 1600×900), with each render phase timed in a scratch copy.
 
-## Verdicts
+## Correction: sim numbers, bundled
+
+Added later the same day, in the S2 PR.
+
+**The sim timings in this note are too high.** They were taken in Node through Vite's SSR loader, which turns every imported name (constants like `ZONE_I`, helpers like `levelWeight`) into a getter read on each use. The shipped build inlines them. The same pollution update on the 1M city takes 16 ms through the loader and 4 ms bundled with rolldown (Vite 8's bundler); `levelWeight` is 18 ns a call against 1 ns. **The drawing numbers are not affected:** they came from the built bundle in Chrome.
+
+Bundled, 20 game days after a warm-up (ms a tick, average):
+
+| | 100k | 1M |
+|---|---|---|
+| Whole tick | 11 | 108 (p95 306) |
+| Transit (traffic) | 4.6 | 62 |
+| ZoneGrowth | 0.4 | 10 |
+| LandValue | 0.6 | 4.3 |
+| Economy | 0.5 | 4.0 |
+| Pollution | 0.5 | 3.5 |
+| Service | 0.4 | 3.2 |
+| Vibe | 1.7 | 2.8 |
+| Power + Water + Sewage | 0.86 | 6.5 |
+
+**What this changes in the verdicts:**
+- **S2 (utility coverage keyed): done.** Power + water + sewage go from 6.5 to 2.4 ms a tick at 1M and from 0.86 to 0.31 ms at 100k. Golden unchanged. Not the ~13 ms estimated below.
+- **Pollution passes fused: dropped.** Done and tested (identical result), but bundled it measured *slower* than main: 3.6–4.4 ms against 3.0–3.4 ms at 1M. The extra passes were never the cost.
+- **City index on change:** taken by Engine (#727).
+- **Traffic** is still the cost that matters at 1M, now ~57% of a tick instead of ~40%.
+
 
 Wins are per tick for the sim and per frame for drawing. Est. = estimated from the code and the measured cost; everything else is measured.
 
@@ -93,12 +118,12 @@ Phase times averaged over 60 frames (ms). "Lots" is the per-tile pass: trees, bu
 | # | Item | Owner | Win | Size |
 |---|---|---|---|---|
 | 1 | **R1** static sprites into chunks | Graphics | 25–40 ms every frame at zoom ≤ 1, any city size; also zooming | M–L |
-| 2 | **S2** utility coverage keyed | Me | ~13 ms a tick at 1M, ~1.5 at 100k; values identical (golden unchanged) | S |
-| 3 | **Pollution** passes fused | Me | ~5–8 ms a tick at 1M | S |
-| 4 | **Index** rebuilt only on change | Engine, or me with Engine's OK (tick loop) | ~7 ms a tick at 1M | S |
+| 2 | **S2** utility coverage keyed | Me | **Done:** 4 ms a tick at 1M bundled (6.5 → 2.4) | S |
+| 3 | **Pollution** passes fused | Me | **Dropped:** slower bundled (see the correction) | S |
+| 4 | **Index** rebuilt only on change | Engine (#727) | ~7 ms a tick at 1M (unbundled figure) | S |
 | 5 | **Chunk repaint budget / vibe drift** spread | Graphics + Engine | the 150–225 ms frame spikes after vibe ticks | S–M |
 | 6 | **Palette cache** to 2,048, integer keys | Graphics | up to a few ms on repaints | XS |
 
-Items 2–4 together take ~25–28 ms off a 1M tick (235 ms today, ~11%). Traffic (92 ms) and the vibe spikes remain, and those are Engine's.
+Items 2–4 were estimated at ~25–28 ms off a 1M tick, in unbundled numbers; see the correction above for what they really are.
 
 Files (scratch): `perf/triBench.ts`, `perf/palProbe.ts`, `perf/netWho.ts`, `perf/instr.py` (phase timers), results `perf/tri-sys.jsonl`, `perf/triframes-*.json`, profile `perf/prof1m/`.
