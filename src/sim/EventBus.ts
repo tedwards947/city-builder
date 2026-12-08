@@ -56,6 +56,9 @@ export type CityEvents = {
   /** A stadium event began (sim/eventDays.ts); `duration` in sim ticks. `eventDayEnded` is its end. */
   eventStarted:     { tick: number; tx: number; ty: number; duration: number };
   eventDayEnded:    { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number };
+  /** The city bid for the festival (sim/festival.ts, debug prototype); `festivalHeld` is its end, well or badly. */
+  festivalBid:      { deadlineTick: number };
+  festivalHeld:     { success: boolean; pc: number; boostDays: number; spending: number; tx: number; ty: number };
   // Political capital changed by one command (emitted by changePc in
   // sim/politics.ts; passive regeneration does not emit). `delta` is signed.
   // `undo` is true when the command is being undone. A drag emits one per

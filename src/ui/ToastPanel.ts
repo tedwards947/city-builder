@@ -117,6 +117,16 @@ export class ToastPanel {
       const toast = eventDayToast(p);
       if (toast) this.showToast(toast.title, toast.text, toast.type, tile(p.tx, p.ty));
     };
+    // The festival (sim/festival.ts, debug prototype).
+    this.handlers['festivalBid'] = (p: CityEvents['festivalBid']) => {
+      const days = this.world ? Math.max(0, Math.round((p.deadlineTick - this.world.tick) / BALANCE.ticksPerDay)) : 0;
+      this.showToast(t('ui.toast.festivalBidTitle'), t('ui.toast.festivalBidMsg', { days }), 'info');
+    };
+    this.handlers['festivalHeld'] = (p: CityEvents['festivalHeld']) => {
+      const where = p.tx >= 0 ? tile(p.tx, p.ty) : undefined;
+      if (p.success) this.showToast(t('ui.toast.festivalHeldTitle'), t('ui.toast.festivalHeldMsg', { days: p.boostDays, pc: pcAmount(p.pc) }), 'info', where);
+      else this.showToast(t('ui.toast.festivalShortTitle'), t('ui.toast.festivalShortMsg', { days: p.boostDays, pc: pcAmount(p.pc) }), 'warning', where);
+    };
     this.handlers['powerShortage'] = (p: CityEvents['powerShortage']) => {
       this.showToast(t('ui.toast.resourceShortage'), t('ui.toast.powerDemandExceeds', { deficit: p.deficit }), 'alert');
     };
