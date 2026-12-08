@@ -157,6 +157,33 @@ Minutes at 1× (seeds 7 / 11):
 - **1M at the late Planner rate** (~1.6k people a real minute) would take ~9–10 hours of play past 80k, if the map and demand kept up.
 - **Freeway points:** the 3rd (80k) opens around the 3.5-hour mark, and the 4th (120k) is far beyond any session measured.
 
+### Pace past 80k (2026-12-08, for the late-game ladder)
+
+**Method:**
+- The same Planner on a fresh Large map, with a town grid filling the map (96×96 blocks).
+- Current main, all shipped features on, the city's own money, bundled code. Seeds 7 and 23.
+
+**What the earlier curve got wrong:** it levelled off past ~63k because of the bot, not the game. The Planner's one utility yard street filled up, and from then on the whole city ran short of power and water. A shortage cuts growth on every built tile to a tenth, so two of them at once leave about 1%. In this run the yard grows into parallel streets and the Planner adds plants until supply catches up.
+
+Minutes at 1×:
+
+| Milestone | Seed 7 | Seed 23 | Bank (seed 7 / 23) |
+|---|---|---|---|
+| 40k | 115 | 107 | 3.4M / 4.0M (at 120 min) |
+| 80k | 212 | 204 | 13M / 15M (at 220 min) |
+| 100k | 260 | 253 | 19M / 21M |
+| 120k | 310 | 303 | 26M / 28M (at 300 min) |
+| 150k | 386 | 379 | 42M / 45M (at 380 min) |
+| 200k | 507 | 500 | 73M / 79M (at 500 min) |
+| 250k | ~640 (projected) | ~630 (projected) | 106M / 111M at 600 min (235k / 239k) |
+
+- **Growth stays nearly straight at ~400 residents a real minute** from 20k to 240k. The Planner adds a block every 3 game days, so this is the pace of a steady player, not a ceiling in the game.
+- **Housing demand stays at ~1.0 throughout**, and power, water and sewage keep up.
+- **What slows it late is pollution.** From ~120k, more and more new home and shop lots sit empty because they're too polluted. By 600 min 166 of 262 empty lots are blocked that way, as the city grows round its industry.
+- **Money is meaningless past ~40k:** 20M at 100k and over 100M by 10 hours.
+- **For the ladder:** 100k at ~4¼ hours, 150k at ~6½, 250k at ~10½ hours of steady play at 1×. 500k and 1M are far beyond a session at this pace.
+- Seed 11 went bankrupt at 44 minutes with the earlier bot, before this fix, and was replaced.
+
 Follow-up: [PERF_TRIAGE.md](PERF_TRIAGE.md) checks an outside list of perf suggestions against these numbers, with each render phase timed.
 
 Tick spreading (#727–#729) and the structure cache (#733), played in the built game: [TICK_SPREAD_LAB.md](TICK_SPREAD_LAB.md).
