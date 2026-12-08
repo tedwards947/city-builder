@@ -12,11 +12,17 @@
 import type { IStore, SlotInfo, SaveMeta } from './SaveFormat';
 import { SAVE_VERSION, migrate } from './SaveFormat';
 import { serialize, deserialize, type VibeBootstrapper } from './Serializer';
-import type { World } from '../sim/World';
+import type { World, TerrainOptions } from '../sim/World';
 import { encodeSaveFile, decodeSaveFile } from './SaveFile';
 import { rememberView, type SavedView } from './savedView';
 
 export const DEFAULT_USER_ID = 'local';
+
+/** The map settings a save's meta kept (the terrain itself is saved as bytes), so saving the loaded city again keeps them. */
+function terrainOptionsOf(meta: SaveMeta | undefined): TerrainOptions {
+  const water = meta?.mapSettings?.waterAmount;
+  return water ? { waterAmount: water } : {};
+}
 
 export class SaveManager {
   private readonly store: IStore;
@@ -68,7 +74,7 @@ export class SaveManager {
   /** A city from the text of a save file. Throws a readable Error if the file is no good. */
   importGame(text: string): World {
     const record = decodeSaveFile(text);
-    const world = deserialize(record.snapshot, this.bootstrapper);
+    const world = deserialize(record.snapshot, this.bootstrapper, terrainOptionsOf(record.meta));
     rememberView(world, record.meta?.view);
     return world;
   }
@@ -116,7 +122,7 @@ export class SaveManager {
     let world: World;
     try {
       const record = migrate(raw);
-      world = deserialize(record.snapshot, this.bootstrapper);
+      world = deserialize(record.snapshot, this.bootstrapper, terrainOptionsOf(record.meta));
       rememberView(world, record.meta?.view);
       this._stamp(world, slot, record.meta?.savedAt);
     } catch (err) {

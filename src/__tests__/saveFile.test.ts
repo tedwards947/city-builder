@@ -92,4 +92,12 @@ describe('save files', () => {
     expect(saveFileName('  ../../etc/passwd  ')).toBe('etcpasswd.citysave.json');
     expect(saveFileName('!!!')).toBe('city.citysave.json');
   });
+
+  it('keeps the water amount and the map size through load and save again', () => {
+    const manager = new SaveManager(noStore);
+    const w = new World(24, 16, 7, { waterAmount: 'high' });
+    const once = manager.importGame(manager.exportGame(w, 'Wet'));
+    const twice = decodeSaveFile(manager.exportGame(once, 'Wet again'));
+    expect(twice.meta.mapSettings).toEqual({ width: 24, height: 16, waterAmount: 'high' });
+  });
 });
