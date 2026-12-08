@@ -164,6 +164,22 @@ addDoorProvider((world, market, add) => {
   });
 });
 
+/**
+ * Whole onward trips for the attraction at `anchor`, from `raw` (this pass's arrivals × shopShare). Rounding
+ * alone flips every pass when `raw` sits near a half (11.5: 11, 12, 11, …), and each flip is a changed input
+ * that starts the traffic pass over, so it never settles (seen on fullcity, 2026-12-07). The last whole number
+ * is kept while `raw` stays within a trip of it.
+ */
+const onwardKept = new WeakMap<World, Map<number, number>>();
+function steadyOnward(world: World, anchor: number, raw: number): number {
+  let kept = onwardKept.get(world);
+  if (!kept) { kept = new Map(); onwardKept.set(world, kept); }
+  const had = kept.get(anchor);
+  const n = had !== undefined && Math.abs(raw - had) < 1 ? had : Math.round(raw);
+  kept.set(anchor, n);
+  return n;
+}
+
 // Tourists start at the gateways; arrivals at a free attraction go on to the shops.
 addTripProvider((world, market, add) => {
   if (market === 'leisure') {
@@ -178,10 +194,10 @@ addTripProvider((world, market, add) => {
   }
   if (market === 'shopping') {
     if (!world.traffic || !anyDestinationKind()) return;
-    eachAttraction(world, (_b, row, roads) => {
+    eachAttraction(world, (b, row, roads) => {
       if (!(row.shopShare! > 0)) return;
-      // Whole trips, so last pass's small wobbles do not start a new pass.
-      const onward = Math.round(arrivalsOf(world, row, roads) * row.shopShare!);
+      // Whole trips, held steady, so last pass's small wobbles do not start a new pass.
+      const onward = steadyOnward(world, b.ty * world.grid.width + b.tx, arrivalsOf(world, row, roads) * row.shopShare!);
       if (onward > 0) for (const ri of roads) add(ri, onward / roads.length);
     });
   }

@@ -1,6 +1,7 @@
 import type { World } from '../World';
 import { ZONE_R } from '../constants';
 import { BALANCE } from '../../data/balance';
+import { lateStudents, educationCap } from '../students';
 
 /**
  * EducationSystem manages the persistent education levels of residential zones.
@@ -15,6 +16,8 @@ export class EducationSystem {
     const school = world.layers.school;
     const education = world.layers.education;
     const b = BALANCE.education;
+    // Students in traffic (prototype, sim/students.ts): late students hold a covered home's education below full.
+    const late = lateStudents(world);
 
     const area = world.index.area(world);
     for (let y = area.y0; y <= area.y1; y++) {
@@ -29,8 +32,11 @@ export class EducationSystem {
       let next = current;
 
       if (school[i] === 1) {
-        // Covered by school: education level rises.
-        next += b.baseRate;
+        // Covered by school: education level rises (toward the cap late students leave, falling to it if above).
+        if (late !== null && late[i] !== 0) {
+          const cap = educationCap(late[i]);
+          next = current < cap ? Math.min(cap, current + b.baseRate) : Math.max(cap, current - b.decayRate);
+        } else next += b.baseRate;
       } else {
         // No school coverage: education level decays.
         next -= b.decayRate;

@@ -2,7 +2,7 @@
 // No magic numbers in game code.
 
 /** A kind of trip in the traffic system (sim/TrafficData.ts MARKET_DEFS). */
-export type TrafficMarketKey = 'shopping' | 'jobs' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event';
+export type TrafficMarketKey = 'shopping' | 'jobs' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event' | 'students' | 'campus';
 
 /**
  * What one building kind does in the traffic system (sim/buildingTraffic.ts).
@@ -601,6 +601,34 @@ export const BALANCE = {
     view: 0.5,      // right on the water, each water tile beside it (at most 3) is worth this many developed neighbours
     minBody: 12,
     fullBody: 60,
+  },
+  // Students in traffic (owner 2026-12-07, TODO dd option B; sim/students.ts). PROTOTYPE: on only with ?debug=true (main.ts).
+  //   perLevel       school trips a home sends per level weight (the `students` market; jobs are 0.34).
+  //   schoolSeats    students one school takes (its doors' room); a full school passes the rest on to the next.
+  //   campusPerLevel university trips a home sends per level weight, from anywhere in the city (the `campus` market).
+  //   campusSeats    students the university takes, the city's own first, then from outside.
+  //   campusWeight   road a university student takes up, as a share of a car (many walk, cycle or take the bus).
+  //   regional       students from outside a tick, at most, by each open rail point, open freeway point and open
+  //                  highway point (their own allowance, beside visitors and commuters), while the university has room.
+  //   lateAt/lostAt  travel time to school (street tiles, jams included): from lateAt students start to miss the
+  //                  start of school, at lostAt all of them do.
+  //   maxLoss        the most a home's education can be held below full by late students (0.5: half).
+  //   share          students per resident, for the Inspect count only.
+  // Lab (2026-12-07): golden-1 education 243.3 → 243.2, fullcity 255 → 254.3; a jammed gen-s1-20k 254 → 235 and the
+  // sprawling gen-suburban-20k 241 → 183, back up within 5–10 days of new schools. No school or the university is
+  // among the 50 worst jams on any of them. STUDENTS_DESIGN.md has the rules and the lab.
+  students: {
+    enabled: false as boolean,
+    perLevel: 0.05,
+    schoolSeats: 40,
+    campusPerLevel: 0.012,
+    campusSeats: 200,
+    campusWeight: 0.25,
+    regional: { rail: 30, perFreeway: 30, perEntry: 10 },
+    lateAt: 16,
+    lostAt: 36,
+    maxLoss: 0.5,
+    share: 0.2,
   },
   // Road hierarchy (owner 2026-12-06, option A; sim/roadHierarchy.ts). PROTOTYPE: on only with ?debug=true (main.ts).
   // Homes like quiet streets, shops like busy roads. Avenues and highways are "busy" in proportion to the trips they

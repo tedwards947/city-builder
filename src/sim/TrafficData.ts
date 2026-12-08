@@ -112,6 +112,13 @@ export const MARKET_DEFS: readonly MarketDef[] = [
   // event (setMarketScale).
   { key: 'event', origin: ZONE_R, dest: NO_ZONE, rate: () => BALANCE.leisure.event.fansPerLevel, capacity: () => 0,
     reach: () => BALANCE.leisure.event.reach, rides: true, occasional: true },
+  // Students (sim/students.ts; prototype, BALANCE.students.enabled): homes → the nearest school with room. Limited:
+  // a full school's students go on to the next door with room, and what still does not fit stays home.
+  { key: 'students', origin: ZONE_R, dest: NO_ZONE, rate: () => (BALANCE.students.enabled ? BALANCE.students.perLevel : 0), capacity: () => 0,
+    rides: true, limited: true },
+  // The university's students, from the whole city and (sim/students.ts) from outside by the open points.
+  { key: 'campus', origin: ZONE_R, dest: NO_ZONE, rate: () => (BALANCE.students.enabled ? BALANCE.students.campusPerLevel : 0), capacity: () => 0,
+    weight: () => BALANCE.students.campusWeight, rides: true, limited: true },
 ];
 
 // ── Doors that are not zones ────────────────────────────────────────────────
@@ -296,6 +303,8 @@ export interface TrafficData {
   visitors: TrafficMarket; // homes → buildings that draw visitors (all zero while none takes them)
   leisure: TrafficMarket;  // homes and tourists → attractions (all zero while none stands on a road)
   event: TrafficMarket;    // fans → the stadium (all zero except on an event day)
+  students: TrafficMarket; // homes → schools (all zero unless BALANCE.students is on)
+  campus: TrafficMarket;   // homes and students from outside → the university (all zero unless on and one stands on a road)
   /** The way to the nearest developed homes (no trips follow it; used for accessibility). */
   toR: TrafficField;
   // What accessibility is measured on (TransitSystem). Each is one of the maps above unless a
@@ -349,7 +358,7 @@ export function makeTrafficData(n: number): TrafficData {
   const toR = makeTrafficField(nn);
   return {
     version: 0, markets, tiles: n, rail: { capacity: new Float32Array(RAIL_SLOTS * n), stations: [], boardings: 0 },
-    shopping: byKey('shopping'), jobs: byKey('jobs'), goods: byKey('goods'), exports: byKey('exports'), visitors: byKey('visitors'), leisure: byKey('leisure'), event: byKey('event'),
+    shopping: byKey('shopping'), jobs: byKey('jobs'), goods: byKey('goods'), exports: byKey('exports'), visitors: byKey('visitors'), leisure: byKey('leisure'), event: byKey('event'), students: byKey('students'), campus: byKey('campus'),
     toR, toShops: byKey('shopping').field, toJobs: byKey('jobs').field, toCustomers: toR, toWorkers: toR, settled: false,
   };
 }

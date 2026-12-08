@@ -80,6 +80,8 @@ const MARKET_COLOR: Record<MarketKey, string> = {
   visitors: '#ff8fa3',
   leisure: '#7fd6c2',
   event: '#ffd166',
+  students: '#c77dff',
+  campus: '#9d4edd',
 };
 
 function scale(stops: readonly (readonly [number, RGB])[], v: number): string {

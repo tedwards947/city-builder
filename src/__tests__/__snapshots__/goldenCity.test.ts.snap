@@ -147,12 +147,14 @@ exports[`the whole simulation on the test city > gives the stored result, tick f
   },
   "tick": 50,
   "traffic": {
+    "campus": "5e509dc5",
     "event": "5e509dc5",
     "exports": "5e509dc5",
     "goods": "81ed7a93",
     "jobs": "96ff7e0b",
     "leisure": "5e509dc5",
     "shopping": "09a64229",
+    "students": "5e509dc5",
     "visitors": "5e509dc5",
   },
 }
@@ -230,12 +232,14 @@ exports[`the whole simulation on the test city > gives the stored result, tick f
   },
   "tick": 200,
   "traffic": {
+    "campus": "5e509dc5",
     "event": "5e509dc5",
     "exports": "5e509dc5",
     "goods": "00658fb6",
     "jobs": "e7789919",
     "leisure": "5e509dc5",
     "shopping": "d6f77b60",
+    "students": "5e509dc5",
     "visitors": "5e509dc5",
   },
 }
@@ -313,12 +317,14 @@ exports[`the whole simulation on the test city > gives the stored result, tick f
   },
   "tick": 400,
   "traffic": {
+    "campus": "5e509dc5",
     "event": "5e509dc5",
     "exports": "5e509dc5",
     "goods": "df34c339",
     "jobs": "857314cf",
     "leisure": "5e509dc5",
     "shopping": "2e78bf6b",
+    "students": "5e509dc5",
     "visitors": "5e509dc5",
   },
 }
