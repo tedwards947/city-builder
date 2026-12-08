@@ -14,6 +14,11 @@ export class CommandHistory {
   private batch: Command[] | null = null;
   /** Goes up whenever a command, an undo or a redo may have changed the world. */
   changes = 0;
+  /**
+   * Called before a command, a stroke, an undo or a redo looks at or changes the world. The game sets it to
+   * finish a sim tick that is spread over frames (Scheduler.finishTick), so an action lands between ticks.
+   */
+  beforeChange: (() => void) | null = null;
 
   // Political-capital changes since the current action began, added up so the
   // whole action can be reported as one `pcAction` event.
@@ -56,6 +61,7 @@ export class CommandHistory {
   get canRedo(): boolean { return this.redoStack.length > 0; }
 
   run(cmd: Command): boolean {
+    this.beforeChange?.();
     if (!this.batch) this._pcReset();
     const before = this.batch ? null : roadSnapshot(this.world);
     const ok = cmd.execute(this.world);
@@ -77,6 +83,7 @@ export class CommandHistory {
    * An already-open batch is closed first.
    */
   beginBatch(): void {
+    this.beforeChange?.();
     if (this.batch) this.endBatch();
     this.batch = [];
     this._pcReset();
@@ -99,6 +106,7 @@ export class CommandHistory {
 
   /** Abort the open batch, reverting everything it did. Leaves no undo step. */
   cancelBatch(): void {
+    this.beforeChange?.();
     const batch = this.batch;
     this.batch = null;
     this.roadBefore = this.cutCache = null;
@@ -109,6 +117,7 @@ export class CommandHistory {
   }
 
   undo(): void {
+    this.beforeChange?.();
     if (this.batch) this.endBatch();
     const cmd = this.stack.pop();
     if (!cmd) return;
@@ -120,6 +129,7 @@ export class CommandHistory {
   }
 
   redo(): void {
+    this.beforeChange?.();
     if (this.batch) this.endBatch();
     const cmd = this.redoStack.pop();
     if (!cmd) return;
