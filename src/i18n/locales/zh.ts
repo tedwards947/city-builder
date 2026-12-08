@@ -359,7 +359,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       commute: "通勤",
       onHover: "悬停时",
       empty: "空",
-      free: "畅通",
+      free: "宽松",
       busy: "繁忙",
       full: "满载",
       over2: "超载 2 倍",
