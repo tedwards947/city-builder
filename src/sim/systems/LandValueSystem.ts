@@ -24,7 +24,7 @@ import { buildingDemandMult } from '../buildingTraffic';
 import { commuterWorkerLevels } from '../commuters';
 import { freewayNuisanceIfAny } from '../freewayNuisance';
 import { roadHierarchyOn, updateRoadFeel, roadLandValue, jamShares } from '../roadHierarchy';
-import { waterfrontOn, waterDistance, waterfrontLandValue } from '../waterfront';
+import { waterfrontOn, waterDistance, waterShare, waterfrontLandValue } from '../waterfront';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
@@ -141,6 +141,7 @@ export class LandValueSystem {
     const shopJam = BALANCE.roads.hierarchy.shopJam;
     // Waterfront (sim/waterfront.ts; prototype, off unless enabled): homes and shops near water.
     const shore = waterfrontOn() ? waterDistance(world) : null;
+    const shoreShare = shore !== null ? waterShare(world) : null;   // once a pass: each fetch scans the map
     for (let y = region.y0; y <= region.y1; y++) {
       const rowNear = y >= sy0 && y <= sy1;
       for (let x = region.x0; x <= region.x1; x++) {
@@ -153,7 +154,7 @@ export class LandValueSystem {
         if (noise !== null && noise[i] !== 0) target -= noise[i] * noisePenalty;
         if (rowNear && x >= sx0 && x <= sx1) target -= cong[i] * LV.congestionPenalty * (feel !== null && zone[i] === ZONE_C ? shopJam : 1);
         if (feel !== null) target += roadLandValue(world, feel, i);
-        if (shore !== null && shore[i] !== 0) target += waterfrontLandValue(world, shore, i);
+        if (shore !== null && shore[i] !== 0) target += waterfrontLandValue(world, shore, i, shoreShare!);
         acc[i] = target;
       }
     }
