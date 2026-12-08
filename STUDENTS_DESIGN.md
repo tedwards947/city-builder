@@ -1,6 +1,6 @@
 # Students in traffic
 
-Owner, 2026-12-01 (TODO dd, option B). Built by ENGINEER 3 on 2026-12-07 as a **prototype, on only with `?debug=true`** (`BALANCE.students.enabled`, set in `main.ts`), like the road hierarchy (ROAD_HIERARCHY.md). Off, shipped play is unchanged: both markets hold nothing and cost nothing, and education is as before.
+Owner, 2026-12-01 (TODO dd, option B). Built by ENGINEER 3 on 2026-12-07 as a `?debug=true` prototype; **shipped: in the base game since 2026-12-07** (owner, after playing it), together with the road hierarchy (ROAD_HIERARCHY.md) and waterfront land value. `BALANCE.students.enabled` (on) switches it off for the lab: both markets then hold nothing and cost nothing, and education is as before.
 
 Code: `src/sim/students.ts`, the `students` and `campus` markets in `src/sim/TrafficData.ts`, the hook in `src/sim/systems/EducationSystem.ts`, Inspect rows in `src/ui/studentInfo.ts`, and the jam line in `src/ui/jamInfo.ts`. Numbers: `BALANCE.students`. Tests: `src/__tests__/students.test.ts`.
 
@@ -23,9 +23,9 @@ Code: `src/sim/students.ts`, the `students` and `campus` markets in `src/sim/Tra
   - A covered home's education rises only to 255 × (1 − `maxLoss` × the share late). `maxLoss` is 0.5, so the cap is never below 128. Education above the cap falls to it at the normal decay rate.
   - So a jammed or sprawling district loses some education, never all. The cap stays above the level-3 threshold of 100, so levels are not affected; what is lost is tax (education's ×1.5 at full) and crime.
   - A full school with no other in reach is the seat rule already (`serviceCapacity.ts`): those homes have no school coverage at all.
-- **Inspect (debug).**
+- **Inspect** (en/zh/ja since it shipped; `?debug=true` adds the travel time on a home).
   - Schools and the university show "Students: N arriving of M seats". The university also shows how many come from outside, by rail, freeway and highway.
-  - A home with late students shows "N students can't reach a school in time (T tiles away with traffic)". N counts residents × `share` (0.2) × the share late.
+  - A home with late students shows "N students can't reach a school in time" (debug adds "(T tiles away with traffic)"). N counts residents × `share` (0.2) × the share late.
   - The jam line names students and university students ("students heading to the school north"). The traffic legend lists School and University.
 
 ## Lab (2026-12-07)
@@ -53,4 +53,3 @@ Over 60 days, students off → on:
 
 - Time of day: the traffic pass is one daily picture, so the morning rush is not separate from the rest of the day.
 - A tuning pass after the owner has played it with `?debug=true`.
-- If it ships: zh/ja for the Inspect rows, which are English, debug-only text for now.

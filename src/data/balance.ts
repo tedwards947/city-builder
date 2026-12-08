@@ -591,19 +591,20 @@ export const BALANCE = {
     2: { cost: 50,  maintenance: 0.12, capacity: 80,  speedMult: 1.4 }, // Avenue
     3: { cost: 150, maintenance: 0.35, capacity: 200, speedMult: 2.0 }, // Highway
   } as Record<number, { cost: number; maintenance: number; capacity: number; speedMult: number }>,
-  // Waterfront land value (owner 2026-12-06; sim/waterfront.ts). PROTOTYPE: on only with ?debug=true (main.ts), beside
-  // the road hierarchy. Homes and shops get bonus[d − 1] at Chebyshev distance d from the nearest water of a body of at
+  // Waterfront land value (owner 2026-12-06; sim/waterfront.ts). In the base game since 2026-12-07 (owner, after playing
+  // the prototype); `enabled: false` switches it off (the lab). Homes and shops get bonus[d − 1] at Chebyshev distance d from the nearest water of a body of at
   // least minBody tiles (sea, lake, river, a dug canal); the nearest water only, so canals never add up.
   // A body smaller than fullBody gives its share (size / fullBody): a dug 12-tile pond gives a fifth, so ponds
   // dotted through a district do not print money; a canal joined to the sea or a river gets the full bonus.
   waterfront: {
-    enabled: false as boolean,
+    enabled: true as boolean,
     bonus: [16, 10, 4] as number[],
     view: 0.5,      // right on the water, each water tile beside it (at most 3) is worth this many developed neighbours
     minBody: 12,
     fullBody: 60,
   },
-  // Students in traffic (owner 2026-12-07, TODO dd option B; sim/students.ts). PROTOTYPE: on only with ?debug=true (main.ts).
+  // Students in traffic (owner 2026-12-07, TODO dd option B; sim/students.ts). In the base game since 2026-12-07 (owner,
+  // after playing the prototype); `enabled: false` switches it off (the lab).
   //   perLevel       school trips a home sends per level weight (the `students` market; jobs are 0.34).
   //   schoolSeats    students one school takes (its doors' room); a full school passes the rest on to the next.
   //   campusPerLevel university trips a home sends per level weight, from anywhere in the city (the `campus` market).
@@ -619,7 +620,7 @@ export const BALANCE = {
   // sprawling gen-suburban-20k 241 → 183, back up within 5–10 days of new schools. No school or the university is
   // among the 50 worst jams on any of them. STUDENTS_DESIGN.md has the rules and the lab.
   students: {
-    enabled: false as boolean,
+    enabled: true as boolean,
     perLevel: 0.05,
     schoolSeats: 40,
     campusPerLevel: 0.012,
@@ -631,7 +632,8 @@ export const BALANCE = {
     maxLoss: 0.5,
     share: 0.2,
   },
-  // Road hierarchy (owner 2026-12-06, option A; sim/roadHierarchy.ts). PROTOTYPE: on only with ?debug=true (main.ts).
+  // Road hierarchy (owner 2026-12-06, option A; sim/roadHierarchy.ts). In the base game since 2026-12-07 (owner, after
+  // playing the prototype); `enabled: false` switches it off (the lab).
   // Homes like quiet streets, shops like busy roads. Avenues and highways are "busy" in proportion to the trips they
   // carry, not their class: a quiet avenue barely counts, a full one does.
   //   busyVolume    trips on an avenue or highway tile that count as fully busy (an avenue's capacity is 80).
@@ -641,15 +643,18 @@ export const BALANCE = {
   //   noisePenalty  land value off a home at full noise.
   //   shopBonus     land value for a shop fronting a busy avenue or highway, × how busy (the busiest it touches).
   //   quietShopPenalty  land value off a shop with no busy road beside it, × (1 − how busy): no passing trade.
-  //   streetJamShare    what a street's congestion counts for in land value's jam penalty (avenues and highways 1):
-  //                     a full street carries a quarter of a full avenue's trips; 0.5 keeps some of the old sting.
-  //   shopJam       share of the jam penalty shops feel (traffic is their customers).
+  //   streetJamShare    what a street's congestion counts for in land value's jam penalty (avenues and highways 1).
+  //   shopJam       share of the jam penalty shops feel.
+  //                 Both 1 since it shipped (owner, 2026-12-07, option A): the jam penalty as before. The prototype's
+  //                 0.5 / 0.25 roughly tripled early income (fresh-map pace 0.25 → 0.71 a resident at 1k, day-300 bank
+  //                 ~40k → ~470k) because tax reads land value; with 1 / 1 the hierarchy moves value between quiet streets
+  //                 and busy roads instead of adding it (ROAD_HIERARCHY.md "Shipping lab").
   //   homeGrowth    homes grow up to this much faster on a quiet street and this much slower at full noise (× growth chance).
   //   shopGrowth    shops grow up to this much faster fronting a busy road.
   // Industry is indifferent (its tax does not read land value).
   roads: {
     hierarchy: {
-      enabled: false as boolean,
+      enabled: true as boolean,
       busyVolume: 80,
       highwayMult: 1.5,
       reach: 2,
@@ -657,8 +662,8 @@ export const BALANCE = {
       noisePenalty: 12,
       shopBonus: 18,
       quietShopPenalty: 16,
-      streetJamShare: 0.5,
-      shopJam: 0.25,
+      streetJamShare: 1,
+      shopJam: 1,
       homeGrowth: 0.15,
       shopGrowth: 0.2,
     },

@@ -69,13 +69,18 @@ describe('road hierarchy', () => {
     expect(f.noise[idx(4, 3)]).toBe(0);
   });
 
-  it('jams count trips: a full street weighs streetJamShare of a full avenue in the land value penalty, avenues and highways as before', () => {
+  it('jams weigh as before when shipped (streetJamShare 1); the knob still lightens a street\'s jam penalty', () => {
+    // Shipped (owner 2026-12-07, option A): the jam penalty as before. The prototype's 0.5 tripled early income.
+    const HJ = BALANCE.roads.hierarchy as { streetJamShare: number };
+    expect(HJ.streetJamShare).toBe(1);
+    expect(jamShares()).toEqual([0, 1, 1, 1]);
+    const shipped = HJ.streetJamShare;
+    HJ.streetJamShare = 0.5;
     const s = jamShares();
-    expect(s[ROAD_STREET]).toBe(BALANCE.roads.hierarchy.streetJamShare);
-    expect(s[ROAD_STREET]).toBeLessThan(1);
+    expect(s[ROAD_STREET]).toBe(0.5);
     expect(s[ROAD_AVENUE]).toBe(1);
     expect(s[3]).toBe(1);
-    // A home beside a jammed street keeps more land value with the hierarchy on.
+    // At 0.5 a home beside a jammed street keeps more land value with the hierarchy on.
     const run = (on: boolean) => {
       H.enabled = on;
       const x = new World(64, 64, 3);
@@ -86,7 +91,9 @@ describe('road hierarchy', () => {
       for (let k = 0; k < 40; k++) { sys.update(x); x.tick += BALANCE.growth.tickInterval; }
       return x.layers.landValue[x.grid.idx(o.x + 4, o.y + 1)];
     };
-    expect(run(true) - run(false)).toBeGreaterThan(20);   // off: 60 − 89 jam, held at 0; on: 60 − 45 + 10 quiet
+    try {
+      expect(run(true) - run(false)).toBeGreaterThan(20);   // off: 60 − 89 jam, held at 0; on: 60 − 45 + 10 quiet
+    } finally { HJ.streetJamShare = shipped; }
   });
 
   it('off: nothing is worked out, growth is ×1, and land value is exactly as before', () => {
