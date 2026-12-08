@@ -154,4 +154,6 @@ Minutes at 1× (seeds 7 / 11):
 - **1M at the late Planner rate** (~1.6k people a real minute) would take ~9–10 hours of play past 80k, if the map and demand kept up.
 - **Freeway points:** the 3rd (80k) opens around the 3.5-hour mark, and the 4th (120k) is far beyond any session measured.
 
+Follow-up: [PERF_TRIAGE.md](PERF_TRIAGE.md) checks an outside list of perf suggestions against these numbers, with each render phase timed.
+
 Files (scratch): scripts and results under the session scratchpad (`scale/`, `perf/`); the generated cities are not committed.
