@@ -93,6 +93,41 @@ describe('the cloverleaf with one freeway', () => {
   });
 });
 
+describe('a ramp or freeway end with one side joined', () => {
+  const RAW = '#d9d3c4', HAZARD = '#d2412f';
+  /** A run heading east on rows y, y + 1 from x0 to x1, joined end to end. */
+  const runEast = (w: ReturnType<typeof landWorld>, x0: number, x1: number, y: number): void => {
+    for (let x = x0; x <= x1; x++) { expect(w.layFreeway(x, y, { kind: 'pair', side: 4 })).toBe(true); if (x > x0) w.linkFreeway(w.grid.idx(x, y), 8); }
+  };
+  const draw = (w: ReturnType<typeof landWorld>) => { const r = recorder(); drawFreeway(r.ctx, w, 0, 0, 24, 0, 0, 63, 63); return r.fills; };
+  it('a ramp: raw alone or on a road only, finished with its foot barriered once the freeway joins', async () => {
+    const { freewayPieceLinks, freewayPieceJoined } = await import('../sim/freewayPieces');
+    const alone = landWorld(64);
+    expect(alone.placeBuilding(12, 31, 34, 0)).toBe(true);
+    expect(draw(alone)).toContain(RAW);
+    const roadOnly = landWorld(64);
+    for (let y = 25; y <= 31; y++) expect(roadOnly.setRoad(11, y, 1)).toBe(true);
+    expect(roadOnly.placeBuilding(12, 31, 34, 0)).toBe(true);
+    expect(draw(roadOnly)).toContain(RAW);
+    const fw = landWorld(64);
+    runEast(fw, 10, 29, 32);
+    expect(fw.placeBuilding(12, 31, 34, 0)).toBe(true);   // stub (12, 31), merge tile (15, 31), the run's lead row 32
+    const fills = draw(fw);
+    expect(fills).not.toContain(RAW);
+    expect(fills.filter((f) => f === HAZARD).length).toBeGreaterThan(2);   // the run's open ends, and the ramp's foot
+    expect(freewayPieceJoined(freewayPieceLinks(fw, 12, 31, 34, 0))).toBe(false);
+  });
+  it('a freeway end: finished with its foot barriered once the run meets it, still not joined', async () => {
+    const { freewayPieceLinks, freewayPieceJoined } = await import('../sim/freewayPieces');
+    const w = landWorld(64);
+    runEast(w, 32, 40, 30);
+    expect(w.placeBuilding(30, 30, 35, 0)).toBe(true);
+    expect(freewayPieceLinks(w, 30, 30, 35, 0).leads.length).toBe(1);
+    expect(draw(w)).not.toContain(RAW);
+    expect(freewayPieceJoined(freewayPieceLinks(w, 30, 30, 35, 0))).toBe(false);
+  });
+});
+
 describe('freeway traffic', () => {
   it('draws cars on a busy freeway, none without traffic data or when zoomed far out', async () => {
     const { makeTrafficData, freewayNode, freewayCapacity } = await import('../sim/TrafficData');

@@ -14,8 +14,8 @@
 // alongside the run: from a street-width foot at the road it climbs beside the deck and, at deck height, its outer
 // barrier eases in on a curve to meet the freeway's (an acceleration lane).
 // A run end that joins nothing, and a piece that joins nothing, read as unfinished: raw pale concrete, red-and-white
-// barriers and no lane paint (rebar too, on a run's end). A cloverleaf that one freeway reaches is finished road, its
-// other arms barriered off.
+// barriers and no lane paint (rebar too, on a run's end). A piece that a freeway reaches is finished road, any arm or
+// foot that meets nothing yet barriered off.
 
 import type { World } from '../sim/World';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
@@ -414,9 +414,11 @@ function cornerUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, bx: 
  */
 function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number, rot: number, sx: number, sy: number, T: number, L: number, free: (tx: number, ty: number) => boolean): Unit[] {
   const links = freewayPieceLinks(world, tx, ty, kind, rot);
-  // A cloverleaf looks finished as soon as one freeway reaches it (owner, 2026-12-07), though it carries no traffic
-  // (and keeps its "not joined" pin) until a second freeway or a highway joins: the sim's rule, freewayPieceJoined.
-  const joined = kind === BUILDING_FREEWAY_CLOVERLEAF ? links.leads.length > 0 : freewayPieceJoined(links);
+  // A piece looks finished as soon as a freeway reaches it (owner, 2026-12-07), though it carries no traffic (and
+  // keeps its "not joined" pin) until the sim's rule, freewayPieceJoined, is met. One touching only a road stays raw.
+  // A ramp's or end's foot that meets no road yet is closed with barriers.
+  const joined = links.leads.length > 0, carries = freewayPieceJoined(links);
+  const footOpen = joined && links.roads.length === 0 && kind !== BUILDING_FREEWAY_CLOVERLEAF;
   const traffic = world.traffic, vol = traffic ? freewayPieceVolume(traffic, ty * world.grid.width + tx) : 0;
   const busy: Busy = { load: vol / freewayPieceNumbers(kind).capacity, goods: traffic && vol > 0 ? traffic.goods.volume[freewayNode(traffic, ty * world.grid.width + tx)] / vol : 0 };
   const keyBase = (ty * world.grid.width + tx) * 64;
@@ -457,6 +459,11 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
     const [x, y0] = pt([u, a, 1]), [x2, y1] = pt([u, b, 1]), vertical = Math.abs(y1 - y0) > Math.abs(x2 - x);
     const t = T * 0.09;
     hazard(ctx, Math.min(x, x2) - (vertical ? t / 2 : 0), Math.min(y0, y1) - (vertical ? 0 : t / 2), vertical ? t : Math.abs(x2 - x), vertical ? Math.abs(y1 - y0) : t, vertical);
+  };
+  /** Red-and-white barriers across a foot that meets no road yet, from local point `a` to `b`. */
+  const closedFoot = (a: Pt, b: Pt): void => {
+    const [x0, y0] = pt(a), [x1, y1] = pt(b), t = Math.max(2, T * 0.09), vertical = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+    hazard(ctx, vertical ? (x0 + x1) / 2 - t / 2 : Math.min(x0, x1), vertical ? Math.min(y0, y1) : (y0 + y1) / 2 - t / 2, vertical ? t : Math.abs(x1 - x0), vertical ? Math.abs(y1 - y0) : t, vertical);
   };
   const rowOf = (cells: [number, number][]): number => Math.max(...cells.map(([cu, cv]) => tileAt(cu, cv)[1]));
   const verge = (cells: [number, number][]): void => {
@@ -523,7 +530,7 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
       ctx.save(); ctx.translate(x0, y0); ctx.rotate(ang); ctx.fillStyle = C.lane; ctx.beginPath();
       ctx.moveTo(al / 2, 0); ctx.lineTo(al / 2 - aw, -aw * 0.8); ctx.lineTo(al / 2 - aw, -aw * 0.3); ctx.lineTo(-al / 2, -aw * 0.3);
       ctx.lineTo(-al / 2, aw * 0.3); ctx.lineTo(al / 2 - aw, aw * 0.3); ctx.lineTo(al / 2 - aw, aw * 0.8); ctx.closePath(); ctx.fill(); ctx.restore();
-      if (!onRamp) line([[u0 + dir * 0.05, inn[0][1], 0], [u0 + dir * 0.05, out[0][1], 0]], C.giveWay, Math.max(2, T * 0.04), [T * 0.06, T * 0.05]);
+      if (!onRamp && !footOpen) line([[u0 + dir * 0.05, inn[0][1], 0], [u0 + dir * 0.05, out[0][1], 0]], C.giveWay, Math.max(2, T * 0.04), [T * 0.06, T * 0.05]);
     };
     const main: Unit = {
       bottom: rowOf(cells) + 1,
@@ -544,13 +551,14 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
         band(0, kf);
         line(outK.slice(0, kf + 1), C.barrier, kw); line(innK.slice(0, Math.min(kf, km) + 1), C.barrier, kw);
         marks();
+        if (footOpen) closedFoot([u0 + dir * 0.05, inn[0][1], 0.01], [u0 + dir * 0.05, out[0][1], 0.01]);
       },
     };
     // After the deck: the stretch at deck height, its merge across into the outer lane, the nose and the merge line.
     const path1 = along(cen);
     const merge: Unit = {
       bottom: rowOf(cells) + 3,
-      cars: () => { if (joined) laneCars(path1.at, path1.len, 0, onRamp ? 1 : -1, keyBase + fc * 4 + rw, busy); },
+      cars: () => { if (carries) laneCars(path1.at, path1.len, 0, onRamp ? 1 : -1, keyBase + fc * 4 + rw, busy); },
       draw: (pass) => {
         if (pass !== 'deck') return;
         band(kf, N);
@@ -591,11 +599,12 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
       for (const k of [EDGE_OUT, EDGE_IN, 2 - EDGE_OUT, 2 - EDGE_IN]) seg([0, k, 0], [2, k, 1], C.edgeLine, lw);
       for (const k of DASH) { seg([0, k, 0], [2, k, 1], C.lane, lw, dash); seg([0, 2 - k, 0], [2, 2 - k, 1], C.lane, lw, dash); }
       // A give-way line across the carriageway coming down (traffic keeps right: the one on v 0–1).
-      seg([0.06, 0.1, 0.03], [0.06, 0.94, 0.03], C.giveWay, Math.max(2, T * 0.05), [T * 0.06, T * 0.05]);
+      if (!footOpen) seg([0.06, 0.1, 0.03], [0.06, 0.94, 0.03], C.giveWay, Math.max(2, T * 0.05), [T * 0.06, T * 0.05]);
     }
     seg([0, 1, 0], [2, 1, 1], C.barrier, BAR * 1.2 * T);
     for (const k of [BAR / 2, 2 - BAR / 2]) seg([0, k, 0], [2, k, 1], C.barrier, BAR * T);
     if (!joined) unfinished(1.95, 0.05, 1.95);   // across the high end, where the run should come in
+    if (footOpen) closedFoot([0.05, 0.05, 0.025], [0.05, 1.95, 0.025]);   // across the foot, where the road should meet it
   };
   /** A raised road along `cen` (local u, v, h), `w` tiles wide: its face, top, barriers and lane marks. */
   const road = (cen: Pt[], w: number, freeway: boolean, pass: 'shadow' | 'pier' | 'deck'): void => {
@@ -764,6 +773,7 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
     cars: () => {
       if (!joined) return;
       if (kind === BUILDING_FREEWAY_END) {
+        if (!carries) return;
         // The carriageway on v 0–1 comes down to the road (west at rotation 0), the other climbs from it.
         for (let lane = 0; lane < 3; lane++) {
           const c = LANE_AT[lane];
