@@ -8,6 +8,7 @@
 //   flatTiles.ts       the flat look used in the static layer
 //   clay/*             sprites, trees, roads and cars, badges, routes
 
+import { drawViewHighlight } from './viewHighlight';
 import { drawLeisureBuilding } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
 import { drawCapstoneFlights } from './clay/capstoneAnim';
@@ -369,6 +370,11 @@ export class CanvasRenderer {
 
     // 2c. The Neighbourhoods view (debug-only): cell borders, trust tints, identity labels.
     if (overlay === 'neighbourhoods' && !bare) this._neighbourhoods.draw(ctx, world, camera, bounds, ts);
+    // 2d. The buildings the view is about (render/viewHighlight.ts).
+    if (overlay !== 'none' && !bare) {
+      const X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
+      drawViewHighlight(ctx, world, overlay, X, Y, ts, bounds.x0, bounds.y0, bounds.x1, bounds.y1);
+    }
 
     // 3. Problem badges and district pins.
     if (bare) { this._badges.length = 0; this._requestBadges.length = 0; return; }
