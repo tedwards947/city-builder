@@ -48,6 +48,8 @@ const ICONS = {
   freewayCloverleaf: p('M10 2v20M14 2v20M2 10h20M2 14h20') + '<circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/>',
   portal: p('M2 20V9h20v11M6 20v-6a6 6 0 0 1 12 0v6M2 13h4M18 13h4'),
   subway: p('M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM8 16V8l4 5 4-5v8'),
+  // Placeholder (engine, 2026-12-07) for the subway cross station: two lines crossing in the subway's ring. For graphics to redraw.
+  subwayCross: p('M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18zM12 3v18M3 12h18'),
   underground: p('M2 9h20M2 9l3-4h14l3 4M4 13h16M6 17h12M9 21h6'),
   lowBuildings: p('M3 21h18M5 21v-6h5v6M14 21V11h5v10M14 7h5M14 4h5'),
   stationL: p('M4 21V13a9 9 0 0 1 9-9h8M8 21v-8a5 5 0 0 1 5-5h8'),

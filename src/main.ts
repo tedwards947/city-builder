@@ -765,7 +765,7 @@ function setUnderground(on: boolean): void {
 function setTool(tool: Tool): void {
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
-  if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation') setUnderground(true);
+  if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
   currentTool = tool;
   sfx.toolPicked(tool);
   tileInfoPanel.setVisible(tool === 'inspect');

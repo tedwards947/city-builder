@@ -10,7 +10,7 @@
 // Run: node scripts/pc-outcomes.mjs <city file|fresh> <days> <every> <from>
 import { BALANCE } from '../data/balance';
 import type { World } from '../sim/World';
-import { BUILDING_STATION, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, RAIL_ELEVATED, RAIL_GROUND, RAIL_SUBWAY, ROAD_HIGHWAY, ROAD_NONE, ZONE_R } from '../sim/constants';
+import { BUILDING_STATION, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_GROUND, RAIL_SUBWAY, ROAD_HIGHWAY, ROAD_NONE, ZONE_R } from '../sim/constants';
 import { railLoad, roadCapacity, trafficVolume } from '../sim/TrafficData';
 import { requestConfig } from '../sim/requests';
 import { freshWorld, loadSaveText } from './world';
@@ -20,7 +20,7 @@ const D = BALANCE.ticksPerDay;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export interface CellSample { pop: number; commute: number | null; loadMed: number | null; loadMax: number | null; station: number | null; stationDist: number | null; pollution: number; landValueRel: number; crime: number }
-const STATIONS = [BUILDING_STATION, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION];
+const STATIONS = [BUILDING_STATION, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS];
 
 function sample(w: World, sim: { tick(n: number): void }): Record<number, CellSample> {
   const { width, height } = w.grid, L = w.layers, cs = requestConfig().cellSize, cols = Math.ceil(width / cs);

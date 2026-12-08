@@ -69,6 +69,7 @@ export const BUILDING_FREEWAY_CLOVERLEAF = 37;  // 6×6: each side takes the end
 export function isFreewayPieceKind(kind: number): boolean {
   return kind >= BUILDING_FREEWAY_RAMP && kind <= BUILDING_FREEWAY_CLOVERLEAF && kind !== 36;
 }
+export const BUILDING_SUBWAY_CROSS       = 38;  // subway cross station: a 1×1 entrance over two 3-tile subway platforms that cross under it (sim/buildingShapes.ts CROSS_PLATFORM; RAIL_DESIGN.md "Cross station")
 export const BUILDING_SUBWAY_STATION     = 18;  // 1×1 entrance over a 3-tile subway platform (sim/buildingShapes.ts subwayPlatform)
 export const BUILDING_AIRPORT            = 13;  // 12×5, one per city, never turned (shape and rules in sim/buildingShapes.ts)
 // Leisure (LEISURE_DESIGN.md; shapes in sim/buildingShapes.ts, rules and numbers in sim/leisure.ts and BALANCE.leisure).

@@ -15,9 +15,9 @@ import { isLeisureKind } from '../sim/leisure';
 import { eventStatus } from '../sim/eventDays';
 import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
-import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND } from '../sim/constants';
+import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
-import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
+import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawCrossBadge, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { drawTrains } from './clay/trains';
 import { buildingSeats, homeSeat } from '../sim/serviceCapacity';
@@ -512,7 +512,10 @@ export class CanvasRenderer {
           }
         }
         // A subway station's entrance (clay/rail.ts); its platform shows in the underground view.
-        if (building === BUILDING_SUBWAY_STATION && railArtReady()) drawSubwayEntrance(ctx, sxi, syi, clayTile);
+        if ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) {
+          drawSubwayEntrance(ctx, sxi, syi, clayTile);
+          if (building === BUILDING_SUBWAY_CROSS) drawCrossBadge(ctx, sxi, syi, clayTile);   // the same entrance, told apart by a badge until it has art of its own
+        }
         // A merged lot (sim/lots.ts) is drawn once, from its last tile in draw order
         // (a 2×2's bottom-left quarter, a pair's east or south tile), so rows behind it are already drawn.
         const lotQ = world.layers.lot[i];
@@ -525,7 +528,7 @@ export class CanvasRenderer {
         if (isLotAnchor(lotQ) && dev > 0) markerQueue.push(i, sxi, syi);
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
-        const clay = big || merged || (building === BUILDING_SUBWAY_STATION && railArtReady()) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i);
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i);
 
         if (clay) {
           // The lot ID picks the design (low bits) and the ground tone (higher bits).

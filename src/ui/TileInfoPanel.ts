@@ -16,7 +16,7 @@ import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
 import { seatWords, seatsView, homeSeatState } from './capacityFormat';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
 import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION } from '../sim/constants';
+import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { headcountCost, perResidentCost, perUnitCost } from '../sim/runningCost';
 import type { BuildingEntity } from '../sim/World';
 import { overheadPlatform } from '../sim/buildingShapes';
@@ -227,6 +227,7 @@ export const BUILDING_NAME: Record<number, string> = {
   37: "buildings.freewayCloverleaf",    // BUILDING_FREEWAY_CLOVERLEAF
   [BUILDING_RAMP_SUBWAY]: "buildings.rampSubway",
   [BUILDING_SUBWAY_STATION]: "buildings.subwayStation",
+  [BUILDING_SUBWAY_CROSS]: "buildings.subwayCross",
   [BUILDING_LARGE_POWER_PLANT]: "buildings.largePowerPlant",
   [BUILDING_LARGE_WATER_PLANT]: "buildings.largeWaterPlant",
   [BUILDING_LARGE_SEWAGE_PLANT]: "buildings.largeSewagePlant",
@@ -493,7 +494,8 @@ function railRows(world: World, i: number, level: number = RAIL_GROUND): string 
   const links = railLinks(world, i, level);
   const joined = (links & 1) + ((links >> 1) & 1) + ((links >> 2) & 1) + ((links >> 3) & 1);
   if (joined === 3) html += `<div class="ti-detail">${t("ui.tileInfo.railJunction3")}</div>`;
-  if (joined === 4) html += `<div class="ti-detail">${t("ui.tileInfo.railJunction4")}</div>`;
+  // Under a cross station's entrance the two lines cross without a junction (RAIL_DESIGN.md "Cross station").
+  if (joined === 4 && !(level === RAIL_SUBWAY && world.layers.building[i] === BUILDING_SUBWAY_CROSS)) html += `<div class="ti-detail">${t("ui.tileInfo.railJunction4")}</div>`;
   return html;
 }
 
@@ -570,9 +572,10 @@ export function connectionRows(world: World, i: number): string {
 }
 
 /** A train station: what it does, then riders boarding and fares, or the warning that it has no road. Upkeep either way. */
-function stationRows(world: World, tx: number, ty: number, _kind: number): string {
+function stationRows(world: World, tx: number, ty: number, kind: number): string {
   const i = world.grid.idx(tx, ty);
   let html = `<div class="ti-detail">${t("ui.tileInfo.stationAbout")}</div>`;
+  if (kind === BUILDING_SUBWAY_CROSS) html += `<div class="ti-detail">${t("ui.tileInfo.crossStationAbout")}</div>`;
   if (world.buildingAccessRoads(tx, ty).length === 0) {
     html += `<div class="ti-detail" style="color:#e55;font-weight:bold;margin-top:4px">${t("ui.tileInfo.stationNoRoad")}</div>`;
   } else {
@@ -612,7 +615,7 @@ export function tileVerdict(world: World, tx: number, ty: number): Verdict | nul
   if (!world.grid.inBounds(tx, ty)) return null;
   const i = world.grid.idx(tx, ty), L = world.layers, building = L.building[i];
   if (building !== 0) {
-    if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION) {
+    if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) {
       if (world.buildingAccessRoads(tx, ty).length === 0) return {key: "stationNoRoad", tone: "bad"};
       const peak = stationPeak(world, tx, ty);
       if (!peak || !world.traffic) return {key: "ok", tone: "ok"};
@@ -806,7 +809,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (building === BUILDING_AIRPORT) html += airportRows(world, tx, ty);
       html += attractionRows(world, tx, ty, building);
       if (building === BUILDING_STADIUM) html += stadiumRows(world);
-      if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION) html += stationRows(world, tx, ty, building);
+      if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 
       // One cost row: a service or plant's running cost already includes its upkeep; for the rest, the upkeep alone.
       if (!(seats || UTILITY_OF[building] || capstoneRow(building))) {
@@ -1032,7 +1035,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       }
       const elevatedIsHeading = L.building[i] === 0 && L.roadClass[i] === 0 && (L.rail[i] & RAIL_SURFACE) === RAIL_ELEVATED;
       // A subway station's own rows already show its platform's riders.
-      if (L.building[i] !== BUILDING_SUBWAY_STATION) html += otherLevelRows(world, i, elevatedIsHeading);
+      if (L.building[i] !== BUILDING_SUBWAY_STATION && L.building[i] !== BUILDING_SUBWAY_CROSS) html += otherLevelRows(world, i, elevatedIsHeading);
     }
 
     if (debug) html += trafficDebugHtml(world, i);

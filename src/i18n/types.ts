@@ -111,6 +111,7 @@ export interface TranslationSchema {
       railRiders: string;
       railJunction3: string;
       railJunction4: string;
+      crossStationAbout: string;
       railCrossing: string;
       tripLeisure: string;
       runningCost: string;
@@ -461,6 +462,7 @@ export interface TranslationSchema {
       rampElevated: string;
       rampSubway: string;
       subwayStation: string;
+      subwayCross: string;
       undergroundView: string;
       lowBuildings: string;
       police: string;
@@ -620,6 +622,7 @@ export interface TranslationSchema {
       rampElevated: string;
       rampSubway: string;
       subwayStation: string;
+      subwayCross: string;
       undergroundView: string;
       lowBuildings: string;
       police: string;
@@ -680,6 +683,7 @@ export interface TranslationSchema {
     freewayCloverleaf: string;
     rampSubway: string;
     subwayStation: string;
+    subwayCross: string;
     policeStation: string;
     fireStation: string;
     school: string;

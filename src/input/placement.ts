@@ -60,9 +60,9 @@ export function meetsTrack(world: World, kind: number, tx: number, ty: number, r
   const under = stationPlatform(kind, rot);
   if (under.length > 0) {
     const lv = platformLevel(kind);
-    const [ax, ay] = under[0], [bx, by] = under[under.length - 1], sx = Math.sign(bx - ax), sy = Math.sign(by - ay);
-    // Along a line (two or more of its tiles), not merely across one.
-    return under.filter(([dx, dy]) => has(dx, dy, lv)).length >= 2 || has(ax - sx, ay - sy, lv) || has(bx + sx, by + sy, lv);
+    const [mx, my] = under[1];
+    // Along a line (two or more of its tiles), not merely across one; or straight on from an end.
+    return under.filter(([dx, dy]) => has(dx, dy, lv)).length >= 2 || under.some(([dx, dy], k) => k !== 1 && has(2 * dx - mx, 2 * dy - my, lv));
   }
   return platformEnds(kind, rot).some(([dx, dy]) => has(dx, dy, platformLevel(kind)));
 }

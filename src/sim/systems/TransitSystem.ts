@@ -94,7 +94,7 @@ import { doorTile, levelWeight } from '../lots';
 import { World } from '../World';
 import { isEntryTile, openFreeways, freewayEntryLead, connectionLocked } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
-import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from '../constants';
+import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS } from '../constants';
 import { railLinks, rampOther, isLevelCrossing, LINK_N, LINK_E, LINK_S, LINK_W } from '../rail';
 import { hasPlatforms, platformLevel, rampLevel, shapeRoles, stationPlatform } from '../buildingShapes';
 import { BALANCE } from '../../data/balance';
@@ -254,6 +254,7 @@ export class TransitSystem {
   private _usePortals = false;      // … or through any portal at all: a station's (riders) or a freeway join (everyone)
   private _stationPortals = 0;      // how many of the portals are stations'
   private _xTime: number[] = [];    // a freeway join's time; a station's portal takes rail.boardTime instead
+  private _xTransfers: number[] = [];   // the portals that are a cross station's change of line: their time is rail.crossStation.transferTime
   private _boardTime = 0;
   // ── Freeways ──
   // Lead tiles' nodes (FREEWAY_SLOT × n + tile). Listed again only when the freeway layer changes.
@@ -589,7 +590,7 @@ export class TransitSystem {
     // Which roads a piece may join decides the links, not only the costs: link again when it changes.
     if (pieceRoads !== this._lastPieceRoads) { this._lastPieceRoads = pieceRoads; this._nbStale = true; }
     const RL = BALANCE.rail;
-    tuning += `,${RL.speedMult},${RL.capacity},${RL.congestionDelay},${RL.jam.from},${RL.jam.delay},${RL.jam.power},${RL.rampTime},${RL.boardTime},${RL.junction3.delay},${RL.junction3.capacityMult},${RL.junction4.delay},${RL.junction4.capacityMult},${RL.crossing.carDelay},${RL.crossing.trainDelay}`;
+    tuning += `,${RL.speedMult},${RL.capacity},${RL.congestionDelay},${RL.jam.from},${RL.jam.delay},${RL.jam.power},${RL.rampTime},${RL.boardTime},${RL.junction3.delay},${RL.junction3.capacityMult},${RL.junction4.delay},${RL.junction4.capacityMult},${RL.crossing.carDelay},${RL.crossing.trainDelay},${RL.crossStation.transferTime}`;
     const changed = force || world.traffic !== data || h !== this._lastInputHash || tuning !== this._lastTuning;
     if (!changed && data.settled) return false;
     if (changed) {
@@ -737,10 +738,12 @@ export class TransitSystem {
     // The same for track nodes whose track has gone.
     if (this._railEver) {
       const rail = world.layers.rail;
+      const building = world.layers.building;
       for (let slot = 1; slot <= RAIL_SLOTS; slot++) {
         const level = RAIL_LEVELS[slot - 1], base = slot * n;
         for (let i = 0; i < n; i++) {
           if (rail[i] & level) continue;
+          if (slot === 1 && building[i] === BUILDING_SUBWAY_CROSS) continue;   // its north–south line's node (_linkRail)
           const node = base + i;
           cost[node] = 0;
           for (let k = 0; k < markets.length; k++) {
@@ -800,6 +803,7 @@ export class TransitSystem {
     if (this._xCount > 0 || this._railCount > 0) { this._xHead.fill(-1); kind.fill(0); cap.fill(0); this._railExtra.fill(0); this._railRamp.fill(0); }
     this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xCount = 0;
     this._stationPortals = 0;
+    this._xTransfers.length = 0;
     this._crossings.length = 0;
     data.rail.stations = [];
     data.rail.boardings = 0;
@@ -843,6 +847,25 @@ export class TransitSystem {
         nb[z * 4 + (slot ^ 1)] = a;
         this._railRamp[z - n] = 1;
       }
+      // A cross station (RAIL_DESIGN.md "Cross station"): two lines cross under its entrance and neither is a
+      // junction, so the middle tile needs a node for each line. The west–east line keeps the tile's subway
+      // node. The north–south line passes through a node of its own there: the tile's GROUND-track node,
+      // which is free (the entrance stands on the tile, and no ground track goes under a building). So each
+      // line runs straight through with its own capacity, and nobody turns for free; changing lines is a
+      // portal between the two nodes (below).
+      for (const b of world.buildings) {
+        if (b.kind !== BUILDING_SUBWAY_CROSS) continue;
+        const tile = b.ty * width + b.tx;
+        const mid = railSlot(RAIL_SUBWAY) * n + tile, north = mid - width, south = mid + width, own = n + tile;
+        // Not whole (a damaged save): left as the junction it is.
+        if (nb[mid * 4 + 2] !== north || nb[mid * 4 + 3] !== south || (rail[tile] & RAIL_GROUND) !== 0) continue;
+        nb[mid * 4 + 2] = -1; nb[mid * 4 + 3] = -1;
+        nb[north * 4 + 3] = own; nb[south * 4 + 2] = own;
+        nb[own * 4 + 2] = north; nb[own * 4 + 3] = south;
+        nodes[count++] = own;
+        kind[mid - n] = 2; kind[own - n] = 2;
+        cap[own - n] = BALANCE.rail.capacity;
+      }
     }
     this._railCount = count;
     if (count === 0) return;
@@ -867,6 +890,14 @@ export class TransitSystem {
       data.rail.stations.push({ anchor: b.ty * width + b.tx, roads, boardings: 0 });
       if (at < 0) continue;
       for (const r of roads) { this._addPortal(r, at, station); this._addPortal(at, r, station); }
+      // A cross station: riders also board the north–south line (at its own node under the entrance), and
+      // riders change between the two lines in rail.crossStation.transferTime.
+      const own = n + b.ty * width + b.tx;
+      if (b.kind === BUILDING_SUBWAY_CROSS && nb[own * 4 + 2] === at - width) {
+        for (const r of roads) { this._addPortal(r, own, station); this._addPortal(own, r, station); }
+        this._xTransfers.push(this._xCount, this._xCount + 1);
+        this._addPortal(at, own, -1); this._addPortal(own, at, -1);
+      }
     }
     this._stBoard = new Float32Array(data.rail.stations.length);
     this._stationPortals = this._xCount;
@@ -1032,6 +1063,8 @@ export class TransitSystem {
     const first = this._firstIteration;
     const base = 1 / (RL.speedMult > 0 ? RL.speedMult : 1);
     this._boardTime = RL.boardTime > 0 ? RL.boardTime : 0;
+    const transfer = RL.crossStation.transferTime > 0 ? RL.crossStation.transferTime : 0;
+    for (const e of this._xTransfers) this._xTime[e] = transfer;
 
     const crossings = this._crossings, saved = this._crossSaved;
     const carWait = RL.crossing.carDelay > 0 ? RL.crossing.carDelay : 0;
