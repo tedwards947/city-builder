@@ -22,6 +22,16 @@ export interface AutosaveTarget {
   saveGame(world: World, slot: number, name?: string): Promise<void>;
 }
 
+/**
+ * A manual Save to `slot`, then the autosave too (owner, 2026-12-07), so that the autosave, which
+ * a refresh opens, is never older than the player's last Save. `autosave` null: the slot only
+ * (the autosave is held for a newer build's city, or the city saved is not the one in play).
+ */
+export async function saveToSlot(target: AutosaveTarget, autosave: Autosave | null, world: World, slot: number, name: string): Promise<void> {
+  await target.saveGame(world, slot, name);
+  if (autosave) await autosave.saveNow();
+}
+
 export class Autosave {
   private readonly target: AutosaveTarget;
   private readonly getWorld: () => World | null;

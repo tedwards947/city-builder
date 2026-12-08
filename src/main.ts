@@ -43,9 +43,9 @@ import { loadRoadMode, saveRoadMode } from './ui/RoadModeMenu';
 import { Toolbar, toolbarItems } from './ui/Toolbar';
 import { LocalStore } from './persistence/LocalStore';
 import { SaveManager } from './persistence/SaveManager';
-import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT } from './persistence/Autosave';
+import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
-import { applyView, savedViewOf, viewOfCamera, type SavedView } from './persistence/savedView';
+import { applyView, leaveViewFor, rememberView, savedViewOf, viewOfCamera, writeLeaveView, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
 import { SoundEffects } from './audio/SoundEffects';
 import { NewGameDialog } from './ui/NewGameDialog';
@@ -377,6 +377,8 @@ const saveLoadPanel = new SaveLoadPanel(
   manager,
   () => state.world,
   (world) => startGame(world, false, savedViewOf(world)),
+  // A Save also refreshes the autosave, so a refresh right after it reopens what was saved (owner, 2026-12-07).
+  (world, slot, name) => saveToSlot(manager, world === state.world && !titleUp && !autosaveHeld ? autosave : null, world, slot, name),
 );
 
 // ── Tutorial (TUTORIAL_DESIGN.md) ─────────────────────────────────────────────
@@ -1301,10 +1303,16 @@ function frame(now: number): void {
 // Saved every ~60s of unpaused play (autosave.tick in the frame loop) and
 // whenever the tab is hidden or closed.
 
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && !titleUp && !autosaveHeld) void autosave.saveNow();
-});
-window.addEventListener('pagehide', () => { if (!titleUp && !autosaveHeld) void autosave.saveNow(); });
+// That save does not land before a refresh or a closed tab is gone (IndexedDB is asynchronous), so the
+// camera view is also kept synchronously in localStorage for the autosave it goes with (savedView.ts).
+function saveOnLeave(): void {
+  if (titleUp || autosaveHeld) return;
+  const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT);
+  if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt);
+  void autosave.saveNow();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
+window.addEventListener('pagehide', saveOnLeave);
 
 /**
  * The showcase must never fail while it sits behind the title: its funds are
@@ -1342,6 +1350,10 @@ async function boot(): Promise<void> {
   let saved: World | null = null;
   try {
     saved = await manager.loadGame(AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT);
+    // The view on leaving, if it was kept for this very autosave, is newer than the one inside it.
+    const savedAt = saved ? manager.savedAtOf(saved, AUTOSAVE_SLOT) : null;
+    const left = savedAt !== null ? leaveViewFor(titleStore, savedAt) : null;
+    if (saved && left) rememberView(saved, left);
   } catch (err) {
     // The save stays where it is until the next autosave, and a copy is already in the backup slot.
     console.warn('Could not load autosave:', err);

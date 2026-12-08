@@ -5,6 +5,12 @@
 // SaveManager writes it on every save (slot, autosave, file) from its `viewSource`, and keeps
 // what a load read for the caller (savedViewOf). main.ts applies it in startGame, for the
 // player's own cities only: never the title's showcase, the tutorial city or a new city.
+//
+// Leaving the page (a refresh, a closed tab, a phone app switch) also saves the autosave, but that
+// save is asynchronous (IndexedDB) and does not land before the page is gone. So the view on
+// leaving is ALSO written synchronously to localStorage (writeLeaveView), tagged with the savedAt
+// of the autosave the city on screen matches; at startup it is used only if the autosave loaded is
+// still that very save (leaveViewFor). A different city, or a newer autosave, ignores it.
 
 import type { World } from '../sim/World';
 import { TILE_SIZE } from '../render/Projection';
@@ -45,6 +51,24 @@ export function applyView(camera: ViewCamera, view: SavedView, width: number, he
   camera.zoom = zoom;
   camera.x = x * TILE_SIZE - camera.viewportW / (2 * zoom);
   camera.y = y * TILE_SIZE - camera.viewportH / (2 * zoom);
+}
+
+/** Where the view on leaving is kept (localStorage). */
+export const LEAVE_VIEW_KEY = 'city-builder:leaveView';
+
+/** Keep `view` as the view on leaving the autosave saved at `savedAt`. Never throws (no storage, or full). */
+export function writeLeaveView(storage: Storage | null, view: SavedView, savedAt: number): void {
+  try { storage?.setItem(LEAVE_VIEW_KEY, JSON.stringify({ view, savedAt })); } catch { /* the autosave's own view stands */ }
+}
+
+/** The view kept on leaving, if it was kept for the autosave saved at `savedAt`; null otherwise. */
+export function leaveViewFor(storage: Storage | null, savedAt: number): SavedView | null {
+  try {
+    const raw = JSON.parse(storage?.getItem(LEAVE_VIEW_KEY) ?? 'null') as { view?: unknown; savedAt?: unknown } | null;
+    return raw && raw.savedAt === savedAt ? readView(raw.view) : null;
+  } catch {
+    return null;
+  }
 }
 
 const loaded = new WeakMap<World, SavedView>();
