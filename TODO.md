@@ -451,6 +451,11 @@ gg. **Language switcher and more languages** (owner, 2026-12-06). Simplified Chi
 - Traditional Chinese (zh-TW / zh-HK; zh-* maps to Simplified for now)
 - canvas text in render/* (graphics) checked for CJK fonts
 
+hh. **Cross station looks** (PM, 2026-12-07; #706). Cosmetic only; the sim is right.
+- The trains drawn (`trainRuns.ts`) still treat the cross station's middle as a 4-way junction; they should run straight through on each line.
+- Inspect on the cross station shows the busier line's riders, not both lines together.
+- A real toolbar icon and a way to tell the entrance apart from a plain subway entrance (graphics; no paid art without the owner's OK).
+
 
 
    - **ENGINE's part is built** (spot finder, camera tour, launch rule, Continue / New city / Load, a placeholder title). Still owed: the real showcase save from ENGINEER 3 (replace `public/showcase/showcase.citysave.json`, now a small generated city), and the screen's look and the logo from GRAPHICS (`#title-screen` in `index.html`).
