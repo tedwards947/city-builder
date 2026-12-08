@@ -460,6 +460,8 @@ hh. **Cross station looks** (PM, 2026-12-07; #706). Cosmetic only; the sim is ri
 - Inspect on the cross station shows the busier line's riders, not both lines together.
 - A real toolbar icon and a way to tell the entrance apart from a plain subway entrance (graphics; no paid art without the owner's OK).
 
+ii. **Cloverleaf grass doesn't match the ground around it** (owner, 2026-12-08). The grass inside the cloverleaf's loops is a different shade or texture from the surrounding land, so it looks pasted on. Graphics: draw it with the map's own ground (same terrain tint, trees and vegetation allowed), or blend it in at the edges (render/freewayArt.ts).
+
 
 
    - **ENGINE's part is built** (spot finder, camera tour, launch rule, Continue / New city / Load, a placeholder title). Still owed: the real showcase save from ENGINEER 3 (replace `public/showcase/showcase.citysave.json`, now a small generated city), and the screen's look and the logo from GRAPHICS (`#title-screen` in `index.html`).
