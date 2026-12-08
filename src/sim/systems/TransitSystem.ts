@@ -111,6 +111,7 @@ import '../seaport';   // registers the seaports' doors with the markets
 import '../buildingTraffic';   // registers the doors and trips of BALANCE.transit.buildings
 import '../leisureTraffic';    // registers the attractions' doors and the tourists (LEISURE_DESIGN.md)
 import '../eventDays';         // registers the stadium's event-day doors and fans
+import '../students';          // registers the schools' and the university's doors and students from outside (prototype)
 
 // Iteration control. Not balance: these only affect how fast traffic settles.
 const ITERATIONS_FIRST_PASS = 24;   // first pass of a game, and recompute()

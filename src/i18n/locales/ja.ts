@@ -99,8 +99,8 @@ export const ja: DeepPartial<TranslationSchema> = {
         and: "{a}と{b}",
         at: "{dir}の{place}",
         entrance: "この入口は満杯です。",
-        who: { jobs: "通勤者", shopping: "買い物客", goods: "配送トラック", exports: "輸出トラック", visitors: "町を出る人", leisure: "娯楽施設への来場者", event: "ファン" },
-        where: { jobs: "工業地帯", shopping: "店", goods: "工業地帯", exports: "港または町の端", visitors: "町の端", leisure: "娯楽施設", event: "スタジアム" },
+        who: { jobs: "通勤者", shopping: "買い物客", goods: "配送トラック", exports: "輸出トラック", visitors: "町を出る人", leisure: "娯楽施設への来場者", event: "ファン", students: "学生", campus: "大学生" },
+        where: { jobs: "工業地帯", shopping: "店", goods: "工業地帯", exports: "港または町の端", visitors: "町の端", leisure: "娯楽施設", event: "スタジアム", students: "学校", campus: "大学" },
         dir: { n: "北", ne: "北東", e: "東", se: "南東", s: "南", sw: "南西", w: "西", nw: "北西", here: "付近" },
       },
       verdict: {
@@ -224,7 +224,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     landValueLegend: { tax: "地価が高いほど、住宅と店舗からの税収が増えます。" },
     neighbourhoodLegend: { full: "信頼 最大", half: "半分", empty: "空", edges: "地区の境界", trustPct: "信頼 {pct}%", fewHomes: "住宅が少なく分類できません" },
     vibeLegend: { green: "緑", greenUp: "緑：木々、公園", greenDown: "工業：工場、裸地", egal: "平等", egalUp: "平等：地価が均一", egalDown: "自由放任：富裕層と貧困層が隣り合う", planned: "配置", plannedUp: "計画的：格子状、単一ゾーン", plannedDown: "有機的：曲がりくねり、混在", strength: "強さ", strong: "強い", mild: "弱い", neutral: "中立：色味なし", note: "各マスは最も強い傾向を表示します。" },
-    trafficLegend: { roads: "道路", track: "線路", commute: "通勤", onHover: "ホバー時", empty: "空", free: "空いている", busy: "混雑", full: "満杯", over2: "2 倍超過", over4: "4 倍超過", riders: "乗客", overCapacity: "定員超過", short: "短い", long: "長い", cutOff: "孤立", market: { shopping: "買い物", jobs: "通勤", goods: "物資", exports: "輸出", visitors: "観光客", leisure: "娯楽", event: "イベント" } },
+    trafficLegend: { roads: "道路", track: "線路", commute: "通勤", onHover: "ホバー時", empty: "空", free: "空いている", busy: "混雑", full: "満杯", over2: "2 倍超過", over4: "4 倍超過", riders: "乗客", overCapacity: "定員超過", short: "短い", long: "長い", cutOff: "孤立", market: { shopping: "買い物", jobs: "通勤", goods: "物資", exports: "輸出", visitors: "観光客", leisure: "娯楽", event: "イベント", students: "学校", campus: "大学" } },
     freeway: {
       blocked: "邪魔なものがあります", offMap: "マップの外です", tooTight: "前の角に近すぎます：先に直線を 2 マス作ってください",
       notAnEnd: "ここには都市高速がすでにあります。その開いた端から始めてください", locked: "{n} 人で解放",

@@ -19,7 +19,7 @@ const ENTRANCE_STEPS = 3;
 /** The share of the trips that must reach their door that close for "this entrance is full". */
 const ENTRANCE_SHARE = 0.5;
 
-type MarketName = 'jobs' | 'shopping' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event';
+type MarketName = 'jobs' | 'shopping' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event' | 'students' | 'campus';
 type Dir = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw' | 'here';
 
 const DIRS: Dir[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];   // by sector, clockwise from east on a screen (y grows down)
@@ -53,7 +53,7 @@ export function jamLine(world: World, tx: number, ty: number): string | null {
   if (!d || !world.grid.inBounds(tx, ty)) return null;
   const i = world.grid.idx(tx, ty), rc = world.layers.roadClass[i];
   if (rc === ROAD_NONE || shownRoadLoad(d, i, rc, false) < JAM_LOAD) return null;
-  const named: [TrafficMarket, MarketName][] = [[d.jobs, 'jobs'], [d.shopping, 'shopping'], [d.goods, 'goods'], [d.exports, 'exports'], [d.visitors, 'visitors'], [d.leisure, 'leisure'], [d.event, 'event']];
+  const named: [TrafficMarket, MarketName][] = [[d.jobs, 'jobs'], [d.shopping, 'shopping'], [d.goods, 'goods'], [d.exports, 'exports'], [d.visitors, 'visitors'], [d.leisure, 'leisure'], [d.event, 'event'], [d.students, 'students'], [d.campus, 'campus']];
   let total = 0;
   for (const [m] of named) total += m.volume[i];
   if (total <= 0) return null;

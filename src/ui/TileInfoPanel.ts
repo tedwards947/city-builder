@@ -70,6 +70,7 @@ import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
 import {landValueEffect} from "./landValueInfo";
 import {roadBusyText, roadFeelText, waterfrontText} from "./roadFeelInfo";
+import {studentsBuildingText, studentsHomeText} from "./studentInfo";
 
 /** The lot's problems as chips, in the colours of the map badges ('' if it has none). */
 function problemChips(world: World, i: number): string {
@@ -785,6 +786,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         if (!sv.full) html += `<div class="ti-detail">${t(w + ".free", {n: sv.free.toLocaleString("en-US")})}</div>`;
         if (sv.leftOut > 0) html += `<div class="ti-detail ti-seats full">${t(w + ".leftOut", {n: sv.leftOut.toLocaleString("en-US")})}</div>`;
       }
+      const students = studentsBuildingText(world, tx, ty);   // debug only (students in traffic is a ?debug=true prototype)
+      if (students) html += `<div class="ti-detail" style="color:#9ab">${students}</div>`;
       if (seats || UTILITY_OF[building]) html += runningCostRows(world, building, seats?.seated ?? 0);
       if (building === BUILDING_POWER_PLANT) {
         html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: BALANCE.power.plantOutput})}</div>`;
@@ -926,6 +929,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         if (feel) det += `<div class="ti-detail" style="color:#9ab">${feel}</div>`;
         const shore = waterfrontText(world, tx, ty);
         if (shore) det += `<div class="ti-detail" style="color:#9ab">${shore}</div>`;
+        const late = studentsHomeText(world, tx, ty);
+        if (late) det += `<div class="ti-detail" style="color:#c9a">${late}</div>`;
         const distress = world.layers.distress[i];
         if (!isAbandoned && distress > 0) {
           det += `<div class="ti-detail" style="color:#cc5">${t("ui.tileInfo.distress", {distress, threshold: BALANCE.abandonment.abandonThreshold})}</div>`;

@@ -139,8 +139,8 @@ export const zh: DeepPartial<TranslationSchema> = {
         and: "{a}和{b}",
         at: "{dir}的{place}",
         entrance: "此入口已满。",
-        who: { jobs: "通勤者", shopping: "购物者", goods: "送货卡车", exports: "出口货车", visitors: "离城的人", leisure: "景点游客", event: "球迷" },
-        where: { jobs: "工业区", shopping: "商店", goods: "工业区", exports: "港口或城市边缘", visitors: "城市边缘", leisure: "景点", event: "体育场" },
+        who: { jobs: "通勤者", shopping: "购物者", goods: "送货卡车", exports: "出口货车", visitors: "离城的人", leisure: "景点游客", event: "球迷", students: "学生", campus: "大学生" },
+        where: { jobs: "工业区", shopping: "商店", goods: "工业区", exports: "港口或城市边缘", visitors: "城市边缘", leisure: "景点", event: "体育场", students: "学校", campus: "大学" },
         dir: { n: "北边", ne: "东北边", e: "东边", se: "东南边", s: "南边", sw: "西南边", w: "西边", nw: "西北边", here: "附近" },
       },
       verdict: {
@@ -364,6 +364,8 @@ export const zh: DeepPartial<TranslationSchema> = {
         visitors: "游客",
         leisure: "休闲",
         event: "赛事",
+        students: "学校",
+        campus: "大学",
       },
     },
     freeway: {

@@ -160,6 +160,8 @@ if (DEBUG) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: o
 if (DEBUG) (BALANCE.roads.hierarchy as { enabled: boolean }).enabled = true;
 // ?debug=true also plays waterfront land value (owner 2026-12-06; sim/waterfront.ts), beside the hierarchy.
 if (DEBUG) (BALANCE.waterfront as { enabled: boolean }).enabled = true;
+// ?debug=true also puts students in traffic (owner 2026-12-07, TODO dd; sim/students.ts).
+if (DEBUG) (BALANCE.students as { enabled: boolean }).enabled = true;
 
 // Developer tools, only with ?debug=true.
 const trafficTuning = DEBUG

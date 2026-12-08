@@ -58,8 +58,8 @@ export interface TranslationSchema {
       costs: string;
       jam: {
         one: string; two: string; and: string; at: string; entrance: string;
-        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string };
-        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string };
+        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
+        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
       verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedNoRoad' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
@@ -169,7 +169,7 @@ export interface TranslationSchema {
     landValueLegend: { tax: string };
     neighbourhoodLegend: { full: string; half: string; empty: string; edges: string; trustPct: string; fewHomes: string };
     vibeLegend: { green: string; greenUp: string; greenDown: string; egal: string; egalUp: string; egalDown: string; planned: string; plannedUp: string; plannedDown: string; strength: string; strong: string; mild: string; neutral: string; note: string };
-    trafficLegend: { roads: string; track: string; commute: string; onHover: string; empty: string; free: string; busy: string; full: string; over2: string; over4: string; riders: string; overCapacity: string; short: string; long: string; cutOff: string; market: { shopping: string; jobs: string; goods: string; exports: string; visitors: string; leisure: string; event: string } };
+    trafficLegend: { roads: string; track: string; commute: string; onHover: string; empty: string; free: string; busy: string; full: string; over2: string; over4: string; riders: string; overCapacity: string; short: string; long: string; cutOff: string; market: { shopping: string; jobs: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string } };
     freeway: { blocked: string; offMap: string; tooTight: string; notAnEnd: string; touching: string; halfMouth: string; upkeepPerDay: string; cloverReplaces: string; cloverReplacesHighway: string; cloverOffCenter: string; endOffEnd: string; locked: string; name: string; carries: string; notJoined: string; pieceNoFreeway: string; pieceNoRoad: string; pieceTraffic: string };
     rail: { offMap: string; blocked: string; hasTrack: string; crossing: string; noRoute: string };
     econ: {

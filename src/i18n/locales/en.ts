@@ -98,8 +98,8 @@ export const en: TranslationSchema = {
         and: "{a} and {b}",
         at: "{place} {dir}",
         entrance: "This entrance is full.",
-        who: { jobs: "commuters", shopping: "shoppers", goods: "delivery trucks", exports: "export trucks", visitors: "people leaving town", leisure: "visitors to attractions", event: "fans" },
-        where: { jobs: "the industrial blocks", shopping: "the shops", goods: "the industrial blocks", exports: "the port or the edge of town", visitors: "the edge of town", leisure: "the attractions", event: "the stadium" },
+        who: { jobs: "commuters", shopping: "shoppers", goods: "delivery trucks", exports: "export trucks", visitors: "people leaving town", leisure: "visitors to attractions", event: "fans", students: "students", campus: "university students" },
+        where: { jobs: "the industrial blocks", shopping: "the shops", goods: "the industrial blocks", exports: "the port or the edge of town", visitors: "the edge of town", leisure: "the attractions", event: "the stadium", students: "the school", campus: "the university" },
         dir: { n: "north", ne: "northeast", e: "east", se: "southeast", s: "south", sw: "southwest", w: "west", nw: "northwest", here: "nearby" },
       },
       verdict: {
@@ -223,7 +223,7 @@ export const en: TranslationSchema = {
     landValueLegend: { tax: "Higher value = more tax from homes and shops." },
     neighbourhoodLegend: { full: "Trust full", half: "Half", empty: "Empty", edges: "Neighborhood edges", trustPct: "trust {pct}%", fewHomes: "too few homes to type" },
     vibeLegend: { green: "Green", greenUp: "Green: trees, parks", greenDown: "Industrial: factories, bare", egal: "Equality", egalUp: "Egalitarian: even land values", egalDown: "Laissez-faire: rich beside poor", planned: "Layout", plannedUp: "Planned: grid, one zone", plannedDown: "Organic: winding, mixed", strength: "Strength", strong: "Strong", mild: "Mild", neutral: "Neutral: no tint", note: "Each tile shows its strongest axis." },
-    trafficLegend: { roads: "Roads", track: "Track", commute: "Commute", onHover: "On hover", empty: "Empty", free: "Free", busy: "Busy", full: "Full", over2: "2× over", over4: "4× over", riders: "Riders", overCapacity: "Over capacity", short: "Short", long: "Long", cutOff: "Cut off", market: { shopping: "Shopping", jobs: "To work", goods: "Goods", exports: "Exports", visitors: "Visitors", leisure: "Leisure", event: "Event" } },
+    trafficLegend: { roads: "Roads", track: "Track", commute: "Commute", onHover: "On hover", empty: "Empty", free: "Free", busy: "Busy", full: "Full", over2: "2× over", over4: "4× over", riders: "Riders", overCapacity: "Over capacity", short: "Short", long: "Long", cutOff: "Cut off", market: { shopping: "Shopping", jobs: "To work", goods: "Goods", exports: "Exports", visitors: "Visitors", leisure: "Leisure", event: "Event", students: "School", campus: "University" } },
     freeway: {
       blocked: "Something is in the way", offMap: "Off the map", tooTight: "Too close to the last corner: 2 straight tiles first",
       notAnEnd: "A freeway is already here. Start from its open end", locked: "Unlocks at {n} residents",

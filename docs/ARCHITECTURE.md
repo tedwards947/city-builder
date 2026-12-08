@@ -503,6 +503,7 @@ Test files:
 - `history-batch.test.ts` — batched strokes, undo/redo
 - `dragPath.test.ts`, `input-drag.test.ts` — drag-to-paint paths and synthetic pointer events
 - `saveFile.test.ts` — export / import of save files, bad-file rejection
+- `students.test.ts` — students in traffic (`src/sim/students.ts`, STUDENTS_DESIGN.md; a ?debug=true prototype): off adds nothing; homes → the nearest school with room, a full school passes on, the rest stranded; the jam line; late students cap education; the university's students from outside by highway while it has room
 - `savedView.test.ts` — the camera view stored with every save (`meta.view`, `src/persistence/savedView.ts`: slot, autosave, file; written from `SaveManager.viewSource`, read back with `savedViewOf(world)` and put back by `startGame` for the player's own loaded cities, clamped to the map and the zoom limits; a save without one centres the map; never the showcase, tutorial or a new city)
 - `chunkCache.test.ts`, `chunkPainter.test.ts`, `rebakeBudget.test.ts` — the static layer is redrawn only when its picture changes; the signature covers every layer the painter reads; zoom smoothing
 - `transit.test.ts`, `trafficCity.test.ts` — traffic model on small hand-built maps, and stability on a 6,500-person test city (`fixtures/testCity.ts`)
