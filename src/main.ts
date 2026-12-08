@@ -137,6 +137,9 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 
+/** Spread each sim tick over frames (sim/Scheduler.ts). ?spread=off: one frame a tick, as before, to compare. */
+const SPREAD_TICKS = new URLSearchParams(location.search).get('spread') !== 'off';
+
 // ── Mutable game state ────────────────────────────────────────────────────────
 // Single object so closures always see the current world/history/scheduler.
 
@@ -171,6 +174,7 @@ const economyTuning = DEBUG ? new EconomyTuningPanel(() => state.world) : null;
 if (DEBUG) {
   (window as unknown as { __city: unknown }).__city = {
     get world() { return state.world; },
+    get scheduler() { return state.scheduler; },
     camera,
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
@@ -219,6 +223,7 @@ const manager = new SaveManager(store, 'local', {
 });
 // Every save (slot, autosave, file) keeps the camera view, so a loaded city opens where it was left.
 manager.viewSource = (world) => (world === state.world ? viewOfCamera(camera) : null);
+manager.beforeSave = (world) => { if (world === state.world) state.scheduler.finishTick(); };
 const autosave = new Autosave(manager, () => state.world, undefined, () =>
   toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert'));
 
@@ -322,6 +327,10 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   // A city saved while paused may hold coverage from before its last edits.
   refreshCoverage(world, sim);
   state.scheduler = new Scheduler(world, sim.systems);
+  // A tick's work is spread over the frames before the next one (sim/Scheduler.ts); an edit, an undo or a save
+  // finishes the tick in hand first. ?spread=off runs each tick in one frame, as before, to compare.
+  state.scheduler.spread = SPREAD_TICKS;
+  state.history.beforeChange = () => state.scheduler.finishTick();
   syncSpeedButtons();
   autosave.reset();
   toastPanel.setWorld(world);

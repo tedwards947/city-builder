@@ -112,6 +112,7 @@ export function restoreTiles(world: World, snaps: readonly { i: number; snap: Ti
 export function restoreTile(world: World, tx: number, ty: number, snap: TileSnapshot): void {
   const i = world.grid.idx(tx, ty);
   const prevBuilding = world.buildingAnchorAt(i) === i ? world.layers.building[i] : BUILDING_NONE;
+  world.invalidateIndex();
   world.layers.zone[i]      = snap.zone;
   world.layers.roadClass[i] = snap.road;
   if (world.layers.rail[i] !== (snap.rail ?? 0)) { world.layers.rail[i] = snap.rail ?? 0; world.railVersion++; }

@@ -1,6 +1,18 @@
 // Fixed-rate sim tick loop, decoupled from rendering.
 // Rendering runs at display refresh. Sim runs at a fixed tick rate scaled by
 // the speed multiplier (0=paused, 1/2/3 = 1×/2×/3×).
+//
+// A tick's work can be SPREAD over the frames before the next tick is due
+// (`spread`, on in the game): on a big city a tick is 100–250 ms, and run in
+// one frame that is a freeze every tick. Spread, each frame runs a few
+// systems on a budget, paced so the tick is done in time. The results are
+// exactly those of a tick run at once:
+//   - the systems run in the same order, each one whole;
+//   - nothing changes the city between them: a player's edit, an undo or a
+//     save first finishes the tick in hand (finishTick; World.beforeEdit and
+//     CommandHistory.beforeChange call it), as does the next tick coming due.
+// So an edit lands between ticks, as it always did, and the price of one
+// while a tick is in hand is at most the hitch every tick used to be.
 
 import type { World } from './World';
 
@@ -10,23 +22,50 @@ export interface System {
 
 /** Longest real-time gap between frames that is credited to the sim. */
 export const MAX_FRAME_GAP_MS = 250;
+/** The least sim work a frame does on a spread tick, in ms (it always runs at least one system). */
+export const MIN_SLICE_MS = 2;
+/** A spread tick aims to be done this far through the time to the next tick. */
+const DONE_BY = 0.75;
+/** How many past ticks' costs the pacing remembers; the dearest is the estimate (the 4-tick passes are in it). */
+const REMEMBERED = 8;
 
 export class Scheduler {
   private readonly world: World;
   private readonly systems: System[];
   readonly baseTickMs: number;
+  private readonly clock: () => number;
   private accumulator = 0;
   private lastTime = performance.now();
   speed = 1;
 
-  constructor(world: World, systems: System[], baseTickMs = 500) {
+  /** Spread each tick over the frames before the next (see the top of the file). Off: update() runs whole ticks. */
+  private _spread = false;
+  private next = -1;                 // the system to run next in the tick in hand; -1 = no tick in hand
+  private working = false;           // inside a system's update
+  private spent = 0;                 // ms of work on the tick in hand so far
+  private readonly costs: number[] = [];   // what the last few ticks cost, ms
+  private frameMs = 16;              // a running average of the time between frames
+  private editsSeen = -1;            // grid.edits when the last spread tick ended
+
+  constructor(world: World, systems: System[], baseTickMs = 500, clock: () => number = () => performance.now()) {
     this.world = world;
     this.systems = systems;
     this.baseTickMs = baseTickMs;
+    this.clock = clock;
   }
 
-  /** True while no ticks run: paused, or the game is over. */
+  get spread(): boolean { return this._spread; }
+  set spread(on: boolean) {
+    if (!on) this.finishTick();
+    this._spread = on;
+    this.world.beforeEdit = on ? () => this.finishTick() : null;
+  }
+
+  /** True while no ticks run: paused, or the game is over. (A spread tick in hand is still finished.) */
   get stopped(): boolean { return this.speed === 0 || this.world.budget.gameOver; }
+
+  /** A spread tick has begun and not all its systems have run yet. */
+  get inTick(): boolean { return this.next >= 0; }
 
   setSpeed(s: number): void {
     this.speed = s;
@@ -41,19 +80,26 @@ export class Scheduler {
     // rendering. Time spent hidden (or in a long hitch) is simply not simulated.
     const dt = Math.min(now - this.lastTime, MAX_FRAME_GAP_MS);
     this.lastTime = now;
+    if (dt > 0) this.frameMs += (Math.max(dt, 4) - this.frameMs) * 0.1;
     // Game over is final: the city stands still (only the debug revive clears it).
-    if (this.speed === 0 || this.world.budget.gameOver) return;
-    this.accumulator += dt * this.speed;
-    let ticks = 0;
-    while (this.accumulator >= this.baseTickMs && ticks < 10) {
-      this.accumulator -= this.baseTickMs;
-      this.tick();
-      ticks++;
+    const running = !(this.speed === 0 || this.world.budget.gameOver);
+    if (running) {
+      this.accumulator += dt * this.speed;
+      let ticks = 0;
+      while (this.accumulator >= this.baseTickMs && ticks < 10) {
+        this.accumulator -= this.baseTickMs;
+        if (this._spread) { this.finishTick(); this._begin(); }
+        else this.tick();
+        ticks++;
+      }
     }
+    // A tick in hand goes on to its end even once the clock is stopped: it began before the pause.
+    if (this.next >= 0) this._slice(running);
   }
 
   /** Run one sim tick now, whatever the clock or speed says (tests and benchmarks). */
   tick(): void {
+    this.finishTick();
     this.world.tick++;
     // One scan of the map for the whole tick; every system shares it.
     this.world.pinIndex();
@@ -61,6 +107,70 @@ export class Scheduler {
       for (const sys of this.systems) sys.update(this.world);
     } finally {
       this.world.unpinIndex();
+    }
+  }
+
+  /**
+   * Run what is left of the spread tick in hand, now. Call before anything that changes the city from outside
+   * the simulation, or reads it whole (a save). Does nothing with no tick in hand, or from inside a system.
+   */
+  finishTick(): void {
+    if (this.next < 0 || this.working) return;
+    this._run(Infinity);
+  }
+
+  private _begin(): void {
+    const world = this.world;
+    // Something drew on the map outside a tick and outside World's own calls (a tool writing layers directly).
+    if (world.grid.edits !== this.editsSeen) world.invalidateIndex();
+    world.tick++;
+    world.pinIndex(true);
+    this.next = 0;
+    this.spent = 0;
+    if (this.systems.length === 0) this._end();
+  }
+
+  private _end(): void {
+    this.next = -1;
+    this.world.unpinIndex();
+    this.editsSeen = this.world.grid.edits;
+    this.costs.push(this.spent);
+    if (this.costs.length > REMEMBERED) this.costs.shift();
+  }
+
+  /** This frame's share of the tick in hand. */
+  private _slice(running: boolean): void {
+    let budget = MIN_SLICE_MS;
+    if (running) {
+      let est = 0;
+      for (const c of this.costs) if (c > est) est = c;
+      // Past the estimate, keep the pace up rather than fall back to the least.
+      const left = Math.max(est - this.spent, est * 0.25);
+      const msLeft = Math.max(0, DONE_BY - this.accumulator / this.baseTickMs) * this.baseTickMs / this.speed;
+      const frames = Math.max(1, msLeft / this.frameMs);
+      budget = Math.max(MIN_SLICE_MS, left / frames);
+    }
+    this._run(budget);
+  }
+
+  /** Run the tick's next systems until `budgetMs` is used up (always at least one). */
+  private _run(budgetMs: number): void {
+    const t0 = this.clock();
+    let t = t0;
+    this.working = true;
+    try {
+      do {
+        this.systems[this.next++].update(this.world);
+        t = this.clock();
+      } while (this.next < this.systems.length && t - t0 < budgetMs);
+    } catch (e) {
+      // As with a tick run at once: the rest of the tick is dropped and the error goes up.
+      this.next = this.systems.length;
+      throw e;
+    } finally {
+      this.working = false;
+      this.spent += t - t0;
+      if (this.next >= this.systems.length) this._end();
     }
   }
 }

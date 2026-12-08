@@ -37,7 +37,11 @@ export class SaveManager {
   /** For each city, per slot, the savedAt of the save it was last written to or loaded from. */
   private readonly stamps = new WeakMap<World, Map<number, number>>();
 
+  /** Called before a city is written out (a slot or a file): the game finishes a sim tick spread over frames. */
+  beforeSave: ((world: World) => void) | null = null;
+
   async saveGame(world: World, slot: number, name?: string): Promise<void> {
+    this.beforeSave?.(world);
     const meta = this._meta(world, name ?? `City ${slot}`);
     await this.store.save(this.userId, slot, meta, serialize(world));
     this._stamp(world, slot, meta.savedAt);
@@ -57,6 +61,7 @@ export class SaveManager {
 
   /** The city as the text of a save file (see SaveFile.ts). Touches no slot. */
   exportGame(world: World, name: string): string {
+    this.beforeSave?.(world);
     return encodeSaveFile(this._meta(world, name), serialize(world));
   }
 
