@@ -993,12 +993,12 @@ const ZONE_PREVIEW_COLOR: Record<number, string> = {
  * The tiles a service building would cover where the pointer is. Worked out again only when the
  * tile, the kind or the map (grid.edits goes up on every tile change) is different, not every frame.
  */
-let coverageCache: { world: World; tx: number; ty: number; kind: number; edits: number; covered: Set<number> } | null = null;
-function cachedCoveragePreview(world: World, tx: number, ty: number, kind: number): Set<number> {
+let coverageCache: { world: World; tx: number; ty: number; kind: number; rot: number; edits: number; covered: Set<number> } | null = null;
+function cachedCoveragePreview(world: World, tx: number, ty: number, kind: number, rot: number): Set<number> {
   const c = coverageCache;
-  if (c && c.world === world && c.tx === tx && c.ty === ty && c.kind === kind && c.edits === world.grid.edits) return c.covered;
-  const covered = computeServiceCoverage(world, tx, ty, kind);
-  coverageCache = { world, tx, ty, kind, edits: world.grid.edits, covered };
+  if (c && c.world === world && c.tx === tx && c.ty === ty && c.kind === kind && c.rot === rot && c.edits === world.grid.edits) return c.covered;
+  const covered = computeServiceCoverage(world, tx, ty, kind, undefined, undefined, rot);
+  coverageCache = { world, tx, ty, kind, rot, edits: world.grid.edits, covered };
   return covered;
 }
 
@@ -1040,7 +1040,7 @@ function frame(now: number): void {
   // The reach of the building about to be placed (input/reachPreview.ts): the parks of every size too.
   const reachKind = serviceKind ?? buildingKindForTool(currentTool);
   const reachAt = hoverTile ? reachPreviewAnchor(state.world, reachKind, hoverTile.tx, hoverTile.ty) : null;
-  const coveragePreview = reachAt ? cachedCoveragePreview(state.world, reachAt.tx, reachAt.ty, reachKind!) : null;
+  const coveragePreview = reachAt ? cachedCoveragePreview(state.world, reachAt.tx, reachAt.ty, reachKind!, reachAt.rot) : null;
   // Auto road mode: the road that a click would build now, and its price.
   // Zone fill mode: the lots a click would zone now, and their price.
   // Political capital at the pointer. A plan (zone fill, auto road) carries its

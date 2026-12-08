@@ -226,10 +226,10 @@ export function shapeTouchesAccessRoad(world: World, tiles: readonly number[]): 
 }
 
 /** What a `kind` building anchored at (tx, ty) would reach, for a placement warning or an inspect line. */
-export function serviceReach(world: World, tx: number, ty: number, kind: number): ServiceReach {
+export function serviceReach(world: World, tx: number, ty: number, kind: number, rot?: number): ServiceReach {
   let homesCovered = 0;
-  for (const i of computeServiceCoverage(world, tx, ty, kind)) if (residentsAt(world, i) > 0) homesCovered++;
-  const tiles = footprintTiles(world.grid.width, world.grid.height, tx, ty, kind);
+  for (const i of computeServiceCoverage(world, tx, ty, kind, undefined, undefined, rot)) if (residentsAt(world, i) > 0) homesCovered++;
+  const tiles = footprintTiles(world.grid.width, world.grid.height, tx, ty, kind, rot ?? 0);
   const touchesRoad = tiles && tiles.length > 1 ? shapeTouchesAccessRoad(world, tiles) : touchesAccessRoad(world, tx, ty);
   return { touchesRoad, homesCovered };
 }

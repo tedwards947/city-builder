@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { landWorld } from './pcTestWorld';
 import { reachPreviewAnchor } from '../input/reachPreview';
-import { computeServiceCoverage } from '../sim/systems/ServiceSystem';
+import { computeServiceCoverage, serviceCoverageTiles } from '../sim/systems/ServiceSystem';
 import { buildingShape } from '../sim/buildingShapes';
 import {
   BUILDING_PARK, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM,
@@ -29,10 +29,24 @@ describe('reach preview while placing', () => {
     const w = landWorld(64);
     for (let x = 20; x <= 60; x++) expect(w.setRoad(x, 33, ROAD_STREET)).toBe(true);   // a street along the 3×3's south side
     const a = reachPreviewAnchor(w, BUILDING_BIG_PARK, 31, 31)!;
-    expect(a).toEqual({ tx: 30, ty: 30 });
+    expect(a).toMatchObject({ tx: 30, ty: 30 });
     const covered = computeServiceCoverage(w, a.tx, a.ty, BUILDING_BIG_PARK);
     for (const [dx, dy] of buildingShape(BUILDING_BIG_PARK)) expect(covered.has(w.grid.idx(a.tx + dx, a.ty + dy))).toBe(true);
     expect(covered.has(w.grid.idx(41, 33))).toBe(true);    // 11 tiles along the street from its edge: in reach (12)
     expect(covered.has(w.grid.idx(55, 33))).toBe(false);   // too far
+  });
+
+  it('a turned 3×2 park covers from its turned footprint (2×3), placing ghost and standing building alike', () => {
+    const w = landWorld(64);
+    const kind = BUILDING_BEACH_PARK;
+    const cells = (rot: number) => buildingShape(kind, rot).map(([dx, dy]) => w.grid.idx(30 + dx, 30 + dy)).sort((p, q) => p - q);
+    expect(cells(1)).not.toEqual(cells(0));
+    const own = (covered: Set<number>) => cells(1).every((i) => covered.has(i));
+    expect(own(computeServiceCoverage(w, 30, 30, kind, undefined, undefined, 1))).toBe(true);   // the ghost's turn
+    expect(own(computeServiceCoverage(w, 30, 30, kind, undefined, undefined, 0))).toBe(false);
+    const a = w.grid.idx(30, 30);
+    w.layers.building[a] = kind; w.buildingRot[a] = 1;                                           // a standing, turned one
+    expect(own(computeServiceCoverage(w, 30, 30, kind))).toBe(true);
+    expect(own(new Set(serviceCoverageTiles(w, 30, 30, kind)))).toBe(true);
   });
 });
