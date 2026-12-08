@@ -7,7 +7,8 @@
 // one frame that is a freeze every tick. Spread, each frame runs a few
 // systems on a budget, paced so the tick is done in time. The results are
 // exactly those of a tick run at once:
-//   - the systems run in the same order, each one whole;
+//   - the systems run in the same order, each one finished before the next begins (a costly one may pause
+//     between its own steps: System.steps);
 //   - nothing changes the city between them: a player's edit, an undo or a
 //     save first finishes the tick in hand (finishTick; World.beforeEdit and
 //     CommandHistory.beforeChange call it), as does the next tick coming due.
@@ -16,8 +17,29 @@
 
 import type { World } from './World';
 
+/** What a system's step may ask for when it pauses: nothing (go on if the frame has time left), or the next frame. */
+export const NEXT_FRAME = 1;
+export type StepPause = void | typeof NEXT_FRAME;
+/** A system's work in steps: see System.steps. */
+export type Steps<T = void> = Generator<StepPause, T, void>;
+
 export interface System {
   update(world: World): void;
+  /**
+   * The same work as update(), pausing (`yield`) wherever a spread tick may leave off until a later frame, so
+   * one costly system does not hold a frame. `yield NEXT_FRAME` always waits for the next frame (to spread
+   * what the work makes the renderer redo). Nothing else changes the city during a pause: no other system
+   * runs and no edit lands (the scheduler runs the steps out first), so the results are those of update().
+   * A system that has it implements update() as `runSteps(this.steps(world))`.
+   */
+  steps?(world: World): Steps;
+}
+
+/** Run a system's steps to the end at once, and give what they return. */
+export function runSteps<T>(steps: Steps<T>): T {
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
 }
 
 /** Longest real-time gap between frames that is credited to the sim. */
@@ -41,6 +63,7 @@ export class Scheduler {
   /** Spread each tick over the frames before the next (see the top of the file). Off: update() runs whole ticks. */
   private _spread = false;
   private next = -1;                 // the system to run next in the tick in hand; -1 = no tick in hand
+  private steps: Steps | null = null;   // that system's steps, if it has begun and is paused
   private working = false;           // inside a system's update
   private spent = 0;                 // ms of work on the tick in hand so far
   private readonly costs: number[] = [];   // what the last few ticks cost, ms
@@ -153,19 +176,27 @@ export class Scheduler {
     this._run(budget);
   }
 
-  /** Run the tick's next systems until `budgetMs` is used up (always at least one). */
+  /** Run the tick's next systems, or steps of one, until `budgetMs` is used up (always at least one). */
   private _run(budgetMs: number): void {
     const t0 = this.clock();
     let t = t0;
     this.working = true;
     try {
       do {
-        this.systems[this.next++].update(this.world);
+        const sys = this.systems[this.next];
+        if (!this.steps && !sys.steps) { sys.update(this.world); this.next++; }
+        else {
+          const steps = this.steps ??= sys.steps!(this.world);
+          const r = steps.next();
+          if (r.done) { this.steps = null; this.next++; }
+          else if (r.value === NEXT_FRAME && budgetMs !== Infinity) { t = this.clock(); break; }
+        }
         t = this.clock();
       } while (this.next < this.systems.length && t - t0 < budgetMs);
     } catch (e) {
       // As with a tick run at once: the rest of the tick is dropped and the error goes up.
       this.next = this.systems.length;
+      this.steps = null;
       throw e;
     } finally {
       this.working = false;

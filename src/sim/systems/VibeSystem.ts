@@ -6,7 +6,9 @@ import {
 } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { FieldBounds, growRect } from '../FieldBounds';
-import { vibeTargets, type VibeTargets } from '../vibeTargets';
+import { vibeTargetSteps, type VibeTargets } from '../vibeTargets';
+import { CHUNK_SIZE } from '../Grid';
+import { NEXT_FRAME, runSteps, type Steps } from '../Scheduler';
 
 type VibeLayer = 'vibeEgalitarian' | 'vibeGreen' | 'vibePlanned';
 const VIBE_LAYERS: readonly VibeLayer[] = ['vibeEgalitarian', 'vibeGreen', 'vibePlanned'];
@@ -24,11 +26,18 @@ const NEUTRAL = 128;
  */
 /** Even without a diffusion pass or a nudge, the city-wide averages are re-read this often. */
 const AXES_REFRESH_TICKS = 64;
+/**
+ * A target pass eases the map in this many bands of rows, one a frame on a spread tick (Scheduler NEXT_FRAME).
+ * The easing itself is cheap; what it costs is the renderer repainting every chunk whose colours moved, which
+ * all in one frame was a 150–225 ms hitch on a big city (docs/PERF_TRIAGE.md). A band a frame spreads that.
+ */
+const TARGET_BANDS = 8;
 
 export class VibeSystem {
   private registeredWorld: World | null = null;
   // Scratch buffer reused across layers and runs (avoids per-run allocation).
   private _buf: Uint8Array = new Uint8Array(0);
+  private _hit: Uint8Array = new Uint8Array(0);   // per chunk column: a tile in it moved (see _easeChunkRow)
   // Where each vibe layer is away from neutral (128). Diffusion and the
   // city-wide averages work on these rectangles instead of the whole map;
   // everything outside is exactly neutral, so the results are the same.
@@ -47,14 +56,17 @@ export class VibeSystem {
   /** Call after writing a vibe layer directly (not through a nudge), so the city-wide averages follow at once. */
   invalidateAxes(): void { this._axesStale = true; }
 
-  update(world: World): void {
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /** update() in steps (System.steps): the target pass pauses between its tables, rows and bands. */
+  *steps(world: World): Steps {
     if (world !== this.registeredWorld) {
       this._register(world);
       this._axesStale = true;
     }
     
     // Slow spatial diffusion and decay; or, in target mode, each tile easing toward what stands around it.
-    const diffused = BALANCE.vibe.mode === 'target' ? this._targetPass(world) : this._simulateSpatialVibes(world);
+    const diffused = BALANCE.vibe.mode === 'target' ? yield* this._targetPass(world) : this._simulateSpatialVibes(world);
     
     // Legacy global axes (averaged from layers for global logic)
     // The periodic refresh bounds how long a write that bypassed this system can go unseen.
@@ -195,9 +207,10 @@ export class VibeSystem {
    * target (sim/vibeTargets.ts, refreshed every targetEveryDays) with a half-life of targetHalfLifeDays, kept at
    * full precision so nothing rounds away. A nudge bumps a tile and then eases back to what its place is. A
    * city whose layers are as good as neutral (left by the legacy mode, or new) starts at its targets. Returns whether
-   * a pass ran.
+   * a pass ran. In steps (System.steps): the targets pause as they are worked out, and the easing goes a band
+   * of rows a frame (TARGET_BANDS), marking for redrawing only the chunks where a tile's value moved.
    */
-  private _targetPass(world: World): boolean {
+  private *_targetPass(world: World): Steps<boolean> {
     const V = BALANCE.vibe;
     if (world.tick % V.simInterval !== 0) return false;
     const n = world.grid.width * world.grid.height, day = Math.floor(world.tick / BALANCE.ticksPerDay);
@@ -212,21 +225,43 @@ export class VibeSystem {
       snap = far < 0.02 * n * VIBE_LAYERS.length;
     }
     const t = this._t;
-    if (!t.targets || day - t.day >= V.targetEveryDays) { t.targets = vibeTargets(world); t.day = day; }
+    if (!t.targets || day - t.day >= V.targetEveryDays) { t.targets = yield* vibeTargetSteps(world); t.day = day; }
     const rate = snap ? 1 : 1 - Math.pow(0.5, V.simInterval / (V.targetHalfLifeDays * BALANCE.ticksPerDay));
     const target: Record<VibeLayer, Uint8Array> = { vibeEgalitarian: t.targets.egalitarian, vibeGreen: t.targets.green, vibePlanned: t.targets.planned };
+    const { height } = world.grid;
+    const bandRows = Math.max(CHUNK_SIZE, Math.ceil(height / TARGET_BANDS / CHUNK_SIZE) * CHUNK_SIZE);
     let changed = false;
-    for (const name of VIBE_LAYERS) {
-      const s = t.shadow[name], goal = target[name], layer = world.layers[name];
-      for (let i = 0; i < n; i++) {
-        const v = s[i] + (goal[i] - s[i]) * rate;
-        s[i] = v;
-        const b = Math.round(v);
-        if (b !== layer[i]) { layer[i] = b; changed = true; }
+    for (let y = 0; y < height; y += bandRows) {
+      if (y > 0) yield NEXT_FRAME;
+      for (let cy = y; cy < Math.min(height, y + bandRows); cy += CHUNK_SIZE) {
+        if (this._easeChunkRow(world, t.shadow, target, rate, cy, Math.min(height, cy + CHUNK_SIZE))) changed = true;
       }
     }
-    if (changed) world.grid.markAllDirty();
     return changed;
+  }
+
+  /** Ease rows [y0, y1) (one row of chunks) toward the targets; mark the chunks that changed. Returns whether any did. */
+  private _easeChunkRow(world: World, shadow: Record<VibeLayer, Float32Array>, target: Record<VibeLayer, Uint8Array>, rate: number, y0: number, y1: number): boolean {
+    const grid = world.grid, width = grid.width, cols = grid.chunkCols;
+    if (this._hit.length !== cols) this._hit = new Uint8Array(cols);
+    const hit = this._hit;
+    let changed = false;
+    for (const name of VIBE_LAYERS) {
+      const s = shadow[name], goal = target[name], layer = world.layers[name];
+      for (let y = y0; y < y1; y++) {
+        for (let x = 0, i = y * width; x < width; x++, i++) {
+          const v = s[i] + (goal[i] - s[i]) * rate;
+          s[i] = v;
+          const b = Math.round(v);
+          if (b !== layer[i]) { layer[i] = b; hit[(x / CHUNK_SIZE) | 0] = 1; changed = true; }
+        }
+      }
+    }
+    if (!changed) return false;
+    const row = ((y0 / CHUNK_SIZE) | 0) * cols;
+    for (let cx = 0; cx < cols; cx++) if (hit[cx]) { hit[cx] = 0; grid.dirtyChunks.add(row + cx); }
+    grid.edits++;
+    return true;
   }
 
   /** Returns whether a diffusion pass ran. */

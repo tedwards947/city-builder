@@ -4,13 +4,15 @@
 
 import { describe, it, expect } from 'vitest';
 import { World } from '../sim/World';
-import { Scheduler, MIN_SLICE_MS, type System } from '../sim/Scheduler';
+import { Scheduler, MIN_SLICE_MS, NEXT_FRAME, runSteps, type System, type Steps } from '../sim/Scheduler';
+import { vibeTargets, vibeTargetSteps } from '../sim/vibeTargets';
 import { createSystems } from '../sim/createSystems';
 import { CommandHistory } from '../commands/CommandHistory';
 import { SaveManager } from '../persistence/SaveManager';
 import { restoreTile, snapshotTile } from '../commands/Command';
 import { ROAD_NONE, ZONE_NONE, BUILDING_NONE, ZONE_R } from '../sim/constants';
 import { buildLivingCity } from './fixtures/testCity';
+import { VibeSystem } from '../sim/systems/VibeSystem';
 
 /** A scheduler over `count` systems that each take `cost` ms on a fake clock, and the order they ran in. */
 function rig(count = 10, cost = 1) {
@@ -131,6 +133,58 @@ describe('a tick spread over frames', () => {
   });
 });
 
+describe('a system in steps', () => {
+  /** Systems a, b (in three steps, the second asking for the next frame), c; each call 1 ms on a fake clock. */
+  function stepped() {
+    const world = new World(16, 16, 1);
+    let clock = 0;
+    const ran: string[] = [];
+    const b: System & { steps(w: World): Steps } = {
+      update(w) { runSteps(this.steps(w)); },
+      *steps() { clock++; ran.push('b1'); yield; clock++; ran.push('b2'); yield NEXT_FRAME; clock++; ran.push('b3'); },
+    };
+    const systems: System[] = [{ update: () => { clock++; ran.push('a'); } }, b, { update: () => { clock++; ran.push('c'); } }];
+    const scheduler = new Scheduler(world, systems, 500, () => clock);
+    scheduler.spread = true;
+    scheduler.setSpeed(1);
+    const start = performance.now();
+    let at = performance.now() - start;
+    const frame = () => scheduler.update(start + (at += 16));
+    while (world.tick === 0) frame();
+    return { world, scheduler, ran, frame, setClockStep: (ms: number) => { clock += ms; } };
+  }
+
+  it('pauses between steps when the frame is out of time, and at NEXT_FRAME whatever the time', () => {
+    const { scheduler, ran, frame } = stepped();
+    expect(ran).toEqual(['a', 'b1']);                   // 2 ms: a and the first step of b
+    frame();
+    expect(ran).toEqual(['a', 'b1', 'b2']);             // b asked for the next frame with time to spare
+    expect(scheduler.inTick).toBe(true);
+    frame();
+    expect(ran).toEqual(['a', 'b1', 'b2', 'b3', 'c']);  // b ended, and c fitted in the same frame
+    expect(scheduler.inTick).toBe(false);
+  });
+
+  it('is run to its end, and the systems after it, when the tick must finish', () => {
+    const { world, scheduler, ran } = stepped();
+    world.setRoad(3, 3, 1);
+    expect(ran).toEqual(['a', 'b1', 'b2', 'b3', 'c']);
+    expect(scheduler.inTick).toBe(false);
+    scheduler.tick();                                   // a tick at once goes through update()
+    expect(ran.slice(5)).toEqual(['a', 'b1', 'b2', 'b3', 'c']);
+  });
+
+  it('vibe targets in steps are the targets worked out at once', () => {
+    const a = buildLivingCity().world, b = buildLivingCity().world;
+    const once = vibeTargets(a);
+    const steps = vibeTargetSteps(b);
+    let pauses = 0, r = steps.next();
+    while (!r.done) { pauses++; r = steps.next(); }
+    expect(pauses).toBeGreaterThan(10);
+    expect(r.value).toEqual(once);
+  });
+});
+
 describe('the city index on spread ticks', () => {
   it('is scanned again only after a road, zone or building changed', () => {
     const w = new World(32, 32, 1);
@@ -219,6 +273,8 @@ const EDITS: Record<number, (w: World) => void> = {
   },
 };
 const TICKS = 30;
+/** Frames an edit waits after its tick began. */
+const WAIT: Record<number, number> = { 20: 10 };
 
 describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
   it('give the same city, edits and all', () => {
@@ -230,18 +286,23 @@ describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
     // Spread: two systems a frame; each edit made while its tick is still in hand.
     const b = buildLivingCity().world;
     let clock = 0;
-    const spread = new Scheduler(b, createSystems().systems, 500, () => clock++);
+    const bSystems = createSystems().systems;
+    const spread = new Scheduler(b, bSystems, 500, () => clock++);
     spread.spread = true;
     spread.setSpeed(1);
     const start = performance.now();
-    let at = performance.now() - start, midTick = 0, edited = 0, frames = 0;
+    let at = performance.now() - start, midTick = 0, edited = 0, frames = 0, tickBegan = 0, lastTick = 0, midVibe = false;
+    const vibeAt = bSystems.findIndex((s) => s instanceof VibeSystem);
     const done = new Set<number>();
     while (!(b.tick === TICKS && !spread.inTick) && frames++ < 100_000) {
       at += 16;
       spread.update(start + at);
       if (spread.inTick) midTick++;
+      if (b.tick !== lastTick) { lastTick = b.tick; tickBegan = frames; }
       const edit = EDITS[b.tick];
-      if (edit && !done.has(b.tick)) {
+      // The last edit waits until the vibe pass is under way (a band a frame), so it lands with that system paused.
+      if (edit && !done.has(b.tick) && frames - tickBegan >= (WAIT[b.tick] ?? 0)) {
+        if (WAIT[b.tick]) midVibe = (spread as unknown as { next: number; steps: unknown }).next === vibeAt && (spread as unknown as { steps: unknown }).steps !== null;
         if (spread.inTick) edited++;
         done.add(b.tick);
         edit(b);
@@ -251,6 +312,7 @@ describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
     expect(b.tick).toBe(TICKS);
     expect(midTick).toBeGreaterThan(TICKS * 3);          // it really was spread
     expect(edited).toBe(Object.keys(EDITS).length);      // and every edit met a tick in hand
+    expect(midVibe).toBe(true);                          // one of them with the vibe pass part done
     expect(fingerprint(b)).toEqual(fingerprint(a));
   });
 });
