@@ -503,6 +503,7 @@ Test files:
 - `history-batch.test.ts` — batched strokes, undo/redo
 - `dragPath.test.ts`, `input-drag.test.ts` — drag-to-paint paths and synthetic pointer events
 - `saveFile.test.ts` — export / import of save files, bad-file rejection
+- `savedView.test.ts` — the camera view stored with every save (`meta.view`, `src/persistence/savedView.ts`: slot, autosave, file; written from `SaveManager.viewSource`, read back with `savedViewOf(world)` and put back by `startGame` for the player's own loaded cities, clamped to the map and the zoom limits; a save without one centres the map; never the showcase, tutorial or a new city)
 - `chunkCache.test.ts`, `chunkPainter.test.ts`, `rebakeBudget.test.ts` — the static layer is redrawn only when its picture changes; the signature covers every layer the painter reads; zoom smoothing
 - `transit.test.ts`, `trafficCity.test.ts` — traffic model on small hand-built maps, and stability on a 6,500-person test city (`fixtures/testCity.ts`)
 - `goldenCity.test.ts` — the whole simulation on the test city against a stored fingerprint (see below)

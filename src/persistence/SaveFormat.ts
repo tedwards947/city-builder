@@ -51,6 +51,11 @@ export interface SaveMeta {
     height: number;
     waterAmount: 'low' | 'medium' | 'high';
   };
+  /**
+   * The camera when it was saved: the tile at the middle of the view and the zoom (persistence/savedView.ts).
+   * Added without a version bump: missing = the city opens at the centre of the map.
+   */
+  view?: { x: number; y: number; zoom: number };
 }
 
 export interface WorldSnapshot {
