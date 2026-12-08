@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME } from '../persistence/Autosave';
+import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_EDIT_DELAY_MS } from '../persistence/Autosave';
 import { World } from '../sim/World';
 
 function setup(intervalMs = 1000) {
@@ -118,5 +118,72 @@ it('does not count time away in a hidden tab (no second save on coming back)', a
     fail = true;
     await auto.saveNow();
     expect(onFailure).toHaveBeenCalledTimes(2);
+  });
+
+  // Owner via PM, 2026-12-07: a refresh without Save lost up to a minute of building, because the save
+  // when the page is left never lands. Now the city is also saved a few seconds after the last edit.
+  describe('after an edit', () => {
+    const D = AUTOSAVE_EDIT_DELAY_MS;
+
+    it('saves once the edits have stopped for the delay, paused or not', async () => {
+      const { auto, saves } = setup(60_000);
+      auto.tick(0, true, 0);                     // the edit count as the game starts: no save for it
+      auto.tick(100, true, 1);                   // an edit, while paused
+      auto.tick(100 + D - 1, true, 1);
+      await flush();
+      expect(saves.length).toBe(0);
+      auto.tick(100 + D, true, 1);
+      await flush();
+      expect(saves).toEqual([{ slot: AUTOSAVE_SLOT, name: AUTOSAVE_NAME }]);
+      auto.tick(100 + 3 * D, true, 1);           // nothing new: no further save
+      await flush();
+      expect(saves.length).toBe(1);
+    });
+
+    it('a run of edits saves once, when it stops', async () => {
+      const { auto, saves } = setup(60_000);
+      auto.tick(0, false, 0);
+      for (let k = 1; k <= 10; k++) auto.tick(k * 1000, false, k);   // an edit every second for ten seconds
+      await flush();
+      expect(saves.length).toBe(0);
+      auto.tick(10_000 + D, false, 10);
+      await flush();
+      expect(saves.length).toBe(1);
+    });
+
+    it('an edit during a save is saved again afterwards; the first count after a reset is not an edit', async () => {
+      const { auto, target, saves, releaseSave } = setup(60_000);
+      target.hold = true;
+      auto.tick(0, false, 0);
+      auto.tick(10, false, 1);
+      auto.tick(10 + D, false, 1);               // the save starts and is held
+      auto.tick(20 + D, false, 2);               // edited while it is in flight
+      releaseSave();
+      await flush();
+      target.hold = false;
+      auto.tick(20 + 2 * D, false, 2);
+      await flush();
+      expect(saves.length).toBe(2);
+      auto.reset();                               // a new city: its history counts from 0 again
+      auto.tick(30_000, false, 0);
+      auto.tick(30_000 + 2 * D, false, 0);
+      await flush();
+      expect(saves.length).toBe(2);
+    });
+
+    it('the minute timer is unchanged, and restarts after an edit save', async () => {
+      const { auto, saves } = setup(10_000);
+      auto.tick(0, false, 0);
+      auto.tick(1000, false, 1);
+      auto.tick(1000 + D, false, 1);             // edit save at 4 s: the interval starts again from here
+      await flush();
+      expect(saves.length).toBe(1);
+      for (let t = 1000 + D; t < 1000 + D + 10_000; t += 1000) auto.tick(t, false, 1);
+      await flush();
+      expect(saves.length).toBe(1);
+      auto.tick(1000 + D + 10_000, false, 1);
+      await flush();
+      expect(saves.length).toBe(2);
+    });
   });
 });

@@ -16,6 +16,13 @@ export const AUTOSAVE_INTERVAL_MS = 60_000;
 // tab is hidden (and the game is saved as it hides), so without this the
 // first frame back would count the whole absence and save again at once.
 export const AUTOSAVE_MAX_FRAME_GAP_MS = 2_000;
+/**
+ * Also saved this long after the player's last edit (owner via PM, 2026-12-07), paused or not. The save
+ * when the page is left does not land before a refresh (IndexedDB is asynchronous and the browser drops
+ * it), so without this a refresh lost up to a minute of building. Debounced: a run of edits saves once,
+ * when it stops. One save is ~10 ms on the main thread on the biggest test city (golden-1).
+ */
+export const AUTOSAVE_EDIT_DELAY_MS = 3_000;
 
 /** The slice of SaveManager that Autosave needs. */
 export interface AutosaveTarget {
@@ -40,6 +47,10 @@ export class Autosave {
   private elapsedMs = 0;
   private lastTickAt: number | null = null;
   private inFlight = false;
+  /** The edit count last seen (null: take the next one as it is, after a reset). */
+  private lastChanges: number | null = null;
+  /** When the edits seen are due to be saved (null: none waiting). */
+  private editDueAt: number | null = null;
   private readonly onFailure?: (err: unknown) => void;
   private failing = false;
 
@@ -59,15 +70,23 @@ export class Autosave {
   /** Restart the interval (call when a game starts or is loaded). */
   reset(): void {
     this.elapsedMs = 0;
+    this.lastChanges = null;
+    this.editDueAt = null;
   }
 
   /**
    * Call every frame. Saves once `intervalMs` of unpaused real time has
    * accumulated since the last save. Time spent paused does not count.
    */
-  tick(now: number, paused: boolean): void {
+  tick(now: number, paused: boolean, changes?: number): void {
     const dt = this.lastTickAt === null ? 0 : Math.min(AUTOSAVE_MAX_FRAME_GAP_MS, Math.max(0, now - this.lastTickAt));
     this.lastTickAt = now;
+    // `changes`: the player's edit count (CommandHistory.changes). A new edit (re)starts the edit delay.
+    if (changes !== undefined) {
+      if (this.lastChanges === null) this.lastChanges = changes;
+      else if (changes !== this.lastChanges) { this.lastChanges = changes; this.editDueAt = now + AUTOSAVE_EDIT_DELAY_MS; }
+    }
+    if (this.editDueAt !== null && now >= this.editDueAt && !this.inFlight) { void this.saveNow(); return; }
     if (paused) return;
     this.elapsedMs += dt;
     if (this.elapsedMs < this.intervalMs) return;
@@ -89,6 +108,7 @@ export class Autosave {
     if (!world) return false;
     this.inFlight = true;
     this.elapsedMs = 0;
+    this.editDueAt = null;           // this save has every edit made so far (the city is copied at once, below)
     try {
       await this.target.saveGame(world, AUTOSAVE_SLOT, AUTOSAVE_NAME);
       this.failing = false;

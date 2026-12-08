@@ -1034,7 +1034,7 @@ function frame(now: number): void {
     if (overlay !== 'none') tutorial.ui.overlayOn = true;
     tutorial.update(camera, now);
   }
-  if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0);
+  if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   const serviceKind = SERVICE_TOOL_KIND[currentTool];
   const coveragePreview = (serviceKind !== undefined && hoverTile)
     ? cachedCoveragePreview(state.world, hoverTile.tx, hoverTile.ty, serviceKind)
@@ -1300,8 +1300,8 @@ function frame(now: number): void {
 }
 
 // ── Autosave ──────────────────────────────────────────────────────────────────
-// Saved every ~60s of unpaused play (autosave.tick in the frame loop) and
-// whenever the tab is hidden or closed.
+// Saved every ~60s of unpaused play (autosave.tick in the frame loop), 3 s after the
+// player's last edit (paused or not), and whenever the tab is hidden or closed.
 
 // That save does not land before a refresh or a closed tab is gone (IndexedDB is asynchronous), so the
 // camera view is also kept synchronously in localStorage for the autosave it goes with (savedView.ts).
