@@ -7,7 +7,8 @@ import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_SURFACE } from '../sim/co
 import { railLinks, stationGrowthMask, stationPeak } from '../sim/rail';
 import { transitIsFree } from '../sim/ordinances';
 import { connectionTradeAt } from '../sim/connectionTraffic';
-import { railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
+import { loadParams } from './loadLine';
+import { roadCapacity, trafficVolume, railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
 import { hasFreeway, freewayOpenEnd } from '../sim/freeway';
 import { freewayEntryLead, connectionTiles } from '../sim/connections';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
@@ -364,7 +365,7 @@ function attractionRows(world: World, tx: number, ty: number, _kind: number): st
   if (!a.connected) html += `<div class="ti-detail" style="color:#e55;font-weight:bold;margin-top:4px">${t("ui.tileInfo.attractionNoRoad")}</div>`;
   else {
     const fill = a.capacity > 0 ? Math.min(1, a.arrivals / a.capacity) : 0;
-    html += `<div class="ti-detail ti-seats"><span>${t("ui.tileInfo.attractionVisitors", {n: n1(a.arrivals), cap: n1(a.capacity)})}</span></div>`;
+    html += `<div class="ti-detail ti-seats"><span>${t("ui.tileInfo.attractionVisitors", loadParams(a.arrivals, a.capacity, n1))}</span></div>`;
     html += `<div class="ti-meter"><span style="width:${(fill * 100).toFixed(1)}%"></span></div>`;
     if (a.income > 0) html += `<div class="ti-detail">${t("ui.tileInfo.attractionEarns", {amount: Math.round(a.income).toLocaleString("en-US")})}</div>`;
     if (a.toShops > 0) html += `<div class="ti-detail">${t("ui.tileInfo.attractionToShops", {n: a.toShops})}</div>`;
@@ -460,7 +461,7 @@ function airportRows(world: World, tx: number, ty: number): string {
     const pax = trips.takes.find((m) => m.market === "visitors");
     if (pax) {
       const fill = pax.capacity > 0 ? Math.min(1, pax.trips / pax.capacity) : 0;
-      html += `<div class="ti-detail ti-seats"><span>${t("ui.tileInfo.airportPassengers")}</span><b>${t("ui.tileInfo.airportPerTick", {n: Math.round(pax.trips).toLocaleString("en-US"), cap: pax.capacity.toLocaleString("en-US")})}</b></div>`;
+      html += `<div class="ti-detail ti-seats"><span>${t("ui.tileInfo.airportPerTick", loadParams(pax.trips, pax.capacity))}</span></div>`;
       html += `<div class="ti-meter"><span style="width:${(fill * 100).toFixed(1)}%"></span></div>`;
     }
     if (trips.income > 0) html += `<div class="ti-detail">${t("ui.tileInfo.airportEarns", {amount: Math.round(trips.income).toLocaleString("en-US")})}</div>`;
@@ -489,7 +490,7 @@ function railRows(world: World, i: number, level: number = RAIL_GROUND): string 
   if (d && cap > 0) {
     const load = railLoad(d, i, level);
     const color = load < 0.5 ? "#5c5" : load < 1 ? "#cc5" : "#e55";
-    html += `<div class="ti-detail" style="color:${color}">${t("ui.tileInfo.railRiders", {n: Math.round(railVolume(d, i, level)).toLocaleString("en-US"), cap: Math.round(cap).toLocaleString("en-US")})}</div>`;
+    html += `<div class="ti-detail" style="color:${color}">${t("ui.tileInfo.railRiders", loadParams(railVolume(d, i, level), cap))}</div>`;
   }
   const links = railLinks(world, i, level);
   const joined = (links & 1) + ((links >> 1) & 1) + ((links >> 2) & 1) + ((links >> 3) & 1);
@@ -520,7 +521,6 @@ export function freewayRows(world: World, i: number): string {
   const d = world.traffic;
   const { width } = world.grid;
   const tone = (load: number): string => (load < 0.5 ? "#5c5" : load < 1 ? "#cc5" : "#e55");
-  const n = (v: number): string => Math.round(v).toLocaleString("en-US");
   let html = "";
   const kind = world.layers.building[i];
   if (isFreewayPiece(kind)) {
@@ -530,12 +530,12 @@ export function freewayRows(world: World, i: number): string {
       const anchor = b.ty * width + b.tx;
       if (links.lead < 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
       else if (links.roads.length === 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoRoad")}</div>`;
-      else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", {n: n(freewayPieceVolume(d, anchor)), cap: n(freewayPieceNumbers(kind).capacity)})}</div>`;
+      else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", loadParams(freewayPieceVolume(d, anchor), freewayPieceNumbers(kind).capacity))}</div>`;
     }
   }
   if (hasFreeway(world, i)) {
     html += `<div class="ti-detail" style="margin-top:4px">${t("ui.freeway.name")}</div>`;
-    if (d) html += `<div class="ti-detail" style="color:${tone(freewayLoad(world, d, i))}">${t("ui.freeway.carries", {n: n(freewayVolume(world, d, i)), cap: n(freewayCapacity())})}</div>`;
+    if (d) html += `<div class="ti-detail" style="color:${tone(freewayLoad(world, d, i))}">${t("ui.freeway.carries", loadParams(freewayVolume(world, d, i), freewayCapacity()))}</div>`;
     // An end with nothing joined and no freeway end standing at it.
     const lead = freewayLeadFor(world, i);
     // The mouth of a joined entry point: its end at the map's edge is the connection, not an open end (the far end of the run is).
@@ -563,10 +563,10 @@ export function connectionRows(world: World, i: number): string {
   }
   let html = `<div class="ti-detail">${t("ui.tileInfo.connectionPoint")}</div><div class="ti-detail">${t("ui.tileInfo.connectionJoined")}</div>`;
   if (c.open) {
-    html += `<div class="ti-detail">${t("ui.tileInfo.connectionVisitors", {n: n(c.visitorsIn), cap: n(c.visitorsCapacity)})}</div>`;
-    html += `<div class="ti-detail">${t("ui.tileInfo.connectionExports", {n: n(c.exports), cap: n(c.exportCapacity), amount: Math.round(c.income).toLocaleString("en-US")})}</div>`;
-    html += `<div class="ti-detail">${t("ui.tileInfo.connectionResidents", {n: n(c.residentsOut), cap: n(c.residentsOutCapacity)})}</div>`;
-    if (c.commutersCapacity > 0) html += `<div class="ti-detail">${t(c.kind === 'highway' ? "ui.tileInfo.connectionCommuters" : "ui.tileInfo.connectionCommutersRail", {n: n(c.commutersIn), cap: n(c.commutersCapacity)})}</div>`;
+    html += `<div class="ti-detail">${t("ui.tileInfo.connectionVisitors", {...loadParams(c.visitorsIn, c.visitorsCapacity, n)})}</div>`;
+    html += `<div class="ti-detail">${t("ui.tileInfo.connectionExports", {...loadParams(c.exports, c.exportCapacity, n), amount: Math.round(c.income).toLocaleString("en-US")})}</div>`;
+    html += `<div class="ti-detail">${t("ui.tileInfo.connectionResidents", loadParams(c.residentsOut, c.residentsOutCapacity, n))}</div>`;
+    if (c.commutersCapacity > 0) html += `<div class="ti-detail">${t(c.kind === 'highway' ? "ui.tileInfo.connectionCommuters" : "ui.tileInfo.connectionCommutersRail", loadParams(c.commutersIn, c.commutersCapacity, n))}</div>`;
   }
   return html;
 }
@@ -836,28 +836,10 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
     } else if (road !== ROAD_NONE) {
       const netId = world.layers.roadNet[i];
       const cong = world.layers.congestion[i];
-      const congPct = Math.round((cong / 255) * 100);
-      const congKey =
-        cong < 30
-          ? "congestion.free"
-          : cong < 85
-            ? "congestion.light"
-            : cong < 140
-              ? "congestion.moderate"
-              : cong < 200
-                ? "congestion.heavy"
-                : "congestion.gridlock";
-      const congLabel = t(congKey);
-      const congColor =
-        cong < 30
-          ? "#5c5"
-          : cong < 85
-            ? "#9c5"
-            : cong < 140
-              ? "#cc5"
-              : cong < 200
-                ? "#e95"
-                : "#e55";
+      // Cars through the tile against what its class carries (the numbers the traffic overlay colours by).
+      const cars = world.traffic ? trafficVolume(world.traffic, i) : 0, carCap = roadCapacity(road);
+      const carLoad = carCap > 0 ? cars / carCap : 0;
+      const congColor = carLoad < 0.5 ? "#5c5" : carLoad < 0.85 ? "#9c5" : carLoad < 1 ? "#cc5" : carLoad < 2 ? "#e95" : "#e55";
       const roadKey =
         road === ROAD_STREET
           ? "roads.street"
@@ -866,7 +848,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
             : "roads.highway";
       html += `<div class="ti-type">${t(roadKey)}</div>`;
       html += `<div class="ti-detail">${t("ui.tileInfo.network", {id: netId})}</div>`;
-      html += `<div class="ti-detail" style="color:${congColor}">${t("ui.tileInfo.congestion", {label: congLabel, pct: congPct})}</div>`;
+      html += `<div class="ti-detail" style="color:${congColor}">${t("ui.tileInfo.congestion", loadParams(cars, carCap))}</div>`;
       // A road over capacity says who is on it and where they are going (ui/jamInfo.ts).
       const jam = jamLine(world, tx, ty);
       if (jam) html += `<div class="ti-detail" style="color:#e55">${jam}</div>`;

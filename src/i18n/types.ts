@@ -149,7 +149,6 @@ export interface TranslationSchema {
       attractionToShops: string;
       attractionResidentsOnly: string;
       attractionNoRoad: string;
-      airportPassengers: string;
       airportPerTick: string;
       airportEarns: string;
       airportArrivals: string;

@@ -171,7 +171,6 @@ export const ja: DeepPartial<TranslationSchema> = {
       attractionResidentsOnly: "住民のみ：空港がありません",
       attractionNoRoad: "✗ 道路がありません：隣に通りか大通りを建ててください",
       airportAbout: "市内のどこからでも乗客がここへ来ます。到着した人は店へ向かうか、仕事を探します。",
-      airportPassengers: "乗客",
       airportPerTick: "{n}／{cap}（1 ティックあたり）",
       airportEarns: "乗客から 1 ティックあたり ${amount} の収入",
       airportArrivals: "1 ティックの到着：店へ {shops} 人、仕事を探す {jobs} 人",

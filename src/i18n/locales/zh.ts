@@ -221,7 +221,6 @@ export const zh: DeepPartial<TranslationSchema> = {
       attractionResidentsOnly: "仅限居民：没有机场",
       attractionNoRoad: "✗ 没有道路：请在旁边修建街道或大道",
       airportAbout: "全城的住宅都会派乘客来这里。抵达的乘客会去商店或找工作。",
-      airportPassengers: "乘客",
       airportPerTick: "每刻 {n}/{cap}",
       airportEarns: "乘客每刻收入 ${amount}",
       airportArrivals: "每刻抵达：{shops} 人去商店，{jobs} 人找工作",
