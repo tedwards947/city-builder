@@ -35,6 +35,9 @@
     /* Money trend (src/ui/moneyTrend.ts): a fixed-width slot after the figure so the pane never shifts */
     #stat-money-trend { display: inline-block; width: 1.1em; text-align: center; font-weight: 700; }
     #stat-money-trend.up { color: #7dd87d; } #stat-money-trend.down { color: #e07070; }
+    /* PC trend (src/ui/pcTrend.ts): the same slot and colours as money's */
+    #stat-pc-trend { display: inline-block; width: 1.1em; text-align: center; font-weight: 700; }
+    #stat-pc-trend.up { color: #7dd87d; } #stat-pc-trend.down { color: #e07070; }
     #citystats .value.short { color: #e07070; }
     /* Debt meter under Money (src/ui/DebtUi.ts): the debt as a share of the limit; striped and draining during the council's countdown */
     #stat-debt { color: #9ab; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -73,7 +76,7 @@
     #econ-tax-slider { width: 100%; margin: 6px 0 0; accent-color: #7dd8c0; }
     .ep-scale { display: flex; justify-content: space-between; font-size: 10px; color: #8aa; margin-bottom: 4px; }
     .ep-line { display: flex; justify-content: space-between; gap: 16px; margin-top: 4px; color: #a9b6c2; }
-    .ep-line b { color: #fff; font-weight: 600; } .ep-line b.pos { color: #7dd87d; } .ep-line b.neg { color: #e07070; }
+    .ep-line b { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; } .ep-line b.pos { color: #7dd87d; } .ep-line b.neg { color: #e07070; }
     .ep-line[hidden] { display: none; }
     #stat-debt[hidden] { display: none; }
     #citystats .value.pc { color: #7dd8c0; }
@@ -84,7 +87,8 @@
     #citystats .value.pc.debt { color: #ff8a8a; }
     #stat-pc-rate.debt { color: #ff8a8a; }
     #pc-bar-bg.debt { background: rgba(224,112,112,0.45); box-shadow: inset 0 0 0 1px #e07070; }
-    #stat-pc-rate { font-size: 10px; line-height: 12px; color: #8aa; min-width: 9.5ch; text-align: right; white-space: nowrap; }
+    #stat-pc-rate { font-size: 10px; line-height: 12px; color: #8aa; text-align: right; white-space: nowrap; }
+    #stat-pc-rate:empty { display: none; }
     #stat-pc-rate.draining { color: #e07070; }
     #pc-bar.draining { background: repeating-linear-gradient(-45deg, #e07070 0 4px, #8a3a3a 4px 8px) !important; }
     #pc-bar.over { box-shadow: 0 0 6px #7dffe0; }
@@ -306,7 +310,7 @@
     .btn.primary:hover { background: #357a58; }
 
     /* ── Economics panel ── */
-    #econ-panel { position: absolute; top: 60px; right: 220px; z-index: 54; background: rgba(0,0,0,0.80); padding: 14px 16px; border-radius: 8px; backdrop-filter: blur(8px); font-size: 12px; color: #eee; border: 1px solid rgba(255,255,255,0.15); min-width: 210px; pointer-events: auto; }
+    #econ-panel { position: absolute; top: 60px; right: 220px; z-index: 54; background: rgba(0,0,0,0.80); padding: 14px 16px; border-radius: 8px; backdrop-filter: blur(8px); font-size: 12px; color: #eee; border: 1px solid rgba(255,255,255,0.15); width: 320px; box-sizing: border-box; pointer-events: auto; }
     #econ-panel.hidden { display: none; }
     .ep-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #8aa; margin-bottom: 10px; }
     .ep-section { margin-bottom: 10px; }
@@ -530,7 +534,7 @@
     <div id="hud-right">
     <div id="citystats">
       <div>
-        <span class="label" data-i18n="ui.hud.polCapital">Pol. Capital</span> <span class="value pc" id="stat-pc">100 / 100</span>
+        <span class="label" data-i18n="ui.hud.polCapital">Pol. Capital</span> <span class="value pc" id="stat-pc">100 / 100</span><span id="stat-pc-trend"></span>
         <div id="pc-bar-row"><div id="pc-bar-bg"><div id="pc-bar" style="width:100%"></div></div><span id="stat-pc-rate"></span></div>
       </div>
       <div><span class="label" data-i18n="ui.hud.money">Money</span> <span class="value money" id="stat-money">$0</span><span id="stat-money-trend"></span>

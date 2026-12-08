@@ -93,10 +93,11 @@ export class EconPanel {
     set('econ-tax-sat', sat === 0 ? t('ui.econ.noChange') : (sat > 0 ? '+' : '−') + Math.abs(sat) + '%', sat);
     const g = e.demandMult;
     set('econ-tax-growth', g === 1 ? t('ui.econ.noChange') : Number.isFinite(g) ? '×' + g.toFixed(2) : t('ui.econ.growthMax'), g > 1 ? 1 : g < 1 ? -1 : 0);
-    // Political capital stops regenerating at its cap, so the figure would mislead there.
-    const pcLine = document.getElementById('econ-tax-pc-line')!, atCap = world.budget.politicalCapital >= pcCap(world) && e.pcRegenPerDay > 0;
-    pcLine.hidden = atCap;
-    if (!atCap) set('econ-tax-pc', t('ui.econ.perDay', { amount: (e.pcRegenPerDay < 0 ? '−' : '+') + Math.abs(e.pcRegenPerDay).toFixed(1) }), e.pcRegenPerDay);
+    // Political capital stops regenerating at its cap, so the figure would mislead there: it reads "full". The line
+    // always shows (hiding it at the cap made the pane jump each time a spend dipped PC below it).
+    const atCap = Math.floor(world.budget.politicalCapital) >= pcCap(world) && e.pcRegenPerDay > 0;
+    if (atCap) set('econ-tax-pc', t('ui.hud.pcFull'));
+    else set('econ-tax-pc', t('ui.econ.perDay', { amount: (e.pcRegenPerDay < 0 ? '−' : '+') + Math.abs(e.pcRegenPerDay).toFixed(1) }), e.pcRegenPerDay);
   }
 
   /** Call each frame to refresh demand + land value display. */
