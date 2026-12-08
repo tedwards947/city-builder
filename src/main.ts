@@ -784,7 +784,7 @@ const keyPan = new KeyPan();
 const panBlocked = (): boolean => titleUp || debtUi.blocking || !!document.querySelector('.modal:not(.hidden)');
 window.addEventListener('keydown', (e) => {
   const k = panKeyOf(e.key);
-  if (!k || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target) || panBlocked()) return;
+  if (!k || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target, e.key) || panBlocked()) return;
   e.preventDefault();
   keyPan.press(k, performance.now());
 });
@@ -796,8 +796,22 @@ window.addEventListener('keyup', (e) => {
 });
 window.addEventListener('blur', () => keyPan.clear());
 
-function isTypingTarget(target: EventTarget | null): boolean {
+// A slider the pointer used gives the keyboard back to the game; one reached by Tab keeps it (arrows move it).
+let sliderPointer = false;
+window.addEventListener('pointerdown', (e) => { sliderPointer = e.target instanceof HTMLInputElement && e.target.type === 'range'; }, true);
+window.addEventListener('pointerup', () => {
+  if (!sliderPointer) return;
+  sliderPointer = false;
+  setTimeout(() => { const a = document.activeElement; if (a instanceof HTMLInputElement && a.type === 'range') a.blur(); }, 0);
+}, true);
+window.addEventListener('pointercancel', () => { sliderPointer = false; }, true);
+
+function isTypingTarget(target: EventTarget | null, key = ''): boolean {
   if (!(target instanceof HTMLElement)) return false;
+  // A slider takes only the keys that move it; every other hotkey still plays the game.
+  if (target instanceof HTMLInputElement && (target.type === 'range' || target.type === 'checkbox')) {
+    return /^(arrow|home$|end$|page)/i.test(key) || (target.type === 'checkbox' && key === ' ');
+  }
   return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'
       || target.tagName === 'SELECT' || target.isContentEditable;
 }
@@ -809,7 +823,7 @@ function setSpeed(speed: number): void {
 
 window.addEventListener('keydown', (e) => {
   // Never steal keys from text fields (seed input, etc.).
-  if (isTypingTarget(e.target)) return;
+  if (isTypingTarget(e.target, e.key)) return;
   // Game over: the card takes the pointer; hotkeys do nothing either.
   if (debtUi.blocking) return;
   // The title screen is up: the city behind it is not for playing.
