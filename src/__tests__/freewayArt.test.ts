@@ -7,15 +7,15 @@ import { layTestFreeway } from '../sim/freewayDemo';
 import { drawFreeway, DECK_M, FREEWAY_LIFT } from '../render/freewayArt';
 import { hasFreeway, freewayLinks } from '../sim/freeway';
 
-/** A canvas context that only counts what is drawn. */
+/** A canvas context that only counts what is drawn (and the fill colours it was given). */
 function recorder() {
-  const calls: string[] = [];
+  const calls: string[] = [], fills: unknown[] = [];
   const grad = { addColorStop() { /* none */ } };
   const ctx = new Proxy({} as Record<string, unknown>, {
     get: (_t, k: string) => k === 'createLinearGradient' ? () => grad : (..._a: unknown[]) => { calls.push(k); },
-    set: () => true,
+    set: (_t, k: string, v: unknown) => { if (k === 'fillStyle') fills.push(v); return true; },
   });
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, fills };
 }
 
 beforeAll(() => {
@@ -71,6 +71,25 @@ describe('freeway art', () => {
       drawFreeway(off.ctx, w, 0, 0, 24, 0, 0, 5, 5);
       expect(off.calls).toEqual([]);
     }
+  });
+});
+
+describe('the cloverleaf with one freeway', () => {
+  const RAW = '#d9d3c4', HAZARD = '#d2412f';
+  it('is raw with none, finished road with one (its other arms barriered off), and stays "not joined"', async () => {
+    const { freewayPieceLinks, freewayPieceJoined } = await import('../sim/freewayPieces');
+    const w = landWorld(64);
+    expect(w.placeBuilding(30, 30, 37, 0)).toBe(true);
+    const bare = recorder();
+    drawFreeway(bare.ctx, w, 0, 0, 24, 0, 0, 63, 63);
+    expect(bare.fills).toContain(RAW);
+    // A run heading east whose west end meets the cloverleaf's east side (36, 32–33).
+    for (let x = 36; x <= 45; x++) { expect(w.layFreeway(x, 32, { kind: 'pair', side: 4 })).toBe(true); if (x > 36) w.linkFreeway(w.grid.idx(x, 32), 8); }
+    const one = recorder();
+    drawFreeway(one.ctx, w, 0, 0, 24, 0, 0, 63, 63);
+    expect(one.fills).not.toContain(RAW);
+    expect(one.fills).toContain(HAZARD);
+    expect(freewayPieceJoined(freewayPieceLinks(w, 30, 30, 37, 0))).toBe(false);
   });
 });
 
