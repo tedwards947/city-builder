@@ -237,14 +237,14 @@ function bake(zone: number, plan: BigLotPlan, T: number, low: boolean, abandoned
  * Draws the merged lot whose top-left corner is at (sx, sy) on screen, `T`
  * pixels a tile. `alpha` < 1 fades it (hover-to-hide); `low` caps its height.
  */
-export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, low = false, vibe: ClayVibe = ''): void {
+export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, low = false, vibe: ClayVibe = '', crisp = false): void {
   let plan = planBigLot(zone, variant, vibe);
   // The clay art, once loaded (the everyday design until the vibe's has). With Low buildings on, a tower shows as its low massing instead.
   let clay = low && plan.form === 'tower' ? undefined : lotClaySprite(plan.art);
   if (!clay && vibe && !(low && plan.form === 'tower')) { plan = planBigLot(zone, variant); clay = lotClaySprite(plan.art); }
   if (clay) {
     if (alpha < 1) ctx.globalAlpha = alpha;
-    drawClaySprite(ctx, clay, sx, sy, 2 * T);
+    drawClaySprite(ctx, clay, sx, sy, 2 * T, 0, 0, crisp);
     if (abandoned) { ctx.fillStyle = 'rgba(24,18,12,0.38)'; ctx.fillRect(sx, sy, 2 * T, 2 * T); }
     if (alpha < 1) ctx.globalAlpha = 1;
     return;
@@ -252,7 +252,7 @@ export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: b
   const key = `${zone}|${variant}|${low ? 1 : 0}|${abandoned ? 1 : 0}|${plan.art}`;
   let b = baked.get(key);
   if (!b) { b = bake(zone, plan, T, low, abandoned); baked.set(key, b); if (baked.size > 400) baked.delete(baked.keys().next().value as string); }
-  else if (b.tile !== T && rebake.allow(T)) { b = bake(zone, plan, T, low, abandoned); baked.set(key, b); }
+  else if (b.tile !== T && (crisp || rebake.allow(T))) { b = bake(zone, plan, T, low, abandoned); baked.set(key, b); }   // `crisp`: a cached chunk, never a soft stretch
   const k = T / b.tile;
   if (alpha < 1) ctx.globalAlpha = alpha;
   ctx.drawImage(b.canvas, Math.round(sx), Math.round(sy - b.top * k), b.canvas.width * k, b.canvas.height * k);
@@ -300,14 +300,14 @@ export function pairSprite(shape: PairShape, variant: number, vibe: ClayVibe = '
  * Draws the merged pair whose top-left corner is at (sx, sy) on screen, `T`
  * pixels a tile. Returns false (nothing drawn) while its art has not loaded.
  */
-export function drawPairLot(ctx: Ctx, shape: PairShape, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, vibe: ClayVibe = ''): boolean {
+export function drawPairLot(ctx: Ctx, shape: PairShape, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, vibe: ClayVibe = '', crisp = false): boolean {
   const clay = pairSprite(shape, variant, vibe);
   if (!clay) return false;
   const w = shape === 'wide' ? 2 : 1, d = shape === 'wide' ? 1 : 2;
   if (alpha < 1) ctx.globalAlpha = alpha;
   // drawClaySprite fits a square plot `tile` wide; a pair's plot is as wide, and
   // d/w as deep, so shift it to put the plot's front edge on the lot's.
-  drawClaySprite(ctx, clay, sx, sy + (d - w) * T, w * T);
+  drawClaySprite(ctx, clay, sx, sy + (d - w) * T, w * T, 0, 0, crisp);
   if (abandoned) { ctx.fillStyle = 'rgba(24,18,12,0.38)'; ctx.fillRect(sx, sy, w * T, d * T); }
   if (alpha < 1) ctx.globalAlpha = 1;
   return true;
