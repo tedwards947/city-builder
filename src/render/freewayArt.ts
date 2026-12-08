@@ -13,9 +13,9 @@
 // The END piece (2×2) ramps the run's two carriageways straight down onto the road beyond it. A RAMP (1×4) runs
 // alongside the run: from a street-width foot at the road it climbs beside the deck and, at deck height, its outer
 // barrier eases in on a curve to meet the freeway's (an acceleration lane).
-// The cloverleaf is drawn plainly in the same concrete until it has its own design.
 // A run end that joins nothing, and a piece that joins nothing, read as unfinished: raw pale concrete, red-and-white
-// barriers and no lane paint (rebar too, on a run's end).
+// barriers and no lane paint (rebar too, on a run's end). A cloverleaf that one freeway reaches is finished road, its
+// other arms barriered off.
 
 import type { World } from '../sim/World';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
@@ -413,7 +413,10 @@ function cornerUnit(ctx: Ctx, sx: number, sy: number, T: number, L: number, bx: 
  * building shapes do (sim/buildingShapes.ts).
  */
 function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number, rot: number, sx: number, sy: number, T: number, L: number, free: (tx: number, ty: number) => boolean): Unit[] {
-  const links = freewayPieceLinks(world, tx, ty, kind, rot), joined = freewayPieceJoined(links);
+  const links = freewayPieceLinks(world, tx, ty, kind, rot);
+  // A cloverleaf looks finished as soon as one freeway reaches it (owner, 2026-12-07), though it carries no traffic
+  // (and keeps its "not joined" pin) until a second freeway or a highway joins: the sim's rule, freewayPieceJoined.
+  const joined = kind === BUILDING_FREEWAY_CLOVERLEAF ? links.leads.length > 0 : freewayPieceJoined(links);
   const traffic = world.traffic, vol = traffic ? freewayPieceVolume(traffic, ty * world.grid.width + tx) : 0;
   const busy: Busy = { load: vol / freewayPieceNumbers(kind).capacity, goods: traffic && vol > 0 ? traffic.goods.volume[freewayNode(traffic, ty * world.grid.width + tx)] / vol : 0 };
   const keyBase = (ty * world.grid.width + tx) * 64;
@@ -645,6 +648,11 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
    * off the east–west arm going west, three quarters round, onto the north–south arm going south), at deck height,
    * its legs right against the decks. Their sides show only over open ground; piers stand under them on open ground.
    */
+  /** Which of the cloverleaf's arms meet a freeway or a highway beyond its side: east, west, south, north. */
+  const armJoined = (kind === BUILDING_FREEWAY_CLOVERLEAF ? [[6, 2], [-1, 2], [2, 6], [2, -1]] : []).map(([cu, cv]) => {
+    const near = [[cu, cv], cu === 2 ? [3, cv] : [cu, 3]].map(([a, b]) => (world.grid.inBounds(tx + a, ty + b) ? (ty + b) * width + tx + a : -1));
+    return near.some((i) => i >= 0 && (links.leads.includes(i) || links.roads.includes(i)));
+  });
   const cloverleaf = (pass: 'shadow' | 'pier' | 'deck'): void => {
     const ew = sample((t) => [6 * t, 3, 1], 12);
     const ns = sample((t) => [3, 6 * t, humpH(6 * t)], 48);
@@ -721,6 +729,17 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
       const span = (o: number): Pt[] => sample((t) => { const v = 2.04 + 1.92 * t; return [o, v, humpH(v)]; }, 16);
       for (const o of [2 + BAR / 2, 4 - BAR / 2]) { line(span(o), C.barrierDark, BAR * T * 1.9); line(span(o), C.barrier, BAR * T * 1.3); }
     }
+    if (pass === 'deck' && joined) {
+      // An arm that meets nothing yet is closed with red-and-white barriers across its end, as a freeway point's open
+      // mouth is (drawFreewayStub): finished road, waiting for a run.
+      const t = Math.max(2, T * 0.09);
+      armJoined.forEach((ok, s) => {
+        if (ok) return;
+        const [ax, ay] = pt(s < 2 ? [s === 0 ? 6 : 0, 2, 1] : [2, s === 2 ? 6 : 0, 1]), [bx, by] = pt(s < 2 ? [s === 0 ? 6 : 0, 4, 1] : [4, s === 2 ? 6 : 0, 1]);
+        if (s < 2) hazard(ctx, s === 0 ? ax - t : ax, Math.min(ay, by), t, Math.abs(by - ay), true);
+        else hazard(ctx, Math.min(ax, bx), s === 2 ? ay - t : ay, Math.abs(bx - ax), t, false);
+      });
+    }
     if (pass !== 'deck' || T < 8) return;
     // The merges, as on the ramps: beside each leg the deck's barrier opens, a dashed merge line takes the place of
     // its edge line, and a rounded nose ends the barrier where the loop leaves it (worked out in the north-west
@@ -755,13 +774,15 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
         // The arms carry on the runs' lanes (sharing their coordinate, so cars flow through); the east–west arm's cars
         // hide under the bridge. Each loop runs off the east–west arm and onto the north–south one (mirrored loops
         // run the other way round, as traffic keeps right).
+        // Only on an arm that meets something at one end at least.
+        const ewOn = armJoined[0] || armJoined[1], nsOn = armJoined[2] || armJoined[3];
         for (let lane = 0; lane < 3; lane++) for (const cw of [0, 1]) {
           const c = LANE_AT[lane];
           const v = cw === 0 ? 2 + c : 4 - c, u = cw === 0 ? 2 + c : 4 - c;
-          laneCars((sv) => pt([sv, v, 1]), 6, tx, cw === 0 ? -1 : 1, keyBase + 16 + lane * 2 + cw, busy, (sv) => sv > 2 && sv < 4);
-          laneCars((sv) => pt([u, sv, humpH(sv)]), 6, ty, cw === 0 ? 1 : -1, keyBase + 24 + lane * 2 + cw, busy);
+          if (ewOn) laneCars((sv) => pt([sv, v, 1]), 6, tx, cw === 0 ? -1 : 1, keyBase + 16 + lane * 2 + cw, busy, (sv) => sv > 2 && sv < 4);
+          if (nsOn) laneCars((sv) => pt([u, sv, humpH(sv)]), 6, ty, cw === 0 ? 1 : -1, keyBase + 24 + lane * 2 + cw, busy);
         }
-        loops.forEach((c, n) => { const p2 = along(c); laneCars(p2.at, p2.len, 0, n === 1 || n === 2 ? -1 : 1, keyBase + 40 + n, busy); });
+        if (ewOn && nsOn) loops.forEach((c, n) => { const p2 = along(c); laneCars(p2.at, p2.len, 0, n === 1 || n === 2 ? -1 : 1, keyBase + 40 + n, busy); });
       }
     },
     draw: (pass) => {
