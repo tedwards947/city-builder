@@ -10,9 +10,9 @@ import { isServiceCapstone, serviceRange } from '../sim/capstones';
 import { placementFor } from './placement';
 
 /** The anchor a `kind` building held at (tx, ty) would stand on, if its reach should show; else null. */
-export function reachPreviewAnchor(world: World, kind: number | undefined, tx: number, ty: number): { tx: number; ty: number } | null {
+export function reachPreviewAnchor(world: World, kind: number | undefined, tx: number, ty: number): { tx: number; ty: number; rot: number } | null {
   if (kind === undefined || serviceRange(kind) === undefined || isServiceCapstone(kind)) return null;
-  if (!isLargeBuilding(kind)) return { tx, ty };
+  if (!isLargeBuilding(kind)) return { tx, ty, rot: 0 };
   const a = placementFor(world, kind, tx, ty);
-  return { tx: a.tx, ty: a.ty };
+  return { tx: a.tx, ty: a.ty, rot: a.rot };
 }

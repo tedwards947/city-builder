@@ -34,6 +34,7 @@ export function computeServiceCoverage(
   kind: number,
   range: number = serviceRange(kind) ?? 4,
   distOut?: Map<number, number>,
+  rot?: number,
 ): Set<number> {
   const { width, height } = world.grid;
   const roadClass = world.layers.roadClass;
@@ -41,7 +42,7 @@ export function computeServiceCoverage(
 
   // The building's own tiles are always covered. (A kind of several tiles
   // anchored where it does not fit is treated as its anchor tile alone.)
-  const own = footprintTiles(width, height, tx, ty, kind) ?? [ty * width + tx];
+  const own = footprintTiles(width, height, tx, ty, kind, rot ?? storedRot(world, tx, ty, kind)) ?? [ty * width + tx];
   for (const i of own) { covered.add(i); distOut?.set(i, 0); }
 
   // Seed BFS from road tiles at or adjacent to the building.
@@ -102,6 +103,12 @@ export function computeServiceCoverage(
 
 const walkScratch = { n: 0, seen: new Uint32Array(0), covered: new Uint32Array(0), queue: new Int32Array(0), dist: new Uint32Array(0), stamp: 0 };
 
+/** The turn of the `kind` building anchored at (tx, ty), 0 if none stands there (a placing ghost passes its own). */
+function storedRot(world: World, tx: number, ty: number, kind: number): number {
+  const a = ty * world.grid.width + tx;
+  return world.layers.building[a] === kind ? world.buildingRot[a] : 0;
+}
+
 /**
  * The same tiles as computeServiceCoverage, as a list (in no set order), by a walk over typed arrays
  * shared between calls: several times faster on a whole-city walk (a service capstone's coverage).
@@ -122,7 +129,7 @@ export function serviceCoverageTiles(
   const roadClass = world.layers.roadClass;
   const out: number[] = [];
   const cover = (t: number) => { if (covered[t] !== stamp) { covered[t] = stamp; out.push(t); } };
-  const own = footprintTiles(width, height, tx, ty, kind) ?? [ty * width + tx];
+  const own = footprintTiles(width, height, tx, ty, kind, storedRot(world, tx, ty, kind)) ?? [ty * width + tx];
   for (const i of own) cover(i);
   let qn = 0;
   const seed = (i: number) => {
@@ -278,7 +285,7 @@ export class ServiceSystem {
     const out = this._outTiles, outDist = this._outDist;
     let m = 0, tail = 0;
 
-    const own = footprintTiles(width, height, tx, ty, kind) ?? [ty * width + tx];
+    const own = footprintTiles(width, height, tx, ty, kind, storedRot(world, tx, ty, kind)) ?? [ty * width + tx];
     for (const i of own) { if (covered[i] !== stamp) { covered[i] = stamp; out[m] = i; outDist[m++] = 0; } }
     const seed = (i: number) => {
       const rc = roadClass[i];
