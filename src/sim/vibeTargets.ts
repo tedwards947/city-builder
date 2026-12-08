@@ -10,6 +10,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_R } from './constants';
 import { countsAsPark } from './leisure';
+import { runSteps, type Steps } from './Scheduler';
 
 export interface VibeTargets { egalitarian: Uint8Array; green: Uint8Array; planned: Uint8Array }
 
@@ -30,26 +31,50 @@ function sat(values: Float64Array, w: number, h: number): Float64Array {
 }
 
 export function vibeTargets(world: World): VibeTargets {
+  return runSteps(vibeTargetSteps(world));
+}
+
+/** How many rows of targets one step works out. */
+const ROWS_A_STEP = 32;
+
+/**
+ * vibeTargets in steps (System.steps): a pause after each table and every ROWS_A_STEP rows, since the whole of
+ * it is ~100 ms on a Large map. The city must not change between steps.
+ */
+export function* vibeTargetSteps(world: World): Steps<VibeTargets> {
   const { width: w, height: h } = world.grid, L = world.layers, n = w * h, R = BALANCE.vibe.targetRadius;
   const F = (fill: (i: number) => number) => { const a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = fill(i); return sat(a, w, h); };
   const isRoad = (i: number) => L.roadClass[i] !== ROAD_NONE;
   const dev = (i: number, z: number) => L.zone[i] === z && L.devLevel[i] > 0 && !L.abandoned[i];
   const land = F(i => (L.terrain[i] === TERRAIN_WATER ? 0 : 1));
+  yield;
   const city = F(i => (isRoad(i) || L.building[i] || (L.zone[i] && L.devLevel[i]) ? 1 : 0));
+  yield;
   const green = F(i => (L.vegetation[i] || (L.building[i] && countsAsPark(L.building[i])) ? 1 : 0));
+  yield;
   const ind = F(i => (dev(i, ZONE_I) ? 1 : 0));
+  yield;
   const roads = F(i => (isRoad(i) ? 1 : 0));
+  yield;
   const straight = F(i => {
     if (!isRoad(i)) return 0;
     const x = i % w, y = (i - x) / w;
     return (x > 0 && x < w - 1 && isRoad(i - 1) && isRoad(i + 1)) || (y > 0 && y < h - 1 && isRoad(i - w) && isRoad(i + w)) ? 1 : 0;
   });
-  const rz = F(i => (dev(i, ZONE_R) ? 1 : 0)), cz = F(i => (dev(i, ZONE_C) ? 1 : 0)), iz = ind;
-  const lv = F(i => (dev(i, ZONE_R) ? L.landValue[i] : 0)), lv2 = F(i => (dev(i, ZONE_R) ? L.landValue[i] ** 2 : 0));
+  yield;
+  const rz = F(i => (dev(i, ZONE_R) ? 1 : 0));
+  yield;
+  const cz = F(i => (dev(i, ZONE_C) ? 1 : 0)), iz = ind;
+  yield;
+  const lv = F(i => (dev(i, ZONE_R) ? L.landValue[i] : 0));
+  yield;
+  const lv2 = F(i => (dev(i, ZONE_R) ? L.landValue[i] ** 2 : 0));
+  yield;
   const box = (s: Float64Array, x0: number, y0: number, x1: number, y1: number) =>
     s[(y1 + 1) * (w + 1) + x1 + 1] - s[y0 * (w + 1) + x1 + 1] - s[(y1 + 1) * (w + 1) + x0] + s[y0 * (w + 1) + x0];
   const out: VibeTargets = { egalitarian: new Uint8Array(n).fill(128), green: new Uint8Array(n).fill(128), planned: new Uint8Array(n).fill(128) };
-  for (let y = 0; y < h; y++) {
+  const rows = (from: number, to: number) => {
+   for (let y = from; y < to; y++) {
     const y0 = Math.max(0, y - R), y1 = Math.min(h - 1, y + R);
     for (let x = 0; x < w; x++) {
       const x0 = Math.max(0, x - R), x1 = Math.min(w - 1, x + R), i = y * w + x;
@@ -66,6 +91,11 @@ export function vibeTargets(world: World): VibeTargets {
         out.egalitarian[i] = toByte(((1 - sd / Math.max(1, mean)) - 0.8) / 0.15);
       }
     }
+   }
+  };
+  for (let y = 0; y < h; y += ROWS_A_STEP) {
+    if (y > 0) yield;
+    rows(y, Math.min(h, y + ROWS_A_STEP));
   }
   return out;
 }
