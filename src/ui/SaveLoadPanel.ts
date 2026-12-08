@@ -33,15 +33,19 @@ export class SaveLoadPanel {
   private readonly manager: SaveManager;
   private readonly getWorld: () => World;
   private readonly onLoad: (world: World) => void;
+  private readonly save: (world: World, slot: number, name: string) => Promise<void>;
 
+  /** `save`: how a Save to a slot is written (main.ts also refreshes the autosave); the manager's own by default. */
   constructor(
     manager: SaveManager,
     getWorld: () => World,
     onLoad: (world: World) => void,
+    save?: (world: World, slot: number, name: string) => Promise<void>,
   ) {
     this.manager = manager;
     this.getWorld = getWorld;
     this.onLoad = onLoad;
+    this.save = save ?? ((world, slot, name) => manager.saveGame(world, slot, name));
     this.el       = document.getElementById('save-load-modal')!;
     this.slotsEl  = document.getElementById('sl-slots')!;
     this.titleEl  = document.getElementById('sl-title')!;
@@ -184,7 +188,7 @@ export class SaveLoadPanel {
       const defaultName = info?.meta.name ?? `City ${slot}`;
       const name = prompt(t('ui.saveLoad.saveNamePrompt'), defaultName);
       if (name === null) return; // cancelled
-      this.manager.saveGame(this.getWorld(), slot, name || defaultName)
+      this.save(this.getWorld(), slot, name || defaultName)
         .then(() => this.hide());
     }
   }

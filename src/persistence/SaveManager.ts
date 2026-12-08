@@ -34,8 +34,25 @@ export class SaveManager {
     this.bootstrapper = bootstrapper;
   }
 
+  /** For each city, per slot, the savedAt of the save it was last written to or loaded from. */
+  private readonly stamps = new WeakMap<World, Map<number, number>>();
+
   async saveGame(world: World, slot: number, name?: string): Promise<void> {
-    await this.store.save(this.userId, slot, this._meta(world, name ?? `City ${slot}`), serialize(world));
+    const meta = this._meta(world, name ?? `City ${slot}`);
+    await this.store.save(this.userId, slot, meta, serialize(world));
+    this._stamp(world, slot, meta.savedAt);
+  }
+
+  /** The savedAt of the save in `slot` that `world` was last written to or loaded from; null if none. */
+  savedAtOf(world: World, slot: number): number | null {
+    return this.stamps.get(world)?.get(slot) ?? null;
+  }
+
+  private _stamp(world: World, slot: number, savedAt: unknown): void {
+    if (typeof savedAt !== 'number') return;
+    let bySlot = this.stamps.get(world);
+    if (!bySlot) this.stamps.set(world, bySlot = new Map());
+    bySlot.set(slot, savedAt);
   }
 
   /** The city as the text of a save file (see SaveFile.ts). Touches no slot. */
@@ -96,6 +113,7 @@ export class SaveManager {
       const record = migrate(raw);
       world = deserialize(record.snapshot, this.bootstrapper);
       rememberView(world, record.meta?.view);
+      this._stamp(world, slot, record.meta?.savedAt);
     } catch (err) {
       await keep();
       throw err;
