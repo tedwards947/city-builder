@@ -16,6 +16,7 @@ import { AimConfirm } from './ui/AimConfirm';
 import { PageTouches } from './input/pageTouches';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
+import { reachPreviewAnchor } from './input/reachPreview';
 import { dayOfWeek } from './sim/calendar';
 import { Camera } from './render/Camera';
 import { CanvasRenderer } from './render/CanvasRenderer';
@@ -1036,9 +1037,10 @@ function frame(now: number): void {
   }
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   const serviceKind = SERVICE_TOOL_KIND[currentTool];
-  const coveragePreview = (serviceKind !== undefined && hoverTile)
-    ? cachedCoveragePreview(state.world, hoverTile.tx, hoverTile.ty, serviceKind)
-    : null;
+  // The reach of the building about to be placed (input/reachPreview.ts): the parks of every size too.
+  const reachKind = serviceKind ?? buildingKindForTool(currentTool);
+  const reachAt = hoverTile ? reachPreviewAnchor(state.world, reachKind, hoverTile.tx, hoverTile.ty) : null;
+  const coveragePreview = reachAt ? cachedCoveragePreview(state.world, reachAt.tx, reachAt.ty, reachKind!) : null;
   // Auto road mode: the road that a click would build now, and its price.
   // Zone fill mode: the lots a click would zone now, and their price.
   // Political capital at the pointer. A plan (zone fill, auto road) carries its
