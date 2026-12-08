@@ -24,6 +24,12 @@ const W = () => BALANCE.waterfront;
 export function waterfrontOn(): boolean { return W().enabled === true; }
 
 const cache = new WeakMap<World, { key: string; dist: Uint8Array; share: Float32Array }>();
+/**
+ * How many times the map has been scanned to check the cache (tests: a land value pass scans once, not once per tile).
+ * ENGINEER 3, 2026-12-08: waterfrontLandValue looked the share up per tile, and every lookup scanned all the map's
+ * tiles to check the cache: 1.6–1.9 s a land value pass at 250k–1M residents, +30 ms on golden-1 (docs/SCALE_LAB.md).
+ */
+export let shoreScans = 0;
 
 /** Per tile: Chebyshev distance to the nearest water of a qualifying body, 1…reach; 0 = none in reach (or water itself). */
 export function waterDistance(world: World): Uint8Array {
@@ -39,6 +45,7 @@ function shoreLayers(world: World): { dist: Uint8Array; share: Float32Array } {
   const { width, height } = world.grid, n = width * height, terrain = world.layers.terrain;
   const cfg = W(), reach = cfg.bonus.length;
   let sum = 0, count = 0;
+  shoreScans++;
   for (let i = 0; i < n; i++) if (terrain[i] === TERRAIN_WATER) { count++; sum = (sum + Math.imul(i + 1, 2654435761)) | 0; }
   const key = `${n}|${count}|${sum}|${cfg.minBody}|${cfg.fullBody}|${reach}`;
   const had = cache.get(world);
@@ -90,13 +97,16 @@ function shoreLayers(world: World): { dist: Uint8Array; share: Float32Array } {
   return out;
 }
 
-/** Land value tile `i` gets for being near water (0 off, past reach, or not a home or shop). `dist` from waterDistance. */
-export function waterfrontLandValue(world: World, dist: Uint8Array, i: number): number {
+/**
+ * Land value tile `i` gets for being near water (0 off, past reach, or not a home or shop). `dist` from waterDistance;
+ * `shares` from waterShare, fetched once by a caller that scores many tiles (LandValueSystem), since each fetch scans the map.
+ */
+export function waterfrontLandValue(world: World, dist: Uint8Array, i: number, shares?: Float32Array): number {
   const d = dist[i];
   if (d === 0) return 0;
   const z = world.layers.zone[i];
   if (z !== ZONE_R && z !== ZONE_C) return 0;
-  const share = waterShare(world)[i];
+  const share = (shares ?? waterShare(world))[i];
   let v = (W().bonus[d - 1] ?? 0) * share;
   // A view counts as a neighbour: right on the water, each water tile beside it adds what a developed neighbour does
   // (landValue.neighborBonus), or a home on the shore would score below the row behind it. At most 3, what a straight

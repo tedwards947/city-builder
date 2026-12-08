@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { BALANCE } from '../data/balance';
 import { freshWorld } from '../balance/world';
-import { waterDistance, waterfrontLandValue, waterDistanceIfOn, waterShare } from '../sim/waterfront';
+import { waterDistance, waterfrontLandValue, waterDistanceIfOn, waterShare, shoreScans } from '../sim/waterfront';
 import { waterfrontText } from '../ui/roadFeelInfo';
 import { LandValueSystem } from '../sim/systems/LandValueSystem';
 import { ZONE_R, ZONE_C, ZONE_I, TERRAIN_WATER } from '../sim/constants';
@@ -17,6 +17,25 @@ describe('waterfront', () => {
   let w: World;
   beforeEach(() => { WF.enabled = true; w = freshWorld(64, 1); });
   afterEach(() => { WF.enabled = false; });
+
+  // ENGINEER 3, 2026-12-08 (docs/SCALE_LAB.md): every tile's lookup used to scan the whole map to check the cache:
+  // 1.6–1.9 s a land value pass at 250k–1M residents, +30 ms on golden-1. A pass now scans it a fixed number of times.
+  it('a land value pass scans the map a fixed number of times, however many homes are near water, with the same values', () => {
+    water(w, 10, 10, 50, 13);                                            // a long lake
+    for (let x = 8; x <= 52; x++) for (const y of [7, 8, 9, 14, 15, 16]) w.setZone(x, y, x % 3 ? ZONE_R : ZONE_C);
+    const lvs = new LandValueSystem();
+    lvs.update(w);                                                       // the first, whole-map run
+    const before = shoreScans;
+    w.tick += BALANCE.growth.tickInterval;
+    lvs.update(w);
+    expect(shoreScans - before).toBeLessThanOrEqual(2);                 // the distances and the shares, once each
+    // The same values whether the shares are passed in or looked up tile by tile.
+    const d = waterDistance(w), shares = waterShare(w);
+    for (let x = 8; x <= 52; x++) for (const y of [7, 8, 9, 14, 15, 16]) {
+      const i = w.grid.idx(x, y);
+      expect(waterfrontLandValue(w, d, i, shares)).toBe(waterfrontLandValue(w, d, i));
+    }
+  });
 
   it('homes and shops get bonus[d − 1] by distance to a lake (diagonals count as beside it); industry gets nothing', () => {
     water(w, 15, 20, 24, 25);   // a 60-tile lake: the full bonus
