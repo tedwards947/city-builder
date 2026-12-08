@@ -323,7 +323,7 @@
  "ui.trafficLegend.commute": "Commute",
  "ui.trafficLegend.onHover": "On hover",
  "ui.trafficLegend.empty": "Empty",
- "ui.trafficLegend.free": "Free",
+ "ui.trafficLegend.free": "Light",
  "ui.trafficLegend.busy": "Busy",
  "ui.trafficLegend.full": "Full",
  "ui.trafficLegend.over2": "2× over",
