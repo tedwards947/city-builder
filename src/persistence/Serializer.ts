@@ -2,7 +2,7 @@
 // All typed arrays are copied (not referenced) so the snapshot is immutable.
 
 import { cleanLots } from '../sim/lots';
-import { World } from '../sim/World';
+import { World, type TerrainOptions } from '../sim/World';
 import { upgradeLoadedRequests } from '../sim/requests';
 import { startCountingFromNow } from '../sim/established';
 import { cleanMarkers } from '../sim/markers';
@@ -81,10 +81,10 @@ export function serialize(world: World): WorldSnapshot {
   };
 }
 
-export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstrapper): World {
+export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstrapper, terrainOptions: TerrainOptions = {}): World {
   // A world with no map: every layer, and the outside connection points, come from the snapshot below.
   // (It used to generate the seed's map first, only to overwrite it.)
-  const world = new World(snapshot.width, snapshot.height, snapshot.seed, {}, false);
+  const world = new World(snapshot.width, snapshot.height, snapshot.seed, terrainOptions, false);
 
   world.tick = snapshot.tick;
 
