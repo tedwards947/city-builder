@@ -34,6 +34,7 @@ A trip that uses rail goes **home → car traffic → station → rail → stati
 | Train station, curved (L) | 2×2: three platform tiles round the corner, the house on the fourth | 4 |
 | Elevated station (owner, 2026-11-21; #541, #543, #548) | A bare 1×3 platform overhead, no ground entrance (owner). It crosses land, water, any road or ground track, never buildings or zones; the road under it keeps working. Door on a street or avenue under or beside it. The bulldozer takes the station first, then the track and road on a second pass. 55,000 / upkeep 40 (2× ground, ENG3 to check); PC as elevated track | 4 |
 | Subway station | 1×1 entrance on the surface; 3-tile platform underground (the same length as the straight station's platform) | underground platform at 0° or 90° |
+| Subway cross station (owner, 2026-12-07; see "Cross station" below) | 1×1 entrance on the surface; two 3-tile platforms underground crossing at the middle tile (a plus) | 1 (symmetric) |
 | Transition ramp (ground↔elevated, ground↔subway) | 2×1 | 4 each |
 
 Stations have a road door (car traffic in and out) and track at the platform ends.
@@ -59,7 +60,7 @@ Stations have a road door (car traffic in and out) and track at the platform end
 ## Decisions after engine's review (owner, 2026-11-18)
 - **Elevated track** runs over roads, empty land, water and ground track, never over buildings.
 - **Water:** subway may run under water; ground track crosses water on bridges.
-- **Transfers:** none. A rider boards once; junction penalties do the job. Heavy rail and subway have the same speed and capacity at first.
+- **Transfers:** none. A rider boards once; junction penalties do the job. *(Exception since 2026-12-07: the subway cross station, below.)* Heavy rail and subway have the same speed and capacity at first.
 - **Station doors:** any street or avenue beside any tile of a station connects it (no single door tile).
 - **No track beside a platform:** track of a platform's own level cannot run alongside it (side-on), and a station cannot be placed where it would. Track joins a platform only at its ends.
 - **No walking:** both ends of a rail trip need a road; a station without one warns.
@@ -129,3 +130,23 @@ At the shipped ground numbers (track 400 / 0.5 a tick; station 30,000 / 25 then,
 - **Targets to add with phase 2:**
   - rail.subwayCost: a 60-tile subway line costs 60–120 days of a 10k city's surplus, and ≤ 30 days at 50k;
   - rail.elevatedCost: elevated costs 2.5–4× ground for the same line.
+
+## Cross station (owner, 2026-12-07)
+Two subway lines that cross today need a 4-way junction: every rider through it pays `junction4.delay` 4 street tiles (about 40 tiles of track) and the tile carries `capacityMult` 0.35 of a line (about 87 of 250). That is right for a cheap crossing, but a city with two busy lines has no good answer. The cross station is the expensive good answer.
+
+- **Shape:** a 1×1 entrance on the surface over two 3-tile subway platforms that cross at their middle tile (a plus, 5 tiles underground). Symmetric, so no rotation. Subway only for now.
+- **Price:** 2× a subway station: **120,000, upkeep 80**. PC as a subway station.
+- **No junction penalty:** a rider riding straight through on either line pays nothing extra, and both lines keep their full capacity (250) through the station.
+- **Changing lines** (turning at the station) costs a transfer: **2 street tiles**, the same as `boardTime`, against the 4-way junction's 4. Changing trains takes a minute but doesn't choke the line.
+- **Why a transfer cost and not free:** "junctions are the weak points" (Rail traffic, above) stops a dense rail grid replacing roads. A free, full-capacity crossing would make every crossing a cross station once money allows. With the transfer, a cheap junction still suits a quiet crossing and the cross station pays off where two busy lines meet.
+- **Riders board and alight** at the cross station like any station, through its one entrance and road door.
+- **Art:** reuse the subway entrance for now (a badge or tint is enough to tell it apart); the underground view draws the plus in code. A toolbar icon is needed. No paid art without the owner's OK.
+- **Strings:** name, tooltip and Inspect lines in en, zh and ja in the same PR (HAIKU1).
+
+**Who:** engine builds it (size M: the first transfer in the route search, the building, the underground drawing in code, tests). ENGINEER 3 then tunes it on the test cities and proposes revisions to the price, upkeep and transfer time.
+
+**Tuning targets for ENGINEER 3 (play feel first):**
+- rail.crossStation: on a city with two busy crossing subway lines, swapping the 4-way junction for a cross station makes trips through it clearly faster (a player feels the jam at the crossing go away) and lifts the two lines' riders.
+- On two quiet crossing lines the 4-way junction stays the sensible, cheaper choice: the cross station's upkeep isn't paid back.
+- The station's upkeep is covered by the fares and taxes it unlocks on a busy crossing at about 20–50k residents.
+
