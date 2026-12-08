@@ -151,6 +151,12 @@ const sprites = new Map<string, ClaySprite>();
 const groups = new Map<string, ClaySprite[]>();
 const ZONE_ID = /^((?:res|com|ind)-\d)(?:-[a-z])?(?:-(green|gritty|communal|wealthy))?$/;
 let loadStarted = false;
+let spriteEpoch = 0;
+/**
+ * Bumps whenever a sprite or a dressing prop arrives: a picture drawn before may now look different (a design
+ * loaded, a lot's trees filled in). Cached chunks of sprites fold it into their signature.
+ */
+export function clayArtEpoch(): number { return spriteEpoch * 64 + treeEpoch; }
 let onLoaded: (() => void) | null = null;
 
 /** Called whenever another sprite finishes loading (so the view can redraw). */
@@ -190,6 +196,7 @@ export function loadClaySprites(): void {
         list.sort((a, b) => (a.id < b.id ? -1 : 1));
         groups.set(key, list);
       }
+      spriteEpoch++;
       onLoaded?.();
     };
     image.src = `${base}sprites/clay/${id}.png`;
@@ -286,7 +293,7 @@ export function bigClaySprite(kind: number): ClaySprite | undefined {
  * spare bits of the lot's id) picks which dressing the lot gets; `look` (LOOK_*
  * bits) shows it without power.
  */
-export function drawClaySprite(ctx: CanvasRenderingContext2D, s: ClaySprite, sx: number, sy: number, tile: number, variant = 0, look = 0): void {
+export function drawClaySprite(ctx: CanvasRenderingContext2D, s: ClaySprite, sx: number, sy: number, tile: number, variant = 0, look = 0, crisp = false): void {
   const slot = look ? lookSlot(s, variant, look) : dressSlot(s, variant);
   const m = s.meta;
   const plotW = m.right - m.left + 1;
@@ -298,7 +305,8 @@ export function drawClaySprite(ctx: CanvasRenderingContext2D, s: ClaySprite, sx:
     // A caller that does not use beginClayFrame (or draws at another size)
     // gets a crisp copy at once, as before. Inside a frame, wait until the
     // size has settled and there is budget left.
-    if (rebake.allow(tile)) rescale(s, slot, tile);
+    // `crisp` (a cached chunk, drawn once and kept): always rescale, never keep a soft stretch.
+    if (crisp || rebake.allow(tile)) rescale(s, slot, tile);
   }
 
   if (slot.scaledFor === tile) {

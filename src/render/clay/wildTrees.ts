@@ -145,7 +145,7 @@ function bake(vegetation: number, variant: number, density: number, tile: number
  * Draws the clump for a tree tile whose top-left corner is (sx, sy) and whose
  * side is `tile` pixels. Does nothing until the image has loaded.
  */
-export function drawWildTrees(ctx: CanvasRenderingContext2D, vegetation: number, variant: number, density: number, sx: number, sy: number, tile: number): void {
+export function drawWildTrees(ctx: CanvasRenderingContext2D, vegetation: number, variant: number, density: number, sx: number, sy: number, tile: number, crisp = false): void {
   if (!atlas) return;
   const key = (vegetation * WILD_VARIANTS + variant) * 4 + density;
   let entry = baked.get(key);
@@ -157,7 +157,8 @@ export function drawWildTrees(ctx: CanvasRenderingContext2D, vegetation: number,
     // A caller that does not use beginWildTreeFrame (or draws at another
     // size) gets a crisp clump at once; inside a frame, wait for the size to
     // settle and for budget.
-    if (rebake.allow(tile)) {
+    // `crisp` (a cached chunk, drawn once and kept): always bake at the size, never keep a soft stretch.
+    if (crisp || rebake.allow(tile)) {
       entry.canvas = bake(vegetation, variant, density, tile);
       entry.tile = tile;
     }
@@ -169,6 +170,9 @@ export function drawWildTrees(ctx: CanvasRenderingContext2D, vegetation: number,
   if (!ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = true;
   ctx.drawImage(entry.canvas, sx - tile * PAD_X, sy - tile * PAD_TOP, tile * (1 + PAD_X * 2), tile * (1 + PAD_TOP + PAD_BOTTOM));
 }
+
+/** Bumps when the trees' image arrives (a cached picture drawn before it is out of date). */
+export function wildTreesEpoch(): number { return atlas ? 1 : 0; }
 
 /** One tree of a species (1–6), fitted into a w×h canvas standing on its bottom edge: the Landscape species buttons. */
 export function drawTreeIcon(ctx: CanvasRenderingContext2D, vegetation: number, w: number, h: number): boolean {
