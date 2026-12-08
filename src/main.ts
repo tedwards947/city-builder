@@ -600,8 +600,10 @@ dropAim = () => { input.cancelAim(); };
     input.touchElsewhere();
   }, true);
   for (const type of ['pointerup', 'pointercancel'] as const) document.addEventListener(type, (e) => { outside.remove(e.pointerId); }, true);
-  window.addEventListener('blur', () => outside.clear());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') outside.clear(); });
+  // A lost "up" on the map itself would leave the map in two-finger (zoom) mode: InputController drops stale fingers on
+  // its own (a primary touch, the browser's count of fingers down), and here when nothing can be down at all.
+  window.addEventListener('blur', () => { outside.clear(); input.resetTouches(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { outside.clear(); input.resetTouches(); } });
 }
 // ✗ drops the aim and an Auto road's start with it (the start's marker is part of the same plan).
 const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => { input.cancelAim(); input.cancelAutoRoad(); });
