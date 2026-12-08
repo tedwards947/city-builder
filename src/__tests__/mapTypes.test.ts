@@ -102,16 +102,19 @@ describe.each(MAP_KINDS)('a %s map', (kind: MapKind) => {
     const w = new World(128, 128, 5, { mapType: kind, vegAmount: 'high' });
     const t = w.layers.terrain, N = 128;
     expect(count(t, (v) => v === TERRAIN_SAND)).toBeGreaterThan(0);
+    // Counted, then asserted once: ~150k expect calls made this test slow enough to time out under load.
+    const bad: string[] = [];
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = y * N + x;
-      if (w.layers.vegetation[i] !== VEG_NONE) expect(t[i]).toBe(TERRAIN_GRASS);
+      if (w.layers.vegetation[i] !== VEG_NONE && t[i] !== TERRAIN_GRASS) bad.push(`tree off grass at ${x},${y}`);
       if (t[i] !== TERRAIN_GRASS) continue;
       // Grass never touches water: there is sand between.
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx, ny = y + dy;
-        if (nx >= 0 && ny >= 0 && nx < N && ny < N) expect(t[ny * N + nx]).not.toBe(TERRAIN_WATER);
+        if (nx >= 0 && ny >= 0 && nx < N && ny < N && t[ny * N + nx] === TERRAIN_WATER) bad.push(`grass beside water at ${x},${y}`);
       }
     }
+    expect(bad.slice(0, 5)).toEqual([]);
   });
 
   it('has its forests in patches, more of them with more vegetation', () => {
