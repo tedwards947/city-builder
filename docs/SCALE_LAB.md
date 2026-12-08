@@ -118,6 +118,7 @@ One land value pass, with the features on and off (ms):
    - **Share scratch arrays.** `parent` and `order` are only needed during a pass, so one shared set saves ~200 MB.
    - **Allocate fields lazily** for markets with no trips.
    - Both are cheap and bring a Large map from ~0.7 GB to ~0.3 GB.
+   - **Done (2026-12-08), and the estimate was too high.** `parent` and `order` turned out to be read after a pass (commuters, jam info), so they stay per market. What shipped: markets that never carried trips share one set of arrays, the flood heap grows as needed, and the retry and pass-on routes share one field. Typed arrays allocated: ~615 → ~430 MB. **Resident memory: ~100 MB less** at every size (peak RSS 491 → 397 MB on golden-1, 448 → 336 at 101k, 493 → 395 at 507k, 572 → 473 at 1M). The browser only commits the pages of a typed array that are written, so much of the old ~0.7 GB was never resident. The next step would be fewer nodes per tile: today five, for roads, three rail levels and freeway, on every tile.
 6. **The first traffic pass on load** (4 s at 1M): show a loading message, or start the city paused and settle it over the first frames.
 
 ## 2. Pace curve

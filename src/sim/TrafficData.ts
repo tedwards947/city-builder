@@ -353,7 +353,10 @@ export function railNode(d: TrafficData, i: number, level: number = RAIL_GROUND)
 export function makeTrafficData(n: number): TrafficData {
   // Five nodes per tile: the road, the track on each of the three rail levels, and the freeway.
   const nn = NODES_PER_TILE * n;
-  const markets = MARKET_DEFS.map((def): TrafficMarket => ({ def, field: makeTrafficField(nn), volume: new Float32Array(nn) }));
+  // Markets that have never carried trips all hold the same values, so they share one field and one volume
+  // (~31 MB each on a Large map); TransitSystem gives a market its own copy the first time it carries trips.
+  const idleField = makeTrafficField(nn), idleVolume = new Float32Array(nn);
+  const markets = MARKET_DEFS.map((def): TrafficMarket => ({ def, field: idleField, volume: idleVolume }));
   const byKey = (key: MarketKey) => markets.find(m => m.def.key === key)!;
   const toR = makeTrafficField(nn);
   return {

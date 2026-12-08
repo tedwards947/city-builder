@@ -118,6 +118,8 @@ import '../students';          // registers the schools' and the university's do
 const ITERATIONS_FIRST_PASS = 24;   // first pass of a game, and recompute()
 const ITERATIONS_AFTER_EDIT = 12;   // the player changed a road: settle it while they watch
 const ITERATIONS_PER_PASS = 3;
+/** The flood heap's first size; it doubles when full (_push). */
+const HEAP_START = 1 << 16;
 const ITERATIONS_MAX = 18;          // since the inputs last changed; then stop regardless
 const AVERAGE_WINDOW = 20;          // rounds a tile that keeps changing is averaged over
 const STABLE_LOAD = 0.01;           // a tile whose volume / capacity moved less than this did not change
@@ -132,6 +134,17 @@ const RAIL_COST_SETTLED = 0.01;     // a track or crossing cost this close to it
 const ROUTE_SPREAD = 1.5;
 // How far (in road tiles) a full door's overflow looks for doors with room.
 const SPILL_RADIUS = 12;
+
+/**
+ * A copy of `a` that writes only its non-zero entries into a new (zeroed) array. The browser commits a typed
+ * array's memory a page at a time as it is written, so the parts of the copy that stay 0 cost nothing, as they
+ * cost nothing in a market's own array before (slice() would write, and so commit, every page).
+ */
+function copySparse<T extends Float32Array | Int32Array | Uint8Array>(a: T): T {
+  const out = new (a.constructor as new (n: number) => T)(a.length);
+  for (let i = 0; i < a.length; i++) { const v = a[i]; if (v !== 0 || Object.is(v, -0)) out[i] = v; }
+  return out;
+}
 
 export class TransitSystem {
   /**
@@ -167,10 +180,11 @@ export class TransitSystem {
   private _bldCap!: Float32Array;   // the part of each door's capacity that buildings added, this market
   private _doorStart!: Float32Array; // the handicap of each building door, this market (see DoorProvider)
   private _onward!: Float32Array;   // trips leaving full building doors for the zones (see _passOn)
-  private _zoneRoute: TrafficField | null = null;   // the way to this market's zone doors only
-  // A limited market (see MarketDef.limited): the second try's map, its trips, each node's door,
+  // Scratch for one market's round: the way to its zone doors only (_passOn), or a limited market's second
+  // try (_retry). A market needs one or the other, never both, and each floods it afresh.
+  private _route: TrafficField | null = null;
+  // A limited market (see MarketDef.limited): the second try's trips, each node's door,
   // what each door is wanted for, and the doors that are full.
-  private _retryRoute: TrafficField | null = null;
   private _retryFlow: Float32Array | null = null;
   private _doorOf: Int32Array | null = null;
   private _doorWant: Float32Array | null = null;
@@ -228,6 +242,10 @@ export class TransitSystem {
   private _customers: TrafficField | null = null;
   private _workers: TrafficField | null = null;
   private _idle: boolean[] = [];
+  /** Whether market k has its own arrays yet (_adopt); until then it shares the never-used markets' ones. */
+  private _own: boolean[] = [];
+  /** Off: every market gets its own arrays at once, as before (tests compare the two). */
+  static shareIdleMarkets = true;
   // ── Rail ──
   // Track nodes (tile + n), and every node the list-based loops must visit:
   // the roads, then the track nodes (the road list itself while there is no track).
@@ -485,12 +503,12 @@ export class TransitSystem {
       this._bldCap = new Float32Array(n);
       this._doorStart = new Float32Array(n);
       this._onward = new Float32Array(nn);
-      this._zoneRoute = null;
-      this._retryRoute = null; this._retryFlow = null; this._doorOf = null; this._doorWant = null; this._placeRoom = null; this._doorShut = null;
+      this._route = null;
+      this._retryFlow = null; this._doorOf = null; this._doorWant = null; this._placeRoom = null; this._doorShut = null;
       this._cost = new Float32Array(nn);
-      // Each node is pushed at most once per neighbour plus once as a source (portals: see _linkRail).
-      this._heapKey = new Float32Array(nn * 5 + 1);
-      this._heapId = new Int32Array(nn * 5 + 1);
+      // The flood's heap grows as it needs to (_push), so it holds what the biggest flood so far needed.
+      this._heapKey = new Float32Array(HEAP_START);
+      this._heapId = new Int32Array(HEAP_START);
       this._railKind = new Uint8Array(RAIL_SLOTS * n);
       this._railCap = this._data.rail.capacity;
       this._railExtra = new Float32Array(RAIL_SLOTS * n);
@@ -513,8 +531,12 @@ export class TransitSystem {
       this._bfsSeen = new Uint32Array(n);
       this._bfsSteps = new Uint8Array(n);
       this._lots = new Int32Array(n);
-      this._prev = this._data.markets.map(() => new Float32Array(nn));
-      this._unstable = this._data.markets.map(() => new Uint8Array(nn));
+      // Markets that have never carried trips share these, as they share their field and volume (makeTrafficData).
+      const idlePrev = new Float32Array(nn), idleUnstable = new Uint8Array(nn);
+      this._prev = this._data.markets.map(() => idlePrev);
+      this._unstable = this._data.markets.map(() => idleUnstable);
+      this._own = this._data.markets.map(() => false);
+      if (!TransitSystem.shareIdleMarkets) for (let k = 0; k < this._own.length; k++) this._adopt(k);
       this._extraDoorCount = this._data.markets.map(() => 0);
       this._extraTripCount = this._data.markets.map(() => 0);
       this._wasOpen = this._data.markets.map(() => false);
@@ -1021,9 +1043,6 @@ export class TransitSystem {
       this._allNodes.set(this._fwNodes.subarray(0, fws), this._roadCount + rails);
       this._nodes = this._allNodes; this._nodeCount = total;
     }
-    // Each node is pushed at most once per neighbour, once per portal into it, and once as a source.
-    const heapRoom = NODES_PER_TILE * this._n * 5 + 1 + this._xCount;
-    if (this._heapKey.length < heapRoom) { this._heapKey = new Float32Array(heapRoom); this._heapId = new Int32Array(heapRoom); }
   }
 
   /** Say whether the flood and sweep that follow carry people, who may ride (`riders`), and so which portals are open to them. */
@@ -1152,7 +1171,7 @@ export class TransitSystem {
     if (stBoard.length > 0) stBoard.fill(0);
     for (let k = 0; k < markets.length; k++) {
       const m = markets[k];
-      const { def, field } = m;
+      const def = m.def;
       // Road units per trip: a building's trips are scaled like a zone's.
       const scale = marketWeight(def) * this._tripsScale;
       const rate = marketRate(def) * scale * marketScale(world, def.key);
@@ -1162,6 +1181,8 @@ export class TransitSystem {
         continue;
       }
       this._idle[k] = false;
+      if (!this._own[k]) this._adopt(k);
+      const field = m.field;   // read after _adopt, which replaces it
       // People take a train when it is faster; freight never does.
       this._ride(def.rides === true);
       this._curWeight = marketWeight(def);
@@ -1503,7 +1524,7 @@ export class TransitSystem {
       if (field.parent[i] < 0 && shut[i] === 0 && (room[i] > 1e-6 || (this._unlimitedDoor !== undefined && i < this._n && this._unlimitedDoor(i)))) any = true;
     }
     if (!any) { field.stranded += turnedAway; return; }
-    const route = this._retryRoute ??= makeTrafficField(NODES_PER_TILE * this._n);
+    const route = this._route ??= makeTrafficField(NODES_PER_TILE * this._n);
     this._flood(world, def.dest, route, marketCapacity(def), def.key, undefined, shut);
     // Trips with no way to an open door, or one beyond the market's reach, stay home.
     const reach = marketReach(def);
@@ -1673,7 +1694,7 @@ export class TransitSystem {
     }
     if (!any) return;
 
-    const route = this._zoneRoute ??= makeTrafficField(NODES_PER_TILE * this._n);
+    const route = this._route ??= makeTrafficField(NODES_PER_TILE * this._n);
     this._flood(world, zoneType, route, capPerLevel);
     if (route.count === 0) return;
     const onward = this._onward;
@@ -1800,6 +1821,7 @@ export class TransitSystem {
   }
 
   private _push(id: number, key: number): void {
+    if (this._heapSize === this._heapKey.length) this._growHeap();
     const keys = this._heapKey, ids = this._heapId;
     let i = this._heapSize++;
     while (i > 0) {
@@ -1809,6 +1831,36 @@ export class TransitSystem {
       i = p;
     }
     keys[i] = key; ids[i] = id;
+  }
+
+  /** Twice the room, keeping what is in the heap. */
+  private _growHeap(): void {
+    const keys = new Float32Array(this._heapKey.length * 2), ids = new Int32Array(this._heapId.length * 2);
+    keys.set(this._heapKey); ids.set(this._heapId);
+    this._heapKey = keys; this._heapId = ids;
+  }
+
+  /**
+   * Give market `k` its own field, volume and convergence arrays, copied from the ones the markets that have
+   * never carried trips share. Those get only writes that are the same for every such market (_emptyMarket,
+   * _clearOffRoad), so the copy holds exactly what the market's own arrays would have held.
+   */
+  private _adopt(k: number): void {
+    const m = this._data.markets[k], shared = m.field;
+    const field: TrafficField = {
+      ...shared,
+      dist: copySparse(shared.dist), parent: copySparse(shared.parent), order: copySparse(shared.order),
+      doorCap: copySparse(shared.doorCap), doorLoad: copySparse(shared.doorLoad),
+    };
+    m.field = field;
+    m.volume = copySparse(m.volume);
+    this._prev[k] = copySparse(this._prev[k]);
+    this._unstable[k] = copySparse(this._unstable[k]);
+    this._own[k] = true;
+    // The ways to shops and jobs are these markets' own fields unless a pass has set others.
+    const data = this._data;
+    if (m === data.shopping && data.toShops === shared) data.toShops = field;
+    if (m === data.jobs && data.toJobs === shared) data.toJobs = field;
   }
 
   private _pop(): number {
