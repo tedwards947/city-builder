@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -104,7 +104,7 @@ export function hasPlatforms(kind: number): boolean {
  * platform.
  */
 export function platformLevel(kind: number): number {
-  if (kind === BUILDING_SUBWAY_STATION) return RAIL_SUBWAY;
+  if (kind === BUILDING_SUBWAY_STATION || kind === BUILDING_SUBWAY_CROSS) return RAIL_SUBWAY;
   if (kind === BUILDING_STATION_ELEVATED) return RAIL_ELEVATED;
   return PLATFORMED.has(kind) ? RAIL_GROUND : 0;
 }
@@ -141,9 +141,9 @@ export function platformSides(kind: number, rot = 0): ShapeOffset[] {
   const roles = under.length > 0 ? null : shapeRoles(kind);
   if (roles && !PLATFORMED.has(kind)) return [];
   const platform = shape.filter((_, k) => !roles || roles[k] === 'platform');
-  // Straight on from each end of a three-tile row: the end, one step further from the middle.
+  // Straight on from each end of a row (a cross station has two rows): the end, one step further from the middle.
   const ends = under.length > 0
-    ? [[2 * under[0][0] - under[1][0], 2 * under[0][1] - under[1][1]], [2 * under[2][0] - under[1][0], 2 * under[2][1] - under[1][1]]]
+    ? under.filter((_, k) => k !== 1).map(([x, y]) => [2 * x - under[1][0], 2 * y - under[1][1]])
     : platformEnds(kind, rot);
   const taken = new Set([...shape, ...ends].map(([x, y]) => `${x},${y}`));
   const out: ShapeOffset[] = [];
@@ -283,6 +283,13 @@ setBuildingShape(BUILDING_FREEWAY_CLOVERLEAF, block(CLOVERLEAF_SIZE, CLOVERLEAF_
 setPlacementRules(BUILDING_FREEWAY_CLOVERLEAF, { noRotation: true });
 // The subway station: its shape is the one-tile entrance. Its platform is underground (subwayPlatform).
 setPlacementRules(BUILDING_SUBWAY_STATION, { twoWay: true });
+// The subway cross station: the same one-tile entrance, over two platforms that cross (CROSS_PLATFORM). The same every way round.
+setPlacementRules(BUILDING_SUBWAY_CROSS, { noRotation: true });
+
+/** A subway station of either kind: the plain one or the cross station. Its shape is the entrance; its platform is underground. */
+export function isSubwayStation(kind: number): boolean {
+  return kind === BUILDING_SUBWAY_STATION || kind === BUILDING_SUBWAY_CROSS;
+}
 
 /** The level a ramp of `kind` climbs or dives to from the ground (RAIL_ELEVATED or RAIL_SUBWAY); 0 if `kind` is no ramp. */
 export function rampLevel(kind: number): number {
@@ -293,16 +300,21 @@ const SUBWAY_PLATFORM: readonly (readonly ShapeOffset[])[] = [
   [[-1, 0], [0, 0], [1, 0]],
   [[0, -1], [0, 0], [0, 1]],
 ];
+/**
+ * The cross station's platforms: the west–east row first (the middle tile second, as in SUBWAY_PLATFORM), then the
+ * north and south tiles of the row that crosses it. A plus of five tiles under and round the entrance.
+ */
+const CROSS_PLATFORM: readonly ShapeOffset[] = [[-1, 0], [0, 0], [1, 0], [0, -1], [0, 1]];
 const NO_TILES: readonly ShapeOffset[] = [];
 
 /**
  * The underground platform of a subway station, as offsets from its entrance
  * (the anchor): three tiles in a row, the entrance over the middle one,
- * west–east at rotation 0 and north–south at rotation 1. They carry subway track. Empty
- * for any other kind.
+ * west–east at rotation 0 and north–south at rotation 1. They carry subway track. A cross
+ * station's: both rows (CROSS_PLATFORM). Empty for any other kind.
  */
 export function subwayPlatform(kind: number, rot = 0): readonly ShapeOffset[] {
-  return kind === BUILDING_SUBWAY_STATION ? SUBWAY_PLATFORM[rot & 1] : NO_TILES;
+  return kind === BUILDING_SUBWAY_STATION ? SUBWAY_PLATFORM[rot & 1] : kind === BUILDING_SUBWAY_CROSS ? CROSS_PLATFORM : NO_TILES;
 }
 
 // The elevated station (owner 2026-11-21: "1x3, no stairs, no nothin, just the station"): it IS its
@@ -327,10 +339,11 @@ export function overheadPlatform(kind: number, rot = 0): readonly ShapeOffset[] 
  * The platform of a station whose platform is NOT part of its shape: a subway
  * station's (underground) or an elevated station's (overhead). Three tiles in
  * a row, the middle one (the anchor) second; riders board at the middle one. Its track is
- * on platformLevel(kind). Empty for any other kind.
+ * on platformLevel(kind). A cross station's is five tiles: that row, then the two other tiles of
+ * the row that crosses it at the middle. Empty for any other kind.
  */
 export function stationPlatform(kind: number, rot = 0): readonly ShapeOffset[] {
-  return kind === BUILDING_SUBWAY_STATION ? SUBWAY_PLATFORM[rot & 1] : kind === BUILDING_STATION_ELEVATED ? SUBWAY_PLATFORM[rot & 1] : NO_TILES;
+  return kind === BUILDING_SUBWAY_CROSS ? CROSS_PLATFORM : kind === BUILDING_SUBWAY_STATION ? SUBWAY_PLATFORM[rot & 1] : kind === BUILDING_STATION_ELEVATED ? SUBWAY_PLATFORM[rot & 1] : NO_TILES;
 }
 
 // ── Where a kind may stand ───────────────────────────────────────────────────

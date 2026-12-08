@@ -12,7 +12,7 @@
 import { LINK_N, LINK_E, LINK_S, LINK_W, railLinks } from '../../sim/rail';
 import type { World } from '../../sim/World';
 import { subwayPlatform, overheadPlatform } from '../../sim/buildingShapes';
-import { BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, RAIL_ELEVATED, RAIL_SUBWAY } from '../../sim/constants';
+import { BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, RAIL_ELEVATED, RAIL_SUBWAY } from '../../sim/constants';
 import { RAIL_SPRITES } from './railSpriteData';
 import { CJK_SANS } from '../canvasFont';
 
@@ -507,11 +507,45 @@ const isRamp = (b: number): boolean => b === BUILDING_RAMP_ELEVATED || b === BUI
 export function drawSubwayLayer(ctx: Ctx, world: World, sx: number, sy: number, T: number, x0: number, y0: number, x1: number, y1: number): void {
   drawUndergroundShade(ctx, ctx.canvas.width, ctx.canvas.height, 1);
   const rail = world.layers.rail, w = world.grid.width, tile = Math.ceil(T), platforms = new Set<number>();
-  for (const b of world.buildings) if (b.kind === BUILDING_SUBWAY_STATION) for (const [dx, dy] of subwayPlatform(b.kind, b.rot ?? 0)) platforms.add((b.ty + dy) * w + b.tx + dx);
+  const crosses: number[] = [];
+  for (const b of world.buildings) {
+    if (b.kind !== BUILDING_SUBWAY_STATION && b.kind !== BUILDING_SUBWAY_CROSS) continue;
+    for (const [dx, dy] of subwayPlatform(b.kind, b.rot ?? 0)) platforms.add((b.ty + dy) * w + b.tx + dx);
+    if (b.kind === BUILDING_SUBWAY_CROSS && b.tx >= x0 && b.tx <= x1 && b.ty >= y0 && b.ty <= y1) crosses.push(b.tx, b.ty);
+  }
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const i = ty * w + tx; if (!(rail[i] & RAIL_SUBWAY) || isRamp(world.layers.building[i])) continue;
     drawSubwayTile(ctx, railLinks(world, i, RAIL_SUBWAY), Math.floor(sx + tx * T), Math.floor(sy + ty * T), tile, platforms.has(i));
   }
+  for (let k = 0; k < crosses.length; k += 2) drawCrossConcourse(ctx, Math.floor(sx + crosses[k] * T), Math.floor(sy + crosses[k + 1] * T), tile);
+}
+
+/**
+ * A cross station in the underground view, over the tile where its two platforms cross: a pale concourse with a
+ * ring round it, so the plus reads as one station and not as a 4-way junction. Drawn in code (RAIL_DESIGN.md "Cross station").
+ */
+function drawCrossConcourse(ctx: Ctx, px: number, py: number, T: number): void {
+  const cx = px + T / 2, cy = py + T / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(190,238,255,0.5)';
+  ctx.beginPath(); ctx.arc(cx, cy, T * 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#d8f6ff'; ctx.lineWidth = Math.max(1, T * 0.07);
+  ctx.beginPath(); ctx.arc(cx, cy, T * 0.42, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * The cross station's badge on its entrance at screen (px, py): a small blue disc with a white plus at the tile's
+ * top-right corner. It tells the cross station from the plain subway station, whose entrance it shares for now.
+ */
+export function drawCrossBadge(ctx: Ctx, px: number, py: number, T: number): void {
+  const cx = px + T * 0.8, cy = py + T * 0.2, r = T * 0.16;
+  ctx.save();
+  ctx.fillStyle = '#2f6fb7'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, T * 0.035); ctx.stroke();
+  ctx.lineWidth = Math.max(1, T * 0.05); ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(cx - r * 0.6, cy); ctx.lineTo(cx + r * 0.6, cy); ctx.moveTo(cx, cy - r * 0.6); ctx.lineTo(cx, cy + r * 0.6); ctx.stroke();
+  ctx.restore();
 }
 
 /**

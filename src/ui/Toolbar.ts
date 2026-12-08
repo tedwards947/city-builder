@@ -7,7 +7,7 @@
 // a family; to add a family, add an entry.
 
 import { DEBUG } from '../debug';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION } from '../sim/constants';
+import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { BRUSH_RADII, landscapeBrush, setLandscapeBrush, treeChoice, setTreeChoice } from '../input/landscape';
 import { TREE_SPECIES_MAX } from '../sim/landscaping';
 import { WILD_SPECIES, drawTreeIcon, loadWildTrees } from '../render/clay/wildTrees';
@@ -120,6 +120,7 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'trackSubway', icon: 'trackSubway', tool: 'railSubway', sepBefore: true },
     { key: 'rampSubway', icon: 'portal', tool: 'rampSubway' },
     { key: 'subwayStation', icon: 'subway', tool: 'subwayStation' },
+    { key: 'subwayCross', icon: 'subwayCross', tool: 'subwayCross' },
   ] },
   // Trade (SEAPORT_DESIGN.md): a yard on land with docks over open water;
   // the airport (art/clay-set/airport3.html): one per city, 12×5, never turned.
@@ -215,7 +216,7 @@ const BUILDING_KIND: Partial<Record<Tool, number>> = {
   midPark: BUILDING_MID_PARK, bigPark: BUILDING_BIG_PARK, beachPark: BUILDING_BEACH_PARK, lido: BUILDING_LIDO, plaza: BUILDING_PLAZA, museum: BUILDING_MUSEUM, stadium: BUILDING_STADIUM,
   power: BUILDING_POWER_PLANT, water: BUILDING_WATER_TOWER, sewage: BUILDING_SEWAGE_PLANT,
   largePower: BUILDING_LARGE_POWER_PLANT, largeWater: BUILDING_LARGE_WATER_PLANT, largeSewage: BUILDING_LARGE_SEWAGE_PLANT, seaport: BUILDING_SEAPORT, airport: BUILDING_AIRPORT, station: BUILDING_STATION, stationL: BUILDING_STATION_L,
-  rampElevated: BUILDING_RAMP_ELEVATED, stationElevated: BUILDING_STATION_ELEVATED, rampSubway: BUILDING_RAMP_SUBWAY, subwayStation: BUILDING_SUBWAY_STATION,
+  rampElevated: BUILDING_RAMP_ELEVATED, stationElevated: BUILDING_STATION_ELEVATED, rampSubway: BUILDING_RAMP_SUBWAY, subwayStation: BUILDING_SUBWAY_STATION, subwayCross: BUILDING_SUBWAY_CROSS,
   police: BUILDING_POLICE, fire: BUILDING_FIRE, school: BUILDING_SCHOOL,
   hospital: BUILDING_HOSPITAL, park: BUILDING_PARK,
   freewayRamp: 34, freewayEnd: 35, freewayCloverleaf: 37,   // BUILDING_FREEWAY_RAMP, _END, _CLOVERLEAF (sim/constants.ts)

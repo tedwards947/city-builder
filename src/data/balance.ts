@@ -118,6 +118,7 @@ export const BALANCE = {
     16: { cost: 5000, maintenance: 5 },    // BUILDING_RAMP_ELEVATED (2×1) Owner-approved 2026-11-19.
     17: { cost: 15000, maintenance: 10 },  // BUILDING_RAMP_SUBWAY (2×1) Owner-approved 2026-11-19.
     18: { cost: 60000, maintenance: 40 },  // BUILDING_SUBWAY_STATION (2× a train station: the hole is the cost) Owner-approved 2026-11-19.
+    38: { cost: 120000, maintenance: 80 }, // BUILDING_SUBWAY_CROSS (2× a subway station; owner 2026-12-07, RAIL_DESIGN.md "Cross station"). For ENGINEER 3 to tune.
     // Freeway pieces (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3; no player can place one yet.
     34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (1×4)
     35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_END (2×2; was the trumpet)
@@ -736,6 +737,10 @@ export const BALANCE = {
     // Junctions are the weak points: extra time to pass one, and less capacity. A 4-way is much worse.
     junction3: { delay: 1, capacityMult: 0.6 },
     junction4: { delay: 4, capacityMult: 0.35 },
+    // The subway cross station (owner 2026-12-07): two lines cross under it with no junction delay and
+    // full capacity each. A rider changing from one line to the other there takes transferTime street
+    // tiles (the same as boardTime; a 4-way junction's delay is 4). For ENGINEER 3 to tune.
+    crossStation: { transferTime: 2 },
     // A level crossing: cars wait carDelay × rail load × road load street tiles (each load
     // counted up to 1), trains wait trainDelay × road load. Owner 2026-11-19 (rail.crossing):
     // a full line across a busy avenue adds about 12% to the trips through it, so an elevated

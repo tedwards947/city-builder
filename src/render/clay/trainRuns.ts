@@ -5,7 +5,7 @@
  */
 import type { World } from '../../sim/World';
 import { railLinks, LINK_N, LINK_E, LINK_S, LINK_W } from '../../sim/rail';
-import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_STATION, BUILDING_STATION_ELEVATED } from '../../sim/constants';
+import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_STATION, BUILDING_STATION_ELEVATED } from '../../sim/constants';
 import { stationPlatform } from '../../sim/buildingShapes';
 
 export const SIDES = [LINK_N, LINK_E, LINK_S, LINK_W];
@@ -43,9 +43,9 @@ export function across(tx: number, ty: number, a: number, b: number, out: [numbe
 }
 
 /** The platform tiles of every station of `kind` whose platform is plain track of its level (a subway station's, underground; an elevated station's, overhead). */
-function platformTiles(world: World, kind: number): Set<number> {
+function platformTiles(world: World, kind: number, also = -1): Set<number> {
   const out = new Set<number>(), w = world.grid.width;
-  for (const b of world.buildings) if (b.kind === kind) for (const [dx, dy] of stationPlatform(b.kind, b.rot ?? 0)) out.add((b.ty + dy) * w + b.tx + dx);
+  for (const b of world.buildings) if (b.kind === kind || b.kind === also) for (const [dx, dy] of stationPlatform(b.kind, b.rot ?? 0)) out.add((b.ty + dy) * w + b.tx + dx);
   return out;
 }
 
@@ -54,7 +54,7 @@ export function buildRuns(world: World, level: number = RAIL_GROUND): Run[] {
   const { width, height } = world.grid, rail = world.layers.rail, n = width * height;
   const links = new Uint8Array(n);
   for (let i = 0; i < n; i++) if (rail[i] & level) links[i] = railLinks(world, i, level);
-  const stops = level === RAIL_SUBWAY ? platformTiles(world, BUILDING_SUBWAY_STATION) : level === RAIL_ELEVATED ? platformTiles(world, BUILDING_STATION_ELEVATED) : null;
+  const stops = level === RAIL_SUBWAY ? platformTiles(world, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS) : level === RAIL_ELEVATED ? platformTiles(world, BUILDING_STATION_ELEVATED) : null;
   const isPlatform = (t: number): boolean => stops ? stops.has(t) : level === RAIL_GROUND && world.buildingPartRoleAt(t % width, (t - (t % width)) / width) === 'platform';
   const count = (m: number): number => (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1);
   const used = new Uint8Array(n * 4);   // each (tile, side) walked once
