@@ -135,7 +135,7 @@ At the shipped ground numbers (track 400 / 0.5 a tick; station 30,000 / 25 then,
 Two subway lines that cross today need a 4-way junction: every rider through it pays `junction4.delay` 4 street tiles (about 40 tiles of track) and the tile carries `capacityMult` 0.35 of a line (about 87 of 250). That is right for a cheap crossing, but a city with two busy lines has no good answer. The cross station is the expensive good answer.
 
 - **Shape:** a 1×1 entrance on the surface over two 3-tile subway platforms that cross at their middle tile (a plus, 5 tiles underground). Symmetric, so no rotation. Subway only for now.
-- **Price:** 2× a subway station: **120,000, upkeep 80**. PC as a subway station.
+- **Price:** 2× a subway station: **120,000**, upkeep **60** (1.5× a subway station's; was 80, lowered after the lab below, owner-approved 2026-12-07). PC as a subway station.
 - **No junction penalty:** a rider riding straight through on either line pays nothing extra, and both lines keep their full capacity (250) through the station.
 - **Changing lines** (turning at the station) costs a transfer: **2 street tiles**, the same as `boardTime`, against the 4-way junction's 4. Changing trains takes a minute but doesn't choke the line.
 - **Why a transfer cost and not free:** "junctions are the weak points" (Rail traffic, above) stops a dense rail grid replacing roads. A free, full-capacity crossing would make every crossing a cross station once money allows. With the transfer, a cheap junction still suits a quiet crossing and the cross station pays off where two busy lines meet.
@@ -149,4 +149,20 @@ Two subway lines that cross today need a 4-way junction: every rider through it 
 - rail.crossStation: on a city with two busy crossing subway lines, swapping the 4-way junction for a cross station makes trips through it clearly faster (a player feels the jam at the crossing go away) and lifts the two lines' riders.
 - On two quiet crossing lines the 4-way junction stays the sensible, cheaper choice: the cross station's upkeep isn't paid back.
 - The station's upkeep is covered by the fares and taxes it unlocks on a busy crossing at about 20–50k residents.
+
+**Lab (ENGINEER 3, 2026-12-07).** On each saved city, two subway lines with 30-tile arms and 8 plain stations cross at the jobs' centre, run 60 days three ways: a 4-way junction, a cross station, and a control (the junction with a plain station beside it).
+- **Busy crossings:** the jam goes away. Crossing load and riders through it, junction → cross station:
+  - gen-s1 10k: 1.19 → 0.84, 104 → 279;
+  - gen-s1 30k: 1.12 → 0.56, 98 → 257;
+  - gen-s1 40k: 1.68 → 0.93, 147 → 336;
+  - suburban 30k: 4.99 → 1.24, 436 → 619;
+  - golden-1: 1.08 → 0.55, 95 → 220.
+  - Both lines gain riders and boardings rise 1.5–2×. The control station alone changes almost nothing, so it is the plus that does it.
+- **Quiet crossings:** on gen-s1 20k and fullcity (compact cities) the lines carry almost no one, so the junction is the right buy.
+  - On a controlled map where every rider changes lines, a quiet crossing saves only 2 tiles a trip with the cross station (26.0 → 24.1); a busy one saves 19–27 at any transfer time.
+  - Transfer 4 would wipe out the quiet gain; 2 behaves as designed, so it stays.
+- **Payback:** upkeep is charged every tick, so 80 cost 640 a day. The extra fares and taxes against a junction covered:
+  - 76% on gen-s1 10k, 84% on 30k, 99% on 40k, 191% on suburban 30k;
+  - 5% on golden-1 (its north–south line is weak: 21 riders) and 15% on the quiet 20k.
+  - At **60** the same runs give 102%, 112%, 132%, 255%, 7% and 20%: a busy crossing at 30–40k pays its upkeep, a quiet one does not. The price is the buy-in and is never earned back in money.
 

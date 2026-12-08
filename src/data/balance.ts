@@ -118,7 +118,7 @@ export const BALANCE = {
     16: { cost: 5000, maintenance: 5 },    // BUILDING_RAMP_ELEVATED (2×1) Owner-approved 2026-11-19.
     17: { cost: 15000, maintenance: 10 },  // BUILDING_RAMP_SUBWAY (2×1) Owner-approved 2026-11-19.
     18: { cost: 60000, maintenance: 40 },  // BUILDING_SUBWAY_STATION (2× a train station: the hole is the cost) Owner-approved 2026-11-19.
-    38: { cost: 120000, maintenance: 80 }, // BUILDING_SUBWAY_CROSS (2× a subway station; owner 2026-12-07, RAIL_DESIGN.md "Cross station"). For ENGINEER 3 to tune.
+    38: { cost: 120000, maintenance: 60 }, // BUILDING_SUBWAY_CROSS (2× a subway station's price, 1.5× its upkeep; owner-approved 2026-12-07, RAIL_DESIGN.md "Cross station": at 60 a busy crossing at 30–40k pays its upkeep, a quiet one does not)
     // Freeway pieces (FREEWAY_DESIGN.md). PLACEHOLDERS for ENGINEER 3; no player can place one yet.
     34: { cost: 8000, maintenance: 8 },    // BUILDING_FREEWAY_RAMP (1×4)
     35: { cost: 20000, maintenance: 15 },  // BUILDING_FREEWAY_END (2×2; was the trumpet)

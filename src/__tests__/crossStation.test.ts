@@ -68,7 +68,7 @@ describe('the cross station: shape and placement', () => {
     expect(platformSides(BUILDING_SUBWAY_CROSS).map((p) => p.join()).sort()).toEqual(['-1,-1', '-1,1', '1,-1', '1,1']);
     // The plain station's sides are as they were.
     expect(platformSides(BUILDING_SUBWAY_STATION, 0).map((p) => p.join()).sort()).toEqual(['-1,-1', '-1,1', '0,-1', '0,1', '1,-1', '1,1']);
-    expect(BALANCE.buildings[BUILDING_SUBWAY_CROSS]).toEqual({ cost: 120000, maintenance: 80 });
+    expect(BALANCE.buildings[BUILDING_SUBWAY_CROSS]).toEqual({ cost: 120000, maintenance: 60 });
   });
 
   it('digs its five tiles, holds them, and keeps subway track out of its corners', () => {
