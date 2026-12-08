@@ -176,6 +176,8 @@ if (DEBUG) {
     get world() { return state.world; },
     get scheduler() { return state.scheduler; },
     camera,
+    /** The renderer: `renderer.structures.bytes` / `.peakBytes` is the standing layer's memory (debug, for measuring). */
+    renderer,
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
     mergeLot: (tx: number, ty: number, shape: LotShape = 'square') => mergeLot(state.world, tx, ty, true, shape),

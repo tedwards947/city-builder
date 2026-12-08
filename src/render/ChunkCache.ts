@@ -26,6 +26,22 @@ export interface ChunkPainter {
 }
 
 const CHUNK_PX = CHUNK_SIZE * TILE_SIZE;
+
+export interface ChunkCacheOptions {
+  /**
+   * Dirty marks are fed in with `markStale` instead of taken from the grid (the grid's set is drained by one cache:
+   * a second cache over the same world takes its marks from the renderer).
+   */
+  externalDirty?: boolean;
+  /** Chunks redrawn per frame because their content changed; the rest keep their old picture a frame or two. Default: no limit. */
+  contentBudget?: number;
+  /** Memory cap for the canvases, in bytes (4 a pixel): the least recently seen off-screen chunks are dropped past it. Default: none. */
+  capBytes?: number;
+  /** Drop every off-screen canvas when the zoom settles at a new size (they would only be redrawn at it). */
+  evictOnZoom?: boolean;
+  /** Called after chunk `id` is drawn again (another layer that depends on it can check itself). */
+  onPaint?: (id: number) => void;
+}
 const ZOOM_SETTLE_MS = 120;               // zoom must hold still this long before chunks are redrawn at the new size
 const CHUNK_RESIZES_PER_FRAME = 6;        // chunks redrawn per frame only to change size
 const CHUNK_FIRST_DRAWS_PER_FRAME = 24;   // chunks drawn for the first time per frame
@@ -48,9 +64,30 @@ export class ChunkCache {
   private _zoomChangedAt = 0;               // when it last changed (ms)
   private _grid: World['grid'] | null = null;
 
-  constructor(painter: ChunkPainter) {
+  private readonly _opts: ChunkCacheOptions;
+  private _lastSeen = new Uint32Array(0);   // frame a chunk was last on screen
+  private _frame = 0;
+  private _bytes = 0;
+  private _peakBytes = 0;
+
+  constructor(painter: ChunkPainter, opts: ChunkCacheOptions = {}) {
     this.painter = painter;
+    this._opts = opts;
   }
+
+  /** Marks chunk `id` to be checked the next time it is on screen (with `externalDirty`). */
+  markStale(id: number): void {
+    if (id >= 0 && id < this._stale.length) this._stale[id] = 1;
+  }
+
+  /** Whether the chunk has a picture to show (at any size). */
+  hasPicture(id: number): boolean {
+    return this._drawnTs[id] > 0 && this._canvases[id] !== null;
+  }
+
+  /** The memory the canvases hold now, and the most they have held, in bytes. */
+  get bytes(): number { return this._bytes; }
+  get peakBytes(): number { return this._peakBytes; }
 
   /** The tile size the chunk holding tile (tx, ty) was last drawn at; 0 if it never was. */
   tileSizeAt(world: World, tx: number, ty: number): number {
@@ -83,11 +120,13 @@ export class ChunkCache {
       // A different world (new game / load): nothing cached is valid.
       this._grid = grid;
       this._drawnTs.fill(0);
+      this._stale.fill(1);
     }
     if (totalChunks !== this._count) {
       this._sig = new Int32Array(totalChunks);
       this._drawnTs = new Float64Array(totalChunks);
-      this._stale = new Uint8Array(totalChunks);
+      this._stale = new Uint8Array(totalChunks).fill(1);
+      this._lastSeen = new Uint32Array(totalChunks);
       // Keep the canvases that still have a place.
       const canvases = new Array(totalChunks).fill(null);
       const ctxs = new Array(totalChunks).fill(null);
@@ -96,19 +135,23 @@ export class ChunkCache {
         canvases[i] = this._canvases[i];
         ctxs[i] = this._ctxs[i];
       }
+      for (let i = keep; i < this._canvases.length; i++) this._release(i, true);
       this._canvases = canvases;
       this._ctxs = ctxs;
       this._count = totalChunks;
+      this._bytes = 0;
+      for (const c of canvases) if (c) this._bytes += c.width * c.height * 4;
     }
 
     // Take ownership of the grid's dirty marks. They persist per chunk until
     // that chunk is next on screen, so off-screen changes are not lost.
     const stale = this._stale;
-    if (grid.dirtyChunks.size > 0) {
+    if (!this._opts.externalDirty && grid.dirtyChunks.size > 0) {
       for (const id of grid.dirtyChunks) stale[id] = 1;
       grid.dirtyChunks.clear();
     }
     const targetTs = this._targetTs;
+    const frame = ++this._frame;
 
     const cxMin = (bounds.x0 / CHUNK_SIZE) | 0;
     const cyMin = (bounds.y0 / CHUNK_SIZE) | 0;
@@ -121,6 +164,7 @@ export class ChunkCache {
     // CONTENT changed is always redrawn at once.
     let resizeBudget = zoomSettled ? CHUNK_RESIZES_PER_FRAME : 0;
     let firstDrawBudget = CHUNK_FIRST_DRAWS_PER_FRAME;
+    let contentBudget = this._opts.contentBudget ?? Infinity;
     // Mid-zoom, draw new chunks at the size on screen now rather than the
     // stale target: zooming out reveals many, and the old size is far too big.
     const drawTs = zoomSettled ? targetTs : ts;
@@ -128,6 +172,7 @@ export class ChunkCache {
     for (let cy = cyMin; cy <= cyMax; cy++) {
       for (let cx = cxMin; cx <= cxMax; cx++) {
         const chunkId = cy * grid.chunkCols + cx;
+        this._lastSeen[chunkId] = frame;
         const drawnAt = this._drawnTs[chunkId];
         const have = drawnAt > 0;
         const sized = have && Math.abs(drawnAt / targetTs - 1) <= 0.01;
@@ -145,6 +190,10 @@ export class ChunkCache {
           resizeBudget--;
         } else if (!have) {
           firstDrawBudget--;
+        } else {
+          // Its content changed: over the budget it keeps its old picture (still stale) until a later frame.
+          if (contentBudget <= 0) continue;
+          contentBudget--;
         }
         const chunkCtx = this._contextFor(chunkId, drawTs);
         if (chunkCtx !== null) {
@@ -152,8 +201,66 @@ export class ChunkCache {
           this._sig[chunkId] = sig;
           this._drawnTs[chunkId] = drawTs;
           stale[chunkId] = 0;
+          this._opts.onPaint?.(chunkId);
         }
       }
+    }
+    this._evict(cxMin, cyMin, cxMax, cyMax, grid.chunkCols);
+  }
+
+  /** The zoom the chunks are being brought to changed: with `evictOnZoom`, drop the off-screen canvases. Then keep under the cap. */
+  private _evict(cxMin: number, cyMin: number, cxMax: number, cyMax: number, cols: number): void {
+    const onScreen = (id: number): boolean => { const cx = id % cols, cy = (id - cx) / cols; return cx >= cxMin && cx <= cxMax && cy >= cyMin && cy <= cyMax; };
+    if (this._opts.evictOnZoom && this._evictedFor !== this._targetTs) {
+      this._evictedFor = this._targetTs;
+      for (let id = 0; id < this._count; id++) if (this._canvases[id] && !onScreen(id)) this._release(id, false);
+    }
+    const cap = this._opts.capBytes;
+    if (cap === undefined || this._bytes <= cap) return;
+    // Least recently seen first; never one on screen.
+    const order: number[] = [];
+    for (let id = 0; id < this._count; id++) if (this._canvases[id] && this._lastSeen[id] !== this._frame) order.push(id);
+    order.sort((a, b) => this._lastSeen[a] - this._lastSeen[b]);
+    for (const id of order) {
+      if (this._bytes <= cap) break;
+      this._release(id, false);
+    }
+  }
+  private _evictedFor = -1;
+
+  /** Frees a chunk's canvas (it is drawn again from scratch when next seen). */
+  private _release(id: number, gone: boolean): void {
+    const c = this._canvases[id];
+    if (!c) return;
+    this._bytes -= c.width * c.height * 4;
+    c.width = 0; c.height = 0;   // hands the pixels back at once (Safari counts canvas memory until then)
+    if (!gone) {
+      this._canvases[id] = null;
+      this._ctxs[id] = null;
+      this._drawnTs[id] = 0;
+      this._stale[id] = 1;
+    }
+  }
+
+  /**
+   * Copies part of the cached picture back over the screen: the tiles (tx0, ty0)–(tx1, ty1) (fractional rows allowed),
+   * from whichever chunks hold them. Used to put things that stand in front back over what was drawn after the layer.
+   */
+  blit(ctx: CanvasRenderingContext2D, world: World, camera: Camera, tx0: number, ty0: number, tx1: number, ty1: number): void {
+    const grid = world.grid, ts = TILE_SIZE * camera.zoom;
+    const cx0 = Math.max(0, Math.floor(tx0 / CHUNK_SIZE)), cx1 = Math.min(grid.chunkCols - 1, Math.floor((tx1 - 1e-6) / CHUNK_SIZE));
+    const cy0 = Math.max(0, Math.floor(ty0 / CHUNK_SIZE)), cy1 = Math.min(grid.chunkRows - 1, Math.floor((ty1 - 1e-6) / CHUNK_SIZE));
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const id = cy * grid.chunkCols + cx, canvas = this._canvases[id], dts = this._drawnTs[id];
+      if (!canvas || dts <= 0) continue;
+      const ax = Math.max(tx0, cx * CHUNK_SIZE), bx = Math.min(tx1, (cx + 1) * CHUNK_SIZE);
+      const ay = Math.max(ty0, cy * CHUNK_SIZE), by = Math.min(ty1, (cy + 1) * CHUNK_SIZE);
+      if (bx <= ax || by <= ay) continue;
+      // Source in the chunk canvas; destination where draw() put that chunk, plus the same offset scaled.
+      const sx = (ax - cx * CHUNK_SIZE) * dts, sy = (ay - cy * CHUNK_SIZE) * dts, sw = (bx - ax) * dts, sh = (by - ay) * dts;
+      const k = ts / dts;
+      const dx = Math.floor(camera.worldToScreenX(cx * CHUNK_PX)) + sx * k, dy = Math.floor(camera.worldToScreenY(cy * CHUNK_PX)) + sy * k;
+      ctx.drawImage(canvas, sx, sy, sw, sh, dx, dy, sw * k, sh * k);
     }
   }
 
@@ -201,6 +308,7 @@ export class ChunkCache {
     if (!canvas) {
       if (typeof document === 'undefined') return null;
       canvas = document.createElement('canvas');
+      canvas.width = 0; canvas.height = 0;   // counted from nothing (a new canvas starts at 300×150)
       this._canvases[chunkId] = canvas;
       ctx = canvas.getContext('2d');
       this._ctxs[chunkId] = ctx;
@@ -208,6 +316,8 @@ export class ChunkCache {
 
     const chunkSizePx = Math.ceil(CHUNK_SIZE * ts) + 1;
     if (canvas.width !== chunkSizePx || canvas.height !== chunkSizePx) {
+      this._bytes += (chunkSizePx * chunkSizePx - canvas.width * canvas.height) * 4;
+      if (this._bytes > this._peakBytes) this._peakBytes = this._bytes;
       canvas.width = chunkSizePx;
       canvas.height = chunkSizePx;
     }
