@@ -163,7 +163,7 @@ if (DEBUG) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: o
 
 // Developer tools, only with ?debug=true.
 const trafficTuning = DEBUG
-  ? new TrafficTuningPanel(() => state.world, () => state.transit.recompute(state.world))
+  ? new TrafficTuningPanel(() => state.world, () => { state.scheduler.finishTick(); state.transit.recompute(state.world); })
   : null;
 const politicsTuning = DEBUG
   ? new PoliticsTuningPanel(() => state.world, () => state.politics, (n) => { for (let k = 0; k < n; k++) state.scheduler.tick(); })

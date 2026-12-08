@@ -19,9 +19,10 @@ function twin(staged: boolean) {
   const sys = new TransitSystem();
   const rounds: number[] = [];
   let now = 0;
-  const S = sys as unknown as { _iterate: (w: World) => boolean };
-  const iterate = S._iterate.bind(sys);
-  S._iterate = (x: World) => { now++; return iterate(x); };
+  // A round is _iterateSteps (the round in steps: System.steps); counted when it is begun.
+  const S = sys as unknown as { _iterateSteps: (w: World) => unknown };
+  const iterate = S._iterateSteps.bind(sys);
+  S._iterateSteps = (x: World) => { now++; return iterate(x); };
   const tick = () => {
     TransitSystem.stagedFromRoads = staged ? 0 : Infinity;
     now = 0; w.tick++; w.pinIndex();

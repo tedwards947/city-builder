@@ -12,7 +12,10 @@ import { SaveManager } from '../persistence/SaveManager';
 import { restoreTile, snapshotTile } from '../commands/Command';
 import { ROAD_NONE, ZONE_NONE, BUILDING_NONE, ZONE_R } from '../sim/constants';
 import { buildLivingCity } from './fixtures/testCity';
+import { BALANCE } from '../data/balance';
 import { VibeSystem } from '../sim/systems/VibeSystem';
+import { TransitSystem } from '../sim/systems/TransitSystem';
+import { ZoneGrowthSystem } from '../sim/systems/ZoneGrowthSystem';
 
 /** A scheduler over `count` systems that each take `cost` ms on a fake clock, and the order they ran in. */
 function rig(count = 10, cost = 1) {
@@ -185,6 +188,29 @@ describe('a system in steps', () => {
   });
 });
 
+describe('traffic in steps', () => {
+  it('leaves the frame refresh alone while a round is part done', () => {
+    const { world } = buildLivingCity();
+    const sys = new TransitSystem();
+    sys.recompute(world);
+    const S = sys as unknown as { _inSteps: boolean; _stage: number };
+    world.tick = BALANCE.transit.flowInterval;          // a traffic tick
+    world.layers.devLevel[world.index.zoned[0]] = 3;    // something the pass reads changed: it has work to do
+    world.pinIndex();
+    const steps = sys.steps(world);
+    expect(steps.next().done).toBe(false);
+    expect(S._inSteps).toBe(true);
+    const version = world.traffic!.version;
+    for (let k = 0; k < 50; k++) sys.refreshInFrames(world);
+    expect(world.traffic!.version).toBe(version);
+    let pauses = 1;
+    while (!steps.next().done) pauses++;
+    world.unpinIndex();
+    expect(pauses).toBeGreaterThan(5);                  // a pause a market and a flood
+    expect(S._inSteps).toBe(false);
+  });
+});
+
 describe('the city index on spread ticks', () => {
   it('is scanned again only after a road, zone or building changed', () => {
     const w = new World(32, 32, 1);
@@ -263,7 +289,7 @@ const EDITS: Record<number, (w: World) => void> = {
     }
     throw new Error('no room for the test street');
   },
-  12: (w) => {           // a road tile bulldozed in the middle of the network
+  16: (w) => {           // a road tile bulldozed in the middle of the network
     const ix = w.index, i = ix.roads[ix.roadCount >> 1];
     w.clearTile(i % w.grid.width, (i - (i % w.grid.width)) / w.grid.width);
   },
@@ -271,10 +297,14 @@ const EDITS: Record<number, (w: World) => void> = {
     const ix = w.index;
     for (const k of [3, ix.zonedCount >> 1, ix.zonedCount - 2]) { const i = ix.zoned[k]; w.clearTile(i % w.grid.width, (i - (i % w.grid.width)) / w.grid.width); }
   },
+  24: (w) => {           // one more lot bulldozed
+    const i = w.index.zoned[5];
+    w.clearTile(i % w.grid.width, (i - (i % w.grid.width)) / w.grid.width);
+  },
 };
 const TICKS = 30;
-/** Frames an edit waits after its tick began. */
-const WAIT: Record<number, number> = { 20: 10 };
+/** The system an edit waits for: it is made while that system is part done, paused between two of its steps. */
+const DURING: Record<number, new () => System> = { 16: TransitSystem, 20: VibeSystem, 24: ZoneGrowthSystem };
 
 describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
   it('give the same city, edits and all', () => {
@@ -291,18 +321,17 @@ describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
     spread.spread = true;
     spread.setSpeed(1);
     const start = performance.now();
-    let at = performance.now() - start, midTick = 0, edited = 0, frames = 0, tickBegan = 0, lastTick = 0, midVibe = false;
-    const vibeAt = bSystems.findIndex((s) => s instanceof VibeSystem);
+    let at = performance.now() - start, midTick = 0, edited = 0, frames = 0, paused = 0;
+    const inner = spread as unknown as { next: number; steps: unknown };
     const done = new Set<number>();
     while (!(b.tick === TICKS && !spread.inTick) && frames++ < 100_000) {
       at += 16;
       spread.update(start + at);
       if (spread.inTick) midTick++;
-      if (b.tick !== lastTick) { lastTick = b.tick; tickBegan = frames; }
       const edit = EDITS[b.tick];
-      // The last edit waits until the vibe pass is under way (a band a frame), so it lands with that system paused.
-      if (edit && !done.has(b.tick) && frames - tickBegan >= (WAIT[b.tick] ?? 0)) {
-        if (WAIT[b.tick]) midVibe = (spread as unknown as { next: number; steps: unknown }).next === vibeAt && (spread as unknown as { steps: unknown }).steps !== null;
+      const during = DURING[b.tick];
+      if (edit && !done.has(b.tick) && (!during || (inner.steps !== null && bSystems[inner.next] instanceof during))) {
+        if (during) paused++;
         if (spread.inTick) edited++;
         done.add(b.tick);
         edit(b);
@@ -312,7 +341,7 @@ describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
     expect(b.tick).toBe(TICKS);
     expect(midTick).toBeGreaterThan(TICKS * 3);          // it really was spread
     expect(edited).toBe(Object.keys(EDITS).length);      // and every edit met a tick in hand
-    expect(midVibe).toBe(true);                          // one of them with the vibe pass part done
+    expect(paused).toBe(3);                              // three of them with a system part done: traffic, vibe, growth
     expect(fingerprint(b)).toEqual(fingerprint(a));
   });
 });

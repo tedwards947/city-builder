@@ -196,7 +196,9 @@ export class Scheduler {
     } catch (e) {
       // As with a tick run at once: the rest of the tick is dropped and the error goes up.
       this.next = this.systems.length;
+      const left = this.steps;
       this.steps = null;
+      try { left?.return(undefined); } catch { /* the first error is the one to report */ }
       throw e;
     } finally {
       this.working = false;

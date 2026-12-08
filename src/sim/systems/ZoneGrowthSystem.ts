@@ -11,6 +11,10 @@ import { BALANCE } from '../../data/balance';
 import { ordinanceModifier } from '../ordinances';
 import { markDeveloped } from '../established';
 import { taxExodusChance, feltTax } from '../tax';
+import { runSteps, type Steps } from '../Scheduler';
+
+/** How many zoned tiles a step of the growth pass looks at (System.steps). */
+const TILES_A_STEP = 4096;
 
 /** Inverse of `a` modulo `m`, or 0 if there is none (a and m share a factor). */
 function modInverse(a: number, m: number): number {
@@ -34,10 +38,20 @@ function steppedOrder(world: World, start: number, step: number, n: number): Int
   const inv = modInverse(step, n);
   if (inv === 0) return null;
   const { zoned, zonedCount } = world.index;
-  const when = new Float64Array(n > 0 ? zonedCount : 0);
   const order = new Int32Array(zonedCount);
-  for (let q = 0; q < zonedCount; q++) {
+  if (n <= 2 ** 26) {
+    // Each tile's turn is different, so sorting `turn × n + tile` sorts by turn, and the tile is the remainder.
+    // Whole numbers below 2^52: exact. A plain numeric sort is several times faster than one with a comparator
+    // (the sort was most of a 135 ms growth pass on a full Large map: docs/SCALE_LAB.md).
+    const keys = new Float64Array(zonedCount);
     // Both factors are below n ≤ 2^20 or so, so the product is exact.
+    for (let q = 0; q < zonedCount; q++) keys[q] = (((((zoned[q] - start) % n) + n) % n) * inv % n) * n + zoned[q];
+    keys.sort();
+    for (let q = 0; q < zonedCount; q++) order[q] = keys[q] % n;
+    return order;
+  }
+  const when = new Float64Array(n > 0 ? zonedCount : 0);
+  for (let q = 0; q < zonedCount; q++) {
     when[q] = ((((zoned[q] - start) % n) + n) % n) * inv % n;
     order[q] = q;
   }
@@ -47,8 +61,22 @@ function steppedOrder(world: World, start: number, step: number, n: number): Int
 }
 
 export class ZoneGrowthSystem {
-  update(world: World): void {
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /** update() in steps (System.steps): the growth pass pauses every TILES_A_STEP tiles, in the same order with the same rolls. */
+  *steps(world: World): Steps {
     if (world.tick % BALANCE.growth.tickInterval !== 0) return;
+    const pass = this._growth(world);
+    for (let k = 0; k < pass.count; k += TILES_A_STEP) {
+      yield;
+      pass.run(k, Math.min(pass.count, k + TILES_A_STEP));
+    }
+    yield;
+    this._exodus(world);
+  }
+
+  /** The growth pass, ready to run: `run(from, to)` visits tiles from..to−1 of its order (all of them, in order, once). */
+  private _growth(world: World): { count: number; run: (from: number, to: number) => void } {
     const { width, height } = world.grid;
     const zone = world.layers.zone;
     const dev = world.layers.devLevel;
@@ -80,7 +108,8 @@ export class ZoneGrowthSystem {
     // stepped scan would reach them, which keeps the random rolls identical.
     const visit = steppedOrder(world, idx, step, n);
     const count = visit ? visit.length : n;
-    for (let k = 0; k < count; k++) {
+    const run = (from: number, to: number) => {
+     for (let k = from; k < to; k++) {
       const i = visit ? visit[k] : (idx + k * step) % n;
       if (zone[i] === ZONE_NONE) continue;
       if (abandoned[i] !== 0) continue;
@@ -151,8 +180,14 @@ export class ZoneGrowthSystem {
         world.grid.markDirty(x, y);
         world.events.emit('tileDeveloped', { tx: x, ty: y, zone: zone[i], level: dev[i] });
       }
-    }
+     }
+    };
+    return { count, run };
+  }
 
+  private _exodus(world: World): void {
+    const { width } = world.grid;
+    const zone = world.layers.zone, dev = world.layers.devLevel, abandoned = world.layers.abandoned;
     // Tax exodus: while the tax level is above neutral, each developed home
     // may lose one level this pass. No rolls at all while it is off.
     const exodus = taxExodusChance(feltTax(world));   // the felt tax: the quarter's mean (sim/tax.ts)

@@ -92,6 +92,7 @@
 import { isAccessRoad, isLimitedAccess } from '../roadRules';
 import { doorTile, levelWeight } from '../lots';
 import { World } from '../World';
+import { runSteps, type Steps } from '../Scheduler';
 import { isEntryTile, openFreeways, freewayEntryLead, connectionLocked } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
 import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS } from '../constants';
@@ -159,6 +160,7 @@ export class TransitSystem {
   private _room!: Float32Array;     // capacity left at each door
   private _catchUp = 0;              // extra passes still owed on the coming ticks (see update)
   private _stage = 0;                // a daily pass spread over ticks: 0 = none running, else in progress (see update)
+  private _inSteps = false;          // update() is under way in steps and paused between two of them (see steps)
   private _afterEdit = false;        // the pass under way follows a road edit and is spread over frames (refreshInFrames)
   private _iterLeft = 0;             // rounds the running pass may still take
   private _wasOpen: boolean[] = [];  // per market: whether buildings gave it doors on the last pass (see MarketDef.occasional)
@@ -290,43 +292,55 @@ export class TransitSystem {
    * EconomySystem's running costs re-read the grown city (about 20 ms on fullcity), so no tick
    * carries both (PM 2026-11-29).
    */
-  update(world: World): void {
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /**
+   * update() in steps (System.steps), so a pass or a round does not hold a frame on a big city: a pause after
+   * each market's round and after each flood of the pass's end. A market's maps are whole at every pause.
+   * While paused, refreshInFrames does nothing (no road can have changed: an edit runs the tick out first).
+   */
+  *steps(world: World): Steps {
+    this._inSteps = true;
+    try { yield* this._updateSteps(world); } finally { this._inSteps = false; }
+  }
+
+  private *_updateSteps(world: World): Steps {
     const due = world.tick % BALANCE.transit.flowInterval === 0;
     if (this._afterEdit && this._stage > 0) {
       // A pass after a road edit is being spread over frames: it stands in for this tick's work, a
       // due daily pass included (it is the fresher one). Roads changed again: start it over.
-      if (this._n !== world.grid.width * world.grid.height) { this._afterEdit = false; this._run(world, ITERATIONS_PER_PASS, false); return; }
+      if (this._n !== world.grid.width * world.grid.height) { this._afterEdit = false; yield* this._runSteps(world, ITERATIONS_PER_PASS, false); return; }
       if (this._roadHash(world) !== this._lastRoadHash) { this._startAfterEdit(world); return; }
-      if (this._iterLeft > 0 && !this._data.settled) this._step(world);
-      else this._finishAfterEdit(world);
+      if (this._iterLeft > 0 && !this._data.settled) yield* this._stepSteps(world);
+      else { this._stage = 0; this._afterEdit = false; yield* this._finishSteps(world); }
       return;
     }
     if (this._stage > 0) {
       if (due || this._n !== world.grid.width * world.grid.height || this._roadHash(world) !== this._lastRoadHash) {
         // Roads changed under the pass (or the next one is due already): settle it in full now.
-        this._run(world, ITERATIONS_PER_PASS, false);
+        yield* this._runSteps(world, ITERATIONS_PER_PASS, false);
         return;
       }
       if (TransitSystem.economyTick(world.tick)) return;
-      if (this._iterLeft > 0 && !this._data.settled) this._step(world);
-      else { this._stage = 0; this._finish(world); }
+      if (this._iterLeft > 0 && !this._data.settled) yield* this._stepSteps(world);
+      else { this._stage = 0; yield* this._finishSteps(world); }
       return;
     }
     if (!due) {
       // Catching up after an occasional market started or stopped (see _begin): a few rounds on
       // each of the next ticks, so the work is spread over frames instead of landing in one.
-      if (this._catchUp > 0) { this._catchUp--; this._run(world, ITERATIONS_PER_PASS, false); }
+      if (this._catchUp > 0) { this._catchUp--; yield* this._runSteps(world, ITERATIONS_PER_PASS, false); }
       return;
     }
     // The first pass of a game settles with many rounds: whole, so a loaded city has traffic at once.
     // A small road network runs whole too: its pass is cheap.
     if (this._fresh || this._n !== world.grid.width * world.grid.height || world.index.roadCount < TransitSystem.stagedFromRoads) {
-      this._run(world, ITERATIONS_PER_PASS, false);
+      yield* this._runSteps(world, ITERATIONS_PER_PASS, false);
       return;
     }
     if (!this._begin(world, ITERATIONS_PER_PASS, false)) return;
     this._stage = 1;
-    if (this._iterLeft > 0 && !this._data.settled) this._step(world);
+    if (this._iterLeft > 0 && !this._data.settled) yield* this._stepSteps(world);
   }
 
   /** Recompute now, whatever the tick, and iterate until settled (used by the tuning panel). */
@@ -358,6 +372,7 @@ export class TransitSystem {
    * `stagedFromRoads` road tiles runs the pass whole at once, as before: it is cheap.
    */
   refreshInFrames(world: World, now: () => number = () => performance.now()): void {
+    if (this._inSteps) return;   // the tick's own work on traffic is part done: leave it be until it ends
     if (this._n !== world.grid.width * world.grid.height) return; // no pass has run yet
     if (this._roadHash(world) !== this._lastRoadHash) {
       if (world.index.roadCount < TransitSystem.stagedFromRoads) this.refreshIfRoadsChanged(world);
@@ -433,18 +448,23 @@ export class TransitSystem {
   }
 
   /** A whole pass in this tick (a road edit, recompute, the first pass): replaces any pass under way. */
-  private _run(world: World, rounds: number, force: boolean): void {
+  private _run(world: World, rounds: number, force: boolean): void { runSteps(this._runSteps(world, rounds, force)); }
+
+  private *_runSteps(world: World, rounds: number, force: boolean): Steps {
     this._stage = 0;
     this._afterEdit = false;
     if (!this._begin(world, rounds, force)) return;
-    while (this._iterLeft > 0 && !this._data.settled) this._step(world);
-    this._finish(world);
+    yield;
+    while (this._iterLeft > 0 && !this._data.settled) yield* this._stepSteps(world);
+    yield* this._finishSteps(world);
   }
 
   /** One round of the pass under way. */
-  private _step(world: World): void {
+  private _step(world: World): void { runSteps(this._stepSteps(world)); }
+
+  private *_stepSteps(world: World): Steps {
     this._iterLeft--;
-    const moved = this._iterate(world);
+    const moved = yield* this._iterateSteps(world);
     this._iter++;
     if (!moved || this._iter >= ITERATIONS_MAX) this._data.settled = true;
   }
@@ -621,7 +641,9 @@ export class TransitSystem {
   }
 
   /** The end of a pass: the way to homes, shops and jobs, congestion and accessibility, then publish. */
-  private _finish(world: World): void {
+  private _finish(world: World): void { runSteps(this._finishSteps(world)); }
+
+  private *_finishSteps(world: World): Steps {
     const { width, height } = world.grid;
     const n = width * height;
     const roadClass = world.layers.roadClass;
@@ -636,26 +658,31 @@ export class TransitSystem {
     this._updateCosts(world);
     this._ride(true);   // people look for homes, shops and jobs by train too
     this._flood(world, ZONE_R, data.toR, 1);
+    yield;
     // Likewise the way to shops and jobs without the doors buildings add (see Accessibility).
     const shopsK = data.markets.indexOf(data.shopping), jobsK = data.markets.indexOf(data.jobs);
     let toShops = data.shopping.field, toJobs = data.jobs.field;
     if (this._extraDoorCount[shopsK] > 0) {
       toShops = this._zoneShops ??= makeTrafficField(NODES_PER_TILE * n);
       this._flood(world, ZONE_C, toShops, 1);
+      yield;
     }
     if (this._extraDoorCount[jobsK] > 0) {
       toJobs = this._zoneJobs ??= makeTrafficField(NODES_PER_TILE * n);
       this._flood(world, ZONE_I, toJobs, 1);
+      yield;
     }
     // And the way to customers and workers: homes, plus buildings that send shoppers or job seekers.
     let toCustomers = data.toR, toWorkers = data.toR;
     if (this._extraTripCount[shopsK] > 0) {
       toCustomers = this._customers ??= makeTrafficField(NODES_PER_TILE * n);
       this._flood(world, ZONE_R, toCustomers, 1, undefined, 'shopping');
+      yield;
     }
     if (this._extraTripCount[jobsK] > 0) {
       toWorkers = this._workers ??= makeTrafficField(NODES_PER_TILE * n);
       this._flood(world, ZONE_R, toWorkers, 1, undefined, 'jobs');
+      yield;
     }
     data.toShops = toShops; data.toJobs = toJobs; data.toCustomers = toCustomers; data.toWorkers = toWorkers;
 
@@ -670,6 +697,7 @@ export class TransitSystem {
       totalCong += c;
     }
     world.stats.avgCongestion = roadCount > 0 ? Math.round(totalCong / roadCount) : 0;
+    yield;
 
     // ── Accessibility ─────────────────────────────────────────────────────────
     // What each zone type needs within reach. Homes: the nearer of commerce
@@ -1115,7 +1143,7 @@ export class TransitSystem {
   }
 
   /** One round of map → flow → spill for every market. Returns whether anything moved noticeably. */
-  private _iterate(world: World): boolean {
+  private *_iterateSteps(world: World): Steps<boolean> {
     this._updateCosts(world);
 
     let moved = 0;
@@ -1150,6 +1178,7 @@ export class TransitSystem {
       if (def.dest !== NO_ZONE && this._extraDoorCount[k] > 0) this._passOn(world, def.dest, marketCapacity(def), field);
       this._spill(world, field);
       moved = Math.max(moved, this._merge(world, m.volume, this._prev[k], this._unstable[k]));
+      yield;
     }
 
     if (stBoard.length > 0) {
