@@ -48,7 +48,7 @@ export interface LandscapeResult {
 }
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
-const LV = BALANCE.landValue as { treeBonus: number; treeRadius: number; treeBonusMax: number };
+const LV = BALANCE.landValue as { treeBonus: number; treeRadius: number; treeBonusMax: number; smoothing: number };
 const isHome = (w: World, i: number) => w.layers.zone[i] === ZONE_R && w.layers.devLevel[i] > 0 && !w.layers.abandoned[i];
 
 /** Tiles within treeRadius of `i` (a square), `i` itself left out. */
@@ -59,15 +59,32 @@ function around(w: World, i: number, r = Math.max(0, LV.treeRadius | 0)): number
   return out;
 }
 
-/** A copy of `world` with `edit` applied, land value settled, and one economy pass run. */
-function settled(world: World, edit?: (w: World) => void): World {
+/**
+ * A copy of `world` with `edit` applied, land value settled, and one economy pass run.
+ *
+ * `exact`: settle every tile onto its land value target (smoothing 1) instead of easing toward it. Easing a quarter of
+ * the way and rounding leaves a tile anywhere within about ±2 of its target, and where it happens to rest decides
+ * whether a small change (a tree's +3) shows at all: land.treePayback read 130 days on testcity1 with 11 of the 16
+ * homes in reach not moving, and 39 days once the road hierarchy moved where they rested; 35 days either way at the
+ * target (ENGINEER 3, 2026-12-07).
+ */
+function settled(world: World, edit?: (w: World) => void, exact = false): World {
   const w = cloneWorld(world);
   edit?.(w);
-  const ti = BALANCE.growth.tickInterval, lvs = new LandValueSystem();
-  w.tick = Math.ceil(w.tick / ti) * ti;
-  for (let k = 0; k < 80; k++) { lvs.update(w); w.tick += ti; }
+  settleLandValue(w, exact);
   new EconomySystem().update(w);
   return w;
+}
+
+/** Run land value 80 passes on `w` itself: eased as in play, or (`exact`) settled onto every tile's target. */
+export function settleLandValue(w: World, exact = false): void {
+  const ti = BALANCE.growth.tickInterval, lvs = new LandValueSystem();
+  w.tick = Math.ceil(w.tick / ti) * ti;
+  const was = LV.smoothing;
+  try {
+    if (exact) LV.smoothing = 1;
+    for (let k = 0; k < 80; k++) { lvs.update(w); w.tick += ti; }
+  } finally { LV.smoothing = was; }
 }
 const incomeOf = (w: World) => w.budget.income * BALANCE.ticksPerDay;
 
@@ -177,11 +194,12 @@ export function landscapeResult(world: World): LandscapeResult {
     res.treeHome = w.layers.landValue[home] - base.layers.landValue[home];
   }
 
-  // land.treePayback: one tree where it reaches the most level-3 homes.
+  // land.treePayback: one tree where it reaches the most level-3 homes, both sides settled exactly on their targets
+  // (see `settled`), so the answer doesn't hang on where land value happened to rest inside its rounding band.
   const best = bestTreeTile(world);
   res.payback.homes = best.homes;
   if (best.tile >= 0) {
-    const gain = incomeOf(settled(world, w => { w.layers.vegetation[best.tile] = VEG_TREE_1; })) - income;
+    const gain = incomeOf(settled(world, w => { w.layers.vegetation[best.tile] = VEG_TREE_1; }, true)) - incomeOf(settled(world, undefined, true));
     res.payback.days = gain > 0 ? Math.round(BALANCE.costs.tree / gain) : null;
   }
 

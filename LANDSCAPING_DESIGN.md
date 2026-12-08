@@ -95,6 +95,14 @@ The owner approved the eight targets and the starting numbers below. The `landsc
 | water.reclaim (25–100%) | 42% | 29% | n/a |
 | land.treeBuffer (15–35%, made-up map) | 26.5% | | |
 
+**land.treePayback re-measured (ENGINEER 3, 2026-12-07).** The probe used to ease land value and round it, so a home could rest anywhere within about ±2 of its target, and whether a tree's +3 showed depended on where it rested. On testcity1, 11 of the 16 homes in reach did not move: 130 days. Once the road hierarchy shipped (#713) they rested on the other side of their targets: 39 days.
+
+The probe now settles both sides exactly on the targets (`settleLandValue`, smoothing 1). That changes the lab only, not the game. The best tile repays its 200 in:
+- 31–37 days where it reaches 10–16 level-3 homes (fullcity, testcity1, golden-1, gen-s1 12.5k / 15k);
+- 61–88 days where it reaches 5–8 (gen-suburban 15k, gen-s1 10k, smallercity).
+
+These are the same with the hierarchy off or on. So the 130 above was a lucky reading, and dense cities fail the target honestly. Whether to raise the price (400 puts every city in 60–180) or widen the target is with the owner.
+
 **land.treeSpam's price half is dropped (owner, 2026-11-19).** Mature cities have few free tiles near homes (60–345), so carpeting them costs about 2 days of surplus at 200 a tree, against a target of 30 days. A price that passed (about 3,000 a tree) would break land.treePayback. The gain is 1–2.4%, far under its 10% cap. The target is now gain ≤ 10% only, so all 8 pass.
 
 ## Proposed lab targets and numbers (ENGINEER 3, 2026-11-19; approved by the owner the same day)
