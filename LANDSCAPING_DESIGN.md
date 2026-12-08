@@ -87,7 +87,7 @@ The owner approved the eight targets and the starting numbers below. The `landsc
 | Target | gen-s1 | gen-suburban | testcity1 |
 |---|---|---|---|
 | land.treeHome (+12–20) | +13 | +13 | +13 |
-| land.treePayback (60–180 days) | 97 | 112 | 130 |
+| land.treePayback (60–180 days then; 30–180 since 2026-12-07) | 97 | 112 | 130 |
 | land.treeShock (≤ 3%) | +0.3% | +0.6% | +0.8% |
 | land.treeSpam (gain ≤ 10%) | 0.8% | 1.0% | 2.4% |
 | vibe.treeGreen (0.75–1.25 parks) | 0.83 | 0.83 | 0.83 |
@@ -101,7 +101,9 @@ The probe now settles both sides exactly on the targets (`settleLandValue`, smoo
 - 31–37 days where it reaches 10–16 level-3 homes (fullcity, testcity1, golden-1, gen-s1 12.5k / 15k);
 - 61–88 days where it reaches 5–8 (gen-suburban 15k, gen-s1 10k, smallercity).
 
-These are the same with the hierarchy off or on. So the 130 above was a lucky reading, and dense cities fail the target honestly. Whether to raise the price (400 puts every city in 60–180) or widen the target is with the owner.
+These are the same with the hierarchy off or on. So the 130 above was a lucky reading, and dense cities failed the 60–180 target honestly.
+
+**Target widened to 30–180 days (owner, 2026-12-07):** a well-placed tree repaying in about a month is fine. Trees stay at 200. Every saved city now passes (31–88 days).
 
 **land.treeSpam's price half is dropped (owner, 2026-11-19).** Mature cities have few free tiles near homes (60–345), so carpeting them costs about 2 days of surplus at 200 a tree, against a target of 30 days. A price that passed (about 3,000 a tree) would break land.treePayback. The gain is 1–2.4%, far under its 10% cap. The target is now gain ≤ 10% only, so all 8 pass.
 
@@ -116,7 +118,7 @@ The proposal as approved. The shipped numbers are in the section above.
 | Id | Metric | Target | Why |
 |---|---|---|---|
 | land.treeHome | Land value gained by a home with 8 trees within 2 tiles | +12–20 (about half the service bonus of 35) | A tree belt is worth having, but it isn't a service. |
-| land.treePayback | Days for a tree planted between two rows of level-3 homes to repay its price in extra home tax | 60–180 | Trees beside homes pay off; trees in the wild never do (decoration). |
+| land.treePayback | Days for a tree planted between two rows of level-3 homes to repay its price in extra home tax | 30–180 (60–180 until 2026-12-07) | Trees beside homes pay off; trees in the wild never do (decoration). A well-placed tree repaying in about a month is fine (owner, 2026-12-07). |
 | land.treeShock | Change in a mature save's income when the bonus is switched on (wild trees count too) | ≤ 3% | No windfall for maps that happen to be wooded. |
 | land.treeSpam | Carpeting every free tile within 2 of homes on a mature save: income gain, and the price in days of surplus | gain ≤ 10%; price ≥ 30 days | No money printer. |
 | land.treeBuffer | Pollution at the nearest homes behind a 3-tile tree belt from industry, against bare land | 15–35% lower | The owner's aim: tree belts buffer industry from homes. Tunes `pollution.vegDecayMult` (now 0.95). |
