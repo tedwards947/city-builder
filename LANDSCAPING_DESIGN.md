@@ -129,9 +129,9 @@ These are worked out by hand from the formulas; the suite would confirm them.
 
 Water stays money-only (no PC), as decided. A PC cost can come later if play shows players flooding neighbourhoods casually.
 
-## Waterfront land value (prototype; owner 2026-12-06)
+## Waterfront land value (owner 2026-12-06; shipped 2026-12-07)
 
-**On only with `?debug=true`** (`BALANCE.waterfront.enabled`, set in `main.ts`), beside the road hierarchy (ROAD_HIERARCHY.md), so the owner can judge both together. Code: `src/sim/waterfront.ts`, read by `LandValueSystem`. Inspect (debug): "Waterfront: +10 land value (water 2 tiles away)", under the Road feel row.
+**In the base game since 2026-12-07** (owner, after playing the `?debug=true` prototype), together with the road hierarchy (ROAD_HIERARCHY.md) and students in traffic; `BALANCE.waterfront.enabled` (on) switches it off for the lab. Code: `src/sim/waterfront.ts`, read by `LandValueSystem`. Inspect: "Waterfront: +10 land value" under the land value line; `?debug=true` adds the distance to the water.
 
 - **Who:** homes and shops. Industry gets nothing.
 - **How far:** by Chebyshev distance to the nearest water tile, so a diagonal counts as beside it. The bonus is +16 at 1 tile, +10 at 2 and +4 at 3 (`bonus`). Only the nearest water counts, so a second canal adds nothing.

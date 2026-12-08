@@ -69,8 +69,8 @@ import {developedYears, isEstablished, establishedAfterYears} from "../sim/estab
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
 import {landValueEffect} from "./landValueInfo";
-import {roadBusyText, roadFeelText, waterfrontText} from "./roadFeelInfo";
-import {studentsBuildingText, studentsHomeText} from "./studentInfo";
+import {roadBusyText, roadFeelRows, roadFeelText, waterfrontRow, waterfrontText} from "./roadFeelInfo";
+import {studentsBuildingText, studentsHomeText, studentsLateRow} from "./studentInfo";
 
 /** The lot's problems as chips, in the colours of the map badges ('' if it has none). */
 function problemChips(world: World, i: number): string {
@@ -789,8 +789,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         if (!sv.full) html += `<div class="ti-detail">${t(w + ".free", {n: sv.free.toLocaleString("en-US")})}</div>`;
         if (sv.leftOut > 0) html += `<div class="ti-detail ti-seats full">${t(w + ".leftOut", {n: sv.leftOut.toLocaleString("en-US")})}</div>`;
       }
-      const students = studentsBuildingText(world, tx, ty);   // debug only (students in traffic is a ?debug=true prototype)
-      if (students) html += `<div class="ti-detail" style="color:#9ab">${students}</div>`;
+      const students = studentsBuildingText(world, tx, ty);   // students arriving, on a school or the university
+      if (students) html += `<div class="ti-detail">${students}</div>`;
       if (seats || UTILITY_OF[building]) html += runningCostRows(world, building, seats?.seated ?? 0);
       if (building === BUILDING_POWER_PLANT) {
         html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: BALANCE.power.plantOutput})}</div>`;
@@ -928,12 +928,13 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (debug) {
         det += trustRow(world, tx, ty);
         det += identityRow(world, tx, ty, true);
+        // The raw numbers behind the player's road, waterfront and students lines below.
         const feel = roadFeelText(world, tx, ty);
         if (feel) det += `<div class="ti-detail" style="color:#9ab">${feel}</div>`;
         const shore = waterfrontText(world, tx, ty);
         if (shore) det += `<div class="ti-detail" style="color:#9ab">${shore}</div>`;
         const late = studentsHomeText(world, tx, ty);
-        if (late) det += `<div class="ti-detail" style="color:#c9a">${late}</div>`;
+        if (late) det += `<div class="ti-detail" style="color:#9ab">${late}</div>`;
         const distress = world.layers.distress[i];
         if (!isAbandoned && distress > 0) {
           det += `<div class="ti-detail" style="color:#cc5">${t("ui.tileInfo.distress", {distress, threshold: BALANCE.abandonment.abandonThreshold})}</div>`;
@@ -948,6 +949,10 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       else if (lvEffect) det += `<div class="ti-detail">${t("ui.tileInfo.landValueIndustry", lvParams)}</div>`;
       else det += `<div class="ti-detail">${t("ui.tileInfo.landValue", lvParams)}</div>`;
       if (lvEffect?.drag) det += `<div class="ti-detail" style="color:#c9a">${t(`ui.tileInfo.landValueHeldBack.${lvEffect.drag}`)}</div>`;
+      // What the roads and the water add to it (road hierarchy, waterfront).
+      for (const row of roadFeelRows(world, tx, ty)) det += `<div class="ti-detail">${row}</div>`;
+      const shoreRow = waterfrontRow(world, tx, ty);
+      if (shoreRow) det += `<div class="ti-detail">${shoreRow}</div>`;
 
       const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
       if (pollution > 0) det += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: pollution, label: t(level3(pollution))})}</div>`;
@@ -969,6 +974,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         const edu = world.layers.education[i];
         const eduKey = edu < 50 ? "education.uneducated" : edu < 120 ? "education.basic" : edu < 200 ? "education.educated" : "education.highlyEducated";
         det += `<div class="ti-detail" style="color:#5cf">${t("ui.tileInfo.education", {value: edu, label: t(eduKey)})}</div>`;
+        const lateRow = studentsLateRow(world, tx, ty);   // students in traffic: late students hold education down
+        if (lateRow) det += `<div class="ti-detail" style="color:#c9a">${lateRow}</div>`;
         const sick = world.layers.sickness[i];
         if (sick > 0) {
           const sickKey = sick < 80 ? "sickness.mild" : sick < 160 ? "sickness.moderate" : "sickness.severe";
@@ -994,7 +1001,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       // Growth: only what is still missing, with a count.
       if (!isAbandoned && dev < maxLevel) {
         if (unmet.length > 0) {
-          html += `<div class="ti-req"><span class="ti-no">${t("common.no")}</span> ${t("ui.tileInfo.unmetLeft", {n: unmet.length, total: reqs.length, level: dev + 1, list: unmet.map((r) => r.label).join(", ")})}</div>`;
+          html += `<div class="ti-req"><span class="ti-no">${t("common.no")}</span> ${t("ui.tileInfo.unmetLeft", {n: unmet.length, total: reqs.length, level: dev + 1, list: unmet.map((r) => r.label).join(t("ui.tileInfo.listSeparator"))})}</div>`;
           if (zone === ZONE_R && dev === 2 && world.layers.sewage[i] !== 0 && world.layers.services[i] !== 0
               && world.layers.education[i] < BALANCE.education.growthThreshold) {
             html += `<div class="ti-detail" style="color:#e8b030">${t("ui.tileInfo.needsSchool")}</div>`;

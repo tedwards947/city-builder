@@ -1,6 +1,6 @@
-# Road hierarchy (prototype)
+# Road hierarchy
 
-Owner 2026-12-06, option A. **On only with `?debug=true`** (`BALANCE.roads.hierarchy.enabled`, set in `main.ts`). Shipped play is unchanged. Code: `src/sim/roadHierarchy.ts`, read by `LandValueSystem` and `ZoneGrowthSystem`.
+Owner 2026-12-06, option A. **Shipped: in the base game since 2026-12-07** (owner, after playing the `?debug=true` prototype), together with waterfront land value and students in traffic. `BALANCE.roads.hierarchy.enabled` (on) switches it off for the lab. Players see it in the road tooltips and in Inspect ("Quiet street: +10 land value", "Passing trade from a busy road: …"); `?debug=true` adds the raw row with the growth factor. Code: `src/sim/roadHierarchy.ts`, read by `LandValueSystem` and `ZoneGrowthSystem`.
 
 ## The problem
 
@@ -17,7 +17,7 @@ The Balance Lab found it was worse than that. Land value's jam penalty (`landVal
   - A shop beside a busy avenue or highway gets `shopBonus` (18) × how busy the road is.
   - A shop with no busy road beside it loses `quietShopPenalty` (16) × (1 − busy): no passing trade.
   - Shops feel only `shopJam` (0.25) of the jam penalty, because traffic is their customers.
-- **Jams count trips.** In the jam penalty a street's congestion counts `streetJamShare` (0.5). Avenues and highways count as before.
+- **Jams count as before.** In the jam penalty a street's congestion counts `streetJamShare` and shops feel `shopJam` of it: both 1 since it shipped (the prototype had 0.5 and 0.25; see "Shipping lab" below).
 - **Growth.** The same quiet, noise and busy numbers scale the growth chance:
   - homes grow up to `homeGrowth` (15%) faster when quiet and up to 15% slower at full noise;
   - shops grow up to `shopGrowth` (20%) faster beside a busy road.
@@ -51,3 +51,38 @@ Saved cities, 60 days (land value; income and net a day):
 - To soften the rise, raise `streetJamShare` toward 1 or `shopJam` toward 1. With `streetJamShare` 0.65 and `shopJam` 0.5, golden-1 earns 53,261 and the grid's homes are 112.
 
 Cost: the land value pass takes +2–4 ms with it on (fullcity 2.5 → 4.6 ms; golden-1 4 → 7–8 ms). It runs every 4 ticks.
+
+## Shipping lab (ENGINEER 3, 2026-12-07; the owner picked option A)
+
+Road hierarchy, waterfront and students in traffic, all on together, against main (all off). The prototype's
+`streetJamShare` 0.5 and `shopJam` 0.25 made every city richer: tax reads land value, and halving the jam penalty
+lifted land value everywhere. Option A keeps the jam penalty as before (both 1) and every bonus as prototyped.
+
+Fresh-map Planner on its own money, three seeds (income a day per resident at 1k / 2k / 5k residents; money on day 300):
+
+| | Pace | Day-300 bank |
+|---|---|---|
+| Main (all off) | 0.25 / 0.20 / 0.12 | 33–64k |
+| Waterfront alone | the same | the same |
+| Students alone | 0.24 / 0.15 / 0.10 | 11–23k |
+| Hierarchy as prototyped | 0.71 / 0.66 / 0.61 | ~470k |
+| All three, prototype numbers | 0.71 / 0.66 / 0.60 | ~450k |
+| **All three, option A (shipped)** | **0.22 / 0.18 / 0.10** | **30–47k** |
+
+Balance Lab against main:
+- **Prototype numbers:** 21 economy flips (pace, first-year bank 454k, mature surplus, money sink).
+- **Option A:** 3 flips.
+  - Two are marginal money-sink fails on the non-shipped 'original' preset (39 → 42 and 38.9 → 40.2, limit 40); the third was already failing.
+  - The shipped preset passes: pace 0.22 / 0.18 / 0.10, first-year bank 46k.
+- **PC and services:** no fails.
+- **Landscape:** tree payback on testcity1 falls to 39 days, below its 60–180 target (a follow-up, not tuned here); smallercity now passes.
+
+Saved cities over 120 days, option A against main:
+- **Income:**
+  - generated cities within 1%;
+  - fullcity −1.6k a day (shops on plain streets lose passing trade);
+  - golden-1 −0.4k a day;
+  - smallercity −6%.
+- **Land value:** about where it was on average. Homes on quiet streets and shops on busy roads gain; homes by busy roads and shops on back streets lose.
+- **Levels and population:** unchanged within 0.5%.
+- **Education:** students hold it down where trips to school are long (gen-s1 255 → 210–234, suburban 233 → 181), as in the prototype.
