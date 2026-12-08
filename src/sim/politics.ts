@@ -41,6 +41,7 @@ export type PcReason =
   | 'bigProject'       // a big project was built: a unique building costs political capital (sim/leisure.ts)
   | 'eventJam'         // residents were stuck in an event day's jam (sim/eventDays.ts)
   | 'eventSmooth'      // an event went smoothly: most fans got in, few residents were stuck (sim/eventDays.ts)
+  | 'festival'         // the festival: the bid's cost, and its payoff when held (sim/festival.ts, debug prototype)
   | 'debt';            // a day with the city's money below zero (src/sim/debt.ts)
 
 /**
@@ -49,7 +50,7 @@ export type PcReason =
  * them out of pcAction. (Enacting an ordinance is a player action, but it is
  * not a command, so it is left out too.)
  */
-export const NOT_PLAYER_ACTION: readonly PcReason[] = ['milestone', 'ordinanceEnacted', 'ordinanceUpkeep', 'requestMet', 'requestFailed', 'debt', 'eventJam', 'eventSmooth'];
+export const NOT_PLAYER_ACTION: readonly PcReason[] = ['milestone', 'ordinanceEnacted', 'ordinanceUpkeep', 'requestMet', 'requestFailed', 'debt', 'eventJam', 'eventSmooth', 'festival'];
 
 export interface PcChangeInfo {
   /** The tile the change came from, if it has one. */
