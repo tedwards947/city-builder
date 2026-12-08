@@ -158,4 +158,6 @@ Minutes at 1× (seeds 7 / 11):
 
 Follow-up: [PERF_TRIAGE.md](PERF_TRIAGE.md) checks an outside list of perf suggestions against these numbers, with each render phase timed.
 
+Tick spreading (#727–#729) and the structure cache (#733), played in the built game: [TICK_SPREAD_LAB.md](TICK_SPREAD_LAB.md).
+
 Files (scratch): scripts and results under the session scratchpad (`scale/`, `perf/`); the generated cities are not committed.
