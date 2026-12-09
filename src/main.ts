@@ -94,7 +94,7 @@ import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
 import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
-import { DEBUG } from './debug';
+import { DEBUG, TRUST } from './debug';
 import { mergeLot, mergeReport, nearestMergeable, type LotShape } from './sim/lots';
 import { MarkerPanel, markerZoomOf } from './ui/MarkerPanel';
 import { FestivalPanel } from './ui/FestivalPanel';
@@ -170,12 +170,12 @@ const state = {
   politics:  undefined as PoliticsSystem | undefined,
 };
 
-// ?debug=true plays the local trust prototype (PC_DESIGN.md redesign; sim/localTrust.ts, docs/PC_OUTCOMES.md,
+// ?trust=on plays the local trust prototype (PC_DESIGN.md redesign; sim/localTrust.ts, docs/PC_OUTCOMES.md,
 // play-feel tuning after the owner's playtest): trust per neighbourhood cell, no city gate; a neighbourhood lets
 // you clear about a quarter of its homes, refills in about 30 days, and a clearance spills 0.15 onto each
 // neighbour. Only demolition is refused; projects are charged but go ahead. Text only: a row in Inspect and the
-// refusal toast. Without ?debug=true shipped play is unchanged.
-if (DEBUG) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: object }).localTrust,
+// refusal toast. Without ?trust=on shipped play is unchanged (?debug=true alone no longer turns it on).
+if (TRUST) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: object }).localTrust,
   { enabled: true, cityGate: false, homeShare: 0.25, refillDays: 30, spill: 0.15 });
 
 // Developer tools, only with ?debug=true.

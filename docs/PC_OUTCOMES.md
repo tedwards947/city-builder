@@ -71,7 +71,7 @@ Not yet included: the road cut-off charge (#563, still open); requests, mileston
 
 ## Prototype slice 2: the city gate off, cells sized in displacements, an area bot (2026-11-22)
 
-Still debug-only and off (`localTrust: { enabled, cityGate: false, displacements: 1–3 }`). Only the cells refuse; the city's PC is still charged, for comparison. A cell holds 1–3 displacements of its average home (50–500 PC; more on bigger cities) and refills in the same time as the city does.
+Still off unless `?trust=on` (it was `?debug=true` until 2026-12-09) (`localTrust: { enabled, cityGate: false, displacements: 1–3 }`). Only the cells refuse; the city's PC is still charged, for comparison. A cell holds 1–3 displacements of its average home (50–500 PC; more on bigger cities) and refills in the same time as the city does.
 
 The **area bot** (`src/balance/trustStudy.ts`) plays like the planner or chaser. From day 10 to day 120 it also bulldozes and rezones a block of homes every other day in the busiest cell, then stops. Each run is 240 days on a fresh map, smallercity, gen-s1-t20000 and fullcity:
 
@@ -112,9 +112,9 @@ Owner: spillover for the spread-out demolisher. When a cell loses trust, each of
 
 ## Play-feel tuning after the owner's playtest (2026-11-22)
 
-The owner, under `?debug=true` (#573): "I am only able to delete one R zone and then I'm banned for 150 days... way too restrictive." The bots' targets were wrong for a person. New targets: clear about a quarter of a neighbourhood's homes before refusal; refill fully in about 30 days (a third in about 10); a city-wide spree refused well before half the city is flattened; normal play and one-off projects never refused.
+The owner, under `?debug=true`, as it was then (#573; now `?trust=on`): "I am only able to delete one R zone and then I'm banned for 150 days... way too restrictive." The bots' targets were wrong for a person. New targets: clear about a quarter of a neighbourhood's homes before refusal; refill fully in about 30 days (a third in about 10); a city-wide spree refused well before half the city is flattened; normal play and one-off projects never refused.
 
-**New settings** (still debug-only; what `?debug=true` now plays):
+**New settings** (still debug-only; what `?trust=on` now plays):
 - **Cell size:** `homeShare` 0.25. A cell holds a quarter of what displacing all its homes would cost, and always at least its biggest single lot, so no home is out of reach.
 - **Refill:** `refillDays` 30. A straight refill of the whole cap in 30 days, paused while the city's mood would drain PC.
 - **Spill:** `spill` 0.15, on displacement only. A project's nuisance or a closure stays where it lands.
@@ -133,7 +133,7 @@ Earlier in this tuning, 3 of 30 plants were refused: a plant set among dense hom
 
 ## Neighbourhood identities, prototype (2026-11-22)
 
-PC_DESIGN.md step 7, debug-only (`src/sim/identity.ts`; Inspect row under `?debug=true`). Each request-grid cell with homes gets:
+PC_DESIGN.md step 7, debug-only (`src/sim/identity.ts`; Inspect row under `?trust=on`). Each request-grid cell with homes gets:
 - **Traits:** egalitarian, green and planned from the vibe layers; density (mean home level); wealth (home land value against the city's median); shops; and industry in and around it.
 - **Type:** the nearest of five (family suburb, working-class, leafy wealthy, downtown, creative). Traits are scaled against the city's own cells, so a label means "greener and richer than the rest of this city", and a city is never all one type.
 - **Drift:** with a sample from about three months back, the type its traits are heading for, if it differs.
