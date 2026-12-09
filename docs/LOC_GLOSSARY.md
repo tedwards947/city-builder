@@ -83,6 +83,8 @@ Status: drafted 2026-12-06 by HAIKU1; reviewed by CITY-ONCALL (QC) the same day,
 
 These are light parodies of the English names, in the spirit of the originals. Each one is chosen so the joke survives in the target language.
 
+Rule (CITY-ONCALL landmark QC, #773): a parody plays on the brand's **local** name in that market, not on a transliteration of the English. Pick the local brand first, then change one letter or syllable.
+
 | English | zh | ja |
 |---|---|---|
 | B-Mart | 贝买超市 | ビーマート |
@@ -100,6 +102,8 @@ These are light parodies of the English names, in the spirit of the originals. E
 | SubWay | 地铁堡 | サブウェー |
 | Fruit | 水果 | フルーツ |
 | Run | 跑 | ラン |
+| Mudweiser (brewery) | 泥威啤酒厂 (from 百威) | マドワイザー醸造所 (from バドワイザー) | Local brand, one syllable changed. Not 泥德威泽 / マッドワイザー. |
+| Uniformal (studios) | 环服影城 (from 环球影城) | ユニフォーマル・スタジオ (pending QC: the local name is ユニバーサル) | zh is set. ja needs a local-name parody (see below). |
 
 ## Style rules for the translators
 
