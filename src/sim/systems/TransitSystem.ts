@@ -209,6 +209,7 @@ export class TransitSystem {
   private _lastInputHash = NaN;
   private _lastRoadHash = NaN;
   private _lotAccessTable: Int32Array | null = null;   // see _lotAccess
+  private _spare: { dist: Float32Array; parent: Int32Array; order: Int32Array; doorCap: Float32Array } | null = null;   // see _floodSteps
   private _lotAccessStale = true;
   private _lotAccessFor = -1;
   private _roadTilesMemo: { world: World | null; layout: number; edits: number; hash: number } = { world: null, layout: -1, edits: -1, hash: 0 };
@@ -250,6 +251,8 @@ export class TransitSystem {
   private _own: boolean[] = [];
   /** Off: every market gets its own arrays at once, as before (tests compare the two). */
   static shareIdleMarkets = true;
+  /** How many nodes a step of a flood takes off its heap (_floodSteps). A test sets it low to pause inside small floods. */
+  static floodPopsAStep = 4096;
   // ── Rail ──
   // Track nodes (tile + n), and every node the list-based loops must visit:
   // the roads, then the track nodes (the road list itself while there is no track).
@@ -520,6 +523,7 @@ export class TransitSystem {
       this._doorStart = new Float32Array(n);
       this._onward = new Float32Array(nn);
       this._route = null;
+      this._spare = null;
       this._retryFlow = null; this._doorOf = null; this._doorWant = null; this._placeRoom = null; this._doorShut = null;
       this._cost = new Float32Array(nn);
       // The flood's heap grows as it needs to (_push), so it holds what the biggest flood so far needed.
@@ -686,7 +690,6 @@ export class TransitSystem {
 
   private *_finishSteps(world: World): Steps {
     const { width, height } = world.grid;
-    const n = width * height;
     const roadClass = world.layers.roadClass;
     const zone      = world.layers.zone;
     const T = BALANCE.transit;
@@ -698,31 +701,31 @@ export class TransitSystem {
     // with the roads as slow as the final volumes make them.
     this._updateCosts(world);
     this._ride(true);   // people look for homes, shops and jobs by train too
-    this._flood(world, ZONE_R, data.toR, 1);
+    yield* this._floodSteps(world, ZONE_R, data.toR, 1);
     yield;
     // Likewise the way to shops and jobs without the doors buildings add (see Accessibility).
     const shopsK = data.markets.indexOf(data.shopping), jobsK = data.markets.indexOf(data.jobs);
     let toShops = data.shopping.field, toJobs = data.jobs.field;
     if (this._extraDoorCount[shopsK] > 0) {
-      toShops = this._zoneShops ??= makeTrafficField(NODES_PER_TILE * n);
-      this._flood(world, ZONE_C, toShops, 1);
+      toShops = this._zoneShops ??= this._newField();
+      yield* this._floodSteps(world, ZONE_C, toShops, 1);
       yield;
     }
     if (this._extraDoorCount[jobsK] > 0) {
-      toJobs = this._zoneJobs ??= makeTrafficField(NODES_PER_TILE * n);
-      this._flood(world, ZONE_I, toJobs, 1);
+      toJobs = this._zoneJobs ??= this._newField();
+      yield* this._floodSteps(world, ZONE_I, toJobs, 1);
       yield;
     }
     // And the way to customers and workers: homes, plus buildings that send shoppers or job seekers.
     let toCustomers = data.toR, toWorkers = data.toR;
     if (this._extraTripCount[shopsK] > 0) {
-      toCustomers = this._customers ??= makeTrafficField(NODES_PER_TILE * n);
-      this._flood(world, ZONE_R, toCustomers, 1, undefined, 'shopping');
+      toCustomers = this._customers ??= this._newField();
+      yield* this._floodSteps(world, ZONE_R, toCustomers, 1, undefined, 'shopping');
       yield;
     }
     if (this._extraTripCount[jobsK] > 0) {
-      toWorkers = this._workers ??= makeTrafficField(NODES_PER_TILE * n);
-      this._flood(world, ZONE_R, toWorkers, 1, undefined, 'jobs');
+      toWorkers = this._workers ??= this._newField();
+      yield* this._floodSteps(world, ZONE_R, toWorkers, 1, undefined, 'jobs');
       yield;
     }
     data.toShops = toShops; data.toJobs = toJobs; data.toCustomers = toCustomers; data.toWorkers = toWorkers;
@@ -782,15 +785,30 @@ export class TransitSystem {
    * tiles, so anything stored on a tile that has stopped being a road has to
    * be wiped here. The one whole-map loop in the system besides the input scan.
    */
+  /** A field for this map, its travel times Infinity and its doors 0 everywhere (as _clearOffRoad leaves the others). */
+  private _newField(): TrafficField {
+    const field = makeTrafficField(NODES_PER_TILE * this._n);
+    field.dist.fill(Infinity);
+    return field;
+  }
+
+  /** The flood's spare arrays (_floodSteps). */
+  private _newSpare(nn: number): { dist: Float32Array; parent: Int32Array; order: Int32Array; doorCap: Float32Array } {
+    return { dist: new Float32Array(nn).fill(Infinity), parent: new Int32Array(nn), order: new Int32Array(nn), doorCap: new Float32Array(nn) };
+  }
+
   private _clearOffRoad(world: World): void {
     const n = this._n;
     const roadClass = world.layers.roadClass;
     const data = this._data;
-    for (const field of [data.toR, ...data.markets.map(m => m.field)]) {
+    for (const field of [data.toR, ...data.markets.map(m => m.field), this._zoneShops, this._zoneJobs, this._customers, this._workers, this._route]) {
+      if (!field) continue;
       field.dist.fill(Infinity);
       field.doorCap.fill(0);
       field.doorLoad.fill(0);
     }
+    // The flood's spare arrays are swapped into fields (_floodSteps): alike off the node list too.
+    if (this._spare) { this._spare.dist.fill(Infinity); this._spare.doorCap.fill(0); }
     this._flow.fill(0);
     this._raw.fill(0);
     const cost = this._cost;
@@ -1206,7 +1224,7 @@ export class TransitSystem {
       // People take a train when it is faster; freight never does.
       this._ride(def.rides === true);
       this._curWeight = marketWeight(def);
-      this._flood(world, def.dest, field, marketCapacity(def), def.key);
+      yield* this._floodSteps(world, def.dest, field, marketCapacity(def), def.key);
       // A pause between the pieces of a market's round (a round was 46–74 ms on a full Large map,
       // docs/TICK_SPREAD_LAB.md). The market's way (field) is whole here and its traffic (volume) is the last
       // round's until _merge; the scratch arrays between the pieces are this system's own, and nothing else
@@ -1265,20 +1283,32 @@ export class TransitSystem {
    * trips are destinations as well (for the way to customers and workers).
    */
   private _flood(world: World, zoneType: number, field: TrafficField, capPerLevel: number, market?: MarketKey, sendersOf?: MarketKey, shut?: Uint8Array): void {
+    runSteps(this._floodSteps(world, zoneType, field, capPerLevel, market, sendersOf, shut));
+  }
+
+  /**
+   * _flood in steps (System.steps): a pause every `floodPopsAStep` nodes taken off the heap, so one flood of
+   * a big city does not hold a frame (it was the last piece of a pass that could not be cut: 20–30 ms on a
+   * full Large map). Only a flood of more nodes than that is split. Its new map is made in a SPARE set of arrays and swapped into `field` when it is whole,
+   * so nothing that reads the field while the flood is paused (the overlay, Inspect, the cars) ever sees it
+   * half made: it reads the last whole one. The arrays `field` gives up become the spare. That works because
+   * every field's arrays are alike off the node list (dist Infinity, doorCap 0: _newField, _clearOffRoad).
+   */
+  private *_floodSteps(world: World, zoneType: number, field: TrafficField, capPerLevel: number, market?: MarketKey, sendersOf?: MarketKey, shut?: Uint8Array): Steps {
     const roadClass = world.layers.roadClass;
     const zone      = world.layers.zone;
     const dev       = world.layers.devLevel;
-    const cost = this._cost;
-    const { dist, parent, order, doorCap } = field;
-    const nb = this._nb;
+    // A flood that cannot be split (no more nodes than a step takes) is made in the field itself, as it always
+    // was, with no pause: so only a city big enough to need the pauses carries the spare arrays.
+    const split = this._nodeCount > TransitSystem.floodPopsAStep;
+    const spare = split ? (this._spare ??= this._newSpare(field.dist.length)) : null;
+    const { dist, parent, order, doorCap } = spare ?? field;
     const roads = this._roads, roadCount = this._roadCount;
     const lots = this._lots, lotCount = this._lotCount;
 
     const nodes = this._nodes, nodeCount = this._nodeCount;
     for (let k = 0; k < nodeCount; k++) { const ri = nodes[k]; dist[ri] = Infinity; doorCap[ri] = 0; }
     this._heapSize = 0;
-    const useRail = this._useRail, usePortals = this._usePortals;
-    const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
 
     // Each lot's access roads come from _lotAccess (worked out once per change of the city, not per flood).
     const access = this._lotAccess(world);
@@ -1323,8 +1353,6 @@ export class TransitSystem {
         doorCap[ri] += cap; bldCap[ri] += cap;
       });
     }
-    field.handicapped = handicapped;
-
     if (sendersOf !== undefined) {
       extraTrips(world, sendersOf, (ri, trips, railLevel = 0) => {
         if (!(trips > 0) || ri < 0 || ri >= roadClass.length || railLevel !== 0) return;   // riders already on a train are nobody's customers at the track
@@ -1351,7 +1379,26 @@ export class TransitSystem {
     }
 
     let count = 0;
-    while (this._heapSize > 0) {
+    for (;;) {
+      count = this._floodRun(dist, parent, order, count, split ? TransitSystem.floodPopsAStep : Infinity);
+      if (this._heapSize === 0) break;
+      yield;
+    }
+    if (spare) {
+      // Whole: swap it in. What the field held becomes the spare for the next flood.
+      spare.dist = field.dist; spare.parent = field.parent; spare.order = field.order; spare.doorCap = field.doorCap;
+      field.dist = dist; field.parent = parent; field.order = order; field.doorCap = doorCap;
+    }
+    field.count = count;
+    field.handicapped = handicapped;
+  }
+
+  /** The flood's main loop: take up to `limit` nodes off the heap. Returns the count of nodes in `order` so far. */
+  private _floodRun(dist: Float32Array, parent: Int32Array, order: Int32Array, count: number, limit: number): number {
+    const cost = this._cost, nb = this._nb;
+    const useRail = this._useRail, usePortals = this._usePortals;
+    const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
+    while (this._heapSize > 0 && limit-- > 0) {
       const key = this._heapKey[0];
       const cur = this._pop();
       if (key > dist[cur]) continue; // stale heap entry
@@ -1385,7 +1432,7 @@ export class TransitSystem {
         }
       }
     }
-    field.count = count;
+    return count;
   }
 
   /**
@@ -1572,7 +1619,7 @@ export class TransitSystem {
       if (field.parent[i] < 0 && shut[i] === 0 && (room[i] > 1e-6 || (this._unlimitedDoor !== undefined && i < this._n && this._unlimitedDoor(i)))) any = true;
     }
     if (!any) { field.stranded += turnedAway; return; }
-    const route = this._route ??= makeTrafficField(NODES_PER_TILE * this._n);
+    const route = this._route ??= this._newField();
     this._flood(world, def.dest, route, marketCapacity(def), def.key, undefined, shut);
     // Trips with no way to an open door, or one beyond the market's reach, stay home.
     const reach = marketReach(def);
@@ -1742,7 +1789,7 @@ export class TransitSystem {
     }
     if (!any) return;
 
-    const route = this._route ??= makeTrafficField(NODES_PER_TILE * this._n);
+    const route = this._route ??= this._newField();
     this._flood(world, zoneType, route, capPerLevel);
     if (route.count === 0) return;
     const onward = this._onward;
