@@ -1399,7 +1399,7 @@ function updatePanels(now: number): void {
   setHud(statMoneyTrend, TREND_GLYPH[trend]);
   statMoneyTrend.classList.toggle('up', trend === 'up' || trend === 'up2');
   statMoneyTrend.classList.toggle('down', trend === 'down' || trend === 'down2');
-  const net = income - expenses;
+  const net = (income - expenses) * BALANCE.ticksPerDay;
   statMoneyTrend.title = t('ui.hud.moneyTrend', { amount: (net > 0 ? '+' : '') + formatMoney(net) });
   debtUi.update();
   toastPanel.checkFull(state.world);

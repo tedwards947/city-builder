@@ -8,6 +8,7 @@ import { railLinks, stationGrowthMask, stationPeak } from '../sim/rail';
 import { transitIsFree } from '../sim/ordinances';
 import { connectionTradeAt } from '../sim/connectionTraffic';
 import { loadParams } from './loadLine';
+import { perDay, daysText } from './perDay';
 import { roadCapacity, trafficVolume, railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
 import { hasFreeway, freewayOpenEnd } from '../sim/freeway';
 import { freewayEntryLead, connectionTiles } from '../sim/connections';
@@ -367,8 +368,8 @@ function attractionRows(world: World, tx: number, ty: number, _kind: number): st
     const fill = a.capacity > 0 ? Math.min(1, a.arrivals / a.capacity) : 0;
     html += `<div class="ti-detail ti-seats"><span>${t("ui.tileInfo.attractionVisitors", loadParams(a.arrivals, a.capacity, n1))}</span></div>`;
     html += `<div class="ti-meter"><span style="width:${(fill * 100).toFixed(1)}%"></span></div>`;
-    if (a.income > 0) html += `<div class="ti-detail">${t("ui.tileInfo.attractionEarns", {amount: Math.round(a.income).toLocaleString("en-US")})}</div>`;
-    if (a.toShops > 0) html += `<div class="ti-detail">${t("ui.tileInfo.attractionToShops", {n: a.toShops})}</div>`;
+    if (a.income > 0) html += `<div class="ti-detail">${t("ui.tileInfo.attractionEarns", {amount: Math.round(perDay(a.income)).toLocaleString("en-US")})}</div>`;
+    if (a.toShops > 0) html += `<div class="ti-detail">${t("ui.tileInfo.attractionToShops", {n: Math.round(perDay(a.toShops))})}</div>`;
   }
   if (a.pull > 0 && !hasGateway(world)) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.tileInfo.attractionResidentsOnly")}</div>`;
   return html;
@@ -464,8 +465,8 @@ function airportRows(world: World, tx: number, ty: number): string {
       html += `<div class="ti-detail ti-seats"><span>${t("ui.tileInfo.airportPerTick", loadParams(pax.trips, pax.capacity))}</span></div>`;
       html += `<div class="ti-meter"><span style="width:${(fill * 100).toFixed(1)}%"></span></div>`;
     }
-    if (trips.income > 0) html += `<div class="ti-detail">${t("ui.tileInfo.airportEarns", {amount: Math.round(trips.income).toLocaleString("en-US")})}</div>`;
-    const sent = (k: string) => Math.round(trips.sends.find((m) => m.market === k)?.trips ?? 0);
+    if (trips.income > 0) html += `<div class="ti-detail">${t("ui.tileInfo.airportEarns", {amount: Math.round(perDay(trips.income)).toLocaleString("en-US")})}</div>`;
+    const sent = (k: string) => Math.round(perDay(trips.sends.find((m) => m.market === k)?.trips ?? 0));
     if (trips.sends.length > 0) html += `<div class="ti-detail">${t("ui.tileInfo.airportArrivals", {shops: sent("shopping"), jobs: sent("jobs")})}</div>`;
     const boost = row?.demandMult?.C ?? 1;
     if (boost > 1) html += `<div class="ti-detail">${t("ui.tileInfo.airportDemand", {pct: Math.round((boost - 1) * 100)})}</div>`;
@@ -564,7 +565,7 @@ export function connectionRows(world: World, i: number): string {
   let html = `<div class="ti-detail">${t("ui.tileInfo.connectionPoint")}</div><div class="ti-detail">${t("ui.tileInfo.connectionJoined")}</div>`;
   if (c.open) {
     html += `<div class="ti-detail">${t("ui.tileInfo.connectionVisitors", {...loadParams(c.visitorsIn, c.visitorsCapacity, n)})}</div>`;
-    html += `<div class="ti-detail">${t("ui.tileInfo.connectionExports", {...loadParams(c.exports, c.exportCapacity, n), amount: Math.round(c.income).toLocaleString("en-US")})}</div>`;
+    html += `<div class="ti-detail">${t("ui.tileInfo.connectionExports", {...loadParams(c.exports, c.exportCapacity, n), amount: Math.round(perDay(c.income)).toLocaleString("en-US")})}</div>`;
     html += `<div class="ti-detail">${t("ui.tileInfo.connectionResidents", loadParams(c.residentsOut, c.residentsOutCapacity, n))}</div>`;
     if (c.commutersCapacity > 0) html += `<div class="ti-detail">${t(c.kind === 'highway' ? "ui.tileInfo.connectionCommuters" : "ui.tileInfo.connectionCommutersRail", loadParams(c.commutersIn, c.commutersCapacity, n))}</div>`;
   }
@@ -583,7 +584,7 @@ function stationRows(world: World, tx: number, ty: number, kind: number): string
     const anchor = st ? world.grid.idx(st.tx, st.ty) : world.buildingAnchorAt(i);
     const boardings = world.traffic?.rail.stations.find((s) => s.anchor === anchor)?.boardings ?? 0;
     html += `<div class="ti-detail">${t("ui.tileInfo.stationBoardings", {n: Math.round(boardings).toLocaleString("en-US")})}</div>`;
-    const fares = boardings * BALANCE.rail.fare;
+    const fares = perDay(boardings * BALANCE.rail.fare);
     if (transitIsFree(world)) html += `<div class="ti-detail">${t("ui.tileInfo.stationFree")}</div>`;
     else if (fares > 0) html += `<div class="ti-detail">${t("ui.tileInfo.stationEarns", {amount: Math.round(fares).toLocaleString("en-US")})}</div>`;
   }
@@ -826,7 +827,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       }
 
       if (fire > 0) {
-        html += `<div class="ti-detail" style="color:#f60;font-weight:bold">${t("common.onFire")} ${t("common.ticksLeft", {ticks: fire})}</div>`;
+        html += `<div class="ti-detail" style="color:#f60;font-weight:bold">${t("common.onFire")} ${daysText("common.daysLeftOne", "common.daysLeftMany", fire)}</div>`;
       }
       html += pcRows(world, tx, ty);
       html += trustRow(world, tx, ty);
@@ -898,7 +899,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (lot && lot.residents > 0) html += `<div class="ti-detail">${t("ui.tileInfo.bigLotResidents", {count: lot.residents})}</div>`;
       html += problemChips(world, i);
       if (fire > 0) {
-        html += `<div class="ti-detail" style="color:#f60;font-weight:bold">${t("common.onFire")} ${t("common.ticksLeft", {ticks: fire})}</div>`;
+        html += `<div class="ti-detail" style="color:#f60;font-weight:bold">${t("common.onFire")} ${daysText("common.daysLeftOne", "common.daysLeftMany", fire)}</div>`;
       }
       // The Details block: everything that is not a problem right now. (?debug=true opens it and adds the raw numbers.)
       let det = "";
@@ -965,7 +966,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
           det += `<div class="ti-detail" style="color:${sickColor}">${t("ui.tileInfo.sickness", {value: sick, label: t(sickKey)})}${!world.layers.hospital[i] ? t("sickness.noHospital") : ""}</div>`;
         }
         const rd = world.layers.recentDeath[i];
-        if (rd > 0) html += `<div class="ti-detail" style="color:#ccd;font-weight:bold">${t("ui.tileInfo.recentDeath", {ticks: rd})}</div>`;
+        if (rd > 0) html += `<div class="ti-detail" style="color:#ccd;font-weight:bold">${daysText("ui.tileInfo.recentDeathOne", "ui.tileInfo.recentDeathMany", rd)}</div>`;
       }
       if (fireRisk > 0) det += `<div class="ti-detail" style="color:#f80">${t("ui.tileInfo.fireRisk", {value: fireRisk, label: t(level3(fireRisk))})}</div>`;
 
