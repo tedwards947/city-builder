@@ -9,6 +9,7 @@
  * Track pieces come from a tile's links (sim/rail.ts `railLinks`): a straight for opposite
  * sides, a quarter turn round the shared corner for a bend, both at a junction.
  */
+import { artImage } from '../frameReport';
 import { LINK_N, LINK_E, LINK_S, LINK_W, railLinks } from '../../sim/rail';
 import type { World } from '../../sim/World';
 import { subwayPlatform, overheadPlatform } from '../../sim/buildingShapes';
@@ -122,7 +123,7 @@ function load(): Record<string, Loaded> {
   const base = import.meta.env.BASE_URL;
   sprites = {};
   for (const name of Object.keys(RAIL_SPRITES)) {
-    const img = new Image();
+    const img = artImage();
     img.src = `${base}sprites/clay/rail/${name}.png`;
     sprites[name] = { img };
   }

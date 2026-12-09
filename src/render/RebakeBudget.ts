@@ -12,6 +12,8 @@
 //   // when a cached picture was made at another size:
 //   if (rebake.allow(tile)) { ...re-make it at `tile`... } else { ...draw it stretched... }
 
+import { noteSettling } from './frameReport';
+
 export class RebakeBudget {
   private readonly perFrame: number;
   private readonly settleMs: number;
@@ -39,7 +41,7 @@ export class RebakeBudget {
    */
   allow(size: number): boolean {
     if (size !== this.size) return true;
-    if (this.left <= 0) return false;
+    if (this.left <= 0) { noteSettling(); return false; }   // drawn stretched this frame: a later one re-makes it
     this.left--;
     return true;
   }

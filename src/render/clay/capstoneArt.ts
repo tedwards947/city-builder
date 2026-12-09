@@ -23,6 +23,7 @@
 // stretches them to 0.905 (PLOT_ASPECT), so the painting's ground lands a
 // little forward of the guide: `ground()` makes the same shift.
 
+import { artImage } from '../frameReport';
 import {
   BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY,
 } from '../../sim/constants';
@@ -84,7 +85,7 @@ function plane(name: string): HTMLImageElement | null {
   let img = planes[name];
   if (!img) {
     if (typeof Image === 'undefined') return null;
-    img = planes[name] = new Image();
+    img = planes[name] = artImage();
     img.src = `${import.meta.env.BASE_URL}sprites/clay/capstones/${name}.png`;
   }
   return img.complete && img.naturalWidth > 0 ? img : null;

@@ -5,6 +5,7 @@
 // away over a minute or so. Painted props from art/clay-set/raw-leisure, cut by
 // art/clay-set/port-sheet.mjs (… leisure) at 128 px a tile.
 
+import { artImage } from '../frameReport';
 import type { World } from '../../sim/World';
 import { BUILDING_BEACH_PARK, BUILDING_LIDO } from '../../sim/constants';
 import { beachTilesNear } from '../../sim/leisure';
@@ -17,7 +18,7 @@ function load(): void {
   started = true;
   const base = import.meta.env.BASE_URL;
   for (const name of Object.keys(LEISURE_SPRITES)) {
-    const img = new Image();
+    const img = artImage();
     img.src = `${base}sprites/clay/leisure/${name}.png`;
     imgs[name] = img;
   }

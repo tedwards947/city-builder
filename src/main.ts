@@ -129,8 +129,17 @@ const camera       = new Camera(window.innerWidth, window.innerHeight);
 const renderer     = new CanvasRenderer(canvas);
 const trafficOverlay = new TrafficOverlay();
 
+/**
+ * The map's pixels per CSS pixel: the screen's, at most 2, and at most 1.5 on a touch screen (owner, 2026-12-09: a
+ * phone fills ~44% fewer pixels at 1.5 than at 2, with little to see in it at arm's length; battery first).
+ */
+function mapDpr(): number {
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  return Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+}
+
 function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = mapDpr();
   canvas.width  = Math.floor(window.innerWidth  * dpr);
   canvas.height = Math.floor(window.innerHeight * dpr);
   canvas.style.width  = window.innerWidth  + 'px';

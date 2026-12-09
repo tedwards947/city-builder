@@ -6,6 +6,7 @@
 // when they face north or south; container blocks long side or end on to match.
 // Trolleys run along the booms carrying boxes onto the ship while one is in.
 
+import { artImage } from '../frameReport';
 import { PORT_SPRITES, type PortSpriteMeta } from './portSpriteData';
 
 interface Loaded { img: HTMLImageElement; m: PortSpriteMeta }
@@ -17,7 +18,7 @@ function load(): Record<string, Loaded> | null {
   const base = import.meta.env.BASE_URL;
   sprites = {};
   for (const [name, m] of Object.entries(PORT_SPRITES)) {
-    const img = new Image();
+    const img = artImage();
     img.src = `${base}sprites/clay/port/${name}.png`;
     sprites[name] = { img, m };
   }

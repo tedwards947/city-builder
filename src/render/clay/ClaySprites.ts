@@ -1,3 +1,4 @@
+import { artImage } from '../frameReport';
 import { CLAY_SPRITE_DATA, type ClaySpriteMeta } from './claySpriteData';
 import type { VibeState } from '../SpriteTypes';
 import { GROUND_TONES, applyGroundTone } from './groundTones';
@@ -168,12 +169,12 @@ export function loadClaySprites(): void {
   loadStarted = true;
   const base = import.meta.env.BASE_URL;
   for (const name of TREE_NAMES) {
-    const image = new Image();
+    const image = artImage();
     image.onload = () => { trees[name] = image; treeEpoch++; onLoaded?.(); };
     image.src = `${base}sprites/clay/props/${name}.png`;
   }
   for (const id of Object.keys(CLAY_SPRITE_DATA)) {
-    const image = new Image();
+    const image = artImage();
     image.onload = () => {
       sprites.set(id, {
         id,

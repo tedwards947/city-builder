@@ -15,6 +15,7 @@
 // played back from the clock, so frames cost little. While one is out its aircraft is not drawn parked
 // (capstoneArt asks `aircraftHome`). With reduced motion on, nothing flies.
 
+import { noteMotion, MOTION_FPS } from '../frameReport';
 import type { World } from '../../sim/World';
 import { BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL } from '../../sim/constants';
 import { capstoneWorking } from '../../sim/capstones';
@@ -203,6 +204,7 @@ export function drawCapstoneFlights(ctx: Ctx, world: World, ox: number, oy: numb
       ctx.beginPath(); ctx.moveTo(gx - T * 0.05, sy); ctx.lineTo(gx + T * 0.05, sy); ctx.lineTo(gx + T * 0.55, gy); ctx.lineTo(gx - T * 0.55, gy); ctx.fill();
       ctx.fillStyle = 'rgba(255,244,190,0.3)'; ctx.beginPath(); ctx.ellipse(gx, gy, T * 0.55, T * 0.2, 0, 0, Math.PI * 2); ctx.fill();
     }
+    noteMotion(MOTION_FPS);
     drawAircraft(ctx, f.craft, gx, sy, f.len, T, p.left);
     if (f.heli) drawRotor(ctx, gx + (p.left ? -1 : 1) * 0.6 / 17 * T, sy - 3.1 / 17 * T, T, p.rotor, now);
   }
