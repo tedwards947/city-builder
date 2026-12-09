@@ -664,11 +664,15 @@ for (const { src, w, d } of CAPSTONES) {
 // to grey (`untint`, as the plaza). Game ids are `landmarks/<id>` (clay/landmarkArt.ts).
 const LANDMARKS = [
   { src: 'garden-tower', w: 3, d: 3 }, { src: 'market-hall', w: 4, d: 3, untint: true }, { src: 'signature-office', w: 2, d: 2, untint: true, trimRight: true },
-  // Mudweiser (5×4) and the logistics hub (6×4) are being redrawn lower (owner, 2026-12-09: their first pictures
-  // came out about twice the guides' height).
+  // The hub was redrawn lower (owner, 2026-12-09: its first picture came out about twice its guide's height); its
+  // high-bay wall was squashed to its true 10 floors by hand (the painter kept the old height).
+  // Its yard stood on a thick clay plinth (soil, a stone strip and a dark edge, y 867–935 of the raw): cut below
+  // the yard's front edge so it meets the ground (owner, 2026-12-09: "it needs to be flush with the ground").
+  { src: 'logistics-hub', w: 6, d: 4, cutBelow: 867, untint: true, trimRight: true },
+  // Mudweiser (5×4) is held (owner, 2026-12-09): its in-scale picture lost the brick facade he liked; placeholder.
 ];
 mkdirSync(join(GAME_OUT, 'landmarks'), { recursive: true });
-for (const { src, w, d, untint, trimRight } of LANDMARKS) {
+for (const { src, w, d, untint, trimRight, cutBelow } of LANDMARKS) {
   execFileSync('sips', ['-s', 'format', 'bmp', join(here, 'raw-landmarks', src + '.png'), '--out', tmp], { stdio: 'ignore' });
   let cut = cutout(readBmp(tmp));
   if (untint) for (let i = 0; i < cut.w * cut.h; i++) {
@@ -679,6 +683,8 @@ for (const { src, w, d, untint, trimRight } of LANDMARKS) {
   // A shadow cast on a background that came back pinker than the key (the office tower's): nothing of the building
   // reaches past its plot's right edge, so whatever is there goes.
   if (trimRight) { const pr = findPlot(cut).right; for (let y = 0; y < cut.h; y++) for (let x = pr + 3; x < cut.w; x++) cut.rgba[(y * cut.w + x) * 4 + 3] = 0; }
+  // A plinth the lip trim does not see (several bands of soil and stone): everything below the plot's front edge goes.
+  if (cutBelow !== undefined) { const y0 = Math.round(cutBelow * cut.h / 1024); for (let y = y0; y < cut.h; y++) for (let x = 0; x < cut.w; x++) cut.rgba[(y * cut.w + x) * 4 + 3] = 0; }
   const thinned = thinLip(cut, w);
   const p0 = findPlot(cut), want = (p0.right - p0.left + 1) * ANCHOR_DEPTH * d / w, depth = p0.bottom - plotTop(cut);
   let squash = 1;
