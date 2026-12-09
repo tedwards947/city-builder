@@ -36,6 +36,9 @@ const SIZE = 1.45, LIFEGUARD_SIZE = 1.8;
 const SLOTS = 3;
 /** Bit set on a tile's value when it holds the park's lifeguard tower. */
 const LIFEGUARD = 1;
+/** A heatwave: every umbrella spot is taken and they stay up (render/heatHaze.ts). Set once a frame. */
+let crowd = false;
+export function setBeachCrowd(on: boolean): void { crowd = on; }
 
 const hash = (i: number, salt: number): number => {
   let h = Math.imul(i ^ Math.imul(salt, 0x9e3779b1), 0x85ebca6b);
@@ -68,7 +71,7 @@ function draw(ctx: CanvasRenderingContext2D, name: string, x: number, y: number,
 
 /** How far a spot is popped up (0 folded away … 1 open), on its own cycle of about a minute. */
 function popAt(i: number, slot: number, t: number): number {
-  const period = 45 + hash(i, 11 + slot) * 40, open = 0.8;
+  const period = 45 + hash(i, 11 + slot) * 40, open = crowd ? 0.97 : 0.8;
   const c = ((t / period + hash(i, 21 + slot)) % 1) / open;
   if (c >= 1) return 0;
   const edge = 0.5 / period / open;   // half a second to pop up or fold
@@ -81,7 +84,7 @@ export function drawBeachTile(ctx: CanvasRenderingContext2D, i: number, flags: n
   const s = tile / 128 * SIZE, t = now / 1000;
   if (flags & LIFEGUARD) { draw(ctx, 'lifeguard', sx + tile * 0.5, sy + tile * 0.7, tile / 128 * LIFEGUARD_SIZE, 1); return; }
   for (let slot = 0; slot < SLOTS; slot++) {
-    if (slot > 0 && hash(i, 3 + slot * 17) < 0.5) continue;
+    if (slot > 0 && !crowd && hash(i, 3 + slot * 17) < 0.5) continue;
     const pop = popAt(i, slot, t);
     if (pop <= 0) continue;
     // Each slot keeps to its own third of the tile, so two umbrellas never stand on each other.

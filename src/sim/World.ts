@@ -5,6 +5,7 @@
 import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
 import type { FestivalState } from './festival';
+import type { Happening, HappeningResult, DisasterLevel } from './happenings';
 import type { Marker } from './markers';
 import { generateConnections, reservedAgainst, type Connection } from './connections';
 import type { TutorialState } from '../tutorial/types';
@@ -267,6 +268,15 @@ export class World {
   lastEvent: EventResult | null = null;
   /** The festival (sim/festival.ts; debug prototype): null unless the city bid. Not saved. */
   festival: FestivalState | null = null;
+  /** The city's big events and disasters in progress (sim/happenings.ts). Saved. */
+  happenings: Happening[] = [];
+  /** How the last few ended, for the quest log's scorecard (sim/happenings.ts). Saved. */
+  happeningResults: HappeningResult[] = [];
+  nextHappeningId = 1;
+  /** Disasters: Off (the default; no disasters), Mild, Normal or Harsh (DISASTERS_DESIGN.md). Chosen at New City. Saved. */
+  disasters: DisasterLevel = 'off';
+  /** No disaster is announced before this tick (sim/happenings.ts scheduleDisasters). Saved. */
+  disasterNotBefore = 0;
   /** Points on the map that are not part of the city (sim/markers.ts): the title tour's focus points. Saved. The sim never reads it. */
   markers: Marker[] = [];
   /** The fixed points on the map's edges where a highway or a rail line joins the region (sim/connections.ts). Saved. */

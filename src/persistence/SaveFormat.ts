@@ -109,6 +109,15 @@ export interface WorldSnapshot {
   tutorial?: { step: number; service?: string; forHome?: boolean };
   /** world.connections (sim/connections.ts): the outside connection points. Added without a version bump: missing = worked out on load from the map (what already runs to the edge first). */
   connections?: { kind: string; tile: number; unlockAt?: number }[];
+  /**
+   * Happenings and the disasters setting (sim/happenings.ts). Added without a version bump, each written only
+   * when it is not the default: missing = no happening in progress, no results, disasters Off, no rest.
+   */
+  happenings?: { id: number; kind: string; phase: string; phaseStart: number; phaseEnd: number; activeTicks: number; level: string; data: Record<string, number> }[];
+  happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];
+  nextHappeningId?: number;
+  disasters?: string;
+  disasterNotBefore?: number;
   /** world.eventClock (sim/eventDays.ts). Added without a version bump: missing = the first event is set from the load. */
   eventClock?: { start: number; n: number; judged: number; wanted: number; arrived: number; stuckNow: number; pc: number; pcOwed: number };
   /** The last event's result (sim/eventDays.ts). Added without a version bump: missing = none yet. */

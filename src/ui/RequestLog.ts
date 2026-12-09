@@ -13,6 +13,19 @@ import { daysLeft } from './RequestFeedback';
 import { progressView, areaName } from './requestInfo';
 import type { ProgressView } from './requestInfo';
 import { festivalTargets, type FestivalTargets } from '../sim/festival';
+import { happeningCards, recentResults, happeningDef, type HappeningCard, type HappeningResult } from '../sim/happenings';
+
+/** Line icons for the happenings' cards (24×24, stroked in the card's accent): the heatwave's sun; a disaster's warning; an event's star. */
+const HAPPENING_ICONS: Record<string, string> = {
+  heatwave: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  disaster: '<path d="M12 3.5l9 16H3z"/><path d="M12 9.5v4.5M12 16.8v.2"/>',
+  event: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>',
+};
+function happeningIcon(kind: string): HTMLElement {
+  const box = el('div', 'hp-icon');
+  box.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${HAPPENING_ICONS[kind] ?? (happeningDef(kind)?.disaster ? HAPPENING_ICONS.disaster : HAPPENING_ICONS.event)}</svg>`;
+  return box;
+}
 
 /** Kept up to date by main.ts each frame, so the toolbar can show the tile and its count. */
 export const requestLogState = { open: 0, festival: false };
@@ -74,7 +87,10 @@ export class RequestLog {
       return { req, days: daysLeft(req.deadlineTick, world.tick), view: progressView(world, req) };
     });
     const fest = festivalTargets(world);
-    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (fest ? `|f:${JSON.stringify(fest)}` : '');
+    // Big events and disasters (sim/happenings.ts): one card each in progress, and the scorecards of those just ended.
+    const cards = happeningCards(world), results = recentResults(world);
+    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (fest ? `|f:${JSON.stringify(fest)}` : '')
+      + (cards.length || results.length ? `|h:${JSON.stringify([cards.map((c) => [c.happening.id, c.happening.phase, c.daysLeft, c.targets]), results])}` : '');
     if (sig === this.drawn) return;
     this.drawn = sig;
 
@@ -83,6 +99,9 @@ export class RequestLog {
     head.append(el('span', 'ord-upkeep', rows.length ? t('ui.requests.open', { n: rows.length }) : ''));
     this.root.append(head);
     if (fest) this.root.append(this.festivalCard(fest));
+    for (const c of cards) this.root.append(this.happeningCard(c));
+    for (const r of results) this.root.append(this.resultCard(r));
+    if (rows.length === 0 && (cards.length > 0 || results.length > 0)) return;
     if (rows.length === 0) {
       const empty = el('div', 'rq-empty', t('ui.requests.none'));
       empty.append(el('small', '', t('ui.requests.noneNote')));
@@ -92,6 +111,33 @@ export class RequestLog {
     const list = el('div', 'ord-list');
     for (const { req, days, view } of rows) list.append(this.row(world, req, days, view));
     this.root.append(list);
+  }
+
+  /** A happening in progress: its icon and name, each target with where it stands, and the days until it starts or ends. */
+  private happeningCard(c: HappeningCard): HTMLElement {
+    const h = c.happening, base = `ui.happenings.${h.kind}`;
+    const row = el('div', 'rq-row hp-card' + (happeningDef(h.kind)?.disaster ? ' disaster' : ''));
+    const text = el('div', 'rq-text');
+    text.append(el('b', '', t(`${base}.name`)));
+    for (const g of c.targets) text.append(el('small', g.met ? 'met' : '', (g.met ? '✓ ' : '○ ') + t(`${base}.targets.${g.key}`, { value: g.value, goal: g.goal })));
+    const right = el('div', 'rq-right');
+    right.append(el('span', 'rq-days' + (c.daysLeft <= 5 ? ' soon' : ''), t(h.phase === 'forecast' ? 'ui.happenings.arrivesIn' : 'ui.happenings.daysLeft', { n: c.daysLeft })));
+    row.append(happeningIcon(h.kind), text, right);
+    return row;
+  }
+
+  /** The scorecard of a happening that has just ended: how it went, a line for each thing counted, the political capital. */
+  private resultCard(r: HappeningResult): HTMLElement {
+    const base = `ui.happenings.${r.kind}`;
+    const row = el('div', 'rq-row hp-card ' + (r.success ? 'went-well' : 'went-badly'));
+    const text = el('div', 'rq-text');
+    row.append(happeningIcon(r.kind));
+    text.append(el('b', '', t(`${base}.name`) + ' · ' + t(r.success ? 'ui.happenings.wentWell' : 'ui.happenings.wentBadly')));
+    for (const l of r.lines) text.append(el('small', '', (l.good ? '✓ ' : '✗ ') + t(`${base}.score.${l.key}`, { value: l.value })));
+    const right = el('div', 'rq-right');
+    if (r.pc !== 0) right.append(el('small', '', pcDelta(r.pc)));
+    row.append(text, right);
+    return row;
   }
 
   /** The festival's card (sim/festival.ts, debug prototype): the days left and each target, ticked when met. */

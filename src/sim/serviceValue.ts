@@ -85,7 +85,7 @@ interface KindCoverage {
 }
 
 const cache = new WeakMap<World, Map<number, KindCoverage>>();
-const keys = new WeakMap<World, { edits: number; key: number }>();
+const keys = new WeakMap<World, { edits: number; layout: number; buildings: number; key: number }>();
 
 /**
  * A fingerprint of what coverage walks depend on: each road tile and its class, and each building's
@@ -96,6 +96,11 @@ function coverageKey(world: World): number {
   const edits = world.grid.edits;
   const had = keys.get(world);
   if (had && had.edits === edits) return had.key;
+  // In the game (World.indexOnChange) a road or building changes only through World's calls, which move
+  // layoutVersion: a tile merely marked dirty (a lot growing, most ticks, and many times within a growth pass)
+  // is not a change here. Hashing every road again for each was most of a growth step on a full Large map
+  // (ENGINEER 3, 2026-12-09).
+  if (had && world.indexOnChange && had.layout === world.layoutVersion && had.buildings === world.buildings.length) { had.edits = edits; return had.key; }
   const roadClass = world.layers.roadClass;
   const { roads, roadCount } = world.index;
   let key = 0x811c9dc5 | 0;
@@ -105,7 +110,7 @@ function coverageKey(world: World): number {
   const width = world.grid.width;
   for (const b of world.buildings) { mix(b.ty * width + b.tx); mix(b.kind); }
   mix(world.buildings.length);
-  keys.set(world, { edits, key });
+  keys.set(world, { edits, layout: world.layoutVersion, buildings: world.buildings.length, key });
   return key;
 }
 

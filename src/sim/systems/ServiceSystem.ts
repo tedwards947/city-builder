@@ -101,6 +101,18 @@ export function computeServiceCoverage(
   return covered;
 }
 
+/**
+ * What the last walk of each world found, per kind with a capacity: every building's reach with distances, in
+ * building order. Taken by sim/serviceCapacity.ts instead of walking the whole city again for a query (the UI's
+ * full-building toasts, Inspect). Valid for the map as it was when walked (`edits`, `buildings`).
+ */
+export interface PublishedReaches { edits: number; buildings: number; kinds: Map<number, { capacity: number; reaches: BuildingReach[] }> }
+const published = new WeakMap<World, PublishedReaches>();
+export function publishedReaches(world: World): PublishedReaches | undefined {
+  const p = published.get(world);
+  return p && p.edits === world.grid.edits && p.buildings === world.buildings.length ? p : undefined;
+}
+
 const walkScratch = { n: 0, seen: new Uint32Array(0), covered: new Uint32Array(0), queue: new Int32Array(0), dist: new Uint32Array(0), stamp: 0 };
 
 /** The turn of the `kind` building anchored at (tx, ty), 0 if none stands there (a placing ghost passes its own). */
@@ -268,6 +280,10 @@ export class ServiceSystem {
       if (zone[i] !== ZONE_NONE && dev[i] > 0 && services[i] === 1) covered++;
     }
     world.stats.servicesCoveredZones = covered;
+    // Roads and buildings are as they were at the walk (the key says so), and the layers just written are the only edits since:
+    // the walk's reaches are true for the map as it stands now.
+    const p = published.get(world);
+    if (p) { p.edits = world.grid.edits; p.buildings = world.buildings.length; }
   }
 
   /**
@@ -344,6 +360,10 @@ export class ServiceSystem {
         ...(kind !== b.kind ? { room: Infinity } : {}),
       });
     }
+
+    const kinds = new Map<number, { capacity: number; reaches: BuildingReach[] }>();
+    for (const [kind, entry] of byKind) if (entry.capacity > 0) kinds.set(kind, entry);
+    published.set(world, { edits: world.grid.edits, buildings: world.buildings.length, kinds });
 
     this._kinds = [];
     const seen = this._stampCovered, nearDist = this._nearDist, out = this._outTiles;

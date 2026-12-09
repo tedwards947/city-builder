@@ -9,6 +9,7 @@ import { BUILDING_WATER_TOWER, BUILDING_LARGE_WATER_PLANT } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { capstoneOutputs } from '../capstones';
 import { spreadUtility, utilityDemand } from './utilityCoverage';
+import { heatDemandMult } from '../heatwave';
 
 export class WaterSystem {
   private _inShortage = false;
@@ -20,7 +21,11 @@ export class WaterSystem {
       0, BALANCE.water.propagationRange,
     );
     // Demand from developed zones (abandoned tiles consume nothing).
-    const totalDemand = utilityDemand(world, 1, BALANCE.water.perDevLevel);
+    // A heatwave raises it (sim/heatwave.ts): applied to the total here, after utilityDemand's cache, so one
+    // starting or ending needs no rebuild. Exactly 1 otherwise.
+    const heat = heatDemandMult(world);
+    const baseDemand = utilityDemand(world, 1, BALANCE.water.perDevLevel);
+    const totalDemand = heat === 1 ? baseDemand : Math.round(baseDemand * heat);
     world.stats.waterSupply = totalSupply;
     world.stats.waterDemand = totalDemand;
 

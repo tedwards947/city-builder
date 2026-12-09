@@ -260,6 +260,40 @@ export const BALANCE = {
       59: { id: 'innovationCampus', zone: 'I', rung: 'worldCity', size: [8, 6], max: 1, pcCost: 60, landValue: { bonus: 14, radius: 10 }, capacity: { jobs: 14000 }, ready: false },
     } as Record<number, LandmarkRow>,
   },
+  // ── Disasters (DISASTERS_DESIGN.md, sim/happenings.ts) ──────────────────────
+  // Only when the city's setting says so (world.disasters: Off by default, chosen at New City). EVERY NUMBER
+  // IS A PLACEHOLDER for ENGINEER 3.
+  //   minPopulation  No disaster before the city has this many residents.
+  //   everyDays      A disaster about once every this many game days, by setting (a daily 1-in-N chance).
+  //   restDays       After one is announced, none for this many game days.
+  // The heatwave (sim/heatwave.ts), each by setting where it is a table:
+  //   warningDays    The forecast's length, game days: [least, most].
+  //   days           How long it lasts: [least, most].
+  //   demandMult     The city's demand for power and for water, multiplied.
+  //   coolRadius     A home within this many tiles of water or a park keeps cool.
+  //   sicknessPerDay Added to the sickness (0–255) of a home that is not cool, each day.
+  //   crowdMult      The beach park's and the lido's room, multiplied.
+  //   fireMult       The chance of a fire starting, multiplied (above 1 on Harsh only).
+  //   okShortageDays At most this many days short of power or water, and
+  //   okCoolShare    at least this share of homes kept cool (the average over its days), for it to go well.
+  //   pc             Political capital won if it went well, lost (negative) if badly.
+  disasters: {
+    minPopulation: 20000,
+    everyDays: { mild: 720, normal: 360, harsh: 180 },
+    restDays: { mild: 180, normal: 120, harsh: 60 },
+    heatwave: {
+      warningDays: { mild: [16, 20], normal: [12, 18], harsh: [10, 14] } as Record<'mild' | 'normal' | 'harsh', [number, number]>,
+      days: { mild: [15, 20], normal: [18, 25], harsh: [22, 30] } as Record<'mild' | 'normal' | 'harsh', [number, number]>,
+      demandMult: { mild: 1.3, normal: 1.4, harsh: 1.5 },
+      coolRadius: 5,
+      sicknessPerDay: { mild: 2, normal: 3, harsh: 4 },
+      crowdMult: 2,
+      fireMult: { mild: 1, normal: 1, harsh: 2 },
+      okShortageDays: 2,
+      okCoolShare: 0.6,
+      pc: { good: 25, bad: -20 },
+    },
+  },
   // ── Outside connections (CONNECTIONS_DESIGN.md, sim/connections.ts) ─────────
   // The fixed points on the map's edges where a highway or a rail line joins the region.
   //   minSize    Maps smaller than this (the shorter side, in tiles) get no points.

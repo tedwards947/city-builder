@@ -34,6 +34,7 @@ import { coveredBy } from './serviceValue';
 import { openHighways, openFreeways, freewayEntryLead } from './connections';
 import { openRails } from './connectionRail';
 import { addDoorProvider, addTripProvider, servedAtDoors, ON_FREEWAY, type TrafficField } from './TrafficData';
+import { heatCrowdMult } from './heatwave';
 
 const rows = (): Record<number, LeisureRow> => BALANCE.leisure.kinds;
 const gateways = (): Record<number, number> => BALANCE.leisure.gateways;
@@ -160,7 +161,8 @@ addDoorProvider((world, market, add) => {
   if (market !== 'leisure' || !anyDestinationKind()) return;
   eachAttraction(world, (b, row, roads) => {
     const handicap = leisureHandicap(b.kind);
-    for (const ri of roads) add(ri, row.capacity! / roads.length, handicap);
+    const room = row.capacity! * heatCrowdMult(world, b.kind);   // the beach and the lido crowd in a heatwave (sim/heatwave.ts): × exactly 1 otherwise
+    for (const ri of roads) add(ri, room / roads.length, handicap);
   });
 });
 
@@ -290,14 +292,17 @@ export function leisureReachAt(world: World, i: number, door: number = i): numbe
   return best < reach ? 1 - best / reach : 0;
 }
 
-const parkCache = new WeakMap<World, { tick: number; edits: number; cov: ReadonlyMap<number, number> }>();
+const parkCache = new WeakMap<World, { tick: number; edits: number; layout: number; buildings: number; cov: ReadonlyMap<number, number> }>();
 
 /** Park coverage (every kind in the park group), asked for once a tick at most: growth asks home by home. */
 function parkCoverage(world: World): ReadonlyMap<number, number> {
   const c = parkCache.get(world);
   if (c && c.tick === world.tick && c.edits === world.grid.edits) return c.cov;
+  // In the game a lot growing marks its tile dirty (edits moves) many times within one growth pass, which asks
+  // here home by home: only a road or building change (layoutVersion, World.indexOnChange) is a change to this.
+  if (c && c.tick === world.tick && world.indexOnChange && c.layout === world.layoutVersion && c.buildings === world.buildings.length) { c.edits = world.grid.edits; return c.cov; }
   const cov = coveredBy(world, BUILDING_PARK);
-  parkCache.set(world, { tick: world.tick, edits: world.grid.edits, cov });
+  parkCache.set(world, { tick: world.tick, edits: world.grid.edits, layout: world.layoutVersion, buildings: world.buildings.length, cov });
   return cov;
 }
 

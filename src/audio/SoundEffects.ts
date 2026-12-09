@@ -33,6 +33,7 @@ import { eventStatus, eventVenue } from '../sim/eventDays';
 import { buildingShape } from '../sim/buildingShapes';
 import { BALANCE } from '../data/balance';
 import { rungs } from '../sim/growthLadder';
+import { activeHappening } from '../sim/happenings';
 
 /** Overall level of the effects at full volume, set by ear against the music. */
 const SFX_BASE = 0.45;
@@ -43,6 +44,8 @@ const ROOM_WET = 0.22;
 const VOLUME_KEY = 'city-builder.sfxVolume';
 /** A train still running on screen rumbles again after this long (ms). */
 const RERUMBLE_MS = 25_000;
+/** The heatwave ambience's strength by the disasters setting it was announced at. */
+const HEAT_LEVEL: Record<string, number> = { mild: 0.4, normal: 0.7, harsh: 1 };
 
 /** Least time between two plays of a sound, in ms. Sounds not listed: 60 ms. */
 const GAP: Partial<Record<SfxName, number>> = {
@@ -500,6 +503,10 @@ export class SoundEffects {
       if (n > 0) jam = Math.max(0, Math.min(1, (sum / n - 100) / 120));
     }
     this.runLoop('trafficJam', 'trafficJam', this.ambience, jam > 0.05 ? 0.4 + 0.6 * jam : 0, jam);
+
+    // A heatwave under way (sim/happenings.ts, read only): cicadas and heavy air, as hard as it hits.
+    const heat = activeHappening(world, 'heatwave');
+    this.runLoop('heatwave', 'heatwave', this.ambience, heat ? 1 : 0, heat ? HEAT_LEVEL[heat.level] ?? 0.7 : 0);
 
     this.listenTrains(world, performance.now());
     this.listenStadium(world);

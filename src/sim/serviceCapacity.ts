@@ -23,7 +23,7 @@
 import type { World } from './World';
 import { ZONE_R } from './constants';
 import { BALANCE } from '../data/balance';
-import { computeServiceCoverage } from './systems/ServiceSystem';
+import { computeServiceCoverage, publishedReaches } from './systems/ServiceSystem';
 import { isServiceCapstone, serviceBaseKind, serviceRange } from './capstones';
 
 /** Residents a building of `kind` can serve; 0 = no limit (reach alone decides). */
@@ -201,9 +201,12 @@ function kindSeating(world: World, kind: number): KindSeating {
   const have = byKind.get(kind);
   if (have && have.edits === world.grid.edits && have.day === day && have.range === range && have.capacity === capacity) return have;
 
-  const reaches: BuildingReach[] = [];
+  // The walk ServiceSystem made for this map (same tiles, order and distances), when it is still the map as it is.
+  const walked = publishedReaches(world)?.kinds.get(kind);
+  const reaches: BuildingReach[] = walked && walked.capacity === capacity ? walked.reaches : [];
   const indexOf = new Map<number, number>();
-  for (const b of world.buildings) {
+  if (reaches.length > 0) for (let k = 0; k < reaches.length; k++) indexOf.set(reaches[k].anchor, k);
+  else for (const b of world.buildings) {
     if (serviceBaseKind(b.kind) !== kind) continue;
     const r = buildingReach(world, b.tx, b.ty, b.kind);
     indexOf.set(r.anchor, reaches.length);
