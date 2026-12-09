@@ -558,6 +558,20 @@ export const ja: DeepPartial<TranslationSchema> = {
       title: "{n} 人の住民",
       body: "市が成長しています",
     },
+    landmarks: {
+      title: "ランドマーク",
+      hint: "都市ごとに 1 つずつ。",
+      unlocksAt: "{title}（{n} 人）で解放",
+      built: "建設済み",
+      soon: "近日公開",
+      homes: "住宅",
+      shops: "店舗・オフィス",
+      industry: "工業",
+      residents: "{n} 人の住民",
+      jobs: "{n} 件の仕事",
+      shoppers: "{n} 人の買い物客",
+      visitors: "{n} 人の観光客",
+    },
     ladder: {
       titles: { town: "町", city: "市", bigCity: "大都市", metropolis: "メトロポリス", megacity: "メガシティ", worldCity: "世界都市" },
       reached: {

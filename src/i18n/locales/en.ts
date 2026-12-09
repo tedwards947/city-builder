@@ -556,6 +556,20 @@ export const en: TranslationSchema = {
       title: "{n} residents",
       body: "The city is growing up",
     },
+    landmarks: {
+      title: "Landmarks",
+      hint: "One of each per city.",
+      unlocksAt: "Unlocks at {title} ({n} residents)",
+      built: "Built",
+      soon: "Coming soon",
+      homes: "Homes",
+      shops: "Shops and offices",
+      industry: "Industry",
+      residents: "{n} residents",
+      jobs: "{n} jobs",
+      shoppers: "{n} shoppers",
+      visitors: "{n} visitors",
+    },
     ladder: {
       titles: { town: "Town", city: "City", bigCity: "Big City", metropolis: "Metropolis", megacity: "Megacity", worldCity: "World City" },
       reached: {

@@ -7,6 +7,7 @@
 // a family; to add a family, add an entry.
 
 import { perDay } from './perDay';
+import { landmarkToolKind } from '../sim/landmarks';
 import { DEBUG } from '../debug';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { BRUSH_RADII, landscapeBrush, setLandscapeBrush, treeChoice, setTreeChoice } from '../input/landscape';
@@ -243,7 +244,7 @@ function flatCost(tool: Tool): number | undefined {
 
 /** The building a tool places, if it places one. */
 export function buildingKindForTool(tool: Tool): number | undefined {
-  return BUILDING_KIND[tool];
+  return BUILDING_KIND[tool] ?? landmarkToolKind(tool);   // a landmark's tool is not on the toolbar (ui/LandmarkPanel.ts)
 }
 
 /**
@@ -276,7 +277,7 @@ export function toolPrice(tool: Tool): { cost?: string; amount?: string; upkeep?
     const rc = BALANCE.roadClasses[roadClass], price = money(rc.cost);
     return { cost: t('ui.toolbar.perTile', { price }), amount: price, upkeep: t('ui.toolbar.perTilePerDay', { price: money(roundCents(perDay(rc.maintenance))) }) };
   }
-  const kind = BUILDING_KIND[tool];
+  const kind = buildingKindForTool(tool);
   if (kind !== undefined) {
     const b = BALANCE.buildings[kind], price = money(b.cost);
     return { cost: price, amount: price, upkeep: t('ui.toolbar.perDayUpkeep', { price: money(roundCents(perDay(buildingUpkeep(kind)))) }) };

@@ -32,6 +32,7 @@ import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import type { LandmarkNeed } from './sim/landmarks';
+import { LandmarkPanel, landmarkPicker, openLandmarks } from './ui/LandmarkPanel';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -191,6 +192,8 @@ if (DEBUG) {
   (window as unknown as { __city: unknown }).__city = {
     get world() { return state.world; },
     get scheduler() { return state.scheduler; },
+    /** Open the Landmarks picker (as the toolbar's button will). */
+    openLandmarks,
     camera,
     /** The renderer: `renderer.structures.bytes` / `.peakBytes` is the standing layer's memory (debug, for measuring). */
     renderer,
@@ -562,6 +565,9 @@ if (DEBUG) {
 // ── Event Listeners ───────────────────────────────────────────────────────────
 
 const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () => state.world);
+// The Landmarks picker (ui/LandmarkPanel.ts): the toolbar's Landmarks button calls openLandmarks().
+const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool));
+landmarkPicker.open = () => landmarkPanel.toggle();
 
 // Jumping to a place: a toast about somewhere, or a quest-log row, moves the
 // camera there, and the place is outlined and blinks for a moment.
@@ -873,6 +879,7 @@ window.addEventListener('keydown', (e) => {
   // tool goes back to View.
   if (key === 'escape') {
     if (toolbar.closeFlyout()) return;
+    if (landmarkPanel.close()) return;
     if (ordinancePanel.close()) return;
     if (requestLog.close()) return;
     if (input.autoRoadStart) { input.cancelAutoRoad(); return; }
@@ -1360,6 +1367,7 @@ function updatePanels(now: number): void {
   }
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
+  landmarkPanel.update();
   econPanel.update();
   paneSheetUi.update();
   hudCollapse.setPaneOpen(econPanel.isOpen || ordinancePanel.isOpen || requestLog.isOpen);

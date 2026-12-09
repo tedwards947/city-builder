@@ -32,6 +32,17 @@ export function isLandmarkKind(kind: number): boolean { return rows()[kind] !== 
 /** Every landmark kind, stubs too, lowest number first. */
 export function landmarkKinds(): number[] { return Object.keys(rows()).map(Number).sort((a, b) => a - b); }
 
+/** The tool that places landmark `kind` (input/InputController.ts Tool): 'landmark39'. The Landmarks picker selects it. */
+export function landmarkTool(kind: number): `landmark${number}` { return `landmark${kind}`; }
+
+/** The landmark kind a tool places, or undefined for any other tool. */
+export function landmarkToolKind(tool: string): number | undefined {
+  const m = /^landmark(\d+)$/.exec(tool);
+  if (!m) return undefined;
+  const kind = Number(m[1]);
+  return isLandmarkKind(kind) ? kind : undefined;
+}
+
 /** Residents the city must have had before the landmark `kind` unlocks: its rung's population (0 for an unknown rung or kind). */
 export function landmarkUnlockPopulation(kind: number): number {
   const row = rows()[kind];

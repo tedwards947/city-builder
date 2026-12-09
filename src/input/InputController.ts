@@ -18,6 +18,7 @@
 //
 // Produces Commands via CommandHistory. Never mutates world directly.
 
+import { landmarkToolKind } from '../sim/landmarks';
 import { placeMarkerCommand, removeMarkerCommand } from '../commands/MarkerCommands';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_SURFACE } from '../sim/constants';
 import type { Camera } from '../render/Camera';
@@ -51,7 +52,7 @@ import { planFreeway } from './freewayPlan';
 /** How the road tools lay roads: by dragging, or click a start then click an end. */
 export type RoadMode = 'manual' | 'auto';
 
-export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'subwayCross' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf';
+export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'subwayCross' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf' | `landmark${number}`;   // a landmark's tool (sim/landmarks.ts landmarkTool): picked in the Landmarks panel, not on the toolbar
 
 const ROAD_TOOL_CLASS: Partial<Record<Tool, number>> = {
   // The tool lays the highway class specifically.
@@ -76,7 +77,7 @@ export { placementAnchor } from './placement';
 
 /** The building a tool places, or undefined if it places none. */
 export function buildingKindForPlacing(tool: string): number | undefined {
-  return BUILDING_TOOL_KIND[tool as Tool];
+  return BUILDING_TOOL_KIND[tool as Tool] ?? landmarkToolKind(tool);
 }
 
 /** The road class a tool builds, or undefined if it is not a road tool. */
@@ -143,7 +144,7 @@ export function commandForTool(tool: Tool, tx: number, ty: number, world?: World
   if (level !== undefined) return new BuildTrackCommand(tx, ty, level);
   const zone = ZONE_TOOL_ZONE[tool];
   if (zone !== undefined) return new PaintZoneCommand(tx, ty, zone);
-  const kind = BUILDING_TOOL_KIND[tool];
+  const kind = buildingKindForPlacing(tool);   // a landmark's tool too
   if (kind !== undefined) {
     // With the world to hand, a kind that turns (the seaport) goes the way the preview shows it.
     if (world) { const p = placementFor(world, kind, tx, ty); return new PlaceBuildingCommand(p.tx, p.ty, kind, p.rot); }
@@ -475,7 +476,7 @@ export class InputController {
   /** A tap with `tool` builds something at the tapped tile (so it aims first on touch). An auto road's first tap only marks its start. */
   private _needsConfirm(tool: Tool): boolean {
     if (this._autoRoadTool(tool)) return this.autoRoadStart !== null;
-    return BUILDING_TOOL_KIND[tool] !== undefined || this._zoneFillTool(tool);
+    return buildingKindForPlacing(tool) !== undefined || this._zoneFillTool(tool);
   }
 
   private _tapAction(tile: TilePos): void {
