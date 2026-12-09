@@ -29,7 +29,7 @@ import type { FailReason } from './commands/Command';
 localizeHTML();
 
 import { CommandHistory } from './commands/CommandHistory';
-import { FrameGovernor, type FrameState } from './frameGovernor';
+import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
@@ -1076,16 +1076,16 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   const w = state.world;
   // A dialog over the map (`.modal`): looked for when the player does something, and a few times a second.
   if (governor.live(now) || now - coveredAt > 250) { coveredAt = now; covered = !!document.querySelector('.modal:not(.hidden)'); }
-  // Also while the renderer has pictures left to make (graphics may add `hasWork`): they are made a few a frame.
+  // Also while the renderer has pictures left to make (hasWork): they are made a few a frame.
   const moving = keyPanning || camera.x !== drawn.x || camera.y !== drawn.y || camera.zoom !== drawn.zoom
-    || ((titleUp || tourPreview) && tour.active) || (renderer as { hasWork?: () => boolean }).hasWork?.() === true;
+    || ((titleUp || tourPreview) && tour.active) || renderer.hasWork();
   const changed = w !== drawn.world || w.tick !== drawn.tick || state.history.changes !== drawn.changes || titleUp !== drawn.title
     || w.grid.dirtyChunks.size > 0 || state.transit.settlingAfterEdit;
-  // The renderer's word that nothing in view moves and it has no pictures left to make (graphics adds
-  // `canRest`; until then the map never rests). The traffic overlay and the tutorial draw by the clock too.
-  const canRest = (renderer as { canRest?: () => boolean }).canRest?.() === true
-    && !drawn.marks && overlay !== 'traffic' && !tutorial.active && !titleUp;
-  return { moving, changed, canRest, covered };
+  // The rate the last draw's moving things need (render/frameReport.ts: 30 with cars in view, 10 with only
+  // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay, the tutorial and the title
+  // draw by the clock outside that report: the full ambient rate for them.
+  const fps = drawn.marks || overlay === 'traffic' || tutorial.active || titleUp ? FRAME_RATES.ambient : renderer.frameReport.fps;
+  return { moving, changed, fps, covered };
 }
 
 function noteDrawn(): void {

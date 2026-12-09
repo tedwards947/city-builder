@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { FrameGovernor, FRAME_RATES, LIVE_HOLD_MS, HUD_IDLE_MS, type FrameState } from '../frameGovernor';
 
-const idle: FrameState = { moving: false, changed: false, canRest: false, covered: false };
+const idle: FrameState = { moving: false, changed: false, fps: 30, covered: false };
 
 /** Draws in `ms` of frames `hz` a second, in state `s` (a function of the time, or fixed). */
 function draws(g: FrameGovernor, from: number, ms: number, hz: number, s: FrameState | ((t: number) => FrameState)): number {
@@ -34,13 +34,20 @@ describe('the frame governor', () => {
     expect(n).toBe(60);
   });
 
+  it('draws ambient motion at the rate the view needs: 10 for smoke, 1 for a countdown, never above 30', () => {
+    expect(draws(new FrameGovernor(), 0, 2000, 60, { ...idle, fps: 10 })).toBe(20);
+    expect(draws(new FrameGovernor(), 0, 3000, 60, { ...idle, fps: 1 })).toBe(3);
+    expect(draws(new FrameGovernor(), 0, 1000, 60, { ...idle, fps: 60 })).toBe(30);
+    expect(draws(new FrameGovernor(), 0, 2000, 120, { ...idle, fps: 10 })).toBe(20);
+  });
+
   it('draws every frame while the camera moves by itself', () => {
     expect(draws(new FrameGovernor(), 0, 1000, 60, { ...idle, moving: true })).toBe(60);
   });
 
   it('rests at a heartbeat when nothing can move, and draws a change at once', () => {
     const g = new FrameGovernor();
-    const rest = { ...idle, canRest: true };
+    const rest = { ...idle, fps: 0 };
     expect(draws(g, 0, 2000, 60, rest)).toBe(2 * FRAME_RATES.rest);
     // A tick lands at 2100 ms: drawn on that frame, then rest again.
     const tickAt = 2100;
@@ -58,14 +65,14 @@ describe('the frame governor', () => {
   it('draws slowly behind a dialog, whatever else goes on', () => {
     const g = new FrameGovernor();
     let n = 0;
-    for (let k = 0; k < 60; k++) { const t = k * 1000 / 60; g.poke(t); if (g.draw(t, { moving: true, changed: true, canRest: false, covered: true })) n++; }
+    for (let k = 0; k < 60; k++) { const t = k * 1000 / 60; g.poke(t); if (g.draw(t, { moving: true, changed: true, fps: 30, covered: true })) n++; }
     expect(n).toBe(FRAME_RATES.covered);
   });
 
   it('switched off, draws every frame and updates the HUD every frame', () => {
     const g = new FrameGovernor();
     g.on = false;
-    expect(draws(g, 0, 1000, 60, { ...idle, canRest: true, covered: true })).toBe(60);
+    expect(draws(g, 0, 1000, 60, { ...idle, fps: 0, covered: true })).toBe(60);
     expect(g.hud(0, false) && g.hud(1, false)).toBe(true);
   });
 

@@ -8,14 +8,16 @@
 //   live     the player is doing something (a pointer, key or wheel event in the last LIVE_HOLD_MS), or the
 //            camera moved by itself (the title tour, the tutorial): FRAME_RATES.live
 //   changed  the city changed since the last draw (a tick, an edit, tiles to repaint): draw now
-//   ambient  nothing but ambient motion (cars, water, smoke): FRAME_RATES.ambient
+//   ambient  nothing but ambient motion: the rate the view needs, as the renderer reports it after each draw
+//            (render/frameReport.ts: 30 with cars or trains in view, 10 with only smoke or fire, 1 for a
+//            countdown), never above FRAME_RATES.ambient
 //   rest     the renderer says nothing in view can move and it has no work left: FRAME_RATES.rest, a
 //            heartbeat that keeps time-driven bits of the HUD from sticking
 //   covered  a dialog covers the map: FRAME_RATES.covered
 //
 // `?fps=60` turns it off (a draw on every call, as before), to compare.
 
-/** Draws a second in each state. ENGINEER 3 tunes these; `live` also caps a 120 Hz display. */
+/** Draws a second in each state. ENGINEER 3 tunes these; `live` also caps a 120 Hz display, and `ambient` caps what the view asks for. */
 export const FRAME_RATES = { live: 60, ambient: 30, rest: 2, covered: 2 };
 /** How long after the last input the game keeps drawing at the live rate, ms (also covers sprites re-made after a zoom). */
 export const LIVE_HOLD_MS = 400;
@@ -29,8 +31,8 @@ export interface FrameState {
   moving: boolean;
   /** The city or what is shown of it changed since the last draw. */
   changed: boolean;
-  /** Nothing in view can move and the renderer has no work left. */
-  canRest: boolean;
+  /** Draws a second the view's ambient motion needs (the renderer's report); 0 when nothing in view can move. */
+  fps: number;
   /** A dialog covers the map. */
   covered: boolean;
 }
@@ -54,8 +56,8 @@ export class FrameGovernor {
       const since = now - this.lastDraw;
       const rate = s.covered ? FRAME_RATES.covered
         : s.moving || this.live(now) ? FRAME_RATES.live
-        : s.canRest && !s.changed ? FRAME_RATES.rest
-        : FRAME_RATES.ambient;
+        : s.fps > 0 ? Math.min(s.fps, FRAME_RATES.ambient)
+        : FRAME_RATES.rest;
       // A change is drawn at once, but no faster than the live rate.
       const wait = s.changed && !s.covered ? 1000 / FRAME_RATES.live : rate > 0 ? 1000 / rate : Infinity;
       if (since < wait - EARLY_MS) return false;
