@@ -771,6 +771,20 @@ export const zh: DeepPartial<TranslationSchema> = {
       title: "{n} 名居民",
       body: "城市正在不断壮大",
     },
+    landmarks: {
+      title: "奇观",
+      hint: "每座城市每种限建一座。",
+      unlocksAt: "达到{title}（{n} 名居民）时解锁",
+      built: "已建成",
+      soon: "即将推出",
+      homes: "住宅",
+      shops: "商店与写字楼",
+      industry: "工业",
+      residents: "{n} 名居民",
+      jobs: "{n} 个岗位",
+      shoppers: "{n} 名购物者",
+      visitors: "{n} 名游客",
+    },
     ladder: {
       titles: { town: "镇", city: "城市", bigCity: "大城市", metropolis: "大都会", megacity: "巨型城市", worldCity: "世界级城市" },
       reached: {
@@ -867,6 +881,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       redo: "重做",
       ordinances: "法令",
       requests: "诉求",
+      landmarks: "奇观",
       roads: "道路",
       zones: "分区",
       utilities: "公用设施",
@@ -1139,6 +1154,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       redo: "重做上一次撤销的操作",
       ordinances: "全城法令，使用政治资本支付",
       requests: "居民正在要求什么，以及还剩多长时间",
+      landmarks: "随城市成长解锁的独特建筑",
     },
   },
   zones: {

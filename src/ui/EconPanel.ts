@@ -69,15 +69,23 @@ export class EconPanel {
 
   private _updateTax(world: World): void {
     const range = taxLevelRange(), slider = document.getElementById('econ-tax-slider') as HTMLInputElement;
-    slider.min = String(range.min); slider.max = String(range.max); slider.step = String(range.step);
+    // Every write below is made only when the value differs: the pane is refreshed each frame, and an unchanged write is still a DOM change.
+    if (slider.min !== String(range.min)) slider.min = String(range.min);
+    if (slider.max !== String(range.max)) slider.max = String(range.max);
+    if (slider.step !== String(range.step)) slider.step = String(range.step);
     if (document.activeElement !== slider || Number(slider.value) !== world.budget.taxLevel) slider.value = String(world.budget.taxLevel);
     const e = taxEffect(world);
-    const set = (id: string, text: string, sign = 0) => { const el = document.getElementById(id)!; el.textContent = text; el.className = sign > 0 ? 'pos' : sign < 0 ? 'neg' : ''; };
+    const set = (id: string, text: string, sign = 0) => {
+      const el = document.getElementById(id)!, cls = sign > 0 ? 'pos' : sign < 0 ? 'neg' : '';
+      if (el.textContent !== text) el.textContent = text;
+      if (el.className !== cls) el.className = cls;
+    };
+    const show = (id: string, on: boolean) => { const el = document.getElementById(id) as HTMLElement; if (el.hidden === on) el.hidden = !on; };
     set('econ-tax-pct', String(world.budget.taxLevel));
     set('econ-tax-min', range.min + '%'); set('econ-tax-max', range.max + '%');
     const lines = budgetLines(world);
     set('econ-tax-income', perDay(lines.tax));
-    (document.getElementById('econ-visitors-line') as HTMLElement).hidden = lines.visitors <= 0;
+    show('econ-visitors-line', lines.visitors > 0);
     set('econ-visitors', perDay(lines.visitors));
     set('econ-other-income', perDay(lines.other));
     set('econ-upkeep', perDay(-lines.upkeep));
@@ -85,7 +93,7 @@ export class EconPanel {
     set('econ-ordinances', perDay(-lines.ordinances));
     // Display only: not part of the sum above, since the money was never collected.
     const lost = lostFareIncome(world);
-    (document.getElementById('econ-lost-fares-line') as HTMLElement).hidden = lost <= 0;
+    show('econ-lost-fares-line', lost > 0);
     set('econ-lost-fares', perDay(lost));
     set('econ-tax-net', perDay(lines.net), lines.net);
     // Satisfaction is 0–1; shown as percentage points gained or lost to the tax level.
@@ -106,21 +114,26 @@ export class EconPanel {
     const world = this.getWorld();
     this._updateTax(world);
 
-    (document.getElementById('econ-rate-r')!).textContent = fmt(world.budget.taxRates.R);
-    (document.getElementById('econ-rate-c')!).textContent = fmt(world.budget.taxRates.C);
-    (document.getElementById('econ-rate-i')!).textContent = fmt(world.budget.taxRates.I);
+    this._text('econ-rate-r', fmt(world.budget.taxRates.R));
+    this._text('econ-rate-c', fmt(world.budget.taxRates.C));
+    this._text('econ-rate-i', fmt(world.budget.taxRates.I));
 
     this._setDemand('econ-dem-r', world.stats.rDemand);
     this._setDemand('econ-dem-c', world.stats.cDemand);
     this._setDemand('econ-dem-i', world.stats.iDemand);
 
-    (document.getElementById('econ-lv')!).textContent = String(world.stats.avgLandValue);
+    this._text('econ-lv', String(world.stats.avgLandValue));
   }
 
   private _setDemand(id: string, d: number): void {
+    const el = document.getElementById(id)!, text = `${d.toFixed(2)}× (${demandLabel(d)})`, color = demandColor(d);
+    if (el.textContent !== text) el.textContent = text;
+    if (el.style.color !== color && el.dataset.color !== color) { el.style.color = color; el.dataset.color = color; }
+  }
+
+  private _text(id: string, text: string): void {
     const el = document.getElementById(id)!;
-    el.textContent = `${d.toFixed(2)}× (${demandLabel(d)})`;
-    el.style.color = demandColor(d);
+    if (el.textContent !== text) el.textContent = text;
   }
 
   private _wire(): void {

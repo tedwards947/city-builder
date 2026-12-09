@@ -32,6 +32,7 @@ import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import type { LandmarkNeed } from './sim/landmarks';
+import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -83,7 +84,7 @@ import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/
 import { REQUEST_COLOUR } from './render/clay/requestBadges';
 import type { PcPreview } from './ui/pcPreview';
 import type { PcQuote } from './sim/politics';
-import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce } from './ui/Toolbar';
+import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, landmarkButton } from './ui/Toolbar';
 import { buildingUnlocked, unlockPopulation } from './sim/leisure';
 import { EconPanel } from './ui/EconPanel';
 import { ToastPanel } from './ui/ToastPanel';
@@ -191,6 +192,8 @@ if (DEBUG) {
   (window as unknown as { __city: unknown }).__city = {
     get world() { return state.world; },
     get scheduler() { return state.scheduler; },
+    /** Open the Landmarks picker (as the toolbar's button will). */
+    openLandmarks,
     camera,
     /** The renderer: `renderer.structures.bytes` / `.peakBytes` is the standing layer's memory (debug, for measuring). */
     renderer,
@@ -562,6 +565,12 @@ if (DEBUG) {
 // ── Event Listeners ───────────────────────────────────────────────────────────
 
 const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () => state.world);
+// The Landmarks picker (ui/LandmarkPanel.ts): the toolbar's Landmarks button calls openLandmarks().
+const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool));
+landmarkPicker.open = () => landmarkPanel.toggle();
+// The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
+landmarkButton.shown = () => landmarksShown(state.world);
+landmarkButton.open = openLandmarks;
 
 // Jumping to a place: a toast about somewhere, or a quest-log row, moves the
 // camera there, and the place is outlined and blinks for a moment.
@@ -725,6 +734,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'budget':     togglePanel('budget'); break;
       case 'ordinances': togglePanel('ordinances'); break;
       case 'requests':   togglePanel('requests'); break;
+      case 'landmarks':  landmarkButton.open(); break;   // the landmark picker (its hooks: ui/Toolbar.ts landmarkButton)
       case 'underground': setUnderground(!underground); break;
       case 'lowBuildings': lowBuildings = !lowBuildings; break;
     }
@@ -763,15 +773,20 @@ function planPcPreview(at: { tx: number; ty: number }, q: PcQuote): PcPreview | 
  * would sit under them, the toasts move left so they do not cover its rows.
  */
 let toastsMovedFor = '';
+// The window's width, read when it changes: reading innerWidth every frame, after the HUD writes, forced a layout.
+let viewWidth = window.innerWidth, viewHeight = window.innerHeight;
+const noteViewSize = (): void => { viewWidth = window.innerWidth; viewHeight = window.innerHeight; };
+window.addEventListener('resize', noteViewSize);
+window.addEventListener('orientationchange', noteViewSize);
 function keepToastsClear(): void {
   const open = requestLog.isOpen ? document.getElementById('request-log') : ordinancePanel.isOpen ? document.getElementById('ordinance-panel') : econPanel.isOpen ? document.getElementById('econ-panel') : null;
-  const key = (open ? open.id : '') + ':' + window.innerWidth;
+  const key = (open ? open.id : '') + ':' + viewWidth;
   if (key === toastsMovedFor) return;
   toastsMovedFor = key;
   const toasts = document.getElementById('toast-container');
   if (!toasts) return;
   const half = toasts.offsetWidth / 2 || 140;
-  const centre = window.innerWidth / 2;
+  const centre = viewWidth / 2;
   const panelLeft = open ? open.getBoundingClientRect().left : Infinity;
   // Keep the toasts' right edge 12px clear of the panel, but never push them off the left edge.
   toasts.style.left = centre + half + 12 > panelLeft ? Math.max(half + 8, panelLeft - 12 - half) + 'px' : '';
@@ -873,6 +888,7 @@ window.addEventListener('keydown', (e) => {
   // tool goes back to View.
   if (key === 'escape') {
     if (toolbar.closeFlyout()) return;
+    if (landmarkPanel.close()) return;
     if (ordinancePanel.close()) return;
     if (requestLog.close()) return;
     if (input.autoRoadStart) { input.cancelAutoRoad(); return; }
@@ -1326,7 +1342,7 @@ function updatePanels(now: number): void {
     if (key !== infoAnchorFor) {
       infoAnchorFor = key;
       const x = camera.worldToScreenX(Projection.tileToWorldX(hoverTile.tx + 0.5)), y = camera.worldToScreenY(Projection.tileToWorldY(hoverTile.ty + 0.5));
-      const half = TILE_SIZE * camera.zoom / 2 + 10, W = window.innerWidth, H = window.innerHeight;
+      const half = TILE_SIZE * camera.zoom / 2 + 10, W = viewWidth, H = viewHeight;
       // Room each side leaves between the tile and the pane's far edge (the pane's anchors are in index.html); take the roomier.
       if (W > H) {
         const left = x - half - 8 - 8, right = W - 210 - (x + half + 8);
@@ -1355,11 +1371,12 @@ function updatePanels(now: number): void {
       aimConfirm.update({
         x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
         y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
-      }, window.innerWidth, window.innerHeight, !aim);
-    } else aimConfirm.update(null, window.innerWidth, window.innerHeight);
+      }, viewWidth, viewHeight, !aim);
+    } else aimConfirm.update(null, viewWidth, viewHeight);
   }
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
+  landmarkPanel.update();
   econPanel.update();
   paneSheetUi.update();
   hudCollapse.setPaneOpen(econPanel.isOpen || ordinancePanel.isOpen || requestLog.isOpen);
@@ -1414,7 +1431,8 @@ function updatePanels(now: number): void {
   statMoneyTrend.classList.toggle('up', trend === 'up' || trend === 'up2');
   statMoneyTrend.classList.toggle('down', trend === 'down' || trend === 'down2');
   const net = (income - expenses) * BALANCE.ticksPerDay;
-  statMoneyTrend.title = t('ui.hud.moneyTrend', { amount: (net > 0 ? '+' : '') + formatMoney(net) });
+  const trendTitle = t('ui.hud.moneyTrend', { amount: (net > 0 ? '+' : '') + formatMoney(net) });
+  if (statMoneyTrend.title !== trendTitle) statMoneyTrend.title = trendTitle;   // only when the text changes: an attribute write is a DOM change
   debtUi.update();
   toastPanel.checkFull(state.world);
   setHud(statPop, state.world.stats.population.toLocaleString('en-US'));

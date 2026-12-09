@@ -694,24 +694,38 @@ export class TileInfoPanel {
   private last: { world: World; tx: number; ty: number; paused: boolean } | null = null;
   /** Where on the screen the pane sits (touch only; see the `#tile-info[data-anchor]` rules in index.html): away from the tapped tile, so it never covers it. */
   setAnchor(a: "top" | "bottom" | "left" | "right" | null, room?: number): void {
-    if (a === null) delete this.el.dataset.anchor; else this.el.dataset.anchor = a;
+    // Written only when it changes: this runs each frame, and an unchanged write is still a DOM change.
+    if (a === null) { if ("anchor" in this.el.dataset) delete this.el.dataset.anchor; } else if (this.el.dataset.anchor !== a) this.el.dataset.anchor = a;
     // The pane is no bigger than the room it has on that side of the tile (height above or below it, width beside it).
     const wide = a === "left" || a === "right";
     // (Custom properties, so the rules in index.html keep their own caps and take the smaller.)
-    if (a !== null && !wide && room !== undefined) this.el.style.setProperty("--ti-room-h", Math.max(80, Math.floor(room)) + "px"); else this.el.style.removeProperty("--ti-room-h");
-    if (a !== null && wide && room !== undefined) this.el.style.setProperty("--ti-room-w", Math.max(150, Math.floor(room)) + "px"); else this.el.style.removeProperty("--ti-room-w");
+    this._prop("--ti-room-h", a !== null && !wide && room !== undefined ? Math.max(80, Math.floor(room)) + "px" : null);
+    this._prop("--ti-room-w", a !== null && wide && room !== undefined ? Math.max(150, Math.floor(room)) + "px" : null);
+  }
+
+  private readonly props = new Map<string, string | null>();
+  /** Set or clear a custom property on the pane, touching the DOM only when the value changes (and without reading it back). */
+  private _prop(name: string, value: string | null): void {
+    if ((this.props.get(name) ?? null) === value) return;
+    this.props.set(name, value);
+    if (value === null) this.el.style.removeProperty(name); else this.el.style.setProperty(name, value);
+  }
+
+  private _hidden(on: boolean): void {
+    if (this.el.classList.contains("hidden") === on) return;
+    if (on) this.el.classList.add("hidden"); else this.el.classList.remove("hidden");
   }
 
   setVisible(v: boolean): void {
     this.visible = v;
-    if (!v) this.el.classList.add("hidden");
+    if (!v) this._hidden(true);
   }
 
   /** The tile the pane is showing now ("tx,ty"), and the one the player closed it on (touch ×): the pane stays shut until another tile is shown or `reopen`. */
   private shownFor: string | null = null;
   private dismissedFor: string | null = null;
   /** Close the pane for the tile it is showing (the touch ×). */
-  dismiss(): void { this.dismissedFor = this.shownFor; this.el.classList.add("hidden"); }
+  dismiss(): void { this.dismissedFor = this.shownFor; this._hidden(true); }
   /** A new touch on the map: the pane may show again, even for the tile it was closed on. */
   reopen(): void { this.dismissedFor = null; }
   /** The pane's element, for the close button to sit on. */
@@ -720,13 +734,13 @@ export class TileInfoPanel {
   update(world: World, tile: {tx: number; ty: number} | null, paused = false): void {
     if (!this.visible) return;
     if (!tile || !world.grid.inBounds(tile.tx, tile.ty)) {
-      this.el.classList.add("hidden");
+      this._hidden(true);
       return;
     }
     this.shownFor = `${tile.tx},${tile.ty}`;
-    if (this.dismissedFor === this.shownFor) { this.el.classList.add("hidden"); return; }
+    if (this.dismissedFor === this.shownFor) { this._hidden(true); return; }
     this.dismissedFor = null;
-    this.el.classList.remove("hidden");
+    this._hidden(false);
     this._render(world, tile.tx, tile.ty, paused);
   }
 

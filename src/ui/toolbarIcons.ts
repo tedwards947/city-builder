@@ -5,6 +5,8 @@ const p = (d: string) => `<path d="${d}"/>`;
 
 const ICONS = {
   view: p('M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'),
+  // A landmark: a stepped skyscraper with its mast, and a star beside it.
+  landmark: p('M5 21h12M8 21V8h6v13M9.5 8V5h3v3M11 5V2M10 11h2M10 14h2M10 17h2M18.5 6l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z'),
   inspect: '<circle cx="10.5" cy="10.5" r="6.5"/>' + p('M15.5 15.5L21 21M10.5 8v.1M10.5 10.5v3'),
   bulldoze: p('M4 17h10M5 17v-4h8l1 4M7 13V8h4l1 5M14 15h3M17 11v8h3M3 20h12'),
   street: p('M2 8h20M2 16h20M4 12h3M10.5 12h3M17 12h3'),

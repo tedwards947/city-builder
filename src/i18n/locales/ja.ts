@@ -558,6 +558,20 @@ export const ja: DeepPartial<TranslationSchema> = {
       title: "{n} 人の住民",
       body: "市が成長しています",
     },
+    landmarks: {
+      title: "ランドマーク",
+      hint: "各 1 つまで（市ごと）。",
+      unlocksAt: "{title}（{n} 人）で解放",
+      built: "建設済み",
+      soon: "近日公開",
+      homes: "住宅",
+      shops: "店舗・オフィス",
+      industry: "工業",
+      residents: "住民 {n} 人",
+      jobs: "雇用 {n} 人",
+      shoppers: "買い物客 {n} 人",
+      visitors: "観光客 {n} 人",
+    },
     ladder: {
       titles: { town: "町", city: "市", bigCity: "大都市", metropolis: "メトロポリス", megacity: "メガシティ", worldCity: "世界都市" },
       reached: {
@@ -654,6 +668,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       redo: "やり直し",
       ordinances: "条例",
       requests: "要望",
+      landmarks: "ランドマーク",
       roads: "道路",
       zones: "ゾーン",
       utilities: "インフラ",
@@ -900,6 +915,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       redo: "元に戻した操作をやり直します",
       ordinances: "市全体の条例。政治資本で支払います",
       requests: "住民が何を求めていて、あとどれくらい残っているか",
+      landmarks: "街の成長とともに解放される特別な建物",
     },
   },
   zones: {

@@ -26,6 +26,7 @@ Status: drafted 2026-12-06 by HAIKU1; reviewed by CITY-ONCALL (QC) the same day,
 | bulldoze | 拆除 | 撤去 | The tool (label too) and its verb. "Bulldoze" in the English is a verb; the Japanese noun 撤去 keeps it neutral. |
 | ordinance | 法令 | 条例 | zh: SimCity 4 term, short enough for the budget row. |
 | capstone | 地标建筑 | シンボル建築 | Large unique buildings that replace older ones. |
+| landmark | 奇观 | ランドマーク | One-per-city buildings unlocked by the city-size ladder. zh must differ from capstone (地标建筑). |
 | visitor spending | 游客消费 | 観光客の消費 | Economy line. |
 | commute | 通勤 | 通勤 | Used in the commute badge and trip lines. |
 | day | 天 / 每天 | 日 / 毎日 | "/day" becomes "/天" in zh and "/日" in ja in labels. (QC) |
@@ -83,6 +84,8 @@ Status: drafted 2026-12-06 by HAIKU1; reviewed by CITY-ONCALL (QC) the same day,
 
 These are light parodies of the English names, in the spirit of the originals. Each one is chosen so the joke survives in the target language.
 
+Rule (CITY-ONCALL landmark QC, #773): a parody plays on the brand's **local** name in that market, not on a transliteration of the English. Pick the local brand first, then change one letter or syllable.
+
 | English | zh | ja |
 |---|---|---|
 | B-Mart | 贝买超市 | ビーマート |
@@ -100,6 +103,8 @@ These are light parodies of the English names, in the spirit of the originals. E
 | SubWay | 地铁堡 | サブウェー |
 | Fruit | 水果 | フルーツ |
 | Run | 跑 | ラン |
+| Mudweiser (brewery) | 泥威啤酒厂 (from 百威) | マドワイザー醸造所 (from バドワイザー) | Local brand, one syllable changed. Not 泥德威泽 / マッドワイザー. |
+| Uniformal (studios) | 环服影城 (from 环球影城) | ユニフォーマル・スタジオ (settled, CITY-ONCALL QC in #773) | Settled in both languages. ja keeps the English-based name that QC approved. |
 
 ## Style rules for the translators
 
