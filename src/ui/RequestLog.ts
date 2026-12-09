@@ -13,6 +13,7 @@ import { daysLeft } from './RequestFeedback';
 import { progressView, areaName } from './requestInfo';
 import type { ProgressView } from './requestInfo';
 import { festivalTargets, type FestivalTargets } from '../sim/festival';
+import { happeningCards, recentResults, type HappeningCard, type HappeningResult } from '../sim/happenings';
 
 /** Kept up to date by main.ts each frame, so the toolbar can show the tile and its count. */
 export const requestLogState = { open: 0, festival: false };
@@ -74,7 +75,10 @@ export class RequestLog {
       return { req, days: daysLeft(req.deadlineTick, world.tick), view: progressView(world, req) };
     });
     const fest = festivalTargets(world);
-    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (fest ? `|f:${JSON.stringify(fest)}` : '');
+    // Big events and disasters (sim/happenings.ts): one card each in progress, and the scorecards of those just ended.
+    const cards = happeningCards(world), results = recentResults(world);
+    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (fest ? `|f:${JSON.stringify(fest)}` : '')
+      + (cards.length || results.length ? `|h:${JSON.stringify([cards.map((c) => [c.happening.id, c.happening.phase, c.daysLeft, c.targets]), results])}` : '');
     if (sig === this.drawn) return;
     this.drawn = sig;
 
@@ -83,6 +87,9 @@ export class RequestLog {
     head.append(el('span', 'ord-upkeep', rows.length ? t('ui.requests.open', { n: rows.length }) : ''));
     this.root.append(head);
     if (fest) this.root.append(this.festivalCard(fest));
+    for (const c of cards) this.root.append(this.happeningCard(c));
+    for (const r of results) this.root.append(this.resultCard(r));
+    if (rows.length === 0 && (cards.length > 0 || results.length > 0)) return;
     if (rows.length === 0) {
       const empty = el('div', 'rq-empty', t('ui.requests.none'));
       empty.append(el('small', '', t('ui.requests.noneNote')));
@@ -92,6 +99,34 @@ export class RequestLog {
     const list = el('div', 'ord-list');
     for (const { req, days, view } of rows) list.append(this.row(world, req, days, view));
     this.root.append(list);
+  }
+
+  /** A happening in progress: its name, each target with where it stands, and the days until it starts or ends. */
+  private happeningCard(c: HappeningCard): HTMLElement {
+    const h = c.happening, base = `ui.happenings.${h.kind}`;
+    const row = el('div', 'rq-row');
+    const text = el('div', 'rq-text');
+    text.style.gridColumn = '1 / 3';   // no badge: the words take its column too
+    text.append(el('b', '', t(`${base}.name`)));
+    for (const g of c.targets) text.append(el('small', '', (g.met ? '✓ ' : '○ ') + t(`${base}.targets.${g.key}`, { value: g.value, goal: g.goal })));
+    const right = el('div', 'rq-right');
+    right.append(el('span', 'rq-days' + (c.daysLeft <= 5 ? ' soon' : ''), t(h.phase === 'forecast' ? 'ui.happenings.arrivesIn' : 'ui.happenings.daysLeft', { n: c.daysLeft })));
+    row.append(text, right);
+    return row;
+  }
+
+  /** The scorecard of a happening that has just ended: how it went, a line for each thing counted, the political capital. */
+  private resultCard(r: HappeningResult): HTMLElement {
+    const base = `ui.happenings.${r.kind}`;
+    const row = el('div', 'rq-row');
+    const text = el('div', 'rq-text');
+    text.style.gridColumn = '1 / 3';
+    text.append(el('b', '', t(`${base}.name`) + ' · ' + t(r.success ? 'ui.happenings.wentWell' : 'ui.happenings.wentBadly')));
+    for (const l of r.lines) text.append(el('small', '', (l.good ? '✓ ' : '✗ ') + t(`${base}.score.${l.key}`, { value: l.value })));
+    const right = el('div', 'rq-right');
+    if (r.pc !== 0) right.append(el('small', '', pcDelta(r.pc)));
+    row.append(text, right);
+    return row;
   }
 
   /** The festival's card (sim/festival.ts, debug prototype): the days left and each target, ticked when met. */

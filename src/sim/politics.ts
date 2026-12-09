@@ -35,6 +35,7 @@ export type PcReason =
   | 'serviceOpened'   // a service building opened: the residents it covers are pleased
   | 'serviceClosed'   // a service building closed: the residents it covered object
   | 'milestone'       // the population reached a milestone for the first time
+  | 'happening'       // a big event or a disaster ended (sim/happenings.ts): won if it went well, lost if badly
   | 'ordinanceEnacted' // the player enacted an ordinance (src/sim/ordinances.ts)
   | 'ordinanceUpkeep'  // a day's upkeep for the active ordinances
   | 'requestMet'       // a resident request was met (src/sim/requests.ts)

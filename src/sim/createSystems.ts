@@ -1,6 +1,7 @@
 // The simulation's systems, in the order they run each tick. One place, so the
 // game, the tests and the benchmarks all run the same simulation.
 
+import { HappeningSystem } from './systems/HappeningSystem';
 import type { System } from './Scheduler';
 import type { World } from './World';
 import { NetworkSystem } from './systems/NetworkSystem';
@@ -80,6 +81,7 @@ export function createSystems(): SimSystems {
       new LotMergeSystem(),
       new EventDaySystem(),
       new TutorialSystem(),
+      new HappeningSystem(),
     ],
   };
 }
