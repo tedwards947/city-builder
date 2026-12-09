@@ -330,7 +330,9 @@ export interface TranslationSchema {
       noFunds: string;
       needsWater: string;
       needsOpenWater: string;
-      needsFreewayPoint: string;
+      needsFreewayAccess: string;
+      needsFreewayJoined: string;
+      needsFreewayPointOpen: string;
       needsHarbor: string;
       needsPower: string;
       needsPrimeLand: string;
@@ -357,7 +359,9 @@ export interface TranslationSchema {
       noRoadUtility: string;
       needsWater: string;
       needsOpenWater: string;
-      needsFreewayPoint: string;
+      needsFreewayAccess: string;
+      needsFreewayJoined: string;
+      needsFreewayPointOpen: string;
       needsHarbor: string;
       needsPower: string;
       needsPrimeLand: string;
@@ -469,6 +473,7 @@ export interface TranslationSchema {
       };
     };
     landmarks: {
+      freewayAccess: string;
       title: string;
       hint: string;
       unlocksAt: string;

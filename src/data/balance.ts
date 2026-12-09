@@ -47,7 +47,7 @@ export interface LandmarkRow {
   pcCost: number;
   landValue: { bonus: number; radius: number };
   capacity: { residents?: number; jobs?: number; shoppers?: number; visitors?: number };
-  needs?: { water?: boolean; freewayPointWithin?: number; harbor?: boolean; sparePower?: number; landValue?: number; services?: boolean };
+  needs?: { water?: boolean; freewayAccessWithin?: number; harbor?: boolean; sparePower?: number; landValue?: number; services?: boolean };
   exportsMult?: number;
   ready: boolean;
 }
@@ -225,7 +225,8 @@ export const BALANCE = {
   //   capacity    residents (it houses), jobs (it employs), shoppers (residents' shopping trips it can take),
   //               visitors (trips from outside the city it draws). Read by sim/landmarkCapacity.ts.
   //   needs       What the site or the city must have, each optional: water (water beside it),
-  //               freewayPointWithin (an open freeway point within this many tiles), harbor (a seaport in the
+  //               freewayAccessWithin (within this many tiles of a freeway ramp or freeway end whose freeway
+  //               leads to an open freeway point at the map's edge: sim/landmarks.ts freewayAccessLack), harbor (a seaport in the
   //               city), sparePower (power supply minus demand at least this), landValue (the average land
   //               value under it at least this: "prime land"), services (power, water, sewage, police, fire,
   //               school and hospital cover all reach its site).
@@ -241,7 +242,7 @@ export const BALANCE = {
       40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 20, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 2500, visitors: 400 }, ready: true },
       41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 20, landValue: { bonus: 22, radius: 10 }, capacity: { jobs: 4000 }, ready: true },
       42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 20, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, ready: true },
-      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 20, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2000 }, needs: { freewayPointWithin: 48 }, exportsMult: 1.25, ready: true },
+      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 20, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2000 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.25, ready: true },
       44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 30, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 4000 }, needs: { water: true }, ready: false },
       45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 30, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 6000, visitors: 800 }, ready: false },
       46: { id: 'grandHotel', zone: 'C', rung: 'metropolis', size: [3, 3], max: 1, pcCost: 30, landValue: { bonus: 20, radius: 8 }, capacity: { jobs: 1500, visitors: 2000 }, ready: false },

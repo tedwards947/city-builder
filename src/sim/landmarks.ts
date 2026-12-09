@@ -1,7 +1,7 @@
 // Landmarks (LATE_GAME_DESIGN.md §1, owner 2026-12-09): unique buildings the player places, unlocked by the
 // growth ladder's rungs. Each is residential, commercial or industrial, with a big capacity and a lift to the
-// land value around it, and some ask something of the site or the city (water beside it, an open freeway
-// point nearby, a seaport, spare power, prime land, full services).
+// land value around it, and some ask something of the site or the city (water beside it, freeway access,
+// a seaport, spare power, prime land, full services).
 //
 // They are DATA: one row a kind in BALANCE.landmarks.kinds (the row's fields are explained there), with the
 // price and upkeep in BALANCE.buildings like every building. To add one: a row, a BALANCE.buildings entry, a
@@ -15,12 +15,13 @@
 
 import type { World } from './World';
 import { BALANCE, type LandmarkRow } from '../data/balance';
-import { BUILDING_SEAPORT } from './constants';
+import { BUILDING_SEAPORT, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, isFreewayPieceKind } from './constants';
+import { footprintTiles } from './buildingShapes';
 import { hasReachedRung } from './growthLadder';
-import { openFreeways, connectionTiles } from './connections';
+import { openFreeways, connectionTiles, connectionLocked } from './connections';
 
 /** What a landmark's site or the city lacks, as a refusal reason (commands/Command.ts FailReason; strings ui.toast.* and ui.hud.*). */
-export type LandmarkNeed = 'needsFreewayPoint' | 'needsHarbor' | 'needsPower' | 'needsPrimeLand' | 'needsServices';
+export type LandmarkNeed = 'needsFreewayAccess' | 'needsFreewayJoined' | 'needsFreewayPointOpen' | 'needsHarbor' | 'needsPower' | 'needsPrimeLand' | 'needsServices';
 
 const rows = (): Record<number, LandmarkRow> => BALANCE.landmarks.kinds;
 
@@ -75,6 +76,62 @@ export function landmarkLandValueReach(): number {
 /** Political capital it costs to build the landmark `kind` (0 for any other kind). */
 export function landmarkPcCost(kind: number): number { return Math.max(0, rows()[kind]?.pcCost ?? 0); }
 
+/** Residents at which the map's first freeway point opens (for the words of needsFreewayPointOpen). */
+export function firstFreewayPointAt(): number { return Math.min(...BALANCE.connections.freeway.unlockAt); }
+
+/** What a refusal's words need: {n} the tiles of `freewayAccessWithin`, {residents} when the first freeway point opens. */
+export function landmarkNeedParams(kind: number): { n: number; residents: string } {
+  return { n: rows()[kind]?.needs?.freewayAccessWithin ?? 0, residents: firstFreewayPointAt().toLocaleString('en-US') };
+}
+
+/**
+ * Freeway access (owner 2026-12-09, for the logistics hub: its trucks must be able to reach the outside on the
+ * city's own freeway): `tiles` must be within `within` tiles (the larger of the two axis distances) of a freeway
+ * ramp or a freeway end whose freeway leads to an OPEN freeway point at the map's edge. What is lacking, most
+ * basic first, or null:
+ *   needsFreewayPointOpen  no freeway point is unlocked yet (or the map has none);
+ *   needsFreewayAccess     no ramp or end is that near;
+ *   needsFreewayJoined     one is, but its freeway does not reach a point that is open and joined.
+ * "Leads to" follows the freeway's deck and its pieces tile to tile (two freeways side by side count as one).
+ */
+export function freewayAccessLack(world: World, tiles: readonly number[], within: number): LandmarkNeed | null {
+  if (!world.connections.some((c) => c.kind === 'freeway' && !connectionLocked(world, c))) return 'needsFreewayPointOpen';
+  const { width, height } = world.grid;
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (const i of tiles) { const x = i % width, y = (i - x) / width; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const near: number[][] = [];
+  for (const b of world.buildings) {
+    if (b.kind !== BUILDING_FREEWAY_RAMP && b.kind !== BUILDING_FREEWAY_END) continue;
+    const shape = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0);
+    if (!shape) continue;
+    // Near enough: some tile of the piece within `within` of some tile of the footprint (its bounding box: landmarks are blocks).
+    if (shape.some((i) => { const x = i % width, y = (i - x) / width; return Math.max(x < x0 ? x0 - x : x > x1 ? x - x1 : 0, y < y0 ? y0 - y : y > y1 ? y - y1 : 0) <= within; })) near.push(shape);
+  }
+  if (near.length === 0) return 'needsFreewayAccess';
+  // The mouths of the points that are open and joined: where a freeway leaves the city.
+  const goals = new Set<number>();
+  for (const c of openFreeways(world)) for (const p of connectionTiles(world, c)) goals.add(p);
+  if (goals.size === 0) return 'needsFreewayJoined';
+  // From the near pieces, along freeway deck and freeway pieces, to a mouth.
+  const { freeway, building } = world.layers;
+  const on = (i: number): boolean => freeway[i] !== 0 || isFreewayPieceKind(building[i]);
+  const seen = new Set<number>();
+  const queue: number[] = [];
+  for (const shape of near) for (const i of shape) if (!seen.has(i)) { seen.add(i); queue.push(i); }
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q];
+    if (goals.has(i)) return null;
+    const x = i % width, y = (i - x) / width;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const j = ny * width + nx;
+      if (!seen.has(j) && on(j)) { seen.add(j); queue.push(j); }
+    }
+  }
+  return 'needsFreewayJoined';
+}
+
 /**
  * Why the landmark `kind` cannot stand on `tiles` (its footprint) although the land may be free: the city has
  * as many as it may ('alreadyBuilt'), or the first thing the site or the city lacks. Null if nothing is wrong,
@@ -86,23 +143,11 @@ export function landmarkRefusal(world: World, kind: number, tiles: readonly numb
   if (landmarkCount(world, kind) >= Math.max(1, row.max)) return 'alreadyBuilt';
   const needs = row.needs;
   if (!needs) return null;
-  const { width } = world.grid;
   if (needs.harbor && !world.buildings.some((b) => b.kind === BUILDING_SEAPORT)) return 'needsHarbor';
   if (needs.sparePower !== undefined && world.stats.powerSupply - world.stats.powerDemand < needs.sparePower) return 'needsPower';
-  if (needs.freewayPointWithin !== undefined) {
-    let near = false;
-    for (const c of openFreeways(world)) {
-      for (const p of connectionTiles(world, c)) {
-        const px = p % width, py = (p - px) / width;
-        for (const i of tiles) {
-          const x = i % width, y = (i - x) / width;
-          if (Math.max(Math.abs(x - px), Math.abs(y - py)) <= needs.freewayPointWithin) { near = true; break; }
-        }
-        if (near) break;
-      }
-      if (near) break;
-    }
-    if (!near) return 'needsFreewayPoint';
+  if (needs.freewayAccessWithin !== undefined) {
+    const lacks = freewayAccessLack(world, tiles, needs.freewayAccessWithin);
+    if (lacks) return lacks;
   }
   if (needs.landValue !== undefined) {
     let sum = 0;
