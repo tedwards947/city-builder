@@ -5,7 +5,8 @@ export interface TranslationSchema {
     delete: string;
     empty: string;
     onFire: string;
-    ticksLeft: string;
+    daysLeftOne: string;
+    daysLeftMany: string;
     low: string;
     medium: string;
     high: string;
@@ -35,7 +36,8 @@ export interface TranslationSchema {
       crime: string;
       education: string;
       sickness: string;
-      recentDeath: string;
+      recentDeathOne: string;
+      recentDeathMany: string;
       fireRisk: string;
       demand: string;
       taxRate: string;
