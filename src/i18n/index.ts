@@ -80,13 +80,19 @@ function resolve(key: string): unknown {
   return currentLocale === 'en' ? undefined : lookup('en', parts);
 }
 
+function isCoarsePointer(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+}
+
 /**
  * Looks up a translation key and interpolates parameters.
  * Supports nested keys via dot notation (e.g. 'ui.tileInfo.residential').
  * A key missing from the current locale falls back to English.
  */
 export function t(key: string, params?: Record<string, string | number>): string {
-  const current = resolve(key);
+  // On a touch screen a hint that names a key ("press X") reads from its `<key>Touch` twin, where there is one.
+  const touchTwin = isCoarsePointer() ? resolve(`${key}Touch`) : undefined;
+  const current = typeof touchTwin === 'string' ? touchTwin : resolve(key);
   if (current === undefined) {
     console.warn(`Translation key not found: ${key}`);
     return key;

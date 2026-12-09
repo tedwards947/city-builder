@@ -242,7 +242,7 @@ export interface TranslationSchema {
       pop: string;
       water: string;
     };
-    paused: { chip: string; inspect: string; coverage: string };
+    paused: { chip: string; chipTouch: string; inspect: string; coverage: string };
     festival: {
       title: string;
       daysLeft: string;
@@ -347,6 +347,7 @@ export interface TranslationSchema {
       pcBonus: string;
       pcShort: string;
       noRoad: string;
+      noRoadUtility: string;
       needsWater: string;
       needsOpenWater: string;
       needsDockSite: string;
@@ -612,7 +613,9 @@ export interface TranslationSchema {
       highway: string;
       freeway: string;
       freewayRamp: string;
+      freewayRampTouch: string;
       freewayEnd: string;
+      freewayEndTouch: string;
       freewayCloverleaf: string;
       res: string;
       com: string;
@@ -624,6 +627,7 @@ export interface TranslationSchema {
       largeWater: string;
       largeSewage: string;
       seaport: string;
+      seaportTouch: string;
       airport: string;
       midPark: string;
       bigPark: string;
@@ -641,15 +645,21 @@ export interface TranslationSchema {
       university: string;
       track: string;
       station: string;
+      stationTouch: string;
       stationL: string;
+      stationLTouch: string;
       stationElevated: string;
+      stationElevatedTouch: string;
       trackElevated: string;
       trackSubway: string;
       rampElevated: string;
+      rampElevatedTouch: string;
       rampSubway: string;
+      rampSubwayTouch: string;
       subwayStation: string;
       subwayCross: string;
       undergroundView: string;
+      undergroundViewTouch: string;
       lowBuildings: string;
       police: string;
       fireStation: string;

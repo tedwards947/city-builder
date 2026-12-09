@@ -35,9 +35,9 @@
 // every tick, does not walk the whole city every tick.
 
 import { isAccessRoad } from './roadRules';
-import { serviceBaseKind, serviceRange } from './capstones';
+import { serviceBaseKind, serviceRange, capstoneOutputs } from './capstones';
 import type { World } from './World';
-import { ZONE_R, BUILDING_PARK } from './constants';
+import { ZONE_R, BUILDING_PARK, BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT } from './constants';
 import { countsAsPark } from './leisure';
 import { BALANCE } from '../data/balance';
 import { computeServiceCoverage, serviceCoverageTiles } from './systems/ServiceSystem';
@@ -252,6 +252,13 @@ export function homesWithinReach(world: World, tx: number, ty: number, kind: num
 /** Whether `kind` is a building that serves homes by coverage (police, fire, school, hospital, park). */
 export function isServiceKind(kind: number): boolean {
   return serviceRange(kind) !== undefined;
+}
+
+/** Whether `kind` supplies power, water or sewage along the roads (a plant, a tower, or a utility capstone): useless with no street or avenue beside it. */
+export function isUtilityKind(kind: number): boolean {
+  return kind === BUILDING_POWER_PLANT || kind === BUILDING_WATER_TOWER || kind === BUILDING_SEWAGE_PLANT
+    || kind === BUILDING_LARGE_POWER_PLANT || kind === BUILDING_LARGE_WATER_PLANT || kind === BUILDING_LARGE_SEWAGE_PLANT
+    || (['power', 'water', 'sewage'] as const).some((u) => kind in capstoneOutputs(u));
 }
 
 /**

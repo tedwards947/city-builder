@@ -28,12 +28,13 @@ describe('pcQuote: displacement and blight', () => {
     for (const a of [
       { type: 'bulldoze', tx: 5, ty: 5 },
       { type: 'zone', tx: 5, ty: 5, zone: ZONE_I },
-      { type: 'building', tx: 5, ty: 5, kind: BUILDING_POWER_PLANT },
       { type: 'road', tx: 5, ty: 5, roadClass: ROAD_STREET },
       { type: 'bulldoze', tx: -1, ty: 99 },
     ] as PcQuoteAction[]) {
       expect(pcQuote(w, a)).toEqual({ cost: 0, reward: 0, affordable: true, shortfall: 0, displacedPopulation: 0, parts: [] });
     }
+    // A plant on empty land costs nothing, but with no street beside it the quote carries the no-road flag.
+    expect(pcQuote(w, { type: 'building', tx: 5, ty: 5, kind: BUILDING_POWER_PLANT })).toEqual({ cost: 0, reward: 0, affordable: true, shortfall: 0, displacedPopulation: 0, parts: [], notConnected: true });
     home(w, 5, 5);
     // Painting homes residential again changes nothing, so it displaces nobody.
     expect(pcQuote(w, { type: 'zone', tx: 5, ty: 5, zone: ZONE_R }).cost).toBe(0);

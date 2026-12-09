@@ -344,8 +344,8 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   watchCapstones(world);
   if (view) applyView(camera, view, world.grid.width, world.grid.height);
   else {
-    // A phone starts closer in (mobile audit A9): about 40 px a tile, not the 24 px a fingertip cannot place on.
-    if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600) camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, 40 / TILE_SIZE));
+    // A phone starts closer in (mobile audit A9): about 30 px a tile (was 40: too close, everyone pinched out), not the 24 px a fingertip cannot place on.
+    if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600) camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, 30 / TILE_SIZE));
     camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
   }
   tutorial.attach(world, camera);
