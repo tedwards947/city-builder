@@ -479,7 +479,7 @@ gg. **Language switcher and more languages** (owner, 2026-12-06). Simplified Chi
 
 hh. **Cross station looks** (PM, 2026-12-07; #706). Cosmetic only; the sim is right.
 - The trains drawn (`trainRuns.ts`) still treat the cross station's middle as a 4-way junction; they should run straight through on each line.
-- Inspect on the cross station shows the busier line's riders, not both lines together.
+- ~~Inspect on the cross station shows the busier line's riders, not both lines together.~~ Done 2026-12-09: one load line, each line's busiest arm summed, against both lines' capacity.
 - A real toolbar icon and a way to tell the entrance apart from a plain subway entrance (graphics; no paid art without the owner's OK).
 
 ii. **Cloverleaf grass doesn't match the ground around it** (owner, 2026-12-08). The grass inside the cloverleaf's loops is a different shade or texture from the surrounding land, so it looks pasted on. Graphics: draw it with the map's own ground (same terrain tint, trees and vegetation allowed), or blend it in at the edges (render/freewayArt.ts).
