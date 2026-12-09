@@ -258,19 +258,20 @@ export const BALANCE = {
       43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true },
       // Metropolis (100k), first pass.
       44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 175, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 10000 }, needs: { water: true }, ready: true },
-      45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 12000, visitors: 4000 }, ready: true },
-      46: { id: 'grandHotel', zone: 'C', rung: 'metropolis', size: [3, 3], max: 1, pcCost: 175, landValue: { bonus: 20, radius: 8 }, capacity: { jobs: 3000, visitors: 5000 }, ready: true },
+      45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 8000, visitors: 3000 }, ready: true },   // 12,000 / 4,000 jammed its site at 100k (owner 2026-12-09)
+      46: { id: 'grandHotel', zone: 'C', rung: 'metropolis', size: [3, 3], max: 1, pcCost: 175, landValue: { bonus: 20, radius: 8 }, capacity: { jobs: 3000, visitors: 4000 }, ready: true },
       47: { id: 'researchPark', zone: 'I', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 10, radius: 8 }, capacity: { jobs: 8000 }, needs: { services: true }, ready: true },
       48: { id: 'filmStudio', zone: 'I', rung: 'metropolis', size: [6, 4], max: 1, pcCost: 175, landValue: { bonus: 8, radius: 8 }, capacity: { jobs: 6000, visitors: 2000 }, ready: true },
-      // Megacity (250k), first pass. The data center's sparePower is in the units of stats.powerSupply (a 56k city
-      // has 3,200–3,500 spare): check it at 250k.
+      // Megacity (250k), first pass. The data center's sparePower (units of stats.powerSupply): a 250k city keeps
+      // ~11,000–19,000 spare as it grows, so 20,000 asks for a big new plant (owner 2026-12-09; 5,000 was always met).
       49: { id: 'megastructure', zone: 'R', rung: 'megacity', size: [5, 4], max: 1, pcCost: 400, landValue: { bonus: 10, radius: 8 }, capacity: { residents: 25000 }, ready: true },
       50: { id: 'financialTower', zone: 'C', rung: 'megacity', size: [3, 3], max: 1, pcCost: 400, landValue: { bonus: 32, radius: 14 }, capacity: { jobs: 25000 }, ready: true },
       51: { id: 'conventionCenter', zone: 'C', rung: 'megacity', size: [6, 5], max: 1, pcCost: 400, landValue: { bonus: 14, radius: 10 }, capacity: { jobs: 4000, visitors: 12000 }, ready: true },
       52: { id: 'shipyard', zone: 'I', rung: 'megacity', size: [7, 5], max: 1, pcCost: 400, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 20000 }, needs: { water: true, harbor: true }, exportsMult: 1.25, ready: true },
-      53: { id: 'dataCenter', zone: 'I', rung: 'megacity', size: [5, 4], max: 1, pcCost: 400, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 5000 }, needs: { sparePower: 5000 }, ready: true },
-      // World City (500k), first pass. The arcology's landValue 150 is not yet checked against a real 500k city.
-      54: { id: 'arcology', zone: 'R', rung: 'worldCity', size: [6, 6], max: 1, pcCost: 750, landValue: { bonus: 24, radius: 12 }, capacity: { residents: 50000 }, needs: { landValue: 150, services: true }, ready: true },
+      53: { id: 'dataCenter', zone: 'I', rung: 'megacity', size: [5, 4], max: 1, pcCost: 400, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 5000 }, needs: { sparePower: 20000 }, ready: true },
+      // World City (500k), first pass. The arcology's landValue: no built 6×6 site averages more than ~95–104 at
+      // 100k–1M (p99 ~80), so 150 could never be met; 85 is about the top 1% of sites in a 500k city (owner 2026-12-09).
+      54: { id: 'arcology', zone: 'R', rung: 'worldCity', size: [6, 6], max: 1, pcCost: 750, landValue: { bonus: 24, radius: 12 }, capacity: { residents: 50000 }, needs: { landValue: 85, services: true }, ready: true },
       55: { id: 'verticalGarden', zone: 'R', rung: 'worldCity', size: [4, 4], max: 1, pcCost: 750, landValue: { bonus: 26, radius: 12 }, capacity: { residents: 30000 }, ready: true },
       56: { id: 'coopVillage', zone: 'R', rung: 'worldCity', size: [7, 6], max: 1, pcCost: 375, landValue: { bonus: 16, radius: 10 }, capacity: { residents: 20000 }, ready: true },
       57: { id: 'worldTradeCenter', zone: 'C', rung: 'worldCity', size: [4, 4], max: 1, pcCost: 750, landValue: { bonus: 36, radius: 16 }, capacity: { jobs: 50000 }, ready: true },

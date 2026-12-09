@@ -194,7 +194,9 @@ describe('what a landmark needs', () => {
     expect(bigCity().placeBlocker(20, 20, HUB)).toBe('needsFreewayPointOpen');
 
     // The words, with their numbers.
-    expect(landmarkNeedParams(HUB)).toEqual({ n: 8, residents: '20,000' });
+    expect(landmarkNeedParams(HUB)).toEqual({ n: 8, residents: '20,000', power: '0' });
+    expect(landmarkNeedParams(DATA).power).toBe('20,000');
+    expect(en.ui.hud.needsPower).toBe('needs {power} spare power: add a big power plant');
     for (const k of ['needsFreewayAccess', 'needsFreewayJoined', 'needsFreewayPointOpen'] as const) expect(en.ui.toast[k]).toBe(en.ui.hud[k]);
     expect(en.ui.hud.needsFreewayAccess).toBe('Build within {n} tiles of a freeway ramp or freeway end');
     expect(en.ui.hud.needsFreewayPointOpen).toContain('{residents}');
@@ -220,7 +222,7 @@ describe('what a landmark needs', () => {
     expect(w.placeBlocker(30, 30, DATA)).toBe(null);
 
     const site = tiles(w, ARCOLOGY, 40, 40);
-    for (const i of site) w.layers.landValue[i] = 100;
+    for (const i of site) w.layers.landValue[i] = landmarkRow(ARCOLOGY)!.needs!.landValue! - 10;
     expect(landmarkRefusal(w, ARCOLOGY, site)).toBe('needsPrimeLand');
     for (const i of site) w.layers.landValue[i] = 200;
     expect(landmarkRefusal(w, ARCOLOGY, site)).toBe('needsServices');
