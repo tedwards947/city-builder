@@ -452,6 +452,8 @@ export interface TranslationSchema {
       daysLeft: string;
       wentWell: string;
       wentBadly: string;
+      pcWon: string;
+      pcLost: string;
       heatwave: {
         name: string;
         forecastTitle: string;
