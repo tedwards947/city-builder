@@ -1,0 +1,77 @@
+// How often the game draws (main.ts frame()), to save battery: the owner, 2026-12-08, "it's a simple game, it
+// should be as efficient as possible"; the benchmark is play at 1×, not a paused game.
+//
+// The browser calls frame() at the display's rate (60 or 120 a second). The simulation, key panning and the
+// title tour run on every call, so the sim keeps its own timing; the DRAW (the canvas, and the HUD and panels
+// after it) is what costs, and it is done only as often as what is on screen needs:
+//
+//   live     the player is doing something (a pointer, key or wheel event in the last LIVE_HOLD_MS), or the
+//            camera moved by itself (the title tour, the tutorial): FRAME_RATES.live
+//   changed  the city changed since the last draw (a tick, an edit, tiles to repaint): draw now
+//   ambient  nothing but ambient motion (cars, water, smoke): FRAME_RATES.ambient
+//   rest     the renderer says nothing in view can move and it has no work left: FRAME_RATES.rest, a
+//            heartbeat that keeps time-driven bits of the HUD from sticking
+//   covered  a dialog covers the map: FRAME_RATES.covered
+//
+// `?fps=60` turns it off (a draw on every call, as before), to compare.
+
+/** Draws a second in each state. ENGINEER 3 tunes these; `live` also caps a 120 Hz display. */
+export const FRAME_RATES = { live: 60, ambient: 30, rest: 2, covered: 2 };
+/** How long after the last input the game keeps drawing at the live rate, ms (also covers sprites re-made after a zoom). */
+export const LIVE_HOLD_MS = 400;
+/** The HUD and panels are brought up to date at least this often when nothing they show is known to have changed, ms. */
+export const HUD_IDLE_MS = 250;
+/** A frame this much early still counts as due, ms: the browser's frame times jitter, and a rate must not fall to the next slower one. */
+const EARLY_MS = 4;
+
+export interface FrameState {
+  /** Something moves by itself that must be smooth: the camera changed since the last draw, a key pans. */
+  moving: boolean;
+  /** The city or what is shown of it changed since the last draw. */
+  changed: boolean;
+  /** Nothing in view can move and the renderer has no work left. */
+  canRest: boolean;
+  /** A dialog covers the map. */
+  covered: boolean;
+}
+
+export class FrameGovernor {
+  /** Off: every frame is drawn. */
+  on = true;
+  private liveUntil = -Infinity;
+  private lastDraw = -Infinity;
+  private lastHud = -Infinity;
+
+  /** The player did something: draw at the live rate for a while. */
+  poke(now: number): void { this.liveUntil = now + LIVE_HOLD_MS; }
+
+  /** Within the live window after an input. */
+  live(now: number): boolean { return now < this.liveUntil; }
+
+  /** Whether to draw on this call of frame(). Call once per call; a true answer counts as a draw at `now`. */
+  draw(now: number, s: FrameState): boolean {
+    if (this.on) {
+      const since = now - this.lastDraw;
+      const rate = s.covered ? FRAME_RATES.covered
+        : s.moving || this.live(now) ? FRAME_RATES.live
+        : s.canRest && !s.changed ? FRAME_RATES.rest
+        : FRAME_RATES.ambient;
+      // A change is drawn at once, but no faster than the live rate.
+      const wait = s.changed && !s.covered ? 1000 / FRAME_RATES.live : rate > 0 ? 1000 / rate : Infinity;
+      if (since < wait - EARLY_MS) return false;
+    }
+    this.lastDraw = now;
+    return true;
+  }
+
+  /**
+   * Whether to bring the HUD and panels up to date on this drawn frame: when something they show changed
+   * (`changed`: the caller compares the tick, money, hover and so on), while the player is doing something,
+   * and otherwise every HUD_IDLE_MS.
+   */
+  hud(now: number, changed: boolean): boolean {
+    if (this.on && !changed && !this.live(now) && now - this.lastHud < HUD_IDLE_MS) return false;
+    this.lastHud = now;
+    return true;
+  }
+}

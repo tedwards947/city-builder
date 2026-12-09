@@ -29,6 +29,7 @@ import type { FailReason } from './commands/Command';
 localizeHTML();
 
 import { CommandHistory } from './commands/CommandHistory';
+import { FrameGovernor, type FrameState } from './frameGovernor';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -1040,6 +1041,62 @@ function cachedCoveragePreview(world: World, tx: number, ty: number, kind: numbe
 /** Auto-pause when the city goes into debt (sim/debtPause.ts): not behind the title, not once the game is over. */
 const debtWatch = newDebtWatch();
 
+// ── How often to draw (frameGovernor.ts) ─────────────────────────────────────
+const governor = new FrameGovernor();
+governor.on = new URLSearchParams(location.search).get('fps') !== '60';   // `?fps=60`: a draw on every frame, as before
+// Anything the player does: draw at the live rate for a moment.
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend']) {
+  window.addEventListener(type, () => governor.poke(performance.now()), { capture: true, passive: true });
+}
+window.addEventListener('resize', () => governor.poke(performance.now()));
+/** What was on screen at the last draw, to tell whether the next frame has anything new to show. */
+const drawn = { world: null as World | null, tick: -1, changes: -1, x: NaN, y: NaN, zoom: NaN, title: false, marks: false };
+/** What the HUD and panels showed when last brought up to date. */
+const hudSeen = { world: null as World | null, tick: -1, changes: -1, money: NaN, pc: NaN, tx: -1, ty: -1, x: NaN, y: NaN, zoom: NaN, tool: '' as string, overlay: '' as string };
+let coveredAt = -Infinity, covered = false;
+
+/** Marks that fade or pulse by the clock (a request's outcome, an arrival's highlight): while any show, the map is not at rest. */
+function timedMarks<T>(marks: T[]): T[] {
+  if (marks.length > 0) drawn.marks = true;
+  return marks;
+}
+
+function frameState(now: number, keyPanning: boolean): FrameState {
+  const w = state.world;
+  // A dialog over the map (`.modal`): looked for when the player does something, and a few times a second.
+  if (governor.live(now) || now - coveredAt > 250) { coveredAt = now; covered = !!document.querySelector('.modal:not(.hidden)'); }
+  // Also while the renderer has pictures left to make (graphics may add `hasWork`): they are made a few a frame.
+  const moving = keyPanning || camera.x !== drawn.x || camera.y !== drawn.y || camera.zoom !== drawn.zoom
+    || ((titleUp || tourPreview) && tour.active) || (renderer as { hasWork?: () => boolean }).hasWork?.() === true;
+  const changed = w !== drawn.world || w.tick !== drawn.tick || state.history.changes !== drawn.changes || titleUp !== drawn.title
+    || w.grid.dirtyChunks.size > 0 || state.transit.settlingAfterEdit;
+  // The renderer's word that nothing in view moves and it has no pictures left to make (graphics adds
+  // `canRest`; until then the map never rests). The traffic overlay and the tutorial draw by the clock too.
+  const canRest = (renderer as { canRest?: () => boolean }).canRest?.() === true
+    && !drawn.marks && overlay !== 'traffic' && !tutorial.active && !titleUp;
+  return { moving, changed, canRest, covered };
+}
+
+function noteDrawn(): void {
+  const w = state.world;
+  drawn.world = w; drawn.tick = w.tick; drawn.changes = state.history.changes;
+  drawn.x = camera.x; drawn.y = camera.y; drawn.zoom = camera.zoom; drawn.title = titleUp;
+  drawn.marks = false;   // set again by timedMarks during this draw
+}
+
+/** Whether anything the HUD and panels show has changed since they were last brought up to date. */
+function hudChanged(): boolean {
+  const w = state.world, h = hudSeen;
+  const tx = hoverTile ? hoverTile.tx : -1, ty = hoverTile ? hoverTile.ty : -1;
+  const same = h.world === w && h.tick === w.tick && h.changes === state.history.changes && h.money === w.budget.money
+    && h.pc === w.budget.politicalCapital && h.tx === tx && h.ty === ty && h.x === camera.x && h.y === camera.y
+    && h.zoom === camera.zoom && h.tool === currentTool && h.overlay === overlay;
+  if (same) return false;
+  h.world = w; h.tick = w.tick; h.changes = state.history.changes; h.money = w.budget.money; h.pc = w.budget.politicalCapital;
+  h.tx = tx; h.ty = ty; h.x = camera.x; h.y = camera.y; h.zoom = camera.zoom; h.tool = currentTool; h.overlay = overlay;
+  return true;
+}
+
 let lastPanAt = 0;
 function frame(now: number): void {
   const pd = keyPan.direction(performance.now());
@@ -1071,6 +1128,10 @@ function frame(now: number): void {
     tutorial.update(camera, now);
   }
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
+  // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as
+  // often as what is on screen needs (frameGovernor.ts).
+  if (!governor.draw(now, frameState(now, pd.x !== 0 || pd.y !== 0))) { requestAnimationFrame(frame); return; }
+  noteDrawn();
   const serviceKind = SERVICE_TOOL_KIND[currentTool];
   // The reach of the building about to be placed (input/reachPreview.ts): the parks of every size too.
   const reachKind = serviceKind ?? buildingKindForTool(currentTool);
@@ -1221,8 +1282,8 @@ function frame(now: number): void {
     smooth: tourPreview && tour.active,
     seatView,
     pcPreview,
-    requestOutcomes: requestFeedback.outcomes(performance.now()),
-    areaHighlights: areaHighlights(performance.now()),
+    requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
+    areaHighlights: timedMarks(areaHighlights(performance.now())),
     hoverTile, tool: currentTool, coveragePreview, now, roadPreview, zonePreview, landscape,
     overlay: overlay === 'traffic' ? 'none' : overlay,   // the traffic overlay is drawn separately, below
     underground,
@@ -1230,6 +1291,15 @@ function frame(now: number): void {
   });
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
   if (DEBUG && !titleUp) drawMarkerPins(renderer.ctx, state.world, camera);
+  if (governor.hud(now, hudChanged())) updatePanels(now);
+  requestAnimationFrame(frame);
+}
+
+/**
+ * The HUD and the panels, brought up to date. Not on every frame: when something they show changed
+ * (hudChanged), while the player is doing something, and a few times a second otherwise (frameGovernor.ts).
+ */
+function updatePanels(now: number): void {
   markerPanel?.update();
   festivalPanel?.update();
   trafficTuning?.update();
@@ -1346,7 +1416,6 @@ function frame(now: number): void {
   setHud(statServices, `${state.world.stats.servicesCoveredZones}`);
   setHud(statCongestion, `${state.world.stats.avgCongestion}`);
   setHud(statDate, formatDate(state.world.tick));
-  requestAnimationFrame(frame);
 }
 
 // ── Autosave ──────────────────────────────────────────────────────────────────
