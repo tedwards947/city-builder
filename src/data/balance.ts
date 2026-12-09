@@ -231,7 +231,11 @@ export const BALANCE = {
   //               school and hospital cover all reach its site).
   //   exportsMult Multiplies the city's export trucks while it stands (the logistics hub).
   //   ready       false = a stub: listed, never unlocked. Flip it when the building is ready to ship.
+  //   visitorsPerTrip  A landmark's `visitors` capacity ÷ this = the visitor trips a tick it can take.
+  //   visitorIncome    Money per visitor trip it takes, per tick (trade, not tax), as the airport's passengers pay.
   landmarks: {
+    visitorsPerTrip: 10,
+    visitorIncome: 2,
     kinds: {
       39: { id: 'gardenTower', zone: 'R', rung: 'bigCity', size: [3, 3], max: 1, pcCost: 20, landValue: { bonus: 18, radius: 8 }, capacity: { residents: 3000 }, ready: true },
       40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 20, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 2500, visitors: 400 }, ready: true },

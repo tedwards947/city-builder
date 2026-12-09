@@ -23,9 +23,11 @@
 
 import type { World, BuildingEntity } from './World';
 import { BALANCE, type BuildingTrafficRow } from '../data/balance';
+import { landmarkTrafficRows } from './landmarkCapacity';
 import { MARKET_DEFS, addDoorProvider, addTripProvider, servedAtDoors, marketWeight, type MarketKey } from './TrafficData';
 
-const table = (): Record<number, BuildingTrafficRow> => BALANCE.transit.buildings;
+// The landmarks' rows are worked out from their capacity (sim/landmarkCapacity.ts), not listed in the table.
+const table = (): Record<number, BuildingTrafficRow> => ({ ...BALANCE.transit.buildings, ...landmarkTrafficRows() });
 
 const roadCache = new WeakMap<World, { edits: number; byAnchor: Map<number, number[]> }>();
 

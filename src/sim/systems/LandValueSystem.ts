@@ -29,6 +29,7 @@ import { festivalLift, liftAt } from '../festival';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
 import { landmarkLandValueReach } from '../landmarks';
+import { landmarkDemandLevels } from '../landmarkCapacity';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
 
 const LV = BALANCE.landValue;
@@ -267,6 +268,9 @@ export class LandValueSystem {
       else if (zone[i] === ZONE_C) cDev += levelWeight(dev[i]);
       else if (zone[i] === ZONE_I) iDev += levelWeight(dev[i]);
     }
+    // Landmarks count as zoned land of their capacity (sim/landmarkCapacity.ts): 0 with none.
+    const landmarks = landmarkDemandLevels(world);
+    rDev += landmarks.R; cDev += landmarks.C; iDev += landmarks.I;
 
     // Commuters from the next town (sim/commuters.ts) count as workers the city didn't house:
     // home levels on the labour side of industry demand, never more than the city's own. They
