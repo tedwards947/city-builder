@@ -16,7 +16,7 @@ export class CommandHistory {
   changes = 0;
   /**
    * Called before a command, a stroke, an undo or a redo looks at or changes the world. The game sets it to
-   * finish a sim tick that is spread over frames (Scheduler.finishTick), so an action lands between ticks.
+   * make a sim tick that is spread over frames ready (Scheduler.beforeEdit), so an action lands between two systems.
    */
   beforeChange: (() => void) | null = null;
 
