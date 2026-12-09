@@ -14,14 +14,31 @@ export function matchLocale(tag: string | null | undefined): LocaleCode | null {
   return (LOCALES as readonly string[]).includes(base) ? base as LocaleCode : null;
 }
 
+/** The language the player picked in the title screen's switcher, remembered in this browser. */
+export const LOCALE_STORAGE_KEY = 'concretta.lang';
+
+/** The remembered choice, or null (nothing saved, an unknown value, or storage blocked). */
+export function savedLocale(): LocaleCode | null {
+  try { return matchLocale(localStorage.getItem(LOCALE_STORAGE_KEY)); } catch { return null; }
+}
+
+/** Remember a choice; storage that is full or blocked is ignored (the switch then lasts this visit only). */
+export function saveLocale(locale: LocaleCode): void {
+  try { localStorage.setItem(LOCALE_STORAGE_KEY, locale); } catch { /* private mode, quota */ }
+}
+
+/** Each language by its own name, for the switcher. */
+export const LOCALE_NAMES: Readonly<Record<LocaleCode, string>> = { en: 'English', zh: '简体中文', ja: '日本語' };
+
 /**
- * Picks the locale: a ?lang= query value wins, then the first browser language we
- * support. Unknown values never win: ?lang=xx falls through to the browser list.
- * A browser list with no supported language gives English.
+ * Picks the locale: a ?lang= query value wins (for testing), then the player's saved choice, then the first
+ * browser language we support. Unknown values never win: ?lang=xx falls through. A browser list with no
+ * supported language gives English.
  */
-export function detectLocale(search: string, languages: readonly string[]): LocaleCode {
+export function detectLocale(search: string, languages: readonly string[], saved: LocaleCode | null = null): LocaleCode {
   const asked = matchLocale(new URLSearchParams(search).get('lang'));
   if (asked) return asked;
+  if (saved) return saved;
   for (const tag of languages) {
     const m = matchLocale(tag);
     if (m) return m;
@@ -53,7 +70,7 @@ export async function loadLocale(locale: LocaleCode): Promise<LocaleCode> {
 export async function initLocale(): Promise<LocaleCode> {
   const nav = typeof navigator === 'undefined' ? [] : (navigator.languages?.length ? navigator.languages : [navigator.language]);
   const search = typeof location === 'undefined' ? '' : location.search;
-  return loadLocale(detectLocale(search, nav));
+  return loadLocale(detectLocale(search, nav, savedLocale()));
 }
 
 export function getLocale(): LocaleCode { return currentLocale; }

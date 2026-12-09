@@ -18,7 +18,12 @@
 //               passengers), each paying landmarks.visitorIncome: visitors ÷ landmarks.visitorsPerTrip a tick.
 //   exportsMult multiplies the trucks industry sends to export, while it works (the logistics hub).
 //
-// v1 (owner's PM, 2026-12-09): a landmark's residents take no school or hospital seats and use no utilities.
+//   utilities   it draws power, water and sewage as that many levels of zoned land do (landmarkUtilityLevels),
+//               and so is in the per-unit running cost of the utilities.
+//
+// Not yet: a landmark's residents take no school or hospital seats (seating is home tile by home tile, and a
+// landmark is thousands of residents on one site: it needs its own rule), and are not in the services'
+// per-resident running cost.
 // Every number is read live; nothing is saved.
 
 import type { World, BuildingEntity } from './World';
@@ -79,6 +84,17 @@ export function landmarkDemandLevels(world: World): { R: number; C: number; I: n
     if (row.zone === 'I') out.I += l.jobs + l.shops; else if (row.zone === 'C') out.C += l.jobs + l.shops;
   }
   return out;
+}
+
+/**
+ * Levels of zoned land the working landmarks stand for, all told (homes, jobs and shops): what they draw of
+ * power, water and sewage, level for level as zoned land does (PowerSystem, WaterSystem, SewageSystem add it to
+ * their demand). 0 with none.
+ */
+export function landmarkUtilityLevels(world: World): number {
+  let levels = 0;
+  for (const { row } of working(world)) { const l = landmarkLevels(row); levels += l.homes + l.jobs + l.shops; }
+  return levels;
 }
 
 /**

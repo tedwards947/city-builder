@@ -474,16 +474,18 @@ ff. **Freeway landings that feed two roads** (ENG3's proposal e, 2026-12-05; par
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
 gg. **Language switcher and more languages** (owner, 2026-12-06). Simplified Chinese and Japanese are coming first: HAIKU1 translates, CITY-ONCALL QCs, and ENG2 does the plumbing. The language is picked by ?lang= or the browser's language for now. Later:
-- a language switcher in the menu, remembered per player
+- ~~a language switcher in the menu, remembered per player~~ Done 2026-12-09 (title screen; reloads; `concretta.lang`; ?lang= still wins). An in-game spot (the menu, Toolbar.ts) is graphics'.
 - Traditional Chinese (zh-TW / zh-HK; zh-* maps to Simplified for now)
 - canvas text in render/* (graphics) checked for CJK fonts
 
 hh. **Cross station looks** (PM, 2026-12-07; #706). Cosmetic only; the sim is right.
 - The trains drawn (`trainRuns.ts`) still treat the cross station's middle as a 4-way junction; they should run straight through on each line.
-- Inspect on the cross station shows the busier line's riders, not both lines together.
+- ~~Inspect on the cross station shows the busier line's riders, not both lines together.~~ Done 2026-12-09: one load line, each line's busiest arm summed, against both lines' capacity.
 - A real toolbar icon and a way to tell the entrance apart from a plain subway entrance (graphics; no paid art without the owner's OK).
 
 ii. **Cloverleaf grass doesn't match the ground around it** (owner, 2026-12-08). The grass inside the cloverleaf's loops is a different shade or texture from the surrounding land, so it looks pasted on. Graphics: draw it with the map's own ground (same terrain tint, trees and vegetation allowed), or blend it in at the edges (render/freewayArt.ts).
+
+jj. **New commercial tower art** (owner, 2026-12-09; GRAPHICS, backlog). From the landmark art review, the owner liked two office directions for *normal* commercial towers (not landmarks): **A**, a glass tower with a lit crown, and **B**, a brutalist exoskeleton. Add them to the level-3/merged commercial sprite set when there's time (two art gates; docs/SCALE.md; paid images need the owner's OK).
 
 
 

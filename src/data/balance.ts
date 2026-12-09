@@ -47,7 +47,7 @@ export interface LandmarkRow {
   pcCost: number;
   landValue: { bonus: number; radius: number };
   capacity: { residents?: number; jobs?: number; shoppers?: number; visitors?: number };
-  needs?: { water?: boolean; freewayPointWithin?: number; harbor?: boolean; sparePower?: number; landValue?: number; services?: boolean };
+  needs?: { water?: boolean; freewayAccessWithin?: number; harbor?: boolean; sparePower?: number; landValue?: number; services?: boolean };
   exportsMult?: number;
   ready: boolean;
 }
@@ -223,7 +223,7 @@ export const BALANCE = {
   // A homes landmark adds its residents at once; a jobs or shops landmark counts as zoned capacity (the land
   // it frees is the reward) and makes no pollution. The real PC price is often the site: clearing a built-up
   // block in the middle of a 56k city costs most of its cap in displacement. Price and upkeep are not the lever.
-  // The logistics hub's freeway need is the owner's to set (what "near a freeway point" means): left as it was.
+  // The logistics hub's freeway need is the owner's (freewayAccessWithin, engine's #797): not tuned here.
   //   id          Names its strings (buildings.<id>) and its tool.
   //   zone        'R' homes, 'C' shops, offices and visitors, 'I' industry: what its capacity counts as.
   //   rung        The growth ladder rung (growthLadder.rungs id) the city must have reached.
@@ -235,7 +235,8 @@ export const BALANCE = {
   //   capacity    residents (it houses), jobs (it employs), shoppers (residents' shopping trips it can take),
   //               visitors (trips from outside the city it draws). Read by sim/landmarkCapacity.ts.
   //   needs       What the site or the city must have, each optional: water (water beside it),
-  //               freewayPointWithin (an open freeway point within this many tiles), harbor (a seaport in the
+  //               freewayAccessWithin (within this many tiles of a freeway ramp or freeway end whose freeway
+  //               leads to an open freeway point at the map's edge: sim/landmarks.ts freewayAccessLack), harbor (a seaport in the
   //               city), sparePower (power supply minus demand at least this), landValue (the average land
   //               value under it at least this: "prime land"), services (power, water, sewage, police, fire,
   //               school and hospital cover all reach its site).
@@ -252,7 +253,7 @@ export const BALANCE = {
       40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 100, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 5000, visitors: 1500 }, ready: true },
       41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 100, landValue: { bonus: 28, radius: 12 }, capacity: { jobs: 6000 }, ready: true },
       42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 4000 }, ready: true },
-      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayPointWithin: 48 }, exportsMult: 1.5, ready: true },
+      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true },
       // Metropolis (100k), first pass.
       44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 175, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 10000 }, needs: { water: true }, ready: false },
       45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 12000, visitors: 4000 }, ready: false },

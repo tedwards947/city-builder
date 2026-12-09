@@ -18,7 +18,7 @@ ENGINEER 3, 2026-12-09. Owner-approved ("sg on the numbers"). The numbers are in
 
 **Run:** 120 game days (~8 min at 1×), and 360 for some, against the same city left alone. One run each.
 
-**Logistics hub:** its open-freeway-point need was dropped in the lab, because no generated city has an open freeway point. The need is untested and stays as it was: the owner may tighten what "near a freeway point" means.
+**Logistics hub:** its freeway need was dropped in the lab, because no generated city has an open freeway point. The need isn't tuned here. It is the owner's rule (`freewayAccessWithin`: within 8 tiles of a ramp or freeway end that leads to an open freeway point; engine's #797).
 
 Lab: scratch `perf/lmLab.ts`.
 
@@ -51,7 +51,7 @@ All five together, on both cities, over 120 days:
 | Market Hall | 2,500 shoppers, 400 visitors | 5,000 shoppers, 1,500 visitors, PC 100 | About +2.5k a day. A mild traffic magnet: road congestion near it +14 |
 | Signature Office Tower | 4,000 jobs, land value 22 over 10 tiles | 6,000 jobs, 28 over 12 tiles, PC 100 | About 450 commerce levels on a 2×2. The high-wage district round it is the visible reward |
 | Mudweiser Brewery | 2,500 jobs | 4,000 jobs, PC 100 | Clean industry |
-| Logistics Hub | 2,000 jobs, exports ×1.25 | 2,500 jobs, exports ×1.5, PC 100 | Its freeway need is unchanged and untested here |
+| Logistics Hub | 2,000 jobs, exports ×1.25 | 2,500 jobs, exports ×1.5, PC 100 | Its freeway need is the owner's rule (#797), untested here |
 
 ## The rule, and the first pass above 50k
 

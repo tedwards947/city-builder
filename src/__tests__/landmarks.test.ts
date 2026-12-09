@@ -4,8 +4,10 @@ import './pcOffBaseline';
 import { describe, it, expect, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { BUILDING_SEAPORT, TERRAIN_WATER } from '../sim/constants';
-import { landmarkKinds, landmarkRow, isLandmarkKind, landmarkUnlocked, landmarkRefusal, landmarkCount, landmarkLandValueReach } from '../sim/landmarks';
+import { BUILDING_SEAPORT, BUILDING_FREEWAY_RAMP, TERRAIN_WATER } from '../sim/constants';
+import { EDGE_W } from '../sim/connections';
+import { LINK_S, LINK_W } from '../sim/rail';
+import { landmarkKinds, landmarkRow, isLandmarkKind, landmarkUnlocked, landmarkRefusal, landmarkCount, landmarkLandValueReach, landmarkNeedParams } from '../sim/landmarks';
 import { buildingShape, placementRules, footprintTiles } from '../sim/buildingShapes';
 import { buildingUnlocked, unlockPopulation, bigProjectPc, addLeisureLandValue } from '../sim/leisure';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
@@ -142,20 +144,60 @@ describe('placing a landmark', () => {
 });
 
 describe('what a landmark needs', () => {
+  const w0 = (w: World) => w.placeBlocker(14, 12, HUB);
   const tiles = (w: World, kind: number, x: number, y: number) => footprintTiles(w.grid.width, w.grid.height, x, y, kind, 0)!;
 
-  it('an open freeway point within reach (the logistics hub)', () => {
-    const w = bigCity();
-    expect(w.placeBlocker(20, 20, HUB)).toBe('needsFreewayPoint');
-    const refused = new PlaceBuildingCommand(20, 20, HUB);
-    expect(refused.execute(w)).toBe(false);
-    expect(refused.failReason).toBe('needsFreewayPoint');
-    expect(en.ui.toast.needsFreewayPoint && en.ui.hud.needsFreewayPoint).toBeTruthy();
-    // Far more reach than the map is wide, and still no open point: refused all the same.
-    change(HUB, { needs: { freewayPointWithin: 1000 } });
-    expect(w.placeBlocker(20, 20, HUB)).toBe('needsFreewayPoint');
+  it('freeway access (the logistics hub): near a ramp or end whose freeway leads to an open freeway point', () => {
+    /** A city with one freeway point on the west edge (mouth (0, 20) and (0, 21)), open, and a freeway from x0 to x1 along it. */
+    const city = (x0: number, x1: number, ramp = true): World => {
+      const w = bigCity();
+      w.connections = [{ kind: 'freeway', tile: w.grid.idx(0, 20), edge: EDGE_W, unlockAt: 20000 }];
+      for (let x = x0; x <= x1; x++) {
+        expect(w.layFreeway(x, 20, { kind: 'pair', side: LINK_S })).toBe(true);
+        if (x > x0) expect(w.linkFreeway(w.grid.idx(x, 20), LINK_W)).toBe(true);
+      }
+      if (ramp) expect(w.placeBuilding(14, 19, BUILDING_FREEWAY_RAMP, 0)).toBe(true);   // 1×4 beside the run
+      return w;
+    };
+    const within = landmarkRow(HUB)!.needs!.freewayAccessWithin!;
+    expect(within).toBe(8);
+
+    // Beside a ramp on a freeway that runs out to the open point: it can be built.
+    const joined = city(0, 30);
+    expect(w0(joined)).toBe(null);
+    expect(new PlaceBuildingCommand(14, 12, HUB).execute(joined)).toBe(true);
+    // Just within reach of the ramp, and just outside it.
+    expect(city(0, 30).placeBlocker(14, 19 - within - 3, HUB)).toBe(null);               // its last row is `within` tiles from the ramp
+    expect(city(0, 30).placeBlocker(14, 19 - within - 4, HUB)).toBe('needsFreewayAccess');
+
+    // (a) No ramp or end near.
+    const far = city(0, 30);
+    expect(far.placeBlocker(40, 40, HUB)).toBe('needsFreewayAccess');
+    expect(city(0, 30, false).placeBlocker(14, 12, HUB)).toBe('needsFreewayAccess');     // a freeway beside it, but no way onto it
+    const refused = new PlaceBuildingCommand(40, 40, HUB);
+    expect(refused.execute(far)).toBe(false);
+    expect(refused.failReason).toBe('needsFreewayAccess');
+
+    // (b) A ramp is near, but its freeway does not reach the map's edge.
+    expect(city(5, 30).placeBlocker(14, 12, HUB)).toBe('needsFreewayJoined');
+    // … or it does, but the point there is still locked.
+    const locked = city(0, 30);
+    locked.connections = [{ kind: 'freeway', tile: locked.grid.idx(0, 20), edge: EDGE_W, unlockAt: 80000 }, { kind: 'freeway', tile: locked.grid.idx(63, 40), edge: 1, unlockAt: 20000 }];
+    expect(locked.placeBlocker(14, 12, HUB)).toBe('needsFreewayJoined');
+
+    // (c) No freeway point is open yet (or the map has none).
+    const none = city(0, 30);
+    none.connections = [{ kind: 'freeway', tile: none.grid.idx(0, 20), edge: EDGE_W, unlockAt: 80000 }];
+    expect(none.placeBlocker(14, 12, HUB)).toBe('needsFreewayPointOpen');
+    expect(bigCity().placeBlocker(20, 20, HUB)).toBe('needsFreewayPointOpen');
+
+    // The words, with their numbers.
+    expect(landmarkNeedParams(HUB)).toEqual({ n: 8, residents: '20,000' });
+    for (const k of ['needsFreewayAccess', 'needsFreewayJoined', 'needsFreewayPointOpen'] as const) expect(en.ui.toast[k]).toBe(en.ui.hud[k]);
+    expect(en.ui.hud.needsFreewayAccess).toBe('Build within {n} tiles of a freeway ramp or freeway end');
+    expect(en.ui.hud.needsFreewayPointOpen).toContain('{residents}');
     change(HUB, { needs: {} });
-    expect(w.placeBlocker(20, 20, HUB)).toBe(null);
+    expect(bigCity().placeBlocker(20, 20, HUB)).toBe(null);
   });
 
   it('water beside it (the ordinary rule), a seaport, spare power, prime land, full services', () => {

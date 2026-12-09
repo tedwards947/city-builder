@@ -31,7 +31,7 @@ localizeHTML();
 import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
-import type { LandmarkNeed } from './sim/landmarks';
+import { landmarkNeedParams, landmarkToolKind, type LandmarkNeed } from './sim/landmarks';
 import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
 import { startHappening, type DisasterLevel } from './sim/happenings';
 import { HEATWAVE } from './sim/heatwave';
@@ -97,6 +97,7 @@ import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
 import { DEBUG, TRUST } from './debug';
+import { setLiveCitySave } from './ui/LanguagePicker';
 import { mergeLot, mergeReport, nearestMergeable, type LotShape } from './sim/lots';
 import { MarkerPanel, markerZoomOf } from './ui/MarkerPanel';
 import { FestivalPanel } from './ui/FestivalPanel';
@@ -522,7 +523,7 @@ function notifyRejected(reason: FailReason): void {
   }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    t(reason.startsWith('needs') ? `ui.toast.${reason as LandmarkNeed}` : reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : 'ui.toast.noPoliticalCapital'),
+    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : 'ui.toast.noPoliticalCapital'),
     'warning',
   );
 }
@@ -575,8 +576,10 @@ const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () =
 const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool));
 landmarkPicker.open = () => landmarkPanel.toggle();
 // The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
-landmarkButton.shown = () => landmarksShown(state.world);
-landmarkButton.open = openLandmarks;
+// Landmarks hang off ?debug=true for now (owner, 2026-12-09): without it the button is hidden, the picker does not open,
+// and no landmark tool can be armed (setTool). A landmark already in a save keeps working; the growth ladder is not touched.
+landmarkButton.shown = () => DEBUG && landmarksShown(state.world);
+landmarkButton.open = () => { if (DEBUG) openLandmarks(); };
 
 // Jumping to a place: a toast about somewhere, or a quest-log row, moves the
 // camera there, and the place is outlined and blinks for a moment.
@@ -816,6 +819,7 @@ function setUnderground(on: boolean): void {
 }
 
 function setTool(tool: Tool): void {
+  if (!DEBUG && landmarkToolKind(tool) !== undefined) return;   // landmarks are ?debug=true only for now
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
@@ -1289,7 +1293,7 @@ function frame(now: number): void {
         // The land is free but there is no water beside it (a water pump): say so at the pointer.
         else if (blocker === 'noWater') pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t('ui.hud.needsWater') };
         // A landmark whose site or city lacks something (sim/landmarks.ts): say what.
-        else if (blocker !== null && blocker.startsWith('needs')) pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(`ui.hud.${blocker as LandmarkNeed}`) };
+        else if (blocker !== null && blocker.startsWith('needs')) pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(`ui.hud.${blocker as LandmarkNeed}`, landmarkNeedParams(kind)) };
       }
     }
   }
@@ -1504,6 +1508,13 @@ function saveOnLeave(): void {
   if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt);
   void autosave.saveNow();
 }
+// The language switcher saves a city in play and waits for it before it reloads (ui/LanguagePicker.ts).
+setLiveCitySave(async () => {
+  if (titleUp || autosaveHeld) { return true; }   // nothing of the player's to keep
+  const ok = await autosave.saveNow();
+  if (ok) { const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT); if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt); }
+  return ok;
+});
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
 window.addEventListener('pagehide', saveOnLeave);
 

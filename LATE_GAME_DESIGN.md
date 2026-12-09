@@ -45,7 +45,7 @@ Population rungs, each with a title, a toast and a reward. The current unlocks s
 
 | Rung | R (homes) | C (shops, offices, visitors) | I (industry) |
 |---|---|---|---|
-| 50k Big City | Garden tower block | **Market hall** (residents *and* visitors) · Signature office tower | **Mudweiser** brewery (a giant corporate brewery) · **Logistics hub** (needs an open freeway point nearby; boosts export trucks; freight rail can be added later) |
+| 50k Big City | Garden tower block | **Market hall** (residents *and* visitors) · Signature office tower | **Mudweiser** brewery (a giant corporate brewery) · **Logistics hub** (needs freeway access: within 8 tiles of a freeway ramp or end whose freeway leads to an open freeway point; boosts export trucks; freight rail can be added later) |
 | 100k Metropolis | Riverside lofts (needs water) | Mega mall · Grand hotel (boosts visitors) | Tech / research park · **Uniformal Studios** (film studio) |
 | 250k Megacity | Brutalist megastructure | Financial district tower · Convention center (event magnet) | **Shipyard** (needs a harbour) · **Data center** (needs lots of power) |
 | 500k World City | **Residential arcology** (owner: the World City reward, as in the classic city builders) · Vertical garden city · Housing co-op village | World trade center · Department store flagship | Innovation campus |

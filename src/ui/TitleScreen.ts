@@ -3,6 +3,8 @@
 // It covers the map, so nothing under it can be clicked; while it is up the
 // page has the class `title-up`, which hides the HUD (all but the sound controls).
 
+import { setupLanguagePicker } from './LanguagePicker';
+
 export interface TitleHooks {
   onContinue: () => void;
   onNew: () => void;
@@ -32,6 +34,8 @@ export class TitleScreen {
     this.buttons = document.getElementById('title-buttons')!;
     this.loading = document.getElementById('title-loading')!;
     this.continueBtn.addEventListener('click', () => hooks.onContinue());
+    const lang = document.getElementById('lang-select');
+    if (lang instanceof HTMLSelectElement) setupLanguagePicker(lang);
     document.getElementById('title-new')!.addEventListener('click', () => hooks.onNew());
     document.getElementById('title-load')!.addEventListener('click', () => hooks.onLoad());
     document.getElementById('title-tutorial')!.addEventListener('click', () => hooks.onTutorial());
