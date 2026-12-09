@@ -4,7 +4,7 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_PARK, BUILDING_SCHOOL, TERRAIN_GRASS } from '../sim/constants';
 import { ServiceSystem } from '../sim/systems/ServiceSystem';
-import { REQUEST_KINDS, requestConfig, neighbourhoods, pickRequest, isMet, openRequest, meetRequest, failRequest, neediestFor, requestProgress, planRequest, observeRequests } from '../sim/requests';
+import { REQUEST_KINDS, requestConfig, neighbourhoods, pickRequest, pickRequestSteps, isMet, openRequest, meetRequest, failRequest, neediestFor, requestProgress, planRequest, observeRequests } from '../sim/requests';
 import { RequestSystem } from '../sim/systems/RequestSystem';
 
 const cfg = requestConfig();
@@ -114,6 +114,18 @@ describe('RequestSystem', () => {
     const p1 = pickRequest(w1, w1.rng);
     expect(p1).not.toBeNull();
     expect(p1).toEqual(pickRequest(w2, w2.rng));
+  });
+
+  it('picks the same in steps, pausing on the way (a spread tick)', () => {
+    Object.assign(cfg.kinds.park, { days: 10 });
+    const w1 = city(), w2 = city();
+    noParks(w1); noParks(w2);
+    const steps = pickRequestSteps(w2, w2.rng);
+    let pauses = 0, r = steps.next();
+    while (!r.done) { pauses++; r = steps.next(); }
+    expect(pauses).toBeGreaterThan(0);
+    expect(r.value).not.toBeNull();
+    expect(r.value).toEqual(pickRequest(w1, w1.rng));
   });
 
   it('goes quiet when no neighbourhood needs anything badly enough', () => {

@@ -357,7 +357,8 @@ export class TransitSystem {
       yield* this._runSteps(world, ITERATIONS_PER_PASS, false);
       return;
     }
-    if (!this._begin(world, ITERATIONS_PER_PASS, false)) return;
+    if (!(yield* this._beginSteps(world, ITERATIONS_PER_PASS, false))) return;
+    yield;
     this._stage = 1;
     if (this._iterLeft > 0 && !this._data.settled) yield* this._stepSteps(world);
   }
@@ -480,7 +481,7 @@ export class TransitSystem {
   private *_runSteps(world: World, rounds: number, force: boolean): Steps {
     this._stage = 0;
     this._afterEdit = false;
-    if (!this._begin(world, rounds, force)) return;
+    if (!(yield* this._beginSteps(world, rounds, force))) return;
     yield;
     while (this._iterLeft > 0 && !this._data.settled) yield* this._stepSteps(world);
     yield* this._finishSteps(world);
@@ -497,7 +498,10 @@ export class TransitSystem {
   }
 
   /** Read the inputs and decide the pass: false when nothing changed and traffic has settled. */
-  private _begin(world: World, rounds: number, force: boolean): boolean {
+  private _begin(world: World, rounds: number, force: boolean): boolean { return runSteps(this._beginSteps(world, rounds, force)); }
+
+  /** The start of a pass: has anything it reads changed? If so, the road links are made again. In steps (System.steps). */
+  private *_beginSteps(world: World, rounds: number, force: boolean): Steps<boolean> {
     const { width, height } = world.grid;
     const n = width * height;
 
@@ -586,6 +590,7 @@ export class TransitSystem {
       if (live) lots[lotCount++] = i;
     }
     h ^= zonedCount;
+    yield;
     // Doors that buildings add to a market (a seaport) are an input too.
     if (hasDoorProviders()) {
       for (let k = 0; k < data.markets.length; k++) {
@@ -649,8 +654,9 @@ export class TransitSystem {
       this._lastTuning = tuning;
       // Roads added or removed: wipe what the list-based loops below would
       // otherwise leave behind on tiles that are no longer roads.
+      yield;
       if (roadHash !== this._lastRoadHash) this._clearOffRoad(world);
-      if (roadHash !== this._lastRoadHash || this._nbStale) { this._linkRoads(world); this._linkRail(world); this._linkFreeway(world); this._listNodes(); }
+      if (roadHash !== this._lastRoadHash || this._nbStale) { this._linkRoads(world); yield; this._linkRail(world); this._linkFreeway(world); this._listNodes(); }
       this._lastRoadHash = roadHash;
       this._iter = 0;
       data.settled = false;
@@ -1173,6 +1179,7 @@ export class TransitSystem {
   /** One round of map → flow → spill for every market. Returns whether anything moved noticeably. */
   private *_iterateSteps(world: World): Steps<boolean> {
     this._updateCosts(world);
+    yield;
 
     let moved = 0;
     const markets = this._data.markets;
@@ -1196,6 +1203,11 @@ export class TransitSystem {
       this._ride(def.rides === true);
       this._curWeight = marketWeight(def);
       this._flood(world, def.dest, field, marketCapacity(def), def.key);
+      // A pause between the pieces of a market's round (a round was 46–74 ms on a full Large map,
+      // docs/TICK_SPREAD_LAB.md). The market's way (field) is whole here and its traffic (volume) is the last
+      // round's until _merge; the scratch arrays between the pieces are this system's own, and nothing else
+      // of traffic runs while it is paused (steps).
+      yield;
       const wanted = this._inject(world, field, def.origin, rate, this._flow, marketReach(def), this._extraTripCount[k] > 0 ? def.key : undefined, scale);
       const limited = def.limited === true && def.dest === NO_ZONE;
       // A limited market: each door's room's worth sets out; the rest wait in _retryFlow for a second try.
@@ -1204,8 +1216,9 @@ export class TransitSystem {
       const demand = limited ? this._limitToRoom(field, this._flow, true) : wanted;
       this._openDoors(field, demand);
       this._sweep(field, this._flow, field.doorLoad, true);
-      if (limited && wanted - demand > 1e-6) this._retry(world, def, field, wanted - demand);
-      if (def.dest !== NO_ZONE && this._extraDoorCount[k] > 0) this._passOn(world, def.dest, marketCapacity(def), field);
+      yield;
+      if (limited && wanted - demand > 1e-6) { this._retry(world, def, field, wanted - demand); yield; }
+      if (def.dest !== NO_ZONE && this._extraDoorCount[k] > 0) { this._passOn(world, def.dest, marketCapacity(def), field); yield; }
       this._spill(world, field);
       moved = Math.max(moved, this._merge(world, m.volume, this._prev[k], this._unstable[k]));
       yield;

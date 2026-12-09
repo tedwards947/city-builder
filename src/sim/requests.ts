@@ -16,6 +16,7 @@
 // SWITCHED OFF: spawnEveryDays is 0, so no request ever opens.
 
 import type { World } from './World';
+import { runSteps, type Steps } from './Scheduler';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_PARK, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_AIRPORT } from './constants';
 import { trafficVolume, roadCapacity } from './TrafficData';
@@ -543,12 +544,26 @@ export function neighbourhoods(world: World): Rect[] {
  *  2. For that kind, the neighbourhood with the highest need, each need
  *     scaled by a random factor in [1 - randomness, 1].
  */
-export function pickRequest(world: World, rng: () => number):
-    { kind: string; area: Rect; need: number; seed?: number; homes?: number[]; samples?: number[] } | null {
+export function pickRequest(world: World, rng: () => number): RequestPick | null {
+  return runSteps(pickRequestSteps(world, rng));
+}
+
+export type RequestPick = { kind: string; area: Rect; need: number; seed?: number; homes?: number[]; samples?: number[] };
+
+/** How many neighbourhoods' needs a step of pickRequestSteps works out. */
+const AREAS_A_STEP = 16;
+
+/**
+ * pickRequest in steps (System.steps): a pause after the neighbourhoods are listed and every AREAS_A_STEP
+ * needs. The needs read the city and draw nothing from `rng`, so the pick is the same. (The pass peaked at
+ * 100 ms on a full Large map: docs/TICK_SPREAD_LAB.md.)
+ */
+export function* pickRequestSteps(world: World, rng: () => number): Steps<RequestPick | null> {
   const { randomness, kinds } = requestConfig();
   const open = world.politics.requests;
   const areas = neighbourhoods(world).filter((area) => !open.some((r) => !requestKind(r.kind)?.standing && overlaps(r, area)));
   if (!areas.length) return null;
+  yield;
 
   const eligible: { k: RequestKind; needs: number[]; worst: number }[] = [];
   let total = 0;
@@ -556,7 +571,11 @@ export function pickRequest(world: World, rng: () => number):
     const n = kinds[k.id];
     if (!n || n.days <= 0 || (k.cityWide && open.some((r) => r.kind === k.id))) continue;
     if (world.tick < (world.politics.requestNotBefore[k.id] ?? 0) || (k.canAsk && !k.canAsk(world))) continue;
-    const needs = areas.map((a) => askingNeed(world, k, a));
+    const needs: number[] = new Array(areas.length);
+    for (let j = 0; j < areas.length; j++) {
+      needs[j] = askingNeed(world, k, areas[j]);
+      if (j % AREAS_A_STEP === AREAS_A_STEP - 1) yield;
+    }
     const worst = Math.max(...needs);
     if (worst <= n.askAt) continue;
     eligible.push({ k, needs, worst });
@@ -576,6 +595,7 @@ export function pickRequest(world: World, rng: () => number):
     if (score > bestScore) { bestScore = score; best = j; }
   });
   if (best < 0) return null;
+  yield;
   const plan = planRequest(world, chosen.k.id, areas[best], rng);
   if (!plan) return null;
   if (!isClusterKind(chosen.k.id) && smoothDaysOf(chosen.k.id) > 1) {
