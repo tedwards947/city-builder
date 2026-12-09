@@ -31,6 +31,7 @@ localizeHTML();
 import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
+import type { LandmarkNeed } from './sim/landmarks';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -512,7 +513,7 @@ function notifyRejected(reason: FailReason): void {
   }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : 'ui.toast.noPoliticalCapital'),
+    t(reason.startsWith('needs') ? `ui.toast.${reason as LandmarkNeed}` : reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : 'ui.toast.noPoliticalCapital'),
     'warning',
   );
 }
@@ -1083,13 +1084,13 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   if (governor.live(now) || now - coveredAt > 250) { coveredAt = now; covered = !!document.querySelector('.modal:not(.hidden)'); }
   // Also while the renderer has pictures left to make (hasWork): they are made a few a frame.
   const moving = keyPanning || camera.x !== drawn.x || camera.y !== drawn.y || camera.zoom !== drawn.zoom
-    || ((titleUp || tourPreview) && tour.active) || renderer.hasWork();
+    || ((titleUp || tourPreview) && tour.gliding(now)) || renderer.hasWork();   // the tour rests still for seconds at each spot: only its flights are live
   const changed = w !== drawn.world || w.tick !== drawn.tick || state.history.changes !== drawn.changes || titleUp !== drawn.title
     || w.grid.dirtyChunks.size > 0 || state.transit.settlingAfterEdit;
   // The rate the last draw's moving things need (render/frameReport.ts: 30 with cars in view, 10 with only
-  // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay, the tutorial and the title
-  // draw by the clock outside that report: the full ambient rate for them.
-  const fps = drawn.marks || overlay === 'traffic' || tutorial.active || titleUp ? FRAME_RATES.ambient : renderer.frameReport.fps;
+  // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay and the tutorial draw by the
+  // clock outside that report: the full ambient rate for them. (The city behind the title is the renderer's.)
+  const fps = drawn.marks || overlay === 'traffic' || tutorial.active ? FRAME_RATES.ambient : renderer.frameReport.fps;
   return { moving, changed, fps, covered };
 }
 
@@ -1238,6 +1239,8 @@ function frame(now: number): void {
         else if (hasDocks(kind) && blocker !== 'offMap') pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty, rot: a.rot }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(blocker === 'notOpenWater' ? 'ui.hud.needsOpenWater' : 'ui.hud.needsDockSite') };
         // The land is free but there is no water beside it (a water pump): say so at the pointer.
         else if (blocker === 'noWater') pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t('ui.hud.needsWater') };
+        // A landmark whose site or city lacks something (sim/landmarks.ts): say what.
+        else if (blocker !== null && blocker.startsWith('needs')) pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(`ui.hud.${blocker as LandmarkNeed}`) };
       }
     }
   }

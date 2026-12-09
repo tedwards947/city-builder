@@ -14,6 +14,10 @@ export interface OneShot { /** Seconds until it has died away. */ len: number; p
 const brass = (ac: BaseAudioContext, o: AudioNode, t: number, n: string, hold: number, peak = 0.06) => {
   for (const dt of [-7, 7]) tone(ac, o, { t, f: N(n), type: 'sawtooth', detune: dt, a: 0.025, hold, d: 0.25, peak, lp: 2400, vib: [5, 2] });
 };
+/** The fanfare brass at a frequency, for sounds that move with an argument. */
+const brassF = (ac: BaseAudioContext, o: AudioNode, t: number, f: number, hold: number, peak: number) => {
+  for (const dt of [-7, 7]) tone(ac, o, { t, f, type: 'sawtooth', detune: dt, a: 0.025, hold, d: 0.3, peak, lp: 2400, vib: [5, 2] });
+};
 const bubble = (ac: BaseAudioContext, o: AudioNode, t: number, f: number, peak = 0.06) =>
   tone(ac, o, { t, f, f2: f * 1.7, glide: 0.035, a: 0.004, d: 0.045, peak });
 const windClick = (ac: BaseAudioContext, o: AudioNode, t: number, i: number, lift = 0) =>
@@ -151,6 +155,32 @@ export const SOUNDS = {
   milestone: { len: 2.2, play: (ac, o, t) => {
     brass(ac, o, t, 'G4', 0.08); brass(ac, o, t + 0.14, 'C5', 0.08); brass(ac, o, t + 0.28, 'E5', 0.08);
     for (const n of ['C5', 'E5', 'G5', 'C4']) brass(ac, o, t + 0.42, n, 0.75, 0.045);
+  } },
+  /**
+   * The city reaches a new title (sim/growthLadder.ts); `arg` is the rung, 0 Town to 5 World City. Kalimba
+   * leaping up the chord to a held top note ("da-da-da DAAA"), each rung a step higher and fuller: marimba
+   * from City, a bell from Big City, brass from Metropolis, a drum and cymbal swell from Megacity, sparkles
+   * at World City. The owner's pick (hook A) from the review page, Dec 2026.
+   */
+  cityRung: { len: 2.6, play: (ac, o, t, arg = 0) => {
+    const r = Math.max(0, Math.min(5, Math.round(arg)));
+    const k = 2 ** ([0, 2, 4, 5, 7, 7][r] / 12), at = (n: string, oct = 0) => N(n) * k * 2 ** oct;
+    const hook = ['G4', 'C5', 'E5', 'G5'], step = 0.11, top = t + 3 * step;
+    hook.forEach((n, i) => kalimba(ac, o, { t: t + i * step, f: at(n), d: i === 3 ? 1.1 : 0.45, peak: 0.1, pan: (i - 1.5) * 0.2 }));
+    if (r >= 1) hook.forEach((n, i) => marimba(ac, o, { t: t + i * step, f: at(n, -1), d: 0.35, peak: 0.1 }));
+    if (r >= 2) bell(ac, o, { t: top, f: at('C6'), d: 1.3, peak: 0.07, bright: 0.6 });
+    if (r >= 3) for (const n of ['C4', 'E4', 'G4']) brassF(ac, o, top, at(n), 0.5 + r * 0.12, 0.03 + r * 0.004);
+    if (r >= 4) {
+      noise(ac, o, { t: top - 0.3, a: 0.3, d: 0.6, peak: 0.05, type: 'highpass', f: 5000, Q: 0.6 }); // cymbal swell
+      tone(ac, o, { t: top, f: 90, f2: 55, glide: 0.25, a: 0.004, d: 0.7, peak: 0.16 });           // felt drum
+      noise(ac, o, { t: top, d: 0.05, peak: 0.05, type: 'lowpass', f: 600 });
+    }
+    if (r >= 5) ['E6', 'G6', 'C7', 'G6', 'C7'].forEach((n, i) => bell(ac, o, { t: top + 0.15 + i * 0.07, f: N(n), d: 0.5, peak: 0.04, bright: 0.5 }));
+  } },
+  /** The city grows past a real city's population: a soft two-note kalimba, kept quiet as it comes often. */
+  biggerThan: { len: 0.7, play: (ac, o, t) => {
+    kalimba(ac, o, { t, f: N('G5'), d: 0.35, peak: 0.06, pan: -0.2 });
+    kalimba(ac, o, { t: t + 0.09, f: N('D6'), d: 0.5, peak: 0.055, pan: 0.2 });
   } },
   /** Gavel: two knocks. */
   gavel: { len: 0.7, play: (ac, o, t) => {

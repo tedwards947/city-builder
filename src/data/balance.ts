@@ -37,6 +37,21 @@ export interface CapstoneRow {
   output?: number;
 }
 
+/** One landmark kind (BALANCE.landmarks.kinds; sim/landmarks.ts). The fields are explained at the table. */
+export interface LandmarkRow {
+  id: string;
+  zone: 'R' | 'C' | 'I';
+  rung: string;
+  size: [number, number];
+  max: number;
+  pcCost: number;
+  landValue: { bonus: number; radius: number };
+  capacity: { residents?: number; jobs?: number; shoppers?: number; visitors?: number };
+  needs?: { water?: boolean; freewayPointWithin?: number; harbor?: boolean; sparePower?: number; landValue?: number; services?: boolean };
+  exportsMult?: number;
+  ready: boolean;
+}
+
 export interface LeisureRow {
   category: 'parks' | 'unique';
   unlockPopulation: number;
@@ -148,6 +163,28 @@ export const BALANCE = {
     30: { cost: 2000000, maintenance: 0 },  // BUILDING_GENERAL_HOSPITAL
     31: { cost: 2500000, maintenance: 0 },  // BUILDING_NUCLEAR_PLANT
     32: { cost: 3000000, maintenance: 0 },  // BUILDING_UNIVERSITY
+    // Landmarks (sim/landmarks.ts; `landmarks.kinds` below). Placeholder prices and upkeep, for ENGINEER 3 to tune.
+    39: { cost: 750000, maintenance: 50 },  // gardenTower
+    40: { cost: 750000, maintenance: 50 },  // marketHall
+    41: { cost: 900000, maintenance: 60 },  // officeTower
+    42: { cost: 800000, maintenance: 60 },  // brewery
+    43: { cost: 900000, maintenance: 60 },  // logisticsHub
+    44: { cost: 1500000, maintenance: 100 },  // riversideLofts
+    45: { cost: 1800000, maintenance: 120 },  // megaMall
+    46: { cost: 1500000, maintenance: 100 },  // grandHotel
+    47: { cost: 1800000, maintenance: 120 },  // researchPark
+    48: { cost: 1600000, maintenance: 110 },  // filmStudio
+    49: { cost: 3000000, maintenance: 200 },  // megastructure
+    50: { cost: 3500000, maintenance: 220 },  // financialTower
+    51: { cost: 3000000, maintenance: 200 },  // conventionCenter
+    52: { cost: 3200000, maintenance: 220 },  // shipyard
+    53: { cost: 3000000, maintenance: 200 },  // dataCenter
+    54: { cost: 6000000, maintenance: 400 },  // arcology
+    55: { cost: 5000000, maintenance: 350 },  // verticalGarden
+    56: { cost: 4500000, maintenance: 300 },  // coopVillage
+    57: { cost: 6000000, maintenance: 400 },  // worldTradeCenter
+    58: { cost: 5000000, maintenance: 350 },  // departmentStore
+    59: { cost: 5500000, maintenance: 380 },  // innovationCampus
   } as Record<number, { cost: number; maintenance: number }>,
   // ── Capstones (CAPSTONE_DESIGN.md, sim/capstones.ts) ─────────────────────────
   // Seven whole-city buildings, one of each per city. One row per kind:
@@ -173,6 +210,55 @@ export const BALANCE = {
       31: { need: 'power',    size: [4, 4], unlockPopulation: 30000, perResident: 0.20,  output: 1000000 },  // Nuclear Power Station
       32: { need: 'school',   size: [8, 8], unlockPopulation: 40000, perResident: 0.07 },                    // University (0.06 → 0.07, ENGINEER 3 C3: the school's per-resident cost dilutes its premium; 1.11–1.27× → about 1.2–1.3×)
     } as Record<number, CapstoneRow>,
+  },
+  // ── Landmarks (LATE_GAME_DESIGN.md §1, sim/landmarks.ts) ─────────────────────
+  // Unique buildings the player places, unlocked by the growth ladder. One row per kind (39 and up); the
+  // price and upkeep are in `buildings` above. EVERY NUMBER HERE IS A PLACEHOLDER for ENGINEER 3.
+  //   id          Names its strings (buildings.<id>) and its tool.
+  //   zone        'R' homes, 'C' shops, offices and visitors, 'I' industry: what its capacity counts as.
+  //   rung        The growth ladder rung (growthLadder.rungs id) the city must have reached.
+  //   size        Footprint, tiles wide × deep. Read when the game starts: a change needs a reload.
+  //   max         How many a city may have (1 for all of them so far).
+  //   pcCost      Political capital to build it.
+  //   landValue   The lift to the land value around it: `bonus` on the tiles touching it, fading to nothing
+  //               past `radius` tiles (as the leisure buildings').
+  //   capacity    residents (it houses), jobs (it employs), shoppers (residents' shopping trips it can take),
+  //               visitors (trips from outside the city it draws). Read by sim/landmarkCapacity.ts.
+  //   needs       What the site or the city must have, each optional: water (water beside it),
+  //               freewayPointWithin (an open freeway point within this many tiles), harbor (a seaport in the
+  //               city), sparePower (power supply minus demand at least this), landValue (the average land
+  //               value under it at least this: "prime land"), services (power, water, sewage, police, fire,
+  //               school and hospital cover all reach its site).
+  //   exportsMult Multiplies the city's export trucks while it stands (the logistics hub).
+  //   ready       false = a stub: listed, never unlocked. Flip it when the building is ready to ship.
+  //   visitorsPerTrip  A landmark's `visitors` capacity ÷ this = the visitor trips a tick it can take.
+  //   visitorIncome    Money per visitor trip it takes, per tick (trade, not tax), as the airport's passengers pay.
+  landmarks: {
+    visitorsPerTrip: 10,
+    visitorIncome: 2,
+    kinds: {
+      39: { id: 'gardenTower', zone: 'R', rung: 'bigCity', size: [3, 3], max: 1, pcCost: 20, landValue: { bonus: 18, radius: 8 }, capacity: { residents: 3000 }, ready: true },
+      40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 20, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 2500, visitors: 400 }, ready: true },
+      41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 20, landValue: { bonus: 22, radius: 10 }, capacity: { jobs: 4000 }, ready: true },
+      42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 20, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, ready: true },
+      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 20, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2000 }, needs: { freewayPointWithin: 48 }, exportsMult: 1.25, ready: true },
+      44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 30, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 4000 }, needs: { water: true }, ready: false },
+      45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 30, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 6000, visitors: 800 }, ready: false },
+      46: { id: 'grandHotel', zone: 'C', rung: 'metropolis', size: [3, 3], max: 1, pcCost: 30, landValue: { bonus: 20, radius: 8 }, capacity: { jobs: 1500, visitors: 2000 }, ready: false },
+      47: { id: 'researchPark', zone: 'I', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 30, landValue: { bonus: 10, radius: 8 }, capacity: { jobs: 5000 }, ready: false },
+      48: { id: 'filmStudio', zone: 'I', rung: 'metropolis', size: [6, 4], max: 1, pcCost: 30, landValue: { bonus: 8, radius: 8 }, capacity: { jobs: 3500, visitors: 500 }, ready: false },
+      49: { id: 'megastructure', zone: 'R', rung: 'megacity', size: [5, 4], max: 1, pcCost: 40, landValue: { bonus: 10, radius: 8 }, capacity: { residents: 9000 }, ready: false },
+      50: { id: 'financialTower', zone: 'C', rung: 'megacity', size: [3, 3], max: 1, pcCost: 40, landValue: { bonus: 28, radius: 12 }, capacity: { jobs: 9000 }, ready: false },
+      51: { id: 'conventionCenter', zone: 'C', rung: 'megacity', size: [6, 5], max: 1, pcCost: 40, landValue: { bonus: 14, radius: 10 }, capacity: { jobs: 2000, visitors: 4000 }, ready: false },
+      52: { id: 'shipyard', zone: 'I', rung: 'megacity', size: [7, 5], max: 1, pcCost: 40, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 7000 }, needs: { water: true, harbor: true }, ready: false },
+      53: { id: 'dataCenter', zone: 'I', rung: 'megacity', size: [5, 4], max: 1, pcCost: 40, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 1500 }, needs: { sparePower: 400 }, ready: false },
+      54: { id: 'arcology', zone: 'R', rung: 'worldCity', size: [6, 6], max: 1, pcCost: 60, landValue: { bonus: 24, radius: 12 }, capacity: { residents: 20000 }, needs: { landValue: 150, services: true }, ready: false },
+      55: { id: 'verticalGarden', zone: 'R', rung: 'worldCity', size: [4, 4], max: 1, pcCost: 60, landValue: { bonus: 26, radius: 12 }, capacity: { residents: 12000 }, ready: false },
+      56: { id: 'coopVillage', zone: 'R', rung: 'worldCity', size: [7, 6], max: 1, pcCost: 60, landValue: { bonus: 16, radius: 10 }, capacity: { residents: 10000 }, ready: false },
+      57: { id: 'worldTradeCenter', zone: 'C', rung: 'worldCity', size: [4, 4], max: 1, pcCost: 60, landValue: { bonus: 30, radius: 14 }, capacity: { jobs: 16000 }, ready: false },
+      58: { id: 'departmentStore', zone: 'C', rung: 'worldCity', size: [4, 3], max: 1, pcCost: 60, landValue: { bonus: 22, radius: 12 }, capacity: { shoppers: 12000, visitors: 2000 }, ready: false },
+      59: { id: 'innovationCampus', zone: 'I', rung: 'worldCity', size: [8, 6], max: 1, pcCost: 60, landValue: { bonus: 14, radius: 10 }, capacity: { jobs: 14000 }, ready: false },
+    } as Record<number, LandmarkRow>,
   },
   // ── Outside connections (CONNECTIONS_DESIGN.md, sim/connections.ts) ─────────
   // The fixed points on the map's edges where a highway or a rail line joins the region.

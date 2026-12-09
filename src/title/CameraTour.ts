@@ -79,6 +79,13 @@ export class CameraTour {
 
   get active(): boolean { return this.running; }
 
+  /**
+   * Whether the camera is flying between spots at `now` (ms); the rest of the time it rests on a spot, completely
+   * still. For the frame-rate governor: the live rate only while it flies (ENG3, 2026-12-09: the title was the
+   * dearest state, drawn at the full rate throughout).
+   */
+  gliding(now: number): boolean { return this.running && (now - this.legStart) / 1000 < this.flight; }
+
   /** Begin: the view goes straight to a first spot and rests there. `now` in milliseconds, as for `update`. */
   start(now: number): void {
     this.running = true;

@@ -282,6 +282,20 @@ describe('MusicManager', () => {
     } finally { vi.useRealTimers(); musicManager.stop(); }
   });
 
+  it('schedules further ahead and wakes less often while the tab is hidden', () => {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      mockAudioContext.state = 'running';
+      (globalThis as any).document = { hidden: true };
+      musicManager.start();
+      expect(spy.mock.calls.at(-1)?.[1]).toBe(300);
+      (globalThis as any).document = { hidden: false };
+      vi.advanceTimersByTime(300);
+      expect(spy.mock.calls.at(-1)?.[1]).toBe(25);
+    } finally { delete (globalThis as any).document; musicManager.stop(); spy.mockRestore(); vi.useRealTimers(); }
+  });
+
   it('plays notes through AudioContext when started', () => {
     musicManager.start();
     expect(mockAudioContext.createOscillator).toHaveBeenCalled();

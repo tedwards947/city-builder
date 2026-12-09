@@ -204,3 +204,21 @@ describe('when the title is shown', () => {
     expect(wantTitle({ param: 'on', tooling: true, due: false })).toBe(true);
   });
 });
+
+describe('title tour: gliding or resting (for the frame-rate governor)', () => {
+  it('glides only while it flies between spots', async () => {
+    const { CameraTour } = await import('../title/CameraTour');
+    const { Camera } = await import('../render/Camera');
+    const cam = new Camera(1200, 800);
+    let n = 0;
+    const spots = [{ kind: 'overview' as const, tx: 10, ty: 10, zoom: 1, score: 1 }, { kind: 'towers' as const, tx: 90, ty: 90, zoom: 2, score: 1 }];
+    const tour = new CameraTour(cam, () => spots, () => (n++ % 2) / 2);
+    tour.start(0);
+    expect(tour.gliding(100)).toBe(false);          // resting on the first spot
+    let t = 0, flew = false;
+    for (; t < 60_000; t += 100) { tour.update(t); if (tour.gliding(t)) { flew = true; break; } }
+    expect(flew).toBe(true);                         // sooner or later it flies on
+    tour.stop();
+    expect(tour.gliding(t)).toBe(false);
+  });
+});

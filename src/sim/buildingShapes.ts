@@ -246,6 +246,11 @@ for (const kind in BALANCE.capstones.kinds) {
   const shape = block(w, h);
   setBuildingShape(Number(kind), shape, row.need === 'fire' ? shape.map(([dx, dy]): PartRole => (dy === 0 ? 'runway' : dx >= w - 4 ? 'body' : 'apron')) : undefined);
 }
+// Landmarks (sim/landmarks.ts): plain blocks of the size in BALANCE.landmarks.kinds, read once here.
+for (const kind in BALANCE.landmarks.kinds) {
+  const row = BALANCE.landmarks.kinds[kind];
+  setBuildingShape(Number(kind), block(Math.max(1, row.size[0]), Math.max(1, row.size[1])));
+}
 // The train stations (RAIL_DESIGN.md; resized by the owner, TODO "station
 // resize"). STRAIGHT: three tiles in a row, ALL platform, the anchor at one
 // end; at rotation 0 they run east from the anchor, and track joins straight
@@ -391,6 +396,12 @@ setPlacementRules(BUILDING_STADIUM, { noRotation: true, onePerCity: true });
 for (const kind in BALANCE.capstones.kinds) {
   const row = BALANCE.capstones.kinds[kind];
   setPlacementRules(Number(kind), { onePerCity: true, noRotation: true, ...(row.need === 'water' ? { needsWaterEdge: true } : {}) });
+}
+
+// Landmarks: one facing (a placeholder block has none); how many a city may have is checked with what the
+// site needs (sim/landmarks.ts landmarkRefusal), except water beside it, which is the ordinary rule here.
+for (const kind in BALANCE.landmarks.kinds) {
+  setPlacementRules(Number(kind), { noRotation: true, ...(BALANCE.landmarks.kinds[kind].needs?.water ? { needsWaterEdge: true } : {}) });
 }
 
 /**

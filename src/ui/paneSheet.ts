@@ -6,9 +6,16 @@
 const PANES = ['econ-panel', 'ordinance-panel', 'request-log'];
 const PHONE = '(max-width: 600px), (max-height: 500px)';
 
+/** The phone-size query, made once (asked every frame: ENG3 saw matchMedia at 1.2% on a throttled phone). */
+let phoneQuery: MediaQueryList | null | undefined;
+function phoneSized(): boolean {
+  if (phoneQuery === undefined) phoneQuery = typeof matchMedia === 'function' ? matchMedia(PHONE) : null;
+  return phoneQuery?.matches === true;
+}
+
 /** Whether panes show as sheets now: a touch screen of phone size (portrait or landscape). */
 export function paneSheets(): boolean {
-  return document.body.classList.contains('hud-touch') && typeof matchMedia === 'function' && matchMedia(PHONE).matches;
+  return document.body.classList.contains('hud-touch') && phoneSized();
 }
 
 export class PaneSheets {
@@ -24,7 +31,11 @@ export class PaneSheets {
   }
 
   /** Call each frame: marks the body while panes are sheets (titles show a chevron). */
-  update(): void { document.body.classList.toggle('pane-sheets', paneSheets()); }
+  update(): void {
+    const on = paneSheets();
+    if (on !== this.shown) { this.shown = on; document.body.classList.toggle('pane-sheets', on); }
+  }
+  private shown: boolean | null = null;
 
   /** Unfold every pane (one is being opened). */
   expandAll(): void { for (const id of PANES) document.getElementById(id)?.classList.remove('sheet-collapsed'); }
