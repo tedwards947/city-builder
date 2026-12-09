@@ -657,6 +657,42 @@ for (const { src, w, d } of CAPSTONES) {
   gameManifest[id] = { w: game.w, h: game.h, left: gp.left, right: gp.right, bottom: gp.bottom };
   console.log(`${id}: ${game.w}×${game.h}, squash ${squash.toFixed(2)}, slab grown by ${grown}px, lip thinned ${thinned}px`);
 }
+// ── Landmarks ───────────────────────────────────────────────────────────────
+// raw-landmarks/: the owner's picks for the Big City landmarks (2026-12-09), painted like the capstones from
+// true-scale massing guides (art/clay-set/landmark-guides.html: the anchors' camera, 11 px a floor per 101 px tile).
+// w × d: the plot in tiles (BALANCE.landmarks.kinds[kind].size). Glass that picked up the magenta is pulled back
+// to grey (`untint`, as the plaza). Game ids are `landmarks/<id>` (clay/landmarkArt.ts).
+const LANDMARKS = [
+  { src: 'garden-tower', w: 3, d: 3 }, { src: 'market-hall', w: 4, d: 3, untint: true }, { src: 'signature-office', w: 2, d: 2, untint: true, trimRight: true },
+  // Mudweiser (5×4) and the logistics hub (6×4) are being redrawn lower (owner, 2026-12-09: their first pictures
+  // came out about twice the guides' height).
+];
+mkdirSync(join(GAME_OUT, 'landmarks'), { recursive: true });
+for (const { src, w, d, untint, trimRight } of LANDMARKS) {
+  execFileSync('sips', ['-s', 'format', 'bmp', join(here, 'raw-landmarks', src + '.png'), '--out', tmp], { stdio: 'ignore' });
+  let cut = cutout(readBmp(tmp));
+  if (untint) for (let i = 0; i < cut.w * cut.h; i++) {
+    const q = i * 4, m = Math.min(cut.rgba[q], cut.rgba[q + 2]) - cut.rgba[q + 1];
+    if (cut.rgba[q + 3] === 0 || m < 12) continue;
+    cut.rgba[q] = Math.max(0, cut.rgba[q] - m * 0.95); cut.rgba[q + 2] = Math.max(0, cut.rgba[q + 2] - m * 0.55);
+  }
+  // A shadow cast on a background that came back pinker than the key (the office tower's): nothing of the building
+  // reaches past its plot's right edge, so whatever is there goes.
+  if (trimRight) { const pr = findPlot(cut).right; for (let y = 0; y < cut.h; y++) for (let x = pr + 3; x < cut.w; x++) cut.rgba[(y * cut.w + x) * 4 + 3] = 0; }
+  const thinned = thinLip(cut, w);
+  const p0 = findPlot(cut), want = (p0.right - p0.left + 1) * ANCHOR_DEPTH * d / w, depth = p0.bottom - plotTop(cut);
+  let squash = 1;
+  if (depth > want * 1.02) { squash = want / depth; cut = resample(cut, cut.w, Math.round(cut.h * squash)); }
+  const { grown } = extendSlab(cut, PLOT_ASPECT * d / w);
+  const p = findPlot(cut), k = w * 101 / (p.right - p.left + 1);
+  const game = resample(cut, Math.round(cut.w * k), Math.round(cut.h * k));
+  const id = 'landmarks/' + src;
+  flushLip(game);
+  writePalettePng(join(GAME_OUT, id + '.png'), game);
+  const gp = findPlot(game);
+  gameManifest[id] = { w: game.w, h: game.h, left: gp.left, right: gp.right, bottom: gp.bottom };
+  console.log(`${id}: ${game.w}×${game.h}, squash ${squash.toFixed(2)}, slab grown by ${grown}px, lip thinned ${thinned}px, rise ${((gp.bottom - plotTop(game)) / 101).toFixed(2)} tiles deep, top at ${(gp.bottom / 101).toFixed(2)} tiles above the front`);
+}
 // The capstones' aircraft, side on, nose right: trimmed and scaled to their real
 // length at 256 px a tile (twice the clay sprites', so they stay crisp in flight).
 const AIRCRAFT = [{ src: 'heli-police', m: 13 }, { src: 'heli-medevac', m: 13 }, { src: 'plane-bomber', m: 20 }];

@@ -1640,6 +1640,27 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 885,
     "bottom": 873
   },
+  "landmarks/garden-tower": {
+    "w": 361,
+    "h": 361,
+    "left": 28,
+    "right": 330,
+    "bottom": 329
+  },
+  "landmarks/market-hall": {
+    "w": 483,
+    "h": 420,
+    "left": 39,
+    "right": 442,
+    "bottom": 371
+  },
+  "landmarks/signature-office": {
+    "w": 506,
+    "h": 506,
+    "left": 154,
+    "right": 355,
+    "bottom": 462
+  },
   "leisure/beach-a-wide": {
     "w": 384,
     "h": 345,

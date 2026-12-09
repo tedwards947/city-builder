@@ -268,6 +268,11 @@ export function pairClaySprite(name: string): ClaySprite | undefined {
 }
 
 /** A capstone's clay sprite (public/sprites/clay/capstones/<name>.png, clay/capstoneArt.ts), or undefined until it has loaded. */
+/** A landmark's art (clay/landmarkArt.ts), or undefined while it loads. */
+export function landmarkClaySprite(name: string): ClaySprite | undefined {
+  return sprites.get('landmarks/' + name);
+}
+
 export function capstoneClaySprite(name: string): ClaySprite | undefined {
   return sprites.get('capstones/' + name);
 }
