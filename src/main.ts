@@ -97,6 +97,7 @@ import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
 import { DEBUG, TRUST } from './debug';
+import { setLiveCitySave } from './ui/LanguagePicker';
 import { mergeLot, mergeReport, nearestMergeable, type LotShape } from './sim/lots';
 import { MarkerPanel, markerZoomOf } from './ui/MarkerPanel';
 import { FestivalPanel } from './ui/FestivalPanel';
@@ -1504,6 +1505,13 @@ function saveOnLeave(): void {
   if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt);
   void autosave.saveNow();
 }
+// The language switcher saves a city in play and waits for it before it reloads (ui/LanguagePicker.ts).
+setLiveCitySave(async () => {
+  if (titleUp || autosaveHeld) { return true; }   // nothing of the player's to keep
+  const ok = await autosave.saveNow();
+  if (ok) { const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT); if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt); }
+  return ok;
+});
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
 window.addEventListener('pagehide', saveOnLeave);
 
