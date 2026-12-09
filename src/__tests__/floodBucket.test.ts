@@ -1,4 +1,4 @@
-// TRIAL: the flood's bucket queue (TransitSystem.floodQueue = 'bucket'). The same flood made with the heap and
+// The flood's bucket queue (TransitSystem.floodQueue = 'bucket', the default; 'heap' is the old binary heap). The same flood made with the heap and
 // with the buckets gives the same travel time to every node, to the bit; only which of two equal ways is kept
 // and the listing order of near-equal nodes may differ, and every parent is still listed before its children.
 
@@ -44,9 +44,9 @@ function sound(f: TrafficField): boolean {
   return true;
 }
 
-describe('the flood bucket queue (trial)', { timeout: 120_000 }, () => {
-  it('is off unless asked for', () => {
-    expect(shipped.queue).toBe('heap');
+describe('the flood bucket queue', { timeout: 120_000 }, () => {
+  it('is the default', () => {
+    expect(shipped.queue).toBe('bucket');
   });
 
   for (const [name, buckets, pops] of [['all in buckets', 1 << 16, 4096], ['most keys past the last bucket, on the heap', 24, 4096], ['paused every 40 nodes', 1 << 16, 40]] as const) {

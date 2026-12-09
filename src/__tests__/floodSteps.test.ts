@@ -62,10 +62,10 @@ describe('a flood in steps', { timeout: 120_000 }, () => {
     b.tick = 0; b.pinIndex();
     const steps = sys.steps(b);
     let pauses = 0, midFlood = 0, checked = 0;
-    const heap = sys as unknown as { _heapSize: number };
+    const heap = sys as unknown as { _heapSize: number; _bLive: number };   // the flood's queue: the buckets, and the heap past them
     for (let r = steps.next(); !r.done; r = steps.next()) {
       pauses++;
-      if (heap._heapSize > 0) {
+      if (heap._heapSize > 0 || heap._bLive > 0) {
         midFlood++;                                      // paused with a flood part done
         const t = (sys as unknown as { _data: NonNullable<World['traffic']> })._data;   // (not published to world.traffic until the first pass ends)
         for (const m of t.markets) { if (m.field.count > 0) { expect(whole(b, m.field), m.def.key).toBe(true); checked++; } }
