@@ -30,6 +30,7 @@ Population rungs, each with a title, a toast and a reward. The current unlocks s
 
 - **"Bigger than…" milestones:** light flavour between rungs ("your city is now bigger than Reykjavík… than Lyon… than Lisbon"). Cheap, shareable, a reason to hit the next number. Real city populations only, with no branding.
 - **Rungs need a check on play pace** (ENGINEER 3's pace curve) and on **performance** (the 1M check). If 1M isn't playable on a MacBook Air, the ladder tops out lower.
+- **Measured (ENGINEER 3, 2026-12-08; docs/SCALE_LAB.md "Pace past 80k"):** a steady ~400 residents per real minute: 100k at ~4¼ h, 150k at ~6½ h, 250k at ~10½ h. 500k and 1M are far beyond a session at this pace, so rungs above 250k are long-term goals unless late growth speeds up. Performance: stutter is gone up to ~100k after the tick spreading; 250k–500k has a small catch; 1M still stutters (docs/TICK_SPREAD_LAB.md).
 
 ## 2. Big events with deadlines (owner: "love 3")
 Once the city reaches a rung, it can **bid** for an event. Winning gives a few game years to meet targets; meeting them pays off big.
@@ -47,6 +48,32 @@ Once the city reaches a rung, it can **bid** for an event. Winning gives a few g
 
 **Why this first:** it reuses what exists (stadium events, visitor traffic, regional points, PC, the quest log, toasts), it gives the late game peaks, and it makes traffic management a goal.
 
+### The festival, version 2 (owner, 2026-12-08)
+The prototype (#740, `?debug` only; ENGINEER 3's note in `docs/FESTIVAL_PROTOTYPE.md`) showed the shape works (a clear card, a countdown, a visible land value lift, "went badly" without game over) but has little going on *during* the festival and almost nothing *after*. The owner liked the plan below.
+
+**Fixes from the prototype:**
+- **A festival week, not one roll of the dice:** the festival schedules its own 2–3 event days late in the year, so the player can fix a jam between them. The traffic test is the main course.
+- **Judge the city, not the seats:** score on the share of wanted fans and visitors who arrive and on residents stuck, not on the everyday "smooth" rule (a 101k test city passed with 2,350 residents stuck because its 500 seats were full).
+- **The boost must be worth something:** it covers all tourist income (connections, airport, attractions, tickets), or an open connection becomes a target. The prototype's ×1.5 of 0 visitor spending was 0.
+- **Costs that matter late:** money scales with the city (money is meaningless past ~40k: $20M by 100k), and PC is the main price.
+- **Harder park target:** a mid or big park or a plaza near the stadium, not twelve 1×1 parks.
+
+**During the festival week:**
+- **Visible flair:** banners on streets near the venues, fireworks at night, crowds on the pavements, maybe a festival tune (music session).
+- **Visitors pour in** by freeway, rail and air, so connections visibly work hard. This is what makes the traffic test real.
+- **Pop-up venues** in the city's parks and plazas (stages, food markets) pull crowds across the city, not just to the stadium.
+- **A live scorecard** on the card each event day: fans in, residents stuck, visitors' spending.
+
+**Lasting benefits:**
+- **A permanent landmark** only hosting can earn (a festival monument or amphitheatre): land value and leisure, sized to how well it went.
+- **City fame:** a new lasting number that raises visitors and tourist spending. Each event adds to it, a success more than a shortfall. It gives the late game something to keep building and a reason to keep hosting.
+- **A step up the ladder:** a good festival unlocks the Expo bid; a good Expo, the Olympics. Events become the backbone of the ladder (§1).
+- **City history:** a title or entry such as "Host of the 2031 Festival". Cheap and satisfying.
+
+**Why fame and landmarks:** they turn events from "a year-long chore with a bonus" into "how my city becomes famous", and they give late-game money and PC somewhere to go.
+
+**Open questions:** how fame decays (if at all) and what else raises it (attractions, the museum, waterfront?); landmark art (two art gates, no paid images without the owner's OK); whether a bid can be lost to a rival city or is always won.
+
 ## 3. Places worth building in
 Today one patch of land is as good as another, so there's no reason to reach far. Ideas, to choose from:
 - **Scenic land:** coast (waterfront now shipped), hills or mountains: a land value and tourism bonus.
@@ -61,7 +88,7 @@ Needs terrain work in map generation; sizes depend on the pick.
 - **Neighbourhoods earn their own landmarks** (idea 1): areas grow a character (arts quarter, student district, harbour, tech park) and unlock their own landmarks when they meet conditions. Scales with map size. The owner wants to think more first.
 - **A second town on the same map** (idea 4): fun, but XL, because towns would need their own budgets and much else. Later.
 - **Eras** (new styles, transport and expectations by decade, with old districts dating): the big long-term arc; XL.
-- **Commuters growing the population:** check first whether commuter-heavy cities have unfilled zoned homes (ENGINEER 3).
+- **Commuters growing the population: dropped** (ENGINEER 3, 2026-12-08): in commuter-heavy cities homes are already full; land and the level cap limit them, not demand. If commuters should matter more, raise the per-point commuter caps instead.
 - **Capstones earned, not just bought** (a condition plus money, e.g. Police HQ needs 4 stations and low crime): possible pacing tweak once the pace curve is in.
 
 ## Next steps
