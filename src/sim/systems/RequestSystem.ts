@@ -6,20 +6,26 @@
 // from, so the simulation is unchanged. See src/sim/requests.ts.
 
 import type { World } from '../World';
+import type { Rect } from '../requests';
 import { BALANCE } from '../../data/balance';
 import { runSteps, type Steps } from '../Scheduler';
-import { isMet, isHolding, observeRequests, pickRequestSteps, requestConfig, openRequest, meetRequest, failRequest, openSlotsUsed } from '../requests';
+import { isMet, isHolding, observeRequestsSteps, neighbourhoods, pickRequestSteps, requestConfig, openRequest, meetRequest, failRequest, openSlotsUsed } from '../requests';
 
 export class RequestSystem {
   update(world: World): void { runSteps(this.steps(world)); }
 
-  /** update() in steps (System.steps): the pick of a new request pauses as it weighs the neighbourhoods. */
+  /** update() in steps (System.steps): the daily reading and the pick of a new request pause as they go through the neighbourhoods. */
   *steps(world: World): Steps {
     if (world.tick % BALANCE.ticksPerDay !== 0) return;
     const cfg = requestConfig();
     const open = world.politics.requests;
 
-    observeRequests(world);     // today's reading for the durable kinds (traffic)
+    // The day's neighbourhoods, listed once (2.7 ms at 1M) and only if asked for: the reading and the pick share
+    // them. Resolving the open requests between the two changes no home.
+    let listed: Rect[] | undefined;
+    const areas = () => listed ??= neighbourhoods(world);
+
+    yield* observeRequestsSteps(world, areas);     // today's reading for the durable kinds (traffic)
 
     for (let k = open.length - 1; k >= 0; k--) {
       const r = open[k];
@@ -34,7 +40,7 @@ export class RequestSystem {
     if (world.tutorial) return;
     if (cfg.spawnEveryDays <= 0 || openSlotsUsed(world) >= cfg.maxOpen || day % cfg.spawnEveryDays !== 0) return;
     yield;
-    const pick = yield* pickRequestSteps(world, world.rng);
+    const pick = yield* pickRequestSteps(world, world.rng, areas);
     if (pick) openRequest(world, pick.kind, pick.area, cfg.kinds[pick.kind]?.days ?? 0, pick.need, pick);
   }
 }
