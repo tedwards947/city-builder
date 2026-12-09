@@ -871,6 +871,7 @@
  "ui.landscape.portCutOffNote": "   trade stops, upkeep continues",
  "ui.landscape.portReconnected": "✓ Reconnects the seaport: trade starts again",
  "ui.landscape.pumpDry": "⚠ Leaves a water pump dry: it stops working",
+ "ui.language.label": "Language",
  "ui.title.name": "Concretta",
  "ui.title.tagline": "Build With Love",
  "ui.title.continue": "Continue",
