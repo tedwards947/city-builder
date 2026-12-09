@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Heatwave Sounds</title>
+<style>
+  :root { --bg: #f6f2ea; --fg: #2b2620; --muted: #6f665a; --card: #fffaf2; --line: #e2d8c8; --accent: #b4572e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1d1a16; --fg: #eee6da; --muted: #a59a8a; --card: #27231e; --line: #3a342c; --accent: #e08a5c; } }
+  body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 8px; }
+  p { color: var(--muted); margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 10px 0; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  button { font: inherit; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Heatwave sounds</h1>
+  <p>Sketches for the disaster cues. Pick one forecast warning and one outcome pair. The heatwave ambience at the bottom is already built (played here under a quiet city hum, as in the game).</p>
+  <h2>Forecast: a heatwave is coming</h2>
+  <div id="forecast"></div>
+  <h2>Outcome: came through well / badly</h2>
+  <div id="result"></div>
+  <h2>Ambience while the heatwave is on (built)</h2>
+  <div class="card"><h3>Heat: cicadas and heavy air</h3><p>Fades in when the heatwave starts and out when it ends. Stronger at Harsh.</p>
+    <div class="row" id="amb"></div></div>
+</main>
+<script type="module">
+import { forecastSketches, resultSketches } from './src/audio/sfx/happeningSketches.ts';
+import { LOOPS } from './src/audio/sfx/sounds.ts';
+let ctx, out, amb;
+function audio() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    const master = ctx.createGain(); master.gain.value = 0.45 * 0.8; master.connect(ctx.destination);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+    comp.connect(master);
+    out = ctx.createGain(); out.connect(comp);
+    const room = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 0.8), buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); let lp = 0; for (let i = 0; i < len; i++) { lp += 0.35 * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.exp(-i / ctx.sampleRate * 5.5); } }
+    room.buffer = buf; const wet = ctx.createGain(); wet.gain.value = 0.22; out.connect(room); room.connect(wet); wet.connect(comp);
+    amb = ctx.createGain(); amb.gain.value = 0.6; amb.connect(comp);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+function el(tag, props, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+const now = () => audio().currentTime + 0.05;
+for (const s of forecastSketches) {
+  document.getElementById('forecast').append(el('div', { className: 'card' }, el('h3', {}, s.label), el('p', {}, s.blurb),
+    el('div', { className: 'row' }, el('button', { onclick: () => s.play(ctx ?? audio(), out, now()) }, 'Play'))));
+}
+for (const s of resultSketches) {
+  document.getElementById('result').append(el('div', { className: 'card' }, el('h3', {}, s.label), el('p', {}, s.blurb),
+    el('div', { className: 'row' },
+      el('button', { onclick: () => { audio(); s.good(ctx, out, now()); } }, 'Well ✓'),
+      el('button', { onclick: () => { audio(); s.bad(ctx, out, now()); } }, 'Badly ✗'))));
+}
+// The ambience, run the way the game runs a loop: a bed plus events scheduled ahead every 250 ms.
+let running = null;
+function startHeat(v) {
+  stopHeat(); audio();
+  const g = ctx.createGain(); g.gain.value = 0; g.connect(amb); g.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+  const hum = ctx.createGain(); hum.gain.value = 0; hum.connect(amb); hum.gain.setTargetAtTime(0.5, ctx.currentTime, 0.5);
+  const town = LOOPS.downtown.start(ctx, hum, 0.3), heat = LOOPS.heatwave.start(ctx, g, v);
+  let next = ctx.currentTime;
+  const timer = setInterval(() => { const t = ctx.currentTime; if (next < t + 1.2) { LOOPS.heatwave.events(ctx, g, Math.max(next, t), t + 1.2, v); LOOPS.downtown.events(ctx, hum, Math.max(next, t), t + 1.2, 0.3); next = t + 1.2; } }, 250);
+  running = { stop: () => { clearInterval(timer); const t = ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.25); hum.gain.setTargetAtTime(0, t, 0.25); heat.stop(t + 1.2); town.stop(t + 1.2); } };
+}
+function stopHeat() { running?.stop(); running = null; }
+for (const [name, v] of [['Mild', 0.4], ['Normal', 0.7], ['Harsh', 1]]) document.getElementById('amb').append(el('button', { onclick: () => startHeat(v) }, name));
+document.getElementById('amb').append(el('button', { onclick: stopHeat }, 'Stop'));
+
+// Level check for the session: sketches beside the game's chimes, and the heat bed beside the city hum.
+import { SOUNDS } from './src/audio/sfx/sounds.ts';
+window.measure = async () => {
+  const one = async (fn, secs = 5) => {
+    const sr = 22050, c = new OfflineAudioContext(2, sr * secs, sr); fn(c, c.destination);
+    const b = await c.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1);
+    let pk = 0, s2 = 0, n = 0; for (let i = 0; i < L.length; i++) { const e = (L[i] ** 2 + R[i] ** 2) / 2; pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); if (e > 1e-7) { s2 += e; n++; } }
+    return `pk ${pk.toFixed(3)} rms ${Math.sqrt(s2 / Math.max(1, n)).toFixed(3)}`;
+  };
+  const loop = (name, v) => one((c, o) => { const h = LOOPS[name].start(c, o, v); LOOPS[name].events(c, o, 0, 20, v); h.stop(20); }, 20);
+  const rows = [];
+  for (const k of ['requestMet', 'requestFailed', 'requestOpened', 'toastWarning']) if (SOUNDS[k]) rows.push(`${k} (game) ` + await one((c, o) => SOUNDS[k].play(c, o, 1)));
+  for (const s of forecastSketches) rows.push(`${s.label} ` + await one((c, o) => s.play(c, o, 1)));
+  for (const s of resultSketches) { rows.push(`${s.label} good ` + await one((c, o) => s.good(c, o, 1))); rows.push(`${s.label} bad ` + await one((c, o) => s.bad(c, o, 1))); }
+  rows.push('downtown v0.5 ' + await loop('downtown', 0.5));
+  rows.push('smallTown v0.5 ' + await loop('smallTown', 0.5));
+  for (const v of [0.4, 0.7, 1]) rows.push(`heatwave v${v} ` + await loop('heatwave', v));
+  return rows.join('\n');
+};
+window.ready = true;
+</script>
+</body>
+</html>
