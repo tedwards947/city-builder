@@ -550,8 +550,8 @@ export function pickRequest(world: World, rng: () => number): RequestPick | null
 
 export type RequestPick = { kind: string; area: Rect; need: number; seed?: number; homes?: number[]; samples?: number[] };
 
-/** How many neighbourhoods' needs a step of pickRequestSteps works out. */
-const AREAS_A_STEP = 16;
+/** How many neighbourhoods' needs a step of pickRequestSteps works out. (Was 16: a step still peaked at 12–27 ms at 1M, ENGINEER 3 2026-12-09.) */
+const AREAS_A_STEP = 4;
 
 /**
  * pickRequest in steps (System.steps): a pause after the neighbourhoods are listed and every AREAS_A_STEP
@@ -571,6 +571,7 @@ export function* pickRequestSteps(world: World, rng: () => number): Steps<Reques
     const n = kinds[k.id];
     if (!n || n.days <= 0 || (k.cityWide && open.some((r) => r.kind === k.id))) continue;
     if (world.tick < (world.politics.requestNotBefore[k.id] ?? 0) || (k.canAsk && !k.canAsk(world))) continue;
+    yield;
     const needs: number[] = new Array(areas.length);
     for (let j = 0; j < areas.length; j++) {
       needs[j] = askingNeed(world, k, areas[j]);
