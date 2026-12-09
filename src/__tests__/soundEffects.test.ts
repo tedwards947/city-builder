@@ -144,12 +144,33 @@ describe('SoundEffects', () => {
     expect(fx.names()).toEqual(['pcGain', 'pcSpend']);
   });
 
-  it('plays the fanfare for a milestone and ducks the music', () => {
+  it('plays the fanfare for a milestone and ducks the music', async () => {
     const duck = vi.fn();
     fx.setMusic({ duck });
     world.events.emit('populationMilestone', { population: 1000, reward: 5 });
+    await Promise.resolve();
     expect(fx.names()).toEqual(['milestone']);
     expect(duck).toHaveBeenCalledOnce();
+  });
+
+  it('plays the city title sting by rung, alone when a milestone comes with it', async () => {
+    const duck = vi.fn();
+    fx.setMusic({ duck });
+    // As payMilestones emits them at 50k: the milestone, then the title, in one step.
+    world.events.emit('populationMilestone', { population: 50000, reward: 300 });
+    world.events.emit('cityRung', { id: 'bigCity', population: 50000, reward: 300 });
+    await Promise.resolve();
+    expect(fx.played.map(p => [p.name, p.arg])).toEqual([['cityRung', 2]]);
+    expect(duck).toHaveBeenCalledOnce();
+    // A later milestone on its own still gets its fanfare.
+    world.events.emit('populationMilestone', { population: 10000, reward: 120 });
+    await Promise.resolve();
+    expect(fx.names()).toEqual(['cityRung', 'milestone']);
+  });
+
+  it('plays a light chime when the city grows past a real city', () => {
+    world.events.emit('biggerThan', { id: 'banff', population: 8300 });
+    expect(fx.names()).toEqual(['biggerThan']);
   });
 
   it('throttles frequent sounds such as growth', () => {
