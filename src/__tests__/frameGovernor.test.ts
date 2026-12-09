@@ -2,7 +2,7 @@
 // motion, a heartbeat when nothing can move, and at once when the city changes.
 
 import { describe, it, expect } from 'vitest';
-import { FrameGovernor, FRAME_RATES, LIVE_HOLD_MS, HUD_IDLE_MS, type FrameState } from '../frameGovernor';
+import { FrameGovernor, FRAME_RATES, LIVE_HOLD_MS, HUD_IDLE_MS, IDLE_POLL_MS, SLEEP_FROM_MS, type FrameState } from '../frameGovernor';
 
 const idle: FrameState = { moving: false, changed: false, fps: 30, covered: false };
 
@@ -74,6 +74,32 @@ describe('the frame governor', () => {
     g.on = false;
     expect(draws(g, 0, 1000, 60, { ...idle, fps: 0, covered: true })).toBe(60);
     expect(g.hud(0, false) && g.hud(1, false)).toBe(true);
+  });
+
+  it('lets the loop sleep when nothing is due soon, and never past the next tick or the idle poll', () => {
+    const g = new FrameGovernor();
+    const rest = { ...idle, fps: 0 };
+    expect(g.draw(0, rest)).toBe(true);                  // drawn at 0; the next is the heartbeat, 500 ms on
+    expect(g.sleep(0, Infinity)).toBe(IDLE_POLL_MS);     // paused: wake to look round, a few times a second
+    expect(g.sleep(0, 70)).toBe(70);                     // a tick is due in 70 ms: wake for it
+    expect(g.sleep(0, 20)).toBe(0);                      // due within a frame or two: take the browser's frames
+    expect(g.sleep(0, 0)).toBe(0);                       // a tick in hand
+    // Ambient motion at 30 a second, or the player doing something: the browser's frames.
+    const h = new FrameGovernor();
+    expect(h.draw(0, idle)).toBe(true);
+    expect(h.sleep(0, Infinity)).toBe(0);
+    // Only smoke (10 a second): sleep to the next draw.
+    const s = new FrameGovernor();
+    expect(s.draw(0, { ...idle, fps: 10 })).toBe(true);
+    expect(s.sleep(0, Infinity)).toBe(100);
+    expect(s.draw(50, { ...idle, fps: 10 })).toBe(false);
+    expect(s.sleep(50, Infinity)).toBe(50);
+    // Off: never.
+    const off = new FrameGovernor();
+    off.on = false;
+    off.draw(0, rest);
+    expect(off.sleep(0, Infinity)).toBe(0);
+    expect(SLEEP_FROM_MS).toBeLessThan(IDLE_POLL_MS);
   });
 
   it('updates the HUD on a change, while the player does something, and otherwise a few times a second', () => {

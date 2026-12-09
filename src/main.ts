@@ -1097,9 +1097,24 @@ const governor = new FrameGovernor();
 governor.on = new URLSearchParams(location.search).get('fps') !== '60';   // `?fps=60`: a draw on every frame, as before
 // Anything the player does: draw at the live rate for a moment.
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend']) {
-  window.addEventListener(type, () => governor.poke(performance.now()), { capture: true, passive: true });
+  window.addEventListener(type, () => { governor.poke(performance.now()); wakeLoop(); }, { capture: true, passive: true });
 }
-window.addEventListener('resize', () => governor.poke(performance.now()));
+window.addEventListener('resize', () => { governor.poke(performance.now()); wakeLoop(); });
+// The loop's next call: the browser's next frame, or, when nothing needs one that soon (a city at rest between
+// ticks), a timer (frameGovernor.ts sleep). Anything the player does wakes it at once.
+let loopTimer: ReturnType<typeof setTimeout> | null = null;
+function nextFrame(now: number): void {
+  const wait = governor.sleep(now, state.scheduler.msToNextWork());
+  if (wait <= 0) { requestAnimationFrame(frame); return; }
+  // A frame's worth early: the timer hands over to the browser's next frame, which is what `frame` runs on.
+  loopTimer = setTimeout(() => { loopTimer = null; requestAnimationFrame(frame); }, Math.max(0, wait - 16));
+}
+function wakeLoop(): void {
+  if (loopTimer === null) return;
+  clearTimeout(loopTimer);
+  loopTimer = null;
+  requestAnimationFrame(frame);
+}
 /** What was on screen at the last draw, to tell whether the next frame has anything new to show. */
 const drawn = { world: null as World | null, tick: -1, changes: -1, x: NaN, y: NaN, zoom: NaN, title: false, marks: false };
 /** What the HUD and panels showed when last brought up to date. */
@@ -1151,7 +1166,7 @@ function hudChanged(): boolean {
 let lastPanAt = 0;
 function frame(now: number): void {
   const pd = keyPan.direction(performance.now());
-  if ((pd.x !== 0 || pd.y !== 0) && !panBlocked()) { const st = panStep(pd, (now - lastPanAt) / 1000); camera.panBy(-st.x, -st.y); }
+  if ((pd.x !== 0 || pd.y !== 0) && !panBlocked()) { const st = panStep(pd, Math.min(0.05, (now - lastPanAt) / 1000)); camera.panBy(-st.x, -st.y); }   // (the loop may have slept: one frame's step at most)
   lastPanAt = now;
   // A road edit shows in the traffic within a quarter of a second, even while paused, spread over
   // frames so a burst of edits does not stall the game (TransitSystem.refreshInFrames). Before the
@@ -1181,7 +1196,7 @@ function frame(now: number): void {
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as
   // often as what is on screen needs (frameGovernor.ts).
-  if (!governor.draw(now, frameState(now, pd.x !== 0 || pd.y !== 0))) { requestAnimationFrame(frame); return; }
+  if (!governor.draw(now, frameState(now, pd.x !== 0 || pd.y !== 0))) { nextFrame(now); return; }
   noteDrawn();
   const serviceKind = SERVICE_TOOL_KIND[currentTool];
   // The reach of the building about to be placed (input/reachPreview.ts): the parks of every size too.
@@ -1345,7 +1360,7 @@ function frame(now: number): void {
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
   if (DEBUG && !titleUp) drawMarkerPins(renderer.ctx, state.world, camera);
   if (governor.hud(now, hudChanged())) updatePanels(now);
-  requestAnimationFrame(frame);
+  nextFrame(now);
 }
 
 /**

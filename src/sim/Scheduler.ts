@@ -69,6 +69,7 @@ export class Scheduler {
   private readonly costs: number[] = [];   // what the last few ticks cost, ms
   private frameMs = 16;              // a running average of the time between frames
   private editsSeen = -1;            // grid.edits when the last spread tick ended
+  private readonly pieceCost: number[] = [];   // what a call into each system (its update, or one of its steps) has lately cost, ms: see _run
   private repin = false;             // the index was unpinned for an edit mid-tick: pin it again before the next system
   /**
    * An edit from outside the simulation waits for the whole of the tick in hand (true), or only for the
@@ -110,7 +111,8 @@ export class Scheduler {
     // rendering. Time spent hidden (or in a long hitch) is simply not simulated.
     const dt = Math.min(now - this.lastTime, MAX_FRAME_GAP_MS);
     this.lastTime = now;
-    if (dt > 0) this.frameMs += (Math.max(dt, 4) - this.frameMs) * 0.1;
+    // (A long gap is the loop asleep between ticks, not a slow frame: it is not what a tick's frames will be.)
+    if (dt > 0 && dt <= 50) this.frameMs += (Math.max(dt, 4) - this.frameMs) * 0.1;
     // Game over is final: the city stands still (only the debug revive clears it).
     const running = !(this.speed === 0 || this.world.budget.gameOver);
     if (running) {
@@ -189,6 +191,22 @@ export class Scheduler {
     if (this.costs.length > REMEMBERED) this.costs.shift();
   }
 
+  /** Remember what a piece of system `k` cost: the dearest lately, fading, so one slow step is expected again for a while. */
+  private _learn(k: number, ms: number): void {
+    const was = this.pieceCost[k] ?? 0;
+    this.pieceCost[k] = ms >= was ? ms : was * 0.9 + ms * 0.1;
+  }
+
+  /**
+   * How long until the sim next has work, in ms of real time: 0 with a tick in hand, the time to the next tick
+   * while the clock runs, Infinity while it is stopped. For the frame loop, which need not wake before then.
+   */
+  msToNextWork(): number {
+    if (this.next >= 0) return 0;
+    if (this.stopped) return Infinity;
+    return Math.max(0, (this.baseTickMs - this.accumulator) / this.speed);
+  }
+
   /** This frame's share of the tick in hand. */
   private _slice(running: boolean): void {
     let budget = MIN_SLICE_MS;
@@ -216,15 +234,22 @@ export class Scheduler {
       // An edit was made since the last system ran (beforeEdit): the rest of the tick shares a fresh index.
       if (this.repin) { this.repin = false; this.world.pinIndex(true); }
       do {
-        const sys = this.systems[this.next];
+        const k = this.next;
+        // Not the frame's first piece, and it is not expected to fit in what is left of the budget: next frame.
+        // (Checking only after a piece let a cheap one be followed by a dear one in the same frame: 50–100 ms
+        // frames on a full Large map, ENGINEER 3 2026-12-09.)
+        if (t !== t0 && budgetMs !== Infinity && t - t0 + (this.pieceCost[k] ?? 0) > budgetMs) break;
+        const sys = this.systems[k];
         if (!this.steps && !sys.steps) { sys.update(this.world); this.next++; }
         else {
           const steps = this.steps ??= sys.steps!(this.world);
           const r = steps.next();
           if (r.done) { this.steps = null; this.next++; }
-          else if (r.value === NEXT_FRAME && budgetMs !== Infinity) { t = this.clock(); break; }
+          else if (r.value === NEXT_FRAME && budgetMs !== Infinity) { this._learn(k, this.clock() - t); t = this.clock(); break; }
         }
-        t = this.clock();
+        const after = this.clock();
+        this._learn(k, after - t);
+        t = after;
       } while (this.next < this.systems.length && t - t0 < budgetMs && !(oneSystem && !this.steps));
     } catch (e) {
       // As with a tick run at once: the rest of the tick is dropped and the error goes up.

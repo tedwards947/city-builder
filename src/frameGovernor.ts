@@ -23,6 +23,10 @@ export const FRAME_RATES = { live: 60, ambient: 30, rest: 2, covered: 2 };
 export const LIVE_HOLD_MS = 400;
 /** The HUD and panels are brought up to date at least this often when nothing they show is known to have changed, ms. */
 export const HUD_IDLE_MS = 250;
+/** The loop wakes at least this often when it has nothing to do, ms: for the few things that go by the clock alone (the title tour's next flight, autosave). */
+export const IDLE_POLL_MS = 100;
+/** A wait shorter than this is left to the browser's own frames; a longer one is slept through on a timer. */
+export const SLEEP_FROM_MS = 40;
 /** A frame this much early still counts as due, ms: the browser's frame times jitter, and a rate must not fall to the next slower one. */
 const EARLY_MS = 4;
 
@@ -43,6 +47,7 @@ export class FrameGovernor {
   private liveUntil = -Infinity;
   private lastDraw = -Infinity;
   private lastHud = -Infinity;
+  private wait = 0;   // how long after the last decision's draw the next is due, ms
 
   /** The player did something: draw at the live rate for a while. */
   poke(now: number): void { this.liveUntil = now + LIVE_HOLD_MS; }
@@ -60,10 +65,24 @@ export class FrameGovernor {
         : FRAME_RATES.rest;
       // A change is drawn at once, but no faster than the live rate.
       const wait = s.changed && !s.covered ? 1000 / FRAME_RATES.live : rate > 0 ? 1000 / rate : Infinity;
+      this.wait = wait;
       if (since < wait - EARLY_MS) return false;
     }
     this.lastDraw = now;
     return true;
+  }
+
+  /**
+   * How long the loop may sleep before its next call, in ms, after `draw` has been asked at `now`: until the
+   * next draw is due or the sim has work (`simIn`, Scheduler.msToNextWork), and never more than IDLE_POLL_MS.
+   * 0 = take the browser's next frame (the usual case while anything moves or a tick is in hand). So a city at
+   * rest costs a few wake-ups a second instead of one per display frame; an input wakes it at once (the
+   * caller's job).
+   */
+  sleep(now: number, simIn: number): number {
+    if (!this.on) return 0;
+    const wait = Math.min(this.lastDraw + this.wait - now, simIn, IDLE_POLL_MS);
+    return wait >= SLEEP_FROM_MS ? wait : 0;
   }
 
   /**
