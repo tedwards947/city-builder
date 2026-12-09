@@ -32,7 +32,7 @@ import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import type { LandmarkNeed } from './sim/landmarks';
-import { LandmarkPanel, landmarkPicker, openLandmarks } from './ui/LandmarkPanel';
+import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -568,6 +568,9 @@ const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () =
 // The Landmarks picker (ui/LandmarkPanel.ts): the toolbar's Landmarks button calls openLandmarks().
 const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool));
 landmarkPicker.open = () => landmarkPanel.toggle();
+// The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
+landmarkButton.shown = () => landmarksShown(state.world);
+landmarkButton.open = openLandmarks;
 
 // Jumping to a place: a toast about somewhere, or a quest-log row, moves the
 // camera there, and the place is outlined and blinks for a moment.
