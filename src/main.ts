@@ -35,6 +35,7 @@ import type { LandmarkNeed } from './sim/landmarks';
 import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
 import { startHappening, type DisasterLevel } from './sim/happenings';
 import { HEATWAVE } from './sim/heatwave';
+import { STORM } from './sim/storm';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -195,7 +196,9 @@ if (DEBUG) {
     get world() { return state.world; },
     get scheduler() { return state.scheduler; },
     /** Start a heatwave now (sim/heatwave.ts), or skip the forecast of the one announced. `level`: 'mild' | 'normal' | 'harsh'. */
-    heatwave: (level?: DisasterLevel) => debugHeatwave(level),
+    heatwave: (level?: DisasterLevel) => debugDisaster(HEATWAVE, level),
+    /** The same for a storm (sim/storm.ts). */
+    storm: (level?: DisasterLevel) => debugDisaster(STORM, level),
     /** Open the Landmarks picker (as the toolbar's button will). */
     openLandmarks,
     camera,
@@ -977,8 +980,14 @@ if (DEBUG) {
   heat.id = 'debug-heat';
   heat.type = 'button';
   heat.textContent = 'Heatwave';
-  heat.addEventListener('click', () => debugHeatwave());
+  heat.addEventListener('click', () => debugDisaster(HEATWAVE));
   ship.after(heat);
+  const storm = document.createElement('button');
+  storm.id = 'debug-storm';
+  storm.type = 'button';
+  storm.textContent = 'Storm';
+  storm.addEventListener('click', () => debugDisaster(STORM));
+  heat.after(storm);
   // 2×2 lots (sim/lots.ts): merge the zoned block nearest where the pointer last was on the map, whatever its level.
   const merge = document.createElement('button');
   merge.id = 'debug-merge';
@@ -1083,13 +1092,13 @@ function cachedCoveragePreview(world: World, tx: number, ty: number, kind: numbe
 /** Auto-pause when the city goes into debt (sim/debtPause.ts): not behind the title, not once the game is over. */
 const debtWatch = newDebtWatch();
 
-/** ?debug=true: announce a heatwave now; if one is already forecast, start it now. */
-function debugHeatwave(level?: DisasterLevel): void {
+/** ?debug=true: announce a disaster of `kind` now; if one is already forecast, start it now. */
+function debugDisaster(kind: string, level?: DisasterLevel): void {
   const w = state.world;
   state.scheduler.finishTick();
-  const forecast = w.happenings.find((h) => h.kind === HEATWAVE && h.phase === 'forecast');
+  const forecast = w.happenings.find((h) => h.kind === kind && h.phase === 'forecast');
   if (forecast) forecast.phaseEnd = w.tick;
-  else startHappening(w, HEATWAVE, level ?? (w.disasters === 'off' ? 'normal' : w.disasters));
+  else startHappening(w, kind, level ?? (w.disasters === 'off' ? 'normal' : w.disasters));
 }
 
 // ── How often to draw (frameGovernor.ts) ─────────────────────────────────────

@@ -52,7 +52,7 @@ describe('the frame', () => {
     expect(startHappening(w, 'nothing')).toBe(null);
     expect(happeningCards(w)[0]).toMatchObject({ daysLeft: 2, targets: [{ key: 'days', value: 0, goal: 3, met: false }] });
     expect(activeHappening(w, 'drill')).toBe(null);      // not under way yet
-    expect(happeningFlair(w)).toEqual([{ kind: 'drill', phase: 'forecast', level: 'mild', progress: 0 }]);
+    expect(happeningFlair(w)).toMatchObject([{ kind: 'drill', phase: 'forecast', level: 'mild', progress: 0, data: { days: 0 } }]);
     run(w, 2);
     expect(activeHappening(w, 'drill')).toBe(h);
     expect(happeningCards(w)[0].daysLeft).toBe(3);
@@ -133,7 +133,8 @@ describe('the disasters setting', () => {
     expect(w.happenings).toEqual([]);                    // too small
     w.stats.population = D.minPopulation;
     scheduleDisasters(w);
-    expect(w.happenings.map((h) => [h.kind, h.phase, h.level])).toEqual([[HEATWAVE, 'forecast', 'normal']]);
+    expect(w.happenings.map((h) => [h.phase, h.level])).toEqual([['forecast', 'normal']]);
+    expect(disasterKinds()).toContain(w.happenings[0].kind);
     expect(w.disasterNotBefore).toBe(w.tick + D.restDays.normal * DAY);
     w.happenings.length = 0;
     scheduleDisasters(w);

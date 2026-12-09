@@ -454,6 +454,22 @@ export interface TranslationSchema {
       wentBadly: string;
       pcWon: string;
       pcLost: string;
+      storm: {
+        name: string;
+        forecastTitle: string;
+        forecastMsg: string;
+        startedTitle: string;
+        startedMsg: string;
+        wellTitle: string;
+        wellMsg: string;
+        badlyTitle: string;
+        badlyMsg: string;
+        plantDownTitle: string;
+        plantDownMsg: string;
+        damageMsg: string;
+        targets: { shortage: string; trips: string };
+        score: { shortage: string; trips: string };
+      };
       heatwave: {
         name: string;
         forecastTitle: string;

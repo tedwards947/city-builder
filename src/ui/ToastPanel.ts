@@ -135,6 +135,13 @@ export class ToastPanel {
       const pc = p.pc > 0 ? ' ' + t('ui.happenings.pcWon', { n: pcAmount(p.pc) }) : p.pc < 0 ? ' ' + t('ui.happenings.pcLost', { n: pcAmount(-p.pc) }) : '';
       this.showToast(t(`${key}Title`), t(`${key}Msg`) + pc, p.success ? 'info' : 'warning');
     };
+    // The storm (sim/storm.ts): the plant the wind knocked out (a click goes there), and what it damaged.
+    this.handlers['stormPlantDown'] = (p: CityEvents['stormPlantDown']) => {
+      this.showToast(t('ui.happenings.storm.plantDownTitle'), t('ui.happenings.storm.plantDownMsg', { days: p.days }), 'alert', tile(p.tx, p.ty));
+    };
+    this.handlers['stormDamage'] = (p: CityEvents['stormDamage']) => {
+      this.showToast(t('ui.happenings.storm.name'), t('ui.happenings.storm.damageMsg', { n: p.n }), 'warning');
+    };
     this.handlers['festivalHeld'] = (p: CityEvents['festivalHeld']) => {
       const where = p.tx >= 0 ? tile(p.tx, p.ty) : undefined;
       if (p.success) this.showToast(t('ui.toast.festivalHeldTitle'), t('ui.toast.festivalHeldMsg', { days: p.boostDays, pc: pcAmount(p.pc) }), 'info', where);
