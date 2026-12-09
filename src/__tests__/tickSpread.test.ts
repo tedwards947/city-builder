@@ -256,6 +256,69 @@ describe('the city index on spread ticks', () => {
     while (world.tick < 2) scheduler.update(start + (at += 16));
     expect(seen).toEqual([0, 1]);
   });
+
+  it('between ticks in the game, is scanned again only on change (indexOnChange)', () => {
+    const w = new World(32, 32, 1);
+    expect(w.indexOnChange).toBe(false);
+    new Scheduler(w, [], 500, () => 0).spread = true;
+    expect(w.indexOnChange).toBe(true);
+    w.setRoad(4, 4, 1);
+    const ix = w.index;
+    let scans = 0;
+    const rebuild = ix.rebuild.bind(ix);
+    ix.rebuild = (world) => { scans++; rebuild(world); };
+    for (let k = 0; k < 100; k++) expect(w.index.roadCount).toBe(1);
+    expect(scans).toBe(0);                               // the first read above scanned; these did not
+    const edits: [() => void, number, number][] = [
+      [() => w.setRoad(5, 4, 1), 2, 0],
+      [() => w.setZone(6, 6, ZONE_R), 2, 1],
+      [() => w.clearTile(5, 4), 1, 1],
+      [() => { const snap = snapshotTile(w, 4, 4); w.clearTile(4, 4); void w.index; restoreTile(w, 4, 4, snap); }, 1, 1],
+      [() => { w.layers.roadClass[w.grid.idx(9, 9)] = 1; w.grid.markDirty(9, 9); }, 2, 1],   // a direct write, marked for drawing
+    ];
+    for (const [edit, roads, zoned] of edits) {
+      edit();
+      expect([w.index.roadCount, w.index.zonedCount]).toEqual([roads, zoned]);
+      const before = scans;
+      void w.index; void w.index;
+      expect(scans).toBe(before);
+    }
+    // What a tick's systems mark dirty (a tile grew) is not a change to the index.
+    w.pinIndex(true);
+    w.grid.markDirty(1, 1);
+    w.unpinIndex();
+    const before = scans;
+    void w.index;
+    expect(scans).toBe(before);
+  });
+
+  it("the traffic's road check does not hash the road tiles again while nothing changed, and still sees every change", () => {
+    const hashOf = (w: World, sys: TransitSystem) => (sys as unknown as { _roadHash(w: World): number })._roadHash(w);
+    const { world } = buildLivingCity();
+    const fresh = () => hashOf(world, new TransitSystem());   // no memory: the hash worked out in full
+    new Scheduler(world, [], 500, () => 0).spread = true;
+    const sys = new TransitSystem();
+    expect(hashOf(world, sys)).toBe(fresh());
+    const ix = world.index, i = ix.roads[ix.roadCount >> 1], x = i % world.grid.width, y = (i / world.grid.width) | 0;
+    const cls = world.layers.roadClass[i];
+    world.layers.roadClass[i] = cls + 1;                  // a direct write, not marked: not seen (the caller must say so)
+    expect(hashOf(world, sys)).not.toBe(fresh());
+    world.layers.roadClass[i] = cls;
+    const h0 = hashOf(world, sys);
+    world.setRoad(x, y, cls + 1);                         // an upgrade
+    const h1 = hashOf(world, sys);
+    expect(h1).not.toBe(h0);
+    expect(h1).toBe(fresh());
+    const snap = snapshotTile(world, x, y);
+    world.clearTile(x, y);
+    const h2 = hashOf(world, sys);
+    expect(h2).not.toBe(h1);
+    expect(h2).toBe(fresh());
+    restoreTile(world, x, y, snap);                       // undo
+    expect(hashOf(world, sys)).toBe(h1);
+    world.layers.roadClass[i] = cls; world.grid.markDirty(x, y);   // a direct write, marked for drawing
+    expect(hashOf(world, sys)).toBe(h0);
+  });
 });
 
 function hash(a: ArrayBufferView): string {

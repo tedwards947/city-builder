@@ -208,6 +208,7 @@ export class TransitSystem {
   // Hash of the roads and zones, of the roads alone, and the tuning values, at the last pass.
   private _lastInputHash = NaN;
   private _lastRoadHash = NaN;
+  private _roadTilesMemo: { world: World | null; layout: number; edits: number; hash: number } = { world: null, layout: -1, edits: -1, hash: 0 };
   private _lastTuning = '';
   private _iter = 0;                // iterations since the inputs last changed
   // Tile lists set at the start of each pass. Everything after that loops
@@ -428,12 +429,20 @@ export class TransitSystem {
   private _roadHash(world: World): number {
     const roadClass = world.layers.roadClass;
     const { roads, roadCount } = world.index;
-    let h = 0x811c9dc5 | 0;
-    for (let k = 0; k < roadCount; k++) {
-      const i = roads[k];
-      h = Math.imul(h ^ i, 0x9e3779b1);
-      h = Math.imul(h ^ roadClass[i], 0x85ebca6b);
-      h ^= h >>> 15;
+    // The road tiles' part is remembered while nothing has been built, cleared or marked dirty (in the game:
+    // World.indexOnChange). It is called every frame, and was ~2.7 ms a frame on a full Large map.
+    const memo = this._roadTilesMemo;
+    let h: number;
+    if (world.indexOnChange && memo.world === world && memo.layout === world.layoutVersion && memo.edits === world.grid.edits) h = memo.hash;
+    else {
+      h = 0x811c9dc5 | 0;
+      for (let k = 0; k < roadCount; k++) {
+        const i = roads[k];
+        h = Math.imul(h ^ i, 0x9e3779b1);
+        h = Math.imul(h ^ roadClass[i], 0x85ebca6b);
+        h ^= h >>> 15;
+      }
+      memo.world = world; memo.layout = world.layoutVersion; memo.edits = world.grid.edits; memo.hash = h;
     }
     // Track, and the stations (a station cleared or brought back changes no track). Likewise the
     // freeway's interchange pieces, which matter only once a freeway has been laid.
