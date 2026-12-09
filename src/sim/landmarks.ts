@@ -79,9 +79,13 @@ export function landmarkPcCost(kind: number): number { return Math.max(0, rows()
 /** Residents at which the map's first freeway point opens (for the words of needsFreewayPointOpen). */
 export function firstFreewayPointAt(): number { return Math.min(...BALANCE.connections.freeway.unlockAt); }
 
-/** What a refusal's words need: {n} the tiles of `freewayAccessWithin`, {residents} when the first freeway point opens. */
-export function landmarkNeedParams(kind: number): { n: number; residents: string } {
-  return { n: rows()[kind]?.needs?.freewayAccessWithin ?? 0, residents: firstFreewayPointAt().toLocaleString('en-US') };
+/**
+ * What a refusal's words need: {n} the tiles of `freewayAccessWithin`, {residents} when the first freeway point
+ * opens, {power} the spare power `sparePower` asks for.
+ */
+export function landmarkNeedParams(kind: number): { n: number; residents: string; power: string } {
+  const needs = rows()[kind]?.needs;
+  return { n: needs?.freewayAccessWithin ?? 0, residents: firstFreewayPointAt().toLocaleString('en-US'), power: (needs?.sparePower ?? 0).toLocaleString('en-US') };
 }
 
 /**

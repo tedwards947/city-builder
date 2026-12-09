@@ -10,7 +10,7 @@ import { levelWeight } from '../sim/lots';
 import type { World } from '../sim/World';
 import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
-import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, type LandmarkNeed } from '../sim/landmarks';
+import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, landmarkNeedParams, type LandmarkNeed } from '../sim/landmarks';
 import { hasReachedRung } from '../sim/growthLadder';
 import { t } from '../i18n';
 
@@ -102,7 +102,7 @@ export function landmarkLines(e: LandmarkEntry): string[] {
   const worth = landmarkWorth(e);
   if (worth) lines.push(worth);
   // (Freeway access has its own short line here: at the pointer it says which of three things is missing.)
-  if (e.needs.length) lines.push(e.needs.map((k) => (k === 'needsFreewayAccess' ? t('ui.landmarks.freewayAccess') : t(`ui.hud.${k}`))).join(' · '));
+  if (e.needs.length) lines.push(e.needs.map((k) => (k === 'needsFreewayAccess' ? t('ui.landmarks.freewayAccess') : t(`ui.hud.${k}`, landmarkNeedParams(e.kind)))).join(' · '));
   return lines;
 }
 

@@ -68,9 +68,29 @@ All five together, on both cities, over 120 days:
 | Megacity (250k) | Megastructure 25,000 residents · Financial Tower 25,000 jobs, land value 32 over 14 tiles · Convention Center 4,000 jobs, 12,000 visitors · Shipyard 20,000 jobs (water, harbor), exports ×1.25 · Data Center 5,000 jobs, 5,000 spare power |
 | World City (500k) | Arcology 50,000 residents (land value 150, full services) · Vertical Garden 30,000 · Co-op Village 20,000 · World Trade Center 50,000 jobs, land value 36 over 16 tiles · Department Store 30,000 shoppers, 8,000 visitors · Innovation Campus 40,000 jobs (full services) |
 
-## To check when those rows go live
+## Checks on the bigger rows (2026-12-09, owner-approved changes)
 
-- **Visitors at 250k and up:** 12,000 visitors is 1,200 trips a tick, untested for traffic.
-- **Data center's spare power:** 400 was trivially met (a 56k city already has 3,200–3,500 spare). 5,000 needs a look at a real 250k city.
-- **Arcology's land value 150:** not yet checked against a real 500k city.
+**Build:** main cb56e8f, the bundled sim. **Cities:** the Large-map scale-lab cities (100k, 267k, 507k, 1.0M). **Runs:** 120 days, one run each.
+
+- **Arcology's land value 150 could never be met.** No built 6×6 site averages anywhere near it. **Now 85:** about the top 1% of built sites in a 500k city. That's prime land that takes parks and services round it, but it can be reached.
+
+| City | Typical site (median) | 99th percentile | Best site |
+|---|---|---|---|
+| 100k | 65 | 84 | 99 |
+| 250k | 61 | 81 | 97 |
+| 500k | 63 | 80 | 104 |
+| 1M | 63 | 79 | 95 |
+
+  Single tiles peak at 148–166.
+- **Data center's spare power 5,000 was always met.** A city's spare power is 5,956 at 100k, 19,020 at 250k and 28,770 at 500k.
+  - **Now 20,000:** more than a 250k city keeps spare as it grows (about 11,000 left by day 120 in the lab), so it asks for a big new plant.
+  - The nuclear station's 1,000,000 output meets it on its own.
+  - The refusal now says the number: "Needs 20,000 spare power: add a big power plant."
+- **The Mega Mall jammed its site at 100k.** Its 12,000 shoppers and 4,000 visitors put about 1,600 trips a tick on one site. Road congestion round it went from 160 to 240 (out of 255), and the city average from 177 to 186.
+  - **Now 8,000 shoppers and 3,000 visitors.**
+  - The Grand Hotel's visitors go from 5,000 to 4,000.
+- **The Megacity row at 250k** (megastructure, financial tower, convention center, data center): +19,800 residents (about 7%), satisfaction unchanged, money +12%.
+  - Average congestion 118 → 125; near the sites 183 → 236.
+  - The convention center alone (12,000 visitors = 1,200 trips a tick): congestion near it +21, city-wide +7. A magnet, not a city-wide jam: left as set.
+- **Not yet tested:** the Riverside Lofts, Research Park and Shipyard, which need a site with water, full services or a harbor. The lab's site finder doesn't look for those yet.
 - **Picker lines** (with graphics and engine): a jobs or shops landmark should say what it stands for ("Counts as ~N lots"). The picker should show the PC cost of clearing the site before you commit.
