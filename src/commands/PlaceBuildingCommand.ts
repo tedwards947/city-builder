@@ -1,5 +1,5 @@
 import { Command } from './Command';
-import type { TileSnapshot } from './Command';
+import type { TileSnapshot, FailReason } from './Command';
 import { snapshotTiles, restoreTiles, withLots, tileDisruption } from './Command';
 import { footprintTiles, subwayPlatform, overheadPlatform } from '../sim/buildingShapes';
 import { RAIL_SUBWAY } from '../sim/constants';
@@ -48,7 +48,7 @@ export class PlaceBuildingCommand extends Command {
     if (!where.ok) {
       // Free land, but this kind needs water beside it, or open water under its docks: worth saying so.
       const why = world.placeBlocker(this.tx, this.ty, this.kind, this.rot);
-      if (why === 'noWater' || why === 'notOpenWater' || why === 'alreadyBuilt') this.failReason = why;
+      if (why === 'noWater' || why === 'notOpenWater' || why === 'alreadyBuilt' || (why !== null && why.startsWith('needs'))) this.failReason = why as FailReason;
       return false;
     }
     // The deck a cloverleaf or a freeway end replaces is worth what it cost to lay: that comes off the price (never below 0).

@@ -330,6 +330,11 @@ export interface TranslationSchema {
       noFunds: string;
       needsWater: string;
       needsOpenWater: string;
+      needsFreewayPoint: string;
+      needsHarbor: string;
+      needsPower: string;
+      needsPrimeLand: string;
+      needsServices: string;
       needsDockSite: string;
       onePerCity: string;
       lockedBuilding: string;
@@ -352,6 +357,11 @@ export interface TranslationSchema {
       noRoadUtility: string;
       needsWater: string;
       needsOpenWater: string;
+      needsFreewayPoint: string;
+      needsHarbor: string;
+      needsPower: string;
+      needsPrimeLand: string;
+      needsServices: string;
       needsDockSite: string;
       pcIntoDebt: string;
       pcInDebt: string;
@@ -537,8 +547,8 @@ export interface TranslationSchema {
       /** A price per tile, per tree, per tick, per tile per tick: {price} is the amount. */
       perTile: string;
       perTree: string;
-      perTick: string;
-      perTilePerTick: string;
+      perDayUpkeep: string;
+      perTilePerDay: string;
       /** A label and its value side by side ("Upkeep: $40/tick"); swap them for languages that put the value first. */
       labelValue: string;
       free: string;
@@ -702,6 +712,27 @@ export interface TranslationSchema {
     highway: string;
   };
   buildings: {
+    gardenTower: string;
+    marketHall: string;
+    officeTower: string;
+    brewery: string;
+    logisticsHub: string;
+    riversideLofts: string;
+    megaMall: string;
+    grandHotel: string;
+    researchPark: string;
+    filmStudio: string;
+    megastructure: string;
+    financialTower: string;
+    conventionCenter: string;
+    shipyard: string;
+    dataCenter: string;
+    arcology: string;
+    verticalGarden: string;
+    coopVillage: string;
+    worldTradeCenter: string;
+    departmentStore: string;
+    innovationCampus: string;
     powerPlant: string;
     waterTower: string;
     sewagePlant: string;

@@ -6,6 +6,7 @@
 // click. Everything is built from TOOLBAR below: to add a tool, add an item to
 // a family; to add a family, add an entry.
 
+import { perDay } from './perDay';
 import { TRUST } from '../debug';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { BRUSH_RADII, landscapeBrush, setLandscapeBrush, treeChoice, setTreeChoice } from '../input/landscape';
@@ -80,7 +81,19 @@ export const capstoneLocks = { need: (_tool: Tool): number => 0 };
  */
 export function builtOnce(world: { buildings: readonly { kind: number }[] }, tool: Tool): boolean {
   const kind = BUILDING_KIND[tool];
-  return kind !== undefined && placementRules(kind).onePerCity === true && world.buildings.some(b => b.kind === kind);
+  return kind !== undefined && placementRules(kind).onePerCity === true && kindsBuilt(world.buildings).has(kind);
+}
+/**
+ * The kinds standing in a building list, worked out again only when the list changes length (a building added
+ * or removed): the toolbar asks for each of its items every frame (ENG3: 36k–71k scans a frame on big cities).
+ */
+let builtMemo: { list: readonly { kind: number }[]; n: number; kinds: Set<number> } | null = null;
+function kindsBuilt(list: readonly { kind: number }[]): Set<number> {
+  if (builtMemo && builtMemo.list === list && builtMemo.n === list.length) return builtMemo.kinds;
+  const kinds = new Set<number>();
+  for (const b of list) kinds.add(b.kind);
+  builtMemo = { list, n: list.length, kinds };
+  return kinds;
 }
 /** Set by main.ts to builtOnce on the current world. */
 export const onePerCity = { built: (_tool: Tool): boolean => false };
@@ -246,6 +259,9 @@ export function toolNuisanceRadius(tool: Tool, cfg?: NuisanceConfig): number {
   return rings.length ? rings[rings.length - 1].within : 0;
 }
 
+/** To the cent (a per-day rate is a per-tick one × ticksPerDay, which floats leave a hair off). */
+const roundCents = (n: number): number => Math.round(n * 100) / 100;
+
 function money(n: number): string {
   return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(2));
 }
@@ -258,12 +274,12 @@ export function toolPrice(tool: Tool): { cost?: string; amount?: string; upkeep?
   const roadClass = roadClassForTool(tool);
   if (roadClass !== undefined) {
     const rc = BALANCE.roadClasses[roadClass], price = money(rc.cost);
-    return { cost: t('ui.toolbar.perTile', { price }), amount: price, upkeep: t('ui.toolbar.perTilePerTick', { price: money(rc.maintenance) }) };
+    return { cost: t('ui.toolbar.perTile', { price }), amount: price, upkeep: t('ui.toolbar.perTilePerDay', { price: money(roundCents(perDay(rc.maintenance))) }) };
   }
   const kind = BUILDING_KIND[tool];
   if (kind !== undefined) {
     const b = BALANCE.buildings[kind], price = money(b.cost);
-    return { cost: price, amount: price, upkeep: t('ui.toolbar.perTick', { price: money(buildingUpkeep(kind)) }) };
+    return { cost: price, amount: price, upkeep: t('ui.toolbar.perDayUpkeep', { price: money(roundCents(perDay(buildingUpkeep(kind)))) }) };
   }
   const flat = flatCost(tool);
   // A tool whose price is set to 0 (zoning, since it became free) is free, not "$0 / tile".
@@ -330,6 +346,8 @@ export class Toolbar {
   /** The member each family last had picked (its tile shows that one). */
   private readonly last = new Map<string, string>();
   private shownSig = '';
+  /** The count badge on each item that has one (the open requests), updated in place by syncShown. */
+  private readonly countBadges = new Map<ToolbarItem, HTMLElement>();
   /** Items the tutorial points at (its current step): they pulse softly. */
   private pulse = new Set<string>();
 
@@ -355,10 +373,20 @@ export class Toolbar {
    * switched on or off while the game runs), and otherwise does nothing.
    */
   syncShown(): void {
-    const sig = TOOLBAR.map(e => e === 'sep' ? '' : isFamily(e) ? e.items.map(i => (i.lockedAt?.() ?? 0) > 0 ? 'L' : i.tool !== undefined && onePerCity.built(i.tool) ? 'B' : '').join('') : (e.shown ? (e.shown() ? '1' : '0') : '') + (e.count ? e.count() : '')).join(',');
-    if (sig === this.shownSig) return;
-    this.shownSig = sig;
-    this.render();
+    // What changes the toolbar's shape (an item shown or not, locked, built); a count only changes its badge.
+    let sig = '';
+    for (const e of TOOLBAR) {
+      if (e === 'sep') { sig += ','; continue; }
+      if (isFamily(e)) { for (const i of e.items) sig += (i.lockedAt?.() ?? 0) > 0 ? 'L' : i.tool !== undefined && onePerCity.built(i.tool) ? 'B' : '.'; }
+      else if (e.shown) sig += e.shown() ? '1' : '0';
+      sig += ',';
+    }
+    if (sig !== this.shownSig) { this.shownSig = sig; this.render(); return; }
+    // Counts (the open requests): update the badges in place.
+    for (const [e, badge] of this.countBadges) {
+      const n = e.count ? e.count() : 0, text = n > 0 ? String(n) : '';
+      if (badge.textContent !== text) { badge.textContent = text; badge.hidden = n <= 0; }
+    }
   }
 
   /** Show `tool` as the armed one (call from wherever the tool changes, keyboard included). */
@@ -425,14 +453,19 @@ export class Toolbar {
   private render(): void {
     this.hideTip();
     this.root.textContent = '';
+    this.countBadges.clear();
     for (const e of TOOLBAR) {
       if (e === 'sep') { this.root.append(node('div', 'tb-sep')); continue; }
       if (!isFamily(e)) {
         if (e.shown && !e.shown()) continue;
         const b = this.tile(e.icon, e.cls, this.isOn(e), false, t('ui.toolbar.' + e.key));
         if (this.pulses(e)) b.classList.add('tb-pulse');
-        const n = e.count ? e.count() : 0;
-        if (n > 0) b.append(node('span', 'tb-count', String(n)));
+        if (e.count) {
+          const n = e.count(), badge = node('span', 'tb-count', n > 0 ? String(n) : '');
+          badge.hidden = n <= 0;
+          b.append(badge);
+          this.countBadges.set(e, badge);
+        }
         b.addEventListener('click', () => { this.open = null; this.pick(e); this.render(); });
         this.hover(b, () => this.itemTip(e));
         this.root.append(b);

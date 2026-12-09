@@ -2,6 +2,7 @@
 // Displays terrain, zone, development level, coverage status, and a clear
 // breakdown of what's blocking the next level of growth.
 
+import { landmarkKinds, landmarkRow } from '../sim/landmarks';
 import { isAccessRoad } from '../sim/roadRules';
 import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_SURFACE } from '../sim/constants';
 import { railLinks, stationGrowthMask, stationPeak } from '../sim/rail';
@@ -239,6 +240,8 @@ export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_HOSPITAL]: "buildings.hospital",
   [BUILDING_PARK]: "buildings.park",
 };
+// Landmarks (sim/landmarks.ts): buildings.<id>.
+for (const kind of landmarkKinds()) BUILDING_NAME[kind] = 'buildings.' + landmarkRow(kind)!.id;
 
 const TERRAIN_NAME: Record<number, string> = {
   [TERRAIN_GRASS]: "terrain.grass",

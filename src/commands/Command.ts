@@ -4,12 +4,14 @@
 // This gives us undo for free and will give us replays later.
 
 import type { World } from '../sim/World';
+import type { LandmarkNeed } from '../sim/landmarks';
 import { BUILDING_NONE, isFreewayPieceKind } from '../sim/constants';
 
 /** Why execute() refused, when the reason is worth telling the player. */
 // reserved*: a road tool on an outside connection's tile kept for another kind (sim/connections.ts reservedAgainst).
 // The road command itself fails without a reason (an auto route skips such a tile); the input says it once.
-export type FailReason = 'funds' | 'politicalCapital' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | 'locked' | 'reservedHighway' | 'reservedFreeway' | 'reservedRail';
+// needs*: a landmark whose site or city lacks something (sim/landmarks.ts LandmarkNeed).
+export type FailReason = 'funds' | 'politicalCapital' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | 'locked' | 'reservedHighway' | 'reservedFreeway' | 'reservedRail' | LandmarkNeed;
 
 export abstract class Command {
   /**

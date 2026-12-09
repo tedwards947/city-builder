@@ -43,6 +43,7 @@ export class HudCollapse {
   private paneOpen = false;
   /** The player brought the toolbar back while a pane is open (not remembered: it folds again with the next pane). */
   private toolsForced = false;
+  private phoneQuery: MediaQueryList | null | undefined;
   /** Called when the player brings the toolbar back over an open pane (the pane folds out of its way). */
   onToolsBack: (() => void) | null = null;
 
@@ -70,7 +71,9 @@ export class HudCollapse {
 
   /** Whether an open pane folds the toolbar now: a phone-sized touch screen, the toolbar otherwise out. */
   private paneFolds(): boolean {
-    return this.touch && this.paneOpen && !this.toolsHidden && typeof matchMedia === 'function' && matchMedia('(max-width: 600px), (max-height: 500px)').matches;
+    if (!(this.touch && this.paneOpen && !this.toolsHidden)) return false;
+    this.phoneQuery ??= typeof matchMedia === 'function' ? matchMedia('(max-width: 600px), (max-height: 500px)') : null;
+    return this.phoneQuery?.matches === true;
   }
 
   /** Call when the armed tool changes: the folded toolbar's button shows it. */

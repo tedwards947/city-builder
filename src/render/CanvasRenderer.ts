@@ -62,8 +62,13 @@ import { BALANCE } from '../data/balance';
 import { ZONE_NONE, ZONE_R, ROAD_NONE, ROAD_STREET, ROAD_AVENUE, VEG_NONE, BUILDING_NONE } from '../sim/constants';
 import { CJK_SANS } from './canvasFont';
 
-/** Up to this tile size (zoom 1.5) the standing layer is cached per chunk; closer, it is drawn per tile (cheap there, and sharpest). */
-const STRUCTURE_MAX_TILE = 24;
+/**
+ * Up to this tile size (zoom 3) the standing layer is cached per chunk; closer, it is drawn per tile. It was 24 (zoom
+ * 1.5), but the game now starts at 30 px a tile (#750) and the title tour rests at 32–42 (ENG3, 2026-12-09: both drew
+ * every sprite every frame). A chunk drawn at the exact size is as sharp as drawing per tile; at 48 a chunk is
+ * ~2.4 MB and a full large screen ~35 MB, inside the caps.
+ */
+const STRUCTURE_MAX_TILE = 48;
 /** Standing-layer chunks drawn again per frame because what they show changed (a vibe pass changes many at once). */
 const STRUCTURE_REPAINTS_PER_FRAME = 8;
 /**
