@@ -5,6 +5,8 @@
 // ENTRY POINT: `openLandmarks()` (below). The toolbar's Landmarks button (graphics', ui/Toolbar.ts) calls it;
 // main.ts sets what it does. The look here is a placeholder for graphics to design.
 
+import { landmarkLevels } from '../sim/landmarkCapacity';
+import { levelWeight } from '../sim/lots';
 import type { World } from '../sim/World';
 import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
@@ -63,7 +65,32 @@ export function landmarkEntries(world: World): LandmarkEntry[] {
 const ZONE_WORD = { R: 'ui.landmarks.homes', C: 'ui.landmarks.shops', I: 'ui.landmarks.industry' } as const;
 const ZONE_COLOR = { R: '#9fd39a', C: '#9db9e6', I: '#e3c27c' } as const;
 
-/** The lines under a landmark's name: what it holds, then what it needs. */
+/** A round figure for a card: two significant digits ("~150", "~12,000"). */
+function about(v: number): string {
+  if (!(v > 0)) return '0';
+  const k = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1));
+  return (Math.round(v / k) * k).toLocaleString('en-US');
+}
+
+/**
+ * What a job or shop landmark stands for in play (ENG3's tuning, owner OK'd): the level-3 lots of its zone it counts
+ * as (its capacity in levels, sim/landmarkCapacity.ts, ÷ a level-3 tile's), and how many residents its jobs employ.
+ * Null for homes.
+ */
+export function landmarkWorth(e: Pick<LandmarkEntry, 'kind' | 'zone' | 'capacity'>): string | null {
+  if (e.zone === 'R') return null;
+  const row = landmarkRow(e.kind);
+  if (!row) return null;
+  const lv = landmarkLevels(row), lot = levelWeight(3);
+  const lots = (lv.jobs + (e.zone === 'C' ? lv.shops : 0)) / Math.max(1e-9, lot);
+  const parts: string[] = [];
+  if (lots >= 1) parts.push(t(e.zone === 'C' ? 'ui.landmarks.countsAsShopLots' : 'ui.landmarks.countsAsIndustryLots', { n: about(lots) }));
+  const jobs = e.capacity.jobs ?? 0;
+  if (jobs > 0) parts.push(t('ui.landmarks.jobsFor', { n: about(jobs / Math.max(1e-9, BALANCE.demand.jobsPerResident)) }));
+  return parts.length ? parts.join(' · ') : null;
+}
+
+/** The lines under a landmark's name: what it holds, what it stands for in play, then what it needs. */
 export function landmarkLines(e: LandmarkEntry): string[] {
   const n = (v: number) => v.toLocaleString('en-US');
   const holds: string[] = [];
@@ -72,6 +99,8 @@ export function landmarkLines(e: LandmarkEntry): string[] {
   if (e.capacity.shoppers) holds.push(t('ui.landmarks.shoppers', { n: n(e.capacity.shoppers) }));
   if (e.capacity.visitors) holds.push(t('ui.landmarks.visitors', { n: n(e.capacity.visitors) }));
   const lines = [t(ZONE_WORD[e.zone]) + (holds.length ? ' · ' + holds.join(' · ') : '')];
+  const worth = landmarkWorth(e);
+  if (worth) lines.push(worth);
   if (e.needs.length) lines.push(e.needs.map((k) => t(`ui.hud.${k}`)).join(' · '));
   return lines;
 }

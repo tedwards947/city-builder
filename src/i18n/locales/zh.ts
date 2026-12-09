@@ -810,6 +810,9 @@ export const zh: DeepPartial<TranslationSchema> = {
       jobs: "{n} 个岗位",
       shoppers: "{n} 名购物者",
       visitors: "{n} 名游客",
+      countsAsShopLots: "相当于约 {n} 个商业地块",
+      countsAsIndustryLots: "相当于约 {n} 个工业地块",
+      jobsFor: "可为约 {n} 名居民提供工作",
     },
     ladder: {
       titles: { town: "镇", city: "城市", bigCity: "大城市", metropolis: "大都会", megacity: "巨型城市", worldCity: "世界级城市" },

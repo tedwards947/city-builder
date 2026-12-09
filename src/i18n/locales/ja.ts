@@ -597,6 +597,9 @@ export const ja: DeepPartial<TranslationSchema> = {
       jobs: "雇用 {n} 人",
       shoppers: "買い物客 {n} 人",
       visitors: "観光客 {n} 人",
+      countsAsShopLots: "商業区画 約{n}区画分",
+      countsAsIndustryLots: "工業区画 約{n}区画分",
+      jobsFor: "住民約{n}人分の雇用",
     },
     ladder: {
       titles: { town: "町", city: "市", bigCity: "大都市", metropolis: "メトロポリス", megacity: "メガシティ", worldCity: "世界都市" },
