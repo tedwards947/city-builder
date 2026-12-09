@@ -345,7 +345,11 @@ describe('what a service building reaches', () => {
     expect(h.run(new PlaceBuildingCommand(5, 7, BUILDING_PARK))).toBe(true);
     // Connected spots, and buildings that are not services, are not flagged.
     expect(pcQuote(w, { type: 'building', tx: 5, ty: 9, kind: BUILDING_PARK }).notConnected).toBeUndefined();
-    expect(pcQuote(w, { type: 'building', tx: 8, ty: 7, kind: BUILDING_POWER_PLANT }).notConnected).toBeUndefined();
+    // A utility with no street beside it supplies nothing: flagged the same way, and still placeable.
+    const plantOff = pcQuote(w, { type: 'building', tx: 8, ty: 7, kind: BUILDING_POWER_PLANT });
+    expect(plantOff.notConnected).toBe(true);
+    expect(plantOff.affordable).toBe(true);
+    expect(pcQuote(w, { type: 'building', tx: 5, ty: 9, kind: BUILDING_POWER_PLANT }).notConnected).toBeUndefined();
     expect(pcQuote(w, { type: 'bulldoze', tx: 5, ty: 7 }).notConnected).toBeUndefined();
     // A merged quote carries the flag if any of its buildings has it.
     expect(pcQuoteMany(w, [

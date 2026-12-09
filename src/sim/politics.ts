@@ -18,7 +18,7 @@ import type { World } from './World';
 import { ROAD_NONE, ZONE_NONE, ZONE_R, ZONE_I, RAIL_ELEVATED } from './constants';
 import { BALANCE } from '../data/balance';
 import { isServiceCapstone } from './capstones';
-import { serviceOpeningValue, serviceClosureValue, isServiceKind, touchesAccessRoad, shapeTouchesAccessRoad } from './serviceValue';
+import { serviceOpeningValue, serviceClosureValue, isServiceKind, isUtilityKind, touchesAccessRoad, shapeTouchesAccessRoad } from './serviceValue';
 import { footprintTiles, shapeRoles, hasDocks, overheadPlatform } from './buildingShapes';
 import type { ServiceValueConfig } from './serviceValue';
 import { ordinanceModifier } from './ordinances';
@@ -571,7 +571,7 @@ export function pcQuote(
       footprint = footprintTiles(grid.width, grid.height, tx, ty, action.kind, action.rot ?? 0)!;
       // Every home under the building's shape is displaced.
       for (const fi of footprint) displace(fi, false);
-      if (isServiceKind(action.kind) && !(footprint.length === 1 ? touchesAccessRoad(world, tx, ty) : shapeTouchesAccessRoad(world, footprint))) q.notConnected = true;
+      if ((isServiceKind(action.kind) || isUtilityKind(action.kind)) && !(footprint.length === 1 ? touchesAccessRoad(world, tx, ty) : shapeTouchesAccessRoad(world, footprint))) q.notConnected = true;
       // A big project (a unique building) costs political capital outright.
       addPart(q, 'bigProject', tx, ty, -bigProjectPc(action.kind));
       // Opening a service: the residents it will cover are pleased.
