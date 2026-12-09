@@ -9,7 +9,7 @@ import { roadClassForTool, zoneForTool, placementAnchor, trackLevelForTool } fro
 import { placementFor } from '../input/placement';
 import { pcQuote, nuisanceRings } from '../sim/politics';
 import type { PcQuote, PcQuoteAction, NuisanceConfig, NuisanceSource } from '../sim/politics';
-import type { ServiceValueConfig } from '../sim/serviceValue';
+import { isUtilityKind, type ServiceValueConfig } from '../sim/serviceValue';
 import { t } from '../i18n';
 import { BALANCE } from '../data/balance';
 import { buildingKindForTool } from './Toolbar';
@@ -131,7 +131,7 @@ export function hoverPcPreview(
   if (q.cost === 0 && q.reward === 0 && rings.length === 0 && !offRoad) return null;
   const quiet = action.type === 'zone' && isQuietNuisance(q);
   return { at: tile, building: action.type === 'building' ? { kind: action.kind, tx: action.tx, ty: action.ty, rot: action.rot } : undefined, rings, tints: nuisanceTints(q), label: quiet ? '' : pcLabel(q, rings.length > 0), ok: q.affordable,
-    note: quiet ? undefined : (offRoad && q.affordable ? t('ui.hud.noRoad') : pcNote(q, world)),
+    note: quiet ? undefined : (offRoad && q.affordable ? t(action.type === 'building' && isUtilityKind(action.kind) ? 'ui.hud.noRoadUtility' : 'ui.hud.noRoad') : pcNote(q, world)),
     warning: offRoad && q.affordable,
   };
 }

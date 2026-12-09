@@ -347,6 +347,7 @@ export interface TranslationSchema {
       pcBonus: string;
       pcShort: string;
       noRoad: string;
+      noRoadUtility: string;
       needsWater: string;
       needsOpenWater: string;
       needsDockSite: string;

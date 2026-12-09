@@ -449,6 +449,7 @@ export const en: TranslationSchema = {
       pcBonus: "bonus",
       pcShort: "not enough political capital",
       noRoad: "no road next to it: it will serve only this tile",
+      noRoadUtility: "Needs a street or avenue beside it, or it supplies nothing",
       needsWater: "must be next to water",
       needsOpenWater: "must connect to open water",
       needsDockSite: "yard on land, docks on open water · X turns it",

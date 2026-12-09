@@ -32,8 +32,9 @@ describe('political capital preview at the pointer', () => {
     // A park away from any road costs no PC either, but it does get the no-road warning.
     const park = hoverPcPreview(w, 'park', { tx: 5, ty: 5 }, TEST_NUISANCE)!;
     expect([park.label, park.rings.length, park.tints.length, park.warning]).toEqual(['', 0, 0, true]);
-    // With the shipped numbers (all 0) a power plant shows nothing either.
-    expect(hoverPcPreview(w, 'power', { tx: 5, ty: 5 })).toBeNull();
+    // With the shipped numbers (all 0) a power plant adds no PC text either, only the same warning: it supplies nothing off a road.
+    const plant = hoverPcPreview(w, 'power', { tx: 5, ty: 5 })!;
+    expect([plant.label, plant.warning, plant.ok, plant.note]).toEqual(['', true, true, 'Needs a street or avenue beside it, or it supplies nothing']);
   });
 
   it('shows the cost of displacing a home under the bulldozer', () => {
@@ -149,7 +150,8 @@ describe('political capital preview at the pointer', () => {
     expect(off.ok).toBe(true);
     expect(off.note).toBe('no road next to it: it will serve only this tile');
     expect(hoverPcPreview(w, 'police', { tx: 5, ty: 9 })).toBeNull();  // beside the street: nothing to say
-    expect(hoverPcPreview(w, 'power', { tx: 20, ty: 20 })).toBeNull(); // not a service building
+    expect(hoverPcPreview(w, 'power', { tx: 20, ty: 20 })!.note).toBe('Needs a street or avenue beside it, or it supplies nothing');   // a utility: its own wording
+    expect(hoverPcPreview(w, 'power', { tx: 5, ty: 9 })).toBeNull();   // beside the street
   });
 
   it('maps tools to engine actions', () => {
