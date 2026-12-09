@@ -14,6 +14,7 @@ import {
 } from '../../sim/constants';
 import { tileSetEdges, type TilePoint, type TileEdge } from './tileOutline';
 import { landmarkRow } from '../../sim/landmarks';
+import { CJK_SANS } from '../canvasFont';
 import { t as words } from '../../i18n';
 import { portArtReady, drawPortArt } from './portArt';
 
@@ -120,7 +121,7 @@ export function drawBigStandIn(
     if (tile >= 12) {
       const name = words('buildings.' + landmark.id);
       const size = Math.max(8, Math.min(tile * 0.42, (W * 0.8) / Math.max(4, name.length) * 1.7));
-      ctx.font = `600 ${size.toFixed(1)}px system-ui, sans-serif`;
+      ctx.font = `600 ${size.toFixed(1)}px system-ui, ${CJK_SANS}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(20, 26, 34, 0.85)';
