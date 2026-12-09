@@ -44,12 +44,12 @@ function bigCity(size = 64, services = false): World {
 afterEach(() => { for (const [k, json] of saved) BALANCE.landmarks.kinds[k] = JSON.parse(json); saved.clear(); });
 
 describe('the landmark table', () => {
-  it("lists the owner's 21, five of them ready at Big City, the rest stubs", () => {
+  it("lists the owner's 21, all ready, five of them at Big City", () => {
     const rows = landmarkKinds().map((k) => landmarkRow(k)!);
     expect(rows.length).toBe(21);
     expect(Math.min(...landmarkKinds())).toBe(39);       // 36 is retired; 1–38 are in use
-    expect(rows.filter((r) => r.ready).map((r) => r.id).sort()).toEqual(['brewery', 'gardenTower', 'logisticsHub', 'marketHall', 'officeTower']);
-    expect(rows.filter((r) => r.ready).every((r) => r.rung === 'bigCity')).toBe(true);
+    expect(rows.every((r) => r.ready)).toBe(true);
+    expect(rows.filter((r) => r.rung === 'bigCity').map((r) => r.id).sort()).toEqual(['brewery', 'gardenTower', 'logisticsHub', 'marketHall', 'officeTower']);
     expect(new Set(rows.map((r) => r.id)).size).toBe(21);
     const zones = { R: 0, C: 0, I: 0 };
     for (const r of rows) zones[r.zone]++;
@@ -90,6 +90,8 @@ describe('placing a landmark', () => {
     w.stats.population = 100;                           // most have left: still unlocked
     expect(landmarkUnlocked(w, GARDEN)).toBe(true);
     w.politics.peakPopulation = 2_000_000;
+    expect(buildingUnlocked(w, ARCOLOGY)).toBe(true);
+    change(ARCOLOGY, { ready: false });
     expect(buildingUnlocked(w, ARCOLOGY)).toBe(false);  // a stub
   });
 
