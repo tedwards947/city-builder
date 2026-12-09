@@ -10,7 +10,7 @@ import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { newlyFullBuildings } from '../ui/ToastPanel';
 
 let text = '';
-beforeAll(async () => { const name = 'node:fs'; const fs = await import(/* @vite-ignore */ name) as { readFileSync(p: string, enc: string): string }; text = fs.readFileSync('cities/gen-s1-t50000.citysave.json', 'utf8'); });
+beforeAll(async () => { const name = 'node:fs'; const fs = await import(/* @vite-ignore */ name) as { readFileSync(p: string, enc: string): string }; text = fs.readFileSync('cities/golden-1.citysave.json', 'utf8'); });
 const load = () => deserialize(decodeSaveFile(text).snapshot, { bootstrapVibes: (w) => new VibeSystem().bootstrapVibes(w) });
 
 describe('seating from the published walk', () => {
