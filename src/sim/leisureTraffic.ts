@@ -34,6 +34,7 @@ import { coveredBy } from './serviceValue';
 import { openHighways, openFreeways, freewayEntryLead } from './connections';
 import { openRails } from './connectionRail';
 import { addDoorProvider, addTripProvider, servedAtDoors, ON_FREEWAY, type TrafficField } from './TrafficData';
+import { heatCrowdMult } from './heatwave';
 
 const rows = (): Record<number, LeisureRow> => BALANCE.leisure.kinds;
 const gateways = (): Record<number, number> => BALANCE.leisure.gateways;
@@ -160,7 +161,8 @@ addDoorProvider((world, market, add) => {
   if (market !== 'leisure' || !anyDestinationKind()) return;
   eachAttraction(world, (b, row, roads) => {
     const handicap = leisureHandicap(b.kind);
-    for (const ri of roads) add(ri, row.capacity! / roads.length, handicap);
+    const room = row.capacity! * heatCrowdMult(world, b.kind);   // the beach and the lido crowd in a heatwave (sim/heatwave.ts): × exactly 1 otherwise
+    for (const ri of roads) add(ri, room / roads.length, handicap);
   });
 });
 

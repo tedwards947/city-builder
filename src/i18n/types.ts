@@ -393,6 +393,11 @@ export interface TranslationSchema {
       low: string;
       high: string;
       veg: string;
+      disasters: string;
+      disastersOff: string;
+      disastersMild: string;
+      disastersNormal: string;
+      disastersHarsh: string;
       seed: string;
       seedPlaceholder: string;
       startGame: string;
@@ -441,6 +446,25 @@ export interface TranslationSchema {
     milestone: {
       title: string;
       body: string;
+    };
+    happenings: {
+      arrivesIn: string;
+      daysLeft: string;
+      wentWell: string;
+      wentBadly: string;
+      heatwave: {
+        name: string;
+        forecastTitle: string;
+        forecastMsg: string;
+        startedTitle: string;
+        startedMsg: string;
+        wellTitle: string;
+        wellMsg: string;
+        badlyTitle: string;
+        badlyMsg: string;
+        targets: { shortage: string; cool: string };
+        score: { shortage: string; cool: string };
+      };
     };
     landmarks: {
       title: string;

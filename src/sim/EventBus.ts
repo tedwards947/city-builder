@@ -69,6 +69,11 @@ export type CityEvents = {
   // paid `reward` political capital (emitted by PoliticsSystem; also a
   // pcChanged with reason 'milestone', which pcAction does not include).
   populationMilestone: { population: number; reward: number };
+  // A big event or a disaster (sim/happenings.ts): announced with `days` of forecast; started, to last `days`;
+  // ended, well or badly, with the political capital it won or (negative) lost.
+  happeningForecast: { id: number; kind: string; days: number };
+  happeningStarted:  { id: number; kind: string; days: number };
+  happeningEnded:    { id: number; kind: string; success: boolean; pc: number };
   // The city reached a rung of the growth ladder for the first time (sim/growthLadder.ts): its new title.
   // `reward` is the political capital a milestone at the same population paid (0 if none; that milestone's
   // own populationMilestone is emitted just before).

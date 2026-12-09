@@ -33,6 +33,8 @@ import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import type { LandmarkNeed } from './sim/landmarks';
 import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
+import { startHappening, type DisasterLevel } from './sim/happenings';
+import { HEATWAVE } from './sim/heatwave';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -192,6 +194,8 @@ if (DEBUG) {
   (window as unknown as { __city: unknown }).__city = {
     get world() { return state.world; },
     get scheduler() { return state.scheduler; },
+    /** Start a heatwave now (sim/heatwave.ts), or skip the forecast of the one announced. `level`: 'mild' | 'normal' | 'harsh'. */
+    heatwave: (level?: DisasterLevel) => debugHeatwave(level),
     /** Open the Landmarks picker (as the toolbar's button will). */
     openLandmarks,
     camera,
@@ -476,9 +480,11 @@ function watchCapstones(world: World): void {
 }
 
 const newGameDialog = new NewGameDialog((opts) => {
-  startGame(opts.blank
+  const world = opts.blank
     ? blankWorld(opts.width, opts.height, opts.seed)
-    : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType }));
+    : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType });
+  world.disasters = opts.disasters;   // Off unless picked (DISASTERS_DESIGN.md)
+  startGame(world);
 });
 
 // Start with the default world so everything below has a world to point at.
@@ -965,6 +971,14 @@ if (DEBUG) {
   ship.textContent = 'Send ship';
   ship.addEventListener('click', () => renderer.sendShips());
   more.after(ship);
+  // Disasters (sim/happenings.ts): a heatwave now, at the city's setting (Normal if it is Off). A second click
+  // skips its forecast; `__city.heatwave('harsh')` picks the setting.
+  const heat = document.createElement('button');
+  heat.id = 'debug-heat';
+  heat.type = 'button';
+  heat.textContent = 'Heatwave';
+  heat.addEventListener('click', () => debugHeatwave());
+  ship.after(heat);
   // 2×2 lots (sim/lots.ts): merge the zoned block nearest where the pointer last was on the map, whatever its level.
   const merge = document.createElement('button');
   merge.id = 'debug-merge';
@@ -1068,6 +1082,15 @@ function cachedCoveragePreview(world: World, tx: number, ty: number, kind: numbe
 
 /** Auto-pause when the city goes into debt (sim/debtPause.ts): not behind the title, not once the game is over. */
 const debtWatch = newDebtWatch();
+
+/** ?debug=true: announce a heatwave now; if one is already forecast, start it now. */
+function debugHeatwave(level?: DisasterLevel): void {
+  const w = state.world;
+  state.scheduler.finishTick();
+  const forecast = w.happenings.find((h) => h.kind === HEATWAVE && h.phase === 'forecast');
+  if (forecast) forecast.phaseEnd = w.tick;
+  else startHappening(w, HEATWAVE, level ?? (w.disasters === 'off' ? 'normal' : w.disasters));
+}
 
 // ── How often to draw (frameGovernor.ts) ─────────────────────────────────────
 const governor = new FrameGovernor();
@@ -1355,7 +1378,7 @@ function updatePanels(now: number): void {
   }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   badgeTooltip.update(currentTool === 'inspect');
-  requestLogState.open = state.world.politics.requests.length;
+  requestLogState.open = state.world.politics.requests.length + state.world.happenings.length;   // a happening in progress counts on the tile's badge
   requestLogState.festival = state.world.festival?.phase === 'bid';
   toolbar.syncShown();
   requestLog.update();

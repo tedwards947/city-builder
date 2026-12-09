@@ -1,3 +1,4 @@
+import { heatFireMult } from '../heatwave';
 import { isLotAnchor, levelWeight } from '../lots';
 import type { World } from '../World';
 import { ZONE_R, ZONE_C, ZONE_I, ZONE_NONE, BUILDING_NONE } from '../constants';
@@ -36,6 +37,7 @@ export class FireSystem {
   private _lastReport = -Infinity; // tick of the last fireReport
 
   update(world: World): void {
+    const heatFire = heatFireMult(world);   // fires start more easily in a Harsh heatwave (sim/heatwave.ts): exactly 1 otherwise
     const { width } = world.grid;
     const zone = world.layers.zone;
     const dev = world.layers.devLevel;
@@ -144,7 +146,7 @@ export class FireSystem {
       // 4. Ignition (never in the tutorial city: tutorial/rules.ts)
       // A merged 2×2 lot (sim/lots.ts) is one building: it rolls once, at its anchor, and burns whole.
       if (z !== ZONE_NONE && level > 0 && !world.tutorial && (world.layers.lot[i] === 0 || isLotAnchor(world.layers.lot[i]))) {
-        const ignitionProb = b.baseProbability * (fireRisk[i] / 20);
+        const ignitionProb = b.baseProbability * (fireRisk[i] / 20) * heatFire;
         if (world.rng() < ignitionProb) {
           const itx = i % width;
           const ity = (i / width) | 0;
