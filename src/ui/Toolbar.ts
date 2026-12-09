@@ -357,6 +357,9 @@ export class Toolbar {
   private shownSig = '';
   /** The count badge on each item that has one (the open requests), updated in place by syncShown. */
   private readonly countBadges = new Map<ToolbarItem, HTMLElement>();
+  /** Each tile drawn (and the member a family tile stood for), and each open fly-out's rows, for refreshOn. */
+  private readonly tiles = new Map<ToolbarEntry, { el: HTMLElement; face: string | null }>();
+  private readonly rows = new Map<ToolbarItem, HTMLElement>();
   /** Items the tutorial points at (its current step): they pulse softly. */
   private pulse = new Set<string>();
 
@@ -400,13 +403,47 @@ export class Toolbar {
 
   /** Show `tool` as the armed one (call from wherever the tool changes, keyboard included). */
   setTool(tool: Tool): void {
+    if (tool === this.tool) return;
     this.tool = tool;
     for (const e of TOOLBAR) {
       if (!isFamily(e)) continue;
       const member = e.items.find(i => i.tool === tool);
       if (member) this.last.set(e.family, member.key);
     }
-    this.render();
+    this.refreshOn();
+  }
+
+  /**
+   * After the tool or view changed: move the highlight (and the tutorial's pulse) in place. Only a family whose
+   * tile now stands for another member (a new icon) redraws the toolbar (ENG3: a full redraw per tool change was
+   * ~40 DOM changes, ~17 a second while building).
+   */
+  private refreshOn(): void {
+    for (const [e, tile] of this.tiles) {
+      if (e === 'sep' || !isFamily(e)) continue;
+      const face = this.face(e);
+      if ((face?.key ?? null) === tile.face) continue;
+      // The family tile now stands for another member: its icon, frame and name, in place.
+      tile.face = face?.key ?? null;
+      tile.el.innerHTML = iconSvg(face?.icon ?? e.icon);
+      tile.el.className = 'tb-tile' + (face?.cls ? ' ' + face.cls : '') + ' more';
+      tile.el.setAttribute('aria-label', t('ui.toolbar.' + (face?.key ?? e.family)));
+    }
+    for (const [e, tile] of this.tiles) {
+      if (e === 'sep') continue;
+      if (isFamily(e)) {
+        const face = this.face(e);
+        tile.el.classList.toggle('on', face !== null && this.isOn(face));
+        tile.el.classList.toggle('tb-pulse', e.items.some(i => this.pulses(i)));
+      } else {
+        tile.el.classList.toggle('on', this.isOn(e));
+        tile.el.classList.toggle('tb-pulse', this.pulses(e));
+      }
+    }
+    for (const [item, row] of this.rows) {
+      row.classList.toggle('on', this.isOn(item));
+      row.classList.toggle('tb-pulse', this.pulses(item));
+    }
   }
 
   /**
@@ -430,8 +467,9 @@ export class Toolbar {
   }
 
   setOverlay(overlay: ToolbarOverlay | 'none'): void {
+    if (overlay === this.overlay) return;
     this.overlay = overlay;
-    this.render();
+    this.refreshOn();
   }
 
   /** Whether an item pulses: the tutorial points at it and it is not yet the tool (or view) in use. */
@@ -463,6 +501,8 @@ export class Toolbar {
     this.hideTip();
     this.root.textContent = '';
     this.countBadges.clear();
+    this.tiles.clear();
+    this.rows.clear();
     for (const e of TOOLBAR) {
       if (e === 'sep') { this.root.append(node('div', 'tb-sep')); continue; }
       if (!isFamily(e)) {
@@ -478,6 +518,7 @@ export class Toolbar {
         b.addEventListener('click', () => { this.open = null; this.pick(e); this.render(); });
         this.hover(b, () => this.itemTip(e));
         this.root.append(b);
+        this.tiles.set(e, { el: b, face: null });
         continue;
       }
       const face = this.face(e);
@@ -486,13 +527,14 @@ export class Toolbar {
       b.setAttribute('aria-expanded', String(this.open === e.family));
       if (e.items.some(i => this.pulses(i))) b.classList.add('tb-pulse');
       b.addEventListener('click', () => {
-        const opening = this.open !== e.family;
+        const opening = this.open !== e.family, face = this.face(e);
         this.open = opening ? e.family : null;
         if (opening && face?.tool !== undefined && blockedLabel(face) === null) this.pick(face);   // one click re-arms the last member (not a locked or built one)
         this.render();
       });
-      this.hover(b, () => this.open === e.family ? null : face ? this.itemTip(face) : { name: t('ui.toolbar.' + e.family) });
+      this.hover(b, () => { const face = this.face(e); return this.open === e.family ? null : face ? this.itemTip(face) : { name: t('ui.toolbar.' + e.family) }; });
       this.root.append(b);
+      this.tiles.set(e, { el: b, face: face?.key ?? null });
       if (this.open === e.family) this.root.append(this.flyout(e, b));
     }
   }
@@ -514,6 +556,7 @@ export class Toolbar {
       const row = node('button', 'tb-row' + (this.isOn(item) ? ' on' : '') + (this.pulses(item) ? ' tb-pulse' : '') + (blocked ? ' locked' : ''),
         `<span class="tb-ico${item.cls ? ' ' + item.cls : ''}">${iconSvg(item.icon)}</span>`);
       row.type = 'button';
+      this.rows.set(item, row);
       row.appendChild(node('span', 'tb-name')).textContent = t('ui.toolbar.' + item.key);
       if (SHOW_PC_NEAR_HOMES && item.tool !== undefined && toolNuisanceRadius(item.tool) > 0) {
         row.appendChild(node('span', 'tb-pc')).textContent = labelled(PC_SYMBOL, t('ui.toolbar.pcNearHomes'));
