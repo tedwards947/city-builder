@@ -311,6 +311,16 @@
     .opts { display: flex; gap: 6px; }
     .opt { flex: 1; background: rgba(255,255,255,0.07); color: #ccc; border: 1px solid rgba(255,255,255,0.12); padding: 8px 6px; border-radius: 5px; font-size: 13px; cursor: pointer; text-align: center; }
     .opt.active { background: #2a5070; border-color: #4a90c0; color: #fff; }
+    /* Disasters (DISASTERS_DESIGN.md): severity pips over each level, and the picked one in its colour. */
+    .opt[data-disasters] { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .opt[data-disasters]::before { content: ''; height: 6px; width: 26px; opacity: 0.85;
+      background: radial-gradient(circle, currentColor 2.4px, transparent 2.9px) 0 50% / 9px 6px repeat-x; }
+    .opt[data-disasters="off"]::before { background: linear-gradient(currentColor, currentColor) 50% 50% / 14px 1.5px no-repeat; opacity: 0.5; }
+    .opt[data-disasters="mild"]::before { width: 9px; }
+    .opt[data-disasters="normal"]::before { width: 18px; }
+    .opt[data-disasters="mild"].active { background: #34502e; border-color: #7dbb5e; }
+    .opt[data-disasters="normal"].active { background: #5a4a22; border-color: #e0b050; }
+    .opt[data-disasters="harsh"].active { background: #5e2c24; border-color: #e0664a; }
     .field input[type=number], .field input[type=text] { width: 100%; background: rgba(255,255,255,0.07); color: #eee; border: 1px solid rgba(255,255,255,0.15); border-radius: 5px; padding: 8px 10px; font-size: 13px; outline: none; }
     .field input::placeholder { color: #666; }
     .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px; }
@@ -397,6 +407,16 @@
     .rq-right { text-align: right; line-height: 1.35; white-space: nowrap; }
     .rq-right small { display: block; color: #7dd8c0; font-size: 11px; }
     .rq-days { color: #fff; font-weight: 600; } .rq-days.soon { color: #ffd166; }
+    /* Big events and disasters in the quest log (ui/RequestLog.ts happeningCard / resultCard): a card with an accent
+       bar and the kind's icon: orange for a disaster, gold for an event; green or red for how one went. */
+    .hp-card { grid-template-columns: 30px 1fr auto; margin: 6px 0; padding: 8px 10px 8px 8px; border-top: 0; border-radius: 7px;
+      background: rgba(255,255,255,0.05); border-left: 3px solid #e3c27a; }
+    .hp-card.disaster { border-left-color: #e8743b; background: rgba(232,116,59,0.09); }
+    .hp-card.went-well { border-left-color: #7dd87d; } .hp-card.went-badly { border-left-color: #e07070; }
+    .hp-icon { width: 26px; height: 26px; color: #e3c27a; } .hp-card.disaster .hp-icon { color: #f0904f; }
+    .hp-card.went-well .hp-icon { color: #7dd87d; } .hp-card.went-badly .hp-icon { color: #e07070; }
+    .hp-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .hp-card .rq-text small.met { color: #9fe0a0; }
     .rq-show { margin-top: 4px; font: inherit; font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22); background: none; color: #dde; cursor: pointer; }
     .rq-show:hover { background: rgba(255,255,255,0.12); }
     .rq-empty { color: #cdd; padding: 16px 6px 10px; text-align: center; line-height: 1.5; border-top: 1px solid rgba(255,255,255,0.1); }
