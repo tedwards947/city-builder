@@ -27,6 +27,8 @@ Status: drafted 2026-12-06 by HAIKU1; reviewed by CITY-ONCALL (QC) the same day,
 | ordinance | 法令 | 条例 | zh: SimCity 4 term, short enough for the budget row. |
 | capstone | 地标建筑 | シンボル建築 | Large unique buildings that replace older ones. |
 | landmark | 奇观 | ランドマーク | One-per-city buildings unlocked by the city-size ladder. zh must differ from capstone (地标建筑). |
+| disasters (New City setting) | 灾害 | 災害 | Levels: Off 关闭 / オフ, Mild 轻度 / 弱め, Normal 普通 / 標準, Harsh 严酷 / 厳しめ. |
+| heatwave | 热浪 | 熱波 | Event result: Went well 应对得当 / 乗り切った, Went badly 应对不力 / 苦戦した. |
 | visitor spending | 游客消费 | 観光客の消費 | Economy line. |
 | commute | 通勤 | 通勤 | Used in the commute badge and trip lines. |
 | day | 天 / 每天 | 日 / 毎日 | "/day" becomes "/天" in zh and "/日" in ja in labels. (QC) |
