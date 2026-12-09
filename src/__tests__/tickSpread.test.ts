@@ -57,7 +57,7 @@ describe('a tick spread over frames', () => {
   });
 
   it('paces a costly tick to finish in time, well under the whole of it a frame', () => {
-    const { world, scheduler, ran, frames } = rig(40, 5);     // a 200 ms tick
+    const { world, ran, frames } = rig(40, 5);     // a 200 ms tick
     let most = 0, before = 0;
     const each = () => { most = Math.max(most, ran.length - before); before = ran.length; };
     frames(1010, each);                                 // tick 1, with no estimate yet, is late: tick 2 waits for it
@@ -71,7 +71,7 @@ describe('a tick spread over frames', () => {
     frames(490, each);                                  // tick 3, paced by what the last ones cost
     expect(ran.filter((r) => r.startsWith('3:')).length).toBe(40);
     expect(most * 5).toBeLessThanOrEqual(25);           // not 200 ms in one frame
-    expect(scheduler.inTick).toBe(false);
+    expect(world.tick).toBeLessThanOrEqual(4);          // (tick 1's lateness is made up: up to one tick's worth is banked)
   });
 
   it('the next tick waits for a late one: its rest is not run in one frame (a city too big for 3× runs slower, without a hitch each tick)', () => {
@@ -89,6 +89,39 @@ describe('a tick spread over frames', () => {
     // Paced by what a tick costs (400 ms): about twice the even pace a frame at most, never all that is left.
     expect(most).toBeLessThanOrEqual(110);
     expect(most).toBeGreaterThan(40);
+  });
+
+  it('3× on a city whose ticks fit the machine on average keeps up with the clock: a late heavy tick is made up by the light ones', () => {
+    // Frames as in the game: each lasts what drawing costs (25 ms) plus the sim work done in it. Every fourth
+    // tick is heavy (a traffic pass): 240 ms of work with a tick due every 167 ms cannot be done in time, but
+    // the four together (432 ms of work in 667) can. (Without banking the lateness this kept 82% of the clock.)
+    const world = new World(16, 16, 1);
+    let clock = 0;
+    const systems: System[] = [];
+    // Each system works in steps of uneven cost: mostly small ones, every tenth one dear (a flood among sweeps).
+    for (let k = 0; k < 5; k++) {
+      const steps = function* (w: World): Steps {
+        const heavy = w.tick % 4 === 0;
+        for (let p = 0; p < 60; p++) { clock += 1.6 * (p % 10 === 9 ? 0.55 : 0.05) * (heavy ? 5 : 4 / 3); yield; }
+      };
+      systems.push({ update: (w) => runSteps(steps(w)), steps });
+    }
+    const scheduler = new Scheduler(world, systems, 500, () => clock);
+    scheduler.spread = true;
+    const start = performance.now();
+    scheduler.setSpeed(3);
+    let at = performance.now() - start, last = 0, worst = 0, from = 0, fromAt = 0;
+    while (at < 43_000) {
+      at += 25 + last;
+      const before = clock;
+      scheduler.update(start + at);
+      last = clock - before;
+      if (at > 3000 && from === 0) { from = world.tick; fromAt = at; }
+      if (from > 0) worst = Math.max(worst, 25 + last);
+    }
+    const due = (at - fromAt) / (500 / 3);
+    expect((world.tick - from) / due).toBeGreaterThanOrEqual(0.95);
+    expect(worst).toBeLessThanOrEqual(200);             // never the whole heavy tick (240 ms of work) in a frame
   });
 
   it('learns the frame time from slow frames while a tick is in hand (a big city drawn at 20 fps)', () => {
