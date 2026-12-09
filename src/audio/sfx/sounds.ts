@@ -4,7 +4,7 @@
 // itself at time `t` on `out`; `arg` is a small per-sound variation (a level, a
 // tile count in a drag).
 
-import { N, R, bed, bell, bird, brownNoise, carPass, fm, horn, kalimba, marimba, noise, poisson, tone } from './synth';
+import { N, R, bed, bell, bird, brownNoise, whiteNoise, carPass, fm, horn, kalimba, marimba, noise, poisson, tone } from './synth';
 import type { Bed } from './synth';
 import { cheer, fullTime, kickoff } from './stadium';
 
@@ -358,6 +358,41 @@ export const LOOPS = {
     },
     events: (ac, o, t0, t1, v) => poisson(t0, t1, 0.3 + 2 * v, t => horn(ac, o, t, R(260, 520), R(0.06, 0.35), R(0.015, 0.035), R(-0.9, 0.9))),
   },
+  /**
+   * A heatwave under way: the heavy, low hum of hot air, slowly breathing, and cicadas coming and going in
+   * overlapping waves. `v` is how hard it hits (mild 0.4, normal 0.7, harsh 1): more cicadas, louder air.
+   */
+  heatwave: {
+    start: (ac, o, v) => {
+      const air = bed(ac, o, { f: 140, gain: 0.05 + 0.05 * v, lfoGain: [0.06, 0.35] });
+      const shimmer = bed(ac, o, { brown: false, type: 'bandpass', f: 2400, Q: 0.8, gain: 0.004 + 0.004 * v, lfo: [0.05, 600], lfoGain: [0.09, 0.5] });
+      const a = follow(ac, air, x => 0.05 + 0.05 * x), sh = follow(ac, shimmer, x => 0.004 + 0.004 * x);
+      return { set: x => { a(x); sh(x); }, stop: t => { air.stop(t); shimmer.stop(t); } };
+    },
+    events: (ac, o, t0, t1, v) => poisson(t0, t1, 0.12 + 0.22 * v, t => cicada(ac, o, t, R(3, 7), R(0.012, 0.02) * (0.6 + 0.4 * v), R(-0.8, 0.8))),
+  },
 } satisfies Record<string, LoopDef>;
+
+/** One cicada's call: a high, buzzing band of noise that swells up, holds and fades. */
+function cicada(ac: BaseAudioContext, o: AudioNode, t: number, len: number, peak: number, pan: number) {
+  const src = ac.createBufferSource();
+  src.buffer = whiteNoise(ac); src.loop = true;
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = R(4200, 6200); bp.Q.value = 7;
+  // The buzz: the call pulses 35-55 times a second.
+  const buzz = ac.createGain(); buzz.gain.value = 0.55;
+  const lfo = ac.createOscillator(), depth = ac.createGain();
+  lfo.type = 'triangle'; lfo.frequency.value = R(35, 55); depth.gain.value = 0.45;
+  lfo.connect(depth); depth.connect(buzz.gain);
+  const env = ac.createGain(); env.gain.value = 0;
+  const rise = len * 0.35, fall = len * 0.4;
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(peak, t + rise);
+  env.gain.setValueAtTime(peak, t + len - fall);
+  env.gain.linearRampToValueAtTime(0, t + len);
+  const p = ac.createStereoPanner(); p.pan.value = pan;
+  src.connect(bp); bp.connect(buzz); buzz.connect(env); env.connect(p); p.connect(o);
+  src.start(t, Math.random() * 2); lfo.start(t);
+  src.stop(t + len + 0.05); lfo.stop(t + len + 0.05);
+}
 
 export type LoopName = keyof typeof LOOPS;

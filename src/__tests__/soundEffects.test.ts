@@ -168,6 +168,21 @@ describe('SoundEffects', () => {
     expect(fx.names()).toEqual(['cityRung', 'milestone']);
   });
 
+  it('plays the heatwave ambience while one is under way, as hard as it hits', () => {
+    const loops: [string, number, number][] = [];
+    vi.spyOn(fx as any, 'runLoop').mockImplementation((...a: unknown[]) => { loops.push([a[0] as string, a[3] as number, a[4] as number]); });
+    (fx as any).ctx = { state: 'running', currentTime: 0 };
+    (fx as any).fx = {}; (fx as any).ambience = {};
+    try {
+      (fx as any).tick();
+      expect(loops.find(l => l[0] === 'heatwave')).toEqual(['heatwave', 0, 0]);
+      world.happenings.push({ id: 1, kind: 'heatwave', phase: 'active', phaseStart: 0, phaseEnd: 9999, activeTicks: 9999, level: 'harsh', data: {} });
+      loops.length = 0;
+      (fx as any).tick();
+      expect(loops.find(l => l[0] === 'heatwave')).toEqual(['heatwave', 1, 1]);
+    } finally { (fx as any).ctx = null; (fx as any).fx = null; (fx as any).ambience = null; }
+  });
+
   it('plays a light chime when the city grows past a real city', () => {
     world.events.emit('biggerThan', { id: 'banff', population: 8300 });
     expect(fx.names()).toEqual(['biggerThan']);
