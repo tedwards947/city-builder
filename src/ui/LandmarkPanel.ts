@@ -47,7 +47,7 @@ export function landmarkEntries(world: World): LandmarkEntry[] {
     const n = row.needs ?? {};
     const needs: LandmarkEntry['needs'] = [];
     if (n.water) needs.push('needsWater');
-    if (n.freewayPointWithin !== undefined) needs.push('needsFreewayPoint');
+    if (n.freewayAccessWithin !== undefined) needs.push('needsFreewayAccess');
     if (n.harbor) needs.push('needsHarbor');
     if (n.sparePower !== undefined) needs.push('needsPower');
     if (n.landValue !== undefined) needs.push('needsPrimeLand');
@@ -72,7 +72,8 @@ export function landmarkLines(e: LandmarkEntry): string[] {
   if (e.capacity.shoppers) holds.push(t('ui.landmarks.shoppers', { n: n(e.capacity.shoppers) }));
   if (e.capacity.visitors) holds.push(t('ui.landmarks.visitors', { n: n(e.capacity.visitors) }));
   const lines = [t(ZONE_WORD[e.zone]) + (holds.length ? ' · ' + holds.join(' · ') : '')];
-  if (e.needs.length) lines.push(e.needs.map((k) => t(`ui.hud.${k}`)).join(' · '));
+  // (Freeway access has its own short line here: at the pointer it says which of three things is missing.)
+  if (e.needs.length) lines.push(e.needs.map((k) => (k === 'needsFreewayAccess' ? t('ui.landmarks.freewayAccess') : t(`ui.hud.${k}`))).join(' · '));
   return lines;
 }
 
