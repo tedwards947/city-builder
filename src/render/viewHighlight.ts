@@ -6,6 +6,7 @@
 // zoom. Nothing else is changed, so the view's own colours stay true. Drawn over the buildings and under the view's
 // own markers and the problem badges, so it never covers what the view is saying.
 
+import { artImage } from './frameReport';
 import type { World } from '../sim/World';
 import type { MapOverlay } from './CanvasRenderer';
 import { serviceBaseKind } from '../sim/capstones';
@@ -44,7 +45,7 @@ function iconImage(name: IconName): HTMLImageElement | null {
   let img = icons.get(name);
   if (!img) {
     const svg = iconSvg(name).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ');
-    img = new Image();
+    img = artImage();
     img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
     icons.set(name, img);
   }

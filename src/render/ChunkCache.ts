@@ -13,6 +13,7 @@ import type { World } from '../sim/World';
 import type { Camera, TileBounds } from './Camera';
 import { TILE_SIZE } from './Projection';
 import { CHUNK_SIZE } from '../sim/Grid';
+import { noteSettling } from './frameReport';
 
 export interface ChunkPainter {
   /**
@@ -109,6 +110,8 @@ export class ChunkCache {
       this._zoomChangedAt = now;
     }
     const zoomSettled = now - this._zoomChangedAt >= ZOOM_SETTLE_MS || this._targetTs === 0;
+    // Waiting for the zoom to hold still: a frame after the wait redraws chunks at the new size, so ask for one.
+    if (!zoomSettled) noteSettling();
     if (zoomSettled && Math.abs(zoom - this._targetZoom) > 0.01) {
       this._targetZoom = zoom;
       this._targetTs = ts;
@@ -177,7 +180,7 @@ export class ChunkCache {
         const have = drawnAt > 0;
         const sized = have && Math.abs(drawnAt / targetTs - 1) <= 0.01;
         if (sized && stale[chunkId] === 0) continue;
-        if (!have && firstDrawBudget <= 0) continue;
+        if (!have && firstDrawBudget <= 0) { noteSettling(); continue; }
         // Systems mark every chunk dirty on most ticks, so "dirty" only means
         // "check": redraw only if what the chunk draws actually changed.
         const sig = this.painter.signature(world, cx, cy);
@@ -186,13 +189,13 @@ export class ChunkCache {
           stale[chunkId] = 0;
           if (sized) continue;
           // Only the size is off: redraw it when there is budget, else keep scaling it.
-          if (resizeBudget <= 0) continue;
+          if (resizeBudget <= 0) { noteSettling(); continue; }
           resizeBudget--;
         } else if (!have) {
           firstDrawBudget--;
         } else {
           // Its content changed: over the budget it keeps its old picture (still stale) until a later frame.
-          if (contentBudget <= 0) continue;
+          if (contentBudget <= 0) { noteSettling(); continue; }
           contentBudget--;
         }
         const chunkCtx = this._contextFor(chunkId, drawTs);

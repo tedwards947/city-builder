@@ -11,6 +11,7 @@
  * small canvas per (species, variant, density, tile size), so drawing a tile
  * is one `drawImage`.
  */
+import { artImage } from '../frameReport';
 import { WILD_TREE_RECTS, WILD_TREE_MAX_HEIGHT } from './wildTreeData';
 import { RebakeBudget } from '../RebakeBudget';
 
@@ -95,7 +96,7 @@ let loadStarted = false;
 export function loadWildTrees(onLoad?: () => void): void {
   if (loadStarted || typeof Image === 'undefined') return;
   loadStarted = true;
-  const image = new Image();
+  const image = artImage();
   image.onload = () => { atlas = image; onLoad?.(); };
   image.src = `${import.meta.env.BASE_URL}sprites/clay/trees.png`;
 }

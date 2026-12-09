@@ -76,6 +76,11 @@ export function chunkSignature(world: World, cx: number, cy: number): number {
     for (let tx = x0 - 1; tx <= x1; tx++) ring = (Math.imul(ring, 31) + (at(tx, y0 - d) | at(tx, y1 + d - 1) << 2)) | 0;
     for (let ty = y0; ty < y1; ty++) ring = (Math.imul(ring, 31) + (at(x0 - d, ty) | at(x1 + d - 1, ty) << 2)) | 0;
   }
+  // The forest floor's corners read whether the tiles just outside the chunk are trees.
+  const V = L.vegetation, Z = L.zone, B = L.building;
+  const treeAt = (tx: number, ty: number): number => { if (tx < 0 || ty < 0 || tx >= width || ty >= height) return 0; const i = ty * width + tx; return V[i] !== 0 && R[i] === 0 && B[i] === 0 && Z[i] === 0 ? 1 : 0; };
+  for (let tx = x0; tx < x1; tx++) ring = (Math.imul(ring, 31) + (treeAt(tx, y0 - 1) | treeAt(tx, y1) << 1)) | 0;
+  for (let ty = y0; ty < y1; ty++) ring = (Math.imul(ring, 31) + (treeAt(x0 - 1, ty) | treeAt(x1, ty) << 1)) | 0;
   h = Math.imul(h ^ ring, 0x9e3779b1);
   return h ^ (h >>> 15);
 }
@@ -221,6 +226,48 @@ export function paintChunk(chunkCtx: CanvasRenderingContext2D, world: World, cx:
       }
     }
   }
+  paintGroundGuides(chunkCtx, world, tileX0, tileY0, ts);
+}
+
+/** From this tile size (zoom 1.2) the tile grid shows. */
+export const GRID_MIN_TILE = 19.2;
+
+/**
+ * The tile grid and the forest floor, on the ground and still, so drawn into the chunk once instead of over the
+ * whole view every frame (owner, 2026-12-09: as efficient as possible). The grid's faint lines on each tile's top
+ * and left edge; then a darker floor under forests (every tree tile that touches another, outer corners rounded,
+ * one fill so nothing darkens twice), where trees are clay sprites (from CLAY_TREE_MIN_TILE).
+ */
+function paintGroundGuides(ctx: CanvasRenderingContext2D, world: World, tileX0: number, tileY0: number, ts: number): void {
+  const { width, height } = world.grid, W = ctx.canvas.width, H = ctx.canvas.height;
+  const n = Math.min(CHUNK_SIZE, width - tileX0), m = Math.min(CHUNK_SIZE, height - tileY0);
+  if (ts >= GRID_MIN_TILE) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let k = 0; k <= m; k++) { const y = Math.floor(k * ts) + 0.5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    for (let k = 0; k <= n; k++) { const x = Math.floor(k * ts) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    ctx.stroke();
+  }
+  if (ts < CLAY_TREE_MIN_TILE) return;
+  const L = world.layers;
+  const tree = (tx: number, ty: number): boolean => {
+    if (tx < 0 || ty < 0 || tx >= width || ty >= height) return false;
+    const i = ty * width + tx;
+    return L.vegetation[i] !== VEG_NONE && L.roadClass[i] === ROAD_NONE && L.building[i] === BUILDING_NONE && L.zone[i] === ZONE_NONE;
+  };
+  const radius = ts * 0.45;
+  ctx.beginPath();
+  for (let ty = tileY0; ty < tileY0 + m; ty++) for (let tx = tileX0; tx < tileX0 + n; tx++) {
+    if (!tree(tx, ty)) continue;
+    const no = tree(tx, ty - 1), so = tree(tx, ty + 1), we = tree(tx - 1, ty), ea = tree(tx + 1, ty);
+    if (!no && !so && !we && !ea) continue;   // a lone tree has no floor
+    const x0 = Math.floor((tx - tileX0) * ts), y0 = Math.floor((ty - tileY0) * ts);
+    const x1 = Math.floor((tx + 1 - tileX0) * ts), y1 = Math.floor((ty + 1 - tileY0) * ts);
+    ctx.roundRect(x0, y0, x1 - x0, y1 - y0, [no || we ? 0 : radius, no || ea ? 0 : radius, so || ea ? 0 : radius, so || we ? 0 : radius]);
+  }
+  ctx.fillStyle = 'rgba(38,84,40,0.4)';
+  ctx.fill();
 }
 
 export const chunkPainter: ChunkPainter = { signature: chunkSignature, paint: paintChunk };

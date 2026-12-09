@@ -12,6 +12,7 @@
 // off screen and needs no saving. The airport never turns, so everything is laid
 // out in tiles from its block's top-left corner (the runway row reaches x −3 to 15).
 
+import { artImage } from '../frameReport';
 import { AIRPORT_SPRITES, type AirportSpriteMeta } from './airportSpriteData';
 import { t as tr } from '../../i18n';
 import { CJK_SANS } from '../canvasFont';
@@ -25,7 +26,7 @@ function load(): Record<string, Loaded> | null {
   const base = import.meta.env.BASE_URL;
   sprites = {};
   for (const [name, m] of Object.entries(AIRPORT_SPRITES)) {
-    const img = new Image();
+    const img = artImage();
     img.src = `${base}sprites/clay/airport/${name}.png`;
     sprites[name] = { img, m };
   }

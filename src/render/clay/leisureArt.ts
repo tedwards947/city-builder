@@ -13,6 +13,7 @@
 // down in real minutes, then shows "Game on!" with a bar through the event.
 // No fans walk the streets (owner: it would clash with the traffic).
 
+import { noteMotion, MOTION_FPS, LABEL_FPS, artImage } from '../frameReport';
 import {
   BUILDING_BIG_PARK, BUILDING_MID_PARK, BUILDING_MUSEUM, BUILDING_PLAZA, BUILDING_STADIUM, BUILDING_BEACH_PARK, BUILDING_LIDO,
 } from '../../sim/constants';
@@ -50,7 +51,7 @@ function prop(ctx: CanvasRenderingContext2D, name: string, x: number, y: number,
   let img = imgs[name];
   if (!img) {
     if (typeof Image === 'undefined') return;
-    img = imgs[name] = new Image();
+    img = imgs[name] = artImage();
     img.src = `${import.meta.env.BASE_URL}sprites/clay/leisure/${name}.png`;
   }
   if (!img.complete || img.naturalWidth === 0) return;
@@ -115,6 +116,8 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   const frac = tickFraction(tick, now), sec = now / 1000;
   const gameOn = status.eventToday;
   const setUp = !gameOn && status.stage === 'waiting' && status.ticksToEvent <= SETUP_TICKS;
+  // Trucks, lights and the bobbing pin move; otherwise only the countdown's words change, once a second.
+  noteMotion(gameOn || setUp ? MOTION_FPS : status.connected ? LABEL_FPS : 0);
   if (setUp) {
     // 0 when the trucks arrive → 1 at kick-off.
     const phase = Math.max(0, Math.min(1, 1 - (status.ticksToEvent - frac) / SETUP_TICKS));

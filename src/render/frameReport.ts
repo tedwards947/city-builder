@@ -1,0 +1,51 @@
+// What the last frame needs next, for the frame-rate governor (owner, 2026-12-09: "it should be as efficient as
+// possible"; the loop is engine's, main.ts). Filled in while the renderer draws: each time-driven thing it draws says
+// the rate it needs, and anything left half done (a cache over its budget, a sprite not yet re-made at the new zoom)
+// says another frame will look different.
+//
+//   renderer.render(world, camera, options);
+//   const { fps, settling } = renderer.frameReport;
+//   - fps 0: nothing on screen moves by itself; until the world, the camera, the pointer or the UI changes, the next
+//     frame would be the same. 10: only stepped smoke and fire (they change 10 times a second). 1: only the
+//     stadium's countdown text. 30: cars, trains, ships, planes, animated buildings (smooth at 30, the ambient rate).
+//   - settling: draw again next frame (soon), whatever fps says: something on screen is still being brought up to
+//     date a little per frame.
+
+export interface FrameReport { fps: number; settling: boolean }
+
+/** The report being filled in for the frame in progress (and, once it is drawn, the last frame's). */
+export const frameReport: FrameReport = { fps: 0, settling: false };
+
+/** Images still loading (artImage): until they are all in, every frame may show something new. */
+let artPending = 0;
+
+/** Start a new frame's report (CanvasRenderer.render). */
+export function beginFrameReport(): void { frameReport.fps = 0; frameReport.settling = artPending > 0; }
+
+/**
+ * A new Image for the renderer's art, counted while it loads: the report says `settling` until every one is in, so a
+ * governor that skips still frames still draws the art as it arrives. Use it for every picture the renderer loads.
+ */
+export function artImage(): HTMLImageElement {
+  const img = new Image();
+  artPending++;
+  let done = false;
+  const finish = (): void => { if (!done) { done = true; artPending--; } };
+  img.addEventListener('load', finish);
+  img.addEventListener('error', finish);
+  return img;
+}
+
+/** Something time-driven was drawn that needs `fps` frames a second to look right. */
+export function noteMotion(fps: number): void {
+  if (fps > frameReport.fps) frameReport.fps = fps;
+  // Debug (`window.__frameWhy = []`): where the motion came from, to find what keeps a still view from resting.
+  const why = (globalThis as { __frameWhy?: string[] }).__frameWhy;
+  if (why && fps > 0 && why.length < 5000) why.push(fps + ' ' + ((new Error().stack ?? '').split('\n')[2]?.trim() ?? '?'));
+}
+
+/** Something on screen was left for a later frame (a cache's budget, a re-make waiting for the zoom to settle). */
+export function noteSettling(): void { frameReport.settling = true; }
+
+/** The rates things need: ambient motion, stepped smoke and fire, a once-a-second label. */
+export const MOTION_FPS = 30, STEPPED_FPS = 10, LABEL_FPS = 1;

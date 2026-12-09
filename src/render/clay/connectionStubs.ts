@@ -21,6 +21,7 @@
 // Points change only on a new city or a load, and whether one is joined comes from the
 // tile itself, so nothing here needs a cache.
 
+import { noteMotion, MOTION_FPS } from '../frameReport';
 import type { World } from '../../sim/World';
 import { connectionOn, connectionLocked, edgeOf, isJoined, type Connection, type ConnectionKind } from '../../sim/connections';
 import { ROAD_HIGHWAY, ROAD_NONE } from '../../sim/constants';
@@ -201,6 +202,7 @@ export function drawConnectionHints(ctx: Ctx, world: World, ox: number, oy: numb
     const two = c.kind === 'freeway', wide = two && (c.edge === 0 || c.edge === 2);
     const W = two && wide ? 2 * T : T, H = two && !wide ? 2 * T : T;
     const pulse = live ? 0.5 + 0.5 * Math.sin(now / 260) : 0;
+    if (live) noteMotion(MOTION_FPS);
     const lw = Math.max(1.5, T * (live ? 0.09 : 0.05)), inset = lw / 2 + 0.5;
     ctx.save();
     ctx.globalAlpha = live ? 0.75 + 0.25 * pulse : 0.55;

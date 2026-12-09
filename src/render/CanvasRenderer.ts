@@ -8,6 +8,7 @@
 //   flatTiles.ts       the flat look used in the static layer
 //   clay/*             sprites, trees, roads and cars, badges, routes
 
+import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
@@ -16,7 +17,7 @@ import { isLeisureKind } from '../sim/leisure';
 import { eventStatus } from '../sim/eventDays';
 import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
-import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND } from '../sim/constants';
+import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_SEAPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawCrossBadge, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
@@ -347,8 +348,24 @@ export class CanvasRenderer {
     return null;
   }
 
+  /**
+   * What the frame just drawn needs next (render/frameReport.ts), for the frame-rate governor: the rate its moving
+   * content needs (0 when nothing on screen moves by itself) and whether caches still have work for later frames.
+   */
+  get frameReport(): Readonly<FrameReport> { return frameReport; }
+
+  /**
+   * For the frame-rate governor (src/frameGovernor.ts): after the last render() nothing in view moves with the clock
+   * and no pictures are left to make, so until the world, camera, pointer or UI changes the next frame would be the same.
+   */
+  canRest(): boolean { return frameReport.fps === 0 && !frameReport.settling; }
+
+  /** For the frame-rate governor: pictures are still being made a few a frame (caches, re-makes at a new zoom, art loading). */
+  hasWork(): boolean { return frameReport.settling; }
+
   /** Draws one frame. The passes run back to front. */
   render(world: World, camera: Camera, options: RenderOptions = {}): void {
+    beginFrameReport();
     if (camera.zoom < 0.1) return;
     if (options.smooth) {
       const dpr = this.ctx.getTransform().a || 1;
@@ -389,8 +406,7 @@ export class CanvasRenderer {
     const ox0 = camera.worldToScreenX(Projection.tileToWorldX(0)), oy0 = camera.worldToScreenY(Projection.tileToWorldY(0));
     drawConnectionStubs(ctx, world, ox0, oy0, ts, cw, ch, now);
 
-    // 1a'. The tile grid, on the ground: under the trees, sprites and cars (drawn over them it cuts across every building).
-    if (camera.zoom >= 1.2) this._drawTileGrid(ctx, camera, bounds);
+    // 1a'. The tile grid and the forest floor are in the chunks (chunkPainter.ts paintGroundGuides).
 
     // 1b. Ships, on the water and under everything that stands (cranes reach over them).
     this._drawShips(ctx, world, camera, bounds, now);
@@ -432,7 +448,7 @@ export class CanvasRenderer {
     if (bare) { this._badges.length = 0; this._requestBadges.length = 0; return; }
     this._drawBadges(ctx, world, camera, ts, now, cw, ch);
     this._drawRequests(ctx, world, camera, ts, options.requestOutcomes ?? [], now);
-    for (const h of options.areaHighlights ?? []) this._drawAreaHighlight(ctx, camera, ts, h);
+    for (const h of options.areaHighlights ?? []) { this._drawAreaHighlight(ctx, camera, ts, h); if (h.alpha > 0) noteMotion(MOTION_FPS); }   // it fades
 
     // 4. The inspected lot's trips to work and shops (or to homes), along the roads.
     if (tool === 'inspect' && hoverTile && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) {
@@ -504,7 +520,6 @@ export class CanvasRenderer {
     // different sizes around a zoom, so the choice is made per tile from the
     // size ITS chunk was drawn at: the two never show together.
     const clayTrees = wildTreesReady();
-    if (clayTrees) this._drawForestFloor(ctx, world, camera, bounds);
     // Umbrellas and towels on the sand near beach parks (clay/beachProps.ts).
     const beachTiles = beginBeachFrame(world);
 
@@ -580,6 +595,7 @@ export class CanvasRenderer {
 
         if (beachTiles.size > 0) {
           const flags = beachTiles.get(i);
+          if (flags !== undefined) noteMotion(MOTION_FPS);   // umbrellas pop up and fold
           if (flags !== undefined) drawBeachTile(ctx, i, flags, Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty))), clayTile, now);
         }
 
@@ -711,6 +727,7 @@ export class CanvasRenderer {
           const count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
+          if (count > 0) noteMotion(MOTION_FPS);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
           // Joined into runs along the row (one copy per run, not per tile: ENG3 counted ~1,550 a frame).
@@ -765,8 +782,9 @@ export class CanvasRenderer {
     }
 
     // Smoke, steam and flares rise over everything behind them.
-    if (clayEffects.length > 0) drawClayEffects(ctx, clayEffects, now * 0.001);
+    if (clayEffects.length > 0) { drawClayEffects(ctx, clayEffects, now * 0.001); noteMotion(STEPPED_FPS); }   // stepped to 10 fps
 
+    if (fireQueue.length > 0) noteMotion(STEPPED_FPS);
     for (let q = 0; q < fireQueue.length; q += 3) {
       const i = fireQueue[q], fx = fireQueue[q + 1], fy = fireQueue[q + 2];
       const fireV = world.layers.fire[i];
@@ -848,6 +866,7 @@ export class CanvasRenderer {
     const { width, height } = world.grid, { terrain, roadClass } = world.layers;
     const r = SHIP_LENGTH / 2 + 1.8;   // the hull and its wake
     if (st.x + r < bounds.x0 || st.x - r > bounds.x1 + 1 || st.y + r < bounds.y0 || st.y - r > bounds.y1 + 2) return;
+    noteMotion(MOTION_FPS);
     ctx.save();
     let clipped = false;
     const x0 = Math.max(0, Math.floor(st.x - r)), x1 = Math.min(width - 1, Math.ceil(st.x + r));
@@ -965,6 +984,7 @@ export class CanvasRenderer {
       const L = world.layers, grass = resolveTilePalette(L.vibeEgalitarian[anchor], L.vibeGreen[anchor], L.vibePlanned[anchor], BALANCE.character.axisMax).grass;
       const sx = camera.worldToScreenX(Projection.tileToWorldX(ax)), sy = camera.worldToScreenY(Projection.tileToWorldY(ay));
       drawAirport(ctx, sx, sy, camera.zoom * TILE_SIZE, now * 0.001, active, ((anchor * 2654435761) >>> 0) / 4294967296, grass);
+      noteMotion(MOTION_FPS);   // planes come and go
       // No road along the terminal: where it must go, and a note (the owner saw no planes and could not tell why).
       if (!active) drawAirportNoRoad(ctx, sx, sy, camera.zoom * TILE_SIZE, now * 0.001);
       return;
@@ -1000,7 +1020,7 @@ export class CanvasRenderer {
       const tile = camera.zoom * TILE_SIZE;   // exact: see the merged lots
       const wc = water ? { x: X(water.x) + tile / 2, y: Y(water.y) + tile / 2 } : null;
       const L = world.layers, grass = resolveTilePalette(L.vibeEgalitarian[anchor], L.vibeGreen[anchor], L.vibePlanned[anchor], BALANCE.character.axisMax).grass;
-      if (drawCapstone(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, wc, now, anchor, grass)) return;
+      if (drawCapstone(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, wc, now, anchor, grass)) { noteMotion(MOTION_FPS); return; }
     }
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
     if (isLeisureKind(kind)) {
@@ -1009,6 +1029,7 @@ export class CanvasRenderer {
     }
     const sprite = n === box.maxY - box.minY + 1 && buildingShape(kind).length === n * n ? bigClaySprite(kind) : undefined;
     if (!sprite) {
+      noteMotion(kind === BUILDING_SEAPORT ? MOTION_FPS : STEPPED_FPS);   // cranes; a stand-in's smoke
       drawBigStandIn(ctx, kind, shapeTiles(kind, ax, ay, rot), X, Y, now * 0.001, water, this._portWork.get(anchor) ?? -1);
       return;
     }
@@ -1018,6 +1039,7 @@ export class CanvasRenderer {
     const burning = world.layers.fire[anchor] > 0;
     if (!burning) {
       drawBigArtExtras(ctx, kind, L, T, side, side, tile, now * 0.001, water ? X(water.x) + tile / 2 : null, water ? Y(water.y) + tile / 2 : null);
+      noteMotion(STEPPED_FPS);   // stepped to 10 fps
       // Puffs a little larger than a small plant's, not n times larger.
       if (tile >= 10) collectClayEffects(sprite, L, T, side, anchor, this._clayEffects, (1 + n) / 2 / n);
     }
@@ -1090,27 +1112,6 @@ export class CanvasRenderer {
       if (x < -fr || y < -fr || x > cw + fr || y > ch + fr) continue;
       badge(x, y, fr, 'freeway', 1);
     }
-  }
-
-  private _drawTileGrid(ctx: CanvasRenderingContext2D, camera: Camera, bounds: TileBounds): void {
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const gridX0 = camera.worldToScreenX(Projection.tileToWorldX(bounds.x0));
-    const gridX1 = camera.worldToScreenX(Projection.tileToWorldX(bounds.x1 + 1));
-    const gridY0 = camera.worldToScreenY(Projection.tileToWorldY(bounds.y0));
-    const gridY1 = camera.worldToScreenY(Projection.tileToWorldY(bounds.y1 + 1));
-    for (let ty = bounds.y0; ty <= bounds.y1 + 1; ty++) {
-      const sy = camera.worldToScreenY(Projection.tileToWorldY(ty));
-      ctx.moveTo(gridX0, Math.floor(sy) + 0.5);
-      ctx.lineTo(gridX1, Math.floor(sy) + 0.5);
-    }
-    for (let tx = bounds.x0; tx <= bounds.x1 + 1; tx++) {
-      const sx = camera.worldToScreenX(Projection.tileToWorldX(tx));
-      ctx.moveTo(Math.floor(sx) + 0.5, gridY0);
-      ctx.lineTo(Math.floor(sx) + 0.5, gridY1);
-    }
-    ctx.stroke();
   }
 
   /** The vibe map's key, in rows like the traffic key: one row per axis with both ends, then how strength shows. */
@@ -1282,6 +1283,11 @@ export class CanvasRenderer {
     const requests = world.politics.requests;
     this._requestBadges = [];
     if (requests.length === 0 && outcomes.length === 0) return;
+    {
+      // The outlines march and the ticks and crosses fade: motion, if any of them is in view.
+      const b = camera.visibleTileBounds(world.grid), inView = (x: number, y: number): boolean => x >= b.x0 - 1 && x <= b.x1 + 1 && y >= b.y0 - 1 && y <= b.y1 + 1;
+      if (outcomes.some((o) => inView(o.tx, o.ty)) || requests.some((r) => (clusterTiles(r, world.grid.width) ?? []).some((t) => inView(t.x, t.y)))) noteMotion(MOTION_FPS);
+    }
     const X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
     // The asking area must stand out on every zone colour and on parks and trees (TODO p: the old teal dashes were
     // lost on green home lots): a faint light veil inside, then a dark halo under cream dashes that march slowly.
@@ -1700,31 +1706,6 @@ export class CanvasRenderer {
   private _hasTree(world: World, i: number): boolean {
     const L = world.layers;
     return L.vegetation[i] !== VEG_NONE && L.roadClass[i] === ROAD_NONE && L.building[i] === BUILDING_NONE && L.zone[i] === ZONE_NONE;
-  }
-
-  /**
-   * A darker floor under forests: every tree tile that touches another, with
-   * the outer corners rounded. One fill, so nothing darkens twice.
-   */
-  private _drawForestFloor(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds): void {
-    const { width, height } = world.grid;
-    const tree = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < width && ty < height && this._clayTreesAt(world, tx, ty) && this._hasTree(world, ty * width + tx);
-    const radius = TILE_SIZE * camera.zoom * 0.45;
-    ctx.beginPath();
-    for (let ty = bounds.y0; ty <= bounds.y1; ty++) {
-      for (let tx = bounds.x0; tx <= bounds.x1; tx++) {
-        if (!tree(tx, ty)) continue;
-        const n = tree(tx, ty - 1), s = tree(tx, ty + 1), w = tree(tx - 1, ty), e = tree(tx + 1, ty);
-        if (!n && !s && !w && !e) continue; // a lone tree has no floor
-        const x0 = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx)));
-        const y0 = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
-        const x1 = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx + 1)));
-        const y1 = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty + 1)));
-        ctx.roundRect(x0, y0, x1 - x0, y1 - y0, [n || w ? 0 : radius, n || e ? 0 : radius, s || e ? 0 : radius, s || w ? 0 : radius]);
-      }
-    }
-    ctx.fillStyle = 'rgba(38,84,40,0.4)';
-    ctx.fill();
   }
 }
 

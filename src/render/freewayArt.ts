@@ -17,6 +17,7 @@
 // barriers and no lane paint (rebar too, on a run's end). A piece that a freeway reaches is finished road, any arm or
 // foot that meets nothing yet barriered off.
 
+import { noteMotion, MOTION_FPS } from './frameReport';
 import type { World } from '../sim/World';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
 import { freewayNode, freewayVolume, freewayCapacity, freewayLeadFor } from '../sim/TrafficData';
@@ -108,6 +109,7 @@ function laneCars(scr: (s: number) => [number, number], len: number, base: numbe
     if (sAt < 0 || sAt >= len || (skip && skip(sAt))) continue;
     const [x, y] = scr(sAt), [xa, ya] = scr(Math.max(0, sAt - 0.05)), [xb, yb] = scr(Math.min(len, sAt + 0.05));
     const ang = Math.atan2(yb - ya, xb - xa) + (dir < 0 ? Math.PI : 0);
+    noteMotion(MOTION_FPS);
     drawCar(f.ctx, x, y, ang, isLorry ? 2 : h < busy.goods * 0.45 && h >= busy.goods * 0.3 ? 1 : 0, Math.floor(hash3(k, key, 4) * CAR_COLOURS.length), braking, f.T);
   }
 }

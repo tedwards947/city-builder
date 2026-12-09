@@ -4,6 +4,7 @@
  * drawn on each rail tile. They keep running round the track (clay/trainNet.ts, which decides where
  * every train is); this file draws them and tells the sound where they are.
  */
+import { noteMotion, MOTION_FPS } from '../frameReport';
 import type { World } from '../../sim/World';
 import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY } from '../../sim/constants';
 import { TRACK_OFFSET, islandOffset, DECK_HEIGHT } from './rail';
@@ -174,7 +175,7 @@ export function drawTrains(ctx: Ctx, world: World, sx: number, sy: number, T: nu
   const net = advance(world, now);
   net.view = { x0: bx0, y0: by0, x1: bx1, y1: by1 };
   const liveries = level === RAIL_SUBWAY ? METRO_LIVERIES : HEAVY_LIVERIES;
-  for (const t of net.trains) if (near(t, bx0, by0, bx1, by1)) drawTrain(ctx, world, t, level, liveries[t.livery % liveries.length], sx, sy, T);
+  for (const t of net.trains) if (near(t, bx0, by0, bx1, by1)) { noteMotion(MOTION_FPS); drawTrain(ctx, world, t, level, liveries[t.livery % liveries.length], sx, sy, T); }
 }
 
 /** A train for the sound: the middle of the train in tiles, its opacity, its phase and a stable id. */
