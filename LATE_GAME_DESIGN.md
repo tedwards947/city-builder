@@ -74,6 +74,38 @@ The prototype (#740, `?debug` only; ENGINEER 3's note in `docs/FESTIVAL_PROTOTYP
 
 **Open questions:** how fame decays (if at all) and what else raises it (attractions, the museum, waterfront?); landmark art (two art gates, no paid images without the owner's OK); whether a bid can be lost to a rival city or is always won.
 
+### Owner's playtest of the prototype (2026-12-08)
+"Pretty fun actually": the owner built a freeway to the stadium fed from all over the city, and it held up. **Event-day traffic is fun and unique as a base mechanic.** The owner wants more events, beyond festivals, for richness and challenge.
+
+### More events (owner picked these three, 2026-12-08)
+**One event framework, many events.** Build the festival on a shared framework: a card in the quest log, a deadline or date, targets with live progress, a scorecard, a payoff or a "went badly" outcome, flair on the map, and city fame (above). New events are then mostly content and tuning. Mix the kinds, so the late game alternates between chasing opportunities and handling problems.
+
+1. **Marathon or parade day (traffic challenge).**
+   - A loop of the city's roads closes for one event day (the route is announced on the card about 30 days ahead, so the player can prepare detours, transit and parking).
+   - On the day, the closed roads carry runners and crowds; the rest of the city has to keep moving. Spectators gather along the route, like a stadium crowd spread along a line.
+   - **Scored on:** residents stuck, trips that fail, and spectators who reach the route.
+   - **Pays:** fame, PC, a short shopping boost along the route. **Falls short:** a press toast, a PC dip.
+   - **Why:** the traffic game the owner enjoys, in a new shape: a moving obstacle instead of a destination. Unusual for a city builder.
+   - **Open:** does the game pick the route, or the player (within rules: length, start and finish at a park or plaza)?
+
+2. **A company HQ wants to move here (opportunity).**
+   - A card offers a big employer: "needs a 4×4 site of prime land (land value 160+) within N tiles of a rail or subway station, within 60 days".
+   - Land it and it becomes a landmark office building: many high-wage jobs, a land value lift around it, fame, steady tax. Later offers ask more (a freeway point, an airport within reach, a university nearby).
+   - Turning it down or missing the date costs nothing but the chance; another firm asks later.
+   - **Why:** gives late-game money, land value and transit a purpose ("make a prime district near a station"), and rewards a well-planned city.
+   - **Open:** jobs it brings vs the demand ceiling; whether rival HQ offers can conflict for the same site; art (two art gates).
+
+3. **Heatwave (crisis).**
+   - A forecast card warns 10–20 days ahead. For 15–30 days: water and power demand rise (e.g. +30–50%), sickness rises where homes are far from parks or water, and parks, beaches and the lido draw big crowds.
+   - Prepare with spare water and power capacity, parks and hospital coverage; ride it out by watching shortages.
+   - **Scored on:** shortage days, extra sickness and deaths avoided. **Handled well:** PC and trust. **Badly:** abandonment risk in the worst-hit areas, a press toast.
+   - **Why:** a crisis that tests something other than traffic, for variety, and makes utilities matter late in the game.
+   - **Open:** frequency (seasonal, about once a game year past a population rung?); a summer look (heat haze, dry grass) for flair.
+
+**Later ideas** (not picked yet): bridge or freeway repairs (a link closes for a season), a transit strike (rail stops, roads absorb it), a concert in a park, a state visit (motorcade route), a film shoot (fame), a crime wave, a plant breakdown, an election year (promises become requests), a protest after a big demolition.
+
+**Build order (proposed):** the event framework and festival v2 → marathon day → company HQ → heatwave. Each one ships behind `?debug` first for the owner to play, as the festival prototype did.
+
 ## 3. Places worth building in
 Today one patch of land is as good as another, so there's no reason to reach far. Ideas, to choose from:
 - **Scenic land:** coast (waterfront now shipped), hills or mountains: a land value and tourism bonus.
