@@ -3,7 +3,7 @@ import { World } from '../sim/World';
 import type { CityEvents } from '../sim/EventBus';
 import { t } from '../i18n';
 import { BUILDING_NAME } from './TileInfoPanel';
-import { pcAmount, pcDelta } from './pcFormat';
+import { pcAmount } from './pcFormat';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { drawsTourists, hasGateway } from '../sim/leisureTraffic';
 
@@ -131,7 +131,9 @@ export class ToastPanel {
     };
     this.handlers['happeningEnded'] = (p: CityEvents['happeningEnded']) => {
       const key = `ui.happenings.${p.kind}.${p.success ? 'well' : 'badly'}`;
-      this.showToast(t(`${key}Title`), t(`${key}Msg`) + (p.pc !== 0 ? ' ' + pcDelta(p.pc) : ''), p.success ? 'info' : 'warning');
+      // In words: the ◆ sign is not explained to players anywhere (TODO copy item 15).
+      const pc = p.pc > 0 ? ' ' + t('ui.happenings.pcWon', { n: pcAmount(p.pc) }) : p.pc < 0 ? ' ' + t('ui.happenings.pcLost', { n: pcAmount(-p.pc) }) : '';
+      this.showToast(t(`${key}Title`), t(`${key}Msg`) + pc, p.success ? 'info' : 'warning');
     };
     this.handlers['festivalHeld'] = (p: CityEvents['festivalHeld']) => {
       const where = p.tx >= 0 ? tile(p.tx, p.ty) : undefined;

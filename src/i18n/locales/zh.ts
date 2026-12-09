@@ -781,6 +781,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       daysLeft: "还剩 {n} 天",
       wentWell: "应对得当",
       wentBadly: "应对不力",
+      pcWon: "城市获得 {n} 点政治资本。",
+      pcLost: "这让城市损失了 {n} 点政治资本。",
       heatwave: {
         name: "热浪",
         forecastTitle: "热浪预报",

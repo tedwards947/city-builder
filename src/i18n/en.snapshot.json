@@ -687,6 +687,8 @@
  "ui.happenings.daysLeft": "{n} days left",
  "ui.happenings.wentWell": "Went well",
  "ui.happenings.wentBadly": "Went badly",
+ "ui.happenings.pcWon": "The city won {n} political capital.",
+ "ui.happenings.pcLost": "It cost the city {n} political capital.",
  "ui.happenings.heatwave.name": "Heatwave",
  "ui.happenings.heatwave.forecastTitle": "Heatwave forecast",
  "ui.happenings.heatwave.forecastMsg": "A heatwave arrives in {days} days. The city will want more power and water, and homes far from parks and water will suffer.",
