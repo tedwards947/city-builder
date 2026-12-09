@@ -7,12 +7,16 @@ import { BALANCE } from '../data/balance';
 import { landmarkKinds, landmarkRow } from '../sim/landmarks';
 import {
   landmarkLevels, landmarkResidents, landmarkDemandLevels, landmarkTax, landmarkTrafficRow, landmarkTrafficRows,
-  landmarkExportsMult, landmarkWorking,
+  landmarkExportsMult, landmarkWorking, landmarkUtilityLevels,
 } from '../sim/landmarkCapacity';
 import { marketScale, extraDoors, extraTrips } from '../sim/TrafficData';
 import '../sim/buildingTraffic';
 import { EconomySystem } from '../sim/systems/EconomySystem';
 import { LandValueSystem } from '../sim/systems/LandValueSystem';
+import { NetworkSystem } from '../sim/systems/NetworkSystem';
+import { PowerSystem } from '../sim/systems/PowerSystem';
+import { WaterSystem } from '../sim/systems/WaterSystem';
+import { SewageSystem } from '../sim/systems/SewageSystem';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { landWorld, homes } from './pcTestWorld';
 
@@ -128,6 +132,28 @@ describe('a landmark in the city', () => {
     expect(shoppingOut).toBeCloseTo(landmarkTrafficRow(landmarkRow(GARDEN)!)!.sends!.shopping!, 6);
     expect(shoppingIn).toBeCloseTo(landmarkTrafficRow(landmarkRow(MARKET)!)!.takes!.shopping!, 6);
     expect(visitorsIn).toBeCloseTo(landmarkRow(MARKET)!.capacity.visitors! / BALANCE.landmarks.visitorsPerTrip, 6);
+  });
+
+  it('draws power, water and sewage as zoned land of its capacity does, once it has a road', () => {
+    const demand = (w: World) => {
+      w.tick++;
+      for (const sys of [new NetworkSystem(), new PowerSystem(), new WaterSystem(), new SewageSystem()]) sys.update(w);
+      return [w.stats.powerDemand, w.stats.waterDemand, w.stats.sewageDemand];
+    };
+    const w = bigCity();
+    homes(w, 40, 40, 44, 44);
+    const before = demand(w);
+    place(w, GARDEN, 10, 10, false);
+    expect(demand(w)).toEqual(before);                   // no road: it draws nothing
+    w.setRoad(10, 9, 1);
+    const l = landmarkLevels(landmarkRow(GARDEN)!);
+    expect(landmarkUtilityLevels(w)).toBeCloseTo(l.homes, 9);
+    const after = demand(w);
+    expect(after[0] - before[0]).toBe(Math.round(l.homes * BALANCE.power.perDevLevel));
+    expect(after[1] - before[1]).toBe(Math.round(l.homes * BALANCE.water.perDevLevel));
+    expect(after[2] - before[2]).toBe(Math.round(l.homes * BALANCE.sewage.perDevLevel));
+    place(w, OFFICE, 30, 10);                            // jobs draw too
+    expect(landmarkUtilityLevels(w)).toBeCloseTo(l.homes + landmarkLevels(landmarkRow(OFFICE)!).jobs, 9);
   });
 
   it('the logistics hub multiplies export trucks while it works', () => {
