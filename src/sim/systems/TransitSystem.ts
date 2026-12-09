@@ -103,7 +103,7 @@ import { ordinanceModifier } from '../ordinances';
 import {
   type TrafficData, type TrafficField, type MarketKey,
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
-  bestAccessRoad, neighbourIndex, roadCapacity, trafficVolume, travelTime,
+  neighbourIndex, roadCapacity, trafficVolume, travelTime,
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
   freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
@@ -208,6 +208,9 @@ export class TransitSystem {
   // Hash of the roads and zones, of the roads alone, and the tuning values, at the last pass.
   private _lastInputHash = NaN;
   private _lastRoadHash = NaN;
+  private _lotAccessTable: Int32Array | null = null;   // see _lotAccess
+  private _lotAccessStale = true;
+  private _lotAccessFor = -1;
   private _roadTilesMemo: { world: World | null; layout: number; edits: number; hash: number } = { world: null, layout: -1, edits: -1, hash: 0 };
   private _lastTuning = '';
   private _iter = 0;                // iterations since the inputs last changed
@@ -650,6 +653,7 @@ export class TransitSystem {
     const changed = force || world.traffic !== data || h !== this._lastInputHash || tuning !== this._lastTuning;
     if (!changed && data.settled) return false;
     if (changed) {
+      this._lotAccessStale = true;   // roads or lots may have changed: _lotAccess works the table out again
       this._lastInputHash = h;
       this._lastTuning = tuning;
       // Roads added or removed: wipe what the list-based loops below would
@@ -1261,7 +1265,6 @@ export class TransitSystem {
    * trips are destinations as well (for the way to customers and workers).
    */
   private _flood(world: World, zoneType: number, field: TrafficField, capPerLevel: number, market?: MarketKey, sendersOf?: MarketKey, shut?: Uint8Array): void {
-    const { width, height } = world.grid;
     const roadClass = world.layers.roadClass;
     const zone      = world.layers.zone;
     const dev       = world.layers.devLevel;
@@ -1277,26 +1280,17 @@ export class TransitSystem {
     const useRail = this._useRail, usePortals = this._usePortals;
     const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
 
+    // Each lot's access roads come from _lotAccess (worked out once per change of the city, not per flood).
+    const access = this._lotAccess(world);
     for (let q = 0; q < lotCount; q++) {
       const i = lots[q];
       if (zone[i] !== zoneType) continue;
-      // A tile of a merged 2×2 lot with no road of its own takes its trips in through its building's (sim/lots.ts).
-      const door = world.layers.lot[i] !== 0 ? doorTile(world, i) : i;
+      const a = q * 4;
       let doors = 0;
-      for (let k = 0; k < 4; k++) {
-        const ri = neighbourIndex(door, k, width, height);
-        if (ri < 0) continue;
-        const rc = roadClass[ri];
-        if (isAccessRoad(rc)) doors++;
-      }
+      for (let k = 0; k < 4; k++) if (access[a + k] >= 0) doors++;
       if (doors === 0) continue;
       const share = levelWeight(dev[i]) * capPerLevel / doors;
-      for (let k = 0; k < 4; k++) {
-        const ri = neighbourIndex(door, k, width, height);
-        if (ri < 0) continue;
-        const rc = roadClass[ri];
-        if (isAccessRoad(rc)) doorCap[ri] += share;
-      }
+      for (let k = 0; k < 4; k++) { const ri = access[a + k]; if (ri >= 0) doorCap[ri] += share; }
     }
 
     // Building doors may start at more than 0 (a handicap: see DoorProvider). Zone doors never do.
@@ -1395,6 +1389,35 @@ export class TransitSystem {
   }
 
   /**
+   * The access roads of each developed lot, four slots a lot in `_lots`' order (the neighbours in the usual
+   * order; -1 where there is none): the street or avenue tiles beside it, or beside its building's door tile
+   * for a tile of a merged lot. Every flood and every round asked this of every lot again, though it changes
+   * only when a road, a lot or a merged lot does: it is worked out once after each change of the pass's inputs
+   * (_beginSteps sets _lotAccessStale) and read from then on. (ENGINEER 3, 2026-12-09: the flood was most of
+   * the sim's cost at 100k on a phone.)
+   */
+  private _lotAccess(world: World): Int32Array {
+    const lotCount = this._lotCount;
+    if (!this._lotAccessStale && this._lotAccessFor === lotCount && this._lotAccessTable !== null) return this._lotAccessTable;
+    const { width, height } = world.grid;
+    const roadClass = world.layers.roadClass, lot = world.layers.lot, lots = this._lots;
+    let table = this._lotAccessTable;
+    if (table === null || table.length < lotCount * 4) table = this._lotAccessTable = new Int32Array(Math.max(lotCount * 4, 1024));
+    for (let q = 0; q < lotCount; q++) {
+      const i = lots[q];
+      // A tile of a merged 2×2 lot with no road of its own takes its trips in and out through its building's (sim/lots.ts).
+      const door = lot[i] !== 0 ? doorTile(world, i) : i;
+      for (let k = 0; k < 4; k++) {
+        const ri = neighbourIndex(door, k, width, height);
+        table[q * 4 + k] = ri >= 0 && isAccessRoad(roadClass[ri]) ? ri : -1;
+      }
+    }
+    this._lotAccessStale = false;
+    this._lotAccessFor = lotCount;
+    return table;
+  }
+
+  /**
    * Put each origin zone's trips on its best adjacent road. Returns the total.
    * An origin further than `reach` from the nearest door sends nothing. With
    * `market` given, the trips buildings send in it are added too, each times
@@ -1412,13 +1435,16 @@ export class TransitSystem {
     const nowhere = field.count === 0;
     let total = 0, stranded = 0;
     if (rate !== 0) {
+      const access = this._lotAccess(world), dist = field.dist;
       for (let q = 0; q < lotCount; q++) {
         const i = lots[q];
         if (zone[i] !== originZone) continue;
         const trips = levelWeight(dev[i]) * rate;
         if (nowhere) { stranded += trips; continue; }
-        const road = bestAccessRoad(world, i, field);
-        if (road < 0 || !(field.dist[road] < Infinity) || field.dist[road] > reach) { stranded += trips; continue; }
+        // The lot's access road nearest a destination (bestAccessRoad, from the remembered table: same order, same pick).
+        let road = -1, bestDist = Infinity;
+        for (let k = q * 4, end = k + 4; k < end; k++) { const ri = access[k]; if (ri >= 0 && dist[ri] < bestDist) { bestDist = dist[ri]; road = ri; } }
+        if (road < 0 || !(dist[road] < Infinity) || dist[road] > reach) { stranded += trips; continue; }
         flow[road] += trips;
         total += trips;
       }
