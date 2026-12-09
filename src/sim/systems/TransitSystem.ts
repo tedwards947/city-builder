@@ -199,6 +199,17 @@ export class TransitSystem {
   private _heapKey!: Float32Array;
   private _heapId!: Int32Array;
   private _heapSize = 0;
+  // The bucket queue (TRIAL, TransitSystem.floodQueue = 'bucket'): see _qPush.
+  private _bHead: Int32Array | null = null;   // per bucket: its first entry, -1 = empty
+  private _bNext = new Int32Array(0);         // per entry: the next in its bucket
+  private _bId = new Int32Array(0);
+  private _bKey = new Float32Array(0);
+  private _bCount = 0;                        // entries made this flood
+  private _bLive = 0;                         // entries still in the buckets
+  private _bCur = 0;                          // the lowest bucket that may hold one
+  private _bMax = -1;                         // the highest bucket used this flood
+  private _bInv = 0;                          // 1 / a bucket's width
+  private _bLimitKey = 0;                     // keys from here up go to the heap; 0 = the heap takes everything
   // Breadth-first search state for _spill.
   private _bfsQueue!: Int32Array;
   private _bfsFrom!: Int32Array;    // tile each visited tile was reached from
@@ -1309,6 +1320,7 @@ export class TransitSystem {
     const nodes = this._nodes, nodeCount = this._nodeCount;
     for (let k = 0; k < nodeCount; k++) { const ri = nodes[k]; dist[ri] = Infinity; doorCap[ri] = 0; }
     this._heapSize = 0;
+    this._queueReset();
 
     // Each lot's access roads come from _lotAccess (worked out once per change of the city, not per flood).
     const access = this._lotAccess(world);
@@ -1367,7 +1379,7 @@ export class TransitSystem {
       const start = handicapped ? doorStart[ri] : 0;
       dist[ri] = start;
       parent[ri] = -1;
-      this._push(ri, start);
+      this._qPush(ri, start);
     }
     // Doors at open freeway points: on the freeway's node, starting at 0 like any plain door.
     for (let k = 0; k < fwEntry.length; k++) {
@@ -1375,13 +1387,13 @@ export class TransitSystem {
       if (doorCap[node] === 0) continue;
       dist[node] = 0;
       parent[node] = -1;
-      this._push(node, 0);
+      this._qPush(node, 0);
     }
 
     let count = 0;
     for (;;) {
       count = this._floodRun(dist, parent, order, count, split ? TransitSystem.floodPopsAStep : Infinity);
-      if (this._heapSize === 0) break;
+      if (this._heapSize === 0 && this._bLive === 0) break;
       yield;
     }
     if (spare) {
@@ -1398,10 +1410,24 @@ export class TransitSystem {
     const cost = this._cost, nb = this._nb;
     const useRail = this._useRail, usePortals = this._usePortals;
     const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
-    while (this._heapSize > 0 && limit-- > 0) {
-      const key = this._heapKey[0];
-      const cur = this._pop();
-      if (key > dist[cur]) continue; // stale heap entry
+    const bHead = this._bHead;
+    for (;;) {
+      let key: number, cur: number;
+      if (this._bLive > 0) {
+        // The bucket queue first: every key in it is below every key in the heap.
+        if (limit-- <= 0) break;
+        let b = this._bCur, e = bHead![b];
+        while (e < 0) e = bHead![++b];
+        this._bCur = b;
+        bHead![b] = this._bNext[e];
+        this._bLive--;
+        key = this._bKey[e]; cur = this._bId[e];
+      } else {
+        if (this._heapSize === 0 || limit-- <= 0) break;
+        key = this._heapKey[0];
+        cur = this._pop();
+      }
+      if (key > dist[cur]) continue; // stale entry
       order[count++] = cur;
 
       const curCost = cost[cur];
@@ -1413,7 +1439,7 @@ export class TransitSystem {
         if (nd < dist[ni]) {
           dist[ni] = nd;
           parent[ni] = cur;
-          this._push(ni, nd);
+          this._qPush(ni, nd);
         }
       }
       // A station's portal: from an access road onto the platform, or off it (riders only).
@@ -1427,7 +1453,7 @@ export class TransitSystem {
           if (nd < dist[ni]) {
             dist[ni] = nd;
             parent[ni] = cur;
-            this._push(ni, nd);
+            this._qPush(ni, nd);
           }
         }
       }
@@ -1913,6 +1939,57 @@ export class TransitSystem {
       if (rel > moved) moved = rel;
     }
     return moved;
+  }
+
+  /**
+   * TRIAL (owner 2026-12-09; off unless TransitSystem.floodQueue is 'bucket'): a bucket queue for the flood in
+   * place of the binary heap. A bucket is HALF the least travel cost of any node wide, and every step from a
+   * node to the next costs at least that least cost, so a node is never reached more cheaply from another in
+   * its own bucket: the nodes of a bucket can be taken in any order and the travel times come out the same as
+   * the heap's. Only which of two ways of EQUAL time is kept (`parent`) and the order nodes of nearly equal
+   * time are listed in (`order`) may differ; a node's parent is always in an earlier bucket, so `order` still
+   * lists every parent before its children. Keys past the last bucket go to the heap, which is taken from once
+   * the buckets are empty (all its keys are higher), so a long or slow way costs speed, not rightness.
+   */
+  static floodQueue: 'heap' | 'bucket' = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.FLOOD_QUEUE === 'bucket' ? 'bucket' : 'heap';
+
+  /** Buckets of the trial bucket queue: keys past them go to the heap. */
+  static floodBuckets = 1 << 16;
+
+  /** Empty the bucket queue and size its buckets for the flood about to begin (after the costs are set). */
+  private _queueReset(): void {
+    if (this._bHead && this._bMax >= 0) this._bHead.fill(-1, 0, this._bMax + 1);
+    this._bCount = 0; this._bLive = 0; this._bCur = 0; this._bMax = -1; this._bLimitKey = 0;
+    if (TransitSystem.floodQueue !== 'bucket') return;
+    const cost = this._cost, nodes = this._nodes, nodeCount = this._nodeCount;
+    let least = Infinity;
+    for (let k = 0; k < nodeCount; k++) { const c = cost[nodes[k]]; if (c < least) least = c; }
+    if (!(least > 0) || least === Infinity) return;      // a node with no cost: the heap
+    const buckets = TransitSystem.floodBuckets;
+    if (!this._bHead || this._bHead.length !== buckets) this._bHead = new Int32Array(buckets).fill(-1);
+    const width = least * 0.5;
+    this._bInv = 1 / width;
+    this._bLimitKey = width * (buckets - 1);
+  }
+
+  /** Put a node in the flood's queue: its bucket, or the heap for a key past the last bucket (or with the trial off). */
+  private _qPush(id: number, key: number): void {
+    if (!(key < this._bLimitKey)) { this._push(id, key); return; }
+    const b = (key * this._bInv) | 0;
+    const e = this._bCount;
+    if (e === this._bId.length) {
+      const size = Math.max(1024, e * 2);
+      const next = new Int32Array(size), ids = new Int32Array(size), keys = new Float32Array(size);
+      next.set(this._bNext); ids.set(this._bId); keys.set(this._bKey);
+      this._bNext = next; this._bId = ids; this._bKey = keys;
+    }
+    this._bCount = e + 1;
+    const head = this._bHead!;
+    this._bId[e] = id; this._bKey[e] = key; this._bNext[e] = head[b];
+    head[b] = e;
+    this._bLive++;
+    if (b > this._bMax) this._bMax = b;
+    if (b < this._bCur) this._bCur = b;
   }
 
   private _push(id: number, key: number): void {
