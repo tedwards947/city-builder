@@ -473,7 +473,7 @@ ff. **Freeway landings that feed two roads** (ENG3's proposal e, 2026-12-05; par
    - **Investigate:** suggesting the right interchange as a one-click ghost when a freeway is dragged across a road.
 
 gg. **Language switcher and more languages** (owner, 2026-12-06). Simplified Chinese and Japanese are coming first: HAIKU1 translates, CITY-ONCALL QCs, and ENG2 does the plumbing. The language is picked by ?lang= or the browser's language for now. Later:
-- a language switcher in the menu, remembered per player
+- ~~a language switcher in the menu, remembered per player~~ Done 2026-12-09 (title screen; reloads; `concretta.lang`; ?lang= still wins). An in-game spot (the menu, Toolbar.ts) is graphics'.
 - Traditional Chinese (zh-TW / zh-HK; zh-* maps to Simplified for now)
 - canvas text in render/* (graphics) checked for CJK fonts
 
