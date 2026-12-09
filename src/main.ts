@@ -38,7 +38,7 @@ import { HEATWAVE } from './sim/heatwave';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
-import type { TransitSystem } from './sim/systems/TransitSystem';
+import { TransitSystem } from './sim/systems/TransitSystem';
 import { VibeSystem } from './sim/systems/VibeSystem';
 import { InputController, roadClassForTool, zoneForTool, isLandscapeTool, trackLevelForTool } from './input/InputController';
 import type { Tool, RoadMode } from './input/InputController';
@@ -159,6 +159,8 @@ resize();
 const SPREAD_TICKS = new URLSearchParams(location.search).get('spread') !== 'off';
 // `?edits=wait`: an edit waits for the whole tick in hand, as before (Scheduler.editsFinishTick), to compare.
 const EDITS_WAIT = new URLSearchParams(location.search).get('edits') === 'wait';
+// `?flood=bucket`: TRIAL of a bucket queue for the traffic route search (TransitSystem.floodQueue), to compare. `?flood=heap` (the default) is the binary heap.
+if (new URLSearchParams(location.search).get('flood') === 'bucket') TransitSystem.floodQueue = 'bucket';
 
 // ── Mutable game state ────────────────────────────────────────────────────────
 // Single object so closures always see the current world/history/scheduler.
