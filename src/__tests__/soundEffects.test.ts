@@ -99,6 +99,44 @@ describe('SoundEffects', () => {
     (fx as any).tick();   // attaches to the world
   });
 
+  it('listens (ticks) only while the effects can be heard, and lets the audio sleep at zero level', () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = { state: 'running', currentTime: 0, resume: vi.fn(), suspend: vi.fn(), onstatechange: null };
+      const timer = () => (fx as any).tickTimer;
+      (fx as any).syncPower();
+      expect(timer()).toBeNull();   // no audio yet: before the first click, or ?sfx=off
+      (fx as any).ctx = ctx;
+      (fx as any).syncPower();
+      expect(timer()).not.toBeNull();
+      fx.setVolume(0);
+      expect(timer()).toBeNull();
+      vi.advanceTimersByTime(300);
+      expect(ctx.suspend).toHaveBeenCalledTimes(1);
+      ctx.state = 'suspended';
+      fx.setVolume(0.6);
+      expect(ctx.resume).toHaveBeenCalledTimes(1);
+      expect(timer()).toBeNull();   // waits for the context to run again
+      ctx.state = 'running';
+      (fx as any).syncTicking();
+      expect(timer()).not.toBeNull();
+    } finally { (fx as any).ctx = null; (fx as any).syncTicking(); vi.useRealTimers(); }
+  });
+
+  it('hears a speed change made after the listener starts, not one made while silent', () => {
+    vi.useFakeTimers();
+    try {
+      (fx as any).ctx = { state: 'running', currentTime: 0, resume: vi.fn(), suspend: vi.fn() };
+      speed = 3;                        // changed while nothing could be heard
+      (fx as any).syncTicking();        // the listener starts (first click, or level back up)
+      vi.advanceTimersByTime(250);
+      expect(fx.names()).not.toContain('resume');
+      speed = 0;
+      vi.advanceTimersByTime(250);
+      expect(fx.names()).toContain('pause');
+    } finally { (fx as any).ctx = null; (fx as any).syncTicking(); vi.useRealTimers(); }
+  });
+
   it('plays the kalimba up for PC won and down for PC spent', () => {
     world.events.emit('pcAction', { delta: 2, undo: false });
     world.events.emit('pcAction', { delta: -1.5, undo: false });
