@@ -32,6 +32,17 @@ Population rungs, each with a title, a toast and a reward. The current unlocks s
 - **Rungs need a check on play pace** (ENGINEER 3's pace curve) and on **performance** (the 1M check). If 1M isn't playable on a MacBook Air, the ladder tops out lower.
 - **Measured (ENGINEER 3, 2026-12-08; docs/SCALE_LAB.md "Pace past 80k"):** a steady ~400 residents per real minute: 100k at ~4¼ h, 150k at ~6½ h, 250k at ~10½ h. 500k and 1M are far beyond a session at this pace, so rungs above 250k are long-term goals unless late growth speeds up. Performance: stutter is gone up to ~100k after the tick spreading; 250k–500k has a small catch; 1M still stutters (docs/TICK_SPREAD_LAB.md).
 
+### Decisions (owner, 2026-12-09)
+- **Rungs:** 5k Town, 20k City, 50k Big City, 100k Metropolis, 250k Megacity, 500k World City. A new rung roughly every hour or two of play; 500k is the long-term goal.
+- **No density boost.** Instead, rungs unlock **unique ploppable RCI buildings**: placed by the player, one or a few per city, still residential, commercial or industrial, with big capacity and a land value or job boost.
+- **About 20 of them**, spread across the rungs. The first four the owner liked:
+  - **Residential arcology:** a brutalist mega-block housing thousands; needs prime land, transit and full services.
+  - **Signature office tower:** a landmark skyscraper with many high-wage jobs and a land value lift. The company HQ event (§2) can later offer more.
+  - **Mega mall / market hall:** a huge shopping destination drawing shoppers city-wide and visitors from outside; a traffic magnet like the stadium.
+  - **Tech or research park:** clean, high-value industry, lots of jobs and little pollution, needing educated residents (ties to the university).
+- **Keep the toolbar uncrowded:** with ~20 more buildings, they need their own home (e.g. one "Landmarks" group or a picker that shows only what's unlocked) rather than more buttons.
+- **Next:** the PM drafts the list of ~20 with a rung for each, then the owner picks; art goes through the two gates; ENG3 balances capacity and boosts.
+
 ## 2. Big events with deadlines (owner: "love 3")
 Once the city reaches a rung, it can **bid** for an event. Winning gives a few game years to meet targets; meeting them pays off big.
 
