@@ -74,6 +74,7 @@ index.html
 ---
 
 Detailed reference (World, layers, systems order, EventBus, commands, how to add X, constants, debug tools, Balance Lab): docs/ARCHITECTURE.md — read only the section you need.
+The neighborhood prototype (local trust, its refusal toasts and Inspect rows, the neighborhood identity row, the Neighborhoods view) is off in every play, `?debug=true` included, until it is useful: `?trust=on` turns it on (`TRUST` in `src/debug.ts`).
 
 ---
 

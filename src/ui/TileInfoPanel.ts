@@ -60,7 +60,7 @@ import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
 import {taxDemandMult, feltTax} from "../sim/tax";
 import {t} from "../i18n";
 import {doorTile, lotSummary} from "../sim/lots";
-import {DEBUG} from "../debug";
+import {DEBUG, TRUST} from "../debug";
 import {trafficDebugHtml} from "./trafficDebug";
 import {lotProblems, PROBLEM_COLOUR} from "../render/clay/problemPins";
 import {lotTrips, tripGrade, TRIP_COLOUR} from "../render/clay/commuteRoute";
@@ -115,10 +115,10 @@ export function trustRow(world: World, tx: number, ty: number): string {
 }
 
 /**
- * Debug-only (?debug=true, the neighbourhood identities prototype, sim/identity.ts): the tile's neighbourhood
+ * Off unless ?trust=on (the neighbourhood identities prototype, sim/identity.ts): the tile's neighbourhood
  * type, where it is drifting, and its raw traits. Empty without ?debug=true or for a cell with too few homes.
  */
-export function identityRow(world: World, tx: number, ty: number, show = DEBUG): string {
+export function identityRow(world: World, tx: number, ty: number, show = TRUST): string {
   if (!show) return "";
   const id = identityAt(world, tx, ty);
   if (!id) return "";
@@ -910,7 +910,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       det += pcRows(world, tx, ty);
       if (debug) {
         det += trustRow(world, tx, ty);
-        det += identityRow(world, tx, ty, true);
+        det += identityRow(world, tx, ty, TRUST);
         // The raw numbers behind the player's road, waterfront and students lines below.
         const feel = roadFeelText(world, tx, ty);
         if (feel) det += `<div class="ti-detail" style="color:#9ab">${feel}</div>`;
