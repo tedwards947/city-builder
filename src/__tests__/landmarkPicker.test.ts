@@ -44,7 +44,10 @@ describe('the Landmarks picker', () => {
     entries = landmarkEntries(w);
     const state = (id: string) => entries.find((e) => e.id === id)!.state;
     expect(state('gardenTower')).toBe('available');
-    expect(state('megaMall')).toBe('soon');              // its rung is reached, but it is a stub
+    expect(state('megaMall')).toBe('available');         // its rung is reached
+    const mall = (BALANCE.landmarks.kinds as Record<number, { ready: boolean }>)[byId('megaMall')];
+    mall.ready = false;                                  // a stub: listed, not yet to be had
+    try { expect(landmarkEntries(w).find((e) => e.id === 'megaMall')!.state).toBe('soon'); } finally { mall.ready = true; }
     expect(state('shipyard')).toBe('locked');            // Megacity
 
     expect(new PlaceBuildingCommand(10, 10, byId('officeTower')).execute(w)).toBe(true);   // no needs
