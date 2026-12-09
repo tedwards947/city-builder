@@ -142,6 +142,11 @@ export class SoundEffects {
   private pendingZones = 0;
   private flushQueued = false;
 
+  /** The 250 ms listener (tick), running only while the effects can be heard; see syncPower. */
+  private tickTimer: ReturnType<typeof setInterval> | null = null;
+  /** A pending suspend of the audio context once the level has reached zero. */
+  private sleepTimer: ReturnType<typeof setTimeout> | null = null;
+
   constructor(deps: SoundEffectsDeps) {
     this.deps = deps;
     this.volume = loadNumber(VOLUME_KEY, 0.8);
@@ -161,7 +166,6 @@ export class SoundEffects {
 
     document.addEventListener('click', e => this.onClick(e), true);
     this.watchToasts();
-    setInterval(() => this.tick(), 250);
   }
 
   // ── Settings ──────────────────────────────────────────────────────────────
@@ -185,6 +189,45 @@ export class SoundEffects {
   get level(): number { return this.volume * this.scale; }
   private applyLevel(): void {
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(SFX_BASE * this.level, this.ctx.currentTime, 0.02);
+    this.syncPower();
+  }
+
+  /**
+   * Keeps the effects' audio and their listener running only while they can be heard: the audio unlocked
+   * and the level above zero. At zero the context is suspended once the fade has finished (nothing is
+   * heard either way), so the browser's audio thread can sleep, and it resumes when the level comes back.
+   */
+  private syncPower(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (this.level > 0) {
+      if (this.sleepTimer !== null) { clearTimeout(this.sleepTimer); this.sleepTimer = null; }
+      if (ctx.state === 'suspended') void ctx.resume();
+    } else if (ctx.state === 'running' && this.sleepTimer === null && typeof ctx.suspend === 'function') {
+      this.sleepTimer = setTimeout(() => {
+        this.sleepTimer = null;
+        if (this.level === 0 && ctx.state === 'running') void ctx.suspend();
+      }, 250);
+    }
+    this.syncTicking();
+  }
+
+  /**
+   * Runs tick every 250 ms while the context is running and the level is above zero, and stops it
+   * otherwise (before the first click, with ?sfx=off, at zero level, or while the browser has the audio
+   * suspended). Called again whenever the context's state changes.
+   */
+  private syncTicking(): void {
+    const live = this.ctx !== null && this.ctx.state === 'running' && this.level > 0;
+    if (live && this.tickTimer === null) {
+      // Speed changes are heard from here on, not ones made while silent. On the first click this runs in
+      // the pointerdown capture, before the click acts, so a first click on a speed button is still heard.
+      this.lastSpeed = this.deps.getSpeed();
+      this.tickTimer = setInterval(() => this.tick(), 250);
+    } else if (!live && this.tickTimer !== null) {
+      clearInterval(this.tickTimer);
+      this.tickTimer = null;
+    }
   }
   setMusic(music: MusicDucker): void { this.music = music; }
 
@@ -232,8 +275,9 @@ export class SoundEffects {
       ambience.gain.value = AMBIENCE_LEVEL;
       ambience.connect(comp);
       this.ctx = ctx; this.master = master; this.fx = fx; this.ambience = ambience;
+      ctx.onstatechange = () => this.syncTicking();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    this.syncPower();
     return this.ctx;
   }
 

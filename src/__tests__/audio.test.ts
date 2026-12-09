@@ -43,7 +43,9 @@ const mockAudioContext = {
   destination: {},
   currentTime: 0,
   resume: vi.fn().mockResolvedValue(undefined),
+  suspend: vi.fn().mockResolvedValue(undefined),
   state: 'suspended',
+  onstatechange: null as null | (() => void),
 };
 
 // Must be a regular function to be used as a constructor
@@ -239,6 +241,45 @@ describe('MusicManager', () => {
     expect(minutes).toBeLessThan(6);
     musicManager.playTrack(FUGUE);
     expect(mockAudioContext.createConvolver).toHaveBeenCalledTimes(1); // its wooden room
+  });
+
+  it('lets the audio sleep after Pause, once the last notes have rung out, and wakes it on play', () => {
+    vi.useFakeTimers();
+    try {
+      musicManager.start();
+      mockAudioContext.state = 'running';
+      musicManager.stop();
+      vi.advanceTimersByTime(5000);
+      expect(mockAudioContext.suspend).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1500);
+      expect(mockAudioContext.suspend).toHaveBeenCalledTimes(1);
+      mockAudioContext.state = 'suspended';
+      musicManager.start();
+      expect(mockAudioContext.resume).toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('sleeps at zero volume and does not poll while asleep', () => {
+    vi.useFakeTimers();
+    try {
+      musicManager.start();
+      mockAudioContext.state = 'running';
+      mockAudioContext.onstatechange!();
+      musicManager.setVolume(0);
+      vi.advanceTimersByTime(300);
+      expect(mockAudioContext.suspend).toHaveBeenCalledTimes(1);
+      mockAudioContext.state = 'suspended';
+      vi.advanceTimersByTime(100);   // the scheduler's last pending pass sees the context asleep
+      expect(vi.getTimerCount()).toBe(0);
+      // Turning it back up wakes the context, and the scheduler carries on when it runs.
+      vi.mocked(mockAudioContext.resume).mockClear();
+      musicManager.setVolume(0.5);
+      expect(mockAudioContext.resume).toHaveBeenCalledTimes(1);
+      mockAudioContext.state = 'running';
+      mockAudioContext.onstatechange!();
+      expect(vi.getTimerCount()).toBe(1);
+      expect(musicManager.isCurrentlyPlaying()).toBe(true);
+    } finally { vi.useRealTimers(); musicManager.stop(); }
   });
 
   it('plays notes through AudioContext when started', () => {

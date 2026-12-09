@@ -44,6 +44,8 @@ export function shufflePlaylist(tracks: Track[], random: () => number = Math.ran
 
 /** Master gain at full volume; the volume slider scales this. */
 const BASE_GAIN = 0.12;
+/** Seconds after Pause before the audio context sleeps, so notes already scheduled ring out. */
+const STOP_TAIL = 6;
 
 
 export class MusicManager {
@@ -57,6 +59,8 @@ export class MusicManager {
   private seqIndex = 0; 
   private noteIndex = 0; 
   private timerId: number | null = null;
+  /** A pending suspend of the audio context (see syncPower). */
+  private sleepTimer: ReturnType<typeof setTimeout> | null = null;
   private onTrackChange: (trackName: string) => void;
   private random: () => number;
   public ready: Promise<void>;
@@ -109,15 +113,41 @@ export class MusicManager {
       this.masterGain = this.ctx!.createGain();
       this.masterGain.connect(this.ctx!.destination);
       this.masterGain.gain.value = BASE_GAIN * this.volume;
+      this.ctx!.onstatechange = () => this.onStateChange();
     }
-    if (this.ctx!.state === 'suspended') this.ctx!.resume();
+  }
+
+  /**
+   * Keeps the audio context running only while the music can be heard: playing, at a volume above zero.
+   * Otherwise it is suspended after `delay` seconds (once the last notes and the fade have rung out), so
+   * the browser's audio thread can sleep; it resumes on play or when the volume comes back.
+   */
+  private syncPower(delay: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (this.isPlaying && this.volume > 0) {
+      if (this.sleepTimer !== null) { clearTimeout(this.sleepTimer); this.sleepTimer = null; }
+      if (ctx.state === 'suspended') ctx.resume();
+    } else if (this.sleepTimer === null && typeof ctx.suspend === 'function') {
+      this.sleepTimer = setTimeout(() => {
+        this.sleepTimer = null;
+        if (ctx.state === 'running' && !(this.isPlaying && this.volume > 0)) ctx.suspend();
+      }, delay * 1000);
+    }
+  }
+
+  /** The scheduler waits while the context is suspended, and carries on from where it was when it runs again. */
+  private onStateChange() {
+    if (this.ctx!.state === 'running' && this.isPlaying && this.timerId === null) this.scheduler();
   }
 
   public start() {
     if (this.tracks.length === 0) return;
     this.ensureContext();
-    if (this.isPlaying) return;
+    const wasPlaying = this.isPlaying;
     this.isPlaying = true;
+    this.syncPower(0);
+    if (wasPlaying) return;
     this.nextNoteTime = this.ctx!.currentTime;
     this.scheduler();
     this.onTrackChange(this.tracks[this.currentTrackIndex].name);
@@ -126,6 +156,7 @@ export class MusicManager {
   public stop() {
     this.isPlaying = false;
     if (this.timerId) { clearTimeout(this.timerId); this.timerId = null; }
+    this.syncPower(STOP_TAIL);
   }
 
   public toggle() {
@@ -185,7 +216,10 @@ export class MusicManager {
     while (this.isPlaying && this.nextNoteTime < this.ctx!.currentTime + 0.5 && loopLimit++ < 50) {
       this.playPatternStep();
     }
-    if (this.isPlaying) this.timerId = setTimeout(() => this.scheduler(), 25) as unknown as number;
+    // While the context is suspended its clock stands still, so there is nothing to schedule: wait for
+    // onStateChange instead of polling.
+    const halted = this.ctx!.state === 'suspended' || this.ctx!.state === 'closed';
+    this.timerId = this.isPlaying && !halted ? setTimeout(() => this.scheduler(), 25) as unknown as number : null;
   }
 
   private playPatternStep() {
@@ -283,6 +317,7 @@ export class MusicManager {
     if (this.ctx && this.masterGain) {
       this.masterGain.gain.setTargetAtTime(BASE_GAIN * this.volume, this.ctx.currentTime, 0.02);
     }
+    this.syncPower(0.25);
   }
 
   public getVolume(): number { return this.volume; }
