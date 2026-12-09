@@ -81,7 +81,19 @@ export const capstoneLocks = { need: (_tool: Tool): number => 0 };
  */
 export function builtOnce(world: { buildings: readonly { kind: number }[] }, tool: Tool): boolean {
   const kind = BUILDING_KIND[tool];
-  return kind !== undefined && placementRules(kind).onePerCity === true && world.buildings.some(b => b.kind === kind);
+  return kind !== undefined && placementRules(kind).onePerCity === true && kindsBuilt(world.buildings).has(kind);
+}
+/**
+ * The kinds standing in a building list, worked out again only when the list changes length (a building added
+ * or removed): the toolbar asks for each of its items every frame (ENG3: 36k–71k scans a frame on big cities).
+ */
+let builtMemo: { list: readonly { kind: number }[]; n: number; kinds: Set<number> } | null = null;
+function kindsBuilt(list: readonly { kind: number }[]): Set<number> {
+  if (builtMemo && builtMemo.list === list && builtMemo.n === list.length) return builtMemo.kinds;
+  const kinds = new Set<number>();
+  for (const b of list) kinds.add(b.kind);
+  builtMemo = { list, n: list.length, kinds };
+  return kinds;
 }
 /** Set by main.ts to builtOnce on the current world. */
 export const onePerCity = { built: (_tool: Tool): boolean => false };
@@ -334,6 +346,8 @@ export class Toolbar {
   /** The member each family last had picked (its tile shows that one). */
   private readonly last = new Map<string, string>();
   private shownSig = '';
+  /** The count badge on each item that has one (the open requests), updated in place by syncShown. */
+  private readonly countBadges = new Map<ToolbarItem, HTMLElement>();
   /** Items the tutorial points at (its current step): they pulse softly. */
   private pulse = new Set<string>();
 
@@ -359,10 +373,20 @@ export class Toolbar {
    * switched on or off while the game runs), and otherwise does nothing.
    */
   syncShown(): void {
-    const sig = TOOLBAR.map(e => e === 'sep' ? '' : isFamily(e) ? e.items.map(i => (i.lockedAt?.() ?? 0) > 0 ? 'L' : i.tool !== undefined && onePerCity.built(i.tool) ? 'B' : '').join('') : (e.shown ? (e.shown() ? '1' : '0') : '') + (e.count ? e.count() : '')).join(',');
-    if (sig === this.shownSig) return;
-    this.shownSig = sig;
-    this.render();
+    // What changes the toolbar's shape (an item shown or not, locked, built); a count only changes its badge.
+    let sig = '';
+    for (const e of TOOLBAR) {
+      if (e === 'sep') { sig += ','; continue; }
+      if (isFamily(e)) { for (const i of e.items) sig += (i.lockedAt?.() ?? 0) > 0 ? 'L' : i.tool !== undefined && onePerCity.built(i.tool) ? 'B' : '.'; }
+      else if (e.shown) sig += e.shown() ? '1' : '0';
+      sig += ',';
+    }
+    if (sig !== this.shownSig) { this.shownSig = sig; this.render(); return; }
+    // Counts (the open requests): update the badges in place.
+    for (const [e, badge] of this.countBadges) {
+      const n = e.count ? e.count() : 0, text = n > 0 ? String(n) : '';
+      if (badge.textContent !== text) { badge.textContent = text; badge.hidden = n <= 0; }
+    }
   }
 
   /** Show `tool` as the armed one (call from wherever the tool changes, keyboard included). */
@@ -429,14 +453,19 @@ export class Toolbar {
   private render(): void {
     this.hideTip();
     this.root.textContent = '';
+    this.countBadges.clear();
     for (const e of TOOLBAR) {
       if (e === 'sep') { this.root.append(node('div', 'tb-sep')); continue; }
       if (!isFamily(e)) {
         if (e.shown && !e.shown()) continue;
         const b = this.tile(e.icon, e.cls, this.isOn(e), false, t('ui.toolbar.' + e.key));
         if (this.pulses(e)) b.classList.add('tb-pulse');
-        const n = e.count ? e.count() : 0;
-        if (n > 0) b.append(node('span', 'tb-count', String(n)));
+        if (e.count) {
+          const n = e.count(), badge = node('span', 'tb-count', n > 0 ? String(n) : '');
+          badge.hidden = n <= 0;
+          b.append(badge);
+          this.countBadges.set(e, badge);
+        }
         b.addEventListener('click', () => { this.open = null; this.pick(e); this.render(); });
         this.hover(b, () => this.itemTip(e));
         this.root.append(b);
