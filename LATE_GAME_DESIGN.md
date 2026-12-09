@@ -41,7 +41,19 @@ Population rungs, each with a title, a toast and a reward. The current unlocks s
   - **Mega mall / market hall:** a huge shopping destination drawing shoppers city-wide and visitors from outside; a traffic magnet like the stadium.
   - **Tech or research park:** clean, high-value industry, lots of jobs and little pollution, needing educated residents (ties to the university).
 - **Keep the toolbar uncrowded:** with ~20 more buildings, they need their own home (e.g. one "Landmarks" group or a picker that shows only what's unlocked) rather than more buttons.
-- **Next:** the PM drafts the list of ~20 with a rung for each, then the owner picks; art goes through the two gates; ENG3 balances capacity and boosts.
+- **The list (owner, 2026-12-09; 20 buildings, names and numbers to tune):**
+
+| Rung | R (homes) | C (shops, offices, visitors) | I (industry) |
+|---|---|---|---|
+| 50k Big City | Garden tower block | **Market hall** (residents *and* visitors) · Signature office tower | **Mudweiser** brewery (a giant corporate brewery) · **Logistics hub** (needs an open freeway point nearby; boosts export trucks; freight rail can be added later) |
+| 100k Metropolis | Riverside lofts (needs water) | Mega mall · Grand hotel (boosts visitors) | Tech / research park · **Uniformal Studios** (film studio) |
+| 250k Megacity | Brutalist megastructure | Financial district tower · Convention center (event magnet) | **Shipyard** (needs a harbour) · **Data center** (needs lots of power) |
+| 500k World City | **Residential arcology** (owner: the World City reward, as in the classic city builders) · Vertical garden city · Housing co-op village | World trade center · Department store flagship | Innovation campus |
+
+  - **Cut:** terraced hillside housing (the game has no elevation); clean energy works (the capstone power station already makes no pollution).
+  - **Parody names** stay light, like the shop brands: Mudweiser, Uniformal Studios. Not Netflix.
+- **US spelling everywhere** (owner, 2026-12-09): "center", "neighborhood", "color". ENG2 does one pass over the English strings (TODO copy item 5).
+- **Next:** engine builds the ladder framework (titles, rung toasts, "bigger than…" milestones, unlocks) and the ploppable-landmark mechanics with placeholder art; graphics designs a home for them that keeps the toolbar uncrowded; art through the two gates; ENG3 balances capacity and boosts.
 
 ## 2. Big events with deadlines (owner: "love 3")
 Once the city reaches a rung, it can **bid** for an event. Winning gives a few game years to meet targets; meeting them pays off big.
