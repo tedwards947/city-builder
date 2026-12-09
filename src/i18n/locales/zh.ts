@@ -958,6 +958,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       portReconnected: "✓ 重新连通海港：贸易恢复",
       pumpDry: "⚠ 使抽水站干涸：它将停止工作",
     },
+    language: { label: "语言" },
     title: {
       name: "Concretta",
       tagline: "用爱建造",
