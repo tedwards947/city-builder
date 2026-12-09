@@ -292,6 +292,20 @@ function askingNeed(world: World, k: RequestKind, area: Rect): number {
  * number, while no kind is durable or none is on.
  */
 export function observeRequests(world: World): void {
+  runSteps(observeRequestsSteps(world));
+}
+
+/** How many neighbourhoods' readings a step of observeRequestsSteps takes (each is one need per smoothed kind). */
+const READINGS_A_STEP = 16;
+
+/**
+ * observeRequests in steps (System.steps): a pause after the open requests' readings and every READINGS_A_STEP
+ * neighbourhoods. The readings read the city and draw nothing from the rng. (At 1M it was 9 ms in one piece,
+ * the park need alone 32 ms over 885 neighbourhoods: ENGINEER 3 2026-12-09.) At a pause part of the
+ * neighbourhoods have today's reading; the histories are the day's once it ends. `areas` gives the day's
+ * neighbourhoods if the caller shares the list (RequestSystem, with pickRequestSteps).
+ */
+export function* observeRequestsSteps(world: World, areas: () => Rect[] = () => neighbourhoods(world)): Steps {
   const cfg = requestConfig();
   for (const r of world.politics.requests) {
     const n = cfg.kinds[r.kind];
@@ -305,9 +319,14 @@ export function observeRequests(world: World): void {
   if (cfg.spawnEveryDays <= 0) return;
   const smoothed = REQUEST_KINDS.filter((k) => smoothDaysOf(k.id) > 1 && (cfg.kinds[k.id]?.days ?? 0) > 0);
   if (!smoothed.length) { histories.delete(world); return; }
+  yield;
   const before = histories.get(world);
   const now = new Map<string, number[]>();      // rebuilt, so a neighbourhood that is gone is forgotten
-  for (const area of neighbourhoods(world)) {
+  const list = areas();
+  yield;
+  for (let j = 0; j < list.length; j++) {
+    const area = list[j];
+    if (j > 0 && j % READINGS_A_STEP === 0) yield;
     for (const k of smoothed) {
       const key = `${k.id}:${cellKey(world, area)}`;
       const h = before?.get(key) ?? [];
@@ -556,12 +575,13 @@ const AREAS_A_STEP = 4;
 /**
  * pickRequest in steps (System.steps): a pause after the neighbourhoods are listed and every AREAS_A_STEP
  * needs. The needs read the city and draw nothing from `rng`, so the pick is the same. (The pass peaked at
- * 100 ms on a full Large map: docs/TICK_SPREAD_LAB.md.)
+ * 100 ms on a full Large map: docs/TICK_SPREAD_LAB.md.) `all` gives the neighbourhoods if the caller already
+ * has the day's list (nothing between the daily reading and the pick changes a home).
  */
-export function* pickRequestSteps(world: World, rng: () => number): Steps<RequestPick | null> {
+export function* pickRequestSteps(world: World, rng: () => number, all: () => Rect[] = () => neighbourhoods(world)): Steps<RequestPick | null> {
   const { randomness, kinds } = requestConfig();
   const open = world.politics.requests;
-  const areas = neighbourhoods(world).filter((area) => !open.some((r) => !requestKind(r.kind)?.standing && overlaps(r, area)));
+  const areas = all().filter((area) => !open.some((r) => !requestKind(r.kind)?.standing && overlaps(r, area)));
   if (!areas.length) return null;
   yield;
 

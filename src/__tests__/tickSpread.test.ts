@@ -91,10 +91,9 @@ describe('a tick spread over frames', () => {
     expect(most).toBeGreaterThan(40);
   });
 
-  it('3× on a city whose ticks fit the machine on average keeps up with the clock: a late heavy tick is made up by the light ones', () => {
-    // Frames as in the game: each lasts what drawing costs (25 ms) plus the sim work done in it. Every fourth
-    // tick is heavy (a traffic pass): 240 ms of work with a tick due every 167 ms cannot be done in time, but
-    // the four together (432 ms of work in 667) can. (Without banking the lateness this kept 82% of the clock.)
+  // Frames as in the game: each lasts what drawing costs plus the sim work done in it, at 3×. Every fourth tick
+  // is heavy (a traffic pass). `scale` scales the work.
+  const model = (spread: boolean, draw = 25, scale = 1) => {
     const world = new World(16, 16, 1);
     let clock = 0;
     const systems: System[] = [];
@@ -102,26 +101,47 @@ describe('a tick spread over frames', () => {
     for (let k = 0; k < 5; k++) {
       const steps = function* (w: World): Steps {
         const heavy = w.tick % 4 === 0;
-        for (let p = 0; p < 60; p++) { clock += 1.6 * (p % 10 === 9 ? 0.55 : 0.05) * (heavy ? 5 : 4 / 3); yield; }
+        for (let p = 0; p < 60; p++) { clock += 1.6 * (p % 10 === 9 ? 0.55 : 0.05) * (heavy ? 5 : 4 / 3) * scale; yield; }
       };
       systems.push({ update: (w) => runSteps(steps(w)), steps });
     }
     const scheduler = new Scheduler(world, systems, 500, () => clock);
-    scheduler.spread = true;
+    scheduler.spread = spread;
     const start = performance.now();
     scheduler.setSpeed(3);
-    let at = performance.now() - start, last = 0, worst = 0, from = 0, fromAt = 0;
+    let at = performance.now() - start, last = 0, worst = 0, from = 0, fromAt = 0, frames = 0, slow = 0;
     while (at < 43_000) {
-      at += 25 + last;
+      at += draw + last;
       const before = clock;
       scheduler.update(start + at);
       last = clock - before;
       if (at > 3000 && from === 0) { from = world.tick; fromAt = at; }
-      if (from > 0) worst = Math.max(worst, 25 + last);
+      if (from > 0) { worst = Math.max(worst, draw + last); frames++; if (draw + last > 50) slow++; }
     }
-    const due = (at - fromAt) / (500 / 3);
-    expect((world.tick - from) / due).toBeGreaterThanOrEqual(0.95);
-    expect(worst).toBeLessThanOrEqual(200);             // never the whole heavy tick (240 ms of work) in a frame
+    return { kept: (world.tick - from) / ((at - fromAt) / (500 / 3)), worst, slow: slow / frames };
+  };
+
+  it('3× on a city whose ticks fit the machine on average keeps up with the clock: a late heavy tick is made up by the light ones', () => {
+    // Frames as in the game: each lasts what drawing costs (25 ms) plus the sim work done in it. Every fourth
+    // tick is heavy (a traffic pass): 240 ms of work with a tick due every 167 ms cannot be done in time, but
+    // the four together (432 ms of work in 667) can. (Without banking the lateness this kept 82% of the clock.)
+    const spread = model(true);
+    expect(spread.kept).toBeGreaterThanOrEqual(0.95);
+    expect(spread.worst).toBeLessThanOrEqual(200);      // never the whole heavy tick (240 ms of work) in a frame
+  });
+
+  it('3× on a lighter city: making up a late tick gives no more frames over 50 ms than ticks run at once', () => {
+    // The same city at a quarter of the work with 30 ms of drawing, and at three eighths with 20 ms: a light
+    // tick fits a frame, a heavy one does not. At twice the even pace a banked tick made every one of its
+    // frames a slow one (7.7% of frames over 50 ms against 5.4% at once in the first; ENGINEER 3 saw 14.9%
+    // against 9.5% at 500k). At the even pace there are none, and the clock is still kept.
+    for (const [draw, scale] of [[30, 0.25], [20, 0.375]]) {
+      const spread = model(true, draw, scale), atOnce = model(false, draw, scale);
+      expect(spread.kept).toBeGreaterThanOrEqual(0.98);
+      expect(atOnce.slow).toBeGreaterThan(0.03);
+      expect(spread.slow).toBeLessThanOrEqual(0.01);
+      expect(spread.worst).toBeLessThanOrEqual(50);
+    }
   });
 
   it('learns the frame time from slow frames while a tick is in hand (a big city drawn at 20 fps)', () => {
@@ -145,7 +165,7 @@ describe('a tick spread over frames', () => {
     // 6 frames of 60 ms hold 120 ms of work, and no tick is still in hand when the next comes due.
     expect(world.tick).toBeGreaterThanOrEqual(16);      // of 20 ticks' time
     expect(ran.length).toBeGreaterThanOrEqual(16 * 60 - 60);
-    expect(late).toBe(0);
+    expect(late).toBeLessThanOrEqual(1);                // (a tick that does run over is made up at the even pace, over the next ones)
   });
 
   it('an edit or an undo lands between two systems: the tick in hand goes on after it, with a fresh index', () => {

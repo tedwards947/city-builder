@@ -62,6 +62,41 @@ describe('durable requests', () => {
     }
   });
 
+  it('reads and asks the same in steps, pausing among the neighbourhoods (a spread tick)', () => {
+    Object.assign(cfg, { spawnEveryDays: 1, maxOpen: 3 });
+    // 36 neighbourhoods (one 5×5 block of homes per 12×12 cell), some part ruined.
+    const big = (): World => {
+      const w = new World(72, 72, 7);
+      w.layers.terrain.fill(TERRAIN_GRASS);
+      for (let c = 0; c < 36; c++) {
+        const x0 = (c % 6) * 12 + 1, y0 = Math.floor(c / 6) * 12 + 3;
+        for (let y = y0; y < y0 + 5; y++) for (let x = x0; x < x0 + 5; x++) {
+          const i = y * 72 + x;
+          w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 1;
+          if (c % 5 === 2 && y === y0 + 2 && x < x0 + 1 + (c % 4)) w.layers.abandoned[i] = 1;
+        }
+      }
+      w.budget.politicalCapital = 50;
+      return w;
+    };
+    const a = big(), b = big();
+    const sysA = new RequestSystem(), sysB = new RequestSystem();
+    let pauses = 0, most = 0;
+    for (let d = 0; d < 8 * BALANCE.ticksPerDay; d++) {
+      a.tick++; sysA.update(a);
+      b.tick++;
+      let n = 0;
+      for (const _ of sysB.steps(b)) n++;
+      pauses += n; most = Math.max(most, n);
+      expect(b.politics.requests).toEqual(a.politics.requests);
+    }
+    expect(a.politics.requests.length).toBeGreaterThan(0);
+    expect(a.politics.requests.every((r) => r.kind === 'blight')).toBe(true);
+    expect(most).toBeGreaterThanOrEqual(4);              // after the open requests, the list, and among the 36 readings
+    expect(pauses).toBeGreaterThan(8 * 4);
+    expect(b.rng()).toBe(a.rng());                       // the same draws
+  });
+
   it('does not ask on a one-day spike, only on a need that has lasted', () => {
     Object.assign(cfg, { spawnEveryDays: 1, maxOpen: 3 });
     const w = city();
