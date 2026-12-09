@@ -549,7 +549,14 @@ export class CanvasRenderer {
       frontFix(ax + box.minX, ax + box.maxX, ay + box.minY, ay + box.maxY);
     };
 
+    /** A run of road tiles in this row whose cars get the standing layer put back over them (x0 −1: none). */
+    const run = { x0: -1, x1: -2, tower: false };
+    const flushRun = (ty: number): void => {
+      if (run.x0 >= 0) this.structures.blit(ctx, world, camera, run.x0, run.tower ? ty : ty + 0.2, run.x1 + 1, ty + 1);
+      run.x0 = -1; run.x1 = -2;
+    };
     for (let ty = bounds.y0; ty <= bounds.y1; ty++) {
+      flushRun(ty - 1);
       for (let tx = bounds.x0; tx <= bounds.x1; tx++) {
         const i = world.grid.idx(tx, ty);
 
@@ -703,14 +710,18 @@ export class CanvasRenderer {
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
+          // Joined into runs along the row (one copy per run, not per tile: ENG3 counted ~1,550 a frame).
           if (count > 0 && ty + 1 < world.grid.height && cachedAt(tx, ty) && this._standsAt(world, tx, ty + 1)) {
             const W = world.grid.width, tower = world.layers.lot[(ty + 1) * W + tx] !== 0 || (ty + 2 < world.grid.height && world.layers.lot[(ty + 2) * W + tx] !== 0);
-            this.structures.blit(ctx, world, camera, tx, tower ? ty : ty + 0.2, tx + 1, ty + 1);
+            if (run.x1 === tx - 1 && run.tower === tower) run.x1 = tx;
+            else { flushRun(ty); run.x0 = run.x1 = tx; run.tower = tower; }
           }
         }
       }
 
     }
+
+    flushRun(bounds.y1);
 
     // Merged lots whose bottom-left quarter is off screen but whose building is not (a tower reaches up).
     {
