@@ -155,6 +155,15 @@
     }
     /* A phone on its side: the toolbar goes four wide so Undo, Redo and Menu are not below the screen's edge. */
     @media (max-height: 500px) {
+      /* The Budget, Ordinances and Requests panes are a sheet down the left side, the whole height, under half the
+         width: the toolbar folds away while one is open (ui/hudCollapse.ts), so the right half of the city stays
+         in view (owner P0, 2026-12-09). Tap its title to fold it to that line (ui/paneSheet.ts). */
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
+        top: 52px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: min(360px, 46vw); max-height: none; z-index: 57; }
+      body.hud-touch #econ-panel.sheet-collapsed, body.hud-touch #ordinance-panel.sheet-collapsed, body.hud-touch #request-log.sheet-collapsed { bottom: auto; }
+      /* Toasts move to the right of an open sheet rather than over it. */
+      body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed)) #toast-container {
+        left: calc(min(360px, 46vw) + 16px + env(safe-area-inset-left, 0px)) !important; width: min(320px, calc(54vw - 180px)); }
       body.hud-touch #toolbar { grid-template-columns: repeat(4, 40px); }
       body.hud-touch .tut-card { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; width: min(520px, calc(100vw - 400px)); }
       /* The music box stays left of the toolbar, and a tall fly-out (Views) scrolls. */
@@ -165,10 +174,25 @@
       /* Portrait: the toolbar three wide (140px), the panels below the folded city pane and left of the toolbar's
          column, whether or not it is put away, so the right-hand strip of the map stays free to play on. */
       body.hud-touch #toolbar { grid-template-columns: repeat(3, 40px); }
-      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log { top: 132px; width: min(380px, calc(100vw - 168px)); max-height: calc(100dvh - 132px - 136px); }
+      /* The panes are a sheet along the bottom, the full width and at most 45% of the height, with the toolbar
+         folded away while one is open: the city stays in view above it (owner P0, 2026-12-09). Tap its title to
+         fold it to that line (ui/paneSheet.ts); a tap on the map folds it too. */
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
+        top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)) !important;
+        width: auto; max-height: 45dvh; z-index: 57; box-shadow: 0 -4px 18px rgba(0,0,0,0.35); }
+      /* Toasts sit above an open sheet rather than under it. */
+      body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed)) #toast-container { bottom: calc(45dvh + 18px + env(safe-area-inset-bottom, 0px)); }
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
       body.hud-touch .tb-fly { max-width: calc(100vw - 168px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
+    /* A folded pane sheet (ui/paneSheet.ts): only its title line shows, with a chevron to unfold it. */
+    body.hud-touch #econ-panel.sheet-collapsed > :not(.ep-title), body.hud-touch #ordinance-panel.sheet-collapsed > :not(.ord-head),
+    body.hud-touch #request-log.sheet-collapsed > :not(.ord-head) { display: none !important; }
+    body.hud-touch #econ-panel.sheet-collapsed .ep-title, body.hud-touch #ordinance-panel.sheet-collapsed .ord-head, body.hud-touch #request-log.sheet-collapsed .ord-head { margin-bottom: 0; }
+    body.hud-touch.pane-sheets .ep-title, body.hud-touch.pane-sheets .ord-head { cursor: pointer; }
+    body.hud-touch.pane-sheets .ep-title::after, body.hud-touch.pane-sheets .ord-head::after { content: ''; display: inline-block; margin-left: 8px; vertical-align: middle;
+      border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; opacity: 0.8; }
+    body.hud-touch.pane-sheets .sheet-collapsed .ep-title::after, body.hud-touch.pane-sheets .sheet-collapsed .ord-head::after { transform: rotate(180deg); }
     /* Text fields at 16px or more, so iOS does not zoom the page when one is focused (and leave it zoomed). */
     body.hud-touch input[type=number], body.hud-touch input[type=text], body.hud-touch select { font-size: 16px; }
     /* Touch panes (mobile audit A2, A7): a 44px × over each pane's top-right corner (src/ui/PaneClose.ts), and the

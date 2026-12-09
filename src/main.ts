@@ -1,3 +1,4 @@
+import { PaneSheets, paneSheets } from './ui/paneSheet';
 import { isAccessRoad } from './sim/roadRules';
 import { KeyPan, panKeyOf, panStep, TAP_TILES } from './input/keyPan';
 import { TILE_SIZE, Projection } from './render/Projection';
@@ -631,6 +632,8 @@ const paneClose = new PaneClose(document.body, [
   { el: () => document.getElementById('request-log'), close: () => { requestLog.close(); } },
   { el: () => tileInfoPanel.element, close: () => tileInfoPanel.dismiss() },
 ], () => document.body.classList.contains('hud-touch'));
+/** On a phone the panes are sheets that fold to their title (ui/paneSheet.ts). */
+const paneSheetUi = new PaneSheets();
 /** Close the open Budget, Ordinances or Requests pane; false if none is open. */
 function closeOpenPane(): boolean {
   if (econPanel.isOpen) { econPanel.toggle(); return true; }
@@ -645,7 +648,9 @@ function closeOpenPane(): boolean {
     down.add(e.pointerId);
     if (e.target === canvas) tileInfoPanel.reopen();
     // That tap closes the pane and is not a tap on the map; a second finger of the same gesture is not one either.
-    if (e.target === canvas && ((first && closeOpenPane()) || swallowed.size > 0)) { swallowed.add(e.pointerId); e.stopPropagation(); }
+    // On a phone the pane is a sheet: that tap folds it to its title line (the city is right there), and once
+    // folded the map takes touches as usual (ui/paneSheet.ts).
+    if (e.target === canvas && ((first && (paneSheets() ? paneSheetUi.collapseOpen() : closeOpenPane())) || swallowed.size > 0)) { swallowed.add(e.pointerId); e.stopPropagation(); }
   }, true);
   for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) {
     game.addEventListener(type, (e) => {
@@ -664,6 +669,7 @@ function togglePanel(which: 'budget' | 'ordinances' | 'requests'): void {
   if (which === 'budget') { document.getElementById('econ-panel')!.style.right = besideHud() + 'px'; econPanel.toggle(); }
   else if (which === 'ordinances') ordinancePanel.toggle(besideHud());
   else requestLog.toggle(besideHud());
+  paneSheetUi.expandAll();   // a pane opens unfolded
 }
 /** Where a panel opened from the toolbar sits: just left of the stats and toolbar column. */
 function besideHud(): number {
@@ -689,6 +695,7 @@ freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
 // Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
 const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!);
+hudCollapse.onToolsBack = () => { paneSheetUi.collapseOpen(); };   // tools brought back over a pane sheet: it folds out of their way
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
   onOverlay: (which) => toggleOverlay(which),
@@ -1268,6 +1275,8 @@ function frame(now: number): void {
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
   econPanel.update();
+  paneSheetUi.update();
+  hudCollapse.setPaneOpen(econPanel.isOpen || ordinancePanel.isOpen || requestLog.isOpen);
   const { rDemand, cDemand, iDemand } = state.world.stats;
   demandChart.update(state.world.tick, rDemand, cDemand, iDemand);
   if (hoverTile) setHud(statTile, `${hoverTile.tx}, ${hoverTile.ty}`);
