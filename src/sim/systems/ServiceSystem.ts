@@ -17,6 +17,7 @@ import { ROAD_NONE, ZONE_NONE, ZONE_R, BUILDING_POLICE, BUILDING_FIRE, BUILDING_
 import { BALANCE } from '../../data/balance';
 import { footprintTiles, footprintEdge } from '../buildingShapes';
 import { serviceCapacity, seatHomes, type BuildingReach } from '../serviceCapacity';
+import { runSteps, type Steps } from '../Scheduler';
 
 /**
  * BFS coverage for a single service building placed at (tx, ty) of kind `kind`.
@@ -212,7 +213,15 @@ export class ServiceSystem {
   private _seatAt!: Int32Array;
   private _nearDist!: Uint16Array;
 
-  update(world: World): void {
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /**
+   * update() in steps (System.steps): a pause after the fingerprint, after the walk, after each kind's seating
+   * and before the layers are written, so its dear days (a walk, a full seating: ~17 ms at 1M) are several
+   * pieces. The layers are written in one piece at the end: until then they are the last tick's, whole. A call
+   * from outside during a pause (reachOf) runs a whole update on what is kept, which is whole at every pause.
+   */
+  *steps(world: World): Steps {
     const n = world.grid.width * world.grid.height;
     if (n !== this._n) {
       this._n = n;
@@ -249,16 +258,20 @@ export class ServiceSystem {
       if (c > 0) capacityKey += kind + ':' + c + ';';
     }
 
+    yield;
     const walked = world !== this._world || key !== this._key || capacityKey !== this._capacityKey;
     if (walked) {
       this._world = world;
       this._key = key;
       this._capacityKey = capacityKey;
       this._walk(world);
+      yield;
     }
     if (walked || world.tick % BALANCE.ticksPerDay === 0) {
       // Seat (only the homes can have changed since the walk); rebuild the layers if anything moved.
-      if (this._seat(world) || walked) this._compose();
+      const moved: boolean = yield* this._seat(world);
+      if (moved || walked) this._compose();
+      yield;
     }
 
     const L = world.layers;
@@ -402,7 +415,7 @@ export class ServiceSystem {
    * fits at its nearest building, that IS the seating and nobody is turned
    * away. Only otherwise is the full seating run.
    */
-  private _seat(world: World): boolean {
+  private *_seat(world: World): Steps<boolean> {
     const { zone, devLevel, abandoned } = world.layers;
     const popPerLevel = BALANCE.growth.popPerLevel;
     let changed = false;
@@ -429,6 +442,7 @@ export class ServiceSystem {
       }
       if (full || entry.full) changed = true;   // (an unchanged non-empty mask is rebuilt too: once a day at most)
       entry.full = full;
+      yield;
     }
     return changed;
   }

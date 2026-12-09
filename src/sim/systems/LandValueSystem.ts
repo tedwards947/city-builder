@@ -31,6 +31,7 @@ import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
 import { landmarkLandValueReach } from '../landmarks';
 import { landmarkDemandLevels } from '../landmarkCapacity';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
+import { runSteps, type Steps } from '../Scheduler';
 
 const LV = BALANCE.landValue;
 const DM = BALANCE.demand;
@@ -55,7 +56,19 @@ export class LandValueSystem {
   private _cong = new Uint8Array(0);           // highest congestion on a road within 2 tiles
   private _trees = new Uint16Array(0);         // trees within treeRadius, while the tree bonus is on
 
-  update(world: World): void {
+  /** Tiles a step does of a plain pass over the map (the tiles' own terms, the easing), and of a pass that scatters round each tile. */
+  static tilesAStep = 32768;
+  static scatterTilesAStep = 8192;
+
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /**
+   * update() in steps (System.steps): it was the dearest piece left whole (17 ms at 100k, 21 ms at 1M:
+   * ENGINEER 3, 2026-12-09). A pause between the passes and every band of rows inside the long ones. The same
+   * work in the same order. During a pause the layer may be part eased (as it is between any two ticks: each
+   * value is whole), and `avgLandValue` and the demands are the last run's until the end.
+   */
+  *steps(world: World): Steps {
     if (world.tick % BALANCE.growth.tickInterval !== 0) return;
 
     const { width, height } = world.grid;
@@ -136,6 +149,8 @@ export class LandValueSystem {
       }
     }
 
+    yield;
+
     // 2. Each tile's own terms (living beside a freeway among them: sim/freewayNuisance.ts), then the congestion penalty.
     const noise = freewayNuisanceIfAny(world);
     const noisePenalty = BALANCE.freeway.nuisance.landValue / 255;
@@ -147,7 +162,9 @@ export class LandValueSystem {
     const shoreShare = shore !== null ? waterShare(world) : null;   // once a pass: each fetch scans the map
     // The festival's lift round the stadium (sim/festival.ts, debug prototype): null unless one was held.
     const lift = festivalLift(world);
+    const band = Math.max(1, Math.floor(LandValueSystem.tilesAStep / Math.max(1, region.x1 - region.x0 + 1)));
     for (let y = region.y0; y <= region.y1; y++) {
+      if (y > region.y0 && (y - region.y0) % band === 0) yield;
       const rowNear = y >= sy0 && y <= sy1;
       for (let x = region.x0; x <= region.x1; x++) {
         const i = y * width + x;
@@ -171,7 +188,10 @@ export class LandValueSystem {
     const r = LV.industryRadius;
     const qx0 = Math.max(0, sx0 - r), qx1 = Math.min(width - 1, sx1 + r);
     const qy0 = Math.max(0, sy0 - r), qy1 = Math.min(height - 1, sy1 + r);
+    const scatterBand = Math.max(1, Math.floor(LandValueSystem.scatterTilesAStep / Math.max(1, qx1 - qx0 + 1)));
+    yield;
     for (let qy = qy0; qy <= qy1; qy++) {
+      if (qy > qy0 && (qy - qy0) % scatterBand === 0) yield;
       for (let qx = qx0; qx <= qx1; qx++) {
         const q = qy * width + qx;
         // What this tile does to the tiles around it: 1 abandoned, 2 industry, 3 neighbour.
@@ -199,6 +219,7 @@ export class LandValueSystem {
     // 3b. Trees nearby (off while treeBonus is 0). Each tree adds one to the
     //     count of every tile within treeRadius of it; the bonus is capped,
     //     so a forest is worth no more than a well-planted street.
+    yield;
     const treeBonus = (LV as { treeBonus: number }).treeBonus;
     if (treeBonus !== 0 && sx0 <= sx1 && sy0 <= sy1) {
       const tr = Math.max(0, LV.treeRadius | 0), cap = LV.treeBonusMax;
@@ -207,7 +228,9 @@ export class LandValueSystem {
       for (let y = sy0; y <= sy1; y++) trees.fill(0, y * width + sx0, y * width + sx1 + 1);
       const tx0 = Math.max(0, sx0 - tr), tx1 = Math.min(width - 1, sx1 + tr);
       const ty0 = Math.max(0, sy0 - tr), ty1 = Math.min(height - 1, sy1 + tr);
+      const treeBand = Math.max(1, Math.floor(LandValueSystem.scatterTilesAStep / Math.max(1, tx1 - tx0 + 1)));
       for (let qy = ty0; qy <= ty1; qy++) {
+        if (qy > ty0 && (qy - ty0) % treeBand === 0) yield;
         for (let qx = tx0; qx <= tx1; qx++) {
           if (veg[qy * width + qx] === 0) continue;
           const ax0 = Math.max(sx0, qx - tr), ax1 = Math.min(sx1, qx + tr);
@@ -217,6 +240,7 @@ export class LandValueSystem {
           }
         }
       }
+      yield;
       for (let y = Math.max(region.y0, sy0); y <= Math.min(region.y1, sy1); y++) {
         for (let i = y * width + sx0, end = y * width + sx1; i <= end; i++) {
           if (trees[i] !== 0) acc[i] += Math.min(cap, trees[i] * treeBonus);
@@ -224,13 +248,16 @@ export class LandValueSystem {
       }
     }
 
+    yield;
     // 3c. Leisure buildings (parks, plazas, a museum) lift the land round them (sim/leisure.ts).
     addLeisureLandValue(world, acc, Math.max(region.x0, sx0), Math.max(region.y0, sy0), Math.min(region.x1, sx1), Math.min(region.y1, sy1));
 
     // 4. Ease each tile toward its target.
     let delta = 0;
     let cx0 = width, cy0 = height, cx1 = -1, cy1 = -1; // tiles that changed this run
+    yield;
     for (let y = region.y0; y <= region.y1; y++) {
+      if (y > region.y0 && (y - region.y0) % band === 0) yield;
       for (let x = region.x0; x <= region.x1; x++) {
         const i = y * width + x;
         let target = acc[i];
@@ -257,6 +284,7 @@ export class LandValueSystem {
     this._easing = { x0: cx0, y0: cy0, x1: cx1, y1: cy1 };
     world.stats.avgLandValue = Math.round(this._total / n);
 
+    yield;
     // ── Demand curves ──────────────────────────────────────────────────────────
     // Tally dev levels per zone type across the city.
     let rDev = 0, cDev = 0, iDev = 0;
