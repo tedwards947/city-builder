@@ -237,8 +237,9 @@ describe('residents travelling out', () => {
       for (let x = 101; x <= 127; x++) w.setRoad(x, ROW, ROAD_HIGHWAY);
       resetConnections(w);
       const t = traffic();
-      expect(t.visitors.volume[POINT]).toBeCloseTo(H.residentsOut, 0);              // within half a trip: homes between the two split a little
-      expect(t.visitors.volume[ROW * SIZE + 127]).toBeCloseTo(H.residentsOut, 0);
+      // Within a trip: homes between the two split a little, and which of two equal ways one takes hangs on the flood's tie order.
+      expect(Math.abs(t.visitors.volume[POINT] - H.residentsOut)).toBeLessThan(1);
+      expect(Math.abs(t.visitors.volume[ROW * SIZE + 127] - H.residentsOut)).toBeLessThan(1);
       expect(t.visitors.volume[POINT] + t.visitors.volume[ROW * SIZE + 127]).toBeCloseTo(2 * H.residentsOut, 0);
       expect(t.visitors.field.stranded).toBeCloseTo(90 - 2 * H.residentsOut, 0);
     });
