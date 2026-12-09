@@ -20,12 +20,21 @@ Neighborhoods (cells with trust and identity labels) exist only as a debug proto
 
 A district reads like "Green · Planned · Upscale". (The old "egalitarian" is roughly Affordable.)
 
-## What personality could do (to design next)
-- **What grows:** each personality favors building styles and kinds. Green and Upscale grows garden blocks and villas; Planned and Affordable grows towers and co-ops; Industrial and Organic grows workshops and lofts. Vibe already tints sprites, so this extends the art system.
-- **What residents want:** Green districts value parks more and hate pollution more; Upscale ones hate noise and value services; Affordable ones value transit and jobs in reach. This reshapes the land value weights per district.
-- **Local landmarks:** some of the ~20 rung landmarks (LATE_GAME_DESIGN.md §1) could require or prefer a personality, e.g. the vertical garden city needs a Green district and the co-op village an Affordable one. This links vibe to the growth ladder and revives the parked "neighborhoods earn landmarks" idea.
-- **Requests and events:** residents' requests follow personality (Green asks for a park, Upscale for quiet streets).
-- **Trust (later):** neighborhoods remember what you did to them; personality shapes what angers them.
+## Mechanics (owner, 2026-12-09)
+The owner rejected "numbers" effects (residents wanting different things, landmark requirements, personality-driven requests): "none of these make sense" / "wouldn't be fun". Vibe should have gameplay, but fun gameplay. Chosen:
+
+1. **What grows looks different (visual).** A district's buildings follow its personality. First proposal for the art: three contrasting style sets for R/C levels 1–3: **Leafy** (garden blocks, green roofs), **Industrial-chic** (brick lofts, warehouse conversions), **Upscale** (glass and stone). Planned ↔ Organic changes lot dressing and street furniture, not buildings. Grow to more combinations later. (Art through the two gates; no paid images without the owner's OK.)
+2. **Districts become destinations.** A district with a strong identity (a leafy quarter, a gritty arts district, a posh high street) draws visitors from across the city and from outside. It's a traffic magnet the player created by how they built, not by placing one building. Visitors spend money, need transit and roads, and feed city fame later.
+3. **Personality mini-events.** Strong districts throw their own small events: a farmers market (Green), an art walk (Industrial), a gala (Upscale). Short crowd surges in different parts of town, like stadium days spread around the city. Built on the event framework (the heatwave's), with a light card or just a toast.
+4. **Rare buildings sprout.** Keep a district strongly one way for a while and a rare growable appears on its own: a community garden or eco-tower (Green), a maker space or craft brewery (Industrial), a boutique hotel (Upscale). Discovery and collecting, like landmarks you earn by cultivating; each a small destination of its own.
+5. **Named districts on the map** (owner): at district zoom, a label like "Leafy Heights" with its traits, and a plain-words Inspect line.
+6. **Strength: noticeable but not punishing.** Ignoring vibe never hurts a city; leaning into it rewards you with visitors, events and rare buildings.
+
+**Dropped:** personality-specific resident wants, landmark requirements, requests by personality, and districts pushing back (protests).
+
+**Open:** how strong is "strong" (thresholds and how long a district must hold); which visitors count toward existing visitor caps; how often mini-events fire; the list of rare buildings per personality (a few each to start); district names (generated from traits plus map features?).
+
+**Build order (proposal):** named districts + identity strength (engine, small) → destinations (engine; visitor traffic exists) → mini-events (engine, on the framework) → rare buildings (engine + graphics art) → style sets (graphics, art-heavy, can run in parallel).
 
 ## Explaining it (TODO y)
 - District labels on the map at district zoom, named by personality ("Leafy Heights"?).
