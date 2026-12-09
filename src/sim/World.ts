@@ -284,6 +284,17 @@ export class World {
   private _indexPinned = false;
 
   private _indexStale = true;
+  private _indexEdits = -1;          // grid.edits when the index was last built, or a tick last ended
+  /**
+   * Goes up whenever a road, zone or building is added or removed through World's calls (or invalidateIndex).
+   * With grid.edits, lets code that remembers something made from the road layer tell cheaply if it may be stale.
+   */
+  layoutVersion = 0;
+  /**
+   * The index outside a tick is also rebuilt only on change (see `index`). The Scheduler turns it on with
+   * `spread`, in the game; off in tests and tools, which often write layers directly.
+   */
+  indexOnChange = false;
   /**
    * Called at the top of the calls that build or clear (setRoad, setZone, layTrack, placeBuilding, clearTile,
    * removeSubway). The Scheduler sets it to finish the tick in hand first, when a tick is spread over frames:
@@ -294,11 +305,17 @@ export class World {
   /**
    * Lists of the tiles that matter (roads, zones) and the bounds of the built
    * area — see WorldIndex. Rebuilt on every access unless pinned, so it is
-   * never stale; the Scheduler pins it for the length of a tick.
+   * never stale; the Scheduler pins it for the length of a tick. With `indexOnChange` (the game), an access
+   * outside a tick rebuilds it only if a road, zone or building has changed (World's calls, invalidateIndex)
+   * or a tile has been marked dirty since: the game reads it many times a frame, and each rebuild scans the map.
    */
   get index(): WorldIndex {
-    if (!this._index) this._index = new WorldIndex(this.grid.width * this.grid.height);
-    if (!this._indexPinned) { this._index.rebuild(this); this._indexStale = false; }
+    if (!this._index) { this._index = new WorldIndex(this.grid.width * this.grid.height); this._indexStale = true; }
+    if (!this._indexPinned && (!this.indexOnChange || this._indexStale || this.grid.edits !== this._indexEdits)) {
+      this._index.rebuild(this);
+      this._indexStale = false;
+      this._indexEdits = this.grid.edits;
+    }
     return this._index;
   }
 
@@ -311,6 +328,7 @@ export class World {
   pinIndex(ifChanged = false): void {
     if (!ifChanged || this._indexStale || !this._index) {
       this._indexPinned = false;
+      this._indexStale = true;
       void this.index;
     }
     this._indexPinned = true;
@@ -318,10 +336,12 @@ export class World {
 
   unpinIndex(): void {
     this._indexPinned = false;
+    // What the tick's systems marked dirty is not a change to the index: their adding or removing sets _indexStale.
+    this._indexEdits = this.grid.edits;
   }
 
   /** The road, zone or building layer was written directly: the next pinIndex(true) scans the map again. */
-  invalidateIndex(): void { this._indexStale = true; }
+  invalidateIndex(): void { this._indexStale = true; this.layoutVersion++; }
 
   /**
    * `generate` false makes a world with no map at all: bare land, no trees and no outside connection
@@ -591,7 +611,7 @@ export class World {
       this.layers.vegetation[i] = VEG_NONE;
       this.layers.visualVariant[i] = z !== ZONE_NONE ? Math.floor(this.rng() * 256) : 0;
     }
-    this._indexStale = true;
+    this._indexStale = true; this.layoutVersion++;
     this.layers.zone[i] = z;
     this.grid.markDirty(tx, ty);
     return true;
@@ -607,7 +627,7 @@ export class World {
     // A highway specifically: only it may stand on a highway connection's reserved tile.
     if (r !== ROAD_NONE && reservedAgainst(this, i, r === ROAD_HIGHWAY ? 'highway' : null)) return false;
     const prev = this.layers.roadClass[i];
-    this._indexStale = true;
+    this._indexStale = true; this.layoutVersion++;
     this.layers.roadClass[i] = r;
     if (r !== ROAD_NONE) {
       this.razeLot(i);
@@ -868,7 +888,7 @@ export class World {
       const bit = partRail(roles[k], b);
       if (bit) { this.layers.rail[i] |= bit; this.railVersion++; }
       this.razeLot(i);
-      this._indexStale = true;
+      this._indexStale = true; this.layoutVersion++;
       this.layers.building[i] = b;
       this.layers.zone[i] = ZONE_NONE;
       this.layers.roadClass[i] = ROAD_NONE;
@@ -1083,7 +1103,7 @@ export class World {
         for (const i of missing) {
           const bit = partRail(roles[tiles!.indexOf(i)], b.kind);
           if (bit) { L.rail[i] |= bit; this.railVersion++; }
-          this._indexStale = true;
+          this._indexStale = true; this.layoutVersion++;
           L.building[i] = b.kind;
           L.vegetation[i] = VEG_NONE;
           L.devLevel[i] = 0;
@@ -1105,7 +1125,7 @@ export class World {
       }
       for (const i of queue) {
         if (L.building[i] !== b.kind) continue;
-        this._indexStale = true;
+        this._indexStale = true; this.layoutVersion++;
         L.building[i] = BUILDING_NONE;
         L.visualVariant[i] = 0;
         if (isFreewayPieceKind(b.kind)) this.grid.markDirtyNear(i % width, (i - (i % width)) / width);
@@ -1155,7 +1175,7 @@ export class World {
       const ax = anchor % width, ay = (anchor - ax) / width;
       const piece = isFreewayPieceKind(this.layers.building[anchor]);      // the road beside its feet is a plain road again
       for (const i of whole) {
-        this._indexStale = true;
+        this._indexStale = true; this.layoutVersion++;
         this.layers.zone[i] = ZONE_NONE;
         this.layers.building[i] = BUILDING_NONE;
         this.layers.vegetation[i] = VEG_NONE;
@@ -1178,7 +1198,7 @@ export class World {
     // Ground and elevated track go with the tile; a subway underneath stays (removeSubway).
     if ((this.layers.rail[i] & RAIL_SURFACE) !== 0) { this.layers.rail[i] &= ~RAIL_SURFACE; this.railVersion++; }
     this.buildingId[i] = 0;
-    this._indexStale = true;
+    this._indexStale = true; this.layoutVersion++;
     this.layers.zone[i] = ZONE_NONE;
     this.layers.roadClass[i] = ROAD_NONE;
     this.layers.building[i] = BUILDING_NONE;

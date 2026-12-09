@@ -82,6 +82,7 @@ export class Scheduler {
     if (!on) this.finishTick();
     this._spread = on;
     this.world.beforeEdit = on ? () => this.finishTick() : null;
+    this.world.indexOnChange = on;
   }
 
   /** True while no ticks run: paused, or the game is over. (A spread tick in hand is still finished.) */
