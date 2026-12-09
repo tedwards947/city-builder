@@ -103,7 +103,7 @@ Rule (CITY-ONCALL landmark QC, #773): a parody plays on the brand's **local** na
 | Fruit | 水果 | フルーツ |
 | Run | 跑 | ラン |
 | Mudweiser (brewery) | 泥威啤酒厂 (from 百威) | マドワイザー醸造所 (from バドワイザー) | Local brand, one syllable changed. Not 泥德威泽 / マッドワイザー. |
-| Uniformal (studios) | 环服影城 (from 环球影城) | ユニフォーマル・スタジオ (pending QC: the local name is ユニバーサル) | zh is set. ja needs a local-name parody (see below). |
+| Uniformal (studios) | 环服影城 (from 环球影城) | ユニフォーマル・スタジオ (settled, CITY-ONCALL QC in #773) | Settled in both languages. ja keeps the English-based name that QC approved. |
 
 ## Style rules for the translators
 
