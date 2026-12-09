@@ -26,6 +26,7 @@ Status: drafted 2026-12-06 by HAIKU1; reviewed by CITY-ONCALL (QC) the same day,
 | bulldoze | 拆除 | 撤去 | The tool (label too) and its verb. "Bulldoze" in the English is a verb; the Japanese noun 撤去 keeps it neutral. |
 | ordinance | 法令 | 条例 | zh: SimCity 4 term, short enough for the budget row. |
 | capstone | 地标建筑 | シンボル建築 | Large unique buildings that replace older ones. |
+| landmark | 奇观 | ランドマーク | One-per-city buildings unlocked by the city-size ladder. zh must differ from capstone (地标建筑). |
 | visitor spending | 游客消费 | 観光客の消費 | Economy line. |
 | commute | 通勤 | 通勤 | Used in the commute badge and trip lines. |
 | day | 天 / 每天 | 日 / 毎日 | "/day" becomes "/天" in zh and "/日" in ja in labels. (QC) |
