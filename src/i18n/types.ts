@@ -629,6 +629,7 @@ export interface TranslationSchema {
       portReconnected: string;
       pumpDry: string;
     };
+    language: { label: string };
     title: { name: string; tagline: string; continue: string; newCity: string; load: string; loading: string; tutorial: string };
     pane: { close: string };
     aim: { confirm: string; cancel: string };

@@ -750,6 +750,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       portReconnected: "✓ 港を再接続：貿易が再開します",
       pumpDry: "⚠ 揚水ポンプが干上がります：停止します",
     },
+    language: { label: "言語" },
     title: {
       name: "Concretta",
       tagline: "愛をこめて建てよう",

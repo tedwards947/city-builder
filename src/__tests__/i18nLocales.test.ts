@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { detectLocale, matchLocale, loadLocale, setLocale, t, tArray, tPlural, getLocale } from '../i18n';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { detectLocale, savedLocale, saveLocale, LOCALE_STORAGE_KEY, matchLocale, loadLocale, setLocale, t, tArray, tPlural, getLocale } from '../i18n';
 import { en } from '../i18n/locales/en';
 
 afterEach(() => setLocale('en'));
@@ -26,6 +26,28 @@ describe('locale detection', () => {
     expect(detectLocale('', [])).toBe('en');
     expect(detectLocale('?lang=xx', ['fr'])).toBe('en');
     expect(detectLocale('?lang=xx', ['ja'])).toBe('ja');
+  });
+
+  it('a saved choice beats the browser language, and ?lang= beats the saved choice', () => {
+    expect(detectLocale('', ['ja'], 'zh')).toBe('zh');
+    expect(detectLocale('', ['zh-CN'], 'en')).toBe('en');
+    expect(detectLocale('?lang=ja', ['en'], 'zh')).toBe('ja');
+    expect(detectLocale('', ['ja'], null)).toBe('ja');
+  });
+
+  it('remembers the choice in localStorage, and shrugs when storage is blocked', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } });
+    expect(savedLocale()).toBeNull();
+    saveLocale('ja');
+    expect(store.get(LOCALE_STORAGE_KEY)).toBe('ja');
+    expect(savedLocale()).toBe('ja');
+    store.set(LOCALE_STORAGE_KEY, 'fr');
+    expect(savedLocale()).toBeNull();
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
+    expect(savedLocale()).toBeNull();
+    expect(() => saveLocale('zh')).not.toThrow();
+    vi.unstubAllGlobals();
   });
 });
 
