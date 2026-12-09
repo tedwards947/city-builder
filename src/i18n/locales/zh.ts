@@ -643,6 +643,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       pcBonus: "加成",
       pcShort: "政治资本不足",
       noRoad: "旁边没有道路：它只会服务这一格",
+      noRoadUtility: "旁边需要有街道或大道，否则它不供应任何东西",
       needsWater: "必须靠近水边",
       needsOpenWater: "必须连接到开阔水域",
       needsDockSite: "陆地上建场地，开阔水域上建码头 · X 键旋转",

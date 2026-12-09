@@ -451,6 +451,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       pcBonus: "ボーナス",
       pcShort: "政治資本が足りません",
       noRoad: "隣に道路がありません。このマスにしか効果がありません",
+      noRoadUtility: "隣に通りか大通りがないと、何も供給されません",
       needsWater: "水辺に建設する必要があります",
       needsOpenWater: "開けた水域に接続する必要があります",
       needsDockSite: "陸に敷地、開けた水の上に桟橋 · X で回転",
