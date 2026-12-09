@@ -7,10 +7,14 @@
 
 import type { World } from '../World';
 import { BALANCE } from '../../data/balance';
-import { isMet, isHolding, observeRequests, pickRequest, requestConfig, openRequest, meetRequest, failRequest, openSlotsUsed } from '../requests';
+import { runSteps, type Steps } from '../Scheduler';
+import { isMet, isHolding, observeRequests, pickRequestSteps, requestConfig, openRequest, meetRequest, failRequest, openSlotsUsed } from '../requests';
 
 export class RequestSystem {
-  update(world: World): void {
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /** update() in steps (System.steps): the pick of a new request pauses as it weighs the neighbourhoods. */
+  *steps(world: World): Steps {
     if (world.tick % BALANCE.ticksPerDay !== 0) return;
     const cfg = requestConfig();
     const open = world.politics.requests;
@@ -29,7 +33,8 @@ export class RequestSystem {
     // Residents of the tutorial city make no requests (tutorial/rules.ts).
     if (world.tutorial) return;
     if (cfg.spawnEveryDays <= 0 || openSlotsUsed(world) >= cfg.maxOpen || day % cfg.spawnEveryDays !== 0) return;
-    const pick = pickRequest(world, world.rng);
+    yield;
+    const pick = yield* pickRequestSteps(world, world.rng);
     if (pick) openRequest(world, pick.kind, pick.area, cfg.kinds[pick.kind]?.days ?? 0, pick.need, pick);
   }
 }
