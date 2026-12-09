@@ -10,6 +10,7 @@ import { BALANCE } from '../../data/balance';
 import { capstoneOutputs } from '../capstones';
 import { spreadUtility, utilityDemand } from './utilityCoverage';
 import { heatDemandMult } from '../heatwave';
+import { landmarkUtilityLevels } from '../landmarkCapacity';
 
 export class WaterSystem {
   private _inShortage = false;
@@ -24,7 +25,8 @@ export class WaterSystem {
     // A heatwave raises it (sim/heatwave.ts): applied to the total here, after utilityDemand's cache, so one
     // starting or ending needs no rebuild. Exactly 1 otherwise.
     const heat = heatDemandMult(world);
-    const baseDemand = utilityDemand(world, 1, BALANCE.water.perDevLevel);
+    // Landmarks use it like zoned land of their capacity (sim/landmarkCapacity.ts): 0 with none standing.
+    const baseDemand = utilityDemand(world, 1, BALANCE.water.perDevLevel) + Math.round(landmarkUtilityLevels(world) * BALANCE.water.perDevLevel);
     const totalDemand = heat === 1 ? baseDemand : Math.round(baseDemand * heat);
     world.stats.waterSupply = totalSupply;
     world.stats.waterDemand = totalDemand;

@@ -3,6 +3,7 @@
 // roads (same road network component) and radiates one tile off serviced roads.
 // The work is in utilityCoverage.ts, shared with power and water.
 
+import { landmarkUtilityLevels } from '../landmarkCapacity';
 import { World } from '../World';
 import { BUILDING_SEWAGE_PLANT, BUILDING_LARGE_SEWAGE_PLANT } from '../constants';
 import { BALANCE } from '../../data/balance';
@@ -19,7 +20,8 @@ export class SewageSystem {
       0, BALANCE.sewage.propagationRange,
     );
     // Demand from high-density developed zones (abandoned tiles consume nothing).
-    const totalDemand = utilityDemand(world, 2, BALANCE.sewage.perDevLevel);
+    // Landmarks use it like zoned land of their capacity (sim/landmarkCapacity.ts): 0 with none standing.
+    const totalDemand = utilityDemand(world, 2, BALANCE.sewage.perDevLevel) + Math.round(landmarkUtilityLevels(world) * BALANCE.sewage.perDevLevel);
     world.stats.sewageSupply = totalSupply;
     world.stats.sewageDemand = totalDemand;
 
