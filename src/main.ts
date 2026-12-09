@@ -31,7 +31,7 @@ localizeHTML();
 import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
-import { landmarkNeedParams, type LandmarkNeed } from './sim/landmarks';
+import { landmarkNeedParams, landmarkToolKind, type LandmarkNeed } from './sim/landmarks';
 import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
 import { startHappening, type DisasterLevel } from './sim/happenings';
 import { HEATWAVE } from './sim/heatwave';
@@ -576,8 +576,10 @@ const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () =
 const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool));
 landmarkPicker.open = () => landmarkPanel.toggle();
 // The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
-landmarkButton.shown = () => landmarksShown(state.world);
-landmarkButton.open = openLandmarks;
+// Landmarks hang off ?debug=true for now (owner, 2026-12-09): without it the button is hidden, the picker does not open,
+// and no landmark tool can be armed (setTool). A landmark already in a save keeps working; the growth ladder is not touched.
+landmarkButton.shown = () => DEBUG && landmarksShown(state.world);
+landmarkButton.open = () => { if (DEBUG) openLandmarks(); };
 
 // Jumping to a place: a toast about somewhere, or a quest-log row, moves the
 // camera there, and the place is outlined and blinks for a moment.
@@ -817,6 +819,7 @@ function setUnderground(on: boolean): void {
 }
 
 function setTool(tool: Tool): void {
+  if (!DEBUG && landmarkToolKind(tool) !== undefined) return;   // landmarks are ?debug=true only for now
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
