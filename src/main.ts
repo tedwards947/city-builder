@@ -1079,13 +1079,13 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   if (governor.live(now) || now - coveredAt > 250) { coveredAt = now; covered = !!document.querySelector('.modal:not(.hidden)'); }
   // Also while the renderer has pictures left to make (hasWork): they are made a few a frame.
   const moving = keyPanning || camera.x !== drawn.x || camera.y !== drawn.y || camera.zoom !== drawn.zoom
-    || ((titleUp || tourPreview) && tour.active) || renderer.hasWork();
+    || ((titleUp || tourPreview) && tour.gliding(now)) || renderer.hasWork();   // the tour rests still for seconds at each spot: only its flights are live
   const changed = w !== drawn.world || w.tick !== drawn.tick || state.history.changes !== drawn.changes || titleUp !== drawn.title
     || w.grid.dirtyChunks.size > 0 || state.transit.settlingAfterEdit;
   // The rate the last draw's moving things need (render/frameReport.ts: 30 with cars in view, 10 with only
-  // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay, the tutorial and the title
-  // draw by the clock outside that report: the full ambient rate for them.
-  const fps = drawn.marks || overlay === 'traffic' || tutorial.active || titleUp ? FRAME_RATES.ambient : renderer.frameReport.fps;
+  // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay and the tutorial draw by the
+  // clock outside that report: the full ambient rate for them. (The city behind the title is the renderer's.)
+  const fps = drawn.marks || overlay === 'traffic' || tutorial.active ? FRAME_RATES.ambient : renderer.frameReport.fps;
   return { moving, changed, fps, covered };
 }
 
