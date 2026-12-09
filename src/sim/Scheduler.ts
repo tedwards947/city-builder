@@ -48,8 +48,7 @@ export const MAX_FRAME_GAP_MS = 250;
 export const MIN_SLICE_MS = 2;
 /** A spread tick aims to be done this far through the time to the next tick. */
 const DONE_BY = 0.75;
-/** A tick behind its pace gets at most this many times the even pace a frame, and at least LATE_SLICE_MS (ms). */
-const LATE_PACE = 2;
+/** A tick behind its pace gets at most the even pace a frame (or what fits LATE_FRAME_MS), and at least LATE_SLICE_MS (ms). */
 const LATE_SLICE_MS = 4;
 /** A late tick may also take what keeps the whole frame near this, ms (30 fps). */
 const LATE_FRAME_MS = 33;
@@ -239,12 +238,14 @@ export class Scheduler {
       const left = Math.max(est - this.spent, est * 0.25);
       const msLeft = Math.max(0, DONE_BY - this.accumulator / this.baseTickMs) * this.baseTickMs / this.speed;
       const frames = Math.max(1, msLeft / this.frameMs);
-      // A late tick does not catch up in one frame. It gets the most of: LATE_PACE times the even pace, and
-      // what keeps the whole frame near LATE_FRAME_MS given what the rest of a frame costs here. (Twice the
-      // even pace alone gave away speed the machine had: 3× at 250k kept 84% of the clock with frames to spare,
-      // ENGINEER 3 2026-12-09.)
+      // A late tick does not catch up in one frame. It gets the most of: the even pace (a tick's cost over the
+      // frames a tick has), and what keeps the whole frame near LATE_FRAME_MS given what the rest of a frame
+      // costs here. Faster than the even pace only inside that frame cap: a banked tick begins late, so at
+      // twice the even pace EVERY frame of it was a big one (3× at 500k: frames over 50 ms 9.5% -> 14.9%,
+      // ENGINEER 3 2026-12-09). The lateness is made up over more frames: the pace is the dearest recent
+      // tick's, so the lighter ticks end early and the next begins at once.
       const even = est / Math.max(1, DONE_BY * this.baseTickMs / this.speed / this.frameMs);
-      budget = Math.max(MIN_SLICE_MS, Math.min(left / frames, Math.max(LATE_PACE * even, LATE_SLICE_MS, LATE_FRAME_MS - this.otherMs)));
+      budget = Math.max(MIN_SLICE_MS, Math.min(left / frames, Math.max(even, LATE_SLICE_MS, LATE_FRAME_MS - this.otherMs)));
     }
     this._run(budget);
   }
