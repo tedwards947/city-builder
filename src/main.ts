@@ -769,15 +769,20 @@ function planPcPreview(at: { tx: number; ty: number }, q: PcQuote): PcPreview | 
  * would sit under them, the toasts move left so they do not cover its rows.
  */
 let toastsMovedFor = '';
+// The window's width, read when it changes: reading innerWidth every frame, after the HUD writes, forced a layout.
+let viewWidth = window.innerWidth, viewHeight = window.innerHeight;
+const noteViewSize = (): void => { viewWidth = window.innerWidth; viewHeight = window.innerHeight; };
+window.addEventListener('resize', noteViewSize);
+window.addEventListener('orientationchange', noteViewSize);
 function keepToastsClear(): void {
   const open = requestLog.isOpen ? document.getElementById('request-log') : ordinancePanel.isOpen ? document.getElementById('ordinance-panel') : econPanel.isOpen ? document.getElementById('econ-panel') : null;
-  const key = (open ? open.id : '') + ':' + window.innerWidth;
+  const key = (open ? open.id : '') + ':' + viewWidth;
   if (key === toastsMovedFor) return;
   toastsMovedFor = key;
   const toasts = document.getElementById('toast-container');
   if (!toasts) return;
   const half = toasts.offsetWidth / 2 || 140;
-  const centre = window.innerWidth / 2;
+  const centre = viewWidth / 2;
   const panelLeft = open ? open.getBoundingClientRect().left : Infinity;
   // Keep the toasts' right edge 12px clear of the panel, but never push them off the left edge.
   toasts.style.left = centre + half + 12 > panelLeft ? Math.max(half + 8, panelLeft - 12 - half) + 'px' : '';
@@ -1333,7 +1338,7 @@ function updatePanels(now: number): void {
     if (key !== infoAnchorFor) {
       infoAnchorFor = key;
       const x = camera.worldToScreenX(Projection.tileToWorldX(hoverTile.tx + 0.5)), y = camera.worldToScreenY(Projection.tileToWorldY(hoverTile.ty + 0.5));
-      const half = TILE_SIZE * camera.zoom / 2 + 10, W = window.innerWidth, H = window.innerHeight;
+      const half = TILE_SIZE * camera.zoom / 2 + 10, W = viewWidth, H = viewHeight;
       // Room each side leaves between the tile and the pane's far edge (the pane's anchors are in index.html); take the roomier.
       if (W > H) {
         const left = x - half - 8 - 8, right = W - 210 - (x + half + 8);
@@ -1362,8 +1367,8 @@ function updatePanels(now: number): void {
       aimConfirm.update({
         x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
         y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
-      }, window.innerWidth, window.innerHeight, !aim);
-    } else aimConfirm.update(null, window.innerWidth, window.innerHeight);
+      }, viewWidth, viewHeight, !aim);
+    } else aimConfirm.update(null, viewWidth, viewHeight);
   }
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
@@ -1422,7 +1427,8 @@ function updatePanels(now: number): void {
   statMoneyTrend.classList.toggle('up', trend === 'up' || trend === 'up2');
   statMoneyTrend.classList.toggle('down', trend === 'down' || trend === 'down2');
   const net = (income - expenses) * BALANCE.ticksPerDay;
-  statMoneyTrend.title = t('ui.hud.moneyTrend', { amount: (net > 0 ? '+' : '') + formatMoney(net) });
+  const trendTitle = t('ui.hud.moneyTrend', { amount: (net > 0 ? '+' : '') + formatMoney(net) });
+  if (statMoneyTrend.title !== trendTitle) statMoneyTrend.title = trendTitle;   // only when the text changes: an attribute write is a DOM change
   debtUi.update();
   toastPanel.checkFull(state.world);
   setHud(statPop, state.world.stats.population.toLocaleString('en-US'));
