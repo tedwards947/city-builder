@@ -28,6 +28,7 @@ import { waterfrontOn, waterDistance, waterShare, waterfrontLandValue } from '..
 import { festivalLift, liftAt } from '../festival';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
+import { landmarkLandValueReach } from '../landmarks';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
 
 const LV = BALANCE.landValue;
@@ -38,7 +39,7 @@ const DM = BALANCE.demand;
 // layers that reach a tile or so off the roads.
 const REACH = Math.max(2, LV.industryRadius, BALANCE.power.propagationRange, BALANCE.water.propagationRange, 1);
 // Leisure buildings lift land value further out than that (sim/leisure.ts): read when used, the numbers are tuned live.
-const reach = (): number => Math.max(REACH, leisureLandValueReach());
+const reach = (): number => Math.max(REACH, leisureLandValueReach(), landmarkLandValueReach());   // a landmark lifts land value like a leisure building (sim/landmarks.ts)
 
 export class LandValueSystem {
   // Land value is defined on every tile, but away from the city it sits at a

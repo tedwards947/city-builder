@@ -24,6 +24,7 @@ import { BALANCE } from '../data/balance';
 import type { TrafficData } from './TrafficData';
 import { WorldIndex } from './WorldIndex';
 import { CLOVERLEAF_SIZE, footprintTiles, footprintEdge, placementRules, shapeRoles, hasDocks, type PartRole, rampLevel, stationPlatform, overheadPlatform, platformSides, platformLevel } from './buildingShapes';
+import { isLandmarkKind, landmarkRefusal, type LandmarkNeed } from './landmarks';
 import { openWater } from './openWater';
 import { trackBlocker, trackBlocksRoad, besideStationPlatform } from './rail';
 import { layFreeway, linkFreeway, removeFreeway, cloverleafReplaces, freewayEndReplaces, type FreewayShape } from './freeway';
@@ -150,8 +151,10 @@ export interface PlacementCheck {
   noWater: boolean;
   /** Dock tiles that are on water, but water that does not reach the edge of the map (a pond or a lake). */
   notOpenWater: number[];
-  /** Set when the kind is one per city and the city already has one. */
+  /** Set when the kind is one per city and the city already has one (a landmark: as many as it may). */
   alreadyBuilt?: true;
+  /** A landmark whose site or city lacks something it needs (sim/landmarks.ts): the first such thing. */
+  unmet?: LandmarkNeed;
   /** A cloverleaf placed over a freeway or a highway, or a freeway end placed on a run's last two pairs (sim/freeway.ts cloverleafReplaces, freewayEndReplaces): the tiles of each it takes over. Missing when it replaces nothing. */
   replaces?: { freeway: number[]; highway: number[] };
 }
@@ -845,7 +848,10 @@ export class World {
     if (placementRules(kind).onePerCity && this.buildings.some((b) => b.kind === kind)) {
       return { ok: false, offMap: false, blocked, noWater, notOpenWater, alreadyBuilt: true };
     }
-    return { ok: blocked.length === 0 && !noWater, offMap: false, blocked, noWater, notOpenWater, ...(replaces ? { replaces } : {}) };
+    // A landmark: how many the city may have, and what its site or the city must have (sim/landmarks.ts).
+    const refusal = isLandmarkKind(kind) ? landmarkRefusal(this, kind, tiles) : null;
+    if (refusal === 'alreadyBuilt') return { ok: false, offMap: false, blocked, noWater, notOpenWater, alreadyBuilt: true };
+    return { ok: blocked.length === 0 && !noWater && refusal === null, offMap: false, blocked, noWater, notOpenWater, ...(replaces ? { replaces } : {}), ...(refusal ? { unmet: refusal } : {}) };
   }
 
   /**
@@ -857,9 +863,10 @@ export class World {
    * not reach the edge of the map), or 'alreadyBuilt' (the site is free but
    * the kind is one per city and the city has one).
    */
-  placeBlocker(tx: number, ty: number, kind: number, rot = 0): 'offMap' | 'blocked' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | null {
+  placeBlocker(tx: number, ty: number, kind: number, rot = 0): 'offMap' | 'blocked' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | LandmarkNeed | null {
     const c = this.checkPlacement(tx, ty, kind, rot);
-    return c.ok ? null : c.offMap ? 'offMap' : c.blocked.length > 0 ? 'blocked' : c.notOpenWater.length > 0 ? 'notOpenWater' : c.noWater ? 'noWater' : 'alreadyBuilt';
+    // A landmark's unmet need (c.unmet) comes last but one: 'needsHarbor', 'needsPrimeLand' and so on.
+    return c.ok ? null : c.offMap ? 'offMap' : c.blocked.length > 0 ? 'blocked' : c.notOpenWater.length > 0 ? 'notOpenWater' : c.noWater ? 'noWater' : c.unmet ?? 'alreadyBuilt';
   }
 
   /** Whether a `kind` building can be placed with its anchor at (tx, ty). See checkPlacement for the reason. */
