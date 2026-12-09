@@ -52,6 +52,9 @@ describe('a flood in steps', { timeout: 120_000 }, () => {
     const once = new TransitSystem();
     a.tick = 0; a.pinIndex(); once.update(a); a.unpinIndex();
 
+    // A city whose floods fit in one step never makes the spare arrays.
+    expect((once as unknown as { _spare: unknown })._spare).toBe(null);
+
     // The same pass, a few nodes a step.
     TransitSystem.floodPopsAStep = 40;
     const b = buildLivingCity().world;
@@ -72,6 +75,7 @@ describe('a flood in steps', { timeout: 120_000 }, () => {
     expect(midFlood).toBeGreaterThan(20);
     expect(checked).toBeGreaterThan(20);
     expect(pauses).toBeGreaterThan(midFlood);
+    expect((sys as unknown as { _spare: unknown })._spare).not.toBe(null);
     expect(left(b)).toBe(left(a));
 
     // And the next passes, with the spare arrays having been through every field.

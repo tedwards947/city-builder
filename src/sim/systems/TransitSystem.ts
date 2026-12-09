@@ -1289,7 +1289,7 @@ export class TransitSystem {
   /**
    * _flood in steps (System.steps): a pause every `floodPopsAStep` nodes taken off the heap, so one flood of
    * a big city does not hold a frame (it was the last piece of a pass that could not be cut: 20–30 ms on a
-   * full Large map). The new map is made in a SPARE set of arrays and swapped into `field` when it is whole,
+   * full Large map). Only a flood of more nodes than that is split. Its new map is made in a SPARE set of arrays and swapped into `field` when it is whole,
    * so nothing that reads the field while the flood is paused (the overlay, Inspect, the cars) ever sees it
    * half made: it reads the last whole one. The arrays `field` gives up become the spare. That works because
    * every field's arrays are alike off the node list (dist Infinity, doorCap 0: _newField, _clearOffRoad).
@@ -1298,8 +1298,11 @@ export class TransitSystem {
     const roadClass = world.layers.roadClass;
     const zone      = world.layers.zone;
     const dev       = world.layers.devLevel;
-    const spare = this._spare ??= this._newSpare(field.dist.length);
-    const { dist, parent, order, doorCap } = spare;
+    // A flood that cannot be split (no more nodes than a step takes) is made in the field itself, as it always
+    // was, with no pause: so only a city big enough to need the pauses carries the spare arrays.
+    const split = this._nodeCount > TransitSystem.floodPopsAStep;
+    const spare = split ? (this._spare ??= this._newSpare(field.dist.length)) : null;
+    const { dist, parent, order, doorCap } = spare ?? field;
     const roads = this._roads, roadCount = this._roadCount;
     const lots = this._lots, lotCount = this._lotCount;
 
@@ -1377,13 +1380,15 @@ export class TransitSystem {
 
     let count = 0;
     for (;;) {
-      count = this._floodRun(dist, parent, order, count, TransitSystem.floodPopsAStep);
+      count = this._floodRun(dist, parent, order, count, split ? TransitSystem.floodPopsAStep : Infinity);
       if (this._heapSize === 0) break;
       yield;
     }
-    // Whole: swap it in. What the field held becomes the spare for the next flood.
-    spare.dist = field.dist; spare.parent = field.parent; spare.order = field.order; spare.doorCap = field.doorCap;
-    field.dist = dist; field.parent = parent; field.order = order; field.doorCap = doorCap;
+    if (spare) {
+      // Whole: swap it in. What the field held becomes the spare for the next flood.
+      spare.dist = field.dist; spare.parent = field.parent; spare.order = field.order; spare.doorCap = field.doorCap;
+      field.dist = dist; field.parent = parent; field.order = order; field.doorCap = doorCap;
+    }
     field.count = count;
     field.handicapped = handicapped;
   }
