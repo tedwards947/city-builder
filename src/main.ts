@@ -30,6 +30,7 @@ localizeHTML();
 
 import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, type FrameState } from './frameGovernor';
+import { cityRung } from './sim/growthLadder';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -985,6 +986,7 @@ const debtUi = new DebtUi({
   onLoad: () => saveLoadPanel.showLoad(), onNew: () => newGameDialog.show(),
 });
 const statPop   = document.getElementById('stat-pop')!;
+const statTitle = document.getElementById('stat-title')!;   // the city's rung on the growth ladder: Town, City, …
 const statPower = document.getElementById('stat-power')!;
 const statWater  = document.getElementById('stat-water')!;
 const statSewage = document.getElementById('stat-sewage')!;
@@ -1404,6 +1406,10 @@ function updatePanels(now: number): void {
   debtUi.update();
   toastPanel.checkFull(state.world);
   setHud(statPop, state.world.stats.population.toLocaleString('en-US'));
+  {
+    const rung = cityRung(state.world);
+    setHud(statTitle, rung ? t(`ui.ladder.titles.${rung.id}` as 'ui.ladder.titles.town') : '');
+  }
   // Demand / supply; red while demand outruns supply.
   const utility = (el: HTMLElement, demand: number, supply: number) => {
     setHud(el, `${demand} / ${supply}`);

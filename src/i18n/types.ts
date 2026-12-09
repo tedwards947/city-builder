@@ -430,6 +430,17 @@ export interface TranslationSchema {
       title: string;
       body: string;
     };
+    ladder: {
+      titles: { town: string; city: string; bigCity: string; metropolis: string; megacity: string; worldCity: string };
+      reached: { town: string; city: string; bigCity: string; metropolis: string; megacity: string; worldCity: string };
+      biggerTitle: string;
+      biggerBody: string;
+      cities: {
+        banff: string; torshavn: string; juneau: string; monaco: string; cannes: string; santaFe: string; bruges: string;
+        reykjavik: string; kamakura: string; geneva: string; strasbourg: string; florence: string; zurich: string;
+        lisbon: string; copenhagen: string; oslo: string; marseille: string; amsterdam: string;
+      };
+    };
     toolbar: {
       new: string;
       save: string;

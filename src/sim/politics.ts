@@ -15,6 +15,7 @@ import { isAccessRoad, isLimitedAccess } from './roadRules';
 import { trackBlocker } from './rail';
 import { freewayShapeBlocker, freewayShapeTiles, type FreewayShape } from './freeway';
 import type { World } from './World';
+import { announceLadder } from './growthLadder';
 import { ROAD_NONE, ZONE_NONE, ZONE_R, ZONE_I, RAIL_ELEVATED } from './constants';
 import { BALANCE } from '../data/balance';
 import { isServiceCapstone } from './capstones';
@@ -238,6 +239,9 @@ export function payMilestones(
     changePc(world, m.reward, 'milestone');
     world.events.emit('populationMilestone', { population: m.population, reward: m.reward });
   }
+  // The city's title, and the real cities it has grown past (sim/growthLadder.ts).
+  announceLadder(world, world.politics.peakPopulation, population,
+    (at) => ladder.reduce((sum, m) => sum + (m.population === at ? m.reward : 0), 0));
   world.politics.peakPopulation = population;
 }
 

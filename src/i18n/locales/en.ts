@@ -544,6 +544,24 @@ export const en: TranslationSchema = {
       title: "{n} residents",
       body: "The city is growing up",
     },
+    ladder: {
+      titles: { town: "Town", city: "City", bigCity: "Big City", metropolis: "Metropolis", megacity: "Megacity", worldCity: "World City" },
+      reached: {
+        town: "Your village is now a Town",
+        city: "Your town is now a City",
+        bigCity: "Your city is now a Big City",
+        metropolis: "Your city is now a Metropolis",
+        megacity: "Your city is now a Megacity",
+        worldCity: "Your city is now a World City",
+      },
+      biggerTitle: "Bigger than {city}",
+      biggerBody: "Your city has passed {city} (about {n} residents).",
+      cities: {
+        banff: "Banff", torshavn: "Tórshavn", juneau: "Juneau", monaco: "Monaco", cannes: "Cannes", santaFe: "Santa Fe", bruges: "Bruges",
+        reykjavik: "Reykjavík", kamakura: "Kamakura", geneva: "Geneva", strasbourg: "Strasbourg", florence: "Florence", zurich: "Zurich",
+        lisbon: "Lisbon", copenhagen: "Copenhagen", oslo: "Oslo", marseille: "Marseille", amsterdam: "Amsterdam",
+      },
+    },
     toolbar: {
       new: "New city",
       save: "Save",

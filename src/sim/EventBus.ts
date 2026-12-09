@@ -69,6 +69,12 @@ export type CityEvents = {
   // paid `reward` political capital (emitted by PoliticsSystem; also a
   // pcChanged with reason 'milestone', which pcAction does not include).
   populationMilestone: { population: number; reward: number };
+  // The city reached a rung of the growth ladder for the first time (sim/growthLadder.ts): its new title.
+  // `reward` is the political capital a milestone at the same population paid (0 if none; that milestone's
+  // own populationMilestone is emitted just before).
+  cityRung:         { id: string; population: number; reward: number };
+  // The city grew past a real city's population for the first time (`population` is that city's).
+  biggerThan:       { id: string; population: number };
   // The net political-capital change of one finished player action (emitted
   // by CommandHistory): a single click, a whole drag / auto road / zone fill,
   // or one undo or redo step. Nothing is emitted for a net change of zero or
