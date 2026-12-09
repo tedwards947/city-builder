@@ -11,7 +11,7 @@
 //     between its own steps: System.steps);
 //   - nothing changes the city between them: a player's edit, an undo or a
 //     save first finishes the tick in hand (finishTick; World.beforeEdit and
-//     CommandHistory.beforeChange call it), as does the next tick coming due.
+//     CommandHistory.beforeChange call it). The next tick coming due waits for a late one (update).
 // So an edit lands between ticks, as it always did, and the price of one
 // while a tick is in hand is at most the hitch every tick used to be.
 
@@ -48,6 +48,9 @@ export const MAX_FRAME_GAP_MS = 250;
 export const MIN_SLICE_MS = 2;
 /** A spread tick aims to be done this far through the time to the next tick. */
 const DONE_BY = 0.75;
+/** A tick behind its pace gets at most this many times the even pace a frame, and at least LATE_SLICE_MS (ms). */
+const LATE_PACE = 2;
+const LATE_SLICE_MS = 4;
 /** How many past ticks' costs the pacing remembers; the dearest is the estimate (the 4-tick passes are in it). */
 const REMEMBERED = 8;
 
@@ -111,17 +114,28 @@ export class Scheduler {
     // rendering. Time spent hidden (or in a long hitch) is simply not simulated.
     const dt = Math.min(now - this.lastTime, MAX_FRAME_GAP_MS);
     this.lastTime = now;
-    // (A long gap is the loop asleep between ticks, not a slow frame: it is not what a tick's frames will be.)
-    if (dt > 0 && dt <= 50) this.frameMs += (Math.max(dt, 4) - this.frameMs) * 0.1;
+    // (A long gap with no tick in hand is the loop asleep between ticks, not a slow frame: it is not what a
+    // tick's frames will be. With a tick in hand the loop was awake, so a long gap IS a slow frame: a big city
+    // drawn at 20 fps. Leaving those out kept the pace at 60 fps' worth of frames that never came, and the tick
+    // ran late: ENGINEER 3, 1M, 2026-12-09.)
+    if (dt > 0 && (dt <= 50 || this.next >= 0)) this.frameMs += (Math.max(dt, 4) - this.frameMs) * 0.1;
     // Game over is final: the city stands still (only the debug revive clears it).
     const running = !(this.speed === 0 || this.world.budget.gameOver);
     if (running) {
       this.accumulator += dt * this.speed;
       let ticks = 0;
       while (this.accumulator >= this.baseTickMs && ticks < 10) {
-        this.accumulator -= this.baseTickMs;
-        if (this._spread) { this.finishTick(); this._begin(); }
-        else this.tick();
+        if (this._spread) {
+          // The tick in hand is late. The next one waits for it rather than have its rest run in this one frame
+          // (a ~19 ms hitch each tick at 1M); the frames go on at the late pace (_slice). No time is banked
+          // meanwhile: a city too big for the speed runs slower, it does not stutter.
+          if (this.next >= 0) { this.accumulator = Math.min(this.accumulator, this.baseTickMs); break; }
+          this.accumulator -= this.baseTickMs;
+          this._begin();
+        } else {
+          this.accumulator -= this.baseTickMs;
+          this.tick();
+        }
         ticks++;
       }
     }
@@ -217,7 +231,9 @@ export class Scheduler {
       const left = Math.max(est - this.spent, est * 0.25);
       const msLeft = Math.max(0, DONE_BY - this.accumulator / this.baseTickMs) * this.baseTickMs / this.speed;
       const frames = Math.max(1, msLeft / this.frameMs);
-      budget = Math.max(MIN_SLICE_MS, left / frames);
+      // A late tick does not catch up in one frame: at most LATE_PACE times the even pace.
+      const even = est / Math.max(1, DONE_BY * this.baseTickMs / this.speed / this.frameMs);
+      budget = Math.max(MIN_SLICE_MS, Math.min(left / frames, Math.max(LATE_PACE * even, LATE_SLICE_MS)));
     }
     this._run(budget);
   }

@@ -60,7 +60,10 @@ describe('a tick spread over frames', () => {
     const { world, scheduler, ran, frames } = rig(40, 5);     // a 200 ms tick
     let most = 0, before = 0;
     const each = () => { most = Math.max(most, ran.length - before); before = ran.length; };
-    frames(1010, each);                                 // ticks 1 and 2 begin; the first sets the estimate
+    frames(1010, each);                                 // tick 1, with no estimate yet, is late: tick 2 waits for it
+    expect(world.tick).toBe(1);
+    expect(most).toBe(1);                               // and its rest is not run in one frame when tick 2 comes due
+    frames(190, each);                                  // tick 1 ends and sets the estimate; tick 2 begins
     expect(world.tick).toBe(2);
     frames(470, each);
     expect(ran.filter((r) => r.startsWith('2:')).length).toBe(40);
@@ -71,14 +74,45 @@ describe('a tick spread over frames', () => {
     expect(scheduler.inTick).toBe(false);
   });
 
-  it('finishes the tick in hand when the next comes due (3× on a slow machine keeps up)', () => {
+  it('the next tick waits for a late one: its rest is not run in one frame (a city too big for 3× runs slower, without a hitch each tick)', () => {
     const { world, scheduler, ran, frames } = rig(400, 1);    // more than the frames before the next tick can hold
     scheduler.setSpeed(3);
-    frames(700);
+    let most = 0, before = 0;
+    const each = () => { most = Math.max(most, ran.length - before); before = ran.length; };
+    frames(700, each);                                  // four ticks' time
+    expect(world.tick).toBe(1);
+    expect(most).toBe(MIN_SLICE_MS);                    // no estimate yet: the least a frame, also once tick 2 is due
+    frames(6000, each);
     expect(world.tick).toBeGreaterThanOrEqual(3);
-    const done = ran.filter((r) => r.startsWith('1:')).length;
-    expect(done).toBe(400);
     expect(ran.indexOf('2:0')).toBe(400);               // tick 2 began only after all of tick 1
+    expect(ran.indexOf('3:0')).toBe(800);
+    // Paced by what a tick costs (400 ms): about twice the even pace a frame at most, never all that is left.
+    expect(most).toBeLessThanOrEqual(110);
+    expect(most).toBeGreaterThan(40);
+  });
+
+  it('learns the frame time from slow frames while a tick is in hand (a big city drawn at 20 fps)', () => {
+    const world = new World(16, 16, 1);
+    let clock = 0;
+    const ran: number[] = [];
+    const systems: System[] = [];
+    for (let k = 0; k < 60; k++) systems.push({ update: (w) => { clock += 2; ran.push(w.tick); } });   // a 120 ms tick
+    const scheduler = new Scheduler(world, systems, 500, () => clock);
+    scheduler.spread = true;
+    const start = performance.now();
+    scheduler.setSpeed(1);
+    let at = performance.now() - start, late = 0;
+    for (let f = 0; f < 200; f++) {                     // frames of 60 ms: ten seconds
+      at += 60;
+      const tick = world.tick, inTick = scheduler.inTick;
+      scheduler.update(start + at);
+      if (inTick && world.tick === tick && scheduler.msToNextWork() === 0 && at % 500 < 60 && f > 100) late++;
+    }
+    // Once the first tick (no estimate, so slow) is done, each is done within its own half second:
+    // 6 frames of 60 ms hold 120 ms of work, and no tick is still in hand when the next comes due.
+    expect(world.tick).toBeGreaterThanOrEqual(16);      // of 20 ticks' time
+    expect(ran.length).toBeGreaterThanOrEqual(16 * 60 - 60);
+    expect(late).toBe(0);
   });
 
   it('an edit or an undo lands between two systems: the tick in hand goes on after it, with a fresh index', () => {
