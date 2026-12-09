@@ -484,6 +484,8 @@ hh. **Cross station looks** (PM, 2026-12-07; #706). Cosmetic only; the sim is ri
 
 ii. **Cloverleaf grass doesn't match the ground around it** (owner, 2026-12-08). The grass inside the cloverleaf's loops is a different shade or texture from the surrounding land, so it looks pasted on. Graphics: draw it with the map's own ground (same terrain tint, trees and vegetation allowed), or blend it in at the edges (render/freewayArt.ts).
 
+jj. **New commercial tower art** (owner, 2026-12-09; GRAPHICS, backlog). From the landmark art review, the owner liked two office directions for *normal* commercial towers (not landmarks): **A**, a glass tower with a lit crown, and **B**, a brutalist exoskeleton. Add them to the level-3/merged commercial sprite set when there's time (two art gates; docs/SCALE.md; paid images need the owner's OK).
+
 
 
    - **ENGINE's part is built** (spot finder, camera tour, launch rule, Continue / New city / Load, a placeholder title). Still owed: the real showcase save from ENGINEER 3 (replace `public/showcase/showcase.citysave.json`, now a small generated city), and the screen's look and the logo from GRAPHICS (`#title-screen` in `index.html`).
