@@ -34,7 +34,7 @@ import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
 export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'landValue';
-export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
+export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
 export interface ToolbarItem {
@@ -95,6 +95,11 @@ function kindsBuilt(list: readonly { kind: number }[]): Set<number> {
   builtMemo = { list, n: list.length, kinds };
   return kinds;
 }
+/**
+ * The Landmarks button's hooks, set by main.ts to the landmark picker's (ui/LandmarkPanel.ts openLandmarks and
+ * landmarksShown on the current world). Until then the button stays hidden.
+ */
+export const landmarkButton = { shown: (): boolean => false, open: (): void => {} };
 /** Set by main.ts to builtOnce on the current world. */
 export const onePerCity = { built: (_tool: Tool): boolean => false };
 /** Why an item cannot be picked now (locked until a population, or already built), or null. */
@@ -187,6 +192,9 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'nuclearPlant', icon: 'capNuclear', cls: 'tb-cap', tool: 'nuclearPlant', lockedAt: () => capstoneLocks.need('nuclearPlant') },
     { key: 'university', icon: 'capCampus', cls: 'tb-cap', tool: 'university', lockedAt: () => capstoneLocks.need('university') },
   ] },
+  // Landmarks (LATE_GAME_DESIGN.md §1): ~20 unique RCI buildings unlocked by the city's rung, all behind ONE button
+  // that opens their picker (owner: keep the toolbar uncrowded). Shown from the first rung that has one.
+  { key: 'landmarks', icon: 'landmark', cls: 'tb-cap', action: 'landmarks', shown: () => landmarkButton.shown() },
   // Landscape (art/clay-set/landscape-tools.html, owner's pick A1): a brush for trees and water.
   { family: 'landscape', icon: 'tree', items: [
     { key: 'trees', icon: 'tree', tool: 'trees', hotkey: 'k' },

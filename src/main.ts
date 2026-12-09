@@ -83,7 +83,7 @@ import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/
 import { REQUEST_COLOUR } from './render/clay/requestBadges';
 import type { PcPreview } from './ui/pcPreview';
 import type { PcQuote } from './sim/politics';
-import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce } from './ui/Toolbar';
+import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, landmarkButton } from './ui/Toolbar';
 import { buildingUnlocked, unlockPopulation } from './sim/leisure';
 import { EconPanel } from './ui/EconPanel';
 import { ToastPanel } from './ui/ToastPanel';
@@ -725,6 +725,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'budget':     togglePanel('budget'); break;
       case 'ordinances': togglePanel('ordinances'); break;
       case 'requests':   togglePanel('requests'); break;
+      case 'landmarks':  landmarkButton.open(); break;   // the landmark picker (its hooks: ui/Toolbar.ts landmarkButton)
       case 'underground': setUnderground(!underground); break;
       case 'lowBuildings': lowBuildings = !lowBuildings; break;
     }

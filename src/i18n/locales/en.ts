@@ -651,6 +651,7 @@ export const en: TranslationSchema = {
       redo: "Redo",
       ordinances: "Ordinances",
       requests: "Requests",
+      landmarks: "Landmarks",
       roads: "Roads",
       freeways: "Freeways",
       zones: "Zones",
@@ -898,6 +899,7 @@ export const en: TranslationSchema = {
       redo: "Redo the last undone action",
       ordinances: "City-wide ordinances, paid for with political capital",
       requests: "What residents are asking for, and how long is left",
+      landmarks: "Unique buildings that unlock as your city grows",
     },
   },
   zones: {
