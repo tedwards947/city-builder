@@ -919,7 +919,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     gardenTower: "ガーデンタワー",
     marketHall: "マーケットホール",
     officeTower: "シグネチャーオフィスタワー",
-    brewery: "マッドワイザー醸造所",
+    brewery: "マドワイザー醸造所",
     logisticsHub: "物流ハブ",
     riversideLofts: "リバーサイドロフト",
     megaMall: "メガモール",
