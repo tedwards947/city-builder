@@ -668,6 +668,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       redo: "やり直し",
       ordinances: "条例",
       requests: "要望",
+      landmarks: "ランドマーク",
       roads: "道路",
       zones: "ゾーン",
       utilities: "インフラ",
@@ -914,6 +915,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       redo: "元に戻した操作をやり直します",
       ordinances: "市全体の条例。政治資本で支払います",
       requests: "住民が何を求めていて、あとどれくらい残っているか",
+      landmarks: "街の成長とともに解放される特別な建物",
     },
   },
   zones: {

@@ -881,6 +881,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       redo: "重做",
       ordinances: "法令",
       requests: "诉求",
+      landmarks: "地标",
       roads: "道路",
       zones: "分区",
       utilities: "公用设施",
@@ -1153,6 +1154,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       redo: "重做上一次撤销的操作",
       ordinances: "全城法令，使用政治资本支付",
       requests: "居民正在要求什么，以及还剩多长时间",
+      landmarks: "随城市成长解锁的独特建筑",
     },
   },
   zones: {
