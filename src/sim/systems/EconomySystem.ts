@@ -1,3 +1,4 @@
+import { landmarkTax, landmarkResidents } from '../landmarkCapacity';
 import { levelWeight } from '../lots';
 import { trackMaintenance, railFareIncome } from '../rail';
 import { freewayMaintenance } from '../freeway';
@@ -71,6 +72,9 @@ export class EconomySystem {
         income += levelWeight(dev[i]) * baseRate * lvMult * eduMult * sickMult * ordinance;
       }
     }
+    // Landmarks (sim/landmarkCapacity.ts): their residents, and tax on their homes, jobs and shops. Nothing with none.
+    income += landmarkTax(world, shopIncome, industryIncome);
+    population += landmarkResidents(world);
     // The city's tax level scales all tax income (exactly 1 at the neutral level).
     const taxBase = income;
     income *= taxIncomeMult(world.budget.taxLevel);
