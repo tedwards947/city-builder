@@ -353,9 +353,27 @@ export function roadTrafficCars(tx: number, ty: number, cls: number, around: rea
   return count;
 }
 
-// One baked picture per look (colour, kind, heading, braking), remembered with
-// the tile size it was baked at.
-const baked = new Map<number, { canvas: HTMLCanvasElement; tile: number }>();
+// Every look (colour, kind, heading, braking) baked into ONE atlas canvas at the tile size, a cell each: thousands
+// of cars a frame drawn from one image batch on the GPU, where ~190 separate small canvases cost over twice as much
+// (ENG3's GPU benchmark, 2026-12-08: 5,400 cars 33 ms from separate canvases, 14 ms from one atlas).
+const LOOKS = CAR_COLOURS.length * 3 * 4 * 2;
+let atlas: { canvas: HTMLCanvasElement; tile: number; cell: number } | null = null;
+const lookKey = (colour: number, kind: number, heading: number, braking: boolean): number => ((colour * 3 + kind) * 4 + heading) * 2 + (braking ? 1 : 0);
+
+/** Bakes every car look at tile size `T` into one canvas, a `cell`-wide square each, in key order, 16 to a row. */
+function bakeAtlas(T: number): { canvas: HTMLCanvasElement; tile: number; cell: number } {
+  const cell = Math.ceil(TRUCK_LEN * T + T * 0.08) + 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = cell * 16; canvas.height = cell * Math.ceil(LOOKS / 16);
+  const c = canvas.getContext('2d');
+  if (c) for (let colour = 0; colour < CAR_COLOURS.length; colour++) for (let kind = 0; kind < 3; kind++) for (let heading = 0; heading < 4; heading++) for (const braking of [false, true]) {
+    const key = lookKey(colour, kind, heading, braking), car = bakeCar(T, colour, kind as CarKind, heading, braking);
+    // Centred in its cell exactly as it was centred on the car before (its own canvas's middle on the car's centre).
+    const ox = (key % 16) * cell + Math.floor((cell - car.width) / 2), oy = Math.floor(key / 16) * cell + Math.floor((cell - car.height) / 2);
+    c.drawImage(car, ox, oy);
+  }
+  return { canvas, tile: T, cell };
+}
 
 // Zoom smoothing (see RebakeBudget.ts): while the tile size is changing, a car
 // baked at another size is drawn stretched; once the size has held still it is
@@ -412,28 +430,17 @@ function bakeCar(T: number, colourIdx: number, kind: CarKind, heading: number, b
 
 /** Draws the first `count` cars from `roadTrafficCars` for the tile whose top-left corner is (sx, sy). */
 export function drawTrafficCars(ctx: Ctx, cars: readonly TrafficCar[], count: number, sx: number, sy: number, T: number): void {
+  if (count === 0) return;
+  // The first sight bakes at once; at a new size, wait for the zoom to settle and for budget (stretch the old one till then).
+  if (!atlas || (atlas.tile !== T && rebake.allow(T))) atlas = bakeAtlas(T);
+  const { canvas, cell } = atlas, k = T / atlas.tile, exact = atlas.tile === T, d = cell * k;
   for (let n = 0; n < count; n++) {
     const car = cars[n];
     const heading = car.dx > 0 ? 0 : car.dy > 0 ? 1 : car.dx < 0 ? 2 : 3;
-    const key = ((car.colour * 3 + car.kind) * 4 + heading) * 2 + (car.braking ? 1 : 0);
-    let entry = baked.get(key);
-    if (!entry) {
-      entry = { canvas: bakeCar(T, car.colour, car.kind, heading, car.braking), tile: T };
-      baked.set(key, entry);
-    } else if (entry.tile !== T) {
-      // Outside a frame (or at another size) bake at once; inside one, wait
-      // for the size to settle and for budget.
-      if (rebake.allow(T)) {
-        entry.canvas = bakeCar(T, car.colour, car.kind, heading, car.braking);
-        entry.tile = T;
-      }
-    }
+    const key = lookKey(car.colour, car.kind, heading, car.braking);
+    const ax = (key % 16) * cell, ay = Math.floor(key / 16) * cell;
     const cx = sx + car.x * T, cy = sy + car.y * T;
-    if (entry.tile === T) {
-      ctx.drawImage(entry.canvas, Math.round(cx - entry.canvas.width / 2), Math.round(cy - entry.canvas.height / 2));
-    } else {
-      const k = T / entry.tile, w = entry.canvas.width * k, h = entry.canvas.height * k;
-      ctx.drawImage(entry.canvas, cx - w / 2, cy - h / 2, w, h);
-    }
+    if (exact) ctx.drawImage(canvas, ax, ay, cell, cell, Math.round(cx - cell / 2), Math.round(cy - cell / 2), cell, cell);
+    else ctx.drawImage(canvas, ax, ay, cell, cell, cx - d / 2, cy - d / 2, d, d);
   }
 }
