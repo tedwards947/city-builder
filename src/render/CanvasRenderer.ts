@@ -9,7 +9,7 @@
 //   clay/*             sprites, trees, roads and cars, badges, routes
 
 import { drawViewHighlight } from './viewHighlight';
-import { drawLeisureBuilding } from './clay/leisureArt';
+import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
 import { drawCapstoneFlights } from './clay/capstoneAnim';
 import { isLeisureKind } from '../sim/leisure';
@@ -416,6 +416,9 @@ export class CanvasRenderer {
         drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_SUBWAY);
       }
     }
+
+    // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
+    drawLeisurePins(ctx);
 
     // 2c. The Neighbourhoods view (debug-only): cell borders, trust tints, identity labels.
     if (overlay === 'neighbourhoods' && !bare) this._neighbourhoods.draw(ctx, world, camera, bounds, ts);

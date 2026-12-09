@@ -135,9 +135,21 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   }
   if (status.connected) {
     const progress = gameOn ? Math.min(1, status.phase + frac * (1 - status.phase) / Math.max(1, status.ticksLeft)) : -1;
-    drawPin(ctx, X(0.5), Y(1.08), tile, stadiumPinLabel(status), gameOn, sec, progress);
+    // Kept and drawn later (drawLeisurePins), over everything that stands: the pin floats above the bowl, and a
+    // freeway deck or a train over the road in front was drawn over it (owner, 2026-12-09).
+    pendingPin = { x: X(0.5), y: Y(1.08), tile, label: stadiumPinLabel(status), gameOn, sec, progress };
   }
   return true;
+}
+
+/** The stadium's countdown pin this frame (there is one stadium a city), drawn by drawLeisurePins. */
+let pendingPin: { x: number; y: number; tile: number; label: string; gameOn: boolean; sec: number; progress: number } | null = null;
+
+/** Draws the pins kept this frame (the stadium's countdown), over the freeway, trains and buildings; then forgets them. */
+export function drawLeisurePins(ctx: CanvasRenderingContext2D): void {
+  const p = pendingPin;
+  pendingPin = null;
+  if (p) drawPin(ctx, p.x, p.y, p.tile, p.label, p.gameOn, p.sec, p.progress);
 }
 
 /** The 2-tile entrance plaza below the bowl (offsets (1,4) and (2,4)): concrete paving like the bowl's own forecourt. */
