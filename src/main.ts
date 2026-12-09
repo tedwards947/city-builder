@@ -159,8 +159,8 @@ resize();
 const SPREAD_TICKS = new URLSearchParams(location.search).get('spread') !== 'off';
 // `?edits=wait`: an edit waits for the whole tick in hand, as before (Scheduler.editsFinishTick), to compare.
 const EDITS_WAIT = new URLSearchParams(location.search).get('edits') === 'wait';
-// `?flood=bucket`: TRIAL of a bucket queue for the traffic route search (TransitSystem.floodQueue), to compare. `?flood=heap` (the default) is the binary heap.
-if (new URLSearchParams(location.search).get('flood') === 'bucket') TransitSystem.floodQueue = 'bucket';
+// `?flood=heap`: the traffic route search on its old binary heap in place of the bucket queue (TransitSystem.floodQueue), to compare or as a way back.
+if (new URLSearchParams(location.search).get('flood') === 'heap') TransitSystem.floodQueue = 'heap';
 
 // ── Mutable game state ────────────────────────────────────────────────────────
 // Single object so closures always see the current world/history/scheduler.

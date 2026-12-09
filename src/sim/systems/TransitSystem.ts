@@ -199,7 +199,7 @@ export class TransitSystem {
   private _heapKey!: Float32Array;
   private _heapId!: Int32Array;
   private _heapSize = 0;
-  // The bucket queue (TRIAL, TransitSystem.floodQueue = 'bucket'): see _qPush.
+  // The bucket queue (TransitSystem.floodQueue = 'bucket', the default): see _qPush.
   private _bHead: Int32Array | null = null;   // per bucket: its first entry, -1 = empty
   private _bNext = new Int32Array(0);         // per entry: the next in its bucket
   private _bId = new Int32Array(0);
@@ -1942,8 +1942,8 @@ export class TransitSystem {
   }
 
   /**
-   * TRIAL (owner 2026-12-09; off unless TransitSystem.floodQueue is 'bucket'): a bucket queue for the flood in
-   * place of the binary heap. A bucket is HALF the least travel cost of any node wide, and every step from a
+   * The flood's queue: a bucket queue (the default since 2026-12-09: ENGINEER 3 measured a quarter off the whole
+   * sim at 1M) in place of the binary heap, which stays as `'heap'` (`?flood=heap`, `FLOOD_QUEUE=heap` in Node). A bucket is HALF the least travel cost of any node wide, and every step from a
    * node to the next costs at least that least cost, so a node is never reached more cheaply from another in
    * its own bucket: the nodes of a bucket can be taken in any order and the travel times come out the same as
    * the heap's. Only which of two ways of EQUAL time is kept (`parent`) and the order nodes of nearly equal
@@ -1951,9 +1951,9 @@ export class TransitSystem {
    * lists every parent before its children. Keys past the last bucket go to the heap, which is taken from once
    * the buckets are empty (all its keys are higher), so a long or slow way costs speed, not rightness.
    */
-  static floodQueue: 'heap' | 'bucket' = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.FLOOD_QUEUE === 'bucket' ? 'bucket' : 'heap';
+  static floodQueue: 'heap' | 'bucket' = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.FLOOD_QUEUE === 'heap' ? 'heap' : 'bucket';
 
-  /** Buckets of the trial bucket queue: keys past them go to the heap. */
+  /** Buckets of the bucket queue: keys past them go to the heap. */
   static floodBuckets = 1 << 16;
 
   /** Empty the bucket queue and size its buckets for the flood about to begin (after the costs are set). */
