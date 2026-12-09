@@ -8,6 +8,7 @@
 //   flatTiles.ts       the flat look used in the static layer
 //   clay/*             sprites, trees, roads and cars, badges, routes
 
+import { drawLandmarkArt } from './clay/landmarkArt';
 import { heatStrength, drawHeatHaze } from './heatHaze';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
@@ -1040,6 +1041,8 @@ export class CanvasRenderer {
       const tile = camera.zoom * TILE_SIZE, status = kind === BUILDING_STADIUM ? eventStatus(world) : null;   // exact: see the merged lots
       if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick)) return;
     }
+    // A landmark's painted art (clay/landmarkArt.ts); one with none yet keeps its placeholder block.
+    if (drawLandmarkArt(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, camera.zoom * TILE_SIZE)) return;
     const sprite = n === box.maxY - box.minY + 1 && buildingShape(kind).length === n * n ? bigClaySprite(kind) : undefined;
     if (!sprite) {
       noteMotion(kind === BUILDING_SEAPORT ? MOTION_FPS : STEPPED_FPS);   // cranes; a stand-in's smoke

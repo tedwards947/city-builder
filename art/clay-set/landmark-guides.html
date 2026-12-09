@@ -1,0 +1,88 @@
+<!doctype html><meta charset="utf-8"><title>Landmark guides</title>
+<body style="margin:0;background:#222">
+<script>
+// True-scale massing guides for the Big City landmarks, on the anchors' camera (art/clay-set/ref/anchor-4x4.png):
+// a plot slab seen from the front and above, its depth 723/852 of its width per tile, and blocks at 11 px a floor
+// per 101 px of tile (docs/SCALE.md). Magenta background, like every raw sprite.
+const DEPTH = 723 / 852, FLOOR = 11 / 101, LIP = 0.08;
+function guide(w, d, tile, draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
+  g.fillStyle = '#ff00ff'; g.fillRect(0, 0, 1024, 1024);
+  const W = w * tile, D = d * tile * DEPTH, x0 = (1024 - W) / 2, yb = 940 - LIP * tile, y0 = yb - D;
+  // slab: top, then the lip
+  g.fillStyle = '#9aa38e'; g.beginPath(); g.roundRect(x0, y0, W, D, 10); g.fill();
+  g.fillStyle = '#6f6a5f'; g.fillRect(x0, yb - 4, W, LIP * tile + 4);
+  const X = u => x0 + u * tile, Y = v => y0 + v * tile * DEPTH, H = f => f * FLOOR * tile;
+  const items = [];
+  const api = {
+    box(u, v, bw, bd, f, top, front, b = 0, deco) { items.push({ k: 'box', u, v, bw, bd, f, b, top, front, deco }); },
+    flat(u, v, bw, bd, col) { items.push({ k: 'flat', u, v, bw, bd, col, f: 0, b: -1 }); },
+    cyl(u, v, r, f, top, front) { items.push({ k: 'cyl', u, v, bw: 2 * r, bd: 2 * r, r, f, b: 0, top, front }); },
+    vault(u, v, bw, bd, f, b, top, front) { items.push({ k: 'vault', u, v, bw, bd, f, b, top, front }); },
+  };
+  draw(api);
+  items.sort((a, b) => (a.b - b.b) || ((a.v + a.bd) - (b.v + b.bd)));
+  for (const it of items) {
+    const x = X(it.u), w2 = it.bw * tile, yt = Y(it.v), yf = Y(it.v + it.bd);
+    if (it.k === 'flat') { g.fillStyle = it.col; g.fillRect(x, yt, w2, yf - yt); continue; }
+    const z0 = H(Math.max(0, it.b)), z1 = z0 + H(it.f);
+    if (it.k === 'cyl') {
+      const cx = x + w2 / 2, rr = w2 / 2, ry = rr * DEPTH;
+      g.fillStyle = it.front; g.fillRect(cx - rr, yf - ry - z1, 2 * rr, z1 - z0); g.beginPath(); g.ellipse(cx, yf - ry - z0, rr, ry, 0, 0, Math.PI); g.fill();
+      g.fillStyle = it.top; g.beginPath(); g.ellipse(cx, yf - ry - z1, rr, ry, 0, 0, 7); g.fill(); continue;
+    }
+    // front face, then top (a vault: a half-round roof over its top)
+    g.fillStyle = it.front; g.fillRect(x, yf - z1, w2, z1 - z0);
+    if (it.deco === 'floors') { g.fillStyle = 'rgba(0,0,0,0.18)'; for (let k = 1; k < it.f; k++) g.fillRect(x + 4, yf - z0 - H(k), w2 - 8, 2); }
+    if (it.deco === 'doors') { g.fillStyle = '#4a4f55'; const n = Math.round(it.bw * 2.2); for (let k = 0; k < n; k++) g.fillRect(x + 6 + k * (w2 - 12) / n, yf - z0 - H(1.2), (w2 - 12) / n - 6, H(1.2)); }
+    if (it.k === 'vault') {
+      const rise = H(it.f);
+      g.fillStyle = it.top; g.fillRect(x, yt - z0, w2, yf - yt);
+      g.beginPath(); g.moveTo(x, yf - z0); g.lineTo(x, yt - z0 - rise * 0.2); g.quadraticCurveTo(x + w2 / 2, yt - z0 - rise * 1.6, x + w2, yt - z0 - rise * 0.2); g.lineTo(x + w2, yf - z0); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2; for (let k = 1; k < it.bw * 4; k++) { g.beginPath(); g.moveTo(x + k * w2 / (it.bw * 4), yt - z0); g.lineTo(x + k * w2 / (it.bw * 4), yf - z0); g.stroke(); }
+    } else { g.fillStyle = it.top; g.fillRect(x, yt - z1, w2, yf - yt); }
+  }
+  return c;
+}
+const C = { con: '#d8d2c6', conF: '#b3ad a0'.replace(' ', ''), gl: '#a9cbe0', glF: '#7fa6be', brick: '#b0624a', brickF: '#8a4634', st: '#e4e7ea', stF: '#bfc5ca', cu: '#c98a4a', green: '#6fa65e', pave: '#cfcac0', road: '#7d7f80' };
+window.GUIDES = {
+  'garden-tower': () => guide(3, 3, 253, a => {
+    a.flat(0.85, 0.85, 1.3, 2.0, C.green);
+    a.box(0.15, 0.15, 2.7, 0.7, 10, C.con, '#b9b2a5', 0, 'floors');
+    a.box(0.15, 0.85, 0.7, 1.6, 10, C.con, '#b9b2a5', 0, 'floors');
+    a.box(2.15, 0.85, 0.7, 1.6, 10, C.con, '#b9b2a5', 0, 'floors');
+    a.box(0.15, 2.45, 0.85, 0.4, 6, C.con, '#b9b2a5', 0, 'floors');
+    a.box(2.0, 2.45, 0.85, 0.4, 6, C.con, '#b9b2a5', 0, 'floors');
+  }),
+  'market-hall': () => guide(4, 3, 213, a => {
+    a.flat(0, 2.15, 4, 0.85, C.pave);
+    a.box(0.2, 0.25, 3.6, 1.85, 3, C.con, '#b9b2a5', 0, 'doors');
+    a.vault(0.2, 0.25, 3.6, 1.85, 2.4, 3, C.gl, C.glF);
+    for (let k = 0; k < 5; k++) a.box(0.35 + k * 0.7, 2.35, 0.45, 0.35, 0.9, ['#d65a4a', '#e3b94a', '#4f86c6', '#5aa868', '#e9e6dc'][k], 'rgba(0,0,0,0.25)');
+  }),
+  'signature-office': () => guide(2, 2, 200, a => {
+    a.flat(0.05, 1.75, 1.9, 0.2, C.pave);
+    a.box(0.1, 0.1, 1.8, 1.65, 2, '#cfc9bd', '#a9a397', 0, 'floors');
+    a.box(0.2, 0.3, 1.45, 1.35, 8, C.gl, C.glF, 2, 'floors');
+    a.box(0.4, 0.15, 1.4, 1.35, 8, C.gl, C.glF, 10, 'floors');
+    a.box(0.25, 0.35, 1.35, 1.25, 8, C.gl, C.glF, 18, 'floors');
+  }),
+  'mudweiser': () => guide(5, 4, 170, a => {
+    a.flat(0, 2.5, 5, 1.5, C.road);
+    a.box(0.2, 0.3, 2.4, 2.0, 5, C.brick, C.brickF, 0, 'floors');
+    a.box(2.8, 0.5, 1.4, 1.6, 4, C.brick, C.brickF, 0, 'floors');
+    a.cyl(3.0, 0.75, 0.32, 1.3, C.cu, '#9b6534');
+    a.cyl(3.65, 0.75, 0.32, 1.3, C.cu, '#9b6534');
+    for (let k = 0; k < 3; k++) a.cyl(0.35 + k * 0.72, 2.7, 0.3, 9, C.st, C.stF);
+    a.box(1.2, 0.9, 0.3, 0.3, 3, '#3d6b3a', '#2b4d29', 5);
+    a.box(4.3, 2.6, 0.6, 1.2, 1.4, '#8a8f94', '#6d7277', 0, 'doors');
+  }),
+  'logistics-hub': () => guide(6, 4, 142, a => {
+    a.flat(0, 2.3, 6, 1.7, C.road);
+    a.box(0.2, 0.2, 2.2, 2.0, 10, C.st, C.stF, 0, 'floors');
+    a.box(2.6, 0.3, 3.2, 1.7, 2, '#e9e9e4', '#c8cbcc', 0, 'doors');
+    const cols = ['#d65a4a', '#4f86c6', '#e3b94a', '#5aa868', '#8d949c'];
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) a.box(0.3 + i * 0.92, 2.55 + j * 0.62, 0.82, 0.48, 1 + ((i + j) % 3) * 0.95, cols[(i + 2 * j) % 5], 'rgba(0,0,0,0.3)');
+  }),
+};
+</script>
