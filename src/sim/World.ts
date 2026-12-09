@@ -326,7 +326,7 @@ export class World {
    * ~7 ms on a full Large map); tests and tools, which often write layers directly, rebuild every tick.
    */
   pinIndex(ifChanged = false): void {
-    if (!ifChanged || this._indexStale || !this._index) {
+    if (!ifChanged || this._indexStale || !this._index || this.grid.edits !== this._indexEdits) {
       this._indexPinned = false;
       this._indexStale = true;
       void this.index;
@@ -335,6 +335,7 @@ export class World {
   }
 
   unpinIndex(): void {
+    if (!this._indexPinned) return;
     this._indexPinned = false;
     // What the tick's systems marked dirty is not a change to the index: their adding or removing sets _indexStale.
     this._indexEdits = this.grid.edits;

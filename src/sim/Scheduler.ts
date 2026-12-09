@@ -69,6 +69,12 @@ export class Scheduler {
   private readonly costs: number[] = [];   // what the last few ticks cost, ms
   private frameMs = 16;              // a running average of the time between frames
   private editsSeen = -1;            // grid.edits when the last spread tick ended
+  private repin = false;             // the index was unpinned for an edit mid-tick: pin it again before the next system
+  /**
+   * An edit from outside the simulation waits for the whole of the tick in hand (true), or only for the
+   * system that is part done (false, the default): see beforeEdit. For comparing (`?edits=wait` in the game).
+   */
+  editsFinishTick = false;
 
   constructor(world: World, systems: System[], baseTickMs = 500, clock: () => number = () => performance.now()) {
     this.world = world;
@@ -81,7 +87,7 @@ export class Scheduler {
   set spread(on: boolean) {
     if (!on) this.finishTick();
     this._spread = on;
-    this.world.beforeEdit = on ? () => this.finishTick() : null;
+    this.world.beforeEdit = on ? () => this.beforeEdit() : null;
     this.world.indexOnChange = on;
   }
 
@@ -135,12 +141,32 @@ export class Scheduler {
   }
 
   /**
-   * Run what is left of the spread tick in hand, now. Call before anything that changes the city from outside
-   * the simulation, or reads it whole (a save). Does nothing with no tick in hand, or from inside a system.
+   * Run what is left of the spread tick in hand, now. Call before anything that reads the city whole (a save)
+   * or works on what a system keeps (traffic's recompute). An edit calls beforeEdit instead. Does nothing with
+   * no tick in hand, or from inside a system.
    */
   finishTick(): void {
     if (this.next < 0 || this.working) return;
     this._run(Infinity);
+  }
+
+  /**
+   * Call before anything that changes the city from outside the simulation (a command, an undo, a tool's
+   * World call). With a spread tick in hand, the system that is part done runs its steps out (a system never
+   * meets an edit halfway through its work), and the edit then lands BETWEEN two systems: the tick's remaining
+   * systems run on the coming frames and see it, with a fresh city index. So an edit on a big city waits for
+   * what is left of one system, not of the whole tick (which was the old tick hitch moved to the click: up to
+   * ~270 ms on a full Large map, docs/TICK_SPREAD_LAB.md). The city comes out as from a tick run at once with
+   * the edit made between those two systems. Does nothing with no tick in hand, or from inside a system.
+   */
+  beforeEdit(): void {
+    if (this.next < 0 || this.working) return;
+    if (this.editsFinishTick) { this._run(Infinity); return; }
+    if (this.steps) this._run(Infinity, true);
+    if (this.next < 0) return;
+    // The edit, and whatever reads the index before the tick goes on, see the city as it is.
+    this.world.unpinIndex();
+    this.repin = true;
   }
 
   private _begin(): void {
@@ -156,6 +182,7 @@ export class Scheduler {
 
   private _end(): void {
     this.next = -1;
+    this.repin = false;
     this.world.unpinIndex();
     this.editsSeen = this.world.grid.edits;
     this.costs.push(this.spent);
@@ -177,12 +204,17 @@ export class Scheduler {
     this._run(budget);
   }
 
-  /** Run the tick's next systems, or steps of one, until `budgetMs` is used up (always at least one). */
-  private _run(budgetMs: number): void {
+  /**
+   * Run the tick's next systems, or steps of one, until `budgetMs` is used up (always at least one).
+   * `oneSystem`: stop when the system that is part done ends.
+   */
+  private _run(budgetMs: number, oneSystem = false): void {
     const t0 = this.clock();
     let t = t0;
     this.working = true;
     try {
+      // An edit was made since the last system ran (beforeEdit): the rest of the tick shares a fresh index.
+      if (this.repin) { this.repin = false; this.world.pinIndex(true); }
       do {
         const sys = this.systems[this.next];
         if (!this.steps && !sys.steps) { sys.update(this.world); this.next++; }
@@ -193,7 +225,7 @@ export class Scheduler {
           else if (r.value === NEXT_FRAME && budgetMs !== Infinity) { t = this.clock(); break; }
         }
         t = this.clock();
-      } while (this.next < this.systems.length && t - t0 < budgetMs);
+      } while (this.next < this.systems.length && t - t0 < budgetMs && !(oneSystem && !this.steps));
     } catch (e) {
       // As with a tick run at once: the rest of the tick is dropped and the error goes up.
       this.next = this.systems.length;

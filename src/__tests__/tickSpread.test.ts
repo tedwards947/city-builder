@@ -10,6 +10,9 @@ import { createSystems } from '../sim/createSystems';
 import { CommandHistory } from '../commands/CommandHistory';
 import { SaveManager } from '../persistence/SaveManager';
 import { restoreTile, snapshotTile } from '../commands/Command';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
+import { BuildRoadCommand } from '../commands/BuildRoadCommand';
+import { PaintZoneCommand } from '../commands/PaintZoneCommand';
 import { ROAD_NONE, ZONE_NONE, BUILDING_NONE, ZONE_R } from '../sim/constants';
 import { buildLivingCity } from './fixtures/testCity';
 import { BALANCE } from '../data/balance';
@@ -78,7 +81,42 @@ describe('a tick spread over frames', () => {
     expect(ran.indexOf('2:0')).toBe(400);               // tick 2 began only after all of tick 1
   });
 
-  it('finishes it before an edit, a command, an undo and a save; a pause lets it run on', async () => {
+  it('an edit or an undo lands between two systems: the tick in hand goes on after it, with a fresh index', () => {
+    const world = new World(16, 16, 1);
+    let clock = 0;
+    const seen: string[] = [];
+    const systems: System[] = [];
+    for (let k = 0; k < 10; k++) systems.push({ update: (w) => { clock++; seen.push(`${k}:${w.index.roadCount}`); } });
+    const scheduler = new Scheduler(world, systems, 500, () => clock);
+    scheduler.spread = true;
+    scheduler.setSpeed(1);
+    const start = performance.now();
+    let at = performance.now() - start;
+    while (!scheduler.inTick) scheduler.update(start + (at += 16));
+    const ranBefore = seen.length;
+    expect(ranBefore).toBeLessThan(10);
+    world.setRoad(3, 3, 1);                             // from outside the sim, mid-tick
+    expect(scheduler.inTick).toBe(true);                // the tick did not run out
+    expect(seen.length).toBe(ranBefore);
+    expect(world.index.roadCount).toBe(1);              // readers see the city as it is
+    const history = new CommandHistory(world);
+    history.beforeChange = () => scheduler.beforeEdit();
+    history.undo();
+    expect(seen.length).toBe(ranBefore);
+    while (scheduler.inTick) scheduler.update(start + (at += 16));
+    expect(seen.length).toBe(10);
+    expect(seen.slice(0, ranBefore).every((r) => r.endsWith(':0'))).toBe(true);
+    expect(seen.slice(ranBefore).every((r) => r.endsWith(':1'))).toBe(true);   // the rest of the tick saw the road
+
+    // With editsFinishTick, as before: the whole tick first.
+    scheduler.editsFinishTick = true;
+    while (!scheduler.inTick) scheduler.update(start + (at += 16));
+    world.setRoad(4, 3, 1);
+    expect(scheduler.inTick).toBe(false);
+    expect(seen.length).toBe(20);
+  });
+
+  it('finishes it before a save and a whole tick; a pause lets it run on', async () => {
     const begin = () => {
       const r = rig(10, 1);
       r.frames(520);
@@ -86,17 +124,6 @@ describe('a tick spread over frames', () => {
       return r;
     };
     let r = begin();
-    r.world.setRoad(3, 3, 1);
-    expect(r.scheduler.inTick).toBe(false);
-    expect(r.ran.length).toBe(10);
-
-    r = begin();
-    const history = new CommandHistory(r.world);
-    history.beforeChange = () => r.scheduler.finishTick();
-    history.undo();
-    expect(r.ran.length).toBe(10);
-
-    r = begin();
     const manager = new SaveManager({ save: async () => {} } as never);
     manager.beforeSave = () => r.scheduler.finishTick();
     manager.exportGame(r.world, 'x');
@@ -168,9 +195,12 @@ describe('a system in steps', () => {
     expect(scheduler.inTick).toBe(false);
   });
 
-  it('is run to its end, and the systems after it, when the tick must finish', () => {
+  it('is run to its end before an edit; the systems after it when the tick must finish', () => {
     const { world, scheduler, ran } = stepped();
     world.setRoad(3, 3, 1);
+    expect(ran).toEqual(['a', 'b1', 'b2', 'b3']);       // b was part done: it ends, and the edit lands before c
+    expect(scheduler.inTick).toBe(true);
+    scheduler.finishTick();
     expect(ran).toEqual(['a', 'b1', 'b2', 'b3', 'c']);
     expect(scheduler.inTick).toBe(false);
     scheduler.tick();                                   // a tick at once goes through update()
@@ -371,11 +401,6 @@ const DURING: Record<number, new () => System> = { 16: TransitSystem, 20: VibeSy
 
 describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
   it('give the same city, edits and all', () => {
-    // At once: each edit between two ticks.
-    const a = buildLivingCity().world;
-    const once = new Scheduler(a, createSystems().systems);
-    for (let k = 1; k <= TICKS; k++) { once.tick(); EDITS[k]?.(a); }
-
     // Spread: two systems a frame; each edit made while its tick is still in hand.
     const b = buildLivingCity().world;
     let clock = 0;
@@ -387,6 +412,8 @@ describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
     let at = performance.now() - start, midTick = 0, edited = 0, frames = 0, paused = 0;
     const inner = spread as unknown as { next: number; steps: unknown };
     const done = new Set<number>();
+    const landed: Record<number, number> = {};   // tick → the system the edit landed before
+    let resumed = 0;
     while (!(b.tick === TICKS && !spread.inTick) && frames++ < 100_000) {
       at += 16;
       spread.update(start + at);
@@ -397,14 +424,145 @@ describe('spread ticks against ticks run at once', { timeout: 120_000 }, () => {
         if (during) paused++;
         if (spread.inTick) edited++;
         done.add(b.tick);
+        const wasInTick = spread.inTick;
         edit(b);
-        expect(spread.inTick).toBe(false);
+        // The system part done ran out, and the edit landed before the next one.
+        expect(inner.steps).toBe(null);
+        landed[b.tick] = spread.inTick ? inner.next : bSystems.length;
+        if (during) expect(bSystems[landed[b.tick] - 1]).toBeInstanceOf(during);
+        if (wasInTick && landed[b.tick] < bSystems.length) resumed++;
       }
+    }
+    expect(resumed).toBeGreaterThan(0);                  // a tick went on after an edit
+
+    // At once: each tick's systems in turn, each edit between the same two systems as above.
+    const a = buildLivingCity().world;
+    const aSystems = createSystems().systems;
+    for (let k = 1; k <= TICKS; k++) {
+      a.tick++;
+      a.pinIndex();
+      for (let q = 0; q < aSystems.length; q++) {
+        if (landed[k] === q) { a.unpinIndex(); EDITS[k](a); a.pinIndex(); }
+        aSystems[q].update(a);
+      }
+      a.unpinIndex();
+      if (landed[k] === aSystems.length) EDITS[k](a);
     }
     expect(b.tick).toBe(TICKS);
     expect(midTick).toBeGreaterThan(TICKS * 3);          // it really was spread
     expect(edited).toBe(Object.keys(EDITS).length);      // and every edit met a tick in hand
     expect(paused).toBe(3);                              // three of them with a system part done: traffic, vibe, growth
     expect(fingerprint(b)).toEqual(fingerprint(a));
+  });
+
+  it('many commands and undos at any moment of a tick: the city of the same commands made between the same systems at once', () => {
+    // An action is picked by a number, from the city as it stands (the same city in both runs at that moment).
+    const act = (w: World, h: CommandHistory, pick: number): void => {
+      const ix = w.index, { width } = w.grid;
+      const kind = pick % 5, r = Math.floor(pick / 5);
+      if (kind === 4) { h.undo(); return; }
+      if (kind === 2 && r % 2 === 0 && w.buildings.length > 0) { const bld = w.buildings[r % w.buildings.length]; h.run(new BulldozeCommand(bld.tx, bld.ty)); return; }   // a service building, a plant, a station
+      if (kind === 3 && ix.zonedCount > 0) { const i = ix.zoned[r % ix.zonedCount]; h.run(new BulldozeCommand(i % width, (i / width) | 0)); return; }
+      if (ix.roadCount === 0) return;
+      const i = ix.roads[r % ix.roadCount], x = i % width, y = (i / width) | 0;
+      if (kind === 0) h.run(new BulldozeCommand(x, y));
+      else if (kind === 1) { h.beginBatch(); for (let d = 1; d <= 3; d++) h.run(new BuildRoadCommand(x, y - d)); h.endBatch(); }
+      else h.run(new PaintZoneCommand(x + 1, y + 1, ZONE_R));
+    };
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 16807) % 2147483647);
+
+    const b = buildLivingCity().world;
+    b.budget.money = 1e9;
+    let clock = 0;
+    const bSystems = createSystems().systems;
+    const spread = new Scheduler(b, bSystems, 500, () => clock++);
+    spread.spread = true;
+    spread.setSpeed(1);
+    const bHistory = new CommandHistory(b);
+    bHistory.beforeChange = () => spread.beforeEdit();
+    const inner = spread as unknown as { next: number; steps: unknown };
+    const made: { tick: number; before: number; pick: number }[] = [];
+    const start = performance.now();
+    let at = performance.now() - start, frames = 0, midSystem = 0;
+    const LAST = 40;
+    while (!(b.tick === LAST && !spread.inTick) && frames++ < 100_000) {
+      at += 16;
+      spread.update(start + at);
+      if (b.tick < 2 || rnd() % 5 !== 0) continue;
+      const pick = rnd();
+      if (inner.steps !== null) midSystem++;
+      spread.beforeEdit();                               // where the action will land (a command calls it again: nothing more to do)
+      made.push({ tick: b.tick, before: spread.inTick ? inner.next : bSystems.length, pick });
+      act(b, bHistory, pick);
+    }
+    expect(made.length).toBeGreaterThan(40);
+    expect(midSystem).toBeGreaterThan(3);                // some met a system part done
+    expect(made.filter((m) => m.before < bSystems.length).length).toBeGreaterThan(20);   // most landed mid-tick
+
+    const a = buildLivingCity().world;
+    a.budget.money = 1e9;
+    const aSystems = createSystems().systems;
+    const aHistory = new CommandHistory(a);
+    let m = 0;
+    const doMade = (tick: number, before: number) => {
+      while (m < made.length && made[m].tick === tick && made[m].before === before) {
+        a.unpinIndex();
+        act(a, aHistory, made[m++].pick);
+        if (before < aSystems.length) a.pinIndex();
+      }
+    };
+    for (let k = 1; k <= LAST; k++) {
+      a.tick++;
+      a.pinIndex();
+      for (let q = 0; q < aSystems.length; q++) { doMade(k, q); aSystems[q].update(a); }
+      a.unpinIndex();
+      doMade(k, aSystems.length);
+    }
+    expect(m).toBe(made.length);
+    expect(fingerprint(b)).toEqual(fingerprint(a));
+  });
+
+  it("road edits mid-tick with the game's per-frame traffic refresh running: traffic settles to a pass made from scratch", () => {
+    const w = buildLivingCity().world;
+    w.budget.money = 1e9;
+    let clock = 0;
+    const { systems, transit } = createSystems();
+    const spread = new Scheduler(w, systems, 500, () => clock++);
+    spread.spread = true;
+    spread.setSpeed(1);
+    const history = new CommandHistory(w);
+    history.beforeChange = () => spread.beforeEdit();
+    let seed = 99;
+    const rnd = () => (seed = (seed * 16807) % 2147483647);
+    const start = performance.now();
+    let at = performance.now() - start, frames = 0, midTick = 0;
+    while (w.tick < 24 && frames++ < 100_000) {
+      at += 16;
+      spread.update(start + at);
+      transit.refreshInFrames(w);                        // as main.ts does every frame
+      if (w.tick < 2 || rnd() % 6 !== 0) continue;
+      if (spread.inTick) midTick++;
+      const ix = w.index, i = ix.roads[rnd() % ix.roadCount], x = i % w.grid.width, y = (i / w.grid.width) | 0;
+      if (rnd() % 3 === 0) history.undo(); else history.run(new BulldozeCommand(x, y));
+    }
+    expect(midTick).toBeGreaterThan(10);
+    // No more edits: let the tick and the after-edit pass end, then compare with a fresh system's pass on the same city.
+    spread.setSpeed(0);
+    for (let k = 0; k < 2000 && (spread.inTick || transit.settlingAfterEdit); k++) { spread.update(start + (at += 16)); transit.refreshInFrames(w); }
+    expect(spread.inTick || transit.settlingAfterEdit).toBe(false);
+    const roads = w.index.roadCount;
+    let onRoads = 0, offRoads = 0;
+    const rc = w.layers.roadClass;
+    for (const m of w.traffic!.markets) {
+      const vol = m.volume;                              // a tile's road is its first node
+      for (let i = 0; i < rc.length; i++) {
+        if (!Number.isFinite(vol[i])) throw new Error(`traffic not a number at ${i}`);
+        if (vol[i] > 0) { if (rc[i] !== ROAD_NONE) onRoads++; else offRoads++; }
+      }
+    }
+    expect(roads).toBeGreaterThan(0);
+    expect(onRoads).toBeGreaterThan(0);
+    expect(offRoads).toBe(0);                            // no traffic left where a road was bulldozed
   });
 });

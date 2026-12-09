@@ -140,6 +140,8 @@ resize();
 
 /** Spread each sim tick over frames (sim/Scheduler.ts). ?spread=off: one frame a tick, as before, to compare. */
 const SPREAD_TICKS = new URLSearchParams(location.search).get('spread') !== 'off';
+// `?edits=wait`: an edit waits for the whole tick in hand, as before (Scheduler.editsFinishTick), to compare.
+const EDITS_WAIT = new URLSearchParams(location.search).get('edits') === 'wait';
 
 // ── Mutable game state ────────────────────────────────────────────────────────
 // Single object so closures always see the current world/history/scheduler.
@@ -333,7 +335,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   // A tick's work is spread over the frames before the next one (sim/Scheduler.ts); an edit, an undo or a save
   // finishes the tick in hand first. ?spread=off runs each tick in one frame, as before, to compare.
   state.scheduler.spread = SPREAD_TICKS;
-  state.history.beforeChange = () => state.scheduler.finishTick();
+  state.scheduler.editsFinishTick = EDITS_WAIT; state.history.beforeChange = () => state.scheduler.beforeEdit();
   syncSpeedButtons();
   autosave.reset();
   toastPanel.setWorld(world);
