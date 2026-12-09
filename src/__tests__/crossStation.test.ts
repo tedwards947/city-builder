@@ -13,6 +13,9 @@ import { CommandHistory } from '../commands/CommandHistory';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { landWorld } from './pcTestWorld';
+import { tileInfoHtml } from '../ui/TileInfoPanel';
+import { loadParams } from '../ui/loadLine';
+import { t as t0 } from '../i18n';
 
 const T = BALANCE.transit as unknown as { flowInterval: number; buildings: Record<number, unknown> };
 const RL = BALANCE.rail as unknown as { capacity: number; boardTime: number; junction4: { delay: number; capacityMult: number }; crossStation: { transferTime: number } };
@@ -175,6 +178,19 @@ describe('the cross station: riders', () => {
     expect(railVolume(t, idx(X, Y - 1), RAIL_SUBWAY)).toBeLessThan(0.01);
     RL.crossStation.transferTime = 5;
     expect(time(build, cross)).toBeCloseTo(station + 3, 1);
+  });
+
+  it('Inspect shows both lines together, against both lines\' capacity', () => {
+    const build = () => { west(); south(); lineWE(); lineNS(); };
+    time(build, cross);
+    const t = w.traffic!, peak = (a: number, b: number) => (railVolume(t, a, RAIL_SUBWAY) >= railVolume(t, b, RAIL_SUBWAY) ? a : b);
+    const we = peak(idx(X - 1, Y), idx(X + 1, Y)), ns = peak(idx(X, Y - 1), idx(X, Y + 1));
+    const riders = railVolume(t, we, RAIL_SUBWAY) + railVolume(t, ns, RAIL_SUBWAY), capacity = railCapacity(t, we, RAIL_SUBWAY) + railCapacity(t, ns, RAIL_SUBWAY);
+    expect(railVolume(t, we, RAIL_SUBWAY)).toBeGreaterThan(1);
+    expect(railVolume(t, ns, RAIL_SUBWAY)).toBeGreaterThan(1);
+    const html = tileInfoHtml(w, X, Y);
+    expect(html).toContain(t0('ui.tileInfo.railRiders', loadParams(riders, capacity)));
+    expect(html).toContain(' of ' + Math.round(capacity).toLocaleString('en-US') + ' riders');
   });
 
   it('riders board either line at its entrance for the boarding time alone', () => {

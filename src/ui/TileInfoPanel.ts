@@ -594,8 +594,35 @@ function stationRows(world: World, tx: number, ty: number, kind: number): string
   // Riders on its track: the busiest platform tile, whichever tile was clicked. (Riders get on
   // and off at one platform tile, so the others can be empty at a station that is working.)
   const peak = stationPeak(world, tx, ty);
-  if (peak) html += railRows(world, peak.tile, peak.level);
+  const both = kind === BUILDING_SUBWAY_CROSS ? crossLoad(world, tx, ty) : null;
+  if (both) html += both;
+  else if (peak) html += railRows(world, peak.tile, peak.level);
   return html;
+}
+
+/**
+ * A cross station's riders: its two lines together, each line's busiest platform tile, against both lines' capacity
+ * (one load line in the usual format). Null before the first traffic pass.
+ */
+function crossLoad(world: World, tx: number, ty: number): string | null {
+  const d = world.traffic, b = world.buildingAt(tx, ty);
+  if (!d || !b) return null;
+  let riders = 0, capacity = 0, any = false;
+  // Each line's two arms (the shared middle tile is left out, so nothing is counted twice).
+  for (const line of [[[-1, 0], [1, 0]], [[0, -1], [0, 1]]]) {
+    let best = -1, most = -1;
+    for (const [dx, dy] of line) {
+      const i = world.grid.idx(b.tx + dx, b.ty + dy);
+      if (!(world.layers.rail[i] & RAIL_SUBWAY)) continue;
+      const v = railVolume(d, i, RAIL_SUBWAY);
+      if (v > most) { most = v; best = i; }
+    }
+    if (best < 0) continue;
+    any = true; riders += most; capacity += railCapacity(d, best, RAIL_SUBWAY);
+  }
+  if (!any || capacity <= 0) return null;
+  const color = riders / capacity < 0.5 ? "#5c5" : riders / capacity < 1 ? "#cc5" : "#e55";
+  return `<div class="ti-detail" style="color:${color}">${t("ui.tileInfo.railRiders", loadParams(riders, capacity))}</div>`;
 }
 
 /** A street or avenue beside any tile of the building at (tx, ty). */

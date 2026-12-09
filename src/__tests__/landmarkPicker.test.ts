@@ -3,7 +3,7 @@
 import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
 import { landmarkKinds, landmarkRow, landmarkTool, landmarkToolKind } from '../sim/landmarks';
-import { landmarkEntries, landmarkLines, landmarksShown } from '../ui/LandmarkPanel';
+import { landmarkEntries, landmarkLines, landmarksShown, landmarkWorth } from '../ui/LandmarkPanel';
 import { buildingKindForTool, toolPrice } from '../ui/Toolbar';
 import { buildingKindForPlacing } from '../input/InputController';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
@@ -54,8 +54,10 @@ describe('the Landmarks picker', () => {
   it("a row's lines say what it holds and what it needs", () => {
     const w = landWorld(32);
     const entries = landmarkEntries(w);
-    expect(landmarkLines(entries.find((e) => e.id === 'marketHall')!)).toEqual(['Shops and offices · 2,500 shoppers · 400 visitors']);
-    expect(landmarkLines(entries.find((e) => e.id === 'logisticsHub')!)).toEqual(['Industry · 2,000 jobs', 'must be near an open freeway point']);
-    expect(landmarkLines(entries.find((e) => e.id === 'shipyard')!)[1]).toBe('must be next to water · needs a seaport in the city');
+    // What it holds; for a job or shop landmark, what it stands for in play (landmarkWorth); then what it needs.
+    const market = entries.find((e) => e.id === 'marketHall')!, hub = entries.find((e) => e.id === 'logisticsHub')!;
+    expect(landmarkLines(market)).toEqual(['Shops and offices · 2,500 shoppers · 400 visitors', landmarkWorth(market)]);
+    expect(landmarkLines(hub)).toEqual(['Industry · 2,000 jobs', landmarkWorth(hub), 'Needs freeway access']);
+    expect(landmarkLines(entries.find((e) => e.id === 'shipyard')!).at(-1)).toBe('must be next to water · needs a seaport in the city');
   });
 });
