@@ -566,6 +566,8 @@ export const en: TranslationSchema = {
       daysLeft: "{n} days left",
       wentWell: "Went well",
       wentBadly: "Went badly",
+      pcWon: "The city won {n} political capital.",
+      pcLost: "It cost the city {n} political capital.",
       heatwave: {
         name: "Heatwave",
         forecastTitle: "Heatwave forecast",

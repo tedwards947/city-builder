@@ -568,6 +568,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       daysLeft: "残り {n} 日",
       wentWell: "乗り切った",
       wentBadly: "苦戦した",
+      pcWon: "市は政治資本を {n} 獲得しました。",
+      pcLost: "市は政治資本を {n} 失いました。",
       heatwave: {
         name: "熱波",
         forecastTitle: "熱波の予報",
