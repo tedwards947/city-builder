@@ -30,6 +30,11 @@
     #pc-bar-row { display: flex; align-items: center; gap: 6px; height: 12px; margin-top: 1px; }
     #pc-bar-row #pc-bar-bg { flex: 1; min-width: 40px; margin-top: 0; }
     #stat-pc { display: inline-block; min-width: 8ch; }
+    /* The city's rung on the growth ladder (Town … World City, sim's growth ladder): a small gold rank line at the top
+       of the pane, so a long title (Metropolis, ワールドシティ) never widens the population row. Hidden until there is one. */
+    #citystats .cs-title { font-size: 10px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: #e3c27a; line-height: 1.4; white-space: nowrap; }
+    #citystats .cs-title::before { content: '\2605'; margin-right: 5px; font-size: 9px; opacity: 0.85; }
+    #citystats .cs-title:empty { display: none; }
     #citystats .value.money { color: #7dd87d; }
     #citystats .value.money.negative { color: #e07070; }
     /* Money trend (src/ui/moneyTrend.ts): a fixed-width slot after the figure so the pane never shifts */
@@ -557,6 +562,7 @@
     </div>
     <div id="hud-right">
     <div id="citystats">
+      <div id="stat-title" class="cs-title"></div>
       <div>
         <span class="label" data-i18n="ui.hud.polCapital">Pol. Capital</span> <span class="value pc" id="stat-pc">100 / 100</span><span id="stat-pc-trend"></span>
         <div id="pc-bar-row"><div id="pc-bar-bg"><div id="pc-bar" style="width:100%"></div></div><span id="stat-pc-rate"></span></div>
@@ -564,7 +570,7 @@
       <div><span class="label" data-i18n="ui.hud.money">Money</span> <span class="value money" id="stat-money">$0</span><span id="stat-money-trend"></span>
         <div id="stat-debt" hidden><div id="stat-debt-bg"><div id="stat-debt-bar"></div></div><span id="stat-debt-label"></span></div>
       </div>
-      <div><span class="label" data-i18n="ui.hud.population">Population</span> <span class="value" id="stat-pop">0</span> <span class="label" id="stat-title"></span></div>
+      <div><span class="label" data-i18n="ui.hud.population">Population</span> <span class="value" id="stat-pop">0</span></div>
       <div class="cs-more"><span class="label" data-i18n="ui.hud.power">Power</span> <span class="value" id="stat-power">0 / 0</span></div>
       <div class="cs-more"><span class="label" data-i18n="ui.hud.water">Water</span> <span class="value" id="stat-water">0 / 0</span></div>
       <div class="cs-more"><span class="label" data-i18n="ui.hud.sewage">Sewage</span> <span class="value" id="stat-sewage">0 / 0</span></div>
