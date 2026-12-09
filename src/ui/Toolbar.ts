@@ -6,6 +6,7 @@
 // click. Everything is built from TOOLBAR below: to add a tool, add an item to
 // a family; to add a family, add an entry.
 
+import { perDay } from './perDay';
 import { DEBUG } from '../debug';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { BRUSH_RADII, landscapeBrush, setLandscapeBrush, treeChoice, setTreeChoice } from '../input/landscape';
@@ -246,6 +247,9 @@ export function toolNuisanceRadius(tool: Tool, cfg?: NuisanceConfig): number {
   return rings.length ? rings[rings.length - 1].within : 0;
 }
 
+/** To the cent (a per-day rate is a per-tick one × ticksPerDay, which floats leave a hair off). */
+const roundCents = (n: number): number => Math.round(n * 100) / 100;
+
 function money(n: number): string {
   return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toFixed(2));
 }
@@ -258,12 +262,12 @@ export function toolPrice(tool: Tool): { cost?: string; amount?: string; upkeep?
   const roadClass = roadClassForTool(tool);
   if (roadClass !== undefined) {
     const rc = BALANCE.roadClasses[roadClass], price = money(rc.cost);
-    return { cost: t('ui.toolbar.perTile', { price }), amount: price, upkeep: t('ui.toolbar.perTilePerTick', { price: money(rc.maintenance) }) };
+    return { cost: t('ui.toolbar.perTile', { price }), amount: price, upkeep: t('ui.toolbar.perTilePerDay', { price: money(roundCents(perDay(rc.maintenance))) }) };
   }
   const kind = BUILDING_KIND[tool];
   if (kind !== undefined) {
     const b = BALANCE.buildings[kind], price = money(b.cost);
-    return { cost: price, amount: price, upkeep: t('ui.toolbar.perTick', { price: money(buildingUpkeep(kind)) }) };
+    return { cost: price, amount: price, upkeep: t('ui.toolbar.perDayUpkeep', { price: money(roundCents(perDay(buildingUpkeep(kind)))) }) };
   }
   const flat = flatCost(tool);
   // A tool whose price is set to 0 (zoning, since it became free) is free, not "$0 / tile".

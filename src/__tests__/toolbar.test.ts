@@ -126,8 +126,13 @@ describe('toolbar prices in other languages', () => {
       const ja = toolPrice('road');
       expect(ja.amount).toBe(road.amount);
       expect(ja.cost).toBe(`${road.amount}／マス`);
-      expect(ja.upkeep).toMatch(/／マス／ティック$/);
-      expect(toolPrice('hospital').upkeep).toMatch(/／ティック$/);
+      expect(ja.upkeep).toMatch(/／マス／日$/);   // per day (ENG2 #757: rates in game days)
+      expect(toolPrice('hospital').upkeep).toMatch(/／日$/);
+      setLocale('en');
+      // The number is the day's upkeep too: a tick's × BALANCE.ticksPerDay.
+      const { BALANCE } = await import('../data/balance');
+      const perTile = Math.round(BALANCE.roadClasses[1].maintenance * BALANCE.ticksPerDay * 100) / 100;
+      expect(toolPrice('road').upkeep).toBe('$' + (Number.isInteger(perTile) ? perTile : perTile.toFixed(2)) + '/tile/day');
     } finally { setLocale('en'); }
   });
 });
