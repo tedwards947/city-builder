@@ -47,15 +47,15 @@ describe('the Landmarks picker', () => {
     expect(state('megaMall')).toBe('soon');              // its rung is reached, but it is a stub
     expect(state('shipyard')).toBe('locked');            // Megacity
 
-    expect(new PlaceBuildingCommand(10, 10, byId('gardenTower')).execute(w)).toBe(true);
-    expect(landmarkEntries(w).find((e) => e.id === 'gardenTower')!.state).toBe('built');
+    expect(new PlaceBuildingCommand(10, 10, byId('officeTower')).execute(w)).toBe(true);   // no needs
+    expect(landmarkEntries(w).find((e) => e.id === 'officeTower')!.state).toBe('built');
   });
 
   it("a row's lines say what it holds and what it needs", () => {
     const w = landWorld(32);
     const entries = landmarkEntries(w);
-    expect(landmarkLines(entries.find((e) => e.id === 'marketHall')!)).toEqual(['Shops and offices · 2,500 shoppers · 400 visitors']);
-    expect(landmarkLines(entries.find((e) => e.id === 'logisticsHub')!)).toEqual(['Industry · 2,000 jobs', 'must be near an open freeway point']);
+    expect(landmarkLines(entries.find((e) => e.id === 'marketHall')!)).toEqual(['Shops and offices · 5,000 shoppers · 1,500 visitors']);
+    expect(landmarkLines(entries.find((e) => e.id === 'logisticsHub')!)).toEqual(['Industry · 2,500 jobs', 'must be near an open freeway point']);
     expect(landmarkLines(entries.find((e) => e.id === 'shipyard')!)[1]).toBe('must be next to water · needs a seaport in the city');
   });
 });

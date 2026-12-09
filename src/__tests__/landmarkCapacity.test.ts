@@ -26,11 +26,13 @@ function change(kind: number, patch: object): void {
   Object.assign(BALANCE.landmarks.kinds[kind], patch);
 }
 
+/** A 60k city. The garden tower's need (full services at its site; landmarks.test.ts) is set aside here. */
 function bigCity(): World {
   const w = landWorld(64);
   w.politics.peakPopulation = 60_000;
   w.budget.money = 1e9;
   w.budget.politicalCapital = 1000;
+  change(GARDEN, { needs: undefined });
   return w;
 }
 /** Place `kind` at (x, y) with a street along its top side. */

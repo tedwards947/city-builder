@@ -20,19 +20,24 @@ const byId = (id: string): number => landmarkKinds().find((k) => landmarkRow(k)!
 const GARDEN = byId('gardenTower'), HUB = byId('logisticsHub'), LOFTS = byId('riversideLofts'), SHIPYARD = byId('shipyard'),
   DATA = byId('dataCenter'), ARCOLOGY = byId('arcology');
 
-function bigCity(size = 64): World {
-  const w = landWorld(size);
-  w.politics.peakPopulation = 60_000;
-  w.budget.money = 1e9;
-  w.budget.politicalCapital = 1000;
-  return w;
-}
-
 /** Rows changed by a test, put back after it. */
 const saved = new Map<number, string>();
 function change(kind: number, patch: Partial<NonNullable<ReturnType<typeof landmarkRow>>>): void {
   if (!saved.has(kind)) saved.set(kind, JSON.stringify(BALANCE.landmarks.kinds[kind]));
   Object.assign(BALANCE.landmarks.kinds[kind], patch);
+}
+
+/**
+ * A 60k city with money and PC to spare. These tests use the garden tower as any landmark, so its own need
+ * (full services at its site: tested on its own below) is set aside; `services` false keeps it.
+ */
+function bigCity(size = 64, services = false): World {
+  const w = landWorld(size);
+  w.politics.peakPopulation = 60_000;
+  w.budget.money = 1e9;
+  w.budget.politicalCapital = 1000;
+  if (!services) change(GARDEN, { needs: undefined });
+  return w;
 }
 afterEach(() => { for (const [k, json] of saved) BALANCE.landmarks.kinds[k] = JSON.parse(json); saved.clear(); });
 
@@ -181,6 +186,14 @@ describe('what a landmark needs', () => {
     L.hospital[site[site.length - 1]] = 1;
     expect(landmarkRefusal(w, ARCOLOGY, site)).toBe(null);
     expect(w.placeBlocker(40, 40, ARCOLOGY)).toBe(null);
+  });
+
+  it('the garden tower needs full services at its site (ENGINEER 3, 2026-12-09)', () => {
+    const w = bigCity(64, true);
+    expect(w.placeBlocker(20, 20, GARDEN)).toBe('needsServices');
+    const L = w.layers, site = tiles(w, GARDEN, 20, 20);
+    for (const layer of [L.power, L.water, L.sewage, L.police, L.fireStation, L.school, L.hospital]) layer[site[0]] = 1;
+    expect(w.placeBlocker(20, 20, GARDEN)).toBe(null);
   });
 
   it('blocked land is said before a need', () => {
