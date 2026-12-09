@@ -39,6 +39,12 @@ export class HudCollapse {
   private toolsHidden: boolean;
   private statsCompact: boolean;
   private tool: Tool = 'none';
+  /** A Budget, Ordinances or Requests pane is open: on a phone the toolbar folds away meanwhile (owner P0, 2026-12-09). */
+  private paneOpen = false;
+  /** The player brought the toolbar back while a pane is open (not remembered: it folds again with the next pane). */
+  private toolsForced = false;
+  /** Called when the player brings the toolbar back over an open pane (the pane folds out of its way). */
+  onToolsBack: (() => void) | null = null;
 
   constructor(toggle: HTMLButtonElement, stats: HTMLElement) {
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -46,9 +52,25 @@ export class HudCollapse {
     this.toolsHidden = this.touch && load(TOOLS_KEY, false);
     this.statsCompact = this.touch && load(STATS_KEY, true);
     document.body.classList.toggle('hud-touch', this.touch);
-    toggle.addEventListener('click', () => this.setToolsHidden(!this.toolsHidden));
+    toggle.addEventListener('click', () => {
+      if (this.paneFolds()) { this.toolsForced = !this.toolsForced; if (this.toolsForced) this.onToolsBack?.(); this.apply(); return; }
+      this.setToolsHidden(!this.toolsHidden);
+    });
     stats.addEventListener('click', () => { if (this.touch) this.setStatsCompact(!this.statsCompact); });
     this.apply();
+  }
+
+  /** Call each frame with whether a pane is open; on a phone the toolbar folds while one is. */
+  setPaneOpen(open: boolean): void {
+    if (open === this.paneOpen) return;
+    this.paneOpen = open;
+    this.toolsForced = false;
+    this.apply();
+  }
+
+  /** Whether an open pane folds the toolbar now: a phone-sized touch screen, the toolbar otherwise out. */
+  private paneFolds(): boolean {
+    return this.touch && this.paneOpen && !this.toolsHidden && typeof matchMedia === 'function' && matchMedia('(max-width: 600px), (max-height: 500px)').matches;
   }
 
   /** Call when the armed tool changes: the folded toolbar's button shows it. */
@@ -66,12 +88,13 @@ export class HudCollapse {
 
   private apply(): void {
     const body = document.body.classList;
-    body.toggle('tools-hidden', this.toolsHidden);
+    const hidden = this.toolsHidden || (this.paneFolds() && !this.toolsForced);
+    body.toggle('tools-hidden', hidden);
     body.toggle('stats-compact', this.statsCompact);
-    const icon = this.toolsHidden ? (toolIcon(this.tool) ?? 'menu') : null;
+    const icon = hidden ? (toolIcon(this.tool) ?? 'menu') : null;
     this.toggle.innerHTML = icon ? iconSvg(icon) : CLOSE_SVG;
-    this.toggle.classList.toggle('on', this.toolsHidden && this.tool !== 'none');
-    const label = t(this.toolsHidden ? 'ui.hud.showTools' : 'ui.hud.hideTools');
+    this.toggle.classList.toggle('on', hidden && this.tool !== 'none');
+    const label = t(hidden ? 'ui.hud.showTools' : 'ui.hud.hideTools');
     this.toggle.setAttribute('aria-label', label);
     this.toggle.title = label;
   }
