@@ -62,7 +62,7 @@ export interface HappeningResult {
 }
 
 /** What is going on, for the map (graphics): the kind, its phase, and how far through the phase it is (0–1). */
-export interface HappeningFlair { kind: string; phase: HappeningPhase; progress: number; level: DisasterLevel }
+export interface HappeningFlair { kind: string; phase: HappeningPhase; progress: number; level: DisasterLevel; /** The kind's own numbers (a storm's `plant`: the tile of the power plant it knocked out, or -1). */ data: Readonly<Record<string, number>> }
 
 export interface HappeningDef {
   kind: string;
@@ -70,6 +70,8 @@ export interface HappeningDef {
   disaster: boolean;
   /** How long its forecast and its active phase last, in game days, and its own numbers. Called once, as it is announced; may draw from `rng`. */
   begin(world: World, level: DisasterLevel, rng: () => number): { forecastDays: number; activeDays: number; data?: Record<string, number> };
+  /** As it starts (its forecast has run out): what happens at once (a storm's wind picks its plant). May draw from world.rng. */
+  start?(world: World, h: Happening): void;
   /** Once a game day while it is under way (after the systems of that tick): keep its counts. */
   day?(world: World, h: Happening): void;
   /** What the player is aiming at, live. Shown from the forecast on. */
@@ -116,6 +118,7 @@ function begin(world: World, h: Happening): void {
   h.phaseStart = world.tick;
   h.phaseEnd = world.tick + h.activeTicks;
   world.events.emit('happeningStarted', { id: h.id, kind: h.kind, days: Math.round(h.activeTicks / DAY()) });
+  DEFS.get(h.kind)?.start?.(world, h);
 }
 
 /** End `h` now: score it, pay or charge its political capital, keep the result, tell the city. */
@@ -174,7 +177,7 @@ export function recentResults(world: World, days = 30): HappeningResult[] {
 /** What is going on, for the map: one entry for each happening in progress. Empty for most cities, most of the time. */
 export function happeningFlair(world: World): HappeningFlair[] {
   return world.happenings.map((h) => ({
-    kind: h.kind, phase: h.phase, level: h.level,
+    kind: h.kind, phase: h.phase, level: h.level, data: h.data,
     progress: h.phaseEnd > h.phaseStart ? Math.min(1, Math.max(0, (world.tick - h.phaseStart) / (h.phaseEnd - h.phaseStart))) : 1,
   }));
 }

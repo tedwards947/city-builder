@@ -89,6 +89,7 @@
 // Runs every transit.flowInterval ticks while its inputs change or traffic is
 // still settling, and at once when the road layer changes.
 
+import { stormRoadSlow } from '../storm';
 import { isAccessRoad, isLimitedAccess } from '../roadRules';
 import { doorTile, levelWeight } from '../lots';
 import { World } from '../World';
@@ -629,10 +630,13 @@ export class TransitSystem {
     // Free Transit scales the trips put on the roads; a change means a new pass.
     this._tripsScale = ordinanceModifier(world, 'trafficTrips');
     tuning += `,${this._tripsScale}`;
+    // A storm's rain slows every road (sim/storm.ts): exactly 1 otherwise. A change means a new pass.
+    const rain = stormRoadSlow(world);
+    if (rain !== 1) tuning += `,rain${rain}`;
     for (const k of [1, 2, 3]) {
       const rc = BALANCE.roadClasses[k];
       tuning += `,${rc.capacity},${rc.speedMult}`;
-      this._classCost[k] = 1 / rc.speedMult;
+      this._classCost[k] = rain / rc.speedMult;
     }
     this._fwCap = freewayCapacity();
     tuning += `,${BALANCE.freeway.capacity},${BALANCE.freeway.speedMult}`;

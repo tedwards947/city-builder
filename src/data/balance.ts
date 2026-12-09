@@ -281,6 +281,23 @@ export const BALANCE = {
     minPopulation: 20000,
     everyDays: { mild: 720, normal: 360, harsh: 180 },
     restDays: { mild: 180, normal: 120, harsh: 60 },
+    // The storm (sim/storm.ts), each by setting where it is a table:
+    //   warningDays, days   As the heatwave's.
+    //   roadSlow       Every road's travel time, multiplied (rain).
+    //   outageDays     How long the plant the wind knocks out stays out: [least, most] (never past the storm).
+    //   damageLots     Buildings that drop a level when it arrives (Harsh only).
+    //   okShortageDays At most this many days short of power, and
+    //   okLostTrips    at most this share of shopping and work trips not made (the average over its days), to go well.
+    storm: {
+      warningDays: { mild: [10, 14], normal: [8, 12], harsh: [6, 10] } as Record<'mild' | 'normal' | 'harsh', [number, number]>,
+      days: { mild: [6, 8], normal: [7, 10], harsh: [8, 12] } as Record<'mild' | 'normal' | 'harsh', [number, number]>,
+      roadSlow: { mild: 1.2, normal: 1.35, harsh: 1.5 },
+      outageDays: { mild: [2, 4], normal: [3, 6], harsh: [5, 9] } as Record<'mild' | 'normal' | 'harsh', [number, number]>,
+      damageLots: { mild: 0, normal: 0, harsh: 12 },
+      okShortageDays: 1,
+      okLostTrips: 0.1,
+      pc: { good: 25, bad: -20 },
+    },
     heatwave: {
       warningDays: { mild: [16, 20], normal: [12, 18], harsh: [10, 14] } as Record<'mild' | 'normal' | 'harsh', [number, number]>,
       days: { mild: [15, 20], normal: [18, 25], harsh: [22, 30] } as Record<'mild' | 'normal' | 'harsh', [number, number]>,

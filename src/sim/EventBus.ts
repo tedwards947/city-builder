@@ -74,6 +74,9 @@ export type CityEvents = {
   happeningForecast: { id: number; kind: string; days: number };
   happeningStarted:  { id: number; kind: string; days: number };
   happeningEnded:    { id: number; kind: string; success: boolean; pc: number };
+  // A storm (sim/storm.ts): the wind knocked out the power plant at (tx, ty) for `days`; it damaged `n` buildings.
+  stormPlantDown:   { tx: number; ty: number; days: number };
+  stormDamage:      { n: number };
   // The city reached a rung of the growth ladder for the first time (sim/growthLadder.ts): its new title.
   // `reward` is the political capital a milestone at the same population paid (0 if none; that milestone's
   // own populationMilestone is emitted just before).

@@ -7,6 +7,7 @@ import type { World } from '../World';
 import { BALANCE } from '../../data/balance';
 import { stepHappenings, scheduleDisasters } from '../happenings';
 import '../heatwave';   // registers the heatwave
+import '../storm';      // and the storm
 
 export class HappeningSystem {
   update(world: World): void {

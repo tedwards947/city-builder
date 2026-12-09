@@ -10,12 +10,13 @@ import { BALANCE } from '../../data/balance';
 import { capstoneOutputs } from '../capstones';
 import { spreadUtility, utilityDemand } from './utilityCoverage';
 import { heatDemandMult } from '../heatwave';
+import { stormPowerLoss } from '../storm';
 
 export class PowerSystem {
   private _inShortage = false;
 
   update(world: World): void {
-    const totalSupply = spreadUtility(
+    let totalSupply = spreadUtility(
       world, world.layers.power,
       { [BUILDING_POWER_PLANT]: BALANCE.power.plantOutput, [BUILDING_LARGE_POWER_PLANT]: BALANCE.power.largePlantOutput, ...capstoneOutputs('power') },
       0, BALANCE.power.propagationRange,
@@ -26,6 +27,9 @@ export class PowerSystem {
     const heat = heatDemandMult(world);
     const baseDemand = utilityDemand(world, 1, BALANCE.power.perDevLevel);
     const totalDemand = heat === 1 ? baseDemand : Math.round(baseDemand * heat);
+    // The plant a storm's wind knocked out supplies nothing (sim/storm.ts): taken off the total, 0 otherwise.
+    const stormLoss = stormPowerLoss(world);
+    if (stormLoss > 0) totalSupply = Math.max(0, totalSupply - stormLoss);
     world.stats.powerSupply = totalSupply;
     world.stats.powerDemand = totalDemand;
 
