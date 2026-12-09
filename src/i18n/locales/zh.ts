@@ -771,6 +771,20 @@ export const zh: DeepPartial<TranslationSchema> = {
       title: "{n} 名居民",
       body: "城市正在不断壮大",
     },
+    landmarks: {
+      title: "地标",
+      hint: "每座城市每种各一座。",
+      unlocksAt: "在{title}（{n} 名居民）时解锁",
+      built: "已建成",
+      soon: "即将推出",
+      homes: "住宅",
+      shops: "商店与写字楼",
+      industry: "工业",
+      residents: "{n} 名居民",
+      jobs: "{n} 个工作岗位",
+      shoppers: "{n} 名购物者",
+      visitors: "{n} 名游客",
+    },
     ladder: {
       titles: { town: "镇", city: "城市", bigCity: "大城市", metropolis: "大都会", megacity: "巨型城市", worldCity: "世界级城市" },
       reached: {

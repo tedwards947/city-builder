@@ -442,6 +442,20 @@ export interface TranslationSchema {
       title: string;
       body: string;
     };
+    landmarks: {
+      title: string;
+      hint: string;
+      unlocksAt: string;
+      built: string;
+      soon: string;
+      homes: string;
+      shops: string;
+      industry: string;
+      residents: string;
+      jobs: string;
+      shoppers: string;
+      visitors: string;
+    };
     ladder: {
       titles: { town: string; city: string; bigCity: string; metropolis: string; megacity: string; worldCity: string };
       reached: { town: string; city: string; bigCity: string; metropolis: string; megacity: string; worldCity: string };
