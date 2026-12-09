@@ -17,6 +17,7 @@
 // ordinary entry in world.buildings.
 
 import type { World } from './World';
+import { isLandmarkKind, landmarkUnlockPopulation, landmarkUnlocked, landmarkPcCost, landmarkLandValue } from './landmarks';
 import { BALANCE, type LeisureRow } from '../data/balance';
 import { footprintTiles } from './buildingShapes';
 import { BUILDING_NONE, ROAD_NONE, TERRAIN_SAND, TERRAIN_WATER, ZONE_NONE, isFreewayPieceKind } from './constants';
@@ -49,6 +50,7 @@ export function countsAsPark(kind: number): boolean {
 /** Residents a city must have had before `kind` can be built (a leisure kind's or a capstone's row); 0 for a kind with no lock. */
 export function unlockPopulation(kind: number): number {
   if (isFreewayPieceKind(kind)) return freewayUnlockPopulation();   // the freeway's pieces unlock with it
+  if (isLandmarkKind(kind)) return landmarkUnlockPopulation(kind);   // its rung of the growth ladder
   return rows()[kind]?.unlockPopulation ?? BALANCE.capstones.kinds[kind]?.unlockPopulation ?? 0;
 }
 
@@ -60,13 +62,14 @@ export function unlockPopulation(kind: number): number {
  */
 export function buildingUnlocked(world: World, kind: number): boolean {
   if (isFreewayPieceKind(kind)) return freewayUnlocked(world);   // ?debug=true skips this one
+  if (isLandmarkKind(kind)) return landmarkUnlocked(world, kind);   // a stub never is
   const need = unlockPopulation(kind);
   return need <= 0 || Math.max(world.stats.population, world.politics.peakPopulation) >= need;
 }
 
 /** Political capital it costs to build `kind` (0 for most kinds). */
 export function bigProjectPc(kind: number): number {
-  return Math.max(0, rows()[kind]?.pcCost ?? 0);
+  return Math.max(0, rows()[kind]?.pcCost ?? 0) + landmarkPcCost(kind);
 }
 
 /** The furthest any leisure kind's land-value lift reaches, in tiles. */
@@ -92,7 +95,7 @@ export function addLeisureLandValue(world: World, acc: Float64Array, x0: number,
   const table = rows();
   const { width, height } = world.grid;
   for (const b of world.buildings) {
-    const lv = table[b.kind]?.landValue;
+    const lv = table[b.kind]?.landValue ?? landmarkLandValue(b.kind);   // a landmark lifts the land around it the same way
     if (!lv || lv.bonus === 0 || !(lv.radius > 0)) continue;
     const tiles = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0);
     if (!tiles) continue;

@@ -13,6 +13,8 @@ import {
   BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT,
 } from '../../sim/constants';
 import { tileSetEdges, type TilePoint, type TileEdge } from './tileOutline';
+import { landmarkRow } from '../../sim/landmarks';
+import { t as words } from '../../i18n';
 import { portArtReady, drawPortArt } from './portArt';
 
 /** The slab every big building's tiles get in the chunk layer. */
@@ -53,6 +55,9 @@ const STYLE: Record<number, Style> = {
   [BUILDING_POWER_PLANT]: 'power', [BUILDING_WATER_TOWER]: 'water', [BUILDING_SEWAGE_PLANT]: 'sewage',
   [BUILDING_LARGE_POWER_PLANT]: 'power', [BUILDING_LARGE_WATER_PLANT]: 'water', [BUILDING_LARGE_SEWAGE_PLANT]: 'sewage',
 };
+
+/** The placeholder block of a landmark: [top, side] by its zone (homes green, shops blue, industry amber). */
+const LANDMARK_BLOCK: Record<'R' | 'C' | 'I', [string, string]> = { R: ['#9fd39a', '#6da568'], C: ['#9db9e6', '#6b88b8'], I: ['#e3c27c', '#b08f4c'] };
 
 function box3d(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rise: number, top: string, side: string): void {
   ctx.fillStyle = 'rgba(30,26,20,0.22)';
@@ -105,6 +110,26 @@ export function drawBigStandIn(
 
   // The shapes sit on the anchor's row block: the widest full rectangle is the
   // bounding box for a square; for other shapes, each tile gets a small block.
+  // A landmark with no art yet (sim/landmarks.ts): a block in its zone's color with its name on it.
+  const landmark = landmarkRow(kind);
+  if (landmark) {
+    const L = X(x0), T = Y(y0), W = X(x1 + 1) - L, H = Y(y1 + 1) - T;
+    const [top, side] = LANDMARK_BLOCK[landmark.zone];
+    const rise = Math.min(tile * 1.2, H * 0.35);
+    box3d(ctx, L + W * 0.08, T + H * 0.12 + rise * 0.5, W * 0.84, H * 0.76 - rise * 0.5, rise, top, side);
+    if (tile >= 12) {
+      const name = words('buildings.' + landmark.id);
+      const size = Math.max(8, Math.min(tile * 0.42, (W * 0.8) / Math.max(4, name.length) * 1.7));
+      ctx.font = `600 ${size.toFixed(1)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(20, 26, 34, 0.85)';
+      ctx.fillText(name, L + W / 2, T + H * 0.46 - rise * 0.25, W * 0.8);
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'alphabetic';
+    }
+    return;
+  }
   const full = tiles.length === (x1 - x0 + 1) * (y1 - y0 + 1);
   const style: Style = STYLE[kind] ?? 'generic';
   if (!full || style === 'generic') {
