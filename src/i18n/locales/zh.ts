@@ -771,8 +771,8 @@ export const zh: DeepPartial<TranslationSchema> = {
         megacity: "你的城市升格为巨型城市",
         worldCity: "你的城市升格为世界级城市",
       },
-      biggerTitle: "比{city}更大",
-      biggerBody: "你的城市已经超过{city}（约 {n} 名居民）。",
+      biggerTitle: "规模超过{city}",
+      biggerBody: "你的城市人口已超过{city}（约 {n} 人）。",
       cities: {
         banff: "班夫", torshavn: "托尔斯港", juneau: "朱诺", monaco: "摩纳哥", cannes: "戛纳", santaFe: "圣达菲",
         bruges: "布鲁日", reykjavik: "雷克雅未克", kamakura: "镰仓", geneva: "日内瓦", strasbourg: "斯特拉斯堡", florence: "佛罗伦萨",
