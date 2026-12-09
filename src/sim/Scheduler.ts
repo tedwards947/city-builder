@@ -51,6 +51,8 @@ const DONE_BY = 0.75;
 /** A tick behind its pace gets at most this many times the even pace a frame, and at least LATE_SLICE_MS (ms). */
 const LATE_PACE = 2;
 const LATE_SLICE_MS = 4;
+/** A late tick may also take what keeps the whole frame near this, ms (30 fps). */
+const LATE_FRAME_MS = 33;
 /** How many past ticks' costs the pacing remembers; the dearest is the estimate (the 4-tick passes are in it). */
 const REMEMBERED = 8;
 
@@ -71,6 +73,8 @@ export class Scheduler {
   private spent = 0;                 // ms of work on the tick in hand so far
   private readonly costs: number[] = [];   // what the last few ticks cost, ms
   private frameMs = 16;              // a running average of the time between frames
+  private otherMs = 8;               // a running average of a frame's time apart from the sim's work in it
+  private lastSpent = 0;             // ms of sim work since the last update()
   private editsSeen = -1;            // grid.edits when the last spread tick ended
   private readonly pieceCost: number[] = [];   // what a call into each system (its update, or one of its steps) has lately cost, ms: see _run
   private repin = false;             // the index was unpinned for an edit mid-tick: pin it again before the next system
@@ -119,6 +123,9 @@ export class Scheduler {
     // drawn at 20 fps. Leaving those out kept the pace at 60 fps' worth of frames that never came, and the tick
     // ran late: ENGINEER 3, 1M, 2026-12-09.)
     if (dt > 0 && (dt <= 50 || this.next >= 0)) this.frameMs += (Math.max(dt, 4) - this.frameMs) * 0.1;
+    // What a frame costs apart from the sim's share of it (drawing, the UI): learnt while a tick is in hand.
+    if (dt > 0 && this.next >= 0) this.otherMs += (Math.max(0, dt - this.lastSpent) - this.otherMs) * 0.1;
+    this.lastSpent = 0;
     // Game over is final: the city stands still (only the debug revive clears it).
     const running = !(this.speed === 0 || this.world.budget.gameOver);
     if (running) {
@@ -128,8 +135,9 @@ export class Scheduler {
         if (this._spread) {
           // The tick in hand is late. The next one waits for it rather than have its rest run in this one frame
           // (a ~19 ms hitch each tick at 1M); the frames go on at the late pace (_slice). No time is banked
-          // meanwhile: a city too big for the speed runs slower, it does not stutter.
-          if (this.next >= 0) { this.accumulator = Math.min(this.accumulator, this.baseTickMs); break; }
+          // beyond one tick's worth (so a tick that was a little late is made up by the next ones): a city too
+          // big for the speed runs slower, it does not stutter.
+          if (this.next >= 0) { this.accumulator = Math.min(this.accumulator, 2 * this.baseTickMs); break; }
           this.accumulator -= this.baseTickMs;
           this._begin();
         } else {
@@ -231,9 +239,12 @@ export class Scheduler {
       const left = Math.max(est - this.spent, est * 0.25);
       const msLeft = Math.max(0, DONE_BY - this.accumulator / this.baseTickMs) * this.baseTickMs / this.speed;
       const frames = Math.max(1, msLeft / this.frameMs);
-      // A late tick does not catch up in one frame: at most LATE_PACE times the even pace.
+      // A late tick does not catch up in one frame. It gets the most of: LATE_PACE times the even pace, and
+      // what keeps the whole frame near LATE_FRAME_MS given what the rest of a frame costs here. (Twice the
+      // even pace alone gave away speed the machine had: 3× at 250k kept 84% of the clock with frames to spare,
+      // ENGINEER 3 2026-12-09.)
       const even = est / Math.max(1, DONE_BY * this.baseTickMs / this.speed / this.frameMs);
-      budget = Math.max(MIN_SLICE_MS, Math.min(left / frames, Math.max(LATE_PACE * even, LATE_SLICE_MS)));
+      budget = Math.max(MIN_SLICE_MS, Math.min(left / frames, Math.max(LATE_PACE * even, LATE_SLICE_MS, LATE_FRAME_MS - this.otherMs)));
     }
     this._run(budget);
   }
@@ -277,6 +288,7 @@ export class Scheduler {
     } finally {
       this.working = false;
       this.spent += t - t0;
+      this.lastSpent += t - t0;
       if (this.next >= this.systems.length) this._end();
     }
   }
