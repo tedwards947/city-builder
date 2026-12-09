@@ -548,6 +548,24 @@ export const ja: DeepPartial<TranslationSchema> = {
       title: "{n} 人の住民",
       body: "市が成長しています",
     },
+    ladder: {
+      titles: { town: "町", city: "市", bigCity: "大都市", metropolis: "メトロポリス", megacity: "メガシティ", worldCity: "ワールドシティ" },
+      reached: {
+        town: "あなたの村は町になりました",
+        city: "あなたの町は市になりました",
+        bigCity: "あなたの市は大都市になりました",
+        metropolis: "あなたの市はメトロポリスになりました",
+        megacity: "あなたの市はメガシティになりました",
+        worldCity: "あなたの市はワールドシティになりました",
+      },
+      biggerTitle: "{city}より大きい",
+      biggerBody: "あなたの市は{city}を超えました（約 {n} 人）。",
+      cities: {
+        banff: "バンフ", torshavn: "トースハウン", juneau: "ジュノー", monaco: "モナコ", cannes: "カンヌ", santaFe: "サンタフェ",
+        bruges: "ブルージュ", reykjavik: "レイキャビク", kamakura: "鎌倉", geneva: "ジュネーブ", strasbourg: "ストラスブール", florence: "フィレンツェ",
+        zurich: "チューリッヒ", lisbon: "リスボン", copenhagen: "コペンハーゲン", oslo: "オスロ", marseille: "マルセイユ", amsterdam: "アムステルダム",
+      },
+    },
     toolbar: {
       new: "新しい市",
       save: "保存",

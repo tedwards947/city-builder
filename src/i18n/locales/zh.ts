@@ -761,6 +761,24 @@ export const zh: DeepPartial<TranslationSchema> = {
       title: "{n} 名居民",
       body: "城市正在不断壮大",
     },
+    ladder: {
+      titles: { town: "镇", city: "城市", bigCity: "大城市", metropolis: "大都会", megacity: "巨型城市", worldCity: "世界级城市" },
+      reached: {
+        town: "你的村庄升格为镇",
+        city: "你的镇升格为城市",
+        bigCity: "你的城市升格为大城市",
+        metropolis: "你的城市升格为大都会",
+        megacity: "你的城市升格为巨型城市",
+        worldCity: "你的城市升格为世界级城市",
+      },
+      biggerTitle: "比{city}更大",
+      biggerBody: "你的城市已经超过{city}（约 {n} 名居民）。",
+      cities: {
+        banff: "班夫", torshavn: "托尔斯港", juneau: "朱诺", monaco: "摩纳哥", cannes: "戛纳", santaFe: "圣达菲",
+        bruges: "布鲁日", reykjavik: "雷克雅未克", kamakura: "镰仓", geneva: "日内瓦", strasbourg: "斯特拉斯堡", florence: "佛罗伦萨",
+        zurich: "苏黎世", lisbon: "里斯本", copenhagen: "哥本哈根", oslo: "奥斯陆", marseille: "马赛", amsterdam: "阿姆斯特丹",
+      },
+    },
     toolbar: {
       new: "新城市",
       save: "保存",

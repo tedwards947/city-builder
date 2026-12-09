@@ -1002,6 +1002,41 @@ export const BALANCE = {
   // debug panel's Off preset: every PC effect at 0); src/balance/tunedT.ts
   // reads them back from here, so this block is the only copy of T.
   // Disruptive player actions drain it. The cap is enforced by PoliticsSystem.
+  // The growth ladder (src/sim/growthLadder.ts; LATE_GAME_DESIGN.md §1, owner 2026-12-09). A rung is a title
+  // for the city, reached when its largest population so far passes `population`; `id` names its strings
+  // (ui.ladder.titles / reached) and is what an unlock asks for (hasReachedRung). `biggerThan` are real
+  // cities the city grows past between rungs, with a toast each: about their real populations (city proper,
+  // rounded), kept clear of the rungs and of each other so the news stays occasional. `id` → ui.ladder.cities.
+  growthLadder: {
+    rungs: [
+      { id: 'town', population: 5000 },
+      { id: 'city', population: 20000 },
+      { id: 'bigCity', population: 50000 },
+      { id: 'metropolis', population: 100000 },
+      { id: 'megacity', population: 250000 },
+      { id: 'worldCity', population: 500000 },
+    ] as { id: string; population: number }[],
+    biggerThan: [
+      { id: 'banff', population: 8300 },
+      { id: 'torshavn', population: 14000 },
+      { id: 'juneau', population: 32000 },
+      { id: 'monaco', population: 38000 },
+      { id: 'cannes', population: 74000 },
+      { id: 'santaFe', population: 88000 },
+      { id: 'bruges', population: 119000 },
+      { id: 'reykjavik', population: 140000 },
+      { id: 'kamakura', population: 170000 },
+      { id: 'geneva', population: 203000 },
+      { id: 'strasbourg', population: 290000 },
+      { id: 'florence', population: 367000 },
+      { id: 'zurich', population: 430000 },
+      { id: 'lisbon', population: 545000 },
+      { id: 'copenhagen', population: 650000 },
+      { id: 'oslo', population: 710000 },
+      { id: 'marseille', population: 870000 },
+      { id: 'amsterdam', population: 920000 },
+    ] as { id: string; population: number }[],
+  },
   politicalCapital: {
     // Local trust, PROTOTYPE slice 1 (sim/localTrust.ts; PC_DESIGN.md redesign): each request-grid cell
     // keeps its own trust beside the city's PC, charged where the residents live, and an action is refused
