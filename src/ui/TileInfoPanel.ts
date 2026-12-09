@@ -59,7 +59,7 @@ import {
 import {BALANCE} from "../data/balance";
 import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
 import {taxDemandMult, feltTax} from "../sim/tax";
-import {t} from "../i18n";
+import {t, getLocale} from "../i18n";
 import {doorTile, lotSummary} from "../sim/lots";
 import {DEBUG, TRUST} from "../debug";
 import {trafficDebugHtml} from "./trafficDebug";
@@ -68,6 +68,7 @@ import {lotTrips, tripGrade, TRIP_COLOUR} from "../render/clay/commuteRoute";
 import {pcQuote, pcCap, regenPerTick} from "../sim/politics";
 import {localTrustEnabled, trustCell, cellTrust, cellCap, refillPerTick} from "../sim/localTrust";
 import {identityAt} from "../sim/identity";
+import {districtAt, districtName} from "../sim/districts";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
@@ -113,6 +114,20 @@ export function trustRow(world: World, tx: number, ty: number): string {
     : perDay > 0 ? t("ui.tileInfo.trustRefills", {...n, days: Math.max(1, Math.ceil((cap - trust) / perDay))})
     : t("ui.tileInfo.trustStuck", n);
   return `<div class="ti-detail" style="color:${trust < 0.25 * cap ? "#e07070" : "#9ab"}">${line}</div>`;
+}
+
+/** A district's line in plain words: "Willow Park · Green · Planned · Upscale" (its name, then its traits, or "Mixed"). */
+export function districtLine(d: NonNullable<ReturnType<typeof districtAt>>): string {
+  const name = districtName(d, getLocale()) ?? t("ui.district.unnamed");
+  const traits = d.traits.length ? d.traits.map((x) => t(`ui.district.trait.${x}`)) : [t("ui.district.mixed")];
+  return [name, ...traits].join(" · ");
+}
+
+/** The district a tile is in (sim/districts.ts): its name and traits. Empty on land that is not built up. */
+export function districtRow(world: World, tx: number, ty: number): string {
+  const d = districtAt(world, tx, ty);
+  if (!d) return "";
+  return `<div class="ti-detail" style="display:flex;justify-content:space-between;gap:10px"><span>${t("ui.tileInfo.district")}</span><span style="color:#d9c08a;font-weight:600;text-align:right">${districtLine(d)}</span></div>`;
 }
 
 /**
@@ -873,6 +888,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (fire > 0) {
         html += `<div class="ti-detail" style="color:#f60;font-weight:bold">${t("common.onFire")} ${daysText("common.daysLeftOne", "common.daysLeftMany", fire)}</div>`;
       }
+      html += districtRow(world, tx, ty);
       html += pcRows(world, tx, ty);
       html += trustRow(world, tx, ty);
       html += identityRow(world, tx, ty);
@@ -951,6 +967,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         det += `<div class="ti-detail">${t("ui.tileInfo.bigLotStreak", {days: Math.min(world.lotStreak[i], BALANCE.lots.streakDays), need: BALANCE.lots.streakDays})}</div>`;
       }
       det += establishedRow(world, i);
+      det += districtRow(world, tx, ty);
       det += pcRows(world, tx, ty);
       if (debug) {
         det += trustRow(world, tx, ty);

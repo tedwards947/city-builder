@@ -2,6 +2,7 @@
 // Each named layer is a flat Uint8Array of length width*height.
 // Adding a new simulation concern = adding a new layer, not restructuring.
 
+import type { SavedDistrict } from './districts';
 import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
 import type { FestivalState } from './festival';
@@ -272,6 +273,8 @@ export class World {
   happenings: Happening[] = [];
   /** How the last few ended, for the quest log's scorecard (sim/happenings.ts). Saved. */
   happeningResults: HappeningResult[] = [];
+  /** Named districts (sim/districts.ts): each one's anchor lot, name index and the day it formed. Saved. */
+  districts: SavedDistrict[] = [];
   nextHappeningId = 1;
   /** Disasters: Off (the default; no disasters), Mild, Normal or Harsh (DISASTERS_DESIGN.md). Chosen at New City. Saved. */
   disasters: DisasterLevel = 'off';

@@ -2,6 +2,7 @@
 // game, the tests and the benchmarks all run the same simulation.
 
 import { HappeningSystem } from './systems/HappeningSystem';
+import { DistrictSystem } from './systems/DistrictSystem';
 import type { System } from './Scheduler';
 import type { World } from './World';
 import { NetworkSystem } from './systems/NetworkSystem';
@@ -82,6 +83,7 @@ export function createSystems(): SimSystems {
       new EventDaySystem(),
       new TutorialSystem(),
       new HappeningSystem(),
+      new DistrictSystem(),
     ],
   };
 }
