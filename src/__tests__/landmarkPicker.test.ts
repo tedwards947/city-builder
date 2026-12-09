@@ -55,7 +55,7 @@ describe('the Landmarks picker', () => {
     const w = landWorld(32);
     const entries = landmarkEntries(w);
     expect(landmarkLines(entries.find((e) => e.id === 'marketHall')!)).toEqual(['Shops and offices · 2,500 shoppers · 400 visitors']);
-    expect(landmarkLines(entries.find((e) => e.id === 'logisticsHub')!)).toEqual(['Industry · 2,000 jobs', 'must be near an open freeway point']);
+    expect(landmarkLines(entries.find((e) => e.id === 'logisticsHub')!)).toEqual(['Industry · 2,000 jobs', 'Needs freeway access']);
     expect(landmarkLines(entries.find((e) => e.id === 'shipyard')!)[1]).toBe('must be next to water · needs a seaport in the city');
   });
 });
