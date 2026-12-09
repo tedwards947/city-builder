@@ -32,6 +32,7 @@ import { RAIL_ELEVATED, RAIL_GROUND } from '../sim/constants';
 import { eventStatus, eventVenue } from '../sim/eventDays';
 import { buildingShape } from '../sim/buildingShapes';
 import { BALANCE } from '../data/balance';
+import { rungs } from '../sim/growthLadder';
 
 /** Overall level of the effects at full volume, set by ear against the music. */
 const SFX_BASE = 0.45;
@@ -57,7 +58,7 @@ const GAP: Partial<Record<SfxName, number>> = {
 
 /** Sounds that stand for the toast that comes with them: the toast itself then plays nothing. */
 const COVERS_TOAST = new Set<SfxName>([
-  'refused', 'milestone', 'gavel', 'suspended', 'requestOpened', 'requestMet', 'requestFailed',
+  'refused', 'milestone', 'cityRung', 'biggerThan', 'gavel', 'suspended', 'requestOpened', 'requestMet', 'requestFailed',
   'powerOut', 'powerBack', 'waterOut', 'waterBack', 'moneyLow', 'debtCleared', 'crime', 'health',
   'fireStart', 'fireSpread', 'fireOut', 'abandoned',
 ]);
@@ -165,6 +166,12 @@ export class SoundEffects {
     }, true);
 
     document.addEventListener('click', e => this.onClick(e), true);
+    // A hidden tab ticks less often (see tickPace): restart the listener at the new pace.
+    document.addEventListener('visibilitychange', () => {
+      if (this.tickTimer === null) return;
+      clearInterval(this.tickTimer);
+      this.tickTimer = setInterval(() => this.tick(), this.tickPace().every);
+    });
     this.watchToasts();
   }
 
@@ -217,13 +224,22 @@ export class SoundEffects {
    * otherwise (before the first click, with ?sfx=off, at zero level, or while the browser has the audio
    * suspended). Called again whenever the context's state changes.
    */
+  /**
+   * The listener's period and how far ahead the ambience loops are scheduled. A tab playing audio isn't
+   * throttled by the browser, so while it is hidden the listener wakes once a second instead of four times,
+   * with the loops scheduled further ahead to cover the gap; what is heard is the same.
+   */
+  private tickPace(): { every: number; ahead: number } {
+    return typeof document !== 'undefined' && document.hidden ? { every: 1000, ahead: 2.5 } : { every: 250, ahead: 1.2 };
+  }
+
   private syncTicking(): void {
     const live = this.ctx !== null && this.ctx.state === 'running' && this.level > 0;
     if (live && this.tickTimer === null) {
       // Speed changes are heard from here on, not ones made while silent. On the first click this runs in
       // the pointerdown capture, before the click acts, so a first click on a speed button is still heard.
       this.lastSpeed = this.deps.getSpeed();
-      this.tickTimer = setInterval(() => this.tick(), 250);
+      this.tickTimer = setInterval(() => this.tick(), this.tickPace().every);
     } else if (!live && this.tickTimer !== null) {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
@@ -348,7 +364,17 @@ export class SoundEffects {
     on('tileAbandoned', p => { if (p.level >= 2) this.play('abandoned', { at: at(p), far: 'skip' }); });
 
     on('pcAction', p => this.play(p.delta > 0 ? 'pcGain' : 'pcSpend'));
-    on('populationMilestone', () => { if (this.play('milestone')) this.music?.duck(2.4); });
+    // A new city title can come with a PC milestone in the same step (5k, 50k): the milestone comes first,
+    // so it waits a microtask and stays quiet if a title sting played, and the two fanfares never stack.
+    let rungThisStep = false;
+    on('populationMilestone', () => queueMicrotask(() => { if (!rungThisStep && this.play('milestone')) this.music?.duck(2.4); }));
+    on('cityRung', p => {
+      const r = Math.max(0, rungs().findIndex(x => x.id === p.id));
+      rungThisStep = true;
+      queueMicrotask(() => { rungThisStep = false; });
+      if (this.play('cityRung', { arg: r })) this.music?.duck(1.8 + 0.2 * r);
+    });
+    on('biggerThan', () => this.play('biggerThan'));
     on('ordinanceEnacted', () => this.play('gavel'));
     on('ordinanceRepealed', () => this.play('gavel', { gain: 0.6 }));
     on('ordinanceSuspended', () => this.play('suspended'));
@@ -578,9 +604,10 @@ export class SoundEffects {
     }
     loop.out.gain.setTargetAtTime(gain, now, 0.5);
     if (Math.abs(v - loop.v) > 0.01) { loop.handle.set(v); loop.v = v; }
-    if (loop.next < now + 1.2) {
-      LOOPS[name].events(ctx, loop.out, Math.max(loop.next, now), now + 1.2, v);
-      loop.next = now + 1.2;
+    const ahead = this.tickPace().ahead;
+    if (loop.next < now + ahead) {
+      LOOPS[name].events(ctx, loop.out, Math.max(loop.next, now), now + ahead, v);
+      loop.next = now + ahead;
     }
   }
 }

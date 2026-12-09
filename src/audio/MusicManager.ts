@@ -46,6 +46,12 @@ export function shufflePlaylist(tracks: Track[], random: () => number = Math.ran
 const BASE_GAIN = 0.12;
 /** Seconds after Pause before the audio context sleeps, so notes already scheduled ring out. */
 const STOP_TAIL = 6;
+/**
+ * How far ahead notes are scheduled, and how often the scheduler wakes. A tab that is playing audio isn't
+ * throttled by the browser, so while it is hidden the scheduler looks further ahead and wakes far less
+ * often (about 3 times a second instead of 40); what is heard is the same.
+ */
+const pace = () => typeof document !== 'undefined' && document.hidden ? { ahead: 1.5, every: 300 } : { ahead: 0.5, every: 25 };
 
 
 export class MusicManager {
@@ -211,15 +217,15 @@ export class MusicManager {
   }
 
   private scheduler() {
-    // 0.5s lookahead: large enough that background tab throttling (setTimeout → ~1s) won't cause gaps
+    const { ahead, every } = pace();
     let loopLimit = 0;
-    while (this.isPlaying && this.nextNoteTime < this.ctx!.currentTime + 0.5 && loopLimit++ < 50) {
+    while (this.isPlaying && this.nextNoteTime < this.ctx!.currentTime + ahead && loopLimit++ < 150) {
       this.playPatternStep();
     }
     // While the context is suspended its clock stands still, so there is nothing to schedule: wait for
     // onStateChange instead of polling.
     const halted = this.ctx!.state === 'suspended' || this.ctx!.state === 'closed';
-    this.timerId = this.isPlaying && !halted ? setTimeout(() => this.scheduler(), 25) as unknown as number : null;
+    this.timerId = this.isPlaying && !halted ? setTimeout(() => this.scheduler(), every) as unknown as number : null;
   }
 
   private playPatternStep() {
