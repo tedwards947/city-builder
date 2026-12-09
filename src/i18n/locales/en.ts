@@ -743,6 +743,7 @@ export const en: TranslationSchema = {
       portReconnected: "✓ Reconnects the seaport: trade starts again",
       pumpDry: "⚠ Leaves a water pump dry: it stops working",
     },
+    language: { label: "Language" },
     title: {
       name: "Concretta",
       tagline: "Build With Love",
