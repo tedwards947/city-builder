@@ -700,14 +700,17 @@ export class TileInfoPanel {
     this._prop("--ti-room-w", a !== null && wide && room !== undefined ? Math.max(150, Math.floor(room)) + "px" : null);
   }
 
+  private readonly props = new Map<string, string | null>();
+  /** Set or clear a custom property on the pane, touching the DOM only when the value changes (and without reading it back). */
   private _prop(name: string, value: string | null): void {
-    const st = this.el.style;
-    if (value === null) { if (st.getPropertyValue(name) !== "") st.removeProperty(name); }
-    else if (st.getPropertyValue(name) !== value) st.setProperty(name, value);
+    if ((this.props.get(name) ?? null) === value) return;
+    this.props.set(name, value);
+    if (value === null) this.el.style.removeProperty(name); else this.el.style.setProperty(name, value);
   }
 
   private _hidden(on: boolean): void {
-    if (this.el.classList.contains("hidden") !== on) this.el.classList.toggle("hidden", on);
+    if (this.el.classList.contains("hidden") === on) return;
+    if (on) this.el.classList.add("hidden"); else this.el.classList.remove("hidden");
   }
 
   setVisible(v: boolean): void {
