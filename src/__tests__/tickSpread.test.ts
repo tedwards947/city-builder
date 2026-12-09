@@ -143,6 +143,32 @@ describe('a tick spread over frames', () => {
     expect(had).toBeLessThan(10);
   });
 
+  it('does not begin a piece that is not expected to fit in the frame, once it knows what the piece costs', () => {
+    // A cheap system, then a dear one (50 ms), then a cheap one; each frame's budget is a few ms.
+    const world = new World(16, 16, 1);
+    let clock = 0;
+    const perFrame: string[][] = [];
+    let frame: string[] = [];
+    const sys = (name: string, cost: number): System => ({ update: () => { clock += cost; frame.push(name); } });
+    const scheduler = new Scheduler(world, [sys('a', 1), sys('DEAR', 50), sys('c', 1)], 500, () => clock);
+    scheduler.spread = true;
+    scheduler.setSpeed(1);
+    const start = performance.now();
+    let at = performance.now() - start;
+    const runTick = (n: number) => {
+      perFrame.length = 0;
+      while (world.tick < n || scheduler.inTick) { frame = []; scheduler.update(start + (at += 16)); if (frame.length) perFrame.push(frame); }
+      return perFrame.map((f) => f.join('+'));
+    };
+    expect(scheduler.msToNextWork()).toBeGreaterThan(0);
+    expect(runTick(1)).toEqual(['a+DEAR', 'c']);         // the first tick: it does not know yet, and the dear one rides with the cheap
+    expect(runTick(2)[1]).toBe('DEAR');                  // from then on the dear one has a frame to itself
+    expect(runTick(2).length).toBe(0);
+    expect(runTick(3).every((f) => f === 'DEAR' || !f.includes('DEAR'))).toBe(true);
+    scheduler.setSpeed(0);
+    expect(scheduler.msToNextWork()).toBe(Infinity);
+  });
+
   it('a system that edits the city during its own turn does not re-enter the tick', () => {
     const world = new World(16, 16, 1);
     const ran: number[] = [];
