@@ -28,6 +28,26 @@ describe('vibe targets (target mode, the default)', () => {
     expect(leafy[2 * 40 + 2]).toBe(128);
   });
 
+  it('affordable / upscale follows home land value against the city\'s median home: cheaper is Affordable (+), pricier Upscale (-)', () => {
+    const w = landWorld(60);
+    for (let x = 2; x < 58; x++) w.setRoad(x, 20, ROAD_STREET);
+    homes(w, 2, 18, 13, 19);      // a cheap end,
+    homes(w, 22, 18, 37, 19);     // a typical middle (the most homes: the median),
+    homes(w, 46, 18, 57, 19);     // and a pricey end
+    for (let y = 18; y <= 19; y++) for (let x = 0; x < 60; x++) w.layers.landValue[y * 60 + x] = x < 20 ? 70 : x < 42 ? 100 : 130;
+    const t = vibeTargets(w).egalitarian, at = (x: number) => t[19 * 60 + x];
+    expect(at(30)).toBe(128);                               // the typical home: neutral
+    expect(at(6)).toBe(228);                                // 30% cheaper: Affordable all the way (128 + 100)
+    expect(at(52)).toBe(28);                                // 30% pricier: Upscale all the way
+    // Half the span is half the lean; values all alike are neutral everywhere, however high.
+    for (let y = 18; y <= 19; y++) for (let x = 42; x < 60; x++) w.layers.landValue[y * 60 + x] = 115;
+    expect(vibeTargets(w).egalitarian[19 * 60 + 52]).toBe(78);
+    w.layers.landValue.fill(240);
+    const flat = vibeTargets(w).egalitarian;
+    expect([flat[19 * 60 + 6], flat[19 * 60 + 30], flat[19 * 60 + 52]]).toEqual([128, 128, 128]);
+    expect(flat[2 * 60 + 2]).toBe(128);                     // no homes around: neutral
+  });
+
   it('target mode is the default (owner 2026-11-29)', () => {
     expect(BALANCE.vibe.mode).toBe('target');
   });

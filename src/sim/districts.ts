@@ -28,8 +28,9 @@
 //                and name wait for it). One that loses its last patch is DORMANT (`gone`: the day): its name
 //                is never given to another place, and building again on its anchor's patch brings it back.
 //   Character    Its lots' vibe layers averaged, as three axes from -1 to 1, each end kept only where the city
-//                bears it out (the layers alone mislead: no parks reads as far below neutral on green as some
-//                industry, and the egalitarian layer is how EVEN home values are, not how high):
+//                bears it out (no parks reads as far below neutral on green as some industry; and the
+//                vibeEgalitarian layer, home land value against the city's median home since 2026-12-10,
+//                eases over a game year, so it is also checked against what the homes are worth today):
 //                  green       Green (+)       Industrial (-)  only with `industryLots` developed industry
 //                                                              lots in it or in the patches beside it, or
 //                                                              `pollutionAt` average pollution at its lots
