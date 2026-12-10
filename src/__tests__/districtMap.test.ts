@@ -15,6 +15,10 @@ describe('district names', () => {
   it('list traits in order, then Historic, or Mixed for none', () => {
     expect(districtTraitLine({ traits: ['industrial', 'planned'], historic: true })).toBe('Industrial · Planned · Historic');
     expect(districtTraitLine({ traits: [], historic: false })).toBe('Mixed');
+    // The plain map leaves Historic out: a district with nothing else reads Mixed there.
+    expect(districtTraitLine({ traits: ['industrial', 'planned'], historic: true }, false)).toBe('Industrial · Planned');
+    expect(districtTraitLine({ traits: [], historic: true }, false)).toBe('Mixed');
+    expect(districtTraitLine({ traits: [], historic: true }, true)).toBe('Historic');
   });
 
   it('place the strongest first and leave out one that would overlap', () => {
