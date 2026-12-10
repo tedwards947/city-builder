@@ -1,0 +1,3996 @@
+[
+ {
+  "name": "织湖湾",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "老街",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "栀渚",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "旧市集",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "菊湖湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "苇林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "棠园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "中心街",
+  "tags": [
+   "leafy",
+   "neutral"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "码湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "老街糖",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "旧市集柳",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "桐湾",
+  "tags": [
+   "leafy",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "樱园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "大街狐",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "青丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "盐岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "兰汀",
+  "tags": [
+   "industrial",
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "旧市集槐",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "葵浦",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "旧市集朱",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "风林",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "盐汀",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "磨苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "砖仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蝉岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "中心街菊",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "雁仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "大街石",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "鹭厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "旧市集北",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "云谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "风汀",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "大街织",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "朱庭",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "菊谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "芦墅区",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "棠港",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "雁林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "东园",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "茶坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "织庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "苇谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "油苑",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "桐坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "油林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "老街风",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "青湖畔",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "糖磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "茶坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "葵磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "芦坡",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "杏湖湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "望庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "蓼庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "铁窑",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "钟居",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "枫墅区",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "菊铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "北林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "芦园",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "油汀",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "椴庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "月苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蒹庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "柳湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "薇台",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "椴湖湾",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "东丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "鸥湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "老街云",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "纺居",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "柏港",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "北台",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "听坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "油庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "煤谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鹭岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "听苑",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "蒲林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "窑丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "竹苑",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "织岭",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "鸥苑",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "芙港",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "芦丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "中心街柏",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "梧坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "临庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "桂谷",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "苔湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蒹墅区",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "梧丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "东阁",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "白苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "芦苑",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "砖园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柏苑",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "萱丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "望苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柏谷",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "雁府",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "柳厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "桃阁",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "翠苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "雀丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "石磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蒹林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西台",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "纺苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "松庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "磨林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鸥居",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "椴丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "渔码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "椴府",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "萤坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "锦汀",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "苔苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "油渚",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "朱苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "磨谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "渔庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "槐岭",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "苔磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "薇林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蕨仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "梧阁",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "渔府",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "船墅区",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "榆园",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "纺林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "煤铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "铁墅区",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "蝉庭",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "糖林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "织园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "南台",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "栀仓",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "青仓",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "葵苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "枫码头",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "锦码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "临居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "云仓",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "纺丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "大街蓼",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "北苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "临坊",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "桥湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "码仓",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "云窑",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "船铁厂",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "窑林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "薇窑",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "北坊",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "雁磨坊",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "兰磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "桃湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "听厂",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "苔厂",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "菊园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "云磨坊",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "南厂",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "鹭谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柏磨坊",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "柏湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鹤苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "铁铁厂",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "铁湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鼓工坊",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "蒲厂",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "栀岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "狐林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "钟里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "竹渡",
+  "tags": [
+   "leafy",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "蕨里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "萤湖湾",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "桐园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "松巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "码谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "椴苑",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "狐弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鸦坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "白湖畔",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "萱浦",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "铁林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "李园",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "李湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蒹湖畔",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "竹里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "听渡",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "薇巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "钟院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蕨园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "荷园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蒲岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "糖苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "煤里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "南巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "狐岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "锦林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "糖巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "雀铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "月坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "油湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "兰弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "雀湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "盐浦",
+  "tags": [
+   "leafy",
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "蕨湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桐村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "东厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "翠巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "油坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "听里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "渔坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "盐磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "白谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桂林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "狐居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "荷街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "北街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "茶仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "茶岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "码岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西苑",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "芙岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柳园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "雀巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "杉铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "临林",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "铁苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "苔弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "铁坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "桃林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "李苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "东院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "榆坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "临园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "东岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "纺岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "苔岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鼓丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "鹭园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "青巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "钟湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "榆坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蒲坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "朱谷",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "铁阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "石坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "码浦",
+  "tags": [
+   "leafy",
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "船苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "松湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "椴码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "东岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桃园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "朱街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "翠岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "东码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "鸥府",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "翠园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "菊苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "铁街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "翠汀",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "西园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "松院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鼓巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鹭坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "风丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "兰院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "南弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "兰林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "萱居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "锦弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "北园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "薇厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "竹湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "葵谷",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "桐坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "白园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "临村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "菊磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蝉谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蓼浦",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "荷岭",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "蕨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "钟岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "翠丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "码苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "李街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "老街萤",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "苇坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "菊仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "萤湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "杏园",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "青阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "盐丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柳岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "茶丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蝉坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "苇居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "桂浦",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "萱谷",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "朱岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "东坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "锦谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "朱湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "砖林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鹤湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "雀岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "盐厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "青林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蝉坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "芷湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鼓苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "萤港",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "西林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "栀岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "雁岭",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "栀村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "李谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "窑园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "听巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "月居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "芙园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "窑坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "薇湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "风村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "李林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "棠坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "盐园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "铁里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "云居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "南丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蒲湖湾",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "西弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "西丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "芙磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "薇街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "码里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "椴岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "薇丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "杏岭",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "桂巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "码湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "窑里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蒹铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "云园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "糖里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "砖湖畔",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "芦汀",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "槐岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "榆湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "船仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蒲村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "铁园",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "中心街芙",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "松浦",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "萱墅区",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "船渚",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "榆丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "萤街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "铁仓",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "竹街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蝉丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "织街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "李码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "雁台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "葵渚",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "栀丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "薇坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "西居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "砖巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "梧厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "柏丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "松里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "大街桥",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "风渡",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "盐村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鸥坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "纺窑",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蒹阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "北院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "椴村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鹤码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "窑院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "菊湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "芦坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蒹苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "朱港",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "苇阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "望里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蒲园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蝉仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蒲湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "柳苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "榆里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桂码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "砖街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "锦岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "钟铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "云院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桂仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "栀湖湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "白丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "桃港",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "萤岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柏巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鸥磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "石苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "菊湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "织磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "风弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "白铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "梧湾",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "望岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桃浦",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "朱坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "翠坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桂铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "李庭",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "芷坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "月阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "雁港",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "望丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蝉工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "东里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鹭府",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "蕨坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "槐铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "狐坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鹭汀",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "桥窑",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "栀院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "棠林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鸦工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "南渡",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "芙坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "翠阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "槐弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "苇工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "棠丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蕨街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "葵港",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "荷丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "杏村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鹤坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "菊渡",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "桃巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "芦码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "东湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "翠坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "槐台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "椴铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "雀苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "苇湖湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "竹工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "桐苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鸥阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "桥铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "竹坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柳居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "糖码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "萱坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "杏庭",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "青坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蓼园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柏街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "糖湖湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "蓼湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "梧里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "杏坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蓼苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "窑坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "月渚",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "枫工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "鸦谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "芙岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柏府",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "青湾",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "云坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "云丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柳街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "朱浦",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "芷园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "望厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "梧林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "风浦",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "月铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "苇墅区",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "葵林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "榆码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "渔浦",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "云林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "纺巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "薇仓",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "织港",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "萱庭",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "茶码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蕨林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "云里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳湖湾",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "北铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "渔湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "芙阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "南湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "临湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "茶弄",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "锦苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "雀坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "煤港",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "松苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "鹭工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "渔苑",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "竹浦",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "芷码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "钟坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "织坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "兰港",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "棠工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "锦湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "煤院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "竹台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "松湖湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "桂园",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "渔街",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "梧墅区",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "蕨厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "盐湖湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "蒲坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "葵园",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "鸦磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "东巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松渡",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "李窑",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "柳里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "榆岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鸥庭",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "船湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "芦坞",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "煤居",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "窑铁厂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "苇岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "煤湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "磨港",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "荷磨坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "杏里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "樱林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "听府",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "白湖湾",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "蓼巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桐林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鸦码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "芙湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "鹤坡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蝉阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "煤码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "芙巷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "杉浦",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "磨阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "兰工坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "铁村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "石岭",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "渔汀",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "老街萱",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "朱岗",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "枫丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桃台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "蝉渚",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "梧院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "糖丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "椴墅区",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "梧窑",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "萱港",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "织谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "北阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "青码头",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蝉湖湾",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "兰丘",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "朱阁",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "萱窑",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "南院",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "萱湖湾",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "蒹台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "椴坊",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "樱坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "杏湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鼓汀",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "狐窑",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "竹坊",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鼓湖畔",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "蕨苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "薇浦",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "鼓岗",
+  "tags": [
+   "neutral"
+  ]
+ }
+]
