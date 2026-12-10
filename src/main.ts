@@ -22,7 +22,8 @@ import { dayOfWeek } from './sim/calendar';
 import { Camera } from './render/Camera';
 import { CanvasRenderer } from './render/CanvasRenderer';
 import type { RoadPreview, ZonePreview } from './render/CanvasRenderer';
-import { localizeHTML, t, tArray } from './i18n';
+import { localizeHTML, t, tArray, getLocale } from './i18n';
+import { loadDistrictNames } from './data/districtNames';
 import { trackBlocker, trackBuildCost } from './sim/rail';
 import type { FailReason } from './commands/Command';
 
@@ -180,6 +181,8 @@ const state = {
 // you clear about a quarter of its homes, refills in about 30 days, and a clearance spills 0.15 onto each
 // neighbour. Only demolition is refused; projects are charged but go ahead. Text only: a row in Inspect and the
 // refusal toast. Without ?trust=on shipped play is unchanged (?debug=true alone no longer turns it on).
+// Named districts (sim/districts.ts) are debug-only for now: a name is permanent once given.
+if (DEBUG) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 if (TRUST) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: object }).localTrust,
   { enabled: true, cityGate: false, homeShare: 0.25, refillDays: 30, spill: 0.15 });
 
