@@ -1072,7 +1072,7 @@ export const BALANCE = {
     traitAt: 0.1,
     industryShare: 0.1,     // Industrial: at least this share of the district's OWN lots are industry (not its neighbours')…
     pollutionAt: 20,        // …or pollution of at least this (0–255) on average at its lots (growth stops above 20)
-    upscaleLandValue: 1.15, // Upscale: its homes' land value at least this × the city's home average (Affordable: below it)
+    upscaleLandValue: 1.15, // Upscale: its homes' land value at least this × the city's home average; Affordable: at most 1 / this (0.87); in between, neither
   },
   vibe: {
     // Diffusion + decay run every simInterval ticks.
