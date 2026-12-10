@@ -31,6 +31,6 @@ describe('inspect pane: how long a lot has stood', () => {
     w.tick = 4 * TICKS_PER_YEAR;
     expect(establishedRow(w, i)).toContain('Developed for 4 years (established at 10)');
     w.tick = 12 * TICKS_PER_YEAR;
-    expect(establishedRow(w, i)).toContain('Established neighborhood: 12 years');
+    expect(establishedRow(w, i)).toContain('Standing 12 years');
   });
 });
