@@ -1,0 +1,19 @@
+# Cloudflare Pages response headers (copied to dist/ by Vite). The HTML (/ and /index.html) keeps
+# Pages' default (max-age=0, must-revalidate) so a deploy shows up at once.
+
+# Vite-hashed bundles (JS, CSS, music): a new build gets new file names.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Not hashed: art, the showcase and tutorial cities, the icon. A day's staleness after a change is accepted.
+/sprites/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/showcase/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/tutorial/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
