@@ -1,7 +1,9 @@
 /**
  * The track cut into runs for the trains (clay/trains.ts, clay/trainNet.ts): chains of tiles with
  * exactly two joins, ended by junctions and dead ends (a loop is one run), each a sampled centre
- * line in tile units with distance along it.
+ * line in tile units with distance along it. A subway cross station's middle is no junction: each
+ * line runs straight on through it (as the sim has it: no junction delay), so a train stops at the
+ * station's middle and never waits for one on the other line.
  */
 import type { World } from '../../sim/World';
 import { railLinks, LINK_N, LINK_E, LINK_S, LINK_W } from '../../sim/rail';
@@ -55,8 +57,13 @@ export function buildRuns(world: World, level: number = RAIL_GROUND): Run[] {
   const links = new Uint8Array(n);
   for (let i = 0; i < n; i++) if (rail[i] & level) links[i] = railLinks(world, i, level);
   const stops = level === RAIL_SUBWAY ? platformTiles(world, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS) : level === RAIL_ELEVATED ? platformTiles(world, BUILDING_STATION_ELEVATED) : null;
+  // The middles of the cross stations, where two lines cross under the entrance (its anchor, CROSS_PLATFORM's [0, 0]).
+  const crossings = new Set<number>();
+  if (level === RAIL_SUBWAY) for (const b of world.buildings) if (b.kind === BUILDING_SUBWAY_CROSS) crossings.add(b.ty * width + b.tx);
   const isPlatform = (t: number): boolean => stops ? stops.has(t) : level === RAIL_GROUND && world.buildingPartRoleAt(t % width, (t - (t % width)) / width) === 'platform';
   const count = (m: number): number => (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1);
+  /** A cross station's middle with both lines through it: a train runs straight on. */
+  const through = (t: number): boolean => count(links[t]) === 4 && crossings.has(t);
   const used = new Uint8Array(n * 4);   // each (tile, side) walked once
   const sideIdx = (s: number): number => SIDES.indexOf(s);
   const runs: Run[] = [];
@@ -72,8 +79,9 @@ export function buildRuns(world: World, level: number = RAIL_GROUND): Run[] {
       const [dx, dy] = STEP[out]; tx += dx; ty += dy; const j = ty * width + tx, inn = OPP[out];
       used[j * 4 + sideIdx(inn)] = 1; tiles.push(j);
       const m = links[j];
-      if (count(m) !== 2 || j === start || ++guard > n) { pts.push([tx + 0.5, ty + 0.5]); break; }
-      out = m & ~inn; used[j * 4 + sideIdx(out)] = 1;
+      const straightOn = through(j);
+      if ((count(m) !== 2 && !straightOn) || j === start || ++guard > n) { pts.push([tx + 0.5, ty + 0.5]); break; }
+      out = straightOn ? OPP[inn] : m & ~inn; used[j * 4 + sideIdx(out)] = 1;
       across(tx, ty, inn, out, pts);
       i = j;
     }
@@ -105,7 +113,7 @@ export function buildRuns(world: World, level: number = RAIL_GROUND): Run[] {
     if (D[D.length - 1] >= 1) runs.push({ P, D, len: D[D.length - 1], tiles, stop, wide, x0, y0, x1, y1, seed: (start * 2654435761 + sideIdx(side) * 40503) >>> 0 });
   };
   // Runs start at junctions and dead ends…
-  for (let i = 0; i < n; i++) { const m = links[i]; if (!m || count(m) === 2) continue; for (const s of SIDES) if (m & s && !used[i * 4 + sideIdx(s)]) walk(i, s); }
+  for (let i = 0; i < n; i++) { const m = links[i]; if (!m || count(m) === 2 || through(i)) continue; for (const s of SIDES) if (m & s && !used[i * 4 + sideIdx(s)]) walk(i, s); }
   // …and what is left is loops.
   for (let i = 0; i < n; i++) { const m = links[i]; if (count(m) !== 2) continue; for (const s of SIDES) if (m & s && !used[i * 4 + sideIdx(s)]) walk(i, s); }
   return runs;
