@@ -30,10 +30,10 @@
 // ramp): the player may build the piece first and the run to it after.
 
 import type { World } from './World';
-import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, ROAD_NONE, isFreewayPieceKind } from './constants';
+import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, ROAD_NONE, isFreewayPieceKind } from './constants';
 import { CLOVERLEAF_SIZE } from './buildingShapes';
 import { BALANCE } from '../data/balance';
-import { hasFreeway, isFreewayCorner, isFreewayLead, freewaySide, freewayOpenEnd } from './freeway';
+import { hasFreeway, isFreewayCorner, isFreewayLead, freewaySide, freewayOpenEnd, freewayBlocker } from './freeway';
 import { trafficVolume, freewayNode, type TrafficData } from './TrafficData';
 
 // The LINK_ direction bits (sim/rail.ts), as sim/freeway.ts has them.
@@ -120,6 +120,73 @@ export function freewayPieceLinks(world: World, tx: number, ty: number, kind: nu
   if (out.lead >= 0) out.leads.push(out.lead);
   out.leads = out.leads.filter((l) => l >= 0 && isFreewayLead(world, l));
   out.lead = out.leads.length > 0 ? out.leads[0] : -1;
+  return out;
+}
+
+/** The most tiles of open air between a piece and a run's free end that placing the piece closes (freewayGapFill). */
+export const FREEWAY_GAP_MAX = 2;
+
+/** One pair to lay to close a gap: its lead tile, the side its partner is on, and the way to the run (to join it). */
+export interface FreewayGapPair { tx: number; ty: number; side: number; back: number }
+
+/**
+ * The pairs that would carry a run's free end up to a cloverleaf or a freeway end standing at (tx, ty) (owner
+ * 2026-12-10: a run that stopped ONE tile short of a cloverleaf joined nothing, and the gap was hard to see).
+ * For each side where the piece takes a run (a cloverleaf's four, a freeway end's one): if the two tiles against
+ * the piece hold no freeway but a run's free end stands in line 1 or 2 tiles (FREEWAY_GAP_MAX) further out,
+ * facing the piece, with nothing in the way and no other freeway beside the gap: one pair per tile of the gap, nearest the run first, each with the
+ * run's own lead and partner lines. `touched` are the run's two end tiles (their stored links change when the
+ * first pair is joined). Empty for any other kind, or with no such run.
+ */
+export function freewayGapFill(world: World, tx: number, ty: number, kind: number, rot = 0): { pairs: FreewayGapPair[]; touched: number[] } {
+  const out = { pairs: [] as FreewayGapPair[], touched: [] as number[] };
+  if (kind !== BUILDING_FREEWAY_END && kind !== BUILDING_FREEWAY_CLOVERLEAF) return out;
+  const { width } = world.grid;
+  const spot = (dx: number, dy: number): [number, number] => { const [x, y] = turn(dx, dy, rot); return [tx + x, ty + y]; };
+  // Each side: the two tiles against the piece, and the way from them to the piece.
+  const sides: [[number, number], [number, number], number][] = [];
+  if (kind === BUILDING_FREEWAY_END) {
+    const [fx, fy] = turn(1, 0, rot);
+    sides.push([spot(2, 0), spot(2, 1), dirOf(-fx, -fy)]);
+  } else {
+    const n = CLOVERLEAF_SIZE, m = n / 2 - 1;
+    sides.push([[tx + n, ty + m], [tx + n, ty + m + 1], LINK_W], [[tx - 1, ty + m], [tx - 1, ty + m + 1], LINK_E],
+      [[tx + m, ty + n], [tx + m + 1, ty + n], LINK_N], [[tx + m, ty - 1], [tx + m + 1, ty - 1], LINK_S]);
+  }
+  for (const [a, b, towards] of sides) {
+    const ox = towards === LINK_W ? 1 : towards === LINK_E ? -1 : 0, oy = towards === LINK_N ? 1 : towards === LINK_S ? -1 : 0;   // away from the piece
+    const away = dirOf(ox, oy);
+    const idx = (p: [number, number], k: number): number => (world.grid.inBounds(p[0] + ox * k, p[1] + oy * k) ? (p[1] + oy * k) * width + p[0] + ox * k : -1);
+    const clear = (p: [number, number], k: number): boolean => idx(p, k) >= 0 && !hasFreeway(world, idx(p, k)) && freewayBlocker(world, p[0] + ox * k, p[1] + oy * k) === null;
+    if (!clear(a, 0) || !clear(b, 0)) continue;                    // a run is already there, or something stands in the way
+    for (let gap = 1; gap <= FREEWAY_GAP_MAX; gap++) {
+      const ra = idx(a, gap), rb = idx(b, gap);
+      if (ra >= 0 && rb >= 0 && freewayOpenEnd(world, ra, towards) === rb) {
+        // No new tile may touch a freeway it does not join (tiles that touch without joining look joined and
+        // carry nothing): the only freeway beside the gap may be the run's own two end tiles.
+        const mine = new Set<number>([ra, rb]);
+        for (let k = 0; k < gap; k++) { mine.add(idx(a, k)); mine.add(idx(b, k)); }
+        let touching = false;
+        for (let k = 0; k < gap && !touching; k++) {
+          for (const p of [a, b]) {
+            const x = p[0] + ox * k, y = p[1] + oy * k;
+            for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+              if (!world.grid.inBounds(nx, ny)) continue;
+              const ni = ny * width + nx;
+              if (hasFreeway(world, ni) && !mine.has(ni)) touching = true;
+            }
+          }
+        }
+        if (touching) break;
+        const [lead, partner] = isFreewayLead(world, ra) ? [a, b] : [b, a];
+        const side = dirOf(partner[0] - lead[0], partner[1] - lead[1]);
+        for (let k = gap - 1; k >= 0; k--) out.pairs.push({ tx: lead[0] + ox * k, ty: lead[1] + oy * k, side, back: away });
+        out.touched.push(ra, rb);
+        break;
+      }
+      if (!clear(a, gap) || !clear(b, gap)) break;                 // something else in the gap
+    }
+  }
   return out;
 }
 

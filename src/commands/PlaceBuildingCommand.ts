@@ -8,12 +8,17 @@ import type { World } from '../sim/World';
 import { buildingUnlocked } from '../sim/leisure';
 import { BALANCE } from '../data/balance';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
-import { freewayRemovalTiles, replacedDeckRefund } from '../sim/freeway';
+import { freewayRemovalTiles, replacedDeckRefund, freewayBuildCost } from '../sim/freeway';
+import { freewayGapFill } from '../sim/freewayPieces';
 
 // Places a utility or service building.
 // A cloverleaf may go over a freeway or a highway that crosses its middle (sim/freeway.ts cloverleafReplaces):
 // it takes those tiles over, the deck's build price comes off its own, and one undo puts the run and the road back exactly.
 // The same for a freeway end placed on a run's last two pairs (freewayEndReplaces).
+// A cloverleaf or a freeway end placed 1 or 2 tiles short of a run's free end, in line, carries the run up to
+// itself (sim/freewayPieces.ts freewayGapFill; owner 2026-12-10): the pairs are laid at the normal deck price,
+// added to the building's, and one undo takes them away again. If the money does not stretch to them the piece
+// is placed alone.
 // Building over populated residential displaces residents and costs political
 // capital, exactly like bulldozing it would.
 
@@ -87,11 +92,48 @@ export class PlaceBuildingCommand extends Command {
     world.budget.money -= this.cost;
     this.pcCharges = chargeQuote(world, quote, this.tx, this.ty);
     const ok = world.placeBuilding(this.tx, this.ty, this.kind, this.rot);
+    if (ok) this.closeGaps(world);
     if (ok) world.events.emit('buildingPlaced', {
       tx: this.tx, ty: this.ty, kind: this.kind, cost: this.cost,
       displacedPopulation, pcCost,
     });
     return ok;
+  }
+
+  /** Carry a run that ends 1 or 2 tiles short of the piece up to it (freewayGapFill), if there is money for the deck. */
+  private closeGaps(world: World): void {
+    const fill = freewayGapFill(world, this.tx, this.ty, this.kind, this.rot);
+    if (fill.pairs.length === 0) return;
+    let price = 0;
+    for (const p of fill.pairs) {
+      const c = freewayBuildCost(world, p.tx, p.ty, { kind: 'pair', side: p.side });
+      if (c === null) return;
+      price += c;
+    }
+    if (world.budget.money < price) return;
+    const { width } = world.grid;
+    // Every freeway tile this changes is outside the footprint: remember each as it was, for undo.
+    const note = (i: number) => { if (!this.joined.some((j) => j.i === i)) this.joined.push({ i, word: world.layers.freeway[i] }); };
+    const before = this.joined.length;
+    for (const i of fill.touched) note(i);
+    for (const p of fill.pairs) {
+      const lead = p.ty * width + p.tx;
+      const dx = p.side === 2 ? 1 : p.side === 8 ? -1 : 0, dy = p.side === 4 ? 1 : p.side === 1 ? -1 : 0;
+      note(lead); note((p.ty + dy) * width + p.tx + dx);
+    }
+    let laid = true;
+    for (const p of fill.pairs) {
+      if (!world.layFreeway(p.tx, p.ty, { kind: 'pair', side: p.side }) || !world.linkFreeway(p.ty * width + p.tx, p.back)) { laid = false; break; }
+    }
+    if (!laid) {
+      // Should not happen (the plan checked every tile): put the freeway back as it was and charge nothing.
+      for (const { i, word } of this.joined.slice(before)) { world.layers.freeway[i] = word; world.grid.markDirty(i % width, (i - (i % width)) / width); }
+      world.freewayVersion++;
+      this.joined.length = before;
+      return;
+    }
+    world.budget.money -= price;
+    this.cost += price;
   }
 
   undo(world: World): void {
