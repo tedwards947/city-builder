@@ -8,7 +8,7 @@ import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
 import { layTestFreeway } from './sim/freewayDemo';
 import { freewayRunUpkeepPerDay, freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRefund } from './sim/freeway';
-import { isFreewayPiece } from './sim/freewayPieces';
+import { isFreewayPiece, freewayGapFill, freewayGapFillCost } from './sim/freewayPieces';
 import { buildingUpkeep } from './sim/serviceValue';
 import { planFreeway } from './input/freewayPlan';
 import { addFreewayConnection } from './sim/connections';
@@ -1323,6 +1323,13 @@ function frame(now: number): void {
         pcPreview.note = deck > 0 ? t('ui.freeway.cloverReplaces', { n: deck, money: refund >= 1000 && refund < 10_000 ? '$' + (refund / 1000).toFixed(1) + 'k' : formatMoney(refund) }) : t('ui.freeway.cloverReplacesHighway', { n: check.replaces.highway.length });
         pcPreview.good = true;
       }
+    }
+    // Placed just short of a run in line, it carries the run up to itself (freewayGapFill): the price shown
+    // takes in that deck, as the charge does, when the city has the money for both.
+    if (check.ok && pcPreview) {
+      const base = Math.max(0, BALANCE.buildings[overKind].cost - replacedDeckRefund(check.replaces?.freeway.length ?? 0));
+      const extra = freewayGapFillCost(state.world, freewayGapFill(state.world, a.tx, a.ty, overKind, a.rot).pairs);
+      if (extra !== null && extra > 0 && state.world.budget.money >= base + extra) pcPreview.money = formatMoney(base + extra);
     } else if (!check.ok && !check.offMap && check.blocked.some((i) => state.world.layers.freeway[i] !== 0)) {
       pcPreview = { at: hoverTile, building: { kind: overKind, tx: a.tx, ty: a.ty, rot: a.rot }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(overKind === 37 ? 'ui.freeway.cloverOffCenter' : 'ui.freeway.endOffEnd') };
     }

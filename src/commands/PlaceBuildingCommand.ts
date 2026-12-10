@@ -8,8 +8,8 @@ import type { World } from '../sim/World';
 import { buildingUnlocked } from '../sim/leisure';
 import { BALANCE } from '../data/balance';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
-import { freewayRemovalTiles, replacedDeckRefund, freewayBuildCost } from '../sim/freeway';
-import { freewayGapFill } from '../sim/freewayPieces';
+import { freewayRemovalTiles, replacedDeckRefund } from '../sim/freeway';
+import { freewayGapFill, freewayGapFillCost } from '../sim/freewayPieces';
 
 // Places a utility or service building.
 // A cloverleaf may go over a freeway or a highway that crosses its middle (sim/freeway.ts cloverleafReplaces):
@@ -104,13 +104,8 @@ export class PlaceBuildingCommand extends Command {
   private closeGaps(world: World): void {
     const fill = freewayGapFill(world, this.tx, this.ty, this.kind, this.rot);
     if (fill.pairs.length === 0) return;
-    let price = 0;
-    for (const p of fill.pairs) {
-      const c = freewayBuildCost(world, p.tx, p.ty, { kind: 'pair', side: p.side });
-      if (c === null) return;
-      price += c;
-    }
-    if (world.budget.money < price) return;
+    const price = freewayGapFillCost(world, fill.pairs);
+    if (price === null || world.budget.money < price) return;
     const { width } = world.grid;
     // Every freeway tile this changes is outside the footprint: remember each as it was, for undo.
     const note = (i: number) => { if (!this.joined.some((j) => j.i === i)) this.joined.push({ i, word: world.layers.freeway[i] }); };
