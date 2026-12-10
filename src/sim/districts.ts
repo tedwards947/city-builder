@@ -18,13 +18,17 @@
 //                     are already there (3: a straight front can move, a spur cannot grow), and it is not
 //                     its district's anchor patch (one sweep a pass: a changing area is redrawn a ring of
 //                     patches a pass, over months);
-//                  3b. a group of patches PEELS OFF its district (owner 2026-12-10: an area redeveloped into
-//                     something else is its own place): a patch farther than `leaveDistance` from its
-//                     district's vibe for `leaveHoldPasses` passes running, with `switchNeighbors` of the 8
-//                     around it too unlike it to join (beyond `joinDistance`: so a group goes, never a
-//                     speckle), has no district; the farthest
-//                     first, and never more than half a district's lots in one pass. If the anchor's patch
-//                     peels, the name stays with what remains and the anchor moves to the middle of it;
+//                  3b. a CONNECTED GROUP of patches PEELS OFF its district, whole (owner 2026-12-10: an area
+//                     redeveloped into something else is its own place): patches farther than `leaveDistance`
+//                     from their district's vibe for `leaveHoldPasses` passes running, with the patches
+//                     joined to them edge to edge that would not join the district today and are alike
+//                     them (a changed block's blurred rim), at least `peelMinPatches` patches and `peelMinLots` lots, at least
+//                     `peelFarShare` of them far for that long themselves (one far patch does not take a mild rim with it; a patch
+//                     or two is noise: ENGINEER 3 found stable cities peeling as much as a redeveloped block
+//                     when patches went one at a time). The smallest groups first, never more than half a
+//                     district's lots in a pass. A group of `keepShare` × `minLots` lots or more is a NEW
+//                     district at once; a smaller one has none. If the anchor's patch peels, the name stays
+//                     with what remains and the anchor moves to the middle of it;
 //                  4. a built-up patch with no district JOINS one it touches if within `joinDistance` of its
 //                     vibe and the district stays within `maxLots`;
 //                  5. what is left forms NEW districts where a like-vibed, connected group has `minLots`
@@ -112,7 +116,7 @@ export interface District {
 interface Config {
   enabled: boolean; traitAt: number; industryShare: number; pollutionAt: number; upscaleLandValue: number;
   patchSize: number; patchLots: number; smoothPasses: number; evalEveryDays: number; joinDistance: number;
-  hysteresis: number; switchNeighbors: number; leaveDistance: number; leaveHoldPasses: number; minLots: number; keepShare: number; maxLots: number; historicShare: number;
+  hysteresis: number; switchNeighbors: number; leaveDistance: number; leaveHoldPasses: number; peelMinPatches: number; peelMinLots: number; peelFarShare: number; minLots: number; keepShare: number; maxLots: number; historicShare: number;
 }
 const cfg = (): Config => BALANCE.districts;
 /** Districts are on (BALANCE.districts.enabled). */
@@ -499,33 +503,69 @@ export function redrawDistricts(world: World, m: Patches = measure(world)): void
   }
   if (switches.length) aggs = totals(world, m, own);
 
-  // 3b. Groups of patches that have grown unlike their district peel off it.
+  // Found districts on groups of patches: each gets a record anchored at its lot nearest the middle of its lots.
+  const found = (groups: number[][]): void => {
+    if (groups.length === 0) return;
+    const mark = new Int32Array(m.n).fill(-1);
+    groups.forEach((patches, k) => { for (const q of patches) mark[q] = k; });
+    const tiles = middleLots(world, m, mark, groups.length);
+    groups.forEach((patches, k) => {
+      if (world.districts.length >= 0x7fff) return;
+      const index = world.districts.length;
+      world.districts.push({ tile: tiles[k], name: -1, day: ev.day });
+      for (const q of patches) own[q] = index;
+      ev.births++;
+    });
+  };
+
+  // 3b. A CONNECTED GROUP of patches that has grown unlike its district peels off it, whole.
   const far = new Uint8Array(m.n);
   for (let q = 0; q < m.n; q++) {
     const a = own[q];
     if (a >= 0 && m.built[q] && dist(m, q, aggs[a]) > c.leaveDistance) { far[q] = 1; probe.far.set(q, (probe.far.get(q) ?? 0) + 1); }
     else probe.far.delete(q);
   }
-  const peels: { q: number; a: number; d: number }[] = [];
-  for (const [q, held] of probe.far) {
-    if (held < c.leaveHoldPasses) continue;
-    const a = own[q];
-    let gone = 0;
-    for (const r of around(m, q, ring)) {
-      // "As far gone": a built-up patch of the same district, or of none, that would not join it today.
-      if (m.built[r] && (own[r] === a || own[r] < 0) && dist(m, r, aggs[a]) > c.joinDistance) gone++;
+  if (probe.far.size > 0) {
+    // The groups: from a patch that has been far for leaveHoldPasses passes running, out through the patches
+    // of its district joined to it edge to edge that would not join the district today (beyond joinDistance:
+    // the blurred rim of a changed block is not as far gone as its middle, and goes with it) and are alike each
+    // other (each within joinDistance of the group's vibe so far).
+    const ripe = (q: number): boolean => far[q] === 1 && (probe.far.get(q) ?? 0) >= c.leaveHoldPasses;
+    const gone = (q: number, a: number): boolean => own[q] === a && m.built[q] === 1 && dist(m, q, aggs[a]) > c.joinDistance;
+    const seen = new Uint8Array(m.n);
+    const groups: { a: number; patches: number[]; lots: number; ripe: number }[] = [];
+    for (let q0 = 0; q0 < m.n; q0++) {
+      if (seen[q0] || !ripe(q0)) continue;
+      const a = own[q0], patches = [q0], mean = { vg: m.vg[q0], vp: m.vp[q0], ve: m.ve[q0] };
+      let lots = m.lots[q0];
+      seen[q0] = 1;
+      for (let head = 0; head < patches.length; head++) {
+        for (const r of beside(m, patches[head], nb)) {
+          if (seen[r] || !gone(r, a) || dist(m, r, mean) > c.joinDistance) continue;
+          seen[r] = 1; patches.push(r);
+          const w = m.lots[r], t = lots + w;
+          mean.vg = (mean.vg * lots + m.vg[r] * w) / t; mean.vp = (mean.vp * lots + m.vp[r] * w) / t; mean.ve = (mean.ve * lots + m.ve[r] * w) / t;
+          lots = t;
+        }
+      }
+      groups.push({ a, patches, lots, ripe: patches.reduce((k, q) => k + (ripe(q) ? 1 : 0), 0) });
     }
-    if (gone >= c.switchNeighbors) peels.push({ q, a, d: dist(m, q, aggs[a]) });
-  }
-  if (peels.length) {
-    peels.sort((x, y) => x.a - y.a || y.d - x.d || x.q - y.q);       // by district, the farthest first
-    const peeled = new Float64Array(world.districts.length), lostAnchor: number[] = [];
-    for (const { q, a } of peels) {
-      if (peeled[a] + m.lots[q] > 0.5 * aggs[a].lots) continue;       // never more than half of it in a pass
-      peeled[a] += m.lots[q];
-      if (anchorPatch[a] === q) lostAnchor.push(a);
-      leave(q); probe.far.delete(q);
-      ev.patchesPeeled++; ev.lotsPeeled += m.lots[q];
+    // The smallest first, and never more than half a district's lots in a pass (so of two halves that have
+    // grown apart, the smaller goes and the name stays with the larger).
+    groups.sort((x, y) => x.a - y.a || x.lots - y.lots || x.patches[0] - y.patches[0]);
+    const peeled = new Float64Array(world.districts.length), lostAnchor: number[] = [], toFound: number[][] = [];
+    for (const g of groups) {
+      if (g.patches.length < c.peelMinPatches || g.lots < c.peelMinLots) continue;   // a patch or two is noise, not a place
+      if (g.ripe < c.peelFarShare * g.patches.length) continue;                      // one far patch does not take a mild rim with it
+      if (peeled[g.a] + g.lots > 0.5 * aggs[g.a].lots) continue;
+      peeled[g.a] += g.lots;
+      for (const q of g.patches) {
+        if (anchorPatch[g.a] === q) lostAnchor.push(g.a);
+        leave(q); probe.far.delete(q);
+        ev.patchesPeeled++; ev.lotsPeeled += m.lots[q];
+      }
+      // Big enough to be listed: a district of its own at once. Smaller: no district (it may join a neighbour below).
+      if (g.lots >= c.keepShare * c.minLots) toFound.push(g.patches);
     }
     if (lostAnchor.length) {
       // The name stays with what remains: its anchor moves to the lot nearest the middle of the remainder.
@@ -538,6 +578,7 @@ export function redrawDistricts(world: World, m: Patches = measure(world)): void
         ev.anchorMoves++;
       });
     }
+    found(toFound);
     if (ev.patchesPeeled) aggs = totals(world, m, own);
   }
 
@@ -574,20 +615,9 @@ export function redrawDistricts(world: World, m: Patches = measure(world)): void
   for (const seed of free) {
     if (taken[seed] || own[seed] >= 0) continue;
     const g = grow(m, own, taken, seed);
-    if (g.lots >= c.minLots && world.districts.length + born.length < 0x7fff) born.push(g.patches);
+    if (g.lots >= c.minLots) born.push(g.patches);
   }
-  if (born.length) {
-    // Each new district's anchor: its lot nearest the middle of its lots.
-    const mark = new Int32Array(m.n).fill(-1);
-    born.forEach((patches, k) => { for (const q of patches) mark[q] = k; });
-    const tiles = middleLots(world, m, mark, born.length);
-    born.forEach((patches, k) => {
-      const index = world.districts.length;
-      world.districts.push({ tile: tiles[k], name: -1, day: ev.day });
-      for (const q of patches) own[q] = index;
-      ev.births++;
-    });
-  }
+  found(born);
 
   const has = new Uint8Array(world.districts.length);
   for (let q = 0; q < m.n; q++) if (own[q] >= 0) has[own[q]] = 1;
