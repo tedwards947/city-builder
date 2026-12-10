@@ -114,6 +114,8 @@ export interface WorldSnapshot {
    * when it is not the default: missing = no happening in progress, no results, disasters Off, no rest.
    */
   happenings?: { id: number; kind: string; phase: string; phaseStart: number; phaseEnd: number; activeTicks: number; level: string; data: Record<string, number> }[];
+  /** world.districts (sim/districts.ts). Added without a version bump: missing = none yet; the next game day forms and names them. */
+  districts?: { tile: number; name: number; day: number }[];
   happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];
   nextHappeningId?: number;
   disasters?: string;

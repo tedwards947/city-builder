@@ -36,6 +36,9 @@ The owner rejected "numbers" effects (residents wanting different things, landma
 
 **Build order (proposal):** named districts + identity strength (engine, small) → destinations (engine; visitor traffic exists) → mini-events (engine, on the framework) → rare buildings (engine + graphics art) → style sets (graphics, art-heavy, can run in parallel).
 
+## Built so far
+- **Named districts + identity strength** (engine, 2026-12-09; `sim/districts.ts`, AGENT.md "Named districts"): 24-tile blocks with enough built lots; traits and a strength number from the three axes; a saved, seeded, unique name from `src/data/districtNames`; an Inspect line. Map labels are graphics'. Nothing in the simulation reads districts yet.
+
 ## Explaining it (TODO y)
 - District labels on the map at district zoom, named by personality ("Leafy Heights"?).
 - The vibe view's legend in plain words: what each end means and what pushes it.

@@ -1047,6 +1047,13 @@ export const BALANCE = {
 
   // ── Localized vibes (VibeSystem) ─────────────────────────────────────────────
   // Vibe layers are bytes: 128 = neutral, 0 / 255 = the two extremes of an axis.
+  // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09).
+  districts: {
+    cellSize: 24,       // a district is a block of this many tiles square (about 400 m; 2 × 2 request cells)…
+    minLots: 20,        // …with at least this many developed lots of any zone when it forms…
+    keepLots: 10,       // …and it stays listed down to this many, so its label does not flicker
+    traitAt: 0.1,       // an axis (-1 to 1) names a trait when it leans at least this far
+  },
   vibe: {
     // Diffusion + decay run every simInterval ticks.
     simInterval: 4,
