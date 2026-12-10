@@ -49,11 +49,11 @@ export const zh: DeepPartial<TranslationSchema> = {
     },
     eminentDomain: {
       name: "征地权",
-      desc: "城市可以征用所需土地。拆迁居民所需的政治资本减半，但居民满意度下降。",
+      desc: "城市可以征用所需土地。拆迁居民所需的政治资本减少六成，但居民满意度下降。",
     },
     heritageProtection: {
       name: "历史保护",
-      desc: "老街区受到保护。土地价值会增加，但拆除的成本非常高。",
+      desc: "历史悠久的建筑受到保护。土地价值会增加，但拆除的成本非常高。",
     },
   },
   requests: {
@@ -257,7 +257,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       tripNone: "范围内没有",
       tripLimit: "超过 {limit} 的行程视为超出范围。",
       tripGrowth: "由于行程原因，这里的增长被减慢到 {pct}%。",
-      established: "成熟街区：{n} 年",
+      established: "已存在 {n} 年",
       developedFor: "已发展 {n} 年（成熟于 {after}）",
       pcHeader: "政治资本",
       pcClose: "关闭它要花费 {pc}",
@@ -727,7 +727,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       title: "诉求",
       open: "{n} 项待处理",
       none: "目前没有诉求。",
-      noneNote: "当某个街区缺少某样东西时，居民会提出诉求。",
+      noneNote: "当这里缺少某样东西时，居民会提出诉求。",
       progressBy: {
         homes: "{covered}% 的住宅已覆盖，需要 {needed}%",
         roads: "{covered}% 的道路已畅通，需要 {needed}%",
@@ -769,7 +769,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       ifMissed: "未达成：{pc}",
       more: "此处还有 {n} 项",
       met: "诉求已达成",
-      metBody: "街区得到了它所要求的（{what}）。",
+      metBody: "这里的居民得到了他们所要求的（{what}）。",
       missed: "诉求未达成",
       missedBody: "居民等不下去了（{what}）。",
     },
