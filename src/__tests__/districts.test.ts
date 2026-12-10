@@ -281,8 +281,10 @@ describe('a district\'s character', () => {
     const low = { green: 128 - 36 };                               // what the layer reads with no parks and no industry
     hood(w, 4, 4, low);                                            // homes, no parks, nothing near
     hood(w, 24, 4, { ...low, pollution: D.pollutionAt });          // the same, polluted
-    hood(w, 4, 28, low);                                           // the same, beside industry…
-    fill(w, 18, 28, 20, 30, { green: 60 }, ZONE_I);                // …these 4 lots
+    hood(w, 4, 28, low);                                           // the same, with a little industry of its own (4 lots of 200: 2%)
+    fill(w, 18, 28, 20, 30, { green: 128 - 36 }, ZONE_I);
+    hood(w, 80, 28, low);                                          // the same, a tenth of it industry
+    fill(w, 80, 28, 94, 30, low, ZONE_I);                          // 28 of 196 lots
     hood(w, 44, 4, { egalitarian: 30 });                           // uneven home values, but no dearer than the city
     hood(w, 64, 4, { egalitarian: 220, lv: 240 });                 // even values, but dear
     hood(w, 44, 28, { egalitarian: 30, lv: 240 });                 // uneven and dear
@@ -293,7 +295,9 @@ describe('a district\'s character', () => {
     expect(traits(4, 4)).toEqual([]);
     expect(districtAt(w, 5, 5)!.axes.green).toBe(0);
     expect(traits(24, 4)).toEqual(['industrial']);
-    expect(traits(4, 28)).toContain('industrial');
+    expect(traits(4, 28)).toEqual([]);                             // under industryShare: not Industrial
+    expect(districtAt(w, 5, 29)!.lots).toBe(200);                  // (the 4 lots are its own)
+    expect(traits(80, 28)).toEqual(['industrial']);
     expect(traits(44, 4)).toEqual([]);
     expect(traits(64, 4)).toEqual([]);
     expect(traits(44, 28)).toEqual(['upscale']);

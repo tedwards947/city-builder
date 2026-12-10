@@ -1068,7 +1068,7 @@ export const BALANCE = {
     // Character: an axis (-1 to 1) names a trait when it leans at least traitAt, and an end needs more than
     // the vibe layer says:
     traitAt: 0.1,
-    industryLots: 3,        // Industrial: this many developed industry lots in the district or the patches beside it…
+    industryShare: 0.1,     // Industrial: at least this share of the district's OWN lots are industry (not its neighbours')…
     pollutionAt: 20,        // …or pollution of at least this (0–255) on average at its lots (growth stops above 20)
     upscaleLandValue: 1.15, // Upscale: its homes' land value at least this × the city's home average (Affordable: below it)
   },
