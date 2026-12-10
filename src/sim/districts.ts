@@ -31,9 +31,11 @@
 //                bears it out (no parks reads as far below neutral on green as some industry; and the
 //                vibeEgalitarian layer, home land value against the city's median home since 2026-12-10,
 //                eases over a game year, so it is also checked against what the homes are worth today):
-//                  green       Green (+)       Industrial (-)  only with `industryLots` developed industry
-//                                                              lots in it or in the patches beside it, or
-//                                                              `pollutionAt` average pollution at its lots
+//                  green       Green (+)       Industrial (-)  only if `industryShare` of its OWN lots are
+//                                                              industry, or its lots' average pollution is
+//                                                              `pollutionAt` (industry next door does not
+//                                                              count: ENGINEER 3 found 2 of 8 districts
+//                                                              Industrial with no industry of their own)
 //                  planned     Planned (+)     Organic (-)     as the layer has it
 //                  affordable  Affordable (+)  Upscale (-)     (vibeEgalitarian) Upscale only where its homes'
 //                                                              land value is `upscaleLandValue` × the city's
@@ -100,7 +102,7 @@ export interface District {
 }
 
 interface Config {
-  enabled: boolean; traitAt: number; industryLots: number; pollutionAt: number; upscaleLandValue: number;
+  enabled: boolean; traitAt: number; industryShare: number; pollutionAt: number; upscaleLandValue: number;
   patchSize: number; patchLots: number; smoothPasses: number; evalEveryDays: number; joinDistance: number;
   hysteresis: number; switchNeighbors: number; minLots: number; keepShare: number; maxLots: number; historicShare: number;
 }
@@ -217,7 +219,7 @@ function ownOf(world: World, n: number): Int16Array {
 // ── Each district's totals ───────────────────────────────────────────────────────────────────────────────
 
 interface Agg {
-  patches: number; lots: number; g: number; p: number; e: number; pol: number; ind: number; indNear: number; homes: number; lv: number; lvl: number; est: number;
+  patches: number; lots: number; g: number; p: number; e: number; pol: number; ind: number; homes: number; lv: number; lvl: number; est: number;
   sx: number; sy: number; x0: number; y0: number; x1: number; y1: number; water: boolean;
   /** Its mean blurred vibe, weighted by lots (what a patch is compared with). */
   vg: number; vp: number; ve: number;
@@ -225,11 +227,10 @@ interface Agg {
 
 function totals(world: World, m: Patches, own: Int16Array): Agg[] {
   const aggs: Agg[] = world.districts.map(() => ({
-    patches: 0, lots: 0, g: 0, p: 0, e: 0, pol: 0, ind: 0, indNear: 0, homes: 0, lv: 0, lvl: 0, est: 0,
+    patches: 0, lots: 0, g: 0, p: 0, e: 0, pol: 0, ind: 0, homes: 0, lv: 0, lvl: 0, est: 0,
     sx: 0, sy: 0, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, water: false, vg: 0, vp: 0, ve: 0,
   }));
   const nb: number[] = [];
-  const nearSeen = new Int32Array(m.n).fill(-1);   // the last district a patch's industry was counted "beside"
   for (let q = 0; q < m.n; q++) {
     const k = own[q];
     if (k < 0 || k >= aggs.length) continue;
@@ -242,10 +243,7 @@ function totals(world: World, m: Patches, own: Int16Array): Agg[] {
     if (px < a.x0) a.x0 = px; if (px > a.x1) a.x1 = px;
     if (py < a.y0) a.y0 = py; if (py > a.y1) a.y1 = py;
     if (m.water[q]) a.water = true;
-    for (const r of beside(m, q, nb)) {
-      if (m.water[r]) a.water = true;
-      if (own[r] !== k && nearSeen[r] !== k) { nearSeen[r] = k; a.indNear += m.ind[r]; }
-    }
+    for (const r of beside(m, q, nb)) if (m.water[r]) a.water = true;
   }
   for (const a of aggs) if (a.lots > 0) { a.vg /= a.lots; a.vp /= a.lots; a.ve /= a.lots; }
   return aggs;
@@ -260,10 +258,10 @@ const clamp1 = (v: number): number => Math.max(-1, Math.min(1, v));
 
 /** A district's axes: the layers' averages over its lots, each end kept only where the city bears it out. */
 function axesOf(a: Agg, cityHomeLv: number): DistrictAxes {
-  const { industryLots, pollutionAt, upscaleLandValue } = cfg();
+  const { industryShare, pollutionAt, upscaleLandValue } = cfg();
   const n = Math.max(1, a.lots) * 128;
   let green = clamp1(a.g / n), affordable = clamp1(a.e / n);
-  if (green < 0 && a.ind + a.indNear < industryLots && a.pol / Math.max(1, a.lots) < pollutionAt) green = 0;
+  if (green < 0 && a.ind < industryShare * a.lots && a.pol / Math.max(1, a.lots) < pollutionAt) green = 0;
   const rich = a.homes > 0 && cityHomeLv > 0 && a.lv / a.homes >= upscaleLandValue * cityHomeLv;
   if (a.homes === 0 || (affordable < 0 && !rich) || (affordable > 0 && rich)) affordable = 0;
   return { green, planned: clamp1(a.p / n), affordable };
