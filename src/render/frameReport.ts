@@ -7,7 +7,8 @@
 //   const { fps, settling } = renderer.frameReport;
 //   - fps 0: nothing on screen moves by itself; until the world, the camera, the pointer or the UI changes, the next
 //     frame would be the same. 10: only stepped smoke and fire (they change 10 times a second). 1: only the
-//     stadium's countdown text. MOTION_FPS (20): cars, trains, ships, planes, animated buildings.
+//     stadium's countdown text. MOTION_FPS (20): cars, animated buildings.
+//     RAIL_FPS (30): trains, ships, planes.
 //   - settling: draw again next frame (soon), whatever fps says: something on screen is still being brought up to
 //     date a little per frame.
 
@@ -49,9 +50,14 @@ export function noteSettling(): void { frameReport.settling = true; }
 
 /** The rates things need: ambient motion, stepped smoke and fire, a once-a-second label. */
 /**
- * The rate ambient motion is drawn at (cars, trains, ships, planes, animated buildings) while the player is not
+ * The rate ambient motion is drawn at (cars, animated buildings; trains, ships and planes: RAIL_FPS) while the player is not
  * doing anything; interacting stays at 60 (src/frameGovernor.ts). Owner, 2026-12-09: try 20 (was 30) for battery,
  * judge the feel, and set it back to 30 here if traffic looks choppy. The one place to change it.
  */
 export const MOTION_FPS = 20;
+/**
+ * Trains, ships and planes: one long body gliding a steady line shows a judder at 20 that a street of small cars
+ * hides (owner, 2026-12-10: "20 fps trains janky"). Keep both on clean divisors of 60 (25 would judder).
+ */
+export const RAIL_FPS = 30;
 export const STEPPED_FPS = 10, LABEL_FPS = 1;

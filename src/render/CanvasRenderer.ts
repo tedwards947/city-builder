@@ -10,7 +10,7 @@
 
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { heatStrength, drawHeatHaze } from './heatHaze';
-import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
+import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
@@ -883,7 +883,7 @@ export class CanvasRenderer {
     const { width, height } = world.grid, { terrain, roadClass } = world.layers;
     const r = SHIP_LENGTH / 2 + 1.8;   // the hull and its wake
     if (st.x + r < bounds.x0 || st.x - r > bounds.x1 + 1 || st.y + r < bounds.y0 || st.y - r > bounds.y1 + 2) return;
-    noteMotion(MOTION_FPS);
+    noteMotion(RAIL_FPS);
     ctx.save();
     let clipped = false;
     const x0 = Math.max(0, Math.floor(st.x - r)), x1 = Math.min(width - 1, Math.ceil(st.x + r));
@@ -1001,7 +1001,7 @@ export class CanvasRenderer {
       const L = world.layers, grass = resolveTilePalette(L.vibeEgalitarian[anchor], L.vibeGreen[anchor], L.vibePlanned[anchor], BALANCE.character.axisMax).grass;
       const sx = camera.worldToScreenX(Projection.tileToWorldX(ax)), sy = camera.worldToScreenY(Projection.tileToWorldY(ay));
       drawAirport(ctx, sx, sy, camera.zoom * TILE_SIZE, now * 0.001, active, ((anchor * 2654435761) >>> 0) / 4294967296, grass);
-      noteMotion(MOTION_FPS);   // planes come and go
+      noteMotion(RAIL_FPS);   // planes come and go
       // No road along the terminal: where it must go, and a note (the owner saw no planes and could not tell why).
       if (!active) drawAirportNoRoad(ctx, sx, sy, camera.zoom * TILE_SIZE, now * 0.001);
       return;
