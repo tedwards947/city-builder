@@ -520,6 +520,7 @@ export interface TranslationSchema {
       policeMap: string;
       fireMap: string;
       neighbourhoodMap: string;
+      districtMap: string;
       view: string;
       inspect: string;
       street: string;
@@ -682,6 +683,7 @@ export interface TranslationSchema {
       policeMap: string;
       fireMap: string;
       neighbourhoodMap: string;
+      districtMap: string;
       view: string;
       inspect: string;
       street: string;
