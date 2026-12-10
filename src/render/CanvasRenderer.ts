@@ -264,6 +264,8 @@ const TRAFFIC_MIN_TILE = 12;
 const TRAFFIC_FULL_TILE = 20;
 /** Tile size (px) from which problems show as a badge per building; below it, one pin per district. */
 const PROBLEM_BADGE_MIN_TILE = 30;
+/** A near-miss freeway pin's pulse, one ring out every this many ms. */
+const FREEWAY_PULSE_MS = 1400;
 /** Below this tile size, districts of one or two lots get no pin. */
 const PROBLEM_SMALL_PIN_MIN_TILE = 10;
 const PROBLEM_PIN_REFRESH_MS = 400;
@@ -1124,11 +1126,32 @@ export class CanvasRenderer {
         badge(x, y, r, pin.kind, pin.count);
       }
     }
-    // Freeway pieces and run ends that join nothing: a pin on each at every zoom (there are only ever a few), at deck height.
-    const fr = ts >= PROBLEM_BADGE_MIN_TILE ? ts * 0.16 : 9, lift = FREEWAY_LIFT * ts;
+    // Freeway pieces and run ends that join nothing: a pin on each at every zoom (there are only ever a few), at deck
+    // height, bigger than the other badges (the owner missed one beside a 6×6 cloverleaf). A near miss (another freeway
+    // within a few tiles: a run stopped short of a piece) also marks the gap and pulses, at the stepped rate.
+    const fr = Math.max(11, Math.min(18, ts * 0.24)), lift = FREEWAY_LIFT * ts;
     for (const s of freewayUnjoinedSpots(world)) {
+      if (s.gap) {
+        const gx = camera.worldToScreenX(s.gap.x0 * TILE_SIZE), gy = camera.worldToScreenY(s.gap.y0 * TILE_SIZE) - lift;
+        const gw = (s.gap.x1 - s.gap.x0 + 1) * ts, gh = (s.gap.y1 - s.gap.y0 + 1) * ts;
+        if (gx < cw && gy < ch && gx + gw > 0 && gy + gh > 0) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(230,60,45,0.22)'; ctx.fillRect(gx, gy, gw, gh);
+          ctx.strokeStyle = '#e63c2d'; ctx.lineWidth = Math.max(2, ts * 0.06); ctx.setLineDash([Math.max(4, ts * 0.18), Math.max(3, ts * 0.12)]);
+          ctx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
+          ctx.restore();
+        }
+      }
       const x = camera.worldToScreenX(s.x * TILE_SIZE), y = camera.worldToScreenY(s.y * TILE_SIZE) - lift;
-      if (x < -fr || y < -fr || x > cw + fr || y > ch + fr) continue;
+      if (x < -fr * 3 || y < -fr * 3 || x > cw + fr * 3 || y > ch + fr * 3) continue;
+      if (s.near) {
+        const ph = (now % FREEWAY_PULSE_MS) / FREEWAY_PULSE_MS;
+        ctx.save();
+        ctx.strokeStyle = `rgba(230,60,45,${(1 - ph) * 0.9})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, fr * (1.1 + ph * 1.6), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        noteMotion(STEPPED_FPS);
+      }
       badge(x, y, fr, 'freeway', 1);
     }
   }

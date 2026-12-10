@@ -147,3 +147,25 @@ describe('freeway traffic', () => {
     expect(far.calls).not.toContain('roundRect');
   });
 });
+
+describe('a near miss: a run stopped short of another freeway (owner: one tile short of a cloverleaf, unnoticed)', () => {
+  const runEast = (w: ReturnType<typeof landWorld>, x0: number, x1: number, y: number): void => {
+    for (let x = x0; x <= x1; x++) { expect(w.layFreeway(x, y, { kind: 'pair', side: 4 })).toBe(true); if (x > x0) w.linkFreeway(w.grid.idx(x, y), 8); }
+  };
+  it('marks the open end as near, with the gap between, and a far end as plain unjoined', async () => {
+    const { freewayUnjoinedSpots } = await import('../render/freewayArt');
+    const { BUILDING_FREEWAY_CLOVERLEAF } = await import('../sim/constants');
+    const { buildingShape } = await import('../sim/buildingShapes');
+    const near = landWorld(64);
+    runEast(near, 10, 29, 32);
+    const xs = buildingShape(BUILDING_FREEWAY_CLOVERLEAF, 0).map(([dx]) => dx), west = Math.min(...xs);
+    expect(near.placeBuilding(32 - west, 30, BUILDING_FREEWAY_CLOVERLEAF, 0)).toBe(true);   // its west edge at x 32: a gap of x 30–31
+    const east = freewayUnjoinedSpots(near).find((s) => s.x === 30);
+    expect(east?.near).toBe(true);
+    expect(east?.gap).toEqual({ x0: 30, y0: 32, x1: 31, y1: 33 });
+    expect(freewayUnjoinedSpots(near).find((s) => s.x === 10)?.near).toBe(false);   // the west end: nothing near
+    const far = landWorld(64);
+    runEast(far, 10, 29, 32);
+    expect(freewayUnjoinedSpots(far).every((s) => !s.near && !s.gap)).toBe(true);
+  });
+});
