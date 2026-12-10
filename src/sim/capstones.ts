@@ -16,7 +16,8 @@
 //              that water is gone.
 //   SERVICES   The Police and Fire Headquarters, the General Hospital and the
 //              University cover every home on the road network their street
-//              belongs to, highways included, at any distance, and never run
+//              belongs to, highways included (and whatever a freeway joins to
+//              it: sim/serviceWalk.ts), at any distance, and never run
 //              out of room. To the rest of the game each is one more building
 //              of its small kind (`serviceBaseKind`: a police station, a fire
 //              station, a school, a hospital) whose reach has no limit

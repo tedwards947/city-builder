@@ -3,6 +3,8 @@
 // per building kind. Road tiles within range and their immediate neighbors
 // (propagationRange=1) receive coverage — the same pattern as power/water.
 // The building's own tile is always covered regardless of road adjacency.
+// The police, fire, schools and hospitals also cross freeways, getting on and
+// off at ramps, freeway ends and cloverleafs (sim/serviceWalk.ts).
 // ServiceSystem runs before ZoneGrowthSystem so it can gate level 2→3 growth.
 //
 // Kinds with a capacity (BALANCE.service.capacity; none as shipped) serve a
@@ -13,11 +15,12 @@ import { isAccessRoad } from '../roadRules';
 import { markLayerChanges } from '../layerDirty';
 import { serviceBaseKind, serviceRange } from '../capstones';
 import type { World } from '../World';
-import { ROAD_NONE, ZONE_NONE, ZONE_R, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL } from '../constants';
+import { ROAD_NONE, ZONE_NONE, ZONE_R, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, isFreewayPieceKind } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { footprintTiles, footprintEdge } from '../buildingShapes';
 import { serviceCapacity, seatHomes, type BuildingReach } from '../serviceCapacity';
 import { runSteps, type Steps } from '../Scheduler';
+import { serviceCrossesFreeways, serviceFreewayGraph, serviceRoadWalk, serviceRoadWalkOut } from '../serviceWalk';
 
 /**
  * BFS coverage for a single service building placed at (tx, ty) of kind `kind`.
@@ -66,6 +69,14 @@ export function computeServiceCoverage(
   for (const i of own) seed(i % width, (i - (i % width)) / width);
   for (const i of footprintEdge(width, height, own)) seed(i % width, (i - (i % width)) / width);
 
+  // Where freeways join roads, the road tiles in reach come from the walk that crosses them, nearest first.
+  const graph = serviceCrossesFreeways(kind) ? serviceFreewayGraph(world) : null;
+  if (graph) {
+    const m = serviceRoadWalk(world, graph, queue.map((q) => q.idx), queue.length, range);
+    queue.length = 0;
+    for (let k = 0; k < m; k++) queue.push({ idx: serviceRoadWalkOut.tiles[k], dist: serviceRoadWalkOut.dist[k] });
+  }
+
   let qi = 0;
   while (qi < queue.length) {
     const { idx, dist } = queue[qi++];
@@ -86,7 +97,7 @@ export function computeServiceCoverage(
     }
 
     // Expand to adjacent road tiles within range.
-    if (dist < range) {
+    if (!graph && dist < range) {
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
         const nx = rtx + dx, ny = rty + dy;
         if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
@@ -151,13 +162,18 @@ export function serviceCoverageTiles(
   };
   for (const i of own) seed(i);
   for (const i of footprintEdge(width, height, own)) seed(i);
+  const graph = serviceCrossesFreeways(kind) ? serviceFreewayGraph(world) : null;
+  if (graph) {
+    qn = serviceRoadWalk(world, graph, queue, qn, range);
+    queue.set(serviceRoadWalkOut.tiles.subarray(0, qn)); dist.set(serviceRoadWalkOut.dist.subarray(0, qn));
+  }
   for (let qi = 0; qi < qn; qi++) {
     const idx = queue[qi], d = dist[qi];
     const rx = idx % width, ry = (idx - rx) / width;
     for (let y = Math.max(0, ry - 1); y <= Math.min(height - 1, ry + 1); y++) {
       for (let x = Math.max(0, rx - 1); x <= Math.min(width - 1, rx + 1); x++) cover(y * width + x);
     }
-    if (d >= range) continue;
+    if (graph || d >= range) continue;
     const step = (ni: number) => {
       if (roadClass[ni] === ROAD_NONE || seen[ni] === stamp) return;
       seen[ni] = stamp; queue[qn] = ni; dist[qn++] = d + 1;
@@ -251,6 +267,11 @@ export class ServiceSystem {
       mix(serviceRange(b.kind) ?? -1);
     }
     mix(world.buildings.length);
+    // The freeways too: coverage crosses them (sim/serviceWalk.ts). The pieces are buildings; their turn decides what they join.
+    if (world.freewayVersion !== 0) {
+      mix(world.freewayVersion);
+      for (const b of world.buildings) if (isFreewayPieceKind(b.kind)) mix(b.rot ?? 0);
+    }
 
     let capacityKey = '';
     for (const kind in BALANCE.service.coverageRange) {
@@ -324,6 +345,12 @@ export class ServiceSystem {
     };
     for (const i of own) seed(i);
     for (const i of footprintEdge(width, height, own)) seed(i);
+    const graph = serviceCrossesFreeways(kind) ? serviceFreewayGraph(world) : null;
+    if (graph) {
+      tail = serviceRoadWalk(world, graph, queue, tail, range);
+      queue.set(serviceRoadWalkOut.tiles.subarray(0, tail));
+      for (let k = 0; k < tail; k++) queueDist[k] = serviceRoadWalkOut.dist[k];
+    }
 
     for (let head = 0; head < tail; head++) {
       const idx = queue[head], dist = queueDist[head];
@@ -335,7 +362,7 @@ export class ServiceSystem {
           if (covered[t] !== stamp) { covered[t] = stamp; out[m] = t; outDist[m++] = dist; }
         }
       }
-      if (dist < range) {
+      if (!graph && dist < range) {
         // West, east, north, south: the order computeServiceCoverage expands in.
         if (rtx > 0)          { const ni = idx - 1;     if (roadClass[ni] !== ROAD_NONE && visited[ni] !== stamp) { visited[ni] = stamp; queue[tail] = ni; queueDist[tail++] = dist + 1; } }
         if (rtx < width - 1)  { const ni = idx + 1;     if (roadClass[ni] !== ROAD_NONE && visited[ni] !== stamp) { visited[ni] = stamp; queue[tail] = ni; queueDist[tail++] = dist + 1; } }
