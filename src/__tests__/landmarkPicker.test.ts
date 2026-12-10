@@ -3,7 +3,8 @@
 import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
 import { landmarkKinds, landmarkRow, landmarkTool, landmarkToolKind } from '../sim/landmarks';
-import { landmarkEntries, landmarkLines, landmarksShown, landmarkWorth } from '../ui/LandmarkPanel';
+import { landmarkEntries, landmarkLines, landmarksShown, landmarkWorth, landmarkPcText, landmarkStartRung, landmarkHolds } from '../ui/LandmarkPanel';
+import { hasReachedRung } from '../sim/growthLadder';
 import { buildingKindForTool, toolPrice } from '../ui/Toolbar';
 import { buildingKindForPlacing } from '../input/InputController';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
@@ -63,4 +64,17 @@ describe('the Landmarks picker', () => {
     expect(landmarkLines(hub)).toEqual(['Industry · 2,500 jobs', landmarkWorth(hub), 'Needs freeway access']);
     expect(landmarkLines(entries.find((e) => e.id === 'shipyard')!).at(-1)).toBe('must be next to water · needs a seaport in the city');
   });
+
+  it('opens on the highest reached rung with one to build, and writes political capital out in words', () => {
+    const w = landWorld(48);
+    const reached = (r: string) => hasReachedRung(w, r);
+    expect(landmarkStartRung(landmarkEntries(w), reached)).toBe('bigCity');        // nothing reached: the first tab
+    w.politics.peakPopulation = 120_000;                                            // a Metropolis
+    expect(landmarkStartRung(landmarkEntries(w), reached)).toBe('metropolis');
+    const office = byId('officeTower');
+    expect(landmarkPcText(office)).toBe(`${BALANCE.landmarks.kinds[office].pcCost} political capital`);
+    expect(landmarkPcText(office)).not.toContain('◆');
+    expect(landmarkHolds(landmarkEntries(w).find((e) => e.id === 'marketHall')!)).toBe('5,000 shoppers · 1,500 visitors');
+  });
 });
+

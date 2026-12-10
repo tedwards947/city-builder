@@ -24,3 +24,9 @@ export function drawLandmarkArt(ctx: CanvasRenderingContext2D, kind: number, sx:
   drawClaySprite(ctx, sprite, sx, sy + (d - w) * T, w * T);
   return true;
 }
+
+/** The URL of landmark `kind`'s art (for the picker's cards), or null for one with no art yet. */
+export function landmarkArtUrl(kind: number): string | null {
+  const row = landmarkRow(kind), name = row && ART[row.id];
+  return name ? `${import.meta.env.BASE_URL}sprites/clay/landmarks/${name}.png` : null;
+}

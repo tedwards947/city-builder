@@ -1,9 +1,9 @@
 // Phone play (owner P0, 2026-12-09: the toolbar and the Budget pane together covered almost the whole phone):
-// on a phone-sized touch screen the Budget, Ordinances and Requests panes are sheets (index.html: along the bottom
+// on a phone-sized touch screen the Budget, Ordinances, Requests and Landmarks panes are sheets (index.html: along the bottom
 // in portrait, down the left side in landscape) that fold to their title line. Tap the title to fold or unfold;
 // a tap on the map folds an open one instead of closing it, so the city is right there; the × closes it.
 
-const PANES = ['econ-panel', 'ordinance-panel', 'request-log'];
+const PANES = ['econ-panel', 'ordinance-panel', 'request-log', 'landmark-panel'];
 const PHONE = '(max-width: 600px), (max-height: 500px)';
 
 /** The phone-size query, made once (asked every frame: ENG3 saw matchMedia at 1.2% on a throttled phone). */

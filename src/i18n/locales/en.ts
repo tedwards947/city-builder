@@ -603,6 +603,10 @@ export const en: TranslationSchema = {
       countsAsShopLots: "Counts as ~{n} shop lots",
       countsAsIndustryLots: "Counts as ~{n} industry lots",
       jobsFor: "jobs for ~{n} residents",
+      pcCost: "{n} political capital",
+      andPc: "and {pc}",
+      nextRung: "{title} at {n} · {now} now",
+      noRung: "Not yet a Big City",
     },
     ladder: {
       titles: { town: "Town", city: "City", bigCity: "Big City", metropolis: "Metropolis", megacity: "Megacity", worldCity: "World City" },

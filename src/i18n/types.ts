@@ -489,6 +489,10 @@ export interface TranslationSchema {
       countsAsShopLots: string;
       countsAsIndustryLots: string;
       jobsFor: string;
+      pcCost: string;
+      andPc: string;
+      nextRung: string;
+      noRung: string;
     };
     ladder: {
       titles: { town: string; city: string; bigCity: string; metropolis: string; megacity: string; worldCity: string };
