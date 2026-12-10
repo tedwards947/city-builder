@@ -6,8 +6,8 @@
 //               district's `strength`) reads a little bigger and brighter. On the plain map they fade out as you
 //               zoom in to street level (NAME_FADE); in the Districts view they show at every zoom. Stronger ones
 //               are placed first, and a name that would overlap one already placed is left out.
-//   The view    The map dims; each district gets a light wash and a border in its lean's colour (LEAN_RGB); land in
-//               no district stays plain under the dim.
+//   The view    The map dims; each district gets a light wash and a border in its lean's colour (LEAN_RGB, the Vibe
+//               view's palette); land in no district stays plain under the dim.
 //
 // Static: nothing here moves by itself, so it asks for no frames (render/frameReport.ts). Each label is drawn once
 // into a small bitmap (at the canvas's pixel ratio) and the view's shapes into Path2Ds, both rebuilt only when the
@@ -18,11 +18,15 @@ import type { Camera } from './Camera';
 import { districts, districtName, districtPatches, type District, type DistrictTrait } from '../sim/districts';
 import { TILE_SIZE } from './Projection';
 import { CJK_SANS } from './canvasFont';
+import { VIBE_COLORS } from './vibeColors';
 import { getLocale, t } from '../i18n';
 
-/** Each lean's colour: the wash, the border and the key. Null lean (no strong character): MIXED_RGB. */
+/** Each lean's colour: the wash, the border and the key; the Vibe view's (vibeColors.ts), so a meaning has one colour. Null lean (no strong character): MIXED_RGB. */
+const rgb = (c: readonly number[]): string => c.join(',');
 export const LEAN_RGB: Record<DistrictTrait, string> = {
-  green: '111,207,111', industrial: '222,156,74', planned: '111,168,232', organic: '190,200,100', affordable: '92,199,181', upscale: '197,139,224',
+  green: rgb(VIBE_COLORS[0][0]), industrial: rgb(VIBE_COLORS[0][1]),
+  affordable: rgb(VIBE_COLORS[1][0]), upscale: rgb(VIBE_COLORS[1][1]),
+  planned: rgb(VIBE_COLORS[2][0]), organic: rgb(VIBE_COLORS[2][1]),
 };
 const MIXED_RGB = '205,205,200';
 export const leanRgb = (lean: DistrictTrait | null): string => (lean ? LEAN_RGB[lean] : MIXED_RGB);
