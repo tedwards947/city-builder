@@ -799,7 +799,8 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
     },
     draw: (pass) => {
       if (kind === BUILDING_FREEWAY_CLOVERLEAF) {
-        if (pass === 'deck') verge(cells);
+        // No mown verge: the map's own ground (chunkPainter.ts gives a freeway piece's tiles no slab) shows round the
+        // loops, so the cloverleaf sits in the land around it rather than on a pasted-on square (owner, TODO ii).
         cloverleaf(pass);
         return;
       }
