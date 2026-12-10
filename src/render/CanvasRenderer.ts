@@ -1463,7 +1463,7 @@ export class CanvasRenderer {
    * second line saying why.
    */
   private _drawPriceTag(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, at: { tx: number; ty: number }, label: string, ok: boolean, pc?: PcTag): void {
-    const x = camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts + 8;
+    let x = camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts + 8;
     const y = camera.worldToScreenY(Projection.tileToWorldY(at.ty)) + ts / 2;
     const FONT = '600 12px system-ui, ' + CJK_SANS, SMALL = '500 10px system-ui, ' + CJK_SANS;
     ctx.textBaseline = 'middle';
@@ -1479,6 +1479,8 @@ export class CanvasRenderer {
     ctx.font = SMALL;
     const wNote = note ? ctx.measureText(note).width : 0;
     const w = Math.max(wLabel + wPc + wUpkeep, wNote), h = note ? 34 : 20;
+    // Kept on screen: near the right edge (a phone, a long tag) it slides left over the ghost rather than off the edge.
+    if (x + w + 9 > camera.viewportW) x = Math.max(9, camera.viewportW - 9 - w);
     ctx.fillStyle = 'rgba(10,18,28,0.88)';
     ctx.fillRect(x - 5, y - 10, w + 10, h);
     if (pc && !pc.ok) {

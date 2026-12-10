@@ -147,7 +147,7 @@
       /* `right` is !important: main.ts sets it inline beside the HUD column (the desktop place), which squeezed these
          panels to a word per line on a phone (mobile audit, docs/MOBILE_AUDIT.md). They take a set width and stop
          above the music box. */
-      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #landmark-panel {
         top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); right: auto !important; min-width: 0;
         width: min(380px, calc(100vw - 400px)); max-width: none; max-height: calc(100dvh - 52px - 136px); overflow-y: auto; }
       /* Fly-outs and the open toolbar draw over these panels, not under them. */
@@ -163,11 +163,11 @@
       /* The Budget, Ordinances and Requests panes are a sheet down the left side, the whole height, under half the
          width: the toolbar folds away while one is open (ui/hudCollapse.ts), so the right half of the city stays
          in view (owner P0, 2026-12-09). Tap its title to fold it to that line (ui/paneSheet.ts). */
-      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #landmark-panel {
         top: 52px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: min(360px, 46vw); max-height: none; z-index: 57; }
-      body.hud-touch #econ-panel.sheet-collapsed, body.hud-touch #ordinance-panel.sheet-collapsed, body.hud-touch #request-log.sheet-collapsed { bottom: auto; }
+      body.hud-touch #econ-panel.sheet-collapsed, body.hud-touch #ordinance-panel.sheet-collapsed, body.hud-touch #request-log.sheet-collapsed, body.hud-touch #landmark-panel.sheet-collapsed { bottom: auto; }
       /* Toasts move to the right of an open sheet rather than over it. */
-      body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed)) #toast-container {
+      body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed), #landmark-panel:not(.hidden):not(.sheet-collapsed)) #toast-container {
         left: calc(min(360px, 46vw) + 16px + env(safe-area-inset-left, 0px)) !important; width: min(320px, calc(54vw - 180px)); }
       body.hud-touch #toolbar { grid-template-columns: repeat(4, 40px); }
       body.hud-touch .tut-card { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; width: min(520px, calc(100vw - 400px)); }
@@ -182,17 +182,17 @@
       /* The panes are a sheet along the bottom, the full width and at most 45% of the height, with the toolbar
          folded away while one is open: the city stays in view above it (owner P0, 2026-12-09). Tap its title to
          fold it to that line (ui/paneSheet.ts); a tap on the map folds it too. */
-      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log {
+      body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #landmark-panel {
         top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)) !important;
         width: auto; max-height: 45dvh; z-index: 57; box-shadow: 0 -4px 18px rgba(0,0,0,0.35); }
       /* Toasts sit above an open sheet rather than under it. */
-      body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed)) #toast-container { bottom: calc(45dvh + 18px + env(safe-area-inset-bottom, 0px)); }
+      body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed), #landmark-panel:not(.hidden):not(.sheet-collapsed)) #toast-container { bottom: calc(45dvh + 18px + env(safe-area-inset-bottom, 0px)); }
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
       body.hud-touch .tb-fly { max-width: calc(100vw - 168px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
     /* A folded pane sheet (ui/paneSheet.ts): only its title line shows, with a chevron to unfold it. */
     body.hud-touch #econ-panel.sheet-collapsed > :not(.ep-title), body.hud-touch #ordinance-panel.sheet-collapsed > :not(.ord-head),
-    body.hud-touch #request-log.sheet-collapsed > :not(.ord-head) { display: none !important; }
+    body.hud-touch #request-log.sheet-collapsed > :not(.ord-head), body.hud-touch #landmark-panel.sheet-collapsed > :not(.ep-title) { display: none !important; }
     body.hud-touch #econ-panel.sheet-collapsed .ep-title, body.hud-touch #ordinance-panel.sheet-collapsed .ord-head, body.hud-touch #request-log.sheet-collapsed .ord-head { margin-bottom: 0; }
     body.hud-touch.pane-sheets .ep-title, body.hud-touch.pane-sheets .ord-head { cursor: pointer; }
     body.hud-touch.pane-sheets .ep-title::after, body.hud-touch.pane-sheets .ord-head::after { content: ''; display: inline-block; margin-left: 8px; vertical-align: middle;
@@ -368,6 +368,42 @@
     /* ── Ordinance panel (src/ui/OrdinancePanel.ts) ── */
     #ordinance-panel { position: absolute; top: 60px; right: 220px; z-index: 54; width: 340px; max-width: calc(100vw - 250px); background: rgba(10,18,28,0.96); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #dde; pointer-events: auto; }
     #ordinance-panel.hidden { display: none; }
+    /* The Landmarks picker (ui/LandmarkPanel.ts; owner's pick, 2026-12-09): opens beside the HUD like the Budget pane. */
+    #landmark-panel { position: absolute; top: 60px; right: 220px; z-index: 54; width: 360px; max-width: calc(100vw - 250px); max-height: calc(100dvh - 80px); overflow-y: auto; box-sizing: border-box;
+      background: rgba(10,18,28,0.96); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 10px 12px 12px; font-size: 12px; line-height: 1.4; color: #dde; pointer-events: auto; }
+    #landmark-panel.hidden { display: none; }
+    #landmark-panel .lp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+    #landmark-panel .lp-x { background: none; border: 0; color: #8aa; font-size: 17px; line-height: 1; cursor: pointer; padding: 0 2px; }
+    body.hud-touch #landmark-panel .lp-x { display: none; }   /* touch screens get the 44 px pane × (ui/PaneClose.ts) */
+    .lp-rung { margin: 8px 0 10px; display: grid; gap: 4px; }
+    .lp-rung b { color: #e3c27a; font-size: 13px; letter-spacing: 0.3px; text-transform: uppercase; }
+    .lp-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    .lp-bar i { display: block; height: 100%; background: #e3c27a; }
+    .lp-next { color: #98a2b0; font-size: 11px; }
+    .lp-tabs { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+    .lp-tab { padding: 4px 9px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15); background: none; color: #aab; font: inherit; font-size: 11px; cursor: pointer; }
+    .lp-tab.on { background: #e3c27a; color: #1d1606; border-color: #e3c27a; font-weight: 700; }
+    .lp-tab.locked:not(.on) { opacity: 0.6; }
+    .lp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .lp-card { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; min-width: 0; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 7px; padding: 7px; color: inherit; font: inherit; cursor: pointer; }
+    .lp-card:not(:disabled):hover { border-color: #e3c27a; background: rgba(227,194,122,0.08); }
+    .lp-card:disabled { cursor: default; }
+    .lp-card.built { opacity: 0.55; }
+    .lp-thumb { display: block; width: 100%; height: 68px; object-fit: contain; object-position: center bottom; border-radius: 5px; background: rgba(120,160,110,0.18); }
+    .lp-thumb-none { opacity: 0.35; }
+    .lp-thumb-none.z-r { background: #7dd87d; } .lp-thumb-none.z-c { background: #7db8f0; } .lp-thumb-none.z-i { background: #e0b050; }
+    .lp-name { font-weight: 700; color: #fff; font-size: 12px; line-height: 1.2; }
+    .lp-meta { display: flex; gap: 6px; align-items: center; color: #b4bcc8; font-size: 10.5px; }
+    .lp-zone { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 800; color: #0b1410; }
+    .lp-zone.z-r { background: #7dd87d; } .lp-zone.z-c { background: #7db8f0; } .lp-zone.z-i { background: #e0b050; }
+    .lp-worth { color: #98a2b0; font-size: 10.5px; }
+    .lp-need { color: #e0b050; font-size: 10.5px; }
+    .lp-price { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: baseline; margin-top: auto; padding-top: 2px; font-size: 10.5px; color: #98a2b0; }
+    .lp-price b { background: #e3c27a; color: #1d1606; font-weight: 800; border-radius: 5px; padding: 2px 7px; font-size: 11px; }
+    .lp-state { margin-top: auto; font-size: 11px; color: #98a2b0; }
+    .lp-lock { display: grid; gap: 4px; padding: 10px; border-radius: 7px; border: 1px dashed rgba(255,255,255,0.15); color: #98a2b0; font-size: 11px; }
+    .lp-lock b { color: #dde; }
     .ord-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #8aa; font-weight: 600; display: flex; justify-content: space-between; margin-bottom: 4px; }
     .ord-upkeep { text-transform: none; letter-spacing: 0; color: #7dd8c0; }
     .ord-list { max-height: min(62vh, 520px); overflow-y: auto; scrollbar-gutter: stable; padding-right: 8px; }   /* the switch clears the scrollbar */

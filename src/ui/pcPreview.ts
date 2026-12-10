@@ -15,6 +15,7 @@ import { BALANCE } from '../data/balance';
 import { buildingKindForTool } from './Toolbar';
 import { PC_SYMBOL, pcAmount } from './pcFormat';
 import { localTrustEnabled, cityGateOn, lastLocalBlock } from '../sim/localTrust';
+import { isLandmarkKind } from '../sim/landmarks';
 
 export interface PcPreview {
   at: { tx: number; ty: number };
@@ -130,7 +131,10 @@ export function hoverPcPreview(
   const offRoad = q.notConnected === true;
   if (q.cost === 0 && q.reward === 0 && rings.length === 0 && !offRoad) return null;
   const quiet = action.type === 'zone' && isQuietNuisance(q);
-  return { at: tile, building: action.type === 'building' ? { kind: action.kind, tx: action.tx, ty: action.ty, rot: action.rot } : undefined, rings, tints: nuisanceTints(q), label: quiet ? '' : pcLabel(q, rings.length > 0), ok: q.affordable,
+  // A landmark's price in words ("100 political capital"): a big, rare spend, and the ◆ is explained nowhere.
+  const words = action.type === 'building' && isLandmarkKind(action.kind) && q.cost > 0 && q.reward === 0 && !(localTrustEnabled() && !cityGateOn());
+  const label = quiet ? '' : words ? t('ui.landmarks.pcCost', { n: pcAmount(q.cost) }) : pcLabel(q, rings.length > 0);
+  return { at: tile, building: action.type === 'building' ? { kind: action.kind, tx: action.tx, ty: action.ty, rot: action.rot } : undefined, rings, tints: nuisanceTints(q), label, ok: q.affordable,
     note: quiet ? undefined : (offRoad && q.affordable ? t(action.type === 'building' && isUtilityKind(action.kind) ? 'ui.hud.noRoadUtility' : 'ui.hud.noRoad') : pcNote(q, world)),
     warning: offRoad && q.affordable,
   };

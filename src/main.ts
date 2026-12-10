@@ -576,7 +576,7 @@ if (DEBUG) {
 const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () => state.world);
 // The Landmarks picker (ui/LandmarkPanel.ts): the toolbar's Landmarks button calls openLandmarks().
 const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool));
-landmarkPicker.open = () => landmarkPanel.toggle();
+landmarkPicker.open = () => togglePanel('landmarks');
 // The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
 // Landmarks hang off ?debug=true for now (owner, 2026-12-09): without it the button is hidden, the picker does not open,
 // and no landmark tool can be armed (setTool). A landmark already in a save keeps working; the growth ladder is not touched.
@@ -664,6 +664,7 @@ const paneClose = new PaneClose(document.body, [
   { el: () => document.getElementById('econ-panel'), close: () => { if (econPanel.isOpen) econPanel.toggle(); } },
   { el: () => document.getElementById('ordinance-panel'), close: () => { ordinancePanel.close(); } },
   { el: () => document.getElementById('request-log'), close: () => { requestLog.close(); } },
+  { el: () => document.getElementById('landmark-panel'), close: () => { landmarkPanel.close(); } },
   { el: () => tileInfoPanel.element, close: () => tileInfoPanel.dismiss() },
 ], () => document.body.classList.contains('hud-touch'));
 /** On a phone the panes are sheets that fold to their title (ui/paneSheet.ts). */
@@ -671,7 +672,7 @@ const paneSheetUi = new PaneSheets();
 /** Close the open Budget, Ordinances or Requests pane; false if none is open. */
 function closeOpenPane(): boolean {
   if (econPanel.isOpen) { econPanel.toggle(); return true; }
-  return ordinancePanel.close() || requestLog.close();
+  return ordinancePanel.close() || requestLog.close() || landmarkPanel.close();
 }
 {
   const game = document.getElementById('game')!;
@@ -694,15 +695,17 @@ function closeOpenPane(): boolean {
   }
 }
 
-/** The Budget, Ordinances and Requests panels open in the same spot: opening one closes the others. */
-function togglePanel(which: 'budget' | 'ordinances' | 'requests'): void {
+/** The Budget, Ordinances, Requests and Landmarks panels open in the same spot: opening one closes the others. */
+function togglePanel(which: 'budget' | 'ordinances' | 'requests' | 'landmarks'): void {
   dropAim();   // a pane is no place for a plan's ✓ to float over
   if (which !== 'budget' && econPanel.isOpen) econPanel.toggle();
   if (which !== 'ordinances') ordinancePanel.close();
   if (which !== 'requests') requestLog.close();
+  if (which !== 'landmarks') landmarkPanel.close();
   if (which === 'budget') { document.getElementById('econ-panel')!.style.right = besideHud() + 'px'; econPanel.toggle(); }
   else if (which === 'ordinances') ordinancePanel.toggle(besideHud());
-  else requestLog.toggle(besideHud());
+  else if (which === 'requests') requestLog.toggle(besideHud());
+  else landmarkPanel.toggle(besideHud());
   paneSheetUi.expandAll();   // a pane opens unfolded
 }
 /** Where a panel opened from the toolbar sits: just left of the stats and toolbar column. */
@@ -715,7 +718,7 @@ function besideHud(): number {
 // The debug dock changes width when it folds: keep an open panel beside it, not under it.
 window.addEventListener(DOCK_CHANGED, () => {
   const right = besideHud() + 'px';
-  for (const id of ['econ-panel', 'ordinance-panel', 'request-log']) { const el = document.getElementById(id); if (el) el.style.right = right; }
+  for (const id of ['econ-panel', 'ordinance-panel', 'request-log', 'landmark-panel']) { const el = document.getElementById(id); if (el) el.style.right = right; }
   toastsMovedFor = '';
 });
 
@@ -1423,7 +1426,7 @@ function updatePanels(now: number): void {
   landmarkPanel.update();
   econPanel.update();
   paneSheetUi.update();
-  hudCollapse.setPaneOpen(econPanel.isOpen || ordinancePanel.isOpen || requestLog.isOpen);
+  hudCollapse.setPaneOpen(econPanel.isOpen || ordinancePanel.isOpen || requestLog.isOpen || landmarkPanel.isOpen);
   const { rDemand, cDemand, iDemand } = state.world.stats;
   demandChart.update(state.world.tick, rDemand, cDemand, iDemand);
   if (hoverTile) setHud(statTile, `${hoverTile.tx}, ${hoverTile.ty}`);

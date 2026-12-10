@@ -3,15 +3,19 @@
 // and its price; one the city may build is picked with a click, which selects its tool (`landmark<kind>`).
 //
 // ENTRY POINT: `openLandmarks()` (below). The toolbar's Landmarks button (graphics', ui/Toolbar.ts) calls it;
-// main.ts sets what it does. The look here is a placeholder for graphics to design.
+// main.ts sets what it does.
 
 import { landmarkLevels } from '../sim/landmarkCapacity';
 import { levelWeight } from '../sim/lots';
 import type { World } from '../sim/World';
 import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
-import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, landmarkNeedParams, type LandmarkNeed } from '../sim/landmarks';
-import { hasReachedRung } from '../sim/growthLadder';
+import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, landmarkNeedParams, landmarkPcCost, type LandmarkNeed } from '../sim/landmarks';
+import { hasReachedRung, mostResidents, nextRung, cityRung, type Rung } from '../sim/growthLadder';
+import { landmarkArtUrl } from '../render/clay/landmarkArt';
+import { pcAmount } from './pcFormat';
+import { pcCap } from '../sim/politics';
+import { paneSheets } from './paneSheet';
 import { t } from '../i18n';
 
 /** What `openLandmarks` does: set by main.ts to open (or close) the panel. */
@@ -63,7 +67,6 @@ export function landmarkEntries(world: World): LandmarkEntry[] {
 }
 
 const ZONE_WORD = { R: 'ui.landmarks.homes', C: 'ui.landmarks.shops', I: 'ui.landmarks.industry' } as const;
-const ZONE_COLOR = { R: '#9fd39a', C: '#9db9e6', I: '#e3c27c' } as const;
 
 /** A round figure for a card: two significant digits ("~150", "~12,000"). */
 function about(v: number): string {
@@ -90,108 +93,215 @@ export function landmarkWorth(e: Pick<LandmarkEntry, 'kind' | 'zone' | 'capacity
   return parts.length ? parts.join(' · ') : null;
 }
 
-/** The lines under a landmark's name: what it holds, what it stands for in play, then what it needs. */
-export function landmarkLines(e: LandmarkEntry): string[] {
+/** What it holds, in a line: "5,000 shoppers · 1,500 visitors". */
+export function landmarkHolds(e: Pick<LandmarkEntry, 'capacity'>): string {
   const n = (v: number) => v.toLocaleString('en-US');
   const holds: string[] = [];
   if (e.capacity.residents) holds.push(t('ui.landmarks.residents', { n: n(e.capacity.residents) }));
   if (e.capacity.jobs) holds.push(t('ui.landmarks.jobs', { n: n(e.capacity.jobs) }));
   if (e.capacity.shoppers) holds.push(t('ui.landmarks.shoppers', { n: n(e.capacity.shoppers) }));
   if (e.capacity.visitors) holds.push(t('ui.landmarks.visitors', { n: n(e.capacity.visitors) }));
-  const lines = [t(ZONE_WORD[e.zone]) + (holds.length ? ' · ' + holds.join(' · ') : '')];
+  return holds.join(' · ');
+}
+
+/** What it needs of the site or the city, in a line, or null. */
+export function landmarkNeedsLine(e: Pick<LandmarkEntry, 'kind' | 'needs'>): string | null {
+  // (Freeway access has its own short line here: at the pointer it says which of three things is missing.)
+  if (!e.needs.length) return null;
+  return e.needs.map((k) => (k === 'needsFreewayAccess' ? t('ui.landmarks.freewayAccess') : t(`ui.hud.${k}`, landmarkNeedParams(e.kind)))).join(' · ');
+}
+
+/** The lines under a landmark's name: what it holds, what it stands for in play, then what it needs. */
+export function landmarkLines(e: LandmarkEntry): string[] {
+  const holds = landmarkHolds(e);
+  const lines = [t(ZONE_WORD[e.zone]) + (holds ? ' · ' + holds : '')];
   const worth = landmarkWorth(e);
   if (worth) lines.push(worth);
-  // (Freeway access has its own short line here: at the pointer it says which of three things is missing.)
-  if (e.needs.length) lines.push(e.needs.map((k) => (k === 'needsFreewayAccess' ? t('ui.landmarks.freewayAccess') : t(`ui.hud.${k}`, landmarkNeedParams(e.kind)))).join(' · '));
+  const needs = landmarkNeedsLine(e);
+  if (needs) lines.push(needs);
   return lines;
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text = ''): HTMLElementTagNameMap[K] {
+/**
+ * A landmark's political-capital price in words ("100 political capital"): the ◆ is explained nowhere (TODO copy 15).
+ * With a world, capped as the engine caps any one action's cost (sim/politics.ts capActionCost), so it matches the
+ * price at the pointer.
+ */
+export function landmarkPcText(kind: number, world?: World): string {
+  const share = BALANCE.politicalCapital.maxActionShare;
+  const pc = world && share > 0 ? Math.min(landmarkPcCost(kind), share * pcCap(world)) : landmarkPcCost(kind);
+  return pc > 0 ? t('ui.landmarks.pcCost', { n: pcAmount(pc) }) : '';
+}
+
+/** Which rung's tab opens first: the highest reached rung with one to build, else the highest reached, else the first. */
+export function landmarkStartRung(entries: readonly LandmarkEntry[], reached: (rung: string) => boolean): string {
+  const rungs = [...new Set(entries.map((e) => e.rung))];
+  const open = rungs.filter(reached);
+  return [...open].reverse().find((r) => entries.some((e) => e.rung === r && e.state === 'available')) ?? open.at(-1) ?? rungs[0] ?? '';
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
-  e.style.cssText = style;
+  if (cls) e.className = cls;
   if (text) e.textContent = text;
   return e;
 }
 
+const rungRow = (id: string) => BALANCE.growthLadder.rungs.find((x) => x.id === id);
+const fmt = (v: number) => Math.round(v).toLocaleString('en-US');
+
+/**
+ * The picker (owner's pick, review/landmarks.html, 2026-12-09): the city's title and the bar to the next rung, a tab
+ * per rung, and the chosen rung's landmarks as cards (picture, name, R/C/I, what it holds, price). Opens beside the
+ * HUD like the Budget pane; on a phone it is a bottom sheet that folds to its title (ui/paneSheet.ts, index.html).
+ * Styles: index.html `#landmark-panel`.
+ */
 export class LandmarkPanel {
   private readonly root: HTMLElement;
-  private readonly list: HTMLElement;
+  private readonly rungLine: HTMLElement;
+  private readonly tabs: HTMLElement;
+  private readonly body: HTMLElement;
   private readonly getWorld: () => World;
   private readonly pick: (tool: Tool) => void;
-  private shown = '';   // what the list was last built from
+  private shown = '';      // what the cards were last built from
+  private rung = '';       // the open tab ('' until first shown)
 
   constructor(parent: HTMLElement, getWorld: () => World, pick: (tool: Tool) => void) {
     this.getWorld = getWorld;
     this.pick = pick;
-    this.root = el('div', 'position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:60;width:min(440px,92vw);max-height:min(70vh,560px);overflow-y:auto;'
-      + 'background:#14202e;border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:14px 16px;color:#cde;font-size:13px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,0.45);');
+    this.root = el('div', 'hidden');
     this.root.id = 'landmark-panel';
-    this.root.hidden = true;
-    const head = el('div', 'display:flex;align-items:baseline;gap:10px;margin-bottom:8px;');
-    const title = el('strong', 'font-size:15px;');
+    const head = el('div', 'ep-title lp-head');
+    const title = el('span', '', t('ui.landmarks.title'));
     title.dataset.i18n = 'ui.landmarks.title';
-    title.textContent = t('ui.landmarks.title');
-    const hint = el('span', 'opacity:0.7;flex:1;');
-    hint.dataset.i18n = 'ui.landmarks.hint';
-    hint.textContent = t('ui.landmarks.hint');
-    const close = el('button', 'background:none;border:none;color:#cde;font-size:18px;cursor:pointer;padding:0 4px;', '×');
+    const close = el('button', 'lp-x', '×');
     close.type = 'button';
-    close.addEventListener('click', () => { this.close(); });
-    head.append(title, hint, close);
-    this.list = el('div', '');
-    this.root.append(head, this.list);
+    close.setAttribute('aria-label', t('ui.pane.close'));
+    close.addEventListener('click', (e) => { e.stopPropagation(); this.close(); });
+    head.append(title, close);
+    this.rungLine = el('div', 'lp-rung');
+    this.tabs = el('div', 'lp-tabs');
+    this.body = el('div', 'lp-body');
+    this.root.append(head, this.rungLine, this.tabs, this.body);
     parent.append(this.root);
   }
 
-  get isOpen(): boolean { return !this.root.hidden; }
+  get isOpen(): boolean { return !this.root.classList.contains('hidden'); }
 
-  open(): void { this.root.hidden = false; this.shown = ''; this.update(); }
+  /** Open it `right` px from the window's right edge (beside the HUD column). */
+  open(right?: number): void {
+    if (right !== undefined) this.root.style.right = right + 'px';
+    this.root.classList.remove('hidden', 'sheet-collapsed');
+    this.rung = '';
+    this.shown = '';
+    this.update();
+  }
 
   /** Close it; whether it was open. */
   close(): boolean {
-    if (this.root.hidden) return false;
-    this.root.hidden = true;
+    if (!this.isOpen) return false;
+    this.root.classList.add('hidden');
     return true;
   }
 
-  toggle(): void { if (this.isOpen) this.close(); else this.open(); }
+  toggle(right?: number): void { if (this.isOpen) this.close(); else this.open(right); }
 
-  /** Bring the list up to date (cheap when nothing it shows has changed). */
+  /** Bring it up to date (cheap when nothing it shows has changed). */
   update(): void {
-    if (this.root.hidden) return;
+    if (!this.isOpen) return;
     const world = this.getWorld();
     const entries = landmarkEntries(world);
-    const sig = entries.map((e) => e.kind + e.state).join(',') + '|' + t('ui.landmarks.title');
+    if (!this.rung) this.rung = landmarkStartRung(entries, (r) => hasReachedRung(world, r));
+    const most = mostResidents(world), next = nextRung(world);
+    const sig = entries.map((e) => e.kind + e.state).join(',') + '|' + this.rung + '|' + t('ui.landmarks.title') + '|' + (next ? Math.floor(most / Math.max(1, next.population / 200)) : '');
     if (sig === this.shown) return;
     this.shown = sig;
-    this.list.textContent = '';
-    let rung = '';
-    for (const e of entries) {
-      if (e.rung !== rung) {
-        rung = e.rung;
-        const r = BALANCE.growthLadder.rungs.find((x) => x.id === rung);
-        this.list.append(el('div', 'margin:10px 0 4px;font-weight:600;opacity:0.85;', t(`ui.ladder.titles.${rung}`) + (r ? ' · ' + r.population.toLocaleString('en-US') : '')));
-      }
-      const can = e.state === 'available';
-      const row = el('button', 'display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;margin:3px 0;padding:7px 9px;border-radius:7px;color:inherit;font:inherit;'
-        + `border:1px solid rgba(255,255,255,${can ? '0.22' : '0.08'});background:${can ? 'rgba(255,255,255,0.06)' : 'transparent'};cursor:${can ? 'pointer' : 'default'};opacity:${can ? '1' : '0.55'};`);
-      row.type = 'button';
-      row.disabled = !can;
-      row.dataset.landmark = e.id;
-      row.dataset.state = e.state;
-      row.append(el('span', `flex:none;width:10px;height:10px;border-radius:2px;margin-top:4px;background:${ZONE_COLOR[e.zone]};`));
-      const text = el('span', 'flex:1;min-width:0;');
-      text.append(el('div', 'font-weight:600;', t('buildings.' + e.id)));
-      for (const line of landmarkLines(e)) text.append(el('div', 'opacity:0.8;font-size:12px;', line));
-      row.append(text);
-      const r = BALANCE.growthLadder.rungs.find((x) => x.id === e.rung);
-      const right = e.state === 'available' ? '$' + e.cost.toLocaleString('en-US')
-        : e.state === 'built' ? t('ui.landmarks.built')
-        : e.state === 'soon' ? t('ui.landmarks.soon')
-        : t('ui.landmarks.unlocksAt', { title: t(`ui.ladder.titles.${e.rung}`), n: (r?.population ?? 0).toLocaleString('en-US') });
-      row.append(el('span', 'flex:none;max-width:42%;text-align:right;font-size:12px;', right));
-      if (can) row.addEventListener('click', () => { this.close(); this.pick(e.tool); });
-      this.list.append(row);
+    this.drawRung(world, most, next);
+    this.drawTabs(entries, world);
+    this.drawCards(entries.filter((e) => e.rung === this.rung), world);
+  }
+
+  private drawRung(world: World, most: number, next: Rung | null): void {
+    this.rungLine.textContent = '';
+    const now = cityRung(world);
+    this.rungLine.append(el('b', '', '★ ' + (now ? t(`ui.ladder.titles.${now.id}`) : t('ui.landmarks.noRung'))));
+    if (next) {
+      const from = now?.population ?? 0;
+      const bar = el('div', 'lp-bar'), fill = el('i', '');
+      fill.style.width = Math.max(0, Math.min(100, (100 * (most - from)) / Math.max(1, next.population - from))).toFixed(1) + '%';
+      bar.append(fill);
+      this.rungLine.append(bar, el('span', 'lp-next', t('ui.landmarks.nextRung', { title: t(`ui.ladder.titles.${next.id}`), n: fmt(next.population), now: fmt(most) })));
     }
+  }
+
+  private drawTabs(entries: readonly LandmarkEntry[], world: World): void {
+    this.tabs.textContent = '';
+    for (const rung of new Set(entries.map((e) => e.rung))) {
+      const reached = hasReachedRung(world, rung);
+      const tab = el('button', 'lp-tab' + (rung === this.rung ? ' on' : '') + (reached ? '' : ' locked'), (reached ? '' : '🔒 ') + t(`ui.ladder.titles.${rung}`));
+      tab.type = 'button';
+      tab.dataset.rung = rung;
+      tab.addEventListener('click', () => { this.rung = rung; this.shown = ''; this.update(); });
+      this.tabs.append(tab);
+    }
+  }
+
+  private drawCards(list: readonly LandmarkEntry[], world: World): void {
+    this.body.textContent = '';
+    const rung = list[0]?.rung;
+    if (rung && !hasReachedRung(world, rung)) {
+      // A locked rung: what unlocks it and the names to aim for, no cards (owner's pick: they take no room).
+      const r = rungRow(rung);
+      const lock = el('div', 'lp-lock');
+      lock.append(el('b', '', t('ui.landmarks.unlocksAt', { title: t(`ui.ladder.titles.${rung}`), n: fmt(r?.population ?? 0) })));
+      lock.append(el('div', '', list.map((e) => t('buildings.' + e.id)).join(' · ')));
+      this.body.append(lock);
+      return;
+    }
+    const grid = el('div', 'lp-grid');
+    for (const e of list) grid.append(this.card(e));
+    this.body.append(grid);
+  }
+
+  private card(e: LandmarkEntry): HTMLElement {
+    const can = e.state === 'available';
+    const card = el('button', 'lp-card' + (e.state === 'built' ? ' built' : '') + (can ? '' : ' off'));
+    card.type = 'button';
+    card.disabled = !can;
+    card.dataset.landmark = e.id;
+    card.dataset.state = e.state;
+    const url = landmarkArtUrl(e.kind);
+    if (url) {
+      const img = el('img', 'lp-thumb');
+      img.src = url;
+      img.alt = '';
+      img.draggable = false;
+      card.append(img);
+    } else card.append(el('span', 'lp-thumb lp-thumb-none z-' + e.zone.toLowerCase()));
+    card.append(el('span', 'lp-name', t('buildings.' + e.id)));
+    const meta = el('span', 'lp-meta');
+    const zone = el('span', 'lp-zone z-' + e.zone.toLowerCase(), e.zone);
+    zone.title = t(ZONE_WORD[e.zone]);
+    meta.append(zone, el('span', '', landmarkHolds(e)));
+    card.append(meta);
+    const worth = landmarkWorth(e);
+    if (worth) card.append(el('span', 'lp-worth', worth));
+    const needs = landmarkNeedsLine(e);
+    if (needs && e.state !== 'built') card.append(el('span', 'lp-need', needs));
+    if (e.state === 'built') card.append(el('span', 'lp-state', '✓ ' + t('ui.landmarks.built')));
+    else if (e.state === 'soon') card.append(el('span', 'lp-state', t('ui.landmarks.soon')));
+    else {
+      const price = el('span', 'lp-price');
+      price.append(el('b', '', '$' + e.cost.toLocaleString('en-US')));
+      const pc = landmarkPcText(e.kind, this.getWorld());
+      if (pc) price.append(el('span', '', t('ui.landmarks.andPc', { pc })));
+      card.append(price);
+    }
+    if (can) card.addEventListener('click', () => {
+      // On a phone the sheet folds out of the way (tap its title to come back); elsewhere it closes.
+      if (paneSheets()) this.root.classList.add('sheet-collapsed'); else this.close();
+      this.pick(e.tool);
+    });
+    return card;
   }
 }
