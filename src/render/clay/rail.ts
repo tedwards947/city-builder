@@ -536,25 +536,13 @@ function drawCrossConcourse(ctx: Ctx, px: number, py: number, T: number): void {
 }
 
 /**
- * The cross station's badge on its entrance at screen (px, py): a small blue disc with a white plus at the tile's
- * top-right corner. It tells the cross station from the plain subway station, whose entrance it shares for now.
- */
-export function drawCrossBadge(ctx: Ctx, px: number, py: number, T: number): void {
-  const cx = px + T * 0.8, cy = py + T * 0.2, r = T * 0.16;
-  ctx.save();
-  ctx.fillStyle = '#2f6fb7'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, T * 0.035); ctx.stroke();
-  ctx.lineWidth = Math.max(1, T * 0.05); ctx.lineCap = 'butt';
-  ctx.beginPath(); ctx.moveTo(cx - r * 0.6, cy); ctx.lineTo(cx + r * 0.6, cy); ctx.moveTo(cx, cy - r * 0.6); ctx.lineTo(cx, cy + r * 0.6); ctx.stroke();
-  ctx.restore();
-}
-
-/**
  * The subway station on its tile at screen (px, py) (owner's A1, art/clay-set/subway-station.mjs): a small brick
  * station house in the middle of a paved lot (painted), and round it, drawn in code in the lot props' two-tone clay,
  * bushes, benches, a bin, planters by the door, a bike rack, a globe lamp and the "M" sign that says it is the subway.
+ * A cross station (`cross`) has the same house, with an interchange sign in place of the M: a white plate with two
+ * lines in different colours crossing at a ring, as a transit map marks a change of lines (TODO hh).
  */
-export function drawSubwayEntrance(ctx: Ctx, px: number, py: number, T: number): void {
+export function drawSubwayEntrance(ctx: Ctx, px: number, py: number, T: number, cross = false): void {
   const s = load()['subway-station'], m = RAIL_SPRITES['subway-station'];
   if (!s || !m || !s.img.complete || !s.img.naturalWidth) return;
   const q = T / (m.right - m.left);
@@ -606,11 +594,23 @@ export function drawSubwayEntrance(ctx: Ctx, px: number, py: number, T: number):
   ctx.fillStyle = '#d8d2c2'; ell(0.07, 0.66, 0.04, 0.04);
   ctx.fillStyle = '#fbf6e6'; ell(0.062, 0.652, 0.025, 0.025);
   post(0.88, 0.96, 0.62);
-  ctx.fillStyle = '#183f73'; box(0.795, 0.52, 0.17, 0.16, 0.035);
-  ctx.fillStyle = '#2366b8'; box(0.795, 0.51, 0.17, 0.15, 0.035);
-  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `800 ${Math.round(0.13 * T)}px Archivo, "Helvetica Neue", Arial, ${CJK_SANS}`;
-  ctx.fillText('M', X(0.88), Y(0.59));
+  if (cross) {
+    // The interchange sign: a white plate, a red line across and a blue line down, a ring where they meet.
+    ctx.fillStyle = '#183f73'; box(0.795, 0.52, 0.17, 0.16, 0.035);
+    ctx.fillStyle = '#f7f4ec'; box(0.795, 0.51, 0.17, 0.15, 0.035);
+    const cx = X(0.88), cy = Y(0.585), bar = Math.max(1, 0.026 * T), half = 0.058 * T;
+    ctx.fillStyle = '#d23a2e'; ctx.fillRect(cx - half, cy - bar / 2, half * 2, bar);
+    ctx.fillStyle = '#2366b8'; ctx.fillRect(cx - bar / 2, cy - half, bar, half * 2);
+    ctx.beginPath(); ctx.arc(cx, cy, 0.03 * T, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.strokeStyle = '#1d2229'; ctx.lineWidth = Math.max(1, 0.014 * T); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#183f73'; box(0.795, 0.52, 0.17, 0.16, 0.035);
+    ctx.fillStyle = '#2366b8'; box(0.795, 0.51, 0.17, 0.15, 0.035);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 ${Math.round(0.13 * T)}px Archivo, "Helvetica Neue", Arial, ${CJK_SANS}`;
+    ctx.fillText('M', X(0.88), Y(0.59));
+  }
   ctx.restore();
 }
 

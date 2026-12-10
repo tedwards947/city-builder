@@ -21,7 +21,7 @@ import { setBeachCrowd, beginBeachFrame, drawBeachTile } from './clay/beachProps
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
 import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_SEAPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
-import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawCrossBadge, drawSubwayRampShade } from './clay/rail';
+import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { drawTrains } from './clay/trains';
 import { buildingSeats, homeSeat } from '../sim/serviceCapacity';
@@ -656,8 +656,7 @@ export class CanvasRenderer {
         }
         // A subway station's entrance (clay/rail.ts); its platform shows in the underground view.
         if ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) {
-          drawSubwayEntrance(ctx, sxi, syi, clayTile);
-          if (building === BUILDING_SUBWAY_CROSS) drawCrossBadge(ctx, sxi, syi, clayTile);   // the same entrance, told apart by a badge until it has art of its own
+          drawSubwayEntrance(ctx, sxi, syi, clayTile, building === BUILDING_SUBWAY_CROSS);   // a cross station: its interchange sign
         }
         // A merged lot (sim/lots.ts) is drawn once, from its last tile in draw order
         // (a 2×2's bottom-left quarter, a pair's east or south tile), so rows behind it are already drawn.
