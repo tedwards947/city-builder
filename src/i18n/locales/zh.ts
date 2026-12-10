@@ -20,7 +20,7 @@ export const zh: DeepPartial<TranslationSchema> = {
   },
   ordinances: {
     neighbourhoodWatch: {
-      name: "街区巡逻",
+      name: "邻里守望",
       desc: "居民守护自家街道。犯罪减少，只需消耗政治资本来维持。",
     },
     curfew: {
@@ -257,7 +257,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       tripNone: "范围内没有",
       tripLimit: "超过 {limit} 的行程视为超出范围。",
       tripGrowth: "由于行程原因，这里的增长被减慢到 {pct}%。",
-      established: "已存在 {n} 年",
+      established: "建成 {n} 年",
       developedFor: "已发展 {n} 年（成熟于 {after}）",
       pcHeader: "政治资本",
       pcClose: "关闭它要花费 {pc}",
@@ -1124,7 +1124,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       traffic: "切换交通拥堵叠加层",
       crime: "切换犯罪热力图叠加层",
       fire: "切换火灾风险叠加层",
-      vibe: "切换街区氛围叠加层",
+      vibe: "切换氛围叠加层",
       landValueMap: "切换土地价值图层：每块地的价值。安静的街道、公园和公共服务会提高土地价值，噪音和拥堵会降低土地价值。土地价值越高，住宅和商店缴纳的税越多。",
       schoolMap: "切换学校学位：每所学校的满载情况，以及范围内没有学位的住宅",
       healthMap: "切换医院床位：每家医院的满载情况，以及范围内没有床位的住宅",

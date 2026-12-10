@@ -6,4 +6,4 @@ Three parallel lists: `en.json`, `zh.json`, `ja.json`. Entry *i* is the same dis
 - Future additions go at the END of all three files only.
 - Never reorder, rename or delete entries: that would rename districts in saved cities.
 - Each entry: `{ "name", "tags", "geo"? }`. Tags: `leafy`, `industrial`, `upscale`, `neutral` (one or more). Geo: `water` or `center` (optional).
-- zh and ja names are native-style, composed from common place-name morphemes per entry; they are not translations of the English. Review by CITY-ONCALL is pending.
+- zh and ja names are native-style neighborhood names written to fit each entry's tags and geo (industrial, leafy, upscale, neutral; water, center); they are not translations of the English. Rewritten by CITY-ONCALL (2026-12-10): no famous real neighborhoods, no comic compounds, no ending used more than about 35 times.
