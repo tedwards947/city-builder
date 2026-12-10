@@ -201,6 +201,67 @@ describe('drawing districts', () => {
     expect(districtStabilityProbe(w).evaluations.every((e) => e.anchorMoves === 0 && e.patchesSwitched === 0)).toBe(true);
   });
 
+  it('an area redeveloped into something else peels off as a group and becomes its own district; the old one keeps its name', () => {
+    const w = city();
+    fill(w, 4, 4, 36, 20);                                         // one district of 512 lots
+    pass(w);
+    expect(districts(w).length).toBe(1);
+    const old = { ...w.districts[0] }, name = names(w)[0];
+    fill(w, 24, 4, 36, 20, { green: 0 }, ZONE_I);                  // its east end becomes heavy industry, lot for lot (192 lots)
+    pass(w);
+    expect(lastEval(w)).toMatchObject({ patchesPeeled: 0 });       // one pass is not enough: it must hold
+    expect(districts(w).length).toBe(1);
+    pass(w);
+    expect(lastEval(w).patchesPeeled).toBeGreaterThan(0);          // the core of it goes first, as a group
+    pass(w, 2);
+    expect(districts(w).length).toBe(2);                           // within four passes it is a district of its own
+    const born = districtAt(w, 34, 10)!, kept = districtAt(w, 6, 10)!;
+    expect(born.index).toBe(1);
+    expect(born.lots).toBe(192);
+    expect(born.traits).toContain('industrial');
+    expect(districtName(born, 'en')).toBe('Foundry Row');
+    expect(kept.index).toBe(0);
+    expect(kept.lots).toBe(320);
+    expect(districtName(kept, 'en')).toBe(name);
+    expect(w.districts[0]).toEqual(old);                           // same anchor, same name
+    const hash = districtBorderHash(w);
+    pass(w, 4);
+    expect(districtBorderHash(w)).toBe(hash);                      // and then it is still
+    const evs = districtStabilityProbe(w).evaluations;
+    expect(evs.reduce((s, e) => s + e.flips, 0)).toBe(0);
+    expect(evs.reduce((s, e) => s + e.anchorMoves, 0)).toBe(0);
+    expect(evs.reduce((s, e) => s + e.lotsPeeled, 0)).toBe(192);
+    expect(evs.reduce((s, e) => s + e.births, 0)).toBe(2);
+  });
+
+  it('a small odd spot does not peel; and if the anchor\'s own patch peels, the name stays with what remains', () => {
+    const w = city();
+    fill(w, 4, 4, 36, 20);
+    pass(w);
+    fill(w, 8, 8, 12, 12, { green: 0 }, ZONE_I);                   // one patch of industry inside it
+    pass(w, 5);
+    expect(districts(w).length).toBe(1);
+    expect(districtStabilityProbe(w).evaluations.reduce((s, e) => s + e.patchesPeeled, 0)).toBe(0);
+
+    const v = city();
+    fill(v, 4, 4, 36, 20);
+    pass(v);
+    const name = v.districts[0].name, anchor = v.districts[0].tile;
+    expect(anchor % W).toBe(19);                                   // in the middle
+    fill(v, 12, 4, 24, 20, { green: 0 }, ZONE_I);                  // the middle of it, anchor and all, is redeveloped
+    pass(v, 6);
+    expect(districts(v).length).toBe(2);
+    expect(v.districts[0].name).toBe(name);                        // the old name stays with what remains…
+    expect(v.districts[0].tile).not.toBe(anchor);                  // …whose anchor has moved into it
+    const own = districtPatches(v), at = v.districts[0].tile;
+    expect(own.own[Math.floor(Math.floor(at / W) / 4) * own.cols + Math.floor((at % W) / 4)]).toBe(0);
+    expect(districtAt(v, 18, 10)!.index).toBe(1);                  // the redeveloped middle is the new district
+    expect(districtName(districtAt(v, 18, 10)!, 'en')).not.toBe(districtName(districtAt(v, 6, 10)!, 'en'));
+    const evs = districtStabilityProbe(v).evaluations;
+    expect(evs.reduce((s, e) => s + e.anchorMoves, 0)).toBeGreaterThan(0);
+    expect(evs.reduce((s, e) => s + e.flips, 0)).toBe(0);
+  });
+
   it('new building beside a district joins it at the next pass; a district that loses all its lots is gone', () => {
     const w = city();
     hood(w, 4, 4);

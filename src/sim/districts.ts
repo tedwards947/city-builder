@@ -18,13 +18,20 @@
 //                     are already there (3: a straight front can move, a spur cannot grow), and it is not
 //                     its district's anchor patch (one sweep a pass: a changing area is redrawn a ring of
 //                     patches a pass, over months);
+//                  3b. a group of patches PEELS OFF its district (owner 2026-12-10: an area redeveloped into
+//                     something else is its own place): a patch farther than `leaveDistance` from its
+//                     district's vibe for `leaveHoldPasses` passes running, with `switchNeighbors` of the 8
+//                     around it too unlike it to join (beyond `joinDistance`: so a group goes, never a
+//                     speckle), has no district; the farthest
+//                     first, and never more than half a district's lots in one pass. If the anchor's patch
+//                     peels, the name stays with what remains and the anchor moves to the middle of it;
 //                  4. a built-up patch with no district JOINS one it touches if within `joinDistance` of its
 //                     vibe and the district stays within `maxLots`;
 //                  5. what is left forms NEW districts where a like-vibed, connected group has `minLots`
 //                     lots, grown from its densest patch and capped at `maxLots`. A group too small, or land
 //                     too empty, has NO district: not every lot is in one.
 //                Nothing is ever recomputed from scratch, so loading a city never moves a border, and an
-//                anchor never moves. A district under `keepShare` × `minLots` lots is not listed (its record
+//                anchor moves only when its own patch peels off. A district under `keepShare` × `minLots` lots is not listed (its record
 //                and name wait for it). One that loses its last patch is DORMANT (`gone`: the day): its name
 //                is never given to another place, and building again on its anchor's patch brings it back.
 //   Character    Its lots' vibe layers averaged, as three axes from -1 to 1, each end kept only where the city
@@ -72,9 +79,9 @@ export interface DistrictAxes { green: number; planned: number; affordable: numb
 export interface SavedDistrict { tile: number; name: number; day: number; gone?: number }
 
 export interface District {
-  /** Its anchor lot's tile index: the same for the district's whole life. */
+  /** Its anchor lot's tile index (it changes only if the anchor's patch peels off: use `index` to follow a district). */
   id: number;
-  /** Its place in world.districts, which is also its number in districtPatches().own. */
+  /** Its place in world.districts, which is also its number in districtPatches().own: the same for its whole life. */
   index: number;
   /** Index into the name list (data/districtNames), or -1 while it has no name. See districtName(). */
   nameIndex: number;
@@ -104,7 +111,7 @@ export interface District {
 interface Config {
   enabled: boolean; traitAt: number; industryShare: number; pollutionAt: number; upscaleLandValue: number;
   patchSize: number; patchLots: number; smoothPasses: number; evalEveryDays: number; joinDistance: number;
-  hysteresis: number; switchNeighbors: number; minLots: number; keepShare: number; maxLots: number; historicShare: number;
+  hysteresis: number; switchNeighbors: number; leaveDistance: number; leaveHoldPasses: number; minLots: number; keepShare: number; maxLots: number; historicShare: number;
 }
 const cfg = (): Config => BALANCE.districts;
 /** Districts are on (BALANCE.districts.enabled). */
@@ -354,16 +361,18 @@ export interface DistrictEvaluation {
   patchesJoined: number; patchesLeft: number;
   /** Districts formed, districts that lost their last patch (now dormant), and dormant ones that grew again from their anchor. */
   births: number; deaths: number; revived: number;
-  /** Anchors that moved: always 0 by design (an anchor is a fixed tile). */
+  /** Patches (and the lots on them) that peeled off a district they had grown unlike. */
+  patchesPeeled: number; lotsPeeled: number;
+  /** Anchors that moved: only when the anchor's own patch peeled off (the name stays with what remains). */
   anchorMoves: number;
   /** Patches that went back to a district they had left within the last 3 passes. */
   flips: number;
 }
-interface Probe { evaluations: DistrictEvaluation[]; passes: number; left: Map<number, { from: number; pass: number }> }
+interface Probe { evaluations: DistrictEvaluation[]; passes: number; left: Map<number, { from: number; pass: number }>; far: Map<number, number> }
 const probes = new WeakMap<World, Probe>();
 const probeOf = (world: World): Probe => {
   let p = probes.get(world);
-  if (!p) probes.set(world, p = { evaluations: [], passes: 0, left: new Map() });
+  if (!p) probes.set(world, p = { evaluations: [], passes: 0, left: new Map(), far: new Map() });
   return p;
 };
 const KEPT_EVALUATIONS = 240;
@@ -409,12 +418,32 @@ function grow(m: Patches, own: Int16Array, taken: Uint8Array, seed: number): { p
 }
 
 /**
+ * For each group of patches (`groupOf[patch]` = its group, -1 none): the developed lot nearest the middle of
+ * the group's lots (the lowest tile index on a tie), or -1 for a group with no lot.
+ */
+function middleLots(world: World, m: Patches, groupOf: Int32Array, groups: number): number[] {
+  const mid = Array.from({ length: groups }, () => ({ sx: 0, sy: 0, lots: 0, tile: -1, d: Infinity }));
+  for (let q = 0; q < m.n; q++) { const g = groupOf[q]; if (g >= 0) { mid[g].sx += m.sx[q]; mid[g].sy += m.sy[q]; mid[g].lots += m.lots[q]; } }
+  const { devLevel, abandoned } = world.layers, W = world.grid.width;
+  const { zoned, zonedCount } = world.index;
+  for (let k = 0; k < zonedCount; k++) {
+    const i = zoned[k];
+    if (devLevel[i] === 0 || abandoned[i]) continue;
+    const x = i % W, y = (i - x) / W, g = groupOf[Math.floor(y / m.P) * m.cols + Math.floor(x / m.P)];
+    if (g < 0) continue;
+    const w = mid[g], d = (x - w.sx / w.lots) ** 2 + (y - w.sy / w.lots) ** 2;
+    if (d < w.d || (d === w.d && i < w.tile)) { w.d = d; w.tile = i; }
+  }
+  return mid.map((w) => w.tile);
+}
+
+/**
  * The pass that edits the districts' outlines (every evalEveryDays, and the first time): see "Drawing" at the
  * top of the file. Writes world.districtOwn and may add records to world.districts.
  */
 export function redrawDistricts(world: World, m: Patches = measure(world)): void {
   const c = cfg(), own = ownOf(world, m.n), probe = probeOf(world), pass = ++probe.passes, nb: number[] = [], ring: number[] = [];
-  const ev: DistrictEvaluation = { day: dayOf(world), districts: 0, patchesSwitched: 0, lotsSwitched: 0, patchesJoined: 0, patchesLeft: 0, births: 0, deaths: 0, revived: 0, anchorMoves: 0, flips: 0 };
+  const ev: DistrictEvaluation = { day: dayOf(world), districts: 0, patchesSwitched: 0, lotsSwitched: 0, patchesJoined: 0, patchesLeft: 0, births: 0, deaths: 0, revived: 0, patchesPeeled: 0, lotsPeeled: 0, anchorMoves: 0, flips: 0 };
   const had = new Uint8Array(world.districts.length);
   for (let q = 0; q < m.n; q++) if (own[q] >= 0 && own[q] < had.length) had[own[q]] = 1;
   const leave = (q: number) => { probe.left.set(q, { from: own[q], pass }); own[q] = -1; };
@@ -466,6 +495,48 @@ export function redrawDistricts(world: World, m: Patches = measure(world)): void
   }
   if (switches.length) aggs = totals(world, m, own);
 
+  // 3b. Groups of patches that have grown unlike their district peel off it.
+  const far = new Uint8Array(m.n);
+  for (let q = 0; q < m.n; q++) {
+    const a = own[q];
+    if (a >= 0 && m.built[q] && dist(m, q, aggs[a]) > c.leaveDistance) { far[q] = 1; probe.far.set(q, (probe.far.get(q) ?? 0) + 1); }
+    else probe.far.delete(q);
+  }
+  const peels: { q: number; a: number; d: number }[] = [];
+  for (const [q, held] of probe.far) {
+    if (held < c.leaveHoldPasses) continue;
+    const a = own[q];
+    let gone = 0;
+    for (const r of around(m, q, ring)) {
+      // "As far gone": a built-up patch of the same district, or of none, that would not join it today.
+      if (m.built[r] && (own[r] === a || own[r] < 0) && dist(m, r, aggs[a]) > c.joinDistance) gone++;
+    }
+    if (gone >= c.switchNeighbors) peels.push({ q, a, d: dist(m, q, aggs[a]) });
+  }
+  if (peels.length) {
+    peels.sort((x, y) => x.a - y.a || y.d - x.d || x.q - y.q);       // by district, the farthest first
+    const peeled = new Float64Array(world.districts.length), lostAnchor: number[] = [];
+    for (const { q, a } of peels) {
+      if (peeled[a] + m.lots[q] > 0.5 * aggs[a].lots) continue;       // never more than half of it in a pass
+      peeled[a] += m.lots[q];
+      if (anchorPatch[a] === q) lostAnchor.push(a);
+      leave(q); probe.far.delete(q);
+      ev.patchesPeeled++; ev.lotsPeeled += m.lots[q];
+    }
+    if (lostAnchor.length) {
+      // The name stays with what remains: its anchor moves to the lot nearest the middle of the remainder.
+      const groupOf = new Int32Array(m.n).fill(-1);
+      for (let q = 0; q < m.n; q++) { const g = lostAnchor.indexOf(own[q]); if (g >= 0) groupOf[q] = g; }
+      middleLots(world, m, groupOf, lostAnchor.length).forEach((tile, g) => {
+        if (tile < 0) return;
+        const k = lostAnchor[g];
+        world.districts[k].tile = tile; anchorPatch[k] = patchOfTile(world, m, tile);
+        ev.anchorMoves++;
+      });
+    }
+    if (ev.patchesPeeled) aggs = totals(world, m, own);
+  }
+
   // 4. Built-up patches with no district join one they touch, a ring at a time.
   for (let round = 0; round < 4; round++) {
     const joins: [number, number][] = [];
@@ -504,24 +575,11 @@ export function redrawDistricts(world: World, m: Patches = measure(world)): void
   if (born.length) {
     // Each new district's anchor: its lot nearest the middle of its lots.
     const mark = new Int32Array(m.n).fill(-1);
-    const mid = born.map((patches, k) => {
-      let sx = 0, sy = 0, lots = 0;
-      for (const q of patches) { mark[q] = k; sx += m.sx[q]; sy += m.sy[q]; lots += m.lots[q]; }
-      return { mx: sx / lots, my: sy / lots, tile: -1, d: Infinity };
-    });
-    const { devLevel, abandoned } = world.layers, W = world.grid.width;
-    const { zoned, zonedCount } = world.index;
-    for (let k = 0; k < zonedCount; k++) {
-      const i = zoned[k];
-      if (devLevel[i] === 0 || abandoned[i]) continue;
-      const x = i % W, y = (i - x) / W, b = mark[Math.floor(y / m.P) * m.cols + Math.floor(x / m.P)];
-      if (b < 0) continue;
-      const w = mid[b], d = (x - w.mx) ** 2 + (y - w.my) ** 2;
-      if (d < w.d || (d === w.d && i < w.tile)) { w.d = d; w.tile = i; }
-    }
+    born.forEach((patches, k) => { for (const q of patches) mark[q] = k; });
+    const tiles = middleLots(world, m, mark, born.length);
     born.forEach((patches, k) => {
       const index = world.districts.length;
-      world.districts.push({ tile: mid[k].tile, name: -1, day: ev.day });
+      world.districts.push({ tile: tiles[k], name: -1, day: ev.day });
       for (const q of patches) own[q] = index;
       ev.births++;
     });
