@@ -1,6 +1,6 @@
 [
  {
-  "name": "鳳港",
+  "name": "塩浜",
   "tags": [
    "neutral",
    "industrial"
@@ -10,7 +10,7 @@
   ]
  },
  {
-  "name": "中央商店街糸",
+  "name": "城見坂",
   "tags": [
    "neutral",
    "upscale"
@@ -20,7 +20,7 @@
   ]
  },
  {
-  "name": "柊港",
+  "name": "汐見台",
   "tags": [
    "neutral",
    "upscale"
@@ -30,7 +30,7 @@
   ]
  },
  {
-  "name": "本通り朧",
+  "name": "大門通",
   "tags": [
    "neutral",
    "upscale"
@@ -40,7 +40,7 @@
   ]
  },
  {
-  "name": "萌浜",
+  "name": "築港",
   "tags": [
    "industrial"
   ],
@@ -49,19 +49,19 @@
   ]
  },
  {
-  "name": "萌の森",
+  "name": "杜の里",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "蒼谷",
+  "name": "松ヶ枝",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "本町",
+  "name": "柳町",
   "tags": [
    "leafy",
    "neutral"
@@ -71,7 +71,7 @@
   ]
  },
  {
-  "name": "蛍浜",
+  "name": "新港",
   "tags": [
    "industrial"
   ],
@@ -80,7 +80,7 @@
   ]
  },
  {
-  "name": "旧町杜",
+  "name": "御殿前",
   "tags": [
    "neutral",
    "upscale"
@@ -90,7 +90,7 @@
   ]
  },
  {
-  "name": "旧町",
+  "name": "鍛冶町",
   "tags": [
    "industrial"
   ],
@@ -99,7 +99,7 @@
   ]
  },
  {
-  "name": "楠港",
+  "name": "磯松台",
   "tags": [
    "leafy",
    "upscale"
@@ -109,13 +109,13 @@
   ]
  },
  {
-  "name": "萌谷",
+  "name": "若葉台",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "中央商店街",
+  "name": "殿町",
   "tags": [
    "neutral",
    "upscale"
@@ -125,19 +125,19 @@
   ]
  },
  {
-  "name": "塩丘",
+  "name": "竹の台",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "椿台",
+  "name": "梅ノ木",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "萩港",
+  "name": "舟入",
   "tags": [
    "industrial",
    "neutral"
@@ -147,7 +147,7 @@
   ]
  },
  {
-  "name": "中央商店街霞",
+  "name": "本丸",
   "tags": [
    "neutral",
    "upscale"
@@ -157,7 +157,7 @@
   ]
  },
  {
-  "name": "蛍港",
+  "name": "船大工町",
   "tags": [
    "neutral",
    "industrial"
@@ -167,7 +167,7 @@
   ]
  },
  {
-  "name": "本通り",
+  "name": "大名小路",
   "tags": [
    "neutral",
    "upscale"
@@ -177,14 +177,14 @@
   ]
  },
  {
-  "name": "白鳥ヶ丘",
+  "name": "桜ヶ丘",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "酒浜",
+  "name": "造船町",
   "tags": [
    "industrial"
   ],
@@ -193,13 +193,2908 @@
   ]
  },
  {
-  "name": "煉瓦谷",
+  "name": "緑野",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "緑工業団地",
+  "name": "鉄工団地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "楓坂",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "御幸通",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "製糸町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "錦町",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "東工場",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "元町",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "椿谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "荷揚場",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "本町",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "山手台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "欅野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "高見原",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "浜の手",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "杉ノ沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "高砂",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "鉄鋼通",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "月見野",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "青葉の杜",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "宮前",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "倉庫町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "桜堤",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "二の丸",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "柳原",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "鋳物師",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "若松",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "金属町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "白樺台",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "浮洲",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "鷹取",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "泉ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "末広",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "若宮",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "西ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "西操車場",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "森野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "緑ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "松ヶ浜",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "朝日ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "竹ノ内",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "見晴台",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "梅園",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桂坂",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "臨港",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "松ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "檜の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "城内",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "弥生",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "東埠頭",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "白鷺",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "若草",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "藤ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "篠原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "栗原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "春日",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "楢林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "青葉台",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "花園",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "松原",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "千代ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "扇浜",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "野中",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "表町",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "萩野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "東雲",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "紅葉ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "柏木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "高殿",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "桃の里",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西山手",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "杉谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鶴巻",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "松葉",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "清水谷",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "樫野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "大楠",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "緑苑",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "御園",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "材木町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "月ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "若杉",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桜川",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鋼管通",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "竹沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "瑞穂",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "藤野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "常盤",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "柏野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "葵坂",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "森ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "貨物駅前",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "蓬莱",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "柳沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "新浜",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "小松原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "海岸通",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "長者原",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "若竹",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "東山",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "杉田",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "金屋",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "松林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "瓦町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "白鳥",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "宝田",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "上屋敷",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "中屋敷",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "梨木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "北工業団地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "美園",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "美里",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "桐原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "森川",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "高丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "栄町",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "新開",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "小野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "日進",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "製鋼通",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "桂苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "昭和町",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "笹沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "市場町",
+  "tags": [
+   "neutral",
+   "industrial"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "柊野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "大川",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "青柳",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "水江",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "工場通",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "白石",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "若林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "新川",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "堀之内",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "大工町",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "西工場",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "樅山",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桶屋町",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "紺屋町",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "野原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "問屋場",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "新堀",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "杉原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "大和",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "緑井",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "花ノ木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "中島",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "宮の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "貯木場",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "新田",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "中町",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "梅沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "仲宿",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松波台",
+  "tags": [
+   "leafy",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "新町",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "汐の森",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "青木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "中原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桜坂",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "南ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "上沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "八幡",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "椿ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "南埠頭",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "藤の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "南高台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "杉山",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桜小路",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "宮川",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳津",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "西原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "石橋",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "梅森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "松尾",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "六軒",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鷹ヶ丘",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "中沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "小川",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "大橋",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "槻木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鍛冶田",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "小森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "小竹",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "和田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "栗木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "松ヶ江",
+  "tags": [
+   "leafy",
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "杉の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "前沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "大島新田",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "中丸",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "今井",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "長尾",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "坂下",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "吹屋",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "千本松",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "桜並木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "青雲台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "上宿",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "下河原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "流通団地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "椎ノ木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "樫山",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柳橋",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "竹野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "栃の木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "北原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "東操車場",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "楓ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "野路",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "寺尾",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "煉瓦通",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "森崎",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "紫苑",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "本村",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柏谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "萩原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "堀川",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "高田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桜苑",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "梅里",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "長沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "檜沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "新井",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "中川",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松風台",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "高見台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "竹園",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柳ヶ浦",
+  "tags": [
+   "leafy",
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "林崎",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "浜町",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "工場前",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "楓の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "銀杏坂",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "本宿",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "紙屋",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "花見台",
+  "tags": [
+   "neutral",
+   "upscale"
+  ]
+ },
+ {
+  "name": "楠の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "呉竹",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "北川",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "潮見ヶ丘",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "紅葉野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西川",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "東野",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "中田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松ヶ谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "楢原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "南野",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "北条",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桜谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "御殿坂",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "南沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "西島",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "笹野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "南工業団地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "杉野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "翠ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "仲田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "野口",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "宮田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "製鉄所前",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "藤棚",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "港町",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "松川",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "車庫前",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "石塚",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "白梅台",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "欅並木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "中橋",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "駅前",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "竹の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "扇田",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "梅林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "銀杏ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "鳳台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "林ノ内",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "新道",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松岡",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "東原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "東山手",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "浜崎",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "桜台",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "森沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西町",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "南原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "竹山",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柏の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "北山",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柿ノ木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "上ノ橋",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "開成",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "藤谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "南条",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "松沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "椿原",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "浜中",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "楓林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "若葉",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "杜の丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "東田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳瀬",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "青松",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "本宮",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "錦ヶ丘",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "杉崎",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "新保",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "萱野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "中井",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "篠谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "坂上",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "小梅",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "高井",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "陽光台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "森の郷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "望洋台",
+  "tags": [
+   "neutral",
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "大沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "栗ノ木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "製鉄町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "小橋",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "山内",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "大池",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "赤松",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "柳田",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "平沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "樫ノ木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "浅川",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "南新開",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "森山",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "本山",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "椿苑",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "埋立地",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "神明",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "竹ノ坂",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "大成",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "宮原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "桑原",
+  "tags": [
+   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "本町通",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "松ヶ岬",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "鶯ヶ丘",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "製鉄浜",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "青葉野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "下沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "日の出町",
+  "tags": [
+   "neutral",
+   "industrial"
+  ]
+ },
+ {
+  "name": "中里",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "青葉ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "西坂",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "蔵本",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "北山手",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "汐入",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "野上",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "古町",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "星見坂",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "大和田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鉄工所前",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "竹林",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "宮下",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "城山",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "center"
+  ]
+ },
+ {
+  "name": "入船",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "茶屋ヶ坂",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "馬場",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "発電所前",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "鷹匠町",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "寺町",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "中通",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "東新開",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "片町",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "楡の木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "川端",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "萩沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "浜通",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "清和台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "元宿",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "竹の里",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鉄工坂",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "浦田",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "椎野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "新屋敷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "倉庫団地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "番場",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "車両基地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "堀越",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "錬鉄町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "魚河岸",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "欅ヶ丘",
+  "tags": [
+   "leafy",
+   "upscale"
+  ]
+ },
+ {
+  "name": "臨海",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "大原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "小谷",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "南新田",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "青葉坂",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "浜野",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "中新田",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "中山",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "錦織",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "松ヶ浦",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "東沢",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "大浜",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "桜の森",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "北島",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "窯場",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "美山",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "西宿",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "金谷",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "夕日ヶ丘",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "汐崎",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "杉ノ平",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西新開",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "南方",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "富士見台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "檜山",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鉄道工場",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "中瀬",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "柳ヶ洲",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "工業団地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "宮本",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "栗沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鈴川",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "浜宿",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "萩谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "高嶺台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "大泉",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "鉄道通",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "林野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "北橋",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "浜工場",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "松ノ木",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "西小路",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "黒鉄町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "望海台",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "岩井",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "石切場",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "竹ヶ谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "石原",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "東高台",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "製鋼町",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "桜野",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "津田",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "共栄",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "森の泉",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "公園通",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "塩田",
   "tags": [
    "industrial"
   ]
@@ -211,196 +3106,49 @@
   ]
  },
  {
-  "name": "旧町椿",
+  "name": "御所台",
   "tags": [
-   "neutral",
    "upscale"
-  ],
-  "geo": [
-   "center"
   ]
  },
  {
-  "name": "霜工業団地",
+  "name": "製油所前",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "本町雀",
-  "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "白鳥倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "本通り白鳥",
-  "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "柊台",
+  "name": "椿野",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "窯港",
-  "tags": [
-   "neutral",
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "中央商店街藍",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "鈴の杜",
+  "name": "富士ヶ丘",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "桜台",
+  "name": "国分",
   "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "葛ヶ丘",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "星港",
-  "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "酒ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "瑠璃ガーデン",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "椿工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "梅ガーデン",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "葦の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "煉瓦ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "若葉工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "糸丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "旧町星",
-  "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "萌丘",
-  "tags": [
-   "leafy",
    "neutral"
   ]
  },
  {
-  "name": "湊埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "蒼の森",
+  "name": "林沢",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "湊工業団地",
+  "name": "二ノ宮",
   "tags": [
-   "industrial"
+   "neutral"
   ]
  },
  {
-  "name": "煉瓦の森",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "白鷺港",
+  "name": "造船浜",
   "tags": [
    "industrial"
   ],
@@ -409,60 +3157,70 @@
   ]
  },
  {
-  "name": "梅台",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "早瀬ヶ丘",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "葛工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "杉ヒルズ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "霜ヶ丘",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "霜埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "都ヶ丘",
+  "name": "栃谷",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "椿の森",
+  "name": "上之郷",
   "tags": [
-   "leafy",
+   "neutral"
+  ]
+ },
+ {
+  "name": "協和",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "青葉沢",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "川原田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "汐見坂",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "製鉄団地",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "松並",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "福田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "雅苑",
+  "tags": [
    "upscale"
   ]
  },
  {
-  "name": "杜港",
+  "name": "松磯",
   "tags": [
    "leafy"
   ],
@@ -471,80 +3229,31 @@
   ]
  },
  {
-  "name": "早瀬テラス",
+  "name": "中坂",
   "tags": [
-   "neutral",
-   "upscale"
+   "neutral"
   ]
  },
  {
-  "name": "若葉丘",
+  "name": "炭坂",
   "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "松ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "鴨ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萩台",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "雪浜",
-  "tags": [
-   "neutral",
    "industrial"
-  ],
-  "geo": [
-   "water"
   ]
  },
  {
-  "name": "湊丘",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "白鷺谷",
+  "name": "桜沢",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "旧町狐",
+  "name": "東中原",
   "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "center"
+   "neutral"
   ]
  },
  {
-  "name": "薄テラス",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "杉港",
+  "name": "鉄工浜",
   "tags": [
    "industrial"
   ],
@@ -553,908 +3262,19 @@
   ]
  },
  {
-  "name": "雨宮ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "鶴谷",
+  "name": "木立野",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "霧ガーデン",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "楠台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "鶴の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "都ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "月見丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "藤丘",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "桜テラス",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "霞ヶ丘",
-  "tags": [
-   "leafy",
-   "neutral"
-  ]
- },
- {
-  "name": "柳原ヒルズ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "狐浜",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "萩丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "旧町雨宮",
-  "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "油の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "灯台",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "葛台",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "雨宮の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萩ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "狐の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "蒼ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "酒の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "瑠璃ヶ丘",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "菖蒲谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "朧の杜",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "薄谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "湊谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "風見丘",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "雪ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "銀埠頭",
+  "name": "銅山",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "風見ヒルズ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "緑丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "藤ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "白樺埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "霧谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "小鳥ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "緑の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "白樺テラス",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "橋ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "鴨台",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "千歳谷",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "撫子工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "星ハイツ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "雨宮ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "若葉浜",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "雪谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "千歳浜",
-  "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "萌の杜",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "窯の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "梅テラス",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "鉄台",
-  "tags": [
-   "leafy",
-   "neutral"
-  ]
- },
- {
-  "name": "橋倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "霜の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "窯ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "葦台",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "青葉の杜",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "柊ヶ丘",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "千歳ヒルズ",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "松谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霧倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "草薙の杜",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "都の杜",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "鳳の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "青葉の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "早瀬の杜",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "雀工場町",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "柳原埠頭",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "都の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "薄工業団地",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "藍工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "蛍テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "煉瓦倉庫街",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "薄の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "本通り酒",
-  "tags": [
-   "neutral",
-   "industrial"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "星丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萌工場町",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "藤谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "灯倉庫街",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "鈴工業団地",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "梅埠頭",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "鴨谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "撫子工場町",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "鳳倉庫街",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "萩埠頭",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "霞工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "鈴谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "椿ドック",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "若葉倉庫街",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "草薙台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "杉埠頭",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "鶴埠頭",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "紅葉の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雪埠頭",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "薄ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "若葉台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "杜工業団地",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "青葉台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "煉瓦工場町",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "葛ドック",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "鈴横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "小鳥の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霞町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "瑠璃浜",
-  "tags": [
-   "leafy",
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "鴨横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "萌湾",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "橋丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "朝霧横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "渡丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "紅葉台",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "窯町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "渡坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "緑谷",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "朧浜",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "杉台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霞の杜",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "椿ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "鉄谷",
-  "tags": [
-   "leafy",
-   "neutral"
-  ]
- },
- {
-  "name": "雨宮坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "草薙浜",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "柳原坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "草薙横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "渡ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雪丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "小鳥橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "蛍ガーデン",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "銀橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "雀町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "藤通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鳳丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "楠町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "酒工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "糸の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "瑠璃丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雀橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "瑠璃の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "梅湾",
-  "tags": [
-   "leafy",
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "葛丘",
+  "name": "杉ノ森",
   "tags": [
    "leafy"
   ]
@@ -1463,342 +3283,98 @@
   "name": "湊町",
   "tags": [
    "neutral"
+  ],
+  "geo": [
+   "water"
   ]
  },
  {
-  "name": "早瀬倉庫街",
+  "name": "製材所前",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "青葉坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "葛町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鴨坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "柳原橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "楓倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "杉ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "月見の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雀ガーデン",
+  "name": "千草台",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "松横丁",
+  "name": "竹ヶ原",
   "tags": [
-   "neutral"
+   "leafy"
   ]
  },
  {
-  "name": "橋橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "杜埠頭",
+  "name": "糸屋",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "椿谷",
+  "name": "渚台",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "杉の里",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "渡谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "草薙の森",
-  "tags": [
-   "leafy",
-   "neutral"
-  ]
- },
- {
-  "name": "早瀬丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "酒丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "白鷺坂",
+  "name": "曙町",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "月見倉庫街",
+  "name": "鋳物団地",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "狐ヶ丘",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "早瀬谷",
+  "name": "浜の森",
   "tags": [
    "leafy"
-  ]
- },
- {
-  "name": "藍坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "風見ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "白樺谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萌ヶ丘",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "蒼町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "葛谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "鶴台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "風見橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "松丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "葛坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "風見の森",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "柳原谷",
-  "tags": [
-   "leafy"
+  ],
+  "geo": [
+   "water"
   ]
  },
  {
   "name": "白樺坂",
   "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "狐丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "銀小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "菖蒲橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "楠谷",
-  "tags": [
-   "leafy",
    "upscale"
   ]
  },
  {
-  "name": "鉄の杜",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "朝霧谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "草薙湾",
-  "tags": [
-   "leafy",
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "油丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "油湾",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "灯工場町",
+  "name": "鉄山",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "銀ヶ丘",
+  "name": "栗生",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "塩の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "蒼通り",
+  "name": "稲荷",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "雨宮橋",
+  "name": "潮風台",
   "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鶴倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "楠テラス",
-  "tags": [
-   "neutral",
-   "upscale"
-  ]
- },
- {
-  "name": "朝霧の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雀台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萌橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "風見浜",
-  "tags": [
-   "neutral",
    "upscale"
   ],
   "geo": [
@@ -1806,134 +3382,85 @@
   ]
  },
  {
-  "name": "朝霧ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "楠小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "塩坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "楠坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "撫子谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "風見谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霞小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "雀坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "油谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "月見テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "鈴橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "月見小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "渡台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "楠埠頭",
+  "name": "機屋",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "白鳥丘",
+  "name": "楢崎",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "柊の森",
+  "name": "紫ヶ丘",
   "tags": [
-   "leafy",
    "upscale"
   ]
  },
  {
-  "name": "星町",
+  "name": "東港",
   "tags": [
-   "neutral"
+   "industrial"
+  ],
+  "geo": [
+   "water"
   ]
  },
  {
-  "name": "緑ヶ丘",
+  "name": "大欅",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "都橋",
+  "name": "岩倉",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "鳳工業団地",
+  "name": "望月",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "弥栄",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "若葉ヶ丘",
+  "name": "浦の杜",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "宝ヶ丘",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "窯元",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "椿沢",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "塩浜",
+  "name": "今津",
   "tags": [
    "neutral"
   ],
@@ -1942,115 +3469,91 @@
   ]
  },
  {
-  "name": "杜の森",
-  "tags": [
-   "leafy",
-   "neutral"
-  ]
- },
- {
-  "name": "楠ドック",
+  "name": "新工場",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "撫子小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "杉丘",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "撫子ヶ丘",
+  "name": "桐畑",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "狐小路",
+  "name": "富田",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "中央商店街渡",
+  "name": "浜見台",
   "tags": [
-   "neutral"
+   "upscale"
   ],
   "geo": [
-   "center"
+   "water"
   ]
  },
  {
-  "name": "草薙丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "湊倉庫街",
+  "name": "工場坂",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "撫子の森",
+  "name": "柊坂",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "白鷺台",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "青葉テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "白樺丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "塩横丁",
+  "name": "二本木",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "渡の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "狐横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "白樺ヒルズ",
+  "name": "白壁",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "湊浜",
+  "name": "新埋立地",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "白樫",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "吉野",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "上ノ山",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "鍛冶ヶ谷",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "磯辺",
   "tags": [
    "neutral"
   ],
@@ -2059,70 +3562,48 @@
   ]
  },
  {
-  "name": "朧丘",
+  "name": "老松",
   "tags": [
-   "leafy",
+   "leafy"
+  ]
+ },
+ {
+  "name": "南平",
+  "tags": [
    "upscale"
   ]
  },
  {
-  "name": "塩台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "蒼橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鈴丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萌小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "瑠璃台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "蛍台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "月見横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "油台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "鶴坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "萌ドック",
+  "name": "白土",
   "tags": [
    "industrial"
+  ]
+ },
+ {
+  "name": "千田",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "浜御殿",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "石山",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "前野",
+  "tags": [
+   "neutral"
   ]
  },
  {
@@ -2132,245 +3613,13 @@
   ]
  },
  {
-  "name": "杉横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "千歳台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "早瀬台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "星浜",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "柊丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "草薙谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霧ヶ丘",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "薄小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "窯丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "楠の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霧坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "油ガーデン",
+  "name": "瑞光",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "都丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "窯横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "梅の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "椿町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "朧谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霞橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "千歳丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雀通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "杉の杜",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "蛍ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "朝霧港",
-  "tags": [
-   "neutral",
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "白鷺橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "葛の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萌倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "楓坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "煉瓦通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "霜町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "杉谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雪台",
-  "tags": [
-   "leafy",
-   "neutral"
-  ]
- },
- {
-  "name": "紅葉通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "楠ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "松坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "松埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "白樺台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "湊通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鳳ヶ丘",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "薄港",
+  "name": "修船浜",
   "tags": [
    "industrial"
   ],
@@ -2379,644 +3628,37 @@
   ]
  },
  {
-  "name": "緑通り",
+  "name": "立石",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "朧の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "松ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "青葉小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "桜の森",
-  "tags": [
-   "leafy",
-   "neutral"
-  ]
- },
- {
-  "name": "本通り柳原",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "鴨浜",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "雨宮の杜",
+  "name": "風見坂",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "霞湾",
+  "name": "機関庫前",
   "tags": [
    "industrial"
-  ],
-  "geo": [
-   "water"
   ]
  },
  {
-  "name": "梅丘",
+  "name": "橘坂",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "杜の郷",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "藍小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "青葉工場町",
-  "tags": [
-   "neutral",
-   "industrial"
-  ]
- },
- {
-  "name": "塩通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "杉の森",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "星坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "糸ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "松ヶ丘",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "千歳港",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "霞の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "銀町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "湊台",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "朧横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "朧工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "窯谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "千歳町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "中央商店街鳳",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "center"
-  ]
- },
- {
-  "name": "霧港",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "菖蒲通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鶴町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "杉工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "桜ヒルズ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "桜橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "梅橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "早瀬埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "葛通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "煉瓦ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "霧小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "早瀬の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "薄湾",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "草薙ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "朝霧町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "藍台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雨宮倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "油浜",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "緑台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "白樺通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鴨埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "瑠璃町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鈴台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萩倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "橋通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "菖蒲ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "梅浜",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "白鷺の森",
-  "tags": [
-   "leafy",
-   "upscale"
-  ]
- },
- {
-  "name": "杜湾",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "銀通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "藍町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "星埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "銀谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "都港",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "鶴ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "撫子通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "白樺倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "橋浜",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "霜横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "風見湾",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "青葉谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "湊横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "楠倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "萌ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "窯坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "灯埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "窯ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "雨宮湾",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "星の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "煉瓦ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "月見町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "早瀬ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "雪の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "緑倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "鳳橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "小鳥港",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "鴨工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "糸横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "霞丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "白鳥ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "霜港",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "柳原の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "緑テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "草薙通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "薄倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "楠丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "萩坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "銀浜",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "糸台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "鶴通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "渡埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "若葉湾",
+  "name": "浜ヶ丘",
   "tags": [
    "upscale"
   ],
@@ -3025,130 +3667,31 @@
   ]
  },
  {
-  "name": "早瀬横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "霧ドック",
+  "name": "岩淵",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "葦谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "鴨小路",
+  "name": "旭町",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "萩ヶ丘",
+  "name": "森ヶ谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "殿山",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "霧工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "杜谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "葛港",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "霞倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "葦丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "杉テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "鶴工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "撫子丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "灯ヶ丘",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "萩ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "霧の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "撫子ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "葦坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鶴丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "桜町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "緑浜",
+  "name": "扇洲",
   "tags": [
    "industrial"
   ],
@@ -3157,130 +3700,25 @@
   ]
  },
  {
-  "name": "桜谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雪坂",
+  "name": "幸ヶ谷",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "草薙埠頭",
+  "name": "松ヶ根",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "金物通",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "菖蒲台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "朧小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "橋湾",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "柳原ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "若葉の森",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "藍通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "霧テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "月見湾",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "鴨橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "楠工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "杜ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "塩橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "藤港",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "薄丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雪工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "鳳台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "煉瓦湾",
+  "name": "入江",
   "tags": [
    "neutral"
   ],
@@ -3289,58 +3727,31 @@
   ]
  },
  {
-  "name": "風見工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "小鳥ガーデン",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "霞谷",
+  "name": "桂木",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "渡工業団地",
+  "name": "希望ヶ丘",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "小島",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "瑠璃港",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "藍谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "灯橋",
+  "name": "住吉",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "白樺ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "鈴湾",
+  "name": "浜林",
   "tags": [
    "leafy"
   ],
@@ -3349,31 +3760,31 @@
   ]
  },
  {
-  "name": "鶴ヶ丘",
+  "name": "雲雀ヶ丘",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "雀倉庫街",
+  "name": "鋳物町",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "窯ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "白樺橋",
+  "name": "立花",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "柳原港",
+  "name": "笹ヶ谷",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "白砂",
   "tags": [
    "upscale"
   ],
@@ -3382,418 +3793,7 @@
   ]
  },
  {
-  "name": "雪工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "鳳谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "都ヒルズ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "酒湾",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "小鳥丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "都小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "葦ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "煉瓦工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "渡湾",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "小鳥台",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "白鳥工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "撫子台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "灯港",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "蒼ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "青葉ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雨宮横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "霜浜",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "白鷺ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "白鳥台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "雪町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "早瀬ガーデン",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "葦湾",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "霜丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "煉瓦小路",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "鴨ヒルズ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "千歳倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "柊湾",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "塩ヶ丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "杜テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "瑠璃工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "油通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "窯浜",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "杜ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "青葉橋",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "蒼台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "菖蒲テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "藍湾",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "窯通り",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "雨宮ヒルズ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "葛埠頭",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "油町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "紅葉谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "桜浜",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "撫子ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "梅横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "灯谷",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "湊ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "鶴港",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "柳原横丁",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "霜台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "橋ドック",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "鴨港",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "藤台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "糸ハイツ",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "松倉庫街",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "撫子町",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "松港",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "星テラス",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "銀工業団地",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "柊坂",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "橋台",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "窯湾",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "本通り楠",
+  "name": "職人通",
   "tags": [
    "industrial"
   ],
@@ -3802,25 +3802,25 @@
   ]
  },
  {
-  "name": "葦横丁",
+  "name": "一色",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "都谷",
+  "name": "杉尾",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "千歳テラス",
+  "name": "山王",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "若葉港",
+  "name": "福浜",
   "tags": [
    "industrial"
   ],
@@ -3829,58 +3829,31 @@
   ]
  },
  {
-  "name": "灯横丁",
+  "name": "落合",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "鉄丘",
+  "name": "木ノ下",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "鈴ヶ丘",
+  "name": "若葉ヶ丘",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "朧工場町",
+  "name": "氷室",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "鶴湾",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "桜丘",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "狐台",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "杜工場町",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "糸浜",
+  "name": "船越",
   "tags": [
    "neutral"
   ],
@@ -3889,31 +3862,58 @@
   ]
  },
  {
-  "name": "雪ヶ丘",
+  "name": "楡野",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "紅葉ヒルズ",
+  "name": "白雲台",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "千歳工場町",
+  "name": "酒蔵",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "煉瓦横丁",
+  "name": "江尻",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "青竹",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "鶴ヶ峰",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "豊原",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "柴崎",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "緑港",
+  "name": "葦浜",
   "tags": [
    "leafy"
   ],
@@ -3922,31 +3922,31 @@
   ]
  },
  {
-  "name": "灯の杜",
+  "name": "羽衣",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "霞工場町",
+  "name": "富岡",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "草薙町",
+  "name": "関口",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "杜台",
+  "name": "椿井",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "蒼浜",
+  "name": "岬台",
   "tags": [
    "upscale"
   ],
@@ -3955,31 +3955,31 @@
   ]
  },
  {
-  "name": "早瀬工業団地",
+  "name": "機業町",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "渡小路",
+  "name": "根岸",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "紅葉丘",
+  "name": "紅梅",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "草薙テラス",
+  "name": "光風台",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "葛湾",
+  "name": "千鳥浜",
   "tags": [
    "industrial"
   ],
@@ -3988,7 +3988,7 @@
   ]
  },
  {
-  "name": "星小路",
+  "name": "二俣",
   "tags": [
    "neutral"
   ]
