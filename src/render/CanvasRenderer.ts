@@ -49,6 +49,7 @@ import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { NeighbourhoodOverlay, trustColor } from './NeighbourhoodOverlay';
 import { DistrictMap, LEAN_RGB } from './districtMap';
+import { VIBE_COLORS } from './vibeColors';
 import { ChunkCache } from './ChunkCache';
 import { makeStructurePainter, chunkEmitters, mergedLotVibe } from './structurePainter';
 import { CHUNK_SIZE } from '../sim/Grid';
@@ -231,12 +232,7 @@ const OVERLAY_LEGENDS: Record<Exclude<MapOverlay, 'none'>, readonly (readonly [s
 
 // The vibe map. Each tile is tinted by its strongest axis: one colour for each end of each axis, fainter the
 // nearer neutral (128). A tile within VIBE_NEUTRAL of neutral on every axis is left clear.
-/** The tint of each end of each axis: [positive, negative] for green, egalitarian, planned. */
-export const VIBE_COLORS: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[] = [
-  [[64, 200, 80], [226, 110, 34]],    // green: green / industrial (rust)
-  [[70, 120, 245], [215, 70, 180]],   // egalitarian: blue / laissez-faire (magenta)
-  [[50, 210, 215], [235, 210, 60]],   // planned: cyan / organic (yellow)
-];
+export { VIBE_COLORS };
 /** How far from neutral (of the 100 a target can reach, sim/vibeTargets.ts) counts as full strength. */
 const VIBE_FULL = 100;
 /** Within this of neutral on every axis a tile gets no tint: the vibe study's "carries character" is beyond it (balance/vibeStudy.ts). */
