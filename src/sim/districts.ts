@@ -41,6 +41,8 @@
 //                A trait is named per axis leaning at least `traitAt`; `strength` (0 to 1) is the strongest
 //                lean and `lean` its end. `historic`: at least `historicShare` of its lots are established
 //                (sim/established.ts). Display only for now: Heritage Protection still works lot by lot.
+//                `density` (its homes' mean level) and `wealth` (their land value ÷ the city's home average)
+//                come from the retired neighbourhood identities prototype, for later work to read.
 //   Name         Given once, on the day after the district forms, and saved (world.districts: the ANCHOR LOT,
 //                the name's index in data/districtNames, the day). From the unused names that suit it: a
 //                'center' name for the city's first district, then Green -> leafy, Industrial -> industrial,
@@ -90,6 +92,10 @@ export interface District {
   strength: number;
   /** Most of its lots are established (old enough for Heritage Protection). */
   historic: boolean;
+  /** Its homes' mean level (1 = houses … 4 = towers on merged lots); 0 with no homes. */
+  density: number;
+  /** Its homes' land value ÷ the city's home average (1 = typical for this city); 0 with no homes. */
+  wealth: number;
 }
 
 interface Config {
@@ -109,7 +115,7 @@ interface Patches {
   P: number; cols: number; rows: number; n: number;
   lots: Uint16Array; built: Uint8Array; water: Uint8Array;
   /** Sums over a patch's lots: vibe (byte - 128), pollution, industry lots, homes, homes' land value, established lots, x, y. */
-  g: Float32Array; p: Float32Array; e: Float32Array; pol: Float32Array; ind: Uint16Array; homes: Uint16Array; lv: Float32Array; est: Uint16Array; sx: Float32Array; sy: Float32Array;
+  g: Float32Array; p: Float32Array; e: Float32Array; pol: Float32Array; ind: Uint16Array; homes: Uint16Array; lv: Float32Array; lvl: Float32Array; est: Uint16Array; sx: Float32Array; sy: Float32Array;
   /** A built-up patch's blurred vibe, -1 to 1 an axis. */
   vg: Float32Array; vp: Float32Array; ve: Float32Array;
 }
@@ -126,7 +132,7 @@ function measure(world: World): Patches {
   const m: Patches = {
     P, cols, rows, n, lots: new Uint16Array(n), built: new Uint8Array(n), water: new Uint8Array(n),
     g: new Float32Array(n), p: new Float32Array(n), e: new Float32Array(n), pol: new Float32Array(n), ind: new Uint16Array(n),
-    homes: new Uint16Array(n), lv: new Float32Array(n), est: new Uint16Array(n), sx: new Float32Array(n), sy: new Float32Array(n),
+    homes: new Uint16Array(n), lv: new Float32Array(n), lvl: new Float32Array(n), est: new Uint16Array(n), sx: new Float32Array(n), sy: new Float32Array(n),
     vg: new Float32Array(n), vp: new Float32Array(n), ve: new Float32Array(n),
   };
   const L = world.layers, W = world.grid.width, H = world.grid.height;
@@ -140,7 +146,7 @@ function measure(world: World): Patches {
     m.g[q] += L.vibeGreen[i] - 128; m.p[q] += L.vibePlanned[i] - 128; m.e[q] += L.vibeEgalitarian[i] - 128;
     m.pol[q] += L.pollution[i];
     if (L.zone[i] === ZONE_I) m.ind[q]++;
-    else if (L.zone[i] === ZONE_R) { m.homes[q]++; m.lv[q] += L.landValue[i]; }
+    else if (L.zone[i] === ZONE_R) { m.homes[q]++; m.lv[q] += L.landValue[i]; m.lvl[q] += L.devLevel[i]; }
     if (after > 0 && since[i] > 0 && (today - since[i]) / DAYS_PER_YEAR >= after) m.est[q]++;
   }
   const terrain = L.terrain;
@@ -210,7 +216,7 @@ function ownOf(world: World, n: number): Int16Array {
 // ── Each district's totals ───────────────────────────────────────────────────────────────────────────────
 
 interface Agg {
-  patches: number; lots: number; g: number; p: number; e: number; pol: number; ind: number; indNear: number; homes: number; lv: number; est: number;
+  patches: number; lots: number; g: number; p: number; e: number; pol: number; ind: number; indNear: number; homes: number; lv: number; lvl: number; est: number;
   sx: number; sy: number; x0: number; y0: number; x1: number; y1: number; water: boolean;
   /** Its mean blurred vibe, weighted by lots (what a patch is compared with). */
   vg: number; vp: number; ve: number;
@@ -218,7 +224,7 @@ interface Agg {
 
 function totals(world: World, m: Patches, own: Int16Array): Agg[] {
   const aggs: Agg[] = world.districts.map(() => ({
-    patches: 0, lots: 0, g: 0, p: 0, e: 0, pol: 0, ind: 0, indNear: 0, homes: 0, lv: 0, est: 0,
+    patches: 0, lots: 0, g: 0, p: 0, e: 0, pol: 0, ind: 0, indNear: 0, homes: 0, lv: 0, lvl: 0, est: 0,
     sx: 0, sy: 0, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, water: false, vg: 0, vp: 0, ve: 0,
   }));
   const nb: number[] = [];
@@ -228,7 +234,7 @@ function totals(world: World, m: Patches, own: Int16Array): Agg[] {
     if (k < 0 || k >= aggs.length) continue;
     const a = aggs[k], w = m.lots[q];
     a.patches++; a.lots += w;
-    a.g += m.g[q]; a.p += m.p[q]; a.e += m.e[q]; a.pol += m.pol[q]; a.ind += m.ind[q]; a.homes += m.homes[q]; a.lv += m.lv[q]; a.est += m.est[q];
+    a.g += m.g[q]; a.p += m.p[q]; a.e += m.e[q]; a.pol += m.pol[q]; a.ind += m.ind[q]; a.homes += m.homes[q]; a.lv += m.lv[q]; a.lvl += m.lvl[q]; a.est += m.est[q];
     a.sx += m.sx[q]; a.sy += m.sy[q];
     a.vg += m.vg[q] * w; a.vp += m.vp[q] * w; a.ve += m.ve[q] * w;
     const px = q % m.cols, py = (q - px) / m.cols;
@@ -555,6 +561,8 @@ function build(world: World, m: Patches, aggs: Agg[], cityLv: number): Listing {
       bounds: { x0: a.x0 * m.P, y0: a.y0 * m.P, x1: Math.min(world.grid.width, (a.x1 + 1) * m.P) - 1, y1: Math.min(world.grid.height, (a.y1 + 1) * m.P) - 1 },
       axes, ...districtCharacter(axes),
       historic: c.historicShare > 0 && a.est >= c.historicShare * a.lots,
+      density: a.homes > 0 ? a.lvl / a.homes : 0,
+      wealth: a.homes > 0 && cityLv > 0 ? a.lv / a.homes / cityLv : 0,
     };
     list.push(d); byIndex[k] = d;
   });

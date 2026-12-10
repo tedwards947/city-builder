@@ -218,10 +218,6 @@ export const ja: DeepPartial<TranslationSchema> = {
       trustRefills: "地区の信頼：{trust}／{cap}（約 {days} 日で回復）",
       trustStuck: "地区の信頼：{trust}／{cap}（回復しません。住民が不満です）",
       district: "地区",
-      identity: "地区：{type}",
-      identityDrifting: "地区：{type}（{drift} に移り変わり中）",
-      identityTraits: "密度 {density}・富 {wealth}・店 {shops}%・工業 {industry}%・緑 {green}・平等 {egalitarian}・計画性 {planned}",
-      identityType: { familySuburb: "家族向けの郊外", workingClass: "労働者の街", leafyWealthy: "緑豊かな富裕地区", downtown: "繁華街", creative: "クリエイティブな街" },
     },
     district: {
       trait: { green: "緑地", industrial: "工業", planned: "計画型", organic: "自然発生", affordable: "手頃", upscale: "高級" },

@@ -61,13 +61,12 @@ import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
 import {taxDemandMult, feltTax} from "../sim/tax";
 import {t, getLocale} from "../i18n";
 import {doorTile, lotSummary} from "../sim/lots";
-import {DEBUG, TRUST} from "../debug";
+import {DEBUG} from "../debug";
 import {trafficDebugHtml} from "./trafficDebug";
 import {lotProblems, PROBLEM_COLOUR} from "../render/clay/problemPins";
 import {lotTrips, tripGrade, TRIP_COLOUR} from "../render/clay/commuteRoute";
 import {pcQuote, pcCap, regenPerTick} from "../sim/politics";
 import {localTrustEnabled, trustCell, cellTrust, cellCap, refillPerTick} from "../sim/localTrust";
-import {identityAt} from "../sim/identity";
 import {districtAt, districtName} from "../sim/districts";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
@@ -129,26 +128,6 @@ export function districtRow(world: World, tx: number, ty: number): string {
   const d = districtAt(world, tx, ty);
   if (!d) return "";
   return `<div class="ti-detail" style="display:flex;justify-content:space-between;gap:10px"><span>${t("ui.tileInfo.district")}</span><span style="color:#d9c08a;font-weight:600;text-align:right">${districtLine(d)}</span></div>`;
-}
-
-/**
- * Off unless ?trust=on (the neighbourhood identities prototype, sim/identity.ts): the tile's neighbourhood
- * type, where it is drifting, and its raw traits. Empty without ?debug=true or for a cell with too few homes.
- */
-export function identityRow(world: World, tx: number, ty: number, show = TRUST): string {
-  if (!show) return "";
-  const id = identityAt(world, tx, ty);
-  if (!id) return "";
-  const type = t(`ui.tileInfo.identityType.${id.type}`);
-  const line = id.drift
-    ? t("ui.tileInfo.identityDrifting", {type, drift: t(`ui.tileInfo.identityType.${id.drift}`)})
-    : t("ui.tileInfo.identity", {type});
-  const r = id.raw, f2 = (x: number) => (Math.round(x * 100) / 100).toString();
-  const traits = t("ui.tileInfo.identityTraits", {
-    density: f2(r.density), wealth: f2(r.wealth), shops: Math.round(r.shops * 100), industry: Math.round(r.industry * 100),
-    green: f2(r.green), egalitarian: f2(r.egalitarian), planned: f2(r.planned),
-  });
-  return `<div class="ti-detail" style="color:#9ab">${line}</div><div class="ti-detail" style="color:#789;font-size:11px">${traits}</div>`;
 }
 
 /**
@@ -892,7 +871,6 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       html += districtRow(world, tx, ty);
       html += pcRows(world, tx, ty);
       html += trustRow(world, tx, ty);
-      html += identityRow(world, tx, ty);
 
       // ── Road tile ──────────────────────────────────────────────────────────────
     } else if (road !== ROAD_NONE) {
@@ -972,7 +950,6 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       det += pcRows(world, tx, ty);
       if (debug) {
         det += trustRow(world, tx, ty);
-        det += identityRow(world, tx, ty, TRUST);
         // The raw numbers behind the player's road, waterfront and students lines below.
         const feel = roadFeelText(world, tx, ty);
         if (feel) det += `<div class="ti-detail" style="color:#9ab">${feel}</div>`;

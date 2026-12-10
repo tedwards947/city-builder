@@ -7,7 +7,7 @@
 import { BALANCE } from '../data/balance';
 import type { World } from '../sim/World';
 import { countsAsPark } from '../sim/leisure';
-import { cellTraits } from '../sim/identity';
+import { cellTraits } from './cellTraits';
 import { vibeTargets } from '../sim/vibeTargets';
 import { freshWorld, loadSaveText, startSim } from './world';
 import { playPersona, PERSONAS, type Persona } from './personas';

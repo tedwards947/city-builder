@@ -217,10 +217,6 @@ export const en: TranslationSchema = {
       trustRefills: "Neighborhood trust: {trust} / {cap} (refills in ~{days} days)",
       trustStuck: "Neighborhood trust: {trust} / {cap} (not refilling: residents are unhappy)",
       district: "District",
-      identity: "Neighborhood: {type}",
-      identityDrifting: "Neighborhood: {type} (drifting {drift})",
-      identityTraits: "density {density} · wealth {wealth} · shops {shops}% · industry {industry}% · green {green} · egalitarian {egalitarian} · planned {planned}",
-      identityType: { familySuburb: "family suburb", workingClass: "working-class", leafyWealthy: "leafy wealthy", downtown: "downtown", creative: "creative" },
     },
     district: {
       trait: { green: "Green", industrial: "Industrial", planned: "Planned", organic: "Organic", affordable: "Affordable", upscale: "Upscale" },
