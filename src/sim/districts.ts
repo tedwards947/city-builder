@@ -6,10 +6,19 @@
 //                formed it stays listed down to `keepLots`, so a label does not flicker.
 //                (v1: a block can cut a real neighbourhood along a grid line. A smarter grouping can come later
 //                without renaming anything: a saved district is an ANCHOR LOT, not a block.)
-//   Character    the vibe layers averaged over its lots, as three axes from -1 to 1:
-//                  green       Green (+)       Industrial (-)
-//                  planned     Planned (+)     Organic (-)
-//                  affordable  Affordable (+)  Upscale (-)     (the vibeEgalitarian layer)
+//   Character    the vibe layers averaged over its lots, as three axes from -1 to 1, each end checked against
+//                what is really there (the layers alone mislead: no parks reads as far below neutral on green
+//                as some industry does, and the egalitarian layer is how EVEN home values are, not how high):
+//                  green       Green (+)       Industrial (-)  only with industry in or beside the block
+//                                                              (`industryLots` developed I lots in it and the 8
+//                                                              around) or pollution at its lots (`pollutionAt`);
+//                                                              else no parks is neutral
+//                  planned     Planned (+)     Organic (-)     as the layer has it: straight streets and one
+//                                                              zone dominating are what it measures
+//                  affordable  Affordable (+)  Upscale (-)     (the vibeEgalitarian layer) Upscale only where
+//                                                              homes' land value is high (`upscaleLandValue` ×
+//                                                              the city's home average), Affordable only where
+//                                                              it is not; a block with no homes is neutral
 //                A trait is named for each axis that leans at least `traitAt`. `strength` (0 to 1) is how far
 //                the strongest axis leans; `lean` is that end. Later work (destinations, mini-events, rare
 //                buildings) builds on strength.
@@ -20,11 +29,15 @@
 //                The pick is seeded by the city's seed and the anchor, and draws nothing from world.rng. A name
 //                is never used twice in a city. With no name left (or no list) the district waits unnamed.
 //
+// OFF unless BALANCE.districts.enabled (main.ts turns it on with ?debug=true, until the map labels, the
+// reviewed zh / ja names and these checks have been seen in play): a name is permanent once given, so players'
+// cities get none yet. While off nothing forms, nothing is named, and districts() is empty.
+//
 // Nothing in the simulation reads districts yet: the layers, stats and budget are untouched.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { TERRAIN_WATER } from './constants';
+import { TERRAIN_WATER, ZONE_I, ZONE_R } from './constants';
 import { districtNameList, districtNameText, listOf, type DistrictTag } from '../data/districtNames';
 
 export type DistrictTrait = 'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale';
@@ -54,7 +67,9 @@ export interface District {
   strength: number;
 }
 
-interface Config { cellSize: number; minLots: number; keepLots: number; traitAt: number }
+interface Config { enabled: boolean; cellSize: number; minLots: number; keepLots: number; traitAt: number; industryLots: number; pollutionAt: number; upscaleLandValue: number }
+/** Districts are on (BALANCE.districts.enabled). */
+export const districtsEnabled = (): boolean => cfg().enabled === true;
 const cfg = (): Config => BALANCE.districts;
 
 /** The block of tile (tx, ty). */
@@ -67,12 +82,12 @@ const cellOfTile = (world: World, i: number): number => {
   return districtCell(world, x, (i - x) / W);
 };
 
-interface Acc { lots: number; sx: number; sy: number; x0: number; y0: number; x1: number; y1: number; g: number; p: number; e: number }
+interface Acc { lots: number; sx: number; sy: number; x0: number; y0: number; x1: number; y1: number; g: number; p: number; e: number; ind: number; pol: number; homes: number; lv: number }
 
 /** Every block's developed lots: how many, where, and their vibe. */
 function measure(world: World): Map<number, Acc> {
   const out = new Map<number, Acc>();
-  const { devLevel, abandoned, vibeGreen, vibePlanned, vibeEgalitarian } = world.layers;
+  const { zone, devLevel, abandoned, vibeGreen, vibePlanned, vibeEgalitarian, pollution, landValue } = world.layers;
   const W = world.grid.width;
   const { zoned, zonedCount } = world.index;      // read once: outside a tick every read scans the map again
   for (let k = 0; k < zonedCount; k++) {
@@ -80,19 +95,47 @@ function measure(world: World): Map<number, Acc> {
     if (devLevel[i] === 0 || abandoned[i]) continue;
     const x = i % W, y = (i - x) / W, c = districtCell(world, x, y);
     let a = out.get(c);
-    if (!a) out.set(c, a = { lots: 0, sx: 0, sy: 0, x0: x, y0: y, x1: x, y1: y, g: 0, p: 0, e: 0 });
+    if (!a) out.set(c, a = { lots: 0, sx: 0, sy: 0, x0: x, y0: y, x1: x, y1: y, g: 0, p: 0, e: 0, ind: 0, pol: 0, homes: 0, lv: 0 });
     a.lots++; a.sx += x; a.sy += y;
     if (x < a.x0) a.x0 = x; if (x > a.x1) a.x1 = x;
     if (y < a.y0) a.y0 = y; if (y > a.y1) a.y1 = y;
     a.g += vibeGreen[i] - 128; a.p += vibePlanned[i] - 128; a.e += vibeEgalitarian[i] - 128;
+    a.pol += pollution[i];
+    if (zone[i] === ZONE_I) a.ind++;
+    else if (zone[i] === ZONE_R) { a.homes++; a.lv += landValue[i]; }
   }
   return out;
 }
 
 const clamp1 = (v: number): number => Math.max(-1, Math.min(1, v));
-function axesOf(a: Acc): DistrictAxes {
-  const n = Math.max(1, a.lots) * 128;
-  return { green: clamp1(a.g / n), planned: clamp1(a.p / n), affordable: clamp1(a.e / n) };
+/**
+ * Every block's axes: the vibe layers' averages, with each end kept only where the city bears it out (see the
+ * top of the file).
+ */
+function axesOfAll(world: World, accs: Map<number, Acc>): Map<number, DistrictAxes> {
+  const { cellSize, industryLots, pollutionAt, upscaleLandValue } = cfg();
+  const cols = Math.ceil(world.grid.width / cellSize), rows = Math.ceil(world.grid.height / cellSize);
+  let homes = 0, lv = 0;
+  for (const a of accs.values()) { homes += a.homes; lv += a.lv; }
+  const cityLv = homes > 0 ? lv / homes : 0;
+  const out = new Map<number, DistrictAxes>();
+  for (const [c, a] of accs) {
+    const n = Math.max(1, a.lots) * 128;
+    let green = clamp1(a.g / n), affordable = clamp1(a.e / n);
+    if (green < 0) {
+      let ind = 0;
+      const cx = c % cols, cy = Math.floor(c / cols);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = cx + dx, y = cy + dy;
+        if (x >= 0 && y >= 0 && x < cols && y < rows) ind += accs.get(y * cols + x)?.ind ?? 0;
+      }
+      if (ind < industryLots && a.pol / Math.max(1, a.lots) < pollutionAt) green = 0;
+    }
+    const rich = a.homes > 0 && cityLv > 0 && a.lv / a.homes >= upscaleLandValue * cityLv;
+    if (a.homes === 0 || (affordable < 0 && !rich) || (affordable > 0 && rich)) affordable = 0;
+    out.set(c, { green, planned: clamp1(a.p / n), affordable });
+  }
+  return out;
 }
 
 const ENDS: readonly [keyof DistrictAxes, DistrictTrait, DistrictTrait][] = [
@@ -161,7 +204,7 @@ export function pickDistrictName(seed: number, tile: number, tag: DistrictTag, w
 const cache = new WeakMap<World, { day: number; saved: number; list: District[]; byCell: Map<number, District> }>();
 const dayOf = (world: World): number => Math.floor(world.tick / BALANCE.ticksPerDay);
 
-function build(world: World, accs: Map<number, Acc>): District[] {
+function build(world: World, accs: Map<number, Acc>, axesBy = axesOfAll(world, accs)): District[] {
   const { minLots, keepLots } = cfg();
   const saved = new Map<number, SavedDistrict>();
   for (const d of world.districts) { const c = cellOfTile(world, d.tile); if (!saved.has(c)) saved.set(c, d); }
@@ -169,7 +212,7 @@ function build(world: World, accs: Map<number, Acc>): District[] {
   for (const c of [...accs.keys()].sort((a, b) => a - b)) {
     const a = accs.get(c)!, s = saved.get(c);
     if (a.lots < (s ? keepLots : minLots)) continue;
-    const axes = axesOf(a);
+    const axes = axesBy.get(c)!;
     const d: District = {
       id: s ? s.tile : -1 - c, nameIndex: s ? s.name : -1, day: s ? s.day : -1, lots: a.lots,
       labelX: a.sx / a.lots + 0.5, labelY: a.sy / a.lots + 0.5,
@@ -182,7 +225,10 @@ function build(world: World, accs: Map<number, Acc>): District[] {
   return list;
 }
 
+const NONE = { day: -1, saved: -1, list: [] as District[], byCell: new Map<number, District>() };
+
 function cached(world: World) {
+  if (!districtsEnabled()) return NONE;
   let c = cache.get(world);
   if (!c || c.day !== dayOf(world) || c.saved !== world.districts.length) { build(world, measure(world)); c = cache.get(world)!; }
   return c;
@@ -191,7 +237,7 @@ function cached(world: World) {
 /**
  * The city's districts now, in map order (for the map's labels and Inspect). Worked out once a game day (by
  * DistrictSystem's pass, or on the first call of a day), so it is cheap to call every frame; a district built
- * today shows from the next game day.
+ * today shows from the next game day. Empty while districts are off.
  */
 export function districts(world: World): readonly District[] {
   return cached(world).list;
@@ -213,7 +259,8 @@ export function districtName(d: District, locale: string): string | null {
  * forms first, so in a city loaded from before districts the biggest is the 'center'.
  */
 export function updateDistricts(world: World): void {
-  const accs = measure(world);
+  if (!districtsEnabled()) return;
+  const accs = measure(world), axesBy = axesOfAll(world, accs);
   const { minLots } = cfg();
   const have = new Set<number>(world.districts.map((d) => cellOfTile(world, d.tile)));
   const forming = [...accs.entries()].filter(([c, a]) => a.lots >= minLots && !have.has(c))
@@ -242,11 +289,11 @@ export function updateDistricts(world: World): void {
       if (d.name >= 0) return;
       const c = cellOfTile(world, d.tile), a = accs.get(c);
       if (!a) return;                           // nothing stands there now: it waits
-      d.name = pickDistrictName(world.seed, d.tile, districtNameTag(axesOf(a)), holdsWater(world, c), k === 0, used);
+      d.name = pickDistrictName(world.seed, d.tile, districtNameTag(axesBy.get(c)!), holdsWater(world, c), k === 0, used);
       if (d.name >= 0) used.add(d.name);
     });
   }
-  build(world, accs);
+  build(world, accs, axesBy);
 }
 
 /** Saved districts read back from a save: whole numbers on the map, one per anchor, a name used once. */

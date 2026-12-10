@@ -52,7 +52,7 @@ export function serialize(world: World): WorldSnapshot {
     // Happenings and the disasters setting (sim/happenings.ts): each only when it is not the default.
     ...(world.happenings.length > 0 ? { happenings: world.happenings.map((h) => ({ ...h, data: { ...h.data } })) } : {}),
     ...(world.happeningResults.length > 0 ? { happeningResults: world.happeningResults.map((r) => ({ ...r, lines: r.lines.map((l) => ({ ...l })) })) } : {}),
-    ...(world.districts.length > 0 ? { districts: world.districts.map((d) => ({ ...d })) } : {}),
+    ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
     ...(world.nextHappeningId !== 1 ? { nextHappeningId: world.nextHappeningId } : {}),
     ...(world.disasters !== 'off' ? { disasters: world.disasters } : {}),
     ...(world.disasterNotBefore !== 0 ? { disasterNotBefore: world.disasterNotBefore } : {}),
@@ -141,7 +141,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.eventClock = snapshot.eventClock ? { ...snapshot.eventClock } : null;
   world.happenings = cleanHappenings(snapshot.happenings);
   world.happeningResults = cleanResults(snapshot.happeningResults);
-  world.districts = cleanDistricts(snapshot.districts, snapshot.width * snapshot.height);
+  world.districts = cleanDistricts(snapshot.namedDistricts, snapshot.width * snapshot.height);
   world.nextHappeningId = Math.max(1, Math.floor(Number(snapshot.nextHappeningId) || 1), ...world.happenings.map((h) => h.id + 1));
   world.disasters = cleanLevel(snapshot.disasters);
   world.disasterNotBefore = Math.max(0, Number(snapshot.disasterNotBefore) || 0);

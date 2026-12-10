@@ -7,12 +7,11 @@ import { BALANCE } from '../data/balance';
 import { ZONE_R, ZONE_I, TERRAIN_GRASS, TERRAIN_WATER } from '../sim/constants';
 import { districts, districtAt, districtName, updateDistricts, districtCharacter, districtNameTag, pickDistrictName, cleanDistricts } from '../sim/districts';
 import { DistrictSystem } from '../sim/systems/DistrictSystem';
-import { DISTRICT_NAMES, listOf, type DistrictNameEntry } from '../data/districtNames';
+import { DISTRICT_NAMES, listOf, loadDistrictNames, districtNameList, type DistrictNameEntry } from '../data/districtNames';
 import { serialize, deserialize } from '../persistence/Serializer';
-import { districtLine } from '../ui/TileInfoPanel';
+import { districtLine, districtRow } from '../ui/TileInfoPanel';
 
 const CS = BALANCE.districts.cellSize;
-const shipped = { ...DISTRICT_NAMES };
 const LIST: DistrictNameEntry[] = [
   { name: 'Old Town', tags: 'neutral', geo: 'center' },
   { name: 'Willow Park', tags: 'leafy' },
@@ -24,13 +23,14 @@ const LIST: DistrictNameEntry[] = [
   { name: 'Easton', tags: 'neutral' },
 ];
 beforeEach(() => {
+  Object.assign(BALANCE.districts, { enabled: true });
   DISTRICT_NAMES.en = LIST;
   DISTRICT_NAMES.zh = LIST.map((e) => ({ ...e, name: `zh ${e.name}` }));
   DISTRICT_NAMES.ja = LIST.map((e) => ({ ...e, name: `ja ${e.name}` }));
 });
 afterEach(() => {
   for (const k of Object.keys(DISTRICT_NAMES)) delete DISTRICT_NAMES[k];
-  Object.assign(DISTRICT_NAMES, shipped);
+  Object.assign(BALANCE.districts, { enabled: false });
 });
 
 function city(seed = 7): World {
@@ -39,7 +39,7 @@ function city(seed = 7): World {
   return w;
 }
 /** `n` developed lots in block (bx, by), in rows from its corner + 2; vibe bytes as given (128 = neutral). */
-function build(w: World, bx: number, by: number, n: number, vibe: { green?: number; planned?: number; egalitarian?: number } = {}, zone = ZONE_R): void {
+function build(w: World, bx: number, by: number, n: number, vibe: { green?: number; planned?: number; egalitarian?: number; lv?: number; pollution?: number } = {}, zone = ZONE_R): void {
   const W = w.grid.width;
   for (let k = 0; k < n; k++) {
     const i = (by * CS + 2 + Math.floor(k / 8)) * W + bx * CS + 2 + (k % 8);
@@ -47,6 +47,8 @@ function build(w: World, bx: number, by: number, n: number, vibe: { green?: numb
     w.layers.vibeGreen[i] = vibe.green ?? 128;
     w.layers.vibePlanned[i] = vibe.planned ?? 128;
     w.layers.vibeEgalitarian[i] = vibe.egalitarian ?? 128;
+    w.layers.landValue[i] = vibe.lv ?? 100;
+    w.layers.pollution[i] = vibe.pollution ?? 0;
   }
   w.invalidateIndex();
 }
@@ -91,7 +93,7 @@ describe('districts', () => {
 
   it('reads its character from the vibe layers: a trait for each axis that leans, the strongest lean and its strength', () => {
     const w = city();
-    build(w, 0, 0, 30, { green: 128 + 64, planned: 128 - 32, egalitarian: 128 - 96 });
+    build(w, 0, 0, 30, { green: 128 + 64, planned: 128 - 32, egalitarian: 128 - 96, lv: 200 });
     build(w, 1, 0, 30);
     build(w, 2, 0, 30, { green: 128 - 80 }, ZONE_I);
     day(w);
@@ -114,6 +116,56 @@ describe('districts', () => {
     expect(districtNameTag({ green: 0.02, planned: 0.9, affordable: 0.9 })).toBe('neutral');
   });
 
+  it('an end is named only where the city bears it out: no parks alone is not Industrial, uneven values alone not Upscale', () => {
+    const w = city();
+    const low = { green: 128 - 36 };                               // what the layer reads with no parks and no industry
+    build(w, 0, 0, 30, low);                                       // homes, no parks, nothing near
+    build(w, 2, 0, 30, { ...low, pollution: BALANCE.districts.pollutionAt });   // the same, polluted
+    build(w, 0, 2, 30, low);                                       // the same, beside industry…
+    build(w, 1, 2, BALANCE.districts.minLots, { green: 60 }, ZONE_I);           // …here
+    build(w, 3, 2, 30, { egalitarian: 30 });                       // uneven values, but no dearer than the city
+    build(w, 3, 0, 30, { egalitarian: 220, lv: 240 });             // even values, but dear: not Affordable
+    day(w);
+    const at = (bx: number, by: number) => districtAt(w, bx * CS + 1, by * CS + 1)!;
+    expect(at(0, 0).axes.green).toBe(0);
+    expect(at(0, 0).traits).toEqual([]);
+    expect(at(2, 0).traits).toEqual(['industrial']);
+    expect(at(0, 2).traits).toEqual(['industrial']);
+    expect(at(1, 2).traits).toEqual(['industrial']);
+    expect(at(1, 2).axes.affordable).toBe(0);                      // no homes: neither Affordable nor Upscale
+    expect(at(3, 2).traits).toEqual([]);
+    expect(at(3, 0).traits).toEqual([]);
+    expect(at(3, 0).axes.affordable).toBe(0);
+    // Fewer industry lots than industryLots near, and little pollution: still not Industrial.
+    const v = city();
+    build(v, 0, 0, 30, low);
+    build(v, 1, 0, BALANCE.districts.industryLots - 1, { green: 60 }, ZONE_I);
+    day(v);
+    expect(districtAt(v, 1, 1)!.traits).toEqual([]);
+    // Green is as the layer has it: it already needs real trees and parks.
+    const g = city();
+    build(g, 0, 0, 30, { green: 200 }); day(g);
+    expect(districtAt(g, 1, 1)!.traits).toEqual(['green']);
+  });
+
+  it('is off unless enabled: nothing forms, nothing is named, no Inspect row; a city named while on keeps its records', () => {
+    const w = city();
+    build(w, 1, 1, 60); day(w);
+    expect(w.districts.length).toBe(1);
+    Object.assign(BALANCE.districts, { enabled: false });
+    expect(districts(w)).toEqual([]);
+    expect(districtAt(w, CS + 1, CS + 1)).toBeNull();
+    expect(districtRow(w, CS + 3, CS + 3)).toBe('');
+    build(w, 0, 0, 40); day(w);
+    expect(w.districts.length).toBe(1);                            // nothing new formed
+    expect(serialize(w).namedDistricts).toEqual(w.districts);     // and what it had is kept in the save
+    const u = city();
+    build(u, 1, 1, 60); day(u);
+    expect(u.districts).toEqual([]);
+    Object.assign(BALANCE.districts, { enabled: true });
+    expect(districtRow(w, CS + 3, CS + 3)).toContain('Old Town');
+  });
+
   it('names a district to suit it: center for the first, then by character, water names only by water', () => {
     const w = city();
     build(w, 1, 1, 60);                                            // the first, and the biggest
@@ -121,7 +173,7 @@ describe('districts', () => {
     expect(names(w)).toEqual(['Old Town']);
     build(w, 0, 0, 30, { green: 200 });
     build(w, 2, 0, 30, { green: 40 }, ZONE_I);
-    build(w, 3, 0, 30, { egalitarian: 30 });
+    build(w, 3, 0, 30, { egalitarian: 30, lv: 220 });
     w.layers.terrain[(2 * CS + 20) * w.grid.width + 5] = TERRAIN_WATER;   // water in block (0, 2)
     build(w, 0, 2, 30);
     build(w, 3, 2, 30);
@@ -171,7 +223,7 @@ describe('districts', () => {
     w.districts.forEach((d, k) => { if (had[k] >= 0) expect(d.name).toBe(had[k]); });
 
     // No list at all: districts form, unnamed.
-    delete DISTRICT_NAMES.en;
+    for (const k of Object.keys(DISTRICT_NAMES)) delete DISTRICT_NAMES[k];
     const u = city();
     build(u, 0, 0, 30); day(u);
     expect(districts(u).length).toBe(1);
@@ -180,7 +232,7 @@ describe('districts', () => {
 
   it('is saved and loaded, and a change of language keeps each district the same one', () => {
     const w = city();
-    build(w, 1, 1, 60, { green: 200, egalitarian: 30 }); day(w);
+    build(w, 1, 1, 60, { green: 200, egalitarian: 30, lv: 220 }); day(w);
     build(w, 0, 0, 30, { green: 200 }); day(w);
     const loaded = deserialize(serialize(w));
     expect(loaded.districts).toEqual(w.districts);
@@ -193,6 +245,10 @@ describe('districts', () => {
     // A city with no districts writes nothing; a save from before districts loads with none.
     expect('districts' in serialize(city())).toBe(false);
     expect(cleanDistricts(undefined, 100)).toEqual([]);
+    // The key #818 wrote (`districts`: names given to every player, before the trait checks) is not read.
+    const old = serialize(w) as unknown as Record<string, unknown>;
+    old.districts = old.namedDistricts; delete old.namedDistricts;
+    expect(deserialize(old as never).districts).toEqual([]);
     expect(cleanDistricts([{ tile: 5, name: 2, day: 3 }, { tile: 5, name: 3, day: 3 }, { tile: 6, name: 2, day: 4 }, { tile: 999, name: 1, day: 1 }, null], 100))
       .toEqual([{ tile: 5, name: 2, day: 3 }, { tile: 6, name: -1, day: 4 }]);
   });
@@ -220,7 +276,12 @@ describe('districts', () => {
 });
 
 describe('the shipped district name lists', () => {
-  it('are parallel: the same length, and the same tags and geo at every index (a city saves the index)', () => {
+  it('are parallel: the same length, and the same tags and geo at every index (a city saves the index)', async () => {
+    for (const k of Object.keys(DISTRICT_NAMES)) delete DISTRICT_NAMES[k];
+    expect(await loadDistrictNames('xx')).toBe(false);
+    expect(districtNameList()).toEqual([]);                        // nothing is loaded until asked for
+    for (const locale of ['en', 'zh', 'ja']) expect(await loadDistrictNames(locale), locale).toBe(true);
+    const shipped = { ...DISTRICT_NAMES };
     const en = shipped.en ?? [];
     for (const [locale, list] of Object.entries(shipped)) {
       expect(list.length, locale).toBe(en.length);

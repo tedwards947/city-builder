@@ -1053,6 +1053,13 @@ export const BALANCE = {
     minLots: 20,        // …with at least this many developed lots of any zone when it forms…
     keepLots: 10,       // …and it stays listed down to this many, so its label does not flicker
     traitAt: 0.1,       // an axis (-1 to 1) names a trait when it leans at least this far
+    // Off for players until the labels, the reviewed names and the trait checks are in (a name is permanent
+    // once given): main.ts turns it on with ?debug=true. Off: nothing forms or is named, no Inspect row.
+    enabled: false,
+    // What an end needs besides the vibe layer (sim/districts.ts):
+    industryLots: 3,        // Industrial: this many developed industry lots in the block and the 8 around it…
+    pollutionAt: 20,        // …or pollution of at least this (0–255) on average at its lots (growth stops above 20)
+    upscaleLandValue: 1.15, // Upscale: its homes' land value at least this × the city's home average (Affordable: below it)
   },
   vibe: {
     // Diffusion + decay run every simInterval ticks.
