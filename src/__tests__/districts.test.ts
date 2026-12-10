@@ -7,7 +7,7 @@ import { BALANCE } from '../data/balance';
 import { ZONE_R, ZONE_I, TERRAIN_GRASS, TERRAIN_WATER } from '../sim/constants';
 import { districts, districtAt, districtName, updateDistricts, districtCharacter, districtNameTag, pickDistrictName, cleanDistricts } from '../sim/districts';
 import { DistrictSystem } from '../sim/systems/DistrictSystem';
-import { DISTRICT_NAMES, type DistrictNameEntry } from '../data/districtNames';
+import { DISTRICT_NAMES, listOf, type DistrictNameEntry } from '../data/districtNames';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { districtLine } from '../ui/TileInfoPanel';
 
@@ -19,7 +19,7 @@ const LIST: DistrictNameEntry[] = [
   { name: 'Elm Grove', tags: 'leafy' },
   { name: 'Foundry Row', tags: 'industrial' },
   { name: 'Regent Hill', tags: 'upscale' },
-  { name: 'Harborside', tags: ['neutral', 'industrial'], geo: 'water' },
+  { name: 'Harborside', tags: ['neutral', 'industrial'], geo: ['water'] },
   { name: 'Midway', tags: 'neutral' },
   { name: 'Easton', tags: 'neutral' },
 ];
@@ -227,12 +227,16 @@ describe('the shipped district name lists', () => {
       list.forEach((e, k) => {
         expect(typeof e.name === 'string' && e.name.trim().length > 0, `${locale} ${k}`).toBe(true);
         expect([e.tags].flat(), `${locale} ${k} tags`).toEqual([en[k].tags].flat());
-        expect(e.geo ?? null, `${locale} ${k} geo`).toBe(en[k].geo ?? null);
+        expect(listOf(e.geo), `${locale} ${k} geo`).toEqual(listOf(en[k].geo));
         for (const tag of [e.tags].flat()) expect(['leafy', 'industrial', 'upscale', 'neutral'], `${locale} ${k}`).toContain(tag);
-        if (e.geo) expect(['water', 'center'], `${locale} ${k}`).toContain(e.geo);
+        for (const geo of listOf(e.geo)) expect(['water', 'center'], `${locale} ${k}`).toContain(geo);
       });
       expect(new Set(list.map((e) => e.name)).size, `${locale}: a name twice`).toBe(list.length);
     }
     if (en.length) for (const locale of ['zh', 'ja']) expect(shipped[locale]?.length, locale).toBe(en.length);
+    // Enough of each kind for a full Large map (about 100 districts).
+    expect(en.length).toBeGreaterThanOrEqual(120);
+    for (const tag of ['leafy', 'industrial', 'upscale', 'neutral']) expect(en.filter((e) => listOf(e.tags).includes(tag as never) && !e.geo).length, tag).toBeGreaterThanOrEqual(25);
+    expect(en.filter((e) => listOf(e.geo).includes('center')).length).toBeGreaterThanOrEqual(1);
   });
 });

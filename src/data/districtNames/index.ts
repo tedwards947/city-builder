@@ -1,7 +1,8 @@
 // District names (sim/districts.ts): one list per language in en.json, zh.json and ja.json beside this file,
 // written by the translator. An entry is { name, tags, geo? }:
 //   tags  'leafy' | 'industrial' | 'upscale' | 'neutral' (one, or a list): the character the name suits
-//   geo   'water' (only for a district that touches water) or 'center' (only for the city's first district)
+//   geo   'water' (only for a district that touches water) or 'center' (only for the city's first district);
+//         one, or a list (then every one must hold)
 //
 // A city saves a district's name as its INDEX in the list, so it keeps its districts when the language changes.
 // So the three lists are PARALLEL: the same length, and entry i has the same tags and geo in each (checked by
@@ -12,7 +13,10 @@
 
 export type DistrictTag = 'leafy' | 'industrial' | 'upscale' | 'neutral';
 export type DistrictGeo = 'water' | 'center';
-export interface DistrictNameEntry { name: string; tags: DistrictTag | DistrictTag[]; geo?: DistrictGeo }
+export interface DistrictNameEntry { name: string; tags: DistrictTag | DistrictTag[]; geo?: DistrictGeo | DistrictGeo[] }
+
+/** An entry's field as a list (the files write a tag or a geo alone or as a list). */
+export const listOf = <T>(v: T | T[] | undefined): T[] => v === undefined ? [] : Array.isArray(v) ? v : [v];
 
 function load(): Record<string, DistrictNameEntry[]> {
   const out: Record<string, DistrictNameEntry[]> = {};

@@ -267,6 +267,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       trustFull: "街区信任：{trust} / {cap}（已满）",
       trustRefills: "街区信任：{trust} / {cap}（约 {days} 天后回满）",
       trustStuck: "街区信任：{trust} / {cap}（无法回升：居民不满）",
+      district: "街区",
       identity: "街区：{type}",
       identityDrifting: "街区：{type}（正在转变为{drift}）",
       identityTraits: "密度 {density} · 财富 {wealth} · 商店 {shops}% · 工业 {industry}% · 绿化 {green} · 平等 {egalitarian} · 规划 {planned}",
@@ -277,6 +278,11 @@ export const zh: DeepPartial<TranslationSchema> = {
         downtown: "市中心",
         creative: "文艺区",
       },
+    },
+    district: {
+      trait: { green: "绿地", industrial: "工业", planned: "规划", organic: "自然形成", affordable: "平价", upscale: "高档" },
+      mixed: "混合",
+      unnamed: "未命名街区",
     },
     badge: {
       crime: {

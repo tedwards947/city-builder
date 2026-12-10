@@ -25,7 +25,7 @@
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER } from './constants';
-import { districtNameList, districtNameText, type DistrictTag } from '../data/districtNames';
+import { districtNameList, districtNameText, listOf, type DistrictTag } from '../data/districtNames';
 
 export type DistrictTrait = 'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale';
 export interface DistrictAxes { green: number; planned: number; affordable: number }
@@ -149,9 +149,9 @@ export function pickDistrictName(seed: number, tile: number, tag: DistrictTag, w
     if (used.has(k)) continue;
     const e = list[k];
     if (!e || typeof e.name !== 'string') continue;
-    if ((e.geo === 'water' && !water) || (e.geo === 'center' && !first)) continue;
-    const tags = Array.isArray(e.tags) ? e.tags : [e.tags];
-    const score = (e.geo === 'center' ? 4 : 0) + (tags.includes(tag) ? 2 : 0) + (e.geo === 'water' ? 1 : 0);
+    const geo = listOf(e.geo), byWater = geo.includes('water'), center = geo.includes('center');
+    if ((byWater && !water) || (center && !first)) continue;
+    const score = (center ? 4 : 0) + (listOf(e.tags).includes(tag) ? 2 : 0) + (byWater ? 1 : 0);
     if (score > bestScore) { bestScore = score; best = [k]; }
     else if (score === bestScore) best.push(k);
   }
