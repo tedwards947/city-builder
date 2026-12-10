@@ -170,10 +170,6 @@ export interface TranslationSchema {
       trustRefills: string;
       trustStuck: string;
       district: string;
-      identity: string;
-      identityDrifting: string;
-      identityTraits: string;
-      identityType: { familySuburb: string; workingClass: string; leafyWealthy: string; downtown: string; creative: string };
     };
     /** Named districts (sim/districts.ts): the six trait names, "Mixed" for none, and the name of one not yet named. */
     district: { trait: Record<'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale', string>; mixed: string; historic: string; unnamed: string };

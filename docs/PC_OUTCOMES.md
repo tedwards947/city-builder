@@ -133,7 +133,7 @@ Earlier in this tuning, 3 of 30 plants were refused: a plant set among dense hom
 
 ## Neighbourhood identities, prototype (2026-11-22)
 
-PC_DESIGN.md step 7, debug-only (`src/sim/identity.ts`; Inspect row under `?trust=on`). Each request-grid cell with homes gets:
+*(Retired 2026-12-10: `src/sim/identity.ts`, its Inspect row and `scripts/identity-count.mjs` are removed; named districts, `src/sim/districts.ts`, are the one personality system. What follows is the record of the prototype.)* PC_DESIGN.md step 7, debug-only (`src/sim/identity.ts`; Inspect row under `?trust=on`). Each request-grid cell with homes gets:
 - **Traits:** egalitarian, green and planned from the vibe layers; density (mean home level); wealth (home land value against the city's median); shops; and industry in and around it.
 - **Type:** the nearest of five (family suburb, working-class, leafy wealthy, downtown, creative). Traits are scaled against the city's own cells, so a label means "greener and richer than the rest of this city", and a city is never all one type.
 - **Drift:** with a sample from about three months back, the type its traits are heading for, if it differs.

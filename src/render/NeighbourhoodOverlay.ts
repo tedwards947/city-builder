@@ -1,8 +1,8 @@
 // The Neighbourhoods view (debug-only, ?debug=true; PC_DESIGN.md step 8 in its simplest form). A
 // neighbourhood is one request-grid cell (requests.cellSize tiles square, sim/localTrust.ts trustCell). For
 // each cell with homes: a thin border on its edges, a tint from its trust (green full through amber to red
-// empty: cellTrust ÷ cellCap), and from mid zoom a label with its identity type (sim/identity.ts), with
-// "→ type" when it is drifting.
+// empty: cellTrust ÷ cellCap), and from mid zoom its trust as a label.
+// (Identity types are retired; district names and traits come from sim/districts.ts.)
 //
 // Light per frame: which cells have homes, and their identities, are worked out once an in-game day (the
 // identities walk every cell). Trust is a lookup per cell, so it is refreshed also when the map is edited,
@@ -13,7 +13,6 @@ import type { Camera, TileBounds } from './Camera';
 import { BALANCE } from '../data/balance';
 import { ZONE_R } from '../sim/constants';
 import { cellCap, cellTrust, localTrustEnabled } from '../sim/localTrust';
-import { cellIdentities } from '../sim/identity';
 import { pcCap } from '../sim/politics';
 import { Projection } from './Projection';
 import { t } from '../i18n';
@@ -51,13 +50,12 @@ export class NeighbourhoodOverlay {
         const i = y * width + x;
         if (L.zone[i] === ZONE_R && L.devLevel[i] > 0) { const c = Math.floor(y / cs) * cols + Math.floor(x / cs); homes.set(c, (homes.get(c) ?? 0) + 1); }
       }
-      const ids = cellIdentities(world);
+      // (The five identity types that were labelled here are retired: sim/districts.ts is the one personality system.)
       this.cells = [...homes].map(([cell, n]) => {
-        const id = ids.get(cell);
         return {
           cell, x0: (cell % cols) * cs, y0: Math.floor(cell / cols) * cs, homes: n,
-          type: id ? t(`ui.tileInfo.identityType.${id.type}`) : null,
-          drift: id?.drift ? t(`ui.tileInfo.identityType.${id.drift}`) : null,
+          type: null,
+          drift: null,
           frac: null,
         };
       });

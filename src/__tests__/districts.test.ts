@@ -266,6 +266,8 @@ describe('a district\'s character', () => {
     expect(b.traits).toEqual([]);
     expect(b.lean).toBeNull();
     expect(b.strength).toBe(0);
+    expect(b.density).toBe(1);                                     // level 1 homes
+    expect(b.wealth).toBeCloseTo(1, 5);                            // the city's typical home value
     expect(districtLine(b)).toMatch(/ · Mixed$/);
     expect(districtCharacter({ green: 0.05, planned: 0.09, affordable: -0.02 }).traits).toEqual([]);
     expect(districtNameTag({ green: 0.5, planned: 0, affordable: 0 })).toBe('leafy');
