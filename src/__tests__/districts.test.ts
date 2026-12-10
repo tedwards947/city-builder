@@ -349,7 +349,8 @@ describe('a district\'s character', () => {
     hood(w, 44, 4, { egalitarian: 30 });                           // uneven home values, but no dearer than the city
     hood(w, 64, 4, { egalitarian: 220, lv: 240 });                 // even values, but dear
     hood(w, 44, 28, { egalitarian: 30, lv: 240 });                 // uneven and dear
-    hood(w, 64, 28, { egalitarian: 220 });                         // even and not dear
+    hood(w, 64, 28, { egalitarian: 220 });                         // leans Affordable, and its homes are cheap for this city
+    hood(w, 80, 50, { egalitarian: 220, lv: 140 });                // leans Affordable, but its homes are typical: neither
     hood(w, 24, 50, { green: 60 }, ZONE_I);                        // an industrial estate: no homes
     pass(w);
     const traits = (x: number, y: number) => districtAt(w, x + 1, y + 1)!.traits;
@@ -363,6 +364,10 @@ describe('a district\'s character', () => {
     expect(traits(64, 4)).toEqual([]);
     expect(traits(44, 28)).toEqual(['upscale']);
     expect(traits(64, 28)).toEqual(['affordable']);
+    expect(districtAt(w, 65, 29)!.wealth).toBeLessThan(1 / D.upscaleLandValue);
+    expect(traits(80, 50)).toEqual([]);                            // (ENGINEER 3: every typical district read Affordable)
+    expect(districtAt(w, 81, 51)!.wealth).toBeGreaterThan(1 / D.upscaleLandValue);
+    expect(districtAt(w, 81, 51)!.wealth).toBeLessThan(D.upscaleLandValue);
     expect(traits(24, 50)).toEqual(['industrial']);
     expect(districtAt(w, 25, 51)!.axes.affordable).toBe(0);        // no homes: neither Affordable nor Upscale
   });

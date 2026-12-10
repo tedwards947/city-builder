@@ -66,6 +66,14 @@ export interface MarketDef {
   weight?: () => number;
   /** Origins further than this from the nearest door (travel time, in street tiles) send nothing. No limit if left out. */
   reach?: () => number;
+  /**
+   * `reach` is judged on the UNCONGESTED time of the way an origin would take, not the congested time. For a
+   * market whose whole crowd shares one way in (a stadium event by one rail line): judged on the congested
+   * time, the crowd travelling pushed every home past the reach at once, so on the next pass nobody travelled,
+   * the way emptied, and it began again (the owner's island stadium, 2026-12-10: full on 1 pass in 10).
+   * Congestion still slows and jams the trips; it only no longer decides who sets out.
+   */
+  reachUncongested?: boolean;
   /** The trips are people, who take a train when that is faster. Freight never rides. */
   rides?: boolean;
   /** Its doors come and go by themselves (a stadium event): when they do, the pass settles as it does after a road edit. */
@@ -111,7 +119,7 @@ export const MARKET_DEFS: readonly MarketDef[] = [
   // so between events this market holds nothing and costs nothing. The crowd is scaled over the
   // event (setMarketScale).
   { key: 'event', origin: ZONE_R, dest: NO_ZONE, rate: () => BALANCE.leisure.event.fansPerLevel, capacity: () => 0,
-    reach: () => BALANCE.leisure.event.reach, rides: true, occasional: true },
+    reach: () => BALANCE.leisure.event.reach, reachUncongested: true, rides: true, occasional: true },
   // Students (sim/students.ts; prototype, BALANCE.students.enabled): homes → the nearest school with room. Limited:
   // a full school's students go on to the next door with room, and what still does not fit stays home.
   { key: 'students', origin: ZONE_R, dest: NO_ZONE, rate: () => (BALANCE.students.enabled ? BALANCE.students.perLevel : 0), capacity: () => 0,
