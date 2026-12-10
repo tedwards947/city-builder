@@ -220,41 +220,66 @@ export function drawFreewayStub(ctx: Ctx, world: World, edge: number, tx: number
   ctx.restore();
 }
 
+/** How far ahead of an open end (or round a piece that joins nothing) another freeway counts as a near miss, in tiles. */
+export const FREEWAY_NEAR_MISS = 4;
+
+/**
+ * A "not joined" spot: where its pin goes, in tiles from the map's corner at deck height. `near`: another freeway is
+ * within FREEWAY_NEAR_MISS tiles (a run stopped a tile or two short of a cloverleaf, say), so the pin pulses; `gap`:
+ * for a run end, the tiles between it and what it nearly meets (inclusive; absent when they touch), to mark.
+ */
+export interface FreewaySpot { x: number; y: number; near: boolean; gap?: { x0: number; y0: number; x1: number; y1: number } }
+
 /**
  * Where a "not joined" pin goes (render/clay/problemPins.ts, kind 'freeway'): over each piece that joins nothing, and
- * at each run end that meets nothing (not a piece, not the map's edge: a freeway point's mouth carries it on). In tiles
- * from the map's corner, at deck height. Worked out again only when the freeway layer or the buildings change.
+ * at each run end that meets nothing (not a piece, not the map's edge: a freeway point's mouth carries it on). Worked
+ * out again only when the freeway layer or the buildings change.
  */
-export function freewayUnjoinedSpots(world: World): readonly { x: number; y: number }[] {
+export function freewayUnjoinedSpots(world: World): readonly FreewaySpot[] {
   const memo = spotsMemo;
   if (memo && memo.world === world && memo.fv === world.freewayVersion && memo.edits === world.grid.edits) return memo.spots;
-  const { width, height } = world.grid, spots: { x: number; y: number }[] = [];
+  const { width, height } = world.grid, spots: FreewaySpot[] = [];
+  const pieceAt = (tx: number, ty: number): boolean => world.grid.inBounds(tx, ty) && isFreewayPiece(world.layers.building[ty * width + tx]);
+  const freewayAt = (tx: number, ty: number): boolean => world.grid.inBounds(tx, ty) && (hasFreeway(world, ty * width + tx) || pieceAt(tx, ty));
   for (const p of freewayPieces(world)) {
     if (freewayPieceJoined(p.links)) continue;
     const b = world.buildings.find((q) => q.ty * width + q.tx === p.anchor);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [dx, dy] of buildingShape(p.kind, b?.rot ?? 0)) { x0 = Math.min(x0, dx); y0 = Math.min(y0, dy); x1 = Math.max(x1, dx); y1 = Math.max(y1, dy); }
     const ax = p.anchor % width, ay = (p.anchor - ax) / width;
-    spots.push({ x: ax + (x0 + x1 + 1) / 2, y: ay + (y0 + y1 + 1) / 2 });
+    // A near miss: a run within reach of the piece's footprint (its own tiles are pieces, not runs).
+    let near = false;
+    const R = FREEWAY_NEAR_MISS;
+    for (let ty = ay + y0 - R; ty <= ay + y1 + R && !near; ty++) for (let tx = ax + x0 - R; tx <= ax + x1 + R && !near; tx++) {
+      if (world.grid.inBounds(tx, ty) && hasFreeway(world, ty * width + tx)) near = true;
+    }
+    spots.push({ x: ax + (x0 + x1 + 1) / 2, y: ay + (y0 + y1 + 1) / 2, near });
   }
   if (world.freewayVersion !== 0) {
-    const pieceAt = (tx: number, ty: number): boolean => world.grid.inBounds(tx, ty) && isFreewayPiece(world.layers.building[ty * width + tx]);
     for (let i = 0; i < width * height; i++) {
       if (!hasFreeway(world, i) || isFreewayCorner(world, i) || !isFreewayLead(world, i)) continue;
       const tx = i % width, ty = (i - tx) / width, side = freewaySide(world, i), links = freewayLinks(world, i);
       const alongX = side === LINK_N || side === LINK_S, mid = side === LINK_S || side === LINK_E ? 1 : 0;
+      const px = side === LINK_E ? 1 : side === LINK_W ? -1 : 0, py = side === LINK_S ? 1 : side === LINK_N ? -1 : 0;
       const ends: [number, number, number][] = alongX ? [[LINK_W, -1, 0], [LINK_E, 1, 0]] : [[LINK_N, 0, -1], [LINK_S, 0, 1]];
       for (const [dir, ox, oy] of ends) {
         if ((links & dir) || !world.grid.inBounds(tx + ox, ty + oy) || pieceAt(tx + ox, ty + oy)) continue;
-        // The middle of the pair's open end: across the pair, on the lead's edge that faces the open side.
-        spots.push(alongX ? { x: tx + (ox > 0 ? 1 : 0), y: ty + mid } : { x: tx + mid, y: ty + (oy > 0 ? 1 : 0) });
+        // Look on ahead of the open end, across the pair, for the freeway it nearly meets.
+        let hit = 0;
+        for (let k = 1; k <= FREEWAY_NEAR_MISS && !hit; k++) if (freewayAt(tx + ox * k, ty + oy * k) || freewayAt(tx + px + ox * k, ty + py + oy * k)) hit = k;
+        const spot: FreewaySpot = alongX ? { x: tx + (ox > 0 ? 1 : 0), y: ty + mid, near: hit > 0 } : { x: tx + mid, y: ty + (oy > 0 ? 1 : 0), near: hit > 0 };
+        if (hit > 1) {
+          const ax = tx + ox, bx = tx + ox * (hit - 1), ay = ty + oy, by = ty + oy * (hit - 1);
+          spot.gap = { x0: Math.min(ax, bx, ax + px, bx + px), y0: Math.min(ay, by, ay + py, by + py), x1: Math.max(ax, bx, ax + px, bx + px), y1: Math.max(ay, by, ay + py, by + py) };
+        }
+        spots.push(spot);
       }
     }
   }
   spotsMemo = { world, fv: world.freewayVersion, edits: world.grid.edits, spots };
   return spots;
 }
-let spotsMemo: { world: World; fv: number; edits: number; spots: { x: number; y: number }[] } | null = null;
+let spotsMemo: { world: World; fv: number; edits: number; spots: FreewaySpot[] } | null = null;
 
 /** The face under a deck outline: the outline again, a face's depth lower, with two board-mark lines across it. */
 function face(ctx: Ctx, path: Path2D, T: number, marks: boolean): void {
