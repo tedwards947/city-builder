@@ -39,6 +39,8 @@ The owner rejected "numbers" effects (residents wanting different things, landma
 ## Built so far
 - **Named districts + identity strength** (engine, 2026-12-09/10; `sim/districts.ts`, AGENT.md "Named districts"; debug-only until the labels and reviewed names are in): districts are drawn by vibe as groups of 4 × 4-tile patches, edited once a game month with hysteresis and saved, so borders are stable and names stay on their anchor lot; land that is too small, too mixed or too empty has no district. Traits (each end checked against the city), a strength number, Historic when most lots are established (display only), a saved, seeded, unique name from `src/data/districtNames`, an Inspect line, and a stability probe for ENGINEER 3. Map labels and outlines are graphics'. Nothing in the simulation reads districts yet.
 
+- **The Affordable ↔ Upscale layer reads home values** (engine, 2026-12-10; `sim/vibeTargets.ts`): a tile's target is the land value of the homes around it against the city's median home (30% cheaper or pricier is the full lean). Before, the layer measured how even home values were, which said nothing about high or low. The vibe view's legend says Affordable / Upscale. Golden re-recorded once (owner OK): only this layer moved.
+
 ## Explaining it (TODO y)
 - District labels on the map at district zoom, named by personality ("Leafy Heights"?).
 - The vibe view's legend in plain words: what each end means and what pushes it.

@@ -3,7 +3,10 @@
 // BALANCE.vibe.targetRadius tiles), as a byte around neutral 128:
 //   green        trees and parks, less industry, as a share of the land around it
 //   planned      road tiles that run straight or cross, and one zone dominating the developed lots around it
-//   egalitarian  how even the land values of the homes around it are (1 − spread ÷ mean)
+//   egalitarian  AFFORDABLE (+) / UPSCALE (-) (owner 2026-12-10; the layer keeps its old name): the land value of
+//                the homes around it against the city's median home: cheaper than most is Affordable, pricier
+//                Upscale, `BALANCE.vibe.upscaleSpan` (30%) either way is the full lean. (Until then it was how
+//                EVEN the home values around were, which said nothing about high or low.)
 // A tile with almost no city around it (fewer than 3 developed lots, roads or buildings) targets neutral.
 
 import type { World } from './World';
@@ -68,7 +71,14 @@ export function* vibeTargetSteps(world: World): Steps<VibeTargets> {
   yield;
   const lv = F(i => (dev(i, ZONE_R) ? L.landValue[i] : 0));
   yield;
-  const lv2 = F(i => (dev(i, ZONE_R) ? L.landValue[i] ** 2 : 0));
+  // The city's median home land value (a count per byte value: no sort).
+  const counts = new Uint32Array(256);
+  let homes = 0;
+  for (let i = 0; i < n; i++) if (dev(i, ZONE_R)) { counts[L.landValue[i]]++; homes++; }
+  let median = 0;
+  for (let v = 0, seen = 0; v < 256; v++) { seen += counts[v]; if (seen * 2 >= homes) { median = v; break; } }
+  median = Math.max(1, median);
+  const span = Math.max(0.01, BALANCE.vibe.upscaleSpan);
   yield;
   const box = (s: Float64Array, x0: number, y0: number, x1: number, y1: number) =>
     s[(y1 + 1) * (w + 1) + x1 + 1] - s[y0 * (w + 1) + x1 + 1] - s[(y1 + 1) * (w + 1) + x0] + s[y0 * (w + 1) + x0];
@@ -87,8 +97,8 @@ export function* vibeTargetSteps(world: World): Steps<VibeTargets> {
       const mix = devN >= 3 ? clamp1((Math.max(r, c, z) / devN - 0.75) / 0.25) : 0;
       out.planned[i] = toByte(0.5 * grid + 0.5 * mix);
       if (r >= 3) {
-        const mean = box(lv, x0, y0, x1, y1) / r, sd = Math.sqrt(Math.max(0, box(lv2, x0, y0, x1, y1) / r - mean * mean));
-        out.egalitarian[i] = toByte(((1 - sd / Math.max(1, mean)) - 0.8) / 0.15);
+        // Homes cheaper than the city's median home lean Affordable (+), pricier ones Upscale (-).
+        out.egalitarian[i] = toByte((1 - box(lv, x0, y0, x1, y1) / r / median) / span);
       }
     }
    }

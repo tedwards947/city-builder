@@ -241,7 +241,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     trafficOverlay: { stationRiders: "乗客 {n} 人", stationNoRoad: "道路なし" },
     landValueLegend: { tax: "地価が高いほど、住宅と店舗からの税収が増えます。" },
     neighbourhoodLegend: { full: "信頼 最大", half: "半分", empty: "空", edges: "地区の境界", trustPct: "信頼 {pct}%", fewHomes: "住宅が少なく分類できません" },
-    vibeLegend: { green: "緑", greenUp: "緑：木々、公園", greenDown: "工業：工場、裸地", egal: "平等", egalUp: "平等：地価が均一", egalDown: "自由放任：富裕層と貧困層が隣り合う", planned: "配置", plannedUp: "計画的：格子状、単一ゾーン", plannedDown: "有機的：曲がりくねり、混在", strength: "強さ", strong: "強い", mild: "弱い", neutral: "中立：色味なし", note: "各マスは最も強い傾向を表示します。" },
+    vibeLegend: { green: "緑", greenUp: "緑：木々、公園", greenDown: "工業：工場、裸地", egal: "住宅価格", egalUp: "手頃：多くの地区より住宅が安い", egalDown: "高級：多くの地区より住宅が高い", planned: "配置", plannedUp: "計画的：格子状、単一ゾーン", plannedDown: "有機的：曲がりくねり、混在", strength: "強さ", strong: "強い", mild: "弱い", neutral: "中立：色味なし", note: "各マスは最も強い傾向を表示します。" },
     trafficLegend: { roads: "道路", track: "線路", commute: "通勤", onHover: "ホバー時", empty: "空", free: "余裕あり", busy: "混雑", full: "満杯", over2: "2 倍超過", over4: "4 倍超過", riders: "乗客", overCapacity: "定員超過", short: "短い", long: "長い", cutOff: "孤立", market: { shopping: "買い物", jobs: "通勤", goods: "物資", exports: "輸出", visitors: "観光客", leisure: "娯楽", event: "イベント", students: "学校", campus: "大学" } },
     freeway: {
       blocked: "邪魔なものがあります", offMap: "マップの外です", tooTight: "前の角に近すぎます：先に直線を 2 マス作ってください",

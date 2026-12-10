@@ -1087,10 +1087,11 @@ export const BALANCE = {
     decayProbability: 0.25,
     // 'legacy': the nudges above, diffused and decayed (they round away within days in play: docs/PC_OUTCOMES.md).
     // 'target' (owner 2026-11-23; the default since 2026-11-29): no decay or blur; each tile eases toward a target from what
-    // stands around it (sim/vibeTargets.ts: trees and parks, straight roads and one dominant zone, even land
-    // values), so character lasts as long as the place does. A game year is about 24 real minutes at 1×.
+    // stands around it (sim/vibeTargets.ts: trees and parks, straight roads and one dominant zone, home land
+    // value against the city's median), so character lasts as long as the place does. A game year is about 24 real minutes at 1×.
     mode: 'target' as 'legacy' | 'target',
     targetRadius: 5,         // the box around a tile its target is read from (11 × 11 tiles)
+    upscaleSpan: 0.3,        // Affordable / Upscale: homes this far below / above the city's median home land value lean all the way
     targetEveryDays: 10,     // how often the targets are worked out again
     targetHalfLifeDays: 360, // half the way to a new target in a game year (about 24 real minutes at 1×)
   },

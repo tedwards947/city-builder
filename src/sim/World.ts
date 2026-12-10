@@ -64,7 +64,7 @@ export interface Layers {
   sickness:   Uint8Array; // 0–255 persistent sickness level (only R zones; rises without healthcare)
   recentDeath: Uint8Array; // 0–255 countdown after a death event (visual indicator while > 0)
   visualVariant: Uint8Array; // 0–255 stable visual lot ID (Lot ID)
-  vibeEgalitarian: Uint8Array; // 0–255 (128 = neutral)
+  vibeEgalitarian: Uint8Array; // 0–255 (128 = neutral): above = Affordable, below = Upscale (home land value against the city's median; the old name stays)
   vibeGreen:       Uint8Array; // 0–255
   vibePlanned:     Uint8Array; // 0–255
 }
