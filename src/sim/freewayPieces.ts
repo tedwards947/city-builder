@@ -33,7 +33,7 @@ import type { World } from './World';
 import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, ROAD_NONE, isFreewayPieceKind } from './constants';
 import { CLOVERLEAF_SIZE } from './buildingShapes';
 import { BALANCE } from '../data/balance';
-import { hasFreeway, isFreewayCorner, isFreewayLead, freewaySide, freewayOpenEnd, freewayBlocker } from './freeway';
+import { hasFreeway, isFreewayCorner, isFreewayLead, freewaySide, freewayOpenEnd, freewayBlocker, freewayBuildCost } from './freeway';
 import { trafficVolume, freewayNode, type TrafficData } from './TrafficData';
 
 // The LINK_ direction bits (sim/rail.ts), as sim/freeway.ts has them.
@@ -123,6 +123,34 @@ export function freewayPieceLinks(world: World, tx: number, ty: number, kind: nu
   return out;
 }
 
+/**
+ * Where a cloverleaf or a freeway end takes a run: for each side that does, the two tiles against the piece (a
+ * run's free end standing on them, facing the piece, is joined) and the way from them to the piece (a LINK_ bit).
+ * Nothing for any other kind.
+ */
+export function freewayPieceSeats(tx: number, ty: number, kind: number, rot = 0): [[number, number], [number, number], number][] {
+  const spot = (dx: number, dy: number): [number, number] => { const [x, y] = turn(dx, dy, rot); return [tx + x, ty + y]; };
+  if (kind === BUILDING_FREEWAY_END) {
+    const [fx, fy] = turn(1, 0, rot);
+    return [[spot(2, 0), spot(2, 1), dirOf(-fx, -fy)]];
+  }
+  if (kind !== BUILDING_FREEWAY_CLOVERLEAF) return [];
+  const n = CLOVERLEAF_SIZE, m = n / 2 - 1;
+  return [[[tx + n, ty + m], [tx + n, ty + m + 1], LINK_W], [[tx - 1, ty + m], [tx - 1, ty + m + 1], LINK_E],
+    [[tx + m, ty + n], [tx + m + 1, ty + n], LINK_N], [[tx + m, ty - 1], [tx + m + 1, ty - 1], LINK_S]];
+}
+
+/** What the pairs of a gap fill cost to lay (the normal deck price, bridges and all); null if one cannot be laid. */
+export function freewayGapFillCost(world: World, pairs: readonly FreewayGapPair[]): number | null {
+  let price = 0;
+  for (const p of pairs) {
+    const c = freewayBuildCost(world, p.tx, p.ty, { kind: 'pair', side: p.side });
+    if (c === null) return null;
+    price += c;
+  }
+  return price;
+}
+
 /** The most tiles of open air between a piece and a run's free end that placing the piece closes (freewayGapFill). */
 export const FREEWAY_GAP_MAX = 2;
 
@@ -142,17 +170,7 @@ export function freewayGapFill(world: World, tx: number, ty: number, kind: numbe
   const out = { pairs: [] as FreewayGapPair[], touched: [] as number[] };
   if (kind !== BUILDING_FREEWAY_END && kind !== BUILDING_FREEWAY_CLOVERLEAF) return out;
   const { width } = world.grid;
-  const spot = (dx: number, dy: number): [number, number] => { const [x, y] = turn(dx, dy, rot); return [tx + x, ty + y]; };
-  // Each side: the two tiles against the piece, and the way from them to the piece.
-  const sides: [[number, number], [number, number], number][] = [];
-  if (kind === BUILDING_FREEWAY_END) {
-    const [fx, fy] = turn(1, 0, rot);
-    sides.push([spot(2, 0), spot(2, 1), dirOf(-fx, -fy)]);
-  } else {
-    const n = CLOVERLEAF_SIZE, m = n / 2 - 1;
-    sides.push([[tx + n, ty + m], [tx + n, ty + m + 1], LINK_W], [[tx - 1, ty + m], [tx - 1, ty + m + 1], LINK_E],
-      [[tx + m, ty + n], [tx + m + 1, ty + n], LINK_N], [[tx + m, ty - 1], [tx + m + 1, ty - 1], LINK_S]);
-  }
+  const sides = freewayPieceSeats(tx, ty, kind, rot);
   for (const [a, b, towards] of sides) {
     const ox = towards === LINK_W ? 1 : towards === LINK_E ? -1 : 0, oy = towards === LINK_N ? 1 : towards === LINK_S ? -1 : 0;   // away from the piece
     const away = dirOf(ox, oy);

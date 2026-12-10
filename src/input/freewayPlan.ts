@@ -29,6 +29,7 @@ import {
   type FreewayShape,
 } from '../sim/freeway';
 import type { Axis, TilePos } from './dragPath';
+import { freewayPieceSeats, FREEWAY_GAP_MAX } from '../sim/freewayPieces';
 import { pcQuoteMany, type PcQuote } from '../sim/politics';
 import { connectionTiles } from '../sim/connections';
 
@@ -116,7 +117,7 @@ const neg = ([x, y]: Vec): Vec => [-x, -y];
  * turns. Without one, only a start that was moved onto a run's end from off
  * its line jogs (the run is carried on beside where the drag began).
  */
-export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Axis | null = null, otherSide = false, trail: readonly TilePos[] | null = null, reach = SNAP_TILES): FreewayPlan {
+export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Axis | null = null, otherSide = false, trail: readonly TilePos[] | null = null, reach = SNAP_TILES, closeGap = true): FreewayPlan {
   const rawStart = start;
   const plan: FreewayPlan = { units: [], tiles: [], blocked: [], cost: 0, ok: false, affordable: false };
   const { width } = world.grid;
@@ -261,6 +262,48 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   }
   leg(lx, ly, d, s, true, jogAt);
 
+  // A run drawn to within 1 or 2 tiles (FREEWAY_GAP_MAX) of a standing cloverleaf or freeway end, in line with a
+  // side of it that takes a run, is carried up to the piece (owner 2026-12-10: a run that stopped one tile short
+  // of a cloverleaf joined nothing, and the gap was hard to see). The extra pairs are part of the plan: its
+  // price, its preview and its one undo step. Only over clear tiles that touch no other freeway; if the plan
+  // cannot be laid or paid for with them, it is planned again without (`closeGap` false).
+  let extended = false;
+  if (closeGap && plan.reason === undefined && plan.units.length > 0) {
+    const mine = new Set<number>();
+    for (const u of plan.units) for (const i of freewayShapeTiles(world, u.tx, u.ty, u.shape) ?? []) mine.add(i);
+    const seats: [[number, number], [number, number], number][] = [];
+    for (const b of world.buildings) seats.push(...freewayPieceSeats(b.tx, b.ty, b.kind, b.rot ?? 0));
+    const same = (p: [number, number], x: number, y: number) => p[0] === x && p[1] === y;
+    const carryOn = (lead: [number, number], partner: [number, number], dir: Vec): void => {
+      if (seats.length === 0) return;
+      const add: [number, number][] = [];
+      for (let g = 1; g <= FREEWAY_GAP_MAX; g++) {
+        const ax = lead[0] + dir[0] * g, ay = lead[1] + dir[1] * g, bx = partner[0] + dir[0] * g, by = partner[1] + dir[1] * g;
+        if (!inBounds(ax, ay) || !inBounds(bx, by)) return;
+        // Both tiles clear, and beside no freeway but this plan's own.
+        for (const [x, y] of [[ax, ay], [bx, by]]) {
+          const i = y * width + x;
+          if (hasFreeway(world, i) || mine.has(i) || freewayBlocker(world, x, y) !== null) return;
+          for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+            if (inBounds(nx, ny) && hasFreeway(world, ny * width + nx) && !mine.has(ny * width + nx)) return;
+          }
+        }
+        add.push([ax, ay]);
+        const seat = seats.some(([a, b, towards]) => towards === linkOf(dir) && ((same(a, ax, ay) && same(b, bx, by)) || (same(a, bx, by) && same(b, ax, ay))));
+        if (!seat) continue;
+        const side = linkOf([partner[0] - lead[0], partner[1] - lead[1]] as Vec);
+        for (const [x, y] of add) {
+          plan.units.push({ tx: x, ty: y, shape: { kind: 'pair', side }, links: linkOf(neg(dir)), tryLinks: 0 });
+          mine.add(y * width + x); mine.add((y + partner[1] - lead[1]) * width + x + partner[0] - lead[0]);
+        }
+        extended = true;
+        return;
+      }
+    };
+    carryOn(farLead, farPartner, farDir);
+    if (!extending) carryOn(firstAt(0, 0), firstAt(0, 1), neg(d));
+  }
+
   // What it covers, what is in the way, and the price.
   const planned = new Set<number>();
   for (const u of plan.units) {
@@ -310,6 +353,11 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
   // Political capital for the homes beside it: one quote for the whole drag, so each home is counted once.
   if (plan.ok) plan.pc = pcQuoteMany(world, plan.units.map((u) => ({ type: 'freeway' as const, tx: u.tx, ty: u.ty, shape: u.shape })));
   plan.affordable = plan.ok && freewayUnlocked(world) && world.budget.money >= plan.cost && (plan.pc?.affordable ?? true);
+  // The pairs that carry it up to a piece are an extra: without the means for them, the run as drawn.
+  if (extended && !plan.affordable) {
+    const plain = planFreeway(world, rawStart, end, axis, otherSide, trail, reach, false);
+    if (plain.ok) return plain;
+  }
   // A fresh run that would touch another without joining may line up with it with its partner on the other
   // side (a run drawn towards a free end from the far side has its right hand on the wrong side of it).
   if (plan.reason === 'touching' && !extending && !otherSide) {

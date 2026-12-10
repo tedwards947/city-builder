@@ -10,6 +10,9 @@ import { hasFreeway, isFreewayLead, freewayLinks } from '../sim/freeway';
 import { BUILDING_FREEWAY_CLOVERLEAF as CLOVER, BUILDING_FREEWAY_END as END, BUILDING_PARK } from '../sim/constants';
 import { LINK_E, LINK_N, LINK_S, LINK_W } from '../sim/rail';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
+import { CommandHistory } from '../commands/CommandHistory';
+import { buildFreeway } from '../input/InputController';
+import { planFreeway } from '../input/freewayPlan';
 import { BALANCE } from '../data/balance';
 import { landWorld } from './pcTestWorld';
 
@@ -135,3 +138,63 @@ describe('a piece placed just short of a run', () => {
     expect(freewayGapFill(w, 30, 30, BUILDING_PARK).pairs).toEqual([]);
   });
 });
+
+// The other way round: the piece stands, and a run is drawn towards it.
+describe('a run drawn to just short of a piece', () => {
+  const T = (tx: number, ty: number) => ({ tx, ty });
+
+  it('is carried up to a cloverleaf one or two tiles away: in the plan, its price and its one undo step', () => {
+    expect(w.placeBuilding(30, 30, CLOVER)).toBe(true);
+    const history = new CommandHistory(w);
+    const plan = planFreeway(w, T(10, 32), T(27, 32), 'x');     // drawn to x = 27: two tiles short
+    expect(plan.ok && plan.affordable).toBe(true);
+    expect(plan.units.length).toBe(20);                          // 18 drawn + 2
+    expect(plan.units.slice(-2).map((u) => u.tx)).toEqual([28, 29]);
+    expect(plan.cost).toBe(40 * deck);
+    expect(plan.tiles.some((t) => t.tx === 29 && t.ty === 33)).toBe(true);   // the preview shows them
+    const before = layer(), money = w.budget.money;
+    expect(buildFreeway(w, history, T(10, 32), T(27, 32), 'x')).toBeNull();
+    expect(freewayPieceLinks(w, 30, 30, CLOVER).leads).toEqual([idx(29, 32)]);
+    expect(w.budget.money).toBe(money - 40 * deck);
+    history.undo();
+    expect(layer()).toEqual(before);
+    expect(w.budget.money).toBe(money);
+
+    expect(planFreeway(w, T(10, 32), T(28, 32), 'x').units.length).toBe(20);   // one tile short: one more
+    expect(planFreeway(w, T(10, 32), T(29, 32), 'x').units.length).toBe(20);   // drawn right up to it: as drawn
+    expect(planFreeway(w, T(10, 32), T(26, 32), 'x').units.length).toBe(17);   // three short: as drawn
+    expect(planFreeway(w, T(10, 31), T(27, 31), 'x').units.length).toBe(18);   // a row off the cloverleaf's middle: as drawn
+  });
+
+  it('from either end of the drag, on any side, and to a freeway end', () => {
+    expect(w.placeBuilding(30, 30, CLOVER)).toBe(true);
+    const history = new CommandHistory(w);
+    // Begun two tiles east of the cloverleaf and drawn away from it: the START is carried back to it.
+    expect(buildFreeway(w, history, T(38, 32), T(50, 32), 'x')).toBeNull();
+    expect(isFreewayLead(w, idx(36, 32))).toBe(true);
+    // Drawn north to south towards its north side (columns 32 and 33), stopping at y = 28.
+    expect(buildFreeway(w, history, T(32, 10), T(32, 28), 'y')).toBeNull();
+    expect(isFreewayLead(w, idx(32, 29))).toBe(true);
+    const links = freewayPieceLinks(w, 30, 30, CLOVER);
+    expect(links.leads.slice().sort((a, b) => a - b)).toEqual([idx(32, 29), idx(36, 32)]);
+    expect(freewayPieceJoined(links)).toBe(true);
+
+    // A freeway end at (20, 50), facing east: it takes a run at x = 22. Drawn west towards it to x = 24.
+    expect(w.placeBuilding(20, 50, END, 0)).toBe(true);
+    expect(buildFreeway(w, history, T(40, 50), T(24, 50), 'x')).toBeNull();
+    expect(freewayPieceLinks(w, 20, 50, END, 0).leads).toEqual([idx(22, 50)]);
+  });
+
+  it('is laid as drawn when the extra deck cannot be paid for, or would touch another freeway', () => {
+    expect(w.placeBuilding(30, 30, CLOVER)).toBe(true);
+    w.budget.money = 36 * deck + 3 * deck;                       // the 18 pairs drawn, and not two more
+    const poor = planFreeway(w, T(10, 32), T(27, 32), 'x');
+    expect(poor.ok && poor.affordable).toBe(true);
+    expect(poor.units.length).toBe(18);
+    w.budget.money = 10_000_000;
+    runSouth(20, 31, 28);                                         // another freeway ends right beside the gap
+    const beside = planFreeway(w, T(10, 32), T(26, 32), 'x');
+    expect(beside.units.length).toBe(17);
+  });
+});
+
