@@ -136,12 +136,16 @@ const renderer     = new CanvasRenderer(canvas);
 const trafficOverlay = new TrafficOverlay();
 
 /**
- * The map's pixels per CSS pixel: the screen's, at most 2, and at most 1.5 on a touch screen (owner, 2026-12-09: a
- * phone fills ~44% fewer pixels at 1.5 than at 2, with little to see in it at arm's length; battery first).
+ * The most map pixels per CSS pixel, by screen. Touch: 1.5 (owner, 2026-12-09: a phone fills ~44% fewer pixels at
+ * 1.5 than at 2, with little to see in it at arm's length; battery first). Desktop: 1.5 ON TRIAL (owner, 2026-12-10,
+ * judging it on 5174; was 2, and set it back to 2 if it looks worse): a Retina Mac draws the map at 1.5× like phones.
  */
+const MAP_DPR_CAP = { desktop: 1.5, touch: 1.5 };
+
+/** The map's pixels per CSS pixel: the screen's, at most MAP_DPR_CAP. The HUD and panels stay at the screen's own. */
 function mapDpr(): number {
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  return Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+  return Math.min(window.devicePixelRatio || 1, coarse ? MAP_DPR_CAP.touch : MAP_DPR_CAP.desktop);
 }
 
 function resize(): void {
