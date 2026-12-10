@@ -41,10 +41,14 @@ export function nameAlpha(ts: number, view: boolean): number {
   return ts <= a ? 1 : ts >= b ? 0 : 1 - (ts - a) / (b - a);
 }
 
-/** A district's trait line: its traits in axis order, then Historic; "Mixed" if it has none. */
-export function districtTraitLine(d: Pick<District, 'traits' | 'historic'>): string {
+/**
+ * A district's trait line: its traits in axis order, then (with `historic`) Historic; "Mixed" if that leaves none.
+ * The plain map leaves Historic out (owner 2026-12-10: nearly every district of an older city is Historic, so on
+ * the map the word said nothing); the Districts view and Inspect show it.
+ */
+export function districtTraitLine(d: Pick<District, 'traits' | 'historic'>, historic = true): string {
   const parts = d.traits.map((k) => t(`ui.district.trait.${k}`));
-  if (d.historic) parts.push(t('ui.district.historic'));
+  if (historic && d.historic) parts.push(t('ui.district.historic'));
   return parts.length ? parts.join(' · ') : t('ui.district.mixed');
 }
 
@@ -143,7 +147,7 @@ export class DistrictMap {
     if (this.bitmaps.size > 300) this.bitmaps.clear();
     const labels: { strength: number; box: [number, number, number, number]; bmp: Bitmap }[] = [];
     for (const d of list) {
-      const name = districtName(d, locale) ?? t('ui.district.unnamed'), traits = districtTraitLine(d);
+      const name = districtName(d, locale) ?? t('ui.district.unnamed'), traits = districtTraitLine(d, view);
       const key = `${name}|${traits}|${Math.round(d.strength * 20)}|${scale}`;
       let bmp = this.bitmaps.get(key);
       if (!bmp) { bmp = paintLabel(name, traits, d.strength, scale); this.bitmaps.set(key, bmp); }

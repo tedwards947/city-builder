@@ -235,7 +235,7 @@ describe('drawing districts', () => {
     expect(evs.reduce((s, e) => s + e.births, 0)).toBe(2);
   });
 
-  it('a patch or two of something else is noise and does not peel; a small group peels but is no district; an anchor that peels moves', () => {
+  it('a patch or two of something else is noise and does not peel; a small group stays too; an anchor that peels moves', () => {
     const w = city();
     fill(w, 4, 4, 36, 20);
     pass(w);
@@ -250,10 +250,11 @@ describe('drawing districts', () => {
     pass(u);
     fill(u, 24, 8, 32, 16, { green: 0, planned: 0 }, ZONE_I);      // a block of four patches, unlike it on two axes; 64 lots: under keepShare × minLots
     pass(u, 4);
-    expect(districtStabilityProbe(u).evaluations.reduce((s, e) => s + e.patchesPeeled, 0)).toBe(D.peelMinPatches);
-    expect(districts(u).length).toBe(1);                           // it has left, and is no district of its own
-    expect(districtAt(u, 26, 10)).toBeNull();
-    expect(districts(u)[0].lots).toBe(512 - 64);
+    expect(D.peelMinLots).toBeGreaterThanOrEqual(D.keepShare * D.minLots);   // whatever peels is a district at once
+    expect(districtStabilityProbe(u).evaluations.reduce((s, e) => s + e.patchesPeeled, 0)).toBe(0);
+    expect(districts(u).length).toBe(1);                           // too small to be a place of its own: it stays
+    expect(districtAt(u, 26, 10)).not.toBeNull();
+    expect(districts(u)[0].lots).toBe(512);
 
     const v = city();
     fill(v, 4, 4, 36, 20);

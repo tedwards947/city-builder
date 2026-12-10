@@ -1067,7 +1067,7 @@ export const BALANCE = {
     leaveDistance: 0.5,  // a patch farther than this from its district's vibe peels off it (joinDistance + hysteresis: it will not rejoin) [0.4–0.8]
     leaveHoldPasses: 2,  // …once it has been that far for this many passes running [1–4]…
     peelMinPatches: 4,   // …as part of a connected, like-vibed group of at least this many such patches [3–8]…
-    peelMinLots: 30,     // …and this many lots [20–60]; a group of keepShare × minLots lots or more becomes a district at once
+    peelMinLots: 80,     // …and this many lots [75–150]: at least keepShare × minLots, so every group that peels is a district at once (ENGINEER 3's sweep on #845: at 30, small groups peeled off stable cities and were left with no district)
     peelFarShare: 0.3,   // …at least this share of the group's patches that far, that long, themselves (the rest: its milder rim) [0.2–0.6]
     minLots: 150,        // developed lots a like-vibed group needs to form a district [80–250]
     keepShare: 0.5,      // a district under this share of minLots is not listed (its name waits) [0.3–0.8]
