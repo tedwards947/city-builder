@@ -1047,17 +1047,28 @@ export const BALANCE = {
 
   // ── Localized vibes (VibeSystem) ─────────────────────────────────────────────
   // Vibe layers are bytes: 128 = neutral, 0 / 255 = the two extremes of an axis.
-  // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09).
+  // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
+  // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.
   districts: {
-    cellSize: 24,       // a district is a block of this many tiles square (about 400 m; 2 × 2 request cells)…
-    minLots: 20,        // …with at least this many developed lots of any zone when it forms…
-    keepLots: 10,       // …and it stays listed down to this many, so its label does not flicker
-    traitAt: 0.1,       // an axis (-1 to 1) names a trait when it leans at least this far
     // Off for players until the labels, the reviewed names and the trait checks are in (a name is permanent
     // once given): main.ts turns it on with ?debug=true. Off: nothing forms or is named, no Inspect row.
     enabled: false,
-    // What an end needs besides the vibe layer (sim/districts.ts):
-    industryLots: 3,        // Industrial: this many developed industry lots in the block and the 8 around it…
+    // Drawing: a district is a set of patches that share a vibe.
+    patchSize: 4,        // tiles a side of a patch, the unit an outline is made of [2–6]
+    patchLots: 2,        // a patch is built-up with at least this many developed lots [1–4]
+    smoothPasses: 1,     // times a patch's vibe is blurred with the built-up patches beside it [0–3]
+    evalEveryDays: 30,   // the outlines are edited this often, in game days (30 = 2 real minutes at 1×) [15–90]
+    joinDistance: 0.35,  // a patch joins a district within this distance of its vibe (over the three axes, each -1 to 1) [0.2–0.6]
+    hysteresis: 0.15,    // a border patch switches only if the other district is nearer by more than this [0.05–0.4]
+    switchNeighbors: 3,  // …and at least this many of the 8 patches around it are already in it (3 lets a straight front move, not a spur) [2–5]
+    minLots: 150,        // developed lots a like-vibed group needs to form a district [80–250]
+    keepShare: 0.5,      // a district under this share of minLots is not listed (its name waits) [0.3–0.8]
+    maxLots: 600,        // a district stops growing here; what is beyond forms its own [400–1200]
+    historicShare: 0.5,  // Historic: at least this share of its lots are established (0 = never)
+    // Character: an axis (-1 to 1) names a trait when it leans at least traitAt, and an end needs more than
+    // the vibe layer says:
+    traitAt: 0.1,
+    industryLots: 3,        // Industrial: this many developed industry lots in the district or the patches beside it…
     pollutionAt: 20,        // …or pollution of at least this (0–255) on average at its lots (growth stops above 20)
     upscaleLandValue: 1.15, // Upscale: its homes' land value at least this × the city's home average (Affordable: below it)
   },

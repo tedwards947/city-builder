@@ -279,6 +279,7 @@
  "ui.district.trait.affordable": "Affordable",
  "ui.district.trait.upscale": "Upscale",
  "ui.district.mixed": "Mixed",
+ "ui.district.historic": "Historic",
  "ui.district.unnamed": "Unnamed district",
  "ui.badge.crime.name": "High crime",
  "ui.badge.crime.tip": "Crime is high here, which holds back growth and land value. Build a police station nearby.",

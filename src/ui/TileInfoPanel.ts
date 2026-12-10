@@ -116,11 +116,12 @@ export function trustRow(world: World, tx: number, ty: number): string {
   return `<div class="ti-detail" style="color:${trust < 0.25 * cap ? "#e07070" : "#9ab"}">${line}</div>`;
 }
 
-/** A district's line in plain words: "Willow Park · Green · Planned · Upscale" (its name, then its traits, or "Mixed"). */
+/** A district's line in plain words: "Willow Park · Historic · Green · Planned" (its name, Historic if it is, then its traits, or "Mixed"). */
 export function districtLine(d: NonNullable<ReturnType<typeof districtAt>>): string {
   const name = districtName(d, getLocale()) ?? t("ui.district.unnamed");
-  const traits = d.traits.length ? d.traits.map((x) => t(`ui.district.trait.${x}`)) : [t("ui.district.mixed")];
-  return [name, ...traits].join(" · ");
+  const traits = d.traits.map((x) => t(`ui.district.trait.${x}`));
+  if (d.historic) traits.unshift(t("ui.district.historic"));
+  return [name, ...(traits.length ? traits : [t("ui.district.mixed")])].join(" · ");
 }
 
 /** The district a tile is in (sim/districts.ts): its name and traits. Empty on land that is not built up. */

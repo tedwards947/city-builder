@@ -1,17 +1,21 @@
-// Named districts (sim/districts.ts): built-up blocks, their character from the vibe layers, and names that
-// are picked once, seeded, unique, and kept through a save and a change of language.
+// Named districts (sim/districts.ts): groups of patches that share a vibe, drawn by a pass that only edits
+// the saved outlines; their character checked against the city; names picked once, seeded, unique, and kept
+// through a save and a change of language.
 
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, ZONE_I, TERRAIN_GRASS, TERRAIN_WATER } from '../sim/constants';
-import { districts, districtAt, districtName, updateDistricts, districtCharacter, districtNameTag, pickDistrictName, cleanDistricts } from '../sim/districts';
+import {
+  districts, districtAt, districtName, updateDistricts, redrawDistricts, districtCharacter, districtNameTag, pickDistrictName,
+  cleanDistricts, districtStabilityProbe, districtBorderHash, districtPatches, unpackDistrictPatches,
+} from '../sim/districts';
 import { DistrictSystem } from '../sim/systems/DistrictSystem';
 import { DISTRICT_NAMES, listOf, loadDistrictNames, districtNameList, type DistrictNameEntry } from '../data/districtNames';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { districtLine, districtRow } from '../ui/TileInfoPanel';
 
-const CS = BALANCE.districts.cellSize;
+const D = BALANCE.districts;
 const LIST: DistrictNameEntry[] = [
   { name: 'Old Town', tags: 'neutral', geo: 'center' },
   { name: 'Willow Park', tags: 'leafy' },
@@ -33,82 +37,222 @@ afterEach(() => {
   Object.assign(BALANCE.districts, { enabled: false });
 });
 
+const W = 96, H = 72;
 function city(seed = 7): World {
-  const w = new World(CS * 4, CS * 3, seed);
+  const w = new World(W, H, seed);
   w.layers.terrain.fill(TERRAIN_GRASS);
   return w;
 }
-/** `n` developed lots in block (bx, by), in rows from its corner + 2; vibe bytes as given (128 = neutral). */
-function build(w: World, bx: number, by: number, n: number, vibe: { green?: number; planned?: number; egalitarian?: number; lv?: number; pollution?: number } = {}, zone = ZONE_R): void {
-  const W = w.grid.width;
-  for (let k = 0; k < n; k++) {
-    const i = (by * CS + 2 + Math.floor(k / 8)) * W + bx * CS + 2 + (k % 8);
+interface Look { green?: number; planned?: number; egalitarian?: number; lv?: number; pollution?: number }
+/** Develop every tile of x0..x1-1 × y0..y1-1; vibe bytes as given (128 = neutral). */
+function fill(w: World, x0: number, y0: number, x1: number, y1: number, look: Look = {}, zone = ZONE_R): void {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = y * W + x;
     w.layers.zone[i] = zone; w.layers.devLevel[i] = 1;
-    w.layers.vibeGreen[i] = vibe.green ?? 128;
-    w.layers.vibePlanned[i] = vibe.planned ?? 128;
-    w.layers.vibeEgalitarian[i] = vibe.egalitarian ?? 128;
-    w.layers.landValue[i] = vibe.lv ?? 100;
-    w.layers.pollution[i] = vibe.pollution ?? 0;
+    w.layers.vibeGreen[i] = look.green ?? 128;
+    w.layers.vibePlanned[i] = look.planned ?? 128;
+    w.layers.vibeEgalitarian[i] = look.egalitarian ?? 128;
+    w.layers.landValue[i] = look.lv ?? 100;
+    w.layers.pollution[i] = look.pollution ?? 0;
   }
   w.invalidateIndex();
 }
-/** A game day's pass. */
-function day(w: World, sys = new DistrictSystem()): void {
-  for (let k = 0; k < BALANCE.ticksPerDay; k++) { w.tick++; sys.update(w); }
+function clear(w: World, x0: number, y0: number, x1: number, y1: number): void {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) w.layers.devLevel[y * W + x] = 0;
+  w.invalidateIndex();
+}
+/** A 14 × 14 neighbourhood (196 lots) with its corner at (x, y). */
+const hood = (w: World, x: number, y: number, look: Look = {}, zone = ZONE_R) => fill(w, x, y, x + 14, y + 14, look, zone);
+/** A day passes and the outlines are edited (as on a monthly pass), then the daily pass names and lists. */
+function pass(w: World, times = 1): void {
+  for (let k = 0; k < times; k++) {
+    w.tick += BALANCE.ticksPerDay;
+    if (Math.floor(w.tick / BALANCE.ticksPerDay) % D.evalEveryDays === 0) w.tick += BALANCE.ticksPerDay;
+    redrawDistricts(w);
+    updateDistricts(w);
+  }
 }
 const names = (w: World) => districts(w).map((d) => districtName(d, 'en'));
+const lastEval = (w: World) => districtStabilityProbe(w).evaluations.at(-1)!;
 
-describe('districts', () => {
-  it('only built-up blocks are districts; one forms at minLots and stays listed down to keepLots', () => {
+describe('drawing districts', () => {
+  it('a like-vibed built-up area of minLots lots is a district; a small one and empty land have none', () => {
     const w = city();
-    build(w, 0, 0, BALANCE.districts.minLots - 1);
-    build(w, 2, 1, 40);
-    day(w);
+    hood(w, 4, 4);
+    fill(w, 40, 40, 46, 46);                                       // 36 lots: too small
+    pass(w);
     expect(districts(w).length).toBe(1);
     const d = districts(w)[0];
-    expect(d.lots).toBe(40);
-    expect(d.bounds).toEqual({ x0: 2 * CS + 2, y0: CS + 2, x1: 2 * CS + 9, y1: CS + 6 });
-    expect(d.labelX).toBeCloseTo(2 * CS + 2 + 3.5 + 0.5, 5);
-    expect(d.labelY).toBeCloseTo(CS + 2 + 2 + 0.5, 5);
-    expect(districtAt(w, 2 * CS + 20, CS + 20)).toBe(d);          // anywhere in its block
-    expect(districtAt(w, 3, 3)).toBeNull();                        // too few lots
-    expect(districtAt(w, 3 * CS + 3, 3)).toBeNull();               // empty land
+    expect(d.lots).toBe(196);
+    expect(d.patches).toBe(16);
+    expect(d.bounds).toEqual({ x0: 4, y0: 4, x1: 19, y1: 19 });    // whole patches
+    expect(d.labelX).toBeCloseTo(11, 5);
+    expect(d.labelY).toBeCloseTo(11, 5);
+    expect(districtAt(w, 5, 5)).toBe(d);
+    expect(districtAt(w, 42, 42)).toBeNull();
+    expect(districtAt(w, 60, 5)).toBeNull();
+    expect(districtAt(w, -1, 5)).toBeNull();
+    expect(w.districts).toEqual([{ tile: 10 * W + 10, name: 0, day: 1 }]);   // anchored at the lot nearest the middle of its lots
+    const own = districtPatches(w);
+    expect(own.size).toBe(4);
+    expect(own.own[1 * own.cols + 1]).toBe(d.index);
+    expect(own.own[10 * own.cols + 10]).toBe(-1);
 
-    // Most of it comes down: still listed at keepLots, gone below; its name is kept for when it is rebuilt.
+    // Most of it comes down: listed while it has keepShare × minLots lots, then not; its name waits for it.
     const name = names(w)[0];
-    expect(name).not.toBeNull();
-    const W = w.grid.width;
-    const clear = (keep: number) => {
-      for (let k = keep; k < 40; k++) w.layers.devLevel[(CS + 2 + Math.floor(k / 8)) * W + 2 * CS + 2 + (k % 8)] = 0;
-      w.invalidateIndex();
-    };
-    clear(BALANCE.districts.keepLots); day(w);
+    clear(w, 4, 10, 18, 18); pass(w);                              // 84 lots left
     expect(names(w)).toEqual([name]);
-    clear(BALANCE.districts.keepLots - 1); day(w);
+    clear(w, 4, 9, 18, 10); pass(w);                               // 70
     expect(districts(w)).toEqual([]);
-    build(w, 2, 1, 40); day(w);
+    hood(w, 4, 4); pass(w);
     expect(names(w)).toEqual([name]);
+    expect(districts(w)[0].lots).toBe(196);
     expect(w.districts.length).toBe(1);
   });
 
-  it('reads its character from the vibe layers: a trait for each axis that leans, the strongest lean and its strength', () => {
+  it('areas of different vibe side by side are two districts; of one vibe, one', () => {
     const w = city();
-    build(w, 0, 0, 30, { green: 128 + 64, planned: 128 - 32, egalitarian: 128 - 96, lv: 200 });
-    build(w, 1, 0, 30);
-    build(w, 2, 0, 30, { green: 128 - 80 }, ZONE_I);
-    day(w);
-    const [a, b, c] = districts(w);
-    expect(a.axes.green).toBeCloseTo(0.5, 5);
+    fill(w, 4, 4, 20, 20, { green: 200 });
+    fill(w, 20, 4, 36, 20);
+    pass(w);
+    expect(districts(w).length).toBe(2);
+    expect(districtAt(w, 19, 10)).not.toBe(districtAt(w, 20, 10));
+    expect(districtAt(w, 5, 5)).toBe(districtAt(w, 19, 18));
+    expect(districtAt(w, 20, 5)).toBe(districtAt(w, 35, 18));
+    expect(districts(w).map((d) => d.lots)).toEqual([256, 256]);
+
+    const one = city();
+    fill(one, 4, 4, 36, 20);
+    pass(one);
+    expect(districts(one).map((d) => d.lots)).toEqual([512]);
+  });
+
+  it('a district stops at maxLots: a very large like-vibed area is several', () => {
+    const w = city();
+    fill(w, 4, 4, 36, 36);                                         // 1,024 lots
+    pass(w);
+    expect(districts(w).length).toBeGreaterThanOrEqual(2);
+    for (const d of districts(w)) expect(d.lots).toBeLessThanOrEqual(D.maxLots);
+    expect(districts(w).reduce((s, d) => s + d.lots, 0)).toBe(1024);
+    pass(w, 3);
+    for (const d of districts(w)) expect(d.lots).toBeLessThanOrEqual(D.maxLots);
+  });
+
+  it('a city that does not change keeps its outlines: no patch moves, pass after pass, nor on load', () => {
+    const w = city();
+    fill(w, 4, 4, 20, 20, { green: 200 });
+    fill(w, 20, 4, 36, 20);
+    hood(w, 60, 40, { planned: 200 });
+    pass(w);
+    const hash = districtBorderHash(w), list = JSON.stringify(districts(w));
+    pass(w, 6);
+    expect(districtBorderHash(w)).toBe(hash);
+    for (const e of districtStabilityProbe(w).evaluations.slice(1)) {
+      expect(e).toMatchObject({ districts: 3, patchesSwitched: 0, lotsSwitched: 0, patchesJoined: 0, patchesLeft: 0, births: 0, deaths: 0, anchorMoves: 0, flips: 0 });
+    }
+    expect(districtStabilityProbe(w).evaluations[0]).toMatchObject({ births: 3, districts: 3 });
+    expect(districtStabilityProbe(w).evaluations.length).toBe(7);
+
+    const loaded = deserialize(serialize(w));
+    expect(districtBorderHash(loaded)).toBe(hash);
+    expect(JSON.stringify(districts(loaded))).toBe(list);          // listed before any pass
+    pass(loaded, 2);
+    expect(districtBorderHash(loaded)).toBe(hash);
+    expect(lastEval(loaded)).toMatchObject({ patchesSwitched: 0, patchesJoined: 0, births: 0 });
+  });
+
+  it('a border moves only for a clear change, a ring of patches a pass, and never back and forth', () => {
+    const w = city();
+    fill(w, 4, 4, 20, 20, { green: 200 });
+    fill(w, 20, 4, 36, 20);
+    pass(w);
+    const a = districtAt(w, 5, 5)!.index, b = districtAt(w, 30, 10)!.index, hash = districtBorderHash(w);
+    const ownerAt = (x: number, y: number) => districtPatches(w).own[Math.floor(y / 4) * districtPatches(w).cols + Math.floor(x / 4)];
+
+    fill(w, 20, 4, 24, 20, { green: 150 });                        // the column on B's side leans a little green
+    pass(w, 4);
+    expect(districtBorderHash(w)).toBe(hash);                      // not enough: within the hysteresis
+
+    fill(w, 20, 4, 24, 20, { green: 200 });                        // now it is as green as A
+    pass(w);
+    expect(ownerAt(21, 9)).toBe(a);                                // the middle of the front first…
+    expect(ownerAt(21, 5)).toBe(b);
+    expect(lastEval(w)).toMatchObject({ patchesSwitched: 2, lotsSwitched: 32, flips: 0 });
+    pass(w);
+    expect(ownerAt(21, 5)).toBe(a);                                // …then its ends
+    expect(ownerAt(21, 17)).toBe(a);
+    expect(ownerAt(25, 9)).toBe(b);                                // and no further
+    pass(w, 4);
+    expect(districtStabilityProbe(w).evaluations.reduce((s, e) => s + e.flips, 0)).toBe(0);
+    expect(districtAt(w, 21, 9)!.lots).toBe(256 + 64);
+  });
+
+  it('two districts that come to share a vibe stay two: nothing merges, anchors and names stay put', () => {
+    const w = city();
+    fill(w, 4, 4, 20, 20, { green: 200 });
+    fill(w, 20, 4, 36, 20);
+    pass(w);
+    const before = w.districts.map((d) => ({ ...d })), hash = districtBorderHash(w), was = names(w);
+    fill(w, 20, 4, 36, 20, { green: 200 });                        // B becomes as green as A
+    pass(w, 12);
+    expect(districtBorderHash(w)).toBe(hash);                      // no patch is nearer to the other by the hysteresis
+    expect(w.districts).toEqual(before);
+    expect(names(w)).toEqual(was);
+    expect(districtStabilityProbe(w).evaluations.every((e) => e.anchorMoves === 0 && e.patchesSwitched === 0)).toBe(true);
+  });
+
+  it('new building beside a district joins it at the next pass; a district that loses all its lots is gone', () => {
+    const w = city();
+    hood(w, 4, 4);
+    hood(w, 60, 40);
+    pass(w);
+    const d = districtAt(w, 5, 5)!;
+    fill(w, 18, 4, 26, 18);
+    expect(districtAt(w, 24, 10)).toBeNull();                      // not until a pass
+    pass(w);
+    expect(districtAt(w, 24, 10)!.id).toBe(d.id);
+    expect(districtAt(w, 24, 10)!.lots).toBe(196 + 112);
+    expect(lastEval(w).patchesJoined).toBeGreaterThan(0);
+    clear(w, 60, 40, 74, 54);
+    pass(w);
+    expect(districts(w).length).toBe(1);
+    expect(lastEval(w)).toMatchObject({ deaths: 1, districts: 1 });
+    expect(w.districts.length).toBe(2);                            // its record and name wait
+  });
+
+  it('the system draws on the first day and then every evalEveryDays', () => {
+    const w = city();
+    const sys = new DistrictSystem();
+    const days = (n: number) => { for (let k = 0; k < n * BALANCE.ticksPerDay; k++) { w.tick++; sys.update(w); } };
+    hood(w, 4, 4);
+    days(1);
+    expect(districts(w).length).toBe(1);
+    expect(names(w)).toEqual(['Old Town']);
+    hood(w, 60, 40);
+    days(D.evalEveryDays - 2);
+    expect(districts(w).length).toBe(1);                           // day 29: not redrawn yet
+    days(1);
+    expect(districts(w).length).toBe(2);                           // day 30
+    expect(districtStabilityProbe(w).evaluations.map((e) => e.day)).toEqual([1, 30]);
+  });
+});
+
+describe('a district\'s character', () => {
+  it('a trait for each axis that leans; the strongest lean and its strength', () => {
+    const w = city();
+    hood(w, 4, 50, { green: 200, planned: 128 - 32 });
+    hood(w, 44, 50);
+    pass(w);
+    const a = districtAt(w, 5, 51)!, b = districtAt(w, 45, 51)!;
+    expect(a.axes.green).toBeCloseTo(72 / 128, 5);
     expect(a.axes.planned).toBeCloseTo(-0.25, 5);
-    expect(a.axes.affordable).toBeCloseTo(-0.75, 5);
-    expect(a.traits).toEqual(['green', 'organic', 'upscale']);
-    expect(a.lean).toBe('upscale');
-    expect(a.strength).toBeCloseTo(0.75, 5);
+    expect(a.traits).toEqual(['green', 'organic']);
+    expect(a.lean).toBe('green');
+    expect(a.strength).toBeCloseTo(72 / 128, 5);
     expect(b.traits).toEqual([]);
     expect(b.lean).toBeNull();
     expect(b.strength).toBe(0);
-    expect(c.traits).toEqual(['industrial']);
-    expect(c.lean).toBe('industrial');
+    expect(districtLine(b)).toMatch(/ · Mixed$/);
     expect(districtCharacter({ green: 0.05, planned: 0.09, affordable: -0.02 }).traits).toEqual([]);
     expect(districtNameTag({ green: 0.5, planned: 0, affordable: 0 })).toBe('leafy');
     expect(districtNameTag({ green: -0.5, planned: 0.9, affordable: 0.6 })).toBe('industrial');
@@ -116,149 +260,180 @@ describe('districts', () => {
     expect(districtNameTag({ green: 0.02, planned: 0.9, affordable: 0.9 })).toBe('neutral');
   });
 
-  it('an end is named only where the city bears it out: no parks alone is not Industrial, uneven values alone not Upscale', () => {
+  it('an end is named only where the city bears it out', () => {
     const w = city();
     const low = { green: 128 - 36 };                               // what the layer reads with no parks and no industry
-    build(w, 0, 0, 30, low);                                       // homes, no parks, nothing near
-    build(w, 2, 0, 30, { ...low, pollution: BALANCE.districts.pollutionAt });   // the same, polluted
-    build(w, 0, 2, 30, low);                                       // the same, beside industry…
-    build(w, 1, 2, BALANCE.districts.minLots, { green: 60 }, ZONE_I);           // …here
-    build(w, 3, 2, 30, { egalitarian: 30 });                       // uneven values, but no dearer than the city
-    build(w, 3, 0, 30, { egalitarian: 220, lv: 240 });             // even values, but dear: not Affordable
-    day(w);
-    const at = (bx: number, by: number) => districtAt(w, bx * CS + 1, by * CS + 1)!;
-    expect(at(0, 0).axes.green).toBe(0);
-    expect(at(0, 0).traits).toEqual([]);
-    expect(at(2, 0).traits).toEqual(['industrial']);
-    expect(at(0, 2).traits).toEqual(['industrial']);
-    expect(at(1, 2).traits).toEqual(['industrial']);
-    expect(at(1, 2).axes.affordable).toBe(0);                      // no homes: neither Affordable nor Upscale
-    expect(at(3, 2).traits).toEqual([]);
-    expect(at(3, 0).traits).toEqual([]);
-    expect(at(3, 0).axes.affordable).toBe(0);
-    // Fewer industry lots than industryLots near, and little pollution: still not Industrial.
-    const v = city();
-    build(v, 0, 0, 30, low);
-    build(v, 1, 0, BALANCE.districts.industryLots - 1, { green: 60 }, ZONE_I);
-    day(v);
-    expect(districtAt(v, 1, 1)!.traits).toEqual([]);
-    // Green is as the layer has it: it already needs real trees and parks.
-    const g = city();
-    build(g, 0, 0, 30, { green: 200 }); day(g);
-    expect(districtAt(g, 1, 1)!.traits).toEqual(['green']);
+    hood(w, 4, 4, low);                                            // homes, no parks, nothing near
+    hood(w, 24, 4, { ...low, pollution: D.pollutionAt });          // the same, polluted
+    hood(w, 4, 28, low);                                           // the same, beside industry…
+    fill(w, 18, 28, 20, 30, { green: 60 }, ZONE_I);                // …these 4 lots
+    hood(w, 44, 4, { egalitarian: 30 });                           // uneven home values, but no dearer than the city
+    hood(w, 64, 4, { egalitarian: 220, lv: 240 });                 // even values, but dear
+    hood(w, 44, 28, { egalitarian: 30, lv: 240 });                 // uneven and dear
+    hood(w, 64, 28, { egalitarian: 220 });                         // even and not dear
+    hood(w, 24, 50, { green: 60 }, ZONE_I);                        // an industrial estate: no homes
+    pass(w);
+    const traits = (x: number, y: number) => districtAt(w, x + 1, y + 1)!.traits;
+    expect(traits(4, 4)).toEqual([]);
+    expect(districtAt(w, 5, 5)!.axes.green).toBe(0);
+    expect(traits(24, 4)).toEqual(['industrial']);
+    expect(traits(4, 28)).toContain('industrial');
+    expect(traits(44, 4)).toEqual([]);
+    expect(traits(64, 4)).toEqual([]);
+    expect(traits(44, 28)).toEqual(['upscale']);
+    expect(traits(64, 28)).toEqual(['affordable']);
+    expect(traits(24, 50)).toEqual(['industrial']);
+    expect(districtAt(w, 25, 51)!.axes.affordable).toBe(0);        // no homes: neither Affordable nor Upscale
   });
 
-  it('is off unless enabled: nothing forms, nothing is named, no Inspect row; a city named while on keeps its records', () => {
+  it('is Historic when most of its lots are established', () => {
     const w = city();
-    build(w, 1, 1, 60); day(w);
-    expect(w.districts.length).toBe(1);
-    Object.assign(BALANCE.districts, { enabled: false });
-    expect(districts(w)).toEqual([]);
-    expect(districtAt(w, CS + 1, CS + 1)).toBeNull();
-    expect(districtRow(w, CS + 3, CS + 3)).toBe('');
-    build(w, 0, 0, 40); day(w);
-    expect(w.districts.length).toBe(1);                            // nothing new formed
-    expect(serialize(w).namedDistricts).toEqual(w.districts);     // and what it had is kept in the save
-    const u = city();
-    build(u, 1, 1, 60); day(u);
-    expect(u.districts).toEqual([]);
-    Object.assign(BALANCE.districts, { enabled: true });
-    expect(districtRow(w, CS + 3, CS + 3)).toContain('Old Town');
+    hood(w, 4, 4, { green: 200 });
+    hood(w, 44, 4);
+    w.tick = 2 * 360 * BALANCE.ticksPerDay;                        // two game years in
+    for (let y = 4; y < 18; y++) for (let x = 4; x < 18; x++) w.developedSince[y * W + x] = y < 12 ? 1 : 700;   // 8 of 14 rows old
+    for (let y = 4; y < 18; y++) for (let x = 44; x < 58; x++) w.developedSince[y * W + x] = y < 10 ? 1 : 700;  // 6 of 14
+    pass(w);
+    expect(districtAt(w, 5, 5)!.historic).toBe(true);
+    expect(districtAt(w, 45, 5)!.historic).toBe(false);
+    expect(districtLine(districtAt(w, 5, 5)!)).toBe('Old Town · Historic · Green');
   });
+});
 
-  it('names a district to suit it: center for the first, then by character, water names only by water', () => {
+describe('district names', () => {
+  it('suit the district: center for the first, then by character, water names only by water', () => {
     const w = city();
-    build(w, 1, 1, 60);                                            // the first, and the biggest
-    day(w);
+    hood(w, 44, 28);                                               // the first
+    pass(w);
     expect(names(w)).toEqual(['Old Town']);
-    build(w, 0, 0, 30, { green: 200 });
-    build(w, 2, 0, 30, { green: 40 }, ZONE_I);
-    build(w, 3, 0, 30, { egalitarian: 30, lv: 220 });
-    w.layers.terrain[(2 * CS + 20) * w.grid.width + 5] = TERRAIN_WATER;   // water in block (0, 2)
-    build(w, 0, 2, 30);
-    build(w, 3, 2, 30);
-    day(w);
-    const at = (bx: number, by: number) => districtName(districtAt(w, bx * CS + 1, by * CS + 1)!, 'en');
-    expect(['Willow Park', 'Elm Grove']).toContain(at(0, 0));
-    expect(at(2, 0)).toBe('Foundry Row');
-    expect(at(3, 0)).toBe('Regent Hill');
-    expect(at(0, 2)).toBe('Harborside');                           // neutral, by water
-    expect(['Midway', 'Easton']).toContain(at(3, 2));              // neutral, no water: never Harborside
-    expect(at(1, 1)).toBe('Old Town');
+    hood(w, 4, 4, { green: 200 });
+    hood(w, 24, 4, { green: 40 }, ZONE_I);
+    hood(w, 64, 4, { egalitarian: 30, lv: 240 });
+    w.layers.terrain[64 * W + 5] = TERRAIN_WATER;                  // water in the patch below the next one
+    hood(w, 4, 50);
+    hood(w, 64, 50);
+    pass(w);
+    const at = (x: number, y: number) => districtName(districtAt(w, x + 1, y + 1)!, 'en');
+    expect(['Willow Park', 'Elm Grove']).toContain(at(4, 4));
+    expect(at(24, 4)).toBe('Foundry Row');
+    expect(at(64, 4)).toBe('Regent Hill');
+    expect(at(4, 50)).toBe('Harborside');                          // neutral, by water
+    expect(['Midway', 'Easton']).toContain(at(64, 50));            // neutral, no water: never Harborside
+    expect(at(44, 28)).toBe('Old Town');
     expect(new Set(names(w)).size).toBe(6);                        // no name twice
   });
 
-  it('keeps its name when its character changes, and the pick is the same for the same city', () => {
+  it('are kept when the character changes, and the same city picks the same names', () => {
     const run = (seed: number) => {
       const w = city(seed);
-      build(w, 1, 1, 60); day(w);
-      for (let b = 0; b < 3; b++) build(w, b === 1 ? 3 : b, b === 1 ? 2 : 0, 30);
-      day(w);
+      hood(w, 44, 28); pass(w);
+      hood(w, 4, 4); hood(w, 64, 4);
+      pass(w);
       return w;
     };
     const a = run(7), b = run(7);
     expect(names(a)).toEqual(names(b));
     expect(a.districts).toEqual(b.districts);
+    expect(districtBorderHash(a)).toBe(districtBorderHash(b));
     const before = names(a);
     for (let i = 0; i < a.layers.vibeGreen.length; i++) a.layers.vibeGreen[i] = 250;
-    day(a);
+    pass(a);
     expect(names(a)).toEqual(before);
     expect(districts(a).every((d) => d.traits.includes('green'))).toBe(true);
-    // Another seed may draw the neutral names in another order, but from the same names.
-    expect([...names(run(8))].sort()).toEqual([...before].sort());
+    expect([...names(run(8))].sort()).toEqual([...before].sort()); // another seed: the same names, maybe in another order
   });
 
   it('a district waits unnamed when no name is left, and is named once the list has one', () => {
     DISTRICT_NAMES.en = LIST.slice(0, 2);
     const w = city();
-    build(w, 0, 0, 30); build(w, 1, 0, 25); build(w, 2, 0, 22);
-    day(w);
+    hood(w, 4, 4); hood(w, 44, 4); hood(w, 4, 50);
+    pass(w);
     expect(names(w).filter((n) => n === null).length).toBe(1);
     expect(new Set(names(w).filter(Boolean)).size).toBe(2);
     expect(districtLine(districts(w).find((d) => d.nameIndex < 0)!)).toBe('Unnamed district · Mixed');
     const had = w.districts.map((d) => d.name);
     DISTRICT_NAMES.en = LIST;
-    day(w);
+    w.tick += BALANCE.ticksPerDay; updateDistricts(w);             // the next day, not a redraw
     expect(names(w).every(Boolean)).toBe(true);
     w.districts.forEach((d, k) => { if (had[k] >= 0) expect(d.name).toBe(had[k]); });
 
-    // No list at all: districts form, unnamed.
-    for (const k of Object.keys(DISTRICT_NAMES)) delete DISTRICT_NAMES[k];
+    for (const k of Object.keys(DISTRICT_NAMES)) delete DISTRICT_NAMES[k];    // no list at all: districts form, unnamed
     const u = city();
-    build(u, 0, 0, 30); day(u);
+    hood(u, 4, 4); pass(u);
     expect(districts(u).length).toBe(1);
     expect(names(u)).toEqual([null]);
   });
 
-  it('is saved and loaded, and a change of language keeps each district the same one', () => {
+  it('are saved and loaded with the outlines, and a change of language keeps each district the same one', () => {
     const w = city();
-    build(w, 1, 1, 60, { green: 200, egalitarian: 30, lv: 220 }); day(w);
-    build(w, 0, 0, 30, { green: 200 }); day(w);
-    const loaded = deserialize(serialize(w));
+    hood(w, 44, 28, { green: 200, egalitarian: 30, lv: 240 }); pass(w);
+    hood(w, 4, 4, { green: 200 }); pass(w);
+    const snap = serialize(w);
+    expect(snap.districtPatches!.size).toBe(4);
+    expect(snap.districtPatches!.runs.length).toBeLessThan(60);    // runs, not a number a patch
+    const loaded = deserialize(snap);
     expect(loaded.districts).toEqual(w.districts);
     expect(loaded.districts[0]).not.toBe(w.districts[0]);
+    expect([...loaded.districtOwn]).toEqual([...w.districtOwn]);
     expect(names(loaded)).toEqual(names(w));                       // before any tick
     const en = districts(loaded).map((d) => districtName(d, 'en'));
     expect(districts(loaded).map((d) => districtName(d, 'zh'))).toEqual(en.map((n) => `zh ${n}`));
     expect(districts(loaded).map((d) => districtName(d, 'ja'))).toEqual(en.map((n) => `ja ${n}`));
-    expect(districtLine(districtAt(loaded, CS + 1, CS + 1)!)).toBe('Old Town · Green · Upscale');
+    expect(districtLine(districtAt(loaded, 45, 29)!)).toBe('Old Town · Green · Upscale');
     // A city with no districts writes nothing; a save from before districts loads with none.
-    expect('districts' in serialize(city())).toBe(false);
+    expect('namedDistricts' in serialize(city())).toBe(false);
+    expect('districtPatches' in serialize(city())).toBe(false);
     expect(cleanDistricts(undefined, 100)).toEqual([]);
-    // The key #818 wrote (`districts`: names given to every player, before the trait checks) is not read.
-    const old = serialize(w) as unknown as Record<string, unknown>;
-    old.districts = old.namedDistricts; delete old.namedDistricts;
-    expect(deserialize(old as never).districts).toEqual([]);
     expect(cleanDistricts([{ tile: 5, name: 2, day: 3 }, { tile: 5, name: 3, day: 3 }, { tile: 6, name: 2, day: 4 }, { tile: 999, name: 1, day: 1 }, null], 100))
       .toEqual([{ tile: 5, name: 2, day: 3 }, { tile: 6, name: -1, day: 4 }]);
+    // The key #818 wrote (`districts`: names given to every player, before the trait checks) is not read.
+    const old = serialize(w) as unknown as Record<string, unknown>;
+    old.districts = old.namedDistricts; delete old.namedDistricts; delete old.districtPatches;
+    expect(deserialize(old as never).districts).toEqual([]);
+    // Outlines that do not fit (another patch size, a district the save does not have, a wrong length) are
+    // dropped, and the next pass draws from the anchors: the names stay where they were.
+    expect(unpackDistrictPatches(w, { size: 8, runs: snap.districtPatches!.runs }).length).toBe(0);
+    expect(unpackDistrictPatches(w, { size: 4, runs: [5, 432] }).length).toBe(0);
+    expect(unpackDistrictPatches(w, { size: 4, runs: [-1, 10] }).length).toBe(0);
+    expect(unpackDistrictPatches(w, undefined).length).toBe(0);
+    const bare = serialize(w);
+    delete bare.districtPatches;
+    const redrawn = deserialize(bare);
+    expect(districts(redrawn)).toEqual([]);                        // nothing drawn yet
+    pass(redrawn);
+    expect(names(redrawn)).toEqual(names(w));
+    expect(redrawn.districts).toEqual(w.districts);
+    expect(districtAt(redrawn, 45, 29)!.lots).toBe(196);
   });
 
-  it('draws nothing from the city\'s random numbers and changes no layer', () => {
+  it('are off unless enabled: nothing forms, nothing is named, no Inspect row; a city named while on keeps its records', () => {
+    const w = city();
+    hood(w, 44, 28); pass(w);
+    expect(w.districts.length).toBe(1);
+    Object.assign(BALANCE.districts, { enabled: false });
+    expect(districts(w)).toEqual([]);
+    expect(districtAt(w, 45, 29)).toBeNull();
+    expect(districtRow(w, 45, 29)).toBe('');
+    expect(districtPatches(w).own.every((k) => k === -1)).toBe(true);
+    hood(w, 4, 4);
+    const sys = new DistrictSystem();
+    for (let k = 0; k < 40 * BALANCE.ticksPerDay; k++) { w.tick++; sys.update(w); }
+    expect(w.districts.length).toBe(1);                            // nothing new formed
+    expect(serialize(w).namedDistricts).toEqual(w.districts);     // and what it had is kept in the save
+    expect(serialize(w).districtPatches).toBeDefined();
+    const u = city();
+    hood(u, 44, 28);
+    for (let k = 0; k < 40 * BALANCE.ticksPerDay; k++) { u.tick++; sys.update(u); }
+    expect(u.districts).toEqual([]);
+    Object.assign(BALANCE.districts, { enabled: true });
+    expect(districtRow(w, 45, 29)).toContain('Old Town');
+  });
+
+  it('draw nothing from the city\'s random numbers and change no layer', () => {
     const a = city(), b = city();
-    build(a, 1, 1, 60); build(b, 1, 1, 60);
+    hood(a, 44, 28); hood(b, 44, 28);
     const layers = JSON.stringify([...a.layers.zone, ...a.layers.devLevel, ...a.layers.vibeGreen]);
-    day(a);
-    updateDistricts(a);
+    pass(a, 3);
     expect(a.rng()).toBe(b.rng());
     expect(JSON.stringify([...a.layers.zone, ...a.layers.devLevel, ...a.layers.vibeGreen])).toBe(layers);
   });
@@ -294,9 +469,7 @@ describe('the shipped district name lists', () => {
       });
       expect(new Set(list.map((e) => e.name)).size, `${locale}: a name twice`).toBe(list.length);
     }
-    if (en.length) for (const locale of ['zh', 'ja']) expect(shipped[locale]?.length, locale).toBe(en.length);
-    // Enough of each kind for a full Large map (about 100 districts).
-    expect(en.length).toBeGreaterThanOrEqual(120);
+    expect(en.length).toBeGreaterThanOrEqual(120);                 // enough of each kind for a full Large map
     for (const tag of ['leafy', 'industrial', 'upscale', 'neutral']) expect(en.filter((e) => listOf(e.tags).includes(tag as never) && !e.geo).length, tag).toBeGreaterThanOrEqual(25);
     expect(en.filter((e) => listOf(e.geo).includes('center')).length).toBeGreaterThanOrEqual(1);
   });

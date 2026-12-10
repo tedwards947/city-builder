@@ -225,6 +225,7 @@ export const en: TranslationSchema = {
     district: {
       trait: { green: "Green", industrial: "Industrial", planned: "Planned", organic: "Organic", affordable: "Affordable", upscale: "Upscale" },
       mixed: "Mixed",
+      historic: "Historic",
       unnamed: "Unnamed district",
     },
     badge: {

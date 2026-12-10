@@ -176,7 +176,7 @@ export interface TranslationSchema {
       identityType: { familySuburb: string; workingClass: string; leafyWealthy: string; downtown: string; creative: string };
     };
     /** Named districts (sim/districts.ts): the six trait names, "Mixed" for none, and the name of one not yet named. */
-    district: { trait: Record<'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale', string>; mixed: string; unnamed: string };
+    district: { trait: Record<'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale', string>; mixed: string; historic: string; unnamed: string };
     /** Map badges: `name` is the chip / tooltip title, `tip` what it means and what to do. */
     badge: Record<'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road' | 'death' | 'freeway', { name: string; tip: string }> & { lots: string };
     /** Labels on the trip drawn when a lot is inspected. */
