@@ -46,8 +46,9 @@
 //                  planned     Planned (+)     Organic (-)     as the layer has it
 //                  affordable  Affordable (+)  Upscale (-)     (vibeEgalitarian) Upscale only where its homes'
 //                                                              land value is `upscaleLandValue` × the city's
-//                                                              home average or more, Affordable only below
-//                                                              that; no homes: neither
+//                                                              home average or more, Affordable only at
+//                                                              1 / that or less (0.87); a typical district,
+//                                                              in between, is neither; no homes: neither
 //                A trait is named per axis leaning at least `traitAt`; `strength` (0 to 1) is the strongest
 //                lean and `lean` its end. `historic`: at least `historicShare` of its lots are established
 //                (sim/established.ts). Display only for now: Heritage Protection still works lot by lot.
@@ -269,8 +270,11 @@ function axesOf(a: Agg, cityHomeLv: number): DistrictAxes {
   const n = Math.max(1, a.lots) * 128;
   let green = clamp1(a.g / n), affordable = clamp1(a.e / n);
   if (green < 0 && a.ind < industryShare * a.lots && a.pol / Math.max(1, a.lots) < pollutionAt) green = 0;
-  const rich = a.homes > 0 && cityHomeLv > 0 && a.lv / a.homes >= upscaleLandValue * cityHomeLv;
-  if (a.homes === 0 || (affordable < 0 && !rich) || (affordable > 0 && rich)) affordable = 0;
+  // Its homes' value against the city's home average: Upscale only at upscaleLandValue × or more, Affordable
+  // only at 1 / upscaleLandValue × or less, and a typical district (in between) is neither.
+  const wealth = a.homes > 0 && cityHomeLv > 0 ? a.lv / a.homes / cityHomeLv : 1;
+  const rich = wealth >= upscaleLandValue, cheap = wealth <= 1 / upscaleLandValue;
+  if (a.homes === 0 || (affordable < 0 && !rich) || (affordable > 0 && !cheap)) affordable = 0;
   return { green, planned: clamp1(a.p / n), affordable };
 }
 
