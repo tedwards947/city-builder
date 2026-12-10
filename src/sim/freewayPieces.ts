@@ -134,7 +134,7 @@ export interface FreewayGapPair { tx: number; ty: number; side: number; back: nu
  * 2026-12-10: a run that stopped ONE tile short of a cloverleaf joined nothing, and the gap was hard to see).
  * For each side where the piece takes a run (a cloverleaf's four, a freeway end's one): if the two tiles against
  * the piece hold no freeway but a run's free end stands in line 1 or 2 tiles (FREEWAY_GAP_MAX) further out,
- * facing the piece, with nothing in the way: one pair per tile of the gap, nearest the run first, each with the
+ * facing the piece, with nothing in the way and no other freeway beside the gap: one pair per tile of the gap, nearest the run first, each with the
  * run's own lead and partner lines. `touched` are the run's two end tiles (their stored links change when the
  * first pair is joined). Empty for any other kind, or with no such run.
  */
@@ -162,6 +162,22 @@ export function freewayGapFill(world: World, tx: number, ty: number, kind: numbe
     for (let gap = 1; gap <= FREEWAY_GAP_MAX; gap++) {
       const ra = idx(a, gap), rb = idx(b, gap);
       if (ra >= 0 && rb >= 0 && freewayOpenEnd(world, ra, towards) === rb) {
+        // No new tile may touch a freeway it does not join (tiles that touch without joining look joined and
+        // carry nothing): the only freeway beside the gap may be the run's own two end tiles.
+        const mine = new Set<number>([ra, rb]);
+        for (let k = 0; k < gap; k++) { mine.add(idx(a, k)); mine.add(idx(b, k)); }
+        let touching = false;
+        for (let k = 0; k < gap && !touching; k++) {
+          for (const p of [a, b]) {
+            const x = p[0] + ox * k, y = p[1] + oy * k;
+            for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+              if (!world.grid.inBounds(nx, ny)) continue;
+              const ni = ny * width + nx;
+              if (hasFreeway(world, ni) && !mine.has(ni)) touching = true;
+            }
+          }
+        }
+        if (touching) break;
         const [lead, partner] = isFreewayLead(world, ra) ? [a, b] : [b, a];
         const side = dirOf(partner[0] - lead[0], partner[1] - lead[1]);
         for (let k = gap - 1; k >= 0; k--) out.pairs.push({ tx: lead[0] + ox * k, ty: lead[1] + oy * k, side, back: away });

@@ -102,6 +102,11 @@ describe('a piece placed just short of a run', () => {
     expect(w.clearTile(28, 32)).toBeTruthy();
     expect(freewayGapFill(w, 30, 30, CLOVER).pairs.length).toBe(2);
 
+    runSouth(20, 31, 28);                                         // another freeway whose end stands right beside the gap (28, 31)
+    expect(freewayGapFill(w, 30, 30, CLOVER).pairs).toEqual([]);  // the new deck would touch it without joining: nothing is laid
+    for (let y = 20; y <= 31; y++) expect(w.removeFreeway(28, y)).toBe(true);
+    expect(freewayGapFill(w, 30, 30, CLOVER).pairs.length).toBe(2);
+
     runEast(38, 50, 33);                                          // east, but a row off the cloverleaf's middle
     const fill = freewayGapFill(w, 30, 30, CLOVER);
     expect(fill.pairs.map((p) => p.tx)).toEqual([28, 29]);        // only the west run, nearest the run first
