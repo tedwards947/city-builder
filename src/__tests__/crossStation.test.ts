@@ -16,6 +16,8 @@ import { landWorld } from './pcTestWorld';
 import { tileInfoHtml } from '../ui/TileInfoPanel';
 import { loadParams } from '../ui/loadLine';
 import { t as t0 } from '../i18n';
+import { buildRuns } from '../render/clay/trainRuns';
+import { buildNet } from '../render/clay/trainNet';
 
 const T = BALANCE.transit as unknown as { flowInterval: number; buildings: Record<number, unknown> };
 const RL = BALANCE.rail as unknown as { capacity: number; boardTime: number; junction4: { delay: number; capacityMult: number }; crossStation: { transferTime: number } };
@@ -210,5 +212,25 @@ describe('the cross station: riders', () => {
     const eastPlain = from(east, () => subway(X, Y, 52, Y), () => expect(w.placeBuilding(X, Y, BUILDING_SUBWAY_STATION, 0)).toBe(true));
     const eastCross = from(east, () => subway(X, Y, 52, Y), cross);
     expect(eastCross).toBeCloseTo(eastPlain, 1);
+  });
+});
+
+describe('the cross station: trains drawn (render/clay/trainRuns.ts)', () => {
+  it('runs each line straight through the middle, stopping there, with no junction to wait at', () => {
+    fresh(); lineWE(); lineNS(); cross();
+    const runs = buildRuns(w, RAIL_SUBWAY), mid = idx(X, Y);
+    expect(runs.length).toBe(2);
+    for (const r of runs) {
+      expect(r.tiles).toContain(mid);
+      expect(r.tiles.length).toBe(45);   // end to end, 8..52
+      const k = r.tiles.indexOf(mid);
+      expect(r.stop).toBeCloseTo(k, 5);  // the station's middle
+    }
+    expect(buildNet(w).some((e) => e.junction === mid)).toBe(false);
+  });
+
+  it('a plain four-way subway junction is still a junction', () => {
+    fresh(); lineWE(); lineNS();
+    expect(buildRuns(w, RAIL_SUBWAY).length).toBe(4);
   });
 });
