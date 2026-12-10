@@ -1,6 +1,6 @@
 [
  {
-  "name": "Saltwick",
+  "name": "Saltwick Works",
   "tags": [
    "neutral",
    "industrial"
@@ -10,7 +10,7 @@
   ]
  },
  {
-  "name": "Pellmoor",
+  "name": "Pellmoor Square",
   "tags": [
    "neutral",
    "upscale"
@@ -30,7 +30,7 @@
   ]
  },
  {
-  "name": "Greyhollow",
+  "name": "Greyhollow Crossing",
   "tags": [
    "neutral",
    "upscale"
@@ -49,19 +49,19 @@
   ]
  },
  {
-  "name": "Larkmoor",
+  "name": "Larkmoor Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Mossgate",
+  "name": "Mossgate Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Wrenfield",
+  "name": "Wrenfield Common",
   "tags": [
    "leafy",
    "neutral"
@@ -80,7 +80,7 @@
   ]
  },
  {
-  "name": "Dunmarrow",
+  "name": "Dunmarrow Row",
   "tags": [
    "neutral",
    "upscale"
@@ -109,13 +109,13 @@
   ]
  },
  {
-  "name": "Brackenridge",
+  "name": "Brackenridge Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Gildersleeve",
+  "name": "Gildersleeve Market",
   "tags": [
    "neutral",
    "upscale"
@@ -125,19 +125,19 @@
   ]
  },
  {
-  "name": "Ravensworth",
+  "name": "Ravensworth Heights",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Briarstone",
+  "name": "Briarstone Gardens",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Coldharbor",
+  "name": "Coldharbor Wharf",
   "tags": [
    "industrial",
    "neutral"
@@ -147,7 +147,7 @@
   ]
  },
  {
-  "name": "Tollgate",
+  "name": "Tollgate Crossing",
   "tags": [
    "neutral",
    "upscale"
@@ -157,7 +157,7 @@
   ]
  },
  {
-  "name": "Fosdyke",
+  "name": "Fosdyke Wharf",
   "tags": [
    "neutral",
    "industrial"
@@ -167,7 +167,7 @@
   ]
  },
  {
-  "name": "Pennyfield",
+  "name": "Pennyfield Row",
   "tags": [
    "neutral",
    "upscale"
@@ -177,14 +177,14 @@
   ]
  },
  {
-  "name": "Hazelmere",
+  "name": "Hazelmere Terrace",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Mudge Bottom",
+  "name": "Mudge Bottom Works",
   "tags": [
    "industrial"
   ],
@@ -193,7 +193,7 @@
   ]
  },
  {
-  "name": "Alderbrook",
+  "name": "Alderbrook Glen",
   "tags": [
    "leafy"
   ]
@@ -205,13 +205,13 @@
   ]
  },
  {
-  "name": "Greenwold",
+  "name": "Greenwold Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Wexcombe",
+  "name": "Wexcombe Square",
   "tags": [
    "neutral",
    "upscale"
@@ -221,7 +221,7 @@
   ]
  },
  {
-  "name": "Ironsides",
+  "name": "Ironsides Foundry",
   "tags": [
    "industrial"
   ]
@@ -237,13 +237,13 @@
   ]
  },
  {
-  "name": "Gasworth",
+  "name": "Gasworth Yard",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Eastmere",
+  "name": "Eastmere Common",
   "tags": [
    "neutral",
    "upscale"
@@ -253,13 +253,13 @@
   ]
  },
  {
-  "name": "Honeyford",
+  "name": "Honeyford Grove",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Tidewell",
+  "name": "Tidewell Quay",
   "tags": [
    "neutral",
    "industrial"
@@ -278,7 +278,7 @@
   ]
  },
  {
-  "name": "Ambrose Reach",
+  "name": "Ambrose Crescent",
   "tags": [
    "upscale"
   ]
@@ -290,14 +290,14 @@
   ]
  },
  {
-  "name": "Cressway",
+  "name": "Cressway Estate",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Brayford",
+  "name": "Brayford Wharf",
   "tags": [
    "neutral",
    "upscale"
@@ -313,33 +313,33 @@
   ]
  },
  {
-  "name": "Whitlock",
+  "name": "Whitlock Gardens",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Smithy End",
+  "name": "Smithy End Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Broadmere",
+  "name": "Broadmere Terrace",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Ferncombe",
+  "name": "Ferncombe Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Bellwether",
+  "name": "Bellwether Heights",
   "tags": [
    "neutral",
    "upscale"
@@ -352,7 +352,7 @@
   ]
  },
  {
-  "name": "Penhallow",
+  "name": "Penhallow Woods",
   "tags": [
    "leafy"
   ]
@@ -368,7 +368,7 @@
   ]
  },
  {
-  "name": "Alder Gate",
+  "name": "Alder Gate Green",
   "tags": [
    "leafy",
    "neutral"
@@ -381,19 +381,19 @@
   ]
  },
  {
-  "name": "Pitchford",
+  "name": "Pitchford Wood",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Clayhanger",
+  "name": "Clayhanger Brickworks",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Rooksmoor",
+  "name": "Rooksmoor Terrace",
   "tags": [
    "leafy",
    "upscale"
@@ -409,14 +409,14 @@
   ]
  },
  {
-  "name": "Foxwell",
+  "name": "Foxwell Crescent",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Mapleton",
+  "name": "Mapleton Heights",
   "tags": [
    "neutral",
    "upscale"
@@ -429,40 +429,40 @@
   ]
  },
  {
-  "name": "Pargeter",
+  "name": "Pargeter Hill",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Heathcote",
+  "name": "Heathcote Rise",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Tarnside",
+  "name": "Tarnside Foundry",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Upper Sallows",
+  "name": "Upper Sallows Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Caddington",
+  "name": "Caddington Gardens",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Winnow Bank",
+  "name": "Winnow Bank Quay",
   "tags": [
    "leafy"
   ],
@@ -471,40 +471,40 @@
   ]
  },
  {
-  "name": "Greave",
+  "name": "Greave Terrace",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Crowhurst",
+  "name": "Crowhurst Grove",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Wickham Lee",
+  "name": "Wickham Lee Hill",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Thistlewood",
+  "name": "Thistlewood Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Lockerby",
+  "name": "Lockerby Heights",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Riverhead",
+  "name": "Riverhead Wharf",
   "tags": [
    "neutral",
    "industrial"
@@ -514,14 +514,14 @@
   ]
  },
  {
-  "name": "Summerhill",
+  "name": "Summerhill Crest",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Longmere",
+  "name": "Longmere Glade",
   "tags": [
    "leafy"
   ]
@@ -537,7 +537,7 @@
   ]
  },
  {
-  "name": "Chadwell",
+  "name": "Chadwell Mews",
   "tags": [
    "neutral",
    "upscale"
@@ -553,80 +553,80 @@
   ]
  },
  {
-  "name": "Ruddock",
+  "name": "Ruddock Ridge",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Cattermole",
+  "name": "Cattermole Wood",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Witherby",
+  "name": "Witherby Gardens",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Dellwood",
+  "name": "Dellwood Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Hawkbridge",
+  "name": "Hawkbridge Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Abbotsmoor",
+  "name": "Abbotsmoor Crescent",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Hillgarth",
+  "name": "Hillgarth Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Silverdale",
+  "name": "Silverdale Terrace",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Duncombe",
+  "name": "Duncombe Court",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Ashgrove",
+  "name": "Ashgrove Heights",
   "tags": [
    "leafy",
    "neutral"
   ]
  },
  {
-  "name": "Vanbrugh",
+  "name": "Vanbrugh Terrace",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Holloway Bridge",
+  "name": "Holloway Bridge Docks",
   "tags": [
    "industrial"
   ],
@@ -635,7 +635,7 @@
   ]
  },
  {
-  "name": "Almsworth",
+  "name": "Almsworth Glade",
   "tags": [
    "leafy"
   ]
@@ -651,27 +651,27 @@
   ]
  },
  {
-  "name": "Goodrington",
+  "name": "Goodrington Grove",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Brickhill",
+  "name": "Brickhill Yards",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Castlemere",
+  "name": "Castlemere Hill",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Thrumpton",
+  "name": "Thrumpton Woods",
   "tags": [
    "leafy"
   ]
@@ -683,142 +683,142 @@
   ]
  },
  {
-  "name": "Fairlight",
+  "name": "Fairlight Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Basketfield",
+  "name": "Basketfield Rise",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Ketterick",
+  "name": "Ketterick Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Calverley",
+  "name": "Calverley Crescent",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Stoneleigh",
+  "name": "Stoneleigh Gardens",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Elmstead",
+  "name": "Elmstead Heights",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Ivywell",
+  "name": "Ivywell Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Thackeray",
+  "name": "Thackeray Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Bellhaven",
+  "name": "Bellhaven Terrace",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Fulmer",
+  "name": "Fulmer Court",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Quarry Bank",
+  "name": "Quarry Bank Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Oakshott",
+  "name": "Oakshott Rise",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Wendover",
+  "name": "Wendover Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Thorne Valley",
+  "name": "Thorne Valley Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Shackleton",
+  "name": "Shackleton Rail Yard",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Foulridge",
+  "name": "Foulridge Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dunholme",
+  "name": "Dunholme Court",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Abbey Grange",
+  "name": "Abbey Grange Gardens",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Rostrevor",
+  "name": "Rostrevor Terrace",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Penhurst",
+  "name": "Penhurst Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Tolworth",
+  "name": "Tolworth Crossing",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Fairbank",
+  "name": "Fairbank Heights",
   "tags": [
    "leafy",
    "upscale"
@@ -831,20 +831,20 @@
   ]
  },
  {
-  "name": "Mirfield",
+  "name": "Mirfield Court",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Holmwood",
+  "name": "Holmwood Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Coulter Bank",
+  "name": "Coulter Bank Wharf",
   "tags": [
    "industrial"
   ],
@@ -853,13 +853,13 @@
   ]
  },
  {
-  "name": "Sallowfield",
+  "name": "Sallowfield Grove",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dunhaven",
+  "name": "Dunhaven Quay",
   "tags": [
    "neutral",
    "upscale"
@@ -875,20 +875,20 @@
   ]
  },
  {
-  "name": "Greenhaven",
+  "name": "Greenhaven Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Kingsmill",
+  "name": "Kingsmill Terrace",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Avenel",
+  "name": "Avenel Green",
   "tags": [
    "leafy",
    "neutral"
@@ -901,7 +901,7 @@
   ]
  },
  {
-  "name": "Fernhurst",
+  "name": "Fernhurst Woods",
   "tags": [
    "leafy"
   ]
@@ -913,14 +913,14 @@
   ]
  },
  {
-  "name": "Hunsdon",
+  "name": "Hunsdon Court",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Caldbeck",
+  "name": "Caldbeck Square",
   "tags": [
    "neutral",
    "upscale"
@@ -933,14 +933,14 @@
   ]
  },
  {
-  "name": "Thaxted",
+  "name": "Thaxted Heights",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Wrayford",
+  "name": "Wrayford Grove",
   "tags": [
    "leafy"
   ]
@@ -952,60 +952,60 @@
   ]
  },
  {
-  "name": "Pinfold",
+  "name": "Pinfold Court",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Chapelfield",
+  "name": "Chapelfield Gardens",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Tollard",
+  "name": "Tollard Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ellenbrook",
+  "name": "Ellenbrook Glen",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Sherston",
+  "name": "Sherston Terrace",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Hollinwood",
+  "name": "Hollinwood Works",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Felsham",
+  "name": "Felsham Yard",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Snaith",
+  "name": "Snaith Grove",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Westerham",
+  "name": "Westerham Works",
   "tags": [
    "neutral",
    "industrial"
@@ -1018,20 +1018,20 @@
   ]
  },
  {
-  "name": "Trevelyan",
+  "name": "Trevelyan Crescent",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Aldridge",
+  "name": "Aldridge Works",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Hollow Oak",
+  "name": "Hollow Oak Glade",
   "tags": [
    "leafy"
   ]
@@ -1047,190 +1047,190 @@
   ]
  },
  {
-  "name": "Bramhope",
+  "name": "Bramhope Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Tinsley",
+  "name": "Tinsley Brickworks",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Rivenhall",
+  "name": "Rivenhall Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Winsford",
+  "name": "Winsford Wharf",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Thurlow",
+  "name": "Thurlow Foundry",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Lydgate",
+  "name": "Lydgate Docks",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Bedlington",
+  "name": "Bedlington Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Drummond",
+  "name": "Drummond Works",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Oxcroft",
+  "name": "Oxcroft Rail Yard",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Coldstream",
+  "name": "Coldstream Mill",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Stokes Bottom",
+  "name": "Stokes Bottom Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Yewdale",
+  "name": "Yewdale Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Hawkhurst",
+  "name": "Hawkhurst Dock",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Sherbourne",
+  "name": "Sherbourne Warehouses",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Denholm",
+  "name": "Denholm Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Upwell",
+  "name": "Upwell Mill",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Ludham",
+  "name": "Ludham Quay",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Ferrington",
+  "name": "Ferrington Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ellesmere",
+  "name": "Ellesmere Mill",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Linwood",
+  "name": "Linwood Heights",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ashington",
+  "name": "Ashington Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Brenton",
+  "name": "Brenton Foundry",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Clevedon",
+  "name": "Clevedon Gardens",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Crowland",
+  "name": "Crowland Brickworks",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Thorndon",
+  "name": "Thorndon Docks",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Pebworth",
+  "name": "Pebworth Gardens",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Silsoe",
+  "name": "Silsoe Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Gilling",
+  "name": "Gilling Square",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Mollowmere",
+  "name": "Mollowmere Bay",
   "tags": [
    "leafy",
    "upscale"
@@ -1240,13 +1240,13 @@
   ]
  },
  {
-  "name": "Fellwick",
+  "name": "Fellwick Common",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Hallowmere",
+  "name": "Hallowmere Bay",
   "tags": [
    "leafy"
   ],
@@ -1261,45 +1261,45 @@
   ]
  },
  {
-  "name": "Pickwell",
+  "name": "Pickwell Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Galesend",
+  "name": "Galesend Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Orrinmoor",
+  "name": "Orrinmoor Terrace",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Vantle",
+  "name": "Vantle Yards",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Coldrake",
+  "name": "Coldrake Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Ivy Lantern",
+  "name": "Ivy Lantern Gardens",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Sablewick",
+  "name": "Sablewick Wharf",
   "tags": [
    "industrial"
   ],
@@ -1308,38 +1308,38 @@
   ]
  },
  {
-  "name": "Penwithy",
+  "name": "Penwithy Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Abernant",
+  "name": "Abernant Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Duskhollow",
+  "name": "Duskhollow Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Fairmere",
+  "name": "Fairmere Green",
   "tags": [
    "leafy",
    "neutral"
   ]
  },
  {
-  "name": "Stoneyhurst",
+  "name": "Stoneyhurst Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Ottermoor",
+  "name": "Ottermoor Quay",
   "tags": [
    "leafy"
   ],
@@ -1348,67 +1348,67 @@
   ]
  },
  {
-  "name": "Sennet",
+  "name": "Sennet Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Culverhall",
+  "name": "Culverhall Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Rennick",
+  "name": "Rennick Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Gatherley",
+  "name": "Gatherley Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Cambrey",
+  "name": "Cambrey Square",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Hetherington",
+  "name": "Hetherington Court",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Alderwick",
+  "name": "Alderwick Square",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Cragside",
+  "name": "Cragside Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Hardcastle",
+  "name": "Hardcastle Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Starmoor",
+  "name": "Starmoor Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Pennywick",
+  "name": "Pennywick Row",
   "tags": [
    "neutral"
   ]
@@ -1420,31 +1420,31 @@
   ]
  },
  {
-  "name": "Wickerby",
+  "name": "Wickerby Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Oakmantle",
+  "name": "Oakmantle Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Madderly",
+  "name": "Madderly Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Whinmoor",
+  "name": "Whinmoor Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Fernlake",
+  "name": "Fernlake Bay",
   "tags": [
    "leafy",
    "neutral"
@@ -1454,55 +1454,55 @@
   ]
  },
  {
-  "name": "Dunsby",
+  "name": "Dunsby Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Gunnerside",
+  "name": "Gunnerside Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Attercliff",
+  "name": "Attercliff Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Briarwell",
+  "name": "Briarwell Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Quenby",
+  "name": "Quenby Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Kirkhaven",
+  "name": "Kirkhaven Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Smallwood",
+  "name": "Smallwood Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Tenterfield",
+  "name": "Tenterfield Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Cressmoor",
+  "name": "Cressmoor Glade",
   "tags": [
    "leafy"
   ]
@@ -1514,62 +1514,62 @@
   ]
  },
  {
-  "name": "Maskelyne",
+  "name": "Maskelyne Court",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Rushmere",
+  "name": "Rushmere Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Quillet",
+  "name": "Quillet Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Tallowfield",
+  "name": "Tallowfield Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Mistlethorn",
+  "name": "Mistlethorn Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ferncliff",
+  "name": "Ferncliff Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Sparrowgate",
+  "name": "Sparrowgate Green",
   "tags": [
    "leafy",
    "neutral"
   ]
  },
  {
-  "name": "Hollyhock",
+  "name": "Hollyhock Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Wrenwood",
+  "name": "Wrenwood Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Kinnaird",
+  "name": "Kinnaird Lane",
   "tags": [
    "neutral"
   ]
@@ -1588,55 +1588,55 @@
   ]
  },
  {
-  "name": "Sallowmoor",
+  "name": "Sallowmoor Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Grimwold",
+  "name": "Grimwold Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Spurrier",
+  "name": "Spurrier Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Greenlanterns",
+  "name": "Greenlanterns Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Waxwell",
+  "name": "Waxwell Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Clemmow",
+  "name": "Clemmow Court",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Ashgrange",
+  "name": "Ashgrange Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Hollinrake",
+  "name": "Hollinrake Gardens",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dorsetleigh",
+  "name": "Dorsetleigh Court",
   "tags": [
    "neutral"
   ]
@@ -1648,44 +1648,44 @@
   ]
  },
  {
-  "name": "Scrimshaw",
+  "name": "Scrimshaw Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Hazelbeck",
+  "name": "Hazelbeck Heights",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Rattlebrook",
+  "name": "Rattlebrook Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Wilderhope",
+  "name": "Wilderhope Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Lowerby",
+  "name": "Lowerby Glen",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Stonecroft",
+  "name": "Stonecroft Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Burrowby",
+  "name": "Burrowby Lane",
   "tags": [
    "neutral"
   ]
@@ -1698,19 +1698,19 @@
   ]
  },
  {
-  "name": "Haverly",
+  "name": "Haverly Heights",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Brushwood",
+  "name": "Brushwood Glen",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Silvermere",
+  "name": "Silvermere Bay",
   "tags": [
    "leafy",
    "neutral"
@@ -1720,13 +1720,13 @@
   ]
  },
  {
-  "name": "Hornbeam",
+  "name": "Hornbeam Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Stillhaven",
+  "name": "Stillhaven Bay",
   "tags": [
    "neutral"
   ],
@@ -1747,50 +1747,50 @@
   ]
  },
  {
-  "name": "Bellflower",
+  "name": "Bellflower Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Harkwell",
+  "name": "Harkwell Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Wennington",
+  "name": "Wennington Green",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Quarrybrook",
+  "name": "Quarrybrook Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Starcross",
+  "name": "Starcross Court",
   "tags": [
    "neutral",
    "upscale"
   ]
  },
  {
-  "name": "Fairweather",
+  "name": "Fairweather Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ravelstone",
+  "name": "Ravelstone Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Oakenfold",
+  "name": "Oakenfold Street",
   "tags": [
    "neutral"
   ]
@@ -1806,31 +1806,31 @@
   ]
  },
  {
-  "name": "Trailbridge",
+  "name": "Trailbridge Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Maplecross",
+  "name": "Maplecross Court",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Pardoe",
+  "name": "Pardoe Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Cordwainer",
+  "name": "Cordwainer Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Lanternfield",
+  "name": "Lanternfield Glade",
   "tags": [
    "leafy"
   ]
@@ -1842,98 +1842,98 @@
   ]
  },
  {
-  "name": "Thrumwell",
+  "name": "Thrumwell Court",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Lilliesleaf",
+  "name": "Lilliesleaf Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Marrowfield",
+  "name": "Marrowfield Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Cloudhollow",
+  "name": "Cloudhollow Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Hartshorn",
+  "name": "Hartshorn Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Elderberry",
+  "name": "Elderberry Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Wickhampton",
+  "name": "Wickhampton Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Sootwick",
+  "name": "Sootwick Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Vellacott",
+  "name": "Vellacott Glen",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Jadeward",
+  "name": "Jadeward Gardens",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Rainsborough",
+  "name": "Rainsborough Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Whinstone",
+  "name": "Whinstone Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Heronsgate",
+  "name": "Heronsgate Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Cobbles",
+  "name": "Cobbles Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Lindenhurst",
+  "name": "Lindenhurst Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Brackwater",
+  "name": "Brackwater Quay",
   "tags": [
    "neutral"
   ],
@@ -1942,45 +1942,45 @@
   ]
  },
  {
-  "name": "Foxmoor",
+  "name": "Foxmoor Woods",
   "tags": [
    "leafy",
    "neutral"
   ]
  },
  {
-  "name": "Smeltery",
+  "name": "Smeltery Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Nettleham",
+  "name": "Nettleham Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Gillyflower",
+  "name": "Gillyflower Heights",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Rosemoor",
+  "name": "Rosemoor Gardens",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Thimblewell",
+  "name": "Thimblewell Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Halloran",
+  "name": "Halloran Market",
   "tags": [
    "neutral"
   ],
@@ -1989,68 +1989,68 @@
   ]
  },
  {
-  "name": "Fenwold",
+  "name": "Fenwold Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Cinderwell",
+  "name": "Cinderwell Warehouses",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Wakefen",
+  "name": "Wakefen Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Pearlwood",
+  "name": "Pearlwood Heights",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Sunspire",
+  "name": "Sunspire Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Crowsfoot",
+  "name": "Crowsfoot Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dunmallard",
+  "name": "Dunmallard Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Eastholm",
+  "name": "Eastholm Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Gossard",
+  "name": "Gossard Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Thorncliff",
+  "name": "Thorncliff Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Carrowmore",
+  "name": "Carrowmore Quay",
   "tags": [
    "neutral"
   ],
@@ -2059,38 +2059,38 @@
   ]
  },
  {
-  "name": "Sablewood",
+  "name": "Sablewood Heights",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Alderhollow",
+  "name": "Alderhollow Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Wexley",
+  "name": "Wexley Court",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Hollowell",
+  "name": "Hollowell Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Sallymoor",
+  "name": "Sallymoor Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Willowdene",
+  "name": "Willowdene Park",
   "tags": [
    "leafy"
   ]
@@ -2102,55 +2102,55 @@
   ]
  },
  {
-  "name": "Twinspire",
+  "name": "Twinspire Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Lanchester",
+  "name": "Lanchester Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dunmoor",
+  "name": "Dunmoor Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Glasshill",
+  "name": "Glasshill Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Grovesend",
+  "name": "Grovesend Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Thistlebank",
+  "name": "Thistlebank Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Pennyroyal",
+  "name": "Pennyroyal Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Quickbeam",
+  "name": "Quickbeam Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Hammersmere",
+  "name": "Hammersmere Quay",
   "tags": [
    "neutral"
   ],
@@ -2165,110 +2165,110 @@
   ]
  },
  {
-  "name": "Feathering",
+  "name": "Feathering Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Waxhaven",
+  "name": "Waxhaven Heights",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Kellston",
+  "name": "Kellston Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Pemberwick",
+  "name": "Pemberwick Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Tallowbrook",
+  "name": "Tallowbrook Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Honeyhill",
+  "name": "Honeyhill Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Rookhurst",
+  "name": "Rookhurst Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Oatlands",
+  "name": "Oatlands Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Hollyoak",
+  "name": "Hollyoak Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Gorsebrook",
+  "name": "Gorsebrook Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Harrowby",
+  "name": "Harrowby Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Merrifield",
+  "name": "Merrifield Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Thornhollow",
+  "name": "Thornhollow Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Vesterly",
+  "name": "Vesterly Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Penhollow",
+  "name": "Penhollow Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Dellford",
+  "name": "Dellford Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Quillon",
+  "name": "Quillon Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Lightwater",
+  "name": "Lightwater Quay",
   "tags": [
    "neutral",
    "upscale"
@@ -2278,7 +2278,7 @@
   ]
  },
  {
-  "name": "Brackenhill",
+  "name": "Brackenhill Lane",
   "tags": [
    "neutral"
   ]
@@ -2290,44 +2290,44 @@
   ]
  },
  {
-  "name": "Forgemouth",
+  "name": "Forgemouth Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Glenmorrow",
+  "name": "Glenmorrow Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Oxeye",
+  "name": "Oxeye Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Thimbleby",
+  "name": "Thimbleby Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Honeysett",
+  "name": "Honeysett Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Mistwood",
+  "name": "Mistwood Green",
   "tags": [
    "leafy",
    "neutral"
   ]
  },
  {
-  "name": "Gildenhall",
+  "name": "Gildenhall Lane",
   "tags": [
    "neutral"
   ]
@@ -2339,38 +2339,38 @@
   ]
  },
  {
-  "name": "Orchardle",
+  "name": "Orchardle Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Anvilcross",
+  "name": "Anvilcross Foundry",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Pennywell",
+  "name": "Pennywell Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Oss",
+  "name": "Oss Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Tremaine",
+  "name": "Tremaine Gardens",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Bodkin",
+  "name": "Bodkin Wharf",
   "tags": [
    "industrial"
   ],
@@ -2379,38 +2379,38 @@
   ]
  },
  {
-  "name": "Quoit",
+  "name": "Quoit Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Lavelle",
+  "name": "Lavelle Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Sarn",
+  "name": "Sarn Docks",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Pardon",
+  "name": "Pardon Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Umbrey",
+  "name": "Umbrey Park",
   "tags": [
    "leafy",
    "neutral"
   ]
  },
  {
-  "name": "Hesketh",
+  "name": "Hesketh Street",
   "tags": [
    "neutral"
   ],
@@ -2419,7 +2419,7 @@
   ]
  },
  {
-  "name": "Corran",
+  "name": "Corran Quay",
   "tags": [
    "leafy"
   ],
@@ -2434,7 +2434,7 @@
   ]
  },
  {
-  "name": "Ketch",
+  "name": "Ketch Wharf",
   "tags": [
    "industrial"
   ],
@@ -2443,45 +2443,45 @@
   ]
  },
  {
-  "name": "Ffynnon",
+  "name": "Ffynnon Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Mossel",
+  "name": "Mossel Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Starn",
+  "name": "Starn Works",
   "tags": [
    "neutral",
    "industrial"
   ]
  },
  {
-  "name": "Greaves",
+  "name": "Greaves Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Ilex",
+  "name": "Ilex Gardens",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Jory",
+  "name": "Jory Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Marrock",
+  "name": "Marrock Docks",
   "tags": [
    "industrial"
   ]
@@ -2493,7 +2493,7 @@
   ]
  },
  {
-  "name": "Saltonstall",
+  "name": "Saltonstall Quay",
   "tags": [
    "neutral"
   ],
@@ -2502,49 +2502,49 @@
   ]
  },
  {
-  "name": "Dulce",
+  "name": "Dulce Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Verity",
+  "name": "Verity Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Pilar",
+  "name": "Pilar Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Cassock",
+  "name": "Cassock Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Thewlis",
+  "name": "Thewlis Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Brisa",
+  "name": "Brisa Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Okewood",
+  "name": "Okewood Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Rhoda",
+  "name": "Rhoda Market",
   "tags": [
    "upscale"
   ],
@@ -2553,7 +2553,7 @@
   ]
  },
  {
-  "name": "Ancre",
+  "name": "Ancre Wharf",
   "tags": [
    "industrial"
   ],
@@ -2562,73 +2562,73 @@
   ]
  },
  {
-  "name": "Sixpence",
+  "name": "Sixpence Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Quennell",
+  "name": "Quennell Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Lorn",
+  "name": "Lorn Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Ysolde",
+  "name": "Ysolde Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Fettle",
+  "name": "Fettle Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Morrow",
+  "name": "Morrow Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Dacre",
+  "name": "Dacre Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Soren",
+  "name": "Soren Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Mabry",
+  "name": "Mabry Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ravi",
+  "name": "Ravi Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Winterbourne",
+  "name": "Winterbourne Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Quiver",
+  "name": "Quiver Quay",
   "tags": [
    "neutral"
   ],
@@ -2637,31 +2637,31 @@
   ]
  },
  {
-  "name": "Lucan",
+  "name": "Lucan Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Tyrell",
+  "name": "Tyrell Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Eulalie",
+  "name": "Eulalie Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Mosca",
+  "name": "Mosca Warehouses",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Kessock",
+  "name": "Kessock Bay",
   "tags": [
    "neutral"
   ],
@@ -2670,55 +2670,55 @@
   ]
  },
  {
-  "name": "Roan",
+  "name": "Roan Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Benedek",
+  "name": "Benedek Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Colm",
+  "name": "Colm Docks",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Sennen",
+  "name": "Sennen Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Pax",
+  "name": "Pax Heights",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Quarle",
+  "name": "Quarle Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Tiernan",
+  "name": "Tiernan Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Redding",
+  "name": "Redding Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Saffi",
+  "name": "Saffi Bay",
   "tags": [
    "neutral"
   ],
@@ -2727,14 +2727,14 @@
   ]
  },
  {
-  "name": "Lucerne",
+  "name": "Lucerne Heights",
   "tags": [
    "leafy",
    "upscale"
   ]
  },
  {
-  "name": "Haddock",
+  "name": "Haddock Wharf",
   "tags": [
    "industrial"
   ],
@@ -2743,31 +2743,31 @@
   ]
  },
  {
-  "name": "Dorothea",
+  "name": "Dorothea Court",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Esker",
+  "name": "Esker Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Brogan",
+  "name": "Brogan Mills",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Tamsyn",
+  "name": "Tamsyn Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Gillion",
+  "name": "Gillion Quay",
   "tags": [
    "neutral"
   ],
@@ -2776,25 +2776,25 @@
   ]
  },
  {
-  "name": "Fitch",
+  "name": "Fitch Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Odell",
+  "name": "Odell Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Sadler",
+  "name": "Sadler Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Crannog",
+  "name": "Crannog Quay",
   "tags": [
    "leafy"
   ],
@@ -2803,13 +2803,13 @@
   ]
  },
  {
-  "name": "Halden",
+  "name": "Halden Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Dace",
+  "name": "Dace Wharf",
   "tags": [
    "industrial"
   ],
@@ -2818,49 +2818,49 @@
   ]
  },
  {
-  "name": "Tarragon",
+  "name": "Tarragon Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Pimento",
+  "name": "Pimento Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Caddy",
+  "name": "Caddy Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Iveson",
+  "name": "Iveson Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Zillah",
+  "name": "Zillah Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Gilroy",
+  "name": "Gilroy Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Ravenel",
+  "name": "Ravenel Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Kinsey",
+  "name": "Kinsey Bay",
   "tags": [
    "neutral"
   ],
@@ -2869,49 +2869,49 @@
   ]
  },
  {
-  "name": "Bellamy",
+  "name": "Bellamy Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Scoria",
+  "name": "Scoria Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Wrightson",
+  "name": "Wrightson Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Ottoline",
+  "name": "Ottoline Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Penny Lark",
+  "name": "Penny Lark Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Coyle",
+  "name": "Coyle Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Haverford",
+  "name": "Haverford Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Ismay",
+  "name": "Ismay Quay",
   "tags": [
    "leafy"
   ],
@@ -2920,31 +2920,31 @@
   ]
  },
  {
-  "name": "Thackray",
+  "name": "Thackray Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Lisbet",
+  "name": "Lisbet Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Dallam",
+  "name": "Dallam Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Skelton",
+  "name": "Skelton Docks",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Elverd",
+  "name": "Elverd Wharf",
   "tags": [
    "neutral"
   ],
@@ -2953,43 +2953,43 @@
   ]
  },
  {
-  "name": "Furlong",
+  "name": "Furlong Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ansel",
+  "name": "Ansel Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Mourier",
+  "name": "Mourier Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Haskett",
+  "name": "Haskett Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Trewin",
+  "name": "Trewin Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Benning",
+  "name": "Benning Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Wyler",
+  "name": "Wyler Wharf",
   "tags": [
    "industrial"
   ],
@@ -2998,13 +2998,13 @@
   ]
  },
  {
-  "name": "Tolland",
+  "name": "Tolland Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Marisol",
+  "name": "Marisol Street",
   "tags": [
    "neutral"
   ]
@@ -3016,7 +3016,7 @@
   ]
  },
  {
-  "name": "Ouseburn",
+  "name": "Ouseburn Wharf",
   "tags": [
    "upscale"
   ],
@@ -3025,49 +3025,49 @@
   ]
  },
  {
-  "name": "Pelletier",
+  "name": "Pelletier Row",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Gantt",
+  "name": "Gantt Docks",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Flora Vine",
+  "name": "Flora Vine Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Iden",
+  "name": "Iden Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Corrado",
+  "name": "Corrado Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Stellan",
+  "name": "Stellan Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Anuja",
+  "name": "Anuja Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Sorley",
+  "name": "Sorley Quay",
   "tags": [
    "neutral"
   ],
@@ -3076,55 +3076,55 @@
   ]
  },
  {
-  "name": "Kells",
+  "name": "Kells Warehouses",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Dorn",
+  "name": "Dorn Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ruttle",
+  "name": "Ruttle Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Yeardley",
+  "name": "Yeardley Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Mahlon",
+  "name": "Mahlon Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Bramah",
+  "name": "Bramah Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Eskdale",
+  "name": "Eskdale Docks",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Lusk",
+  "name": "Lusk Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Okonkwo",
+  "name": "Okonkwo Terrace",
   "tags": [
    "upscale"
   ]
@@ -3136,19 +3136,19 @@
   ]
  },
  {
-  "name": "Elsa",
+  "name": "Elsa Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Hanlan",
+  "name": "Hanlan Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Torvald",
+  "name": "Torvald Wharf",
   "tags": [
    "industrial"
   ],
@@ -3157,37 +3157,37 @@
   ]
  },
  {
-  "name": "Ritter",
+  "name": "Ritter Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Lazlo",
+  "name": "Lazlo Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Quimby",
+  "name": "Quimby Docks",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Mireille",
+  "name": "Mireille Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Stroud",
+  "name": "Stroud Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Adair",
+  "name": "Adair Bay",
   "tags": [
    "upscale"
   ],
@@ -3196,31 +3196,31 @@
   ]
  },
  {
-  "name": "Plumley",
+  "name": "Plumley Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Crispin",
+  "name": "Crispin Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dorado",
+  "name": "Dorado Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Iseult",
+  "name": "Iseult Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Yvain",
+  "name": "Yvain Bay",
   "tags": [
    "leafy"
   ],
@@ -3229,31 +3229,31 @@
   ]
  },
  {
-  "name": "Fontaine",
+  "name": "Fontaine Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Pinter",
+  "name": "Pinter Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Vashti",
+  "name": "Vashti Heights",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Hendry",
+  "name": "Hendry Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Coe",
+  "name": "Coe Wharf",
   "tags": [
    "industrial"
   ],
@@ -3262,25 +3262,25 @@
   ]
  },
  {
-  "name": "Corcoran",
+  "name": "Corcoran Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Bruen",
+  "name": "Bruen Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Oakes",
+  "name": "Oakes Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Kiernan",
+  "name": "Kiernan Bay",
   "tags": [
    "neutral"
   ],
@@ -3289,91 +3289,31 @@
   ]
  },
  {
-  "name": "Ozias",
+  "name": "Ozias Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Lilith",
+  "name": "Lilith Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Dagny",
+  "name": "Dagny Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Thorvald",
+  "name": "Thorvald Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Ansley",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Bellwood",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Teodor",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Hollis",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Osric",
-  "tags": [
-   "leafy"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Clementine",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Kasimir",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Ferrante",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Marlin",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Haldane",
+  "name": "Ansley Quay",
   "tags": [
    "upscale"
   ],
@@ -3382,58 +3322,25 @@
   ]
  },
  {
-  "name": "Ruskin",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Corbel",
+  "name": "Bellwood Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Iphigenia",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Dunsany",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Beatrix",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Halvorsen",
+  "name": "Teodor Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Rafferty",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Doyle",
+  "name": "Hollis Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Wendel",
+  "name": "Osric Quay",
   "tags": [
    "leafy"
   ],
@@ -3442,52 +3349,31 @@
   ]
  },
  {
-  "name": "Mabon",
+  "name": "Clementine Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Ketil",
+  "name": "Kasimir Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Solace",
+  "name": "Ferrante Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Archibald",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Nadia",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Ottery",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Lorimer",
+  "name": "Marlin Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Caspian",
+  "name": "Haldane Wharf",
   "tags": [
    "upscale"
   ],
@@ -3496,31 +3382,25 @@
   ]
  },
  {
-  "name": "Nyx",
+  "name": "Ruskin Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Fenella",
+  "name": "Corbel Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dorrie",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Ulla",
+  "name": "Iphigenia Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Bevan",
+  "name": "Dunsany Quay",
   "tags": [
    "industrial"
   ],
@@ -3529,229 +3409,31 @@
   ]
  },
  {
-  "name": "Ardith",
+  "name": "Beatrix Glade",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Sisley",
+  "name": "Halvorsen Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Maren",
+  "name": "Rafferty Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Corin",
+  "name": "Doyle Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Hatteras",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Benedikt",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Foley",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Rosalind",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Hendon",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Idris",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Marigold",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Gwyn",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Tovey",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Peregrine",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Meier",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Pilkington",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Otto",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Bartholomew",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Kestrel",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Wolcott",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Calla",
-  "tags": [
-   "upscale"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Faulkner",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Ysabel",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Remy",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Dunstan",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Juniper",
-  "tags": [
-   "industrial"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Hobart",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Lowry",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Ilsa",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Nolan",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Tybalt",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Ravensong",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Aldous",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Maddox",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Ruthven",
+  "name": "Wendel Wharf",
   "tags": [
    "leafy"
   ],
@@ -3760,31 +3442,52 @@
   ]
  },
  {
-  "name": "Gustav",
+  "name": "Mabon Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Briony",
+  "name": "Ketil Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Esme",
-  "tags": [
-   "neutral"
-  ]
- },
- {
-  "name": "Caddell",
+  "name": "Solace Park",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Kirsten",
+  "name": "Archibald Quay",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Nadia Yards",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Ottery Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Lorimer Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Caspian Wharf",
   "tags": [
    "upscale"
   ],
@@ -3793,7 +3496,304 @@
   ]
  },
  {
-  "name": "Halloway",
+  "name": "Nyx Works",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Fenella Glade",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Dorrie Street",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Ulla Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Bevan Wharf",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Ardith Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Sisley Street",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Maren Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Corin Works",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Hatteras Bay",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Benedikt Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Foley Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Rosalind Works",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Hendon Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Idris Quay",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Marigold Yards",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Gwyn Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Tovey Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Peregrine Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Meier Wharf",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Pilkington Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Otto Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Bartholomew Works",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Kestrel Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Wolcott Glade",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Calla Quay",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Faulkner Works",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Ysabel Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Remy Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Dunstan Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Juniper Quay",
+  "tags": [
+   "industrial"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Hobart Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Lowry Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Ilsa Docks",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Nolan Bay",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Tybalt Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Ravensong Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Aldous Docks",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Maddox Lane",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Ruthven Quay",
+  "tags": [
+   "leafy"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Gustav Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Briony Works",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Esme Row",
+  "tags": [
+   "neutral"
+  ]
+ },
+ {
+  "name": "Caddell Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Kirsten Quay",
+  "tags": [
+   "upscale"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Halloway Market",
   "tags": [
    "industrial"
   ],
@@ -3802,25 +3802,25 @@
   ]
  },
  {
-  "name": "Yorick",
+  "name": "Yorick Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Fidel",
+  "name": "Fidel Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Bronwen",
+  "name": "Bronwen Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Garnier",
+  "name": "Garnier Wharf",
   "tags": [
    "industrial"
   ],
@@ -3829,58 +3829,31 @@
   ]
  },
  {
-  "name": "Cassius",
+  "name": "Cassius Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Lenka",
+  "name": "Lenka Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Wilde",
+  "name": "Wilde Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Tomas",
+  "name": "Tomas Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Corrigan",
-  "tags": [
-   "neutral"
-  ],
-  "geo": [
-   "water"
-  ]
- },
- {
-  "name": "Sigrid",
-  "tags": [
-   "leafy"
-  ]
- },
- {
-  "name": "Ambrose",
-  "tags": [
-   "upscale"
-  ]
- },
- {
-  "name": "Bettina",
-  "tags": [
-   "industrial"
-  ]
- },
- {
-  "name": "Parkes",
+  "name": "Corrigan Bay",
   "tags": [
    "neutral"
   ],
@@ -3889,31 +3862,58 @@
   ]
  },
  {
-  "name": "Oriana",
+  "name": "Sigrid Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Dashiell",
+  "name": "Ambrose Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Florian",
+  "name": "Bettina Yards",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Wrenna",
+  "name": "Parkes Bay",
+  "tags": [
+   "neutral"
+  ],
+  "geo": [
+   "water"
+  ]
+ },
+ {
+  "name": "Oriana Woods",
+  "tags": [
+   "leafy"
+  ]
+ },
+ {
+  "name": "Dashiell Terrace",
+  "tags": [
+   "upscale"
+  ]
+ },
+ {
+  "name": "Florian Works",
+  "tags": [
+   "industrial"
+  ]
+ },
+ {
+  "name": "Wrenna Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Gideon",
+  "name": "Gideon Quay",
   "tags": [
    "leafy"
   ],
@@ -3922,31 +3922,31 @@
   ]
  },
  {
-  "name": "Lucinda",
+  "name": "Lucinda Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Montague",
+  "name": "Montague Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Ivo",
+  "name": "Ivo Street",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Rhiannon",
+  "name": "Rhiannon Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Tessaly",
+  "name": "Tessaly Wharf",
   "tags": [
    "upscale"
   ],
@@ -3955,31 +3955,31 @@
   ]
  },
  {
-  "name": "Halsey",
+  "name": "Halsey Works",
   "tags": [
    "industrial"
   ]
  },
  {
-  "name": "Leontine",
+  "name": "Leontine Lane",
   "tags": [
    "neutral"
   ]
  },
  {
-  "name": "Benicio",
+  "name": "Benicio Woods",
   "tags": [
    "leafy"
   ]
  },
  {
-  "name": "Ariadne",
+  "name": "Ariadne Terrace",
   "tags": [
    "upscale"
   ]
  },
  {
-  "name": "Crabtree",
+  "name": "Crabtree Wharf",
   "tags": [
    "industrial"
   ],
@@ -3988,7 +3988,7 @@
   ]
  },
  {
-  "name": "Myles",
+  "name": "Myles Street",
   "tags": [
    "neutral"
   ]
