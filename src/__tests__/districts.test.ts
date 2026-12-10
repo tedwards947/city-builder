@@ -148,7 +148,7 @@ describe('drawing districts', () => {
     pass(w, 6);
     expect(districtBorderHash(w)).toBe(hash);
     for (const e of districtStabilityProbe(w).evaluations.slice(1)) {
-      expect(e).toMatchObject({ districts: 3, patchesSwitched: 0, lotsSwitched: 0, patchesJoined: 0, patchesLeft: 0, births: 0, deaths: 0, anchorMoves: 0, flips: 0 });
+      expect(e).toMatchObject({ districts: 3, patchesSwitched: 0, lotsSwitched: 0, patchesJoined: 0, patchesLeft: 0, births: 0, deaths: 0, revived: 0, anchorMoves: 0, flips: 0 });
     }
     expect(districtStabilityProbe(w).evaluations[0]).toMatchObject({ births: 3, districts: 3 });
     expect(districtStabilityProbe(w).evaluations.length).toBe(7);
@@ -216,8 +216,22 @@ describe('drawing districts', () => {
     clear(w, 60, 40, 74, 54);
     pass(w);
     expect(districts(w).length).toBe(1);
-    expect(lastEval(w)).toMatchObject({ deaths: 1, districts: 1 });
-    expect(w.districts.length).toBe(2);                            // its record and name wait
+    expect(lastEval(w)).toMatchObject({ deaths: 1, districts: 1, revived: 0 });
+    expect(w.districts.length).toBe(2);                            // dormant: its record and name wait
+    const dormant = w.districts[1], name = dormant.name;
+    expect(dormant.gone).toBe(Math.floor(w.tick / BALANCE.ticksPerDay));
+    expect(deserialize(serialize(w)).districts[1]).toEqual(dormant);
+    hood(w, 80, 4);                                                // a new district elsewhere never gets the dormant name
+    pass(w);
+    expect(w.districts.length).toBe(3);
+    expect(w.districts[2].name).not.toBe(name);
+    expect(w.districts[1].gone).toBeDefined();
+    hood(w, 60, 40);                                               // rebuilt on its old spot: the old district, name and all
+    pass(w);
+    expect(lastEval(w)).toMatchObject({ revived: 1, births: 0 });
+    expect(w.districts.length).toBe(3);
+    expect(w.districts[1]).toEqual({ tile: dormant.tile, name, day: dormant.day });
+    expect(districtAt(w, 61, 41)!.nameIndex).toBe(name);
   });
 
   it('the system draws on the first day and then every evalEveryDays', () => {

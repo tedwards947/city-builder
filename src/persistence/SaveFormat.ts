@@ -120,7 +120,7 @@ export interface WorldSnapshot {
    * `districts`, named before the trait checks and for every player: that key is no longer read or written, so
    * those cities are named afresh once districts are on for them.
    */
-  namedDistricts?: { tile: number; name: number; day: number }[];
+  namedDistricts?: { tile: number; name: number; day: number; gone?: number }[];
   /**
    * world.districtOwn (sim/districts.ts): the districts' outlines, as the patch size and runs of (owner, count)
    * over the patches, owner an index into namedDistricts or -1. Added without a version bump: missing (or made

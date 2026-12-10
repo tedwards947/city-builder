@@ -25,7 +25,8 @@
 //                     too empty, has NO district: not every lot is in one.
 //                Nothing is ever recomputed from scratch, so loading a city never moves a border, and an
 //                anchor never moves. A district under `keepShare` × `minLots` lots is not listed (its record
-//                and name wait for it).
+//                and name wait for it). One that loses its last patch is DORMANT (`gone`: the day): its name
+//                is never given to another place, and building again on its anchor's patch brings it back.
 //   Character    Its lots' vibe layers averaged, as three axes from -1 to 1, each end kept only where the city
 //                bears it out (the layers alone mislead: no parks reads as far below neutral on green as some
 //                industry, and the egalitarian layer is how EVEN home values are, not how high):
@@ -57,8 +58,13 @@ import { DAYS_PER_YEAR, establishedAfterYears } from './established';
 
 export type DistrictTrait = 'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale';
 export interface DistrictAxes { green: number; planned: number; affordable: number }
-/** A saved district: its anchor lot (a tile index), its name's index in the name list (-1: not named yet), the game day it formed. */
-export interface SavedDistrict { tile: number; name: number; day: number }
+/**
+ * A saved district: its anchor lot (a tile index), its name's index in the name list (-1: not named yet), the
+ * game day it formed, and, while it is DORMANT (it lost its last patch: every building in it came down), the
+ * day that happened. A dormant record keeps its anchor and its name: the name is never given to another place,
+ * and a district that grows again from the anchor's patch is the old one, name and all.
+ */
+export interface SavedDistrict { tile: number; name: number; day: number; gone?: number }
 
 export interface District {
   /** Its anchor lot's tile index: the same for the district's whole life. */
@@ -341,8 +347,8 @@ export interface DistrictEvaluation {
   patchesSwitched: number; lotsSwitched: number;
   /** Patches with no district that joined one (new districts' patches are not counted), and patches that left for none. */
   patchesJoined: number; patchesLeft: number;
-  /** Districts formed, and districts that lost their last patch. */
-  births: number; deaths: number;
+  /** Districts formed, districts that lost their last patch (now dormant), and dormant ones that grew again from their anchor. */
+  births: number; deaths: number; revived: number;
   /** Anchors that moved: always 0 by design (an anchor is a fixed tile). */
   anchorMoves: number;
   /** Patches that went back to a district they had left within the last 3 passes. */
@@ -403,7 +409,7 @@ function grow(m: Patches, own: Int16Array, taken: Uint8Array, seed: number): { p
  */
 export function redrawDistricts(world: World, m: Patches = measure(world)): void {
   const c = cfg(), own = ownOf(world, m.n), probe = probeOf(world), pass = ++probe.passes, nb: number[] = [], ring: number[] = [];
-  const ev: DistrictEvaluation = { day: dayOf(world), districts: 0, patchesSwitched: 0, lotsSwitched: 0, patchesJoined: 0, patchesLeft: 0, births: 0, deaths: 0, anchorMoves: 0, flips: 0 };
+  const ev: DistrictEvaluation = { day: dayOf(world), districts: 0, patchesSwitched: 0, lotsSwitched: 0, patchesJoined: 0, patchesLeft: 0, births: 0, deaths: 0, revived: 0, anchorMoves: 0, flips: 0 };
   const had = new Uint8Array(world.districts.length);
   for (let q = 0; q < m.n; q++) if (own[q] >= 0 && own[q] < had.length) had[own[q]] = 1;
   const leave = (q: number) => { probe.left.set(q, { from: own[q], pass }); own[q] = -1; };
@@ -518,7 +524,13 @@ export function redrawDistricts(world: World, m: Patches = measure(world)): void
 
   const has = new Uint8Array(world.districts.length);
   for (let q = 0; q < m.n; q++) if (own[q] >= 0) has[own[q]] = 1;
-  for (let k = 0; k < has.length; k++) { if (has[k]) ev.districts++; else if (k < had.length && had[k]) ev.deaths++; }
+  for (let k = 0; k < has.length; k++) {
+    const d = world.districts[k];
+    if (has[k]) {
+      ev.districts++;
+      if (d.gone !== undefined) { delete d.gone; ev.revived++; }    // rebuilt on its old spot: the old district again
+    } else if (k < had.length && had[k]) { d.gone = ev.day; ev.deaths++; }
+  }
   for (const [q, was] of probe.left) if (pass - was.pass > 3) probe.left.delete(q);
   probe.evaluations.push(ev);
   if (probe.evaluations.length > KEPT_EVALUATIONS) probe.evaluations.shift();
@@ -619,7 +631,8 @@ export function cleanDistricts(raw: unknown, tiles: number): SavedDistrict[] {
     if (!(tile >= 0 && tile < tiles) || anchors.has(tile)) continue;
     if (!(name >= 0) || names.has(name)) name = -1;
     anchors.add(tile); if (name >= 0) names.add(name);
-    out.push({ tile, name, day });
+    const gone = Math.floor(Number(r?.gone));
+    out.push(gone >= 0 && r?.gone !== undefined && r?.gone !== null ? { tile, name, day, gone } : { tile, name, day });
   }
   return out;
 }
