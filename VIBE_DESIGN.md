@@ -37,7 +37,7 @@ The owner rejected "numbers" effects (residents wanting different things, landma
 **Build order (proposal):** named districts + identity strength (engine, small) → destinations (engine; visitor traffic exists) → mini-events (engine, on the framework) → rare buildings (engine + graphics art) → style sets (graphics, art-heavy, can run in parallel).
 
 ## Built so far
-- **Named districts + identity strength** (engine, 2026-12-09; `sim/districts.ts`, AGENT.md "Named districts"): 24-tile blocks with enough built lots; traits and a strength number from the three axes; a saved, seeded, unique name from `src/data/districtNames`; an Inspect line. Map labels are graphics'. Nothing in the simulation reads districts yet.
+- **Named districts + identity strength** (engine, 2026-12-09/10; `sim/districts.ts`, AGENT.md "Named districts"; debug-only until the labels and reviewed names are in): districts are drawn by vibe as groups of 4 × 4-tile patches, edited once a game month with hysteresis and saved, so borders are stable and names stay on their anchor lot; land that is too small, too mixed or too empty has no district. Traits (each end checked against the city), a strength number, Historic when most lots are established (display only), a saved, seeded, unique name from `src/data/districtNames`, an Inspect line, and a stability probe for ENGINEER 3. Map labels and outlines are graphics'. Nothing in the simulation reads districts yet.
 
 ## Explaining it (TODO y)
 - District labels on the map at district zoom, named by personality ("Leafy Heights"?).

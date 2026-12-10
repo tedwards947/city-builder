@@ -282,6 +282,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     district: {
       trait: { green: "绿地", industrial: "工业", planned: "规划", organic: "自然形成", affordable: "平价", upscale: "高档" },
       mixed: "混合",
+      historic: "历史",
       unnamed: "未命名街区",
     },
     badge: {

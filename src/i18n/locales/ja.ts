@@ -226,6 +226,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     district: {
       trait: { green: "緑地", industrial: "工業", planned: "計画型", organic: "自然発生", affordable: "手頃", upscale: "高級" },
       mixed: "混合",
+      historic: "歴史的",
       unnamed: "名称未設定の地区",
     },
     badge: {

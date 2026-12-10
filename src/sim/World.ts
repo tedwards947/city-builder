@@ -275,6 +275,8 @@ export class World {
   happeningResults: HappeningResult[] = [];
   /** Named districts (sim/districts.ts): each one's anchor lot, name index and the day it formed. Saved. */
   districts: SavedDistrict[] = [];
+  /** Which district each patch is in (sim/districts.ts): an index into `districts`, -1 for none; empty until first drawn. Saved. */
+  districtOwn: Int16Array = new Int16Array(0);
   nextHappeningId = 1;
   /** Disasters: Off (the default; no disasters), Mild, Normal or Harsh (DISASTERS_DESIGN.md). Chosen at New City. Saved. */
   disasters: DisasterLevel = 'off';
