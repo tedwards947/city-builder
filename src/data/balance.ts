@@ -548,6 +548,9 @@ export const BALANCE = {
     // Police (4) and fire (5) too since the pacing change (owner, 2026-11-20): a growing
     // district needs another station, not just one in reach.
     capacity: { 4: 3000, 5: 4000, 6: 4000, 7: 8000 } as Record<number, number>,
+    // Police, fire, school and hospital coverage crosses freeways, on and off at ramps, freeway ends and
+    // cloverleafs (sim/serviceWalk.ts): this many deck tiles count as one road step of reach [1–8]. Parks do not cross.
+    freewayTilesPerStep: 4,
   },
   // Running costs that grow with the city (sim/runningCost.ts; owner, 2026-11-20, pacing
   // option A): on top of each building's fixed upkeep, a day's cost per resident a police
