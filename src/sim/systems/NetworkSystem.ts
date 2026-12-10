@@ -24,7 +24,7 @@ const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;   // as in sim/freeway.ts
 
 export class NetworkSystem {
   /** world.freewayVersion and the pieces standing, as of the last rebuild: a freeway change rebuilds the networks too. */
-  private _freewayKey = -1;
+  private _freewayKey: number | null = null;
 
   private _key(world: World): number {
     let key = Math.imul(world.freewayVersion + 1, 0x9e3779b1) | 0;
@@ -39,7 +39,8 @@ export class NetworkSystem {
 
   update(world: World): void {
     const freewayKey = this._key(world);
-    if (!world.roadNetDirty && freewayKey === this._freewayKey) return;
+    // (The first time, with the roads not dirty, the networks as they stand are taken as right: a load marks them dirty.)
+    if (!world.roadNetDirty && (this._freewayKey === null || freewayKey === this._freewayKey)) { this._freewayKey = freewayKey; return; }
     world.roadNetDirty = false;
     this._freewayKey = freewayKey;
     const { width, height } = world.grid;
