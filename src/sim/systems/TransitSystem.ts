@@ -1241,7 +1241,7 @@ export class TransitSystem {
       // round's until _merge; the scratch arrays between the pieces are this system's own, and nothing else
       // of traffic runs while it is paused (steps).
       yield;
-      const wanted = this._inject(world, field, def.origin, rate, this._flow, marketReach(def), this._extraTripCount[k] > 0 ? def.key : undefined, scale);
+      const wanted = this._inject(world, field, def.origin, rate, this._flow, marketReach(def), this._extraTripCount[k] > 0 ? def.key : undefined, scale, def.reachUncongested === true);
       const limited = def.limited === true && def.dest === NO_ZONE;
       // A limited market: each door's room's worth sets out; the rest wait in _retryFlow for a second try.
       const unlimitedDoor = limited && def.limitedAtEntriesOnly === true ? (ri: number) => !isEntryTile(world, ri) : undefined;
@@ -1490,13 +1490,63 @@ export class TransitSystem {
     return table;
   }
 
+  private _freeCost: Float32Array | null = null;
+  private _freeTime: Float32Array | null = null;
+
+  /**
+   * For every node of `field`'s map: the time to its door along the way the map gives, with every tile at its
+   * UNCONGESTED cost (a road's class, a freeway's or a piece's own time, a track tile's with its ramp and
+   * junction; boarding and transfer times as they are). Worked out from the map as flooded (each node after
+   * its parent), so it costs one pass over the nodes and no second flood. Only for a market whose reach is
+   * judged this way (MarketDef.reachUncongested).
+   */
+  private _freeTimes(world: World, field: TrafficField): Float32Array {
+    const cost = this._cost, nn = cost.length;
+    const free = this._freeCost && this._freeCost.length === nn ? this._freeCost : (this._freeCost = new Float32Array(nn));
+    const out = this._freeTime && this._freeTime.length === nn ? this._freeTime : (this._freeTime = new Float32Array(nn));
+    // Each node's uncongested cost (never above what it costs now).
+    const roadClass = world.layers.roadClass, classCost = this._classCost;
+    const roads = this._roads, roadCount = this._roadCount;
+    for (let k = 0; k < roadCount; k++) { const i = roads[k]; free[i] = Math.min(cost[i], classCost[roadClass[i]]); }
+    if (this._fwCount > 0) {
+      const fwNodes = this._fwNodes, leads = this._fwLeads, pieceKind = this._pieceKind, pcTime = this._pcTime, slot = FREEWAY_SLOT * this._n;
+      const speed = BALANCE.freeway.speedMult, fwBase = 1 / (speed > 0 ? speed : 1);
+      for (let q = 0; q < this._fwCount; q++) {
+        const node = fwNodes[q];
+        free[node] = Math.min(cost[node], q < leads ? fwBase : pcTime[pieceKind[node - slot]]);
+      }
+    }
+    if (this._railCount > 0) {
+      const RL = BALANCE.rail, n = this._n, kind = this._railKind, ramp = this._railRamp, nodes = this._railNodes;
+      const base = 1 / (RL.speedMult > 0 ? RL.speedMult : 1), rampTime = RL.rampTime > 0 ? RL.rampTime : 0;
+      for (let q = 0; q < this._railCount; q++) {
+        const node = nodes[q], i = node - n, c = kind[i];
+        let time = base;
+        if (ramp[i]) time += rampTime;
+        if (c === 3) time += RL.junction3.delay; else if (c >= 4) time += RL.junction4.delay;
+        free[node] = Math.min(cost[node], time);
+      }
+    }
+    // Along the map: a step costs half of each tile, plus the boarding or join time (what is left of the step
+    // once the tiles' congested halves are taken off).
+    const { order, parent, dist, count } = field;
+    for (let k = 0; k < count; k++) {
+      const i = order[k], p = parent[i];
+      if (p < 0) { out[i] = dist[i]; continue; }
+      const extra = dist[i] - dist[p] - (cost[p] + cost[i]) * 0.5;
+      out[i] = out[p] + (free[p] + free[i]) * 0.5 + (extra > 0 ? extra : 0);
+    }
+    return out;
+  }
+
   /**
    * Put each origin zone's trips on its best adjacent road. Returns the total.
    * An origin further than `reach` from the nearest door sends nothing. With
    * `market` given, the trips buildings send in it are added too, each times
-   * `scale`, straight onto the road tiles they start from.
+   * `scale`, straight onto the road tiles they start from. `freeReach`: the reach is judged on the uncongested
+   * time of the way there (MarketDef.reachUncongested).
    */
-  private _inject(world: World, field: TrafficField, originZone: number, rate: number, flow: Float32Array, reach = Infinity, market?: MarketKey, scale = 1): number {
+  private _inject(world: World, field: TrafficField, originZone: number, rate: number, flow: Float32Array, reach = Infinity, market?: MarketKey, scale = 1, freeReach = false): number {
     const zone = world.layers.zone;
     const dev  = world.layers.devLevel;
     const roadClass = world.layers.roadClass;
@@ -1509,6 +1559,7 @@ export class TransitSystem {
     let total = 0, stranded = 0;
     if (rate !== 0) {
       const access = this._lotAccess(world), dist = field.dist;
+      const far = freeReach && reach < Infinity && !nowhere ? this._freeTimes(world, field) : dist;
       for (let q = 0; q < lotCount; q++) {
         const i = lots[q];
         if (zone[i] !== originZone) continue;
@@ -1517,12 +1568,13 @@ export class TransitSystem {
         // The lot's access road nearest a destination (bestAccessRoad, from the remembered table: same order, same pick).
         let road = -1, bestDist = Infinity;
         for (let k = q * 4, end = k + 4; k < end; k++) { const ri = access[k]; if (ri >= 0 && dist[ri] < bestDist) { bestDist = dist[ri]; road = ri; } }
-        if (road < 0 || !(dist[road] < Infinity) || dist[road] > reach) { stranded += trips; continue; }
+        if (road < 0 || !(dist[road] < Infinity) || far[road] > reach) { stranded += trips; continue; }
         flow[road] += trips;
         total += trips;
       }
     }
     if (market !== undefined) {
+      const far = freeReach && reach < Infinity && !nowhere ? this._freeTimes(world, field) : field.dist;
       extraTrips(world, market, (ri, n, railLevel = 0) => {
         if (!(n > 0) || ri < 0 || ri >= roadClass.length) return;
         if (railLevel === ON_FREEWAY) {
@@ -1530,7 +1582,7 @@ export class TransitSystem {
           if (!this._fwEntry.includes(ri)) return;
           const node = FREEWAY_SLOT * this._n + ri;
           const trips = n * scale;
-          if (nowhere || !(field.dist[node] < Infinity) || field.dist[node] > reach) { stranded += trips; return; }
+          if (nowhere || !(field.dist[node] < Infinity) || far[node] > reach) { stranded += trips; return; }
           flow[node] += trips;
           total += trips;
           return;
@@ -1540,7 +1592,7 @@ export class TransitSystem {
           if (!(world.layers.rail[ri] & railLevel) || !isRailEntryTile(world, ri)) return;
           const node = railSlot(railLevel) * this._n + ri;
           const trips = n * scale;
-          if (nowhere || !this._useRail || !(field.dist[node] < Infinity) || field.dist[node] > reach) { stranded += trips; return; }
+          if (nowhere || !this._useRail || !(field.dist[node] < Infinity) || far[node] > reach) { stranded += trips; return; }
           flow[node] += trips;
           total += trips;
           return;
@@ -1548,7 +1600,7 @@ export class TransitSystem {
         const rc = roadClass[ri];
         if (rc === ROAD_NONE || (isLimitedAccess(rc) && !isEntryTile(world, ri))) return;   // trips start on a highway only at an outside connection
         const trips = n * scale;
-        if (nowhere || !(field.dist[ri] < Infinity) || field.dist[ri] > reach) { stranded += trips; return; }
+        if (nowhere || !(field.dist[ri] < Infinity) || far[ri] > reach) { stranded += trips; return; }
         flow[ri] += trips;
         total += trips;
       });
