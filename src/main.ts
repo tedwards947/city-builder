@@ -277,6 +277,7 @@ const milestoneBanner = new MilestoneBanner(document.getElementById('game')!, (t
 const demandChart = new DemandChart();
 
 const store   = new LocalStore();
+void store.warm();
 // Old saves without vibe layers get them seeded on load. bootstrapVibes keeps
 // no state, so a throwaway VibeSystem is enough.
 const manager = new SaveManager(store, 'local', {

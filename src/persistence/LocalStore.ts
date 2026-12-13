@@ -32,8 +32,27 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 export class LocalStore implements IStore {
-  async save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
+  // The connection saves use, kept open. Opening one is asynchronous, and a save made as the page is being left
+  // (a refresh, a closed tab) must queue its write in that same breath or the page is gone first (main.ts saveOnLeave).
+  private shared: IDBDatabase | null = null;
+
+  /** Open the connection saves use ahead of time, so a save made while the page is being left is queued at once. Never rejects. */
+  async warm(): Promise<void> {
+    try { await this.connection(); } catch { /* the first save will try again and report */ }
+  }
+
+  private async connection(): Promise<IDBDatabase> {
+    if (this.shared) return this.shared;
     const db = await openDB();
+    db.onclose = () => { if (this.shared === db) this.shared = null; };
+    db.onversionchange = () => { db.close(); if (this.shared === db) this.shared = null; };
+    this.shared = db;
+    return db;
+  }
+
+  async save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
+    // No await when the connection is already open: the write is queued before this returns to the caller.
+    const db = this.shared ?? await this.connection();
     const record: SaveRecord = { version: SAVE_VERSION, userId, slot, meta, snapshot };
     try {
       const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -46,8 +65,10 @@ export class LocalStore implements IStore {
       });
       tx.objectStore(STORE_NAME).put(record);
       await done;
-    } finally {
-      db.close();
+    } catch (err) {
+      // A connection that has gone bad is dropped; the next save opens a new one.
+      if (this.shared === db) { this.shared = null; try { db.close(); } catch { /* already closed */ } }
+      throw err;
     }
   }
 
