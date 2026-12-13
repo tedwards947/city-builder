@@ -1071,6 +1071,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       note: {
         budgetRed: "你的支出超过了收入。小城刚起步时这很正常：人口迁入后税收会增长，你会做到的。",
         budgetBlack: "你已经盈余了。很好！",
+        fireTip: "也尽早建一座消防站。没有它，污染工厂可能起火，然后被废弃。",
         budgetDebt: "别长期深陷负债，否则议会会投票罢免你。",
       },
       progress: {

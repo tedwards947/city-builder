@@ -834,6 +834,7 @@ export const en: TranslationSchema = {
       note: {
         budgetRed: "You're spending more than you earn. That's normal for a young town: taxes grow as people move in, so you'll get there.",
         budgetBlack: "You're in the black. Nice!",
+        fireTip: "Add a fire station soon, too. Without one, polluting factories can catch fire and be abandoned.",
         budgetDebt: "Just don't stay deep in debt for long, or the council will vote you out.",
       },
       progress: {

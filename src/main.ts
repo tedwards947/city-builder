@@ -1552,7 +1552,7 @@ function updatePanels(now: number): void {
   }
   // Demand / supply; red while demand outruns supply.
   const utility = (el: HTMLElement, demand: number, supply: number) => {
-    setHud(el, `${demand} / ${supply}`);
+    setHud(el, `${demand.toLocaleString('en-US')} / ${supply.toLocaleString('en-US')}`);
     el.classList.toggle('short', demand > supply);
   };
   const stats = state.world.stats;
