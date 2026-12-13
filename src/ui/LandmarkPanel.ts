@@ -10,7 +10,7 @@ import { levelWeight } from '../sim/lots';
 import type { World } from '../sim/World';
 import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
-import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, landmarkNeedParams, landmarkPcCost, type LandmarkNeed } from '../sim/landmarks';
+import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, landmarkNeedParams, landmarkPcCost, landmarkReleased, type LandmarkNeed } from '../sim/landmarks';
 import { hasReachedRung, mostResidents, nextRung, cityRung, type Rung } from '../sim/growthLadder';
 import { landmarkArtUrl } from '../render/clay/landmarkArt';
 import { pcAmount } from './pcFormat';
@@ -24,9 +24,14 @@ export const landmarkPicker = { open: (): void => {} };
 /** Open the Landmarks picker, or close it if it is open. For the toolbar's Landmarks button. */
 export function openLandmarks(): void { landmarkPicker.open(); }
 
-/** Whether the picker has anything to show yet: the city has reached the first rung that unlocks a landmark. For hiding or greying the button. */
-export function landmarksShown(world: World): boolean {
-  return landmarkKinds().some((k) => hasReachedRung(world, landmarkRow(k)!.rung));
+/** The landmarks the picker lists: the released ones (BALANCE.landmarks.kinds `released`), or with `all` (?debug=true) every one. */
+function pickerKinds(all: boolean): number[] {
+  return all ? landmarkKinds() : landmarkKinds().filter(landmarkReleased);
+}
+
+/** Whether the picker has anything to show yet: the city has reached the first rung that unlocks a landmark it lists. For hiding or greying the button. */
+export function landmarksShown(world: World, all: boolean): boolean {
+  return pickerKinds(all).some((k) => hasReachedRung(world, landmarkRow(k)!.rung));
 }
 
 export type LandmarkState = 'available' | 'built' | 'locked' | 'soon';
@@ -45,10 +50,10 @@ export interface LandmarkEntry {
   needs: ('needsWater' | LandmarkNeed)[];
 }
 
-/** Every landmark, in rung order then by kind, with its state in this city. */
-export function landmarkEntries(world: World): LandmarkEntry[] {
+/** Every landmark the picker lists (the released ones, or with `all` every one), in rung order then by kind, with its state in this city. */
+export function landmarkEntries(world: World, all: boolean): LandmarkEntry[] {
   const rungAt = (id: string): number => BALANCE.growthLadder.rungs.find((r) => r.id === id)?.population ?? 0;
-  return landmarkKinds().map((kind): LandmarkEntry => {
+  return pickerKinds(all).map((kind): LandmarkEntry => {
     const row = landmarkRow(kind)!;
     const n = row.needs ?? {};
     const needs: LandmarkEntry['needs'] = [];
@@ -163,12 +168,15 @@ export class LandmarkPanel {
   private readonly body: HTMLElement;
   private readonly getWorld: () => World;
   private readonly pick: (tool: Tool) => void;
+  private readonly all: boolean;
   private shown = '';      // what the cards were last built from
   private rung = '';       // the open tab ('' until first shown)
 
-  constructor(parent: HTMLElement, getWorld: () => World, pick: (tool: Tool) => void) {
+  /** `all`: list every landmark, not only the released ones (?debug=true). */
+  constructor(parent: HTMLElement, getWorld: () => World, pick: (tool: Tool) => void, all: boolean) {
     this.getWorld = getWorld;
     this.pick = pick;
+    this.all = all;
     this.root = el('div', 'hidden');
     this.root.id = 'landmark-panel';
     const head = el('div', 'ep-title lp-head');
@@ -210,7 +218,7 @@ export class LandmarkPanel {
   update(): void {
     if (!this.isOpen) return;
     const world = this.getWorld();
-    const entries = landmarkEntries(world);
+    const entries = landmarkEntries(world, this.all);
     if (!this.rung) this.rung = landmarkStartRung(entries, (r) => hasReachedRung(world, r));
     const most = mostResidents(world), next = nextRung(world);
     const sig = entries.map((e) => e.kind + e.state).join(',') + '|' + this.rung + '|' + t('ui.landmarks.title') + '|' + (next ? Math.floor(most / Math.max(1, next.population / 200)) : '');
