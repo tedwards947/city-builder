@@ -1051,13 +1051,15 @@ export const BALANCE = {
   // ── Localized vibes (VibeSystem) ─────────────────────────────────────────────
   // Vibe layers are bytes: 128 = neutral, 0 / 255 = the two extremes of an axis.
   // Annexing (sim/annex.ts; EXPANSION_DESIGN.md, owner 2026-12-12): a new game owns a small part of the map and
-  // buys the rest plot by plot. The numbers are PLACEHOLDERS until ENGINEER 3 has measured the average district.
+  // buys the rest plot by plot. The numbers are PLACEHOLDERS for the lab and the owner to tune.
   annex: {
     enabled: false,      // off: every map is fully owned, as before. main.ts turns it on with ?annex=1 until the owner has played it
-    // The side (tiles) of a square as big as the plots aimed for, by map size (√ of its area); between sizes, a
-    // straight line. About 4× an average district: 16, about 28 and 64 plots on the three sizes.
-    plotSide: [[128, 32], [256, 48], [512, 64]] as [number, number][],
-    startShare: 0.06,    // share of the map's plots a new game owns (at least one): about 32², 68² and 128² tiles [0.03–0.15]
+    // Tiles in a plot, by map size (√ of its area; between sizes, a straight line). ENGINEER 3, 2026-12-12: a
+    // district is about 1,000 tiles on every size; these give about 8, 19 and 48 plots. The owner may still change them.
+    plotTiles: [[128, 2000], [256, 3500], [512, 5500]] as [number, number][],
+    // Plots a new game owns, by map size (rounded, at least one). ONE on every size (ENGINEER 3: it holds
+    // roughly 9k, 15k and 25k residents).
+    startPlots: [[128, 1], [256, 1], [512, 1]] as [number, number][],
     waterCost: 3,        // a plot spreads this many times slower over water, so its edge settles in a river or on a coast [1–6]
     natureCost: 2,       // …and pays this many patch-steps to cross a change of land (open, forest, water), so an edge follows a forest's [0–5]
     wander: 0.25,        // how much a slow noise bends the edges elsewhere (0 = straight lines between seeds) [0–0.5]

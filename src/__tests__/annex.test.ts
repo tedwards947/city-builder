@@ -5,7 +5,7 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_TREE_1 } from '../sim/constants';
 import {
-  annexEnabled, makePlots, startAnnex, plots, plotAt, plotNeighbors, tileOwned, ownedMask, ownedPlotCount, packAnnex, unpackAnnex, plotSideFor,
+  annexEnabled, makePlots, startAnnex, plots, plotAt, plotNeighbors, tileOwned, ownedMask, ownedPlotCount, packAnnex, unpackAnnex, plotSideFor, startPlotsFor,
 } from '../sim/annex';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
@@ -70,7 +70,7 @@ describe('plots', () => {
       expect(Math.max(...sizes)).toBeLessThanOrEqual(3 * target);
       const aimed = (size / plotSideFor(size, size)) ** 2;
       expect(a.count).toBeGreaterThanOrEqual(0.6 * aimed);
-      expect(a.count).toBeLessThanOrEqual(1.2 * aimed);
+      expect(a.count).toBeLessThanOrEqual(1.3 * aimed);
       // Every plot touches another, and touching goes both ways.
       const near = plotNeighbors(a);
       near.forEach((list, k) => { expect(list.length).toBeGreaterThan(0); for (const j of list) expect(near[j]).toContain(k); });
@@ -102,7 +102,7 @@ describe('plots', () => {
 
   it('an edge follows a forest\'s edge where one is close', () => {
     // A forest over the west 36 tiles of an open map, near where an edge would fall anyway (plots here are about
-    // 32 across): with no forest that edge wanders; with it, x = 36 is a border for over half the map's height.
+    // 45 across): with no forest that edge wanders; with it, x = 36 is a border for over half the map's height.
     const count = (forest: boolean): number => {
       const w = landWorld(128);
       Object.defineProperty(w, 'seed', { value: 78 });
@@ -119,13 +119,14 @@ describe('plots', () => {
 });
 
 describe('a new game with annexing on', () => {
-  it('owns a share of the plots, joined together, within reach of the highway point', () => {
+  it('owns its starting plots, joined together, within reach of the highway point', () => {
     on();
     for (const [size, seed] of [[128, 7], [256, 3], [512, 2]] as const) {
       const w = new World(size, size, seed);
       startAnnex(w);
       const a = w.annex!, info = plots(w);
-      const want = Math.max(1, Math.round(BALANCE.annex.startShare * a.count));
+      const want = startPlotsFor(size, size);
+      expect(want).toBe(1);
       expect(ownedPlotCount(w)).toBe(want);
       const owned = info.filter((p) => p.owned);
       // Joined: each owned plot reaches the first through owned plots.

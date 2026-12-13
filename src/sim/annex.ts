@@ -6,7 +6,7 @@
 //                changes). They are built from the same 4 × 4 PATCHES as the districts (BALANCE.districts.patchSize),
 //                so a plot's edge never cuts a district patch. Every patch is in exactly one plot, sea included.
 //                A plot has no name (districts keep theirs).
-//   Shape        Seeds on a jittered grid, about one a `plotSide`² of map (by map size). Each patch goes to the
+//   Shape        Seeds on a jittered grid, about one a `plotTiles` of map (by map size). Each patch goes to the
 //                seed it is nearest by a walk over the patches whose steps cost more into water and across a
 //                change of land (open ↔ forest ↔ water), with a slow noise on top: so an edge settles in a river,
 //                on a coast or along a forest's edge where one is close, and wanders gently elsewhere. Then the
@@ -16,7 +16,7 @@
 //   Ownership    `world.annex` = the plots and which are owned. NULL = THE WHOLE MAP IS OWNED: every save from
 //                before annexing, the golden city, the tutorial and the title city, and every game while
 //                BALANCE.annex.enabled is off. Nothing here changes those.
-//   Start        A new game owns `startShare` of the map's plots (at least one): the best building land within
+//   Start        A new game owns `startPlots` plots (one, on every size): the best building land within
 //                two plots of the highway point's plot (near it, not necessarily on it), then its best neighbours.
 //
 // Saved as `annex` (persistence/SaveFormat.ts), no version bump: missing = null = all owned.
@@ -44,9 +44,19 @@ export function annexEnabled(): boolean { return BALANCE.annex.enabled; }
 
 const OPEN = 0, WATER = 1, FOREST = 2;
 
-/** The side, in tiles, of a square as big as the plots aimed for on this map: BALANCE.annex.plotSide, between its sizes in a straight line. */
+/** The side, in tiles, of a square as big as the plots aimed for on this map (BALANCE.annex.plotTiles). */
 export function plotSideFor(width: number, height: number): number {
-  const table = BALANCE.annex.plotSide, s = Math.sqrt(width * height);
+  return Math.sqrt(Math.max(1, bySize(BALANCE.annex.plotTiles, width, height)));
+}
+
+/** How many plots a new game on this map owns (BALANCE.annex.startPlots): rounded, at least one. */
+export function startPlotsFor(width: number, height: number): number {
+  return Math.max(1, Math.round(bySize(BALANCE.annex.startPlots, width, height)));
+}
+
+/** A by-map-size table read for this map: its value at √ of the map's area, between sizes in a straight line. */
+function bySize(table: readonly [number, number][], width: number, height: number): number {
+  const s = Math.sqrt(width * height);
   if (s <= table[0][0]) return table[0][1];
   for (let k = 1; k < table.length; k++) {
     const [s0, v0] = table[k - 1], [s1, v1] = table[k];
@@ -359,7 +369,7 @@ export function startAnnex(world: World): void {
   const a: AnnexState = { ...made, owned: new Uint8Array(made.count), version: 1 };
   world.annex = a;
   const info = plots(world), near = plotNeighbors(a);
-  const want = Math.min(a.count, Math.max(1, Math.round(BALANCE.annex.startShare * a.count)));
+  const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));
   // Plots within two of the highway point's (any plot, on a map with no highway point): the one with the most clear dry land.
   const highway = world.connections.findIndex((cn) => cn.kind === 'highway');
   const home = info.find((p) => p.connections.includes(highway));
