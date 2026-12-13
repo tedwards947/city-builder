@@ -2,6 +2,7 @@
 // Each named layer is a flat Uint8Array of length width*height.
 // Adding a new simulation concern = adding a new layer, not restructuring.
 
+import type { AnnexState } from './annex';
 import type { SavedDistrict } from './districts';
 import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
@@ -277,6 +278,8 @@ export class World {
   districts: SavedDistrict[] = [];
   /** Which district each patch is in (sim/districts.ts): an index into `districts`, -1 for none; empty until first drawn. Saved. */
   districtOwn: Int16Array = new Int16Array(0);
+  /** Annexing (sim/annex.ts): the map's plots and which the city owns. Null = the whole map is owned (every game until annexing is on, and every older save). */
+  annex: AnnexState | null = null;
   nextHappeningId = 1;
   /** Disasters: Off (the default; no disasters), Mild, Normal or Harsh (DISASTERS_DESIGN.md). Chosen at New City. Saved. */
   disasters: DisasterLevel = 'off';

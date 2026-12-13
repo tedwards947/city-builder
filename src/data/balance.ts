@@ -1050,6 +1050,20 @@ export const BALANCE = {
 
   // ── Localized vibes (VibeSystem) ─────────────────────────────────────────────
   // Vibe layers are bytes: 128 = neutral, 0 / 255 = the two extremes of an axis.
+  // Annexing (sim/annex.ts; EXPANSION_DESIGN.md, owner 2026-12-12): a new game owns a small part of the map and
+  // buys the rest plot by plot. The numbers are PLACEHOLDERS until ENGINEER 3 has measured the average district.
+  annex: {
+    enabled: false,      // off: every map is fully owned, as before. main.ts turns it on with ?annex=1 until the owner has played it
+    // The side (tiles) of a square as big as the plots aimed for, by map size (√ of its area); between sizes, a
+    // straight line. About 4× an average district: 16, about 28 and 64 plots on the three sizes.
+    plotSide: [[128, 32], [256, 48], [512, 64]] as [number, number][],
+    startShare: 0.06,    // share of the map's plots a new game owns (at least one): about 32², 68² and 128² tiles [0.03–0.15]
+    waterCost: 3,        // a plot spreads this many times slower over water, so its edge settles in a river or on a coast [1–6]
+    natureCost: 2,       // …and pays this many patch-steps to cross a change of land (open, forest, water), so an edge follows a forest's [0–5]
+    wander: 0.25,        // how much a slow noise bends the edges elsewhere (0 = straight lines between seeds) [0–0.5]
+    smoothPasses: 2,     // passes that move a patch with too few of its own around it to its neighbours' plot [0–4]
+    minShare: 0.4,       // a plot under this share of the size aimed for joins a neighbour [0.2–0.6]
+  },
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
   // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.
   districts: {
