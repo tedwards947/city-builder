@@ -819,7 +819,7 @@ export class TileInfoPanel {
     // Rebuild only when the tile or its data changed (also keeps the Details toggle where the player left it).
     this.last = { world, tx, ty, paused };
     const touch = this.touch();
-    const key = `${tx},${ty},${world.tick},${world.grid.edits},${paused},${this.shift},${this.touchDetails}`;
+    const key = `${tx},${ty},${world.tick},${world.grid.edits},${paused},${this.shift},${this.touchDetails},${world.politics.ordinances.active.join('+')}/${world.politics.ordinances.suspended.join('+')}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     const html = tileInfoHtml(world, tx, ty, paused, DEBUG, DEBUG || this.shift || (touch && this.touchDetails), touch);

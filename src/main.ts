@@ -695,7 +695,7 @@ dropAim = () => { input.cancelAim(); };
 // ✗ drops the aim and an Auto road's start with it (the start's marker is part of the same plan).
 const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => { input.cancelAim(); input.cancelAutoRoad(); });
 /** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
-function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); state.history.undo(); }
+function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); const why = state.history.undo(); if (why) notifyRejected(why); }
 function redoStep(): void { input.cancelAim(); sfx.redo(state.history.canRedo); redo(); }
 let infoAnchorFor = '';
 const paneClose = new PaneClose(document.body, [
