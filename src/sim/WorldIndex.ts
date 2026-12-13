@@ -6,7 +6,11 @@
 //
 //   roads   every road tile
 //   zoned   every zoned tile (any level, abandoned or not)
-//   bounds  the rectangle containing every road, zone and building
+//   bounds  the rectangle containing every road, zone and building (a road on land
+//           the city does not own yet, sim/annex.ts, is listed in `roads` but
+//           not in the bounds: the country roads and the edge highway would
+//           otherwise stretch them over the whole map from day one, and every
+//           system that loops over area() with them; ENGINEER 3, 2026-12-13)
 //   area()  that rectangle as it has EVER been since this world was created
 //           (it only grows), optionally padded — the part of the map where
 //           per-tile state can be anything other than "empty land"
@@ -29,6 +33,7 @@
 
 import type { World } from './World';
 import { ROAD_NONE, ZONE_NONE, BUILDING_NONE } from './constants';
+import { ownedMask } from './annex';
 
 /** 32-bit views over byte layers, or null if any of them is not word-aligned. */
 function wordViews(...layers: Uint8Array[]): Uint32Array[] | null {
@@ -64,6 +69,8 @@ export class WorldIndex {
     const roads = this.roads, zoned = this.zoned;
     let roadCount = 0, zonedCount = 0;
     let x0 = width, y0 = height, x1 = -1, y1 = -1;
+    // Land not owned (null: the whole map is): a bare road there is listed but stays out of the bounds.
+    const owned = ownedMask(world);
 
     // Most of the map is empty land, so test four tiles at a time through
     // 32-bit views and only look closer where something is set.
@@ -75,6 +82,7 @@ export class WorldIndex {
       if (rc === ROAD_NONE && z === ZONE_NONE && building[i] === BUILDING_NONE) return;
       if (rc !== ROAD_NONE) roads[roadCount++] = i;
       if (z !== ZONE_NONE) zoned[zonedCount++] = i;
+      if (owned !== null && owned[i] === 0 && z === ZONE_NONE && building[i] === BUILDING_NONE) return;
       const x = i % width, y = (i - x) / width;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
