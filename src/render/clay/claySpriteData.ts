@@ -1668,6 +1668,13 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 662,
     "bottom": 612
   },
+  "landmarks/mudweiser": {
+    "w": 610,
+    "h": 610,
+    "left": 52,
+    "right": 557,
+    "bottom": 558
+  },
   "leisure/beach-a-wide": {
     "w": 384,
     "h": 345,

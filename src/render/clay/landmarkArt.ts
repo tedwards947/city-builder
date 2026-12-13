@@ -9,7 +9,7 @@ import { drawClaySprite, landmarkClaySprite } from './ClaySprites';
 /** The art for each landmark, by its id in BALANCE.landmarks.kinds. */
 const ART: Record<string, string> = {
   gardenTower: 'garden-tower', marketHall: 'market-hall', officeTower: 'signature-office', logisticsHub: 'logistics-hub',
-  // brewery: 'mudweiser' is held (owner, 2026-12-09): its placeholder until its look is settled.
+  brewery: 'mudweiser',
 };
 
 /**
