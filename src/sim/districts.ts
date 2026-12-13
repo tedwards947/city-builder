@@ -63,14 +63,18 @@
 //                'center' name for the city's first district, then Green -> leafy, Industrial -> industrial,
 //                Upscale -> upscale, else neutral; a 'water' name only if it holds or touches water. Seeded
 //                by the city's seed and the anchor; nothing is drawn from world.rng. Never used twice in a
-//                city. With no name left (or no list loaded) it waits unnamed.
+//                city. With no name left (or no list loaded) it waits unnamed. FLAVORS are spread out: a
+//                name that sounds French, Spanish, Dutch, German or English (its `flavor`; plain American
+//                is not rationed) is passed over while that flavor has `flavorShare` of the city's names
+//                (always room for one), or a district within `flavorNear` patches has it. Flavor never
+//                leaves a district unnamed: the nearby rule gives way first, then the share, then the kind.
 //
 // Nothing in the simulation reads districts yet: the layers, stats and budget are untouched.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, ZONE_I, ZONE_R } from './constants';
-import { districtNameList, districtNameText, listOf, type DistrictTag } from '../data/districtNames';
+import { districtNameList, districtNameText, districtNameFlavor, listOf, PLAIN_FLAVOR, type DistrictTag } from '../data/districtNames';
 import { DAYS_PER_YEAR, establishedAfterYears } from './established';
 
 export type DistrictTrait = 'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale';
@@ -116,7 +120,7 @@ export interface District {
 interface Config {
   enabled: boolean; traitAt: number; industryShare: number; pollutionAt: number; upscaleLandValue: number;
   patchSize: number; patchLots: number; smoothPasses: number; evalEveryDays: number; joinDistance: number;
-  hysteresis: number; switchNeighbors: number; leaveDistance: number; leaveHoldPasses: number; peelMinPatches: number; peelMinLots: number; peelFarShare: number; minLots: number; keepShare: number; maxLots: number; historicShare: number;
+  hysteresis: number; switchNeighbors: number; leaveDistance: number; leaveHoldPasses: number; peelMinPatches: number; peelMinLots: number; peelFarShare: number; minLots: number; keepShare: number; maxLots: number; historicShare: number; flavorShare: number; flavorNear: number;
 }
 const cfg = (): Config => BALANCE.districts;
 /** Districts are on (BALANCE.districts.enabled). */
@@ -324,12 +328,22 @@ function mix(seed: number, tile: number): number {
 }
 
 /**
- * The index of an unused name for a district, or -1 if none is left. Best first: a 'center' name for the
- * city's first district, then a name of the district's kind (`tag`), then a 'water' name where there is water;
- * among the equally good, one drawn by the city's seed and the anchor tile.
+ * What the city's names sound like so far, for spreading the flavors out: how many districts have a name (live
+ * and dormant), how many of each flavor other than the plain one, and the flavors of the districts near this one.
  */
-export function pickDistrictName(seed: number, tile: number, tag: DistrictTag, water: boolean, first: boolean, used: ReadonlySet<number>): number {
+export interface NameFlavors { named: number; counts: ReadonlyMap<string, number>; near: ReadonlySet<string> }
+
+/**
+ * The index of an unused name for a district, or -1 if none is left. Best first: a 'center' name for the
+ * city's first district, then a name of the district's kind (`tag`), then (with `flavors`) a name whose flavor
+ * the city is not yet full of, then one whose flavor no district nearby has, then a 'water' name where there is
+ * water; among the equally good, one drawn by the city's seed and the anchor tile. So flavor never leaves a
+ * district unnamed: the nearby rule gives way first, then the share, and only then the kind of name.
+ */
+export function pickDistrictName(seed: number, tile: number, tag: DistrictTag, water: boolean, first: boolean, used: ReadonlySet<number>, flavors?: NameFlavors): number {
   const list = districtNameList();
+  // A flavor may hold this many of the city's names once this one is given: its share, and always at least one.
+  const room = flavors ? Math.max(1, Math.floor(cfg().flavorShare * (flavors.named + 1))) : 0;
   let best: number[] = [], bestScore = -1;
   for (let k = 0; k < list.length; k++) {
     if (used.has(k)) continue;
@@ -337,7 +351,10 @@ export function pickDistrictName(seed: number, tile: number, tag: DistrictTag, w
     if (!e || typeof e.name !== 'string') continue;
     const geo = listOf(e.geo), byWater = geo.includes('water'), center = geo.includes('center');
     if ((byWater && !water) || (center && !first)) continue;
-    const score = (center ? 4 : 0) + (listOf(e.tags).includes(tag) ? 2 : 0) + (byWater ? 1 : 0);
+    const flavor = typeof e.flavor === 'string' && e.flavor ? e.flavor : PLAIN_FLAVOR;
+    const plain = !flavors || flavor === PLAIN_FLAVOR;
+    const share = plain || (flavors!.counts.get(flavor) ?? 0) < room, apart = plain || !flavors!.near.has(flavor);
+    const score = (center ? 32 : 0) + (listOf(e.tags).includes(tag) ? 16 : 0) + (share ? 8 : 0) + (share && apart ? 4 : 0) + (apart ? 2 : 0) + (byWater ? 1 : 0);
     if (score > bestScore) { bestScore = score; best = [k]; }
     else if (score === bestScore) best.push(k);
   }
@@ -346,13 +363,34 @@ export function pickDistrictName(seed: number, tile: number, tag: DistrictTag, w
 
 function nameDistricts(world: World, aggs: Agg[], cityLv: number): void {
   if (!districtNameList().length || !world.districts.some((d) => d.name < 0)) return;
-  const used = new Set<number>();
-  for (const d of world.districts) if (d.name >= 0) used.add(d.name);
+  const used = new Set<number>(), counts = new Map<string, number>();
+  const given = (name: number): void => {
+    used.add(name);
+    const f = districtNameFlavor(name);
+    if (f !== PLAIN_FLAVOR) counts.set(f, (counts.get(f) ?? 0) + 1);
+  };
+  for (const d of world.districts) if (d.name >= 0) given(d.name);
+  // Where each district is, in patches: its outline's box, or (dormant: nothing drawn) its anchor's patch.
+  const P = Math.max(1, Math.floor(cfg().patchSize)), W = world.grid.width, reach = cfg().flavorNear;
+  const box = (k: number): [number, number, number, number] => {
+    const a = aggs[k];
+    if (a && a.lots > 0) return [a.x0, a.y0, a.x1, a.y1];
+    const t = world.districts[k].tile, x = Math.floor((t % W) / P), y = Math.floor(Math.floor(t / W) / P);
+    return [x, y, x, y];
+  };
   world.districts.forEach((d, k) => {
     const a = aggs[k];
     if (d.name >= 0 || !a || a.lots === 0) return;     // nothing drawn for it now: it waits
-    d.name = pickDistrictName(world.seed, d.tile, districtNameTag(axesOf(a, cityLv)), a.water, k === 0, used);
-    if (d.name >= 0) used.add(d.name);
+    const near = new Set<string>(), b = box(k);
+    world.districts.forEach((o, j) => {
+      if (j === k || o.name < 0) return;
+      const f = districtNameFlavor(o.name);
+      if (f === PLAIN_FLAVOR) return;
+      const c = box(j), gap = Math.max(c[0] - b[2], b[0] - c[2], c[1] - b[3], b[1] - c[3], 0);
+      if (gap <= reach) near.add(f);
+    });
+    d.name = pickDistrictName(world.seed, d.tile, districtNameTag(axesOf(a, cityLv)), a.water, k === 0, used, { named: used.size, counts, near });
+    if (d.name >= 0) given(d.name);
   });
 }
 

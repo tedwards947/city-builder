@@ -3,6 +3,8 @@
 //   tags  'leafy' | 'industrial' | 'upscale' | 'neutral' (one, or a list): the character the name suits
 //   geo   'water' (only for a district that touches water) or 'center' (only for the city's first district);
 //         one, or a list (then every one must hold)
+//   flavor  the language the name sounds like: 'us' (the default when missing) | 'es' | 'fr' | 'nl' | 'de' | 'en'.
+//         The pick spreads the flavors other than 'us' out over a city (sim/districts.ts).
 //
 // A city saves a district's name as its INDEX in the list, so it keeps its districts when the language changes.
 // So the three lists are PARALLEL: the same length, and entry i has the same tags and geo in each (checked by
@@ -15,7 +17,15 @@
 
 export type DistrictTag = 'leafy' | 'industrial' | 'upscale' | 'neutral';
 export type DistrictGeo = 'water' | 'center';
-export interface DistrictNameEntry { name: string; tags: DistrictTag | DistrictTag[]; geo?: DistrictGeo | DistrictGeo[] }
+export interface DistrictNameEntry { name: string; tags: DistrictTag | DistrictTag[]; geo?: DistrictGeo | DistrictGeo[]; flavor?: string }
+
+/** The flavor every name has unless it says otherwise: such names are never rationed. */
+export const PLAIN_FLAVOR = 'us';
+/** The flavor of the name at `index` ('us' if it has none, or there is no such name). */
+export function districtNameFlavor(index: number): string {
+  const f = districtNameList()[index]?.flavor;
+  return typeof f === 'string' && f ? f : PLAIN_FLAVOR;
+}
 
 /** An entry's field as a list (the files write a tag or a geo alone or as a list). */
 export const listOf = <T>(v: T | T[] | undefined): T[] => v === undefined ? [] : Array.isArray(v) ? v : [v];

@@ -1099,6 +1099,9 @@ export const BALANCE = {
     keepShare: 0.5,      // a district under this share of minLots is not listed (its name waits) [0.3–0.8]
     maxLots: 600,        // a district stops growing here; what is beyond forms its own [400–1200]
     historicShare: 0.5,  // Historic: at least this share of its lots are established (0 = never)
+    // Names: the flavors other than plain American (French, Spanish, Dutch, German, English) are spread out.
+    flavorShare: 0.25,   // one such flavor may be at most this share of the city's named districts, and always at least one name [0.1–0.5]
+    flavorNear: 6,       // a district does not take a flavor another district within this many patches already has (6 = 24 tiles) [2–12]
     // Character: an axis (-1 to 1) names a trait when it leans at least traitAt, and an end needs more than
     // the vibe layer says:
     traitAt: 0.1,

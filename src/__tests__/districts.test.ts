@@ -550,6 +550,57 @@ describe('district names', () => {
   });
 });
 
+describe('name flavors are spread out', () => {
+  // Every name that suits the waterside is French; the plain names are not for the water.
+  const FLAVORED: DistrictNameEntry[] = [
+    ...Array.from({ length: 12 }, (_, k): DistrictNameEntry => ({ name: `Quai ${k}`, tags: 'neutral', geo: 'water', flavor: 'fr' })),
+    ...Array.from({ length: 12 }, (_, k): DistrictNameEntry => ({ name: `Plain ${k}`, tags: 'neutral' })),
+    ...Array.from({ length: 4 }, (_, k): DistrictNameEntry => ({ name: `Gracht ${k}`, tags: 'leafy', flavor: 'nl' })),
+  ];
+  const flavorOf = (k: number) => FLAVORED[k]?.flavor ?? 'us';
+
+  it('the pick: a flavor the city is full of, or that a district nearby has, gives way to a plain name', () => {
+    DISTRICT_NAMES.en = FLAVORED;
+    const none = { named: 0, counts: new Map<string, number>(), near: new Set<string>() };
+    expect(flavorOf(pickDistrictName(1, 10, 'neutral', true, false, new Set(), none))).toBe('fr');           // the first French name is welcome
+    expect(flavorOf(pickDistrictName(1, 10, 'neutral', true, false, new Set(), { ...none, near: new Set(['fr']) }))).toBe('us');
+    expect(flavorOf(pickDistrictName(1, 10, 'neutral', true, false, new Set(), { named: 6, counts: new Map([['fr', 1]]), near: new Set() }))).toBe('us');   // 2 of 7 would be over a quarter
+    expect(flavorOf(pickDistrictName(1, 10, 'neutral', true, false, new Set(), { named: 7, counts: new Map([['fr', 1]]), near: new Set() }))).toBe('fr');   // 2 of 8 is not
+    // Flavor never leaves a district unnamed, and gives way before the kind of name does.
+    const plainUsed = new Set(FLAVORED.map((_, k) => k).filter((k) => flavorOf(k) === 'us'));
+    expect(flavorOf(pickDistrictName(1, 10, 'neutral', true, false, plainUsed, { named: 12, counts: new Map([['fr', 9]]), near: new Set(['fr']) }))).toBe('fr');
+    expect(flavorOf(pickDistrictName(1, 10, 'leafy', false, false, new Set(), { named: 3, counts: new Map([['nl', 2]]), near: new Set(['nl']) }))).toBe('nl');
+    // Near gives way before the share: with both French and Dutch to choose from by kind, the one only nearby wins.
+    DISTRICT_NAMES.en = [{ name: 'A', tags: 'leafy', flavor: 'fr' }, { name: 'B', tags: 'leafy', flavor: 'nl' }];
+    expect(pickDistrictName(1, 10, 'leafy', false, false, new Set(), { named: 3, counts: new Map([['fr', 3]]), near: new Set(['nl']) })).toBe(1);
+  });
+
+  it('a city on the water does not name every district in French', () => {
+    DISTRICT_NAMES.en = FLAVORED;
+    const build = (): World => {
+      const w = city();
+      for (const y of [18, 19, 56, 57]) for (let x = 0; x < W; x++) w.layers.terrain[y * W + x] = TERRAIN_WATER;
+      for (const y of [2, 40]) for (const x of [2, 22, 42, 62]) hood(w, x, y);
+      pass(w);
+      return w;
+    };
+    const w = build();
+    const ds = districts(w);
+    expect(ds.length).toBe(8);
+    expect(ds.every((d) => d.nameIndex >= 0)).toBe(true);
+    const french = ds.filter((d) => flavorOf(d.nameIndex) === 'fr');
+    expect(french.length).toBeGreaterThanOrEqual(1);
+    expect(french.length).toBeLessThanOrEqual(2);                  // a quarter of 8
+    for (const a of french) for (const b of french) if (a !== b) {
+      expect(Math.max(Math.abs(a.id % W - b.id % W), Math.abs(Math.floor(a.id / W) - Math.floor(b.id / W)))).toBeGreaterThan(24);   // not side by side
+    }
+    // Without the rule every one of them would be: each touches water, and the waterside names are all French.
+    Object.assign(BALANCE.districts, { flavorShare: 1, flavorNear: -1 });
+    try { expect(districts(build()).every((d) => flavorOf(d.nameIndex) === 'fr')).toBe(true); }
+    finally { Object.assign(BALANCE.districts, { flavorShare: 0.25, flavorNear: 6 }); }
+  });
+});
+
 describe('the shipped district name lists', () => {
   it('are parallel: the same length, and the same tags and geo at every index (a city saves the index)', async () => {
     for (const k of Object.keys(DISTRICT_NAMES)) delete DISTRICT_NAMES[k];
@@ -566,6 +617,8 @@ describe('the shipped district name lists', () => {
         expect(listOf(e.geo), `${locale} ${k} geo`).toEqual(listOf(en[k].geo));
         for (const tag of [e.tags].flat()) expect(['leafy', 'industrial', 'upscale', 'neutral'], `${locale} ${k}`).toContain(tag);
         for (const geo of listOf(e.geo)) expect(['water', 'center'], `${locale} ${k}`).toContain(geo);
+        expect(e.flavor ?? 'us', `${locale} ${k} flavor`).toBe(en[k].flavor ?? 'us');
+        expect(['us', 'es', 'fr', 'nl', 'de', 'en'], `${locale} ${k}`).toContain(e.flavor ?? 'us');
       });
       expect(new Set(list.map((e) => e.name)).size, `${locale}: a name twice`).toBe(list.length);
     }
