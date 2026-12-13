@@ -7,7 +7,7 @@ import type { World } from '../sim/World';
 import { ZONE_NONE, ZONE_R, ZONE_C, ROAD_NONE } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { reservedAgainst } from '../sim/connections';
-import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
+import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, changePc } from '../sim/politics';
 
 // Paints a zone onto a tile.
 //
@@ -78,7 +78,20 @@ export class PaintZoneCommand extends Command {
     return ok;
   }
 
+  // Homes that grew on the painted tiles since this ran: undoing wipes them, so it costs what a bulldozer would.
+  undoPcCost(world: World): number {
+    let cost = 0;
+    for (const { i, snap } of this.snaps ?? []) {
+      const was = snap.zone === ZONE_R && snap.abandoned === 0 ? snap.dev : 0;
+      const x = i % world.grid.width, y = (i - x) / world.grid.width;
+      if (world.layers.zone[i] === ZONE_R && world.layers.devLevel[i] > was) cost += tileDisruption(world, x, y).pcCost;
+    }
+    return cost;
+  }
+
   undo(world: World): void {
+    const growth = this.undoPcCost(world);
+    if (growth > 0) changePc(world, -growth, 'displacement', { tx: this.tx, ty: this.ty });
     if (this.snaps) restoreTiles(world, this.snaps);
     world.budget.money += this.cost;
     // Reverses both costs and rewards.

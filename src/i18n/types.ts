@@ -20,6 +20,7 @@ export interface TranslationSchema {
   ui: {
     tileInfo: {
       coords: string;
+      nameState: string;
       notConnected: string;
       notBuildable: string;
       abandoned: string;
@@ -69,7 +70,7 @@ export interface TranslationSchema {
         where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
-      verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedNoRoad' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
+      verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedNoRoad' | 'abandonedFire' | 'abandonedCrime' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
       stationPlatform: string;
       maintenance: string;
       output: string;

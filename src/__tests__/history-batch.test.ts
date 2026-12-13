@@ -84,15 +84,18 @@ describe('CommandHistory batching', () => {
     expect(h.isBatching).toBe(false);
   });
 
-  it('undo during an open batch closes it first and undoes it whole', () => {
+  it('undo during an open batch does nothing; the batch stays open', () => {
     const w = new World(64, 64, 1);
     const tiles = dryRun(w, 3);
     const h = new CommandHistory(w);
     h.beginBatch();
     for (const t of tiles) h.run(new BuildRoadCommand(t.tx, t.ty, ROAD_STREET));
     h.undo();
+    for (const t of tiles) expect(w.getRoad(t.tx, t.ty)).toBe(ROAD_STREET);
+    expect(h.isBatching).toBe(true);
+    h.endBatch();
+    h.undo();
     for (const t of tiles) expect(w.getRoad(t.tx, t.ty)).toBe(ROAD_NONE);
-    expect(h.isBatching).toBe(false);
   });
 
   it('BatchCommand undoes members in reverse order', () => {
@@ -167,5 +170,43 @@ describe('CommandHistory redo', () => {
     expect(w.getZone(t.tx, t.ty)).toBe(ZONE_NONE);
     expect(h.canUndo).toBe(false);
     expect(h.canRedo).toBe(false);
+  });
+});
+
+describe('undo while a stroke is open, and after homes grew', () => {
+  it('ignores undo and redo while a batch is open, so the stroke stays one step', () => {
+    const w = new World(64, 64, 1);
+    const [a, b, c] = dryRun(w, 3);
+    const h = new CommandHistory(w);
+    h.run(new PaintZoneCommand(a.tx, a.ty, ZONE_R));
+    h.beginBatch();
+    h.run(new PaintZoneCommand(b.tx, b.ty, ZONE_R));
+    h.undo();
+    expect(h.isBatching).toBe(true);
+    expect(w.layers.zone[w.grid.idx(a.tx, a.ty)]).toBe(ZONE_R);
+    h.run(new PaintZoneCommand(c.tx, c.ty, ZONE_R));
+    h.endBatch();
+    h.undo();
+    expect(w.layers.zone[w.grid.idx(b.tx, b.ty)]).toBe(ZONE_NONE);
+    expect(w.layers.zone[w.grid.idx(c.tx, c.ty)]).toBe(ZONE_NONE);
+    expect(w.layers.zone[w.grid.idx(a.tx, a.ty)]).toBe(ZONE_R);
+  });
+
+  it('charges displacement for homes that grew on a zone stroke, and refuses when it cannot pay', () => {
+    const w = new World(64, 64, 1);
+    const [a] = dryRun(w, 1);
+    const i = w.grid.idx(a.tx, a.ty);
+    const h = new CommandHistory(w);
+    h.run(new PaintZoneCommand(a.tx, a.ty, ZONE_R));
+    w.layers.devLevel[i] = 1;   // a home grew
+    const pc = w.budget.politicalCapital;
+    w.budget.politicalCapital = 0;
+    expect(h.undo()).toBe('politicalCapital');
+    expect(w.layers.zone[i]).toBe(ZONE_R);
+    expect(h.canUndo).toBe(true);
+    w.budget.politicalCapital = pc;
+    expect(h.undo()).toBeNull();
+    expect(w.layers.zone[i]).toBe(ZONE_NONE);
+    expect(w.budget.politicalCapital).toBeLessThan(pc);
   });
 });

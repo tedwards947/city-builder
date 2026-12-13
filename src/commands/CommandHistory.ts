@@ -116,21 +116,29 @@ export class CommandHistory {
     this._pcReset();   // nothing happened, so nothing to report
   }
 
-  undo(): void {
+  /**
+   * Undo the last step. Does nothing while a stroke is open (it would split the rest of the drag into steps).
+   * Returns 'politicalCapital' if the step displaces residents who moved in since and the city can't pay for it.
+   */
+  undo(): 'politicalCapital' | null {
+    if (this.batch) return null;
     this.beforeChange?.();
-    if (this.batch) this.endBatch();
-    const cmd = this.stack.pop();
-    if (!cmd) return;
+    const cmd = this.stack[this.stack.length - 1];
+    if (!cmd) return null;
+    const owed = cmd.undoPcCost(this.world);
+    if (owed > 0 && owed > this.world.budget.politicalCapital) return 'politicalCapital';
+    this.stack.pop();
     this._pcReset();
     cmd.undo(this.world);
     this.changes++;
     this._pcReport(true);
     this.redoStack.push(cmd);
+    return null;
   }
 
   redo(): void {
+    if (this.batch) return;
     this.beforeChange?.();
-    if (this.batch) this.endBatch();
     const cmd = this.redoStack.pop();
     if (!cmd) return;
     // Re-execute against the current world. If it no longer applies

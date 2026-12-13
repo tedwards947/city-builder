@@ -23,6 +23,11 @@ export abstract class Command {
   failReason: FailReason | null = null;
   abstract execute(world: World): boolean;
   abstract undo(world: World): void;
+  /**
+   * Political capital that undoing this now would charge: people who moved in since the command ran are displaced
+   * as they would be by a bulldozer (0 for most commands). History refuses the undo if the city can't pay it.
+   */
+  undoPcCost(_world: World): number { return 0; }
 }
 
 export interface TileSnapshot {
