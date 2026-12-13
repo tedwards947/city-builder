@@ -208,10 +208,10 @@ describe('leisure and land value', () => {
     expect(lift(20, 20 - radius - 1)).toBe(0);
   });
 
-  it('the plaza lifts most, the stadium only a little, and the small park not at all this way', () => {
+  it('the plaza lifts most, the stadium and the small park only a little', () => {
     expect(rows[BUILDING_PLAZA].landValue.bonus).toBeGreaterThan(rows[BUILDING_BIG_PARK].landValue.bonus);
     expect(rows[BUILDING_STADIUM].landValue.bonus).toBeLessThan(rows[BUILDING_MUSEUM].landValue.bonus);
-    expect(rows[BUILDING_PARK].landValue.bonus).toBe(0);
+    expect(rows[BUILDING_PARK].landValue.bonus).toBeLessThan(rows[BUILDING_BIG_PARK].landValue.bonus);   // 10 since 2026-12-13 (was 0)
     const bare = settled(), stadium = settled(BUILDING_STADIUM);   // bowl 20–23, 20–23; plaza tiles (21, 24), (22, 24)
     about(at(stadium, 24, 21) - at(bare, 24, 21), rows[BUILDING_STADIUM].landValue.bonus);
     // Distance is to the nearest tile of an odd shape: (20, 25) touches the entrance plaza's corner, (19, 25) does not.
