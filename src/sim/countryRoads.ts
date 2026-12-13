@@ -18,7 +18,7 @@
 //                  traffic uses them and they cost nothing. When a plot is bought its country roads are laid
 //                  as ordinary STREET tiles (openCountryRoads): the city's streets from then on, with upkeep.
 //   Farmsteads     At field-grid corners beside a laid road, where the four cells round the corner are mostly
-//                  clear farmland and no other countryside farmstead works them: world.annex.farmsteads
+//                  farmland ground (trees on it do not count against it: the chosen cells are cleared of them) and no other countryside farmstead works them: world.annex.farmsteads
 //                  (scenery until bought; buyPlot makes them real, and with a road beside them they are alive
 //                  at once). Each stands just south-east of its corner, off the lanes.
 //
@@ -132,12 +132,13 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
   const corners: number[] = [];
   for (let cy = FIELD_CELL; cy + 2 < height; cy += FIELD_CELL) for (let cx = FIELD_CELL; cx + 2 < width; cx += FIELD_CELL) corners.push(cy * width + cx);
   for (let k = corners.length - 1; k > 0; k--) { const r = Math.floor(rng() * (k + 1)); [corners[k], corners[r]] = [corners[r], corners[k]]; }
-  const clear = (i: number): boolean => free(i) && roadClass[i] === ROAD_NONE && scenery[i] === 0 && vegetation[i] === VEG_NONE;
+  // Trees do not rule land out: farmland is fields, so a farmstead's cells are cleared of them when it is chosen.
+  const open = (i: number): boolean => free(i) && roadClass[i] === ROAD_NONE && scenery[i] === 0;
   const cols = Math.ceil(width / FIELD_CELL), taken = new Set<number>(), farmsteads: { x: number; y: number }[] = [];
   for (const c of corners) {
     const x = c % width + 1, y = (c - (c % width)) / width + 1;     // the yard's north-west tile: just off the lanes
     const yard = [y * width + x, y * width + x + 1, (y + 1) * width + x, (y + 1) * width + x + 1];
-    if (!yard.every((i) => clear(i) && farmland(i))) continue;
+    if (!yard.every((i) => open(i) && farmland(i))) continue;
     // A country road along the lane to its west or its north.
     if (![yard[0] - 1, yard[2] - 1, yard[0] - width, yard[1] - width].some((i) => scenery[i] === 1)) continue;
     const cells = farmsteadCells(world, x, y);
@@ -148,11 +149,19 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
       for (let ty = y0; ty < Math.min(height, y0 + FIELD_CELL); ty++) for (let tx = x0; tx < Math.min(width, x0 + FIELD_CELL); tx++) {
         if (isFarmTrack(tx, ty)) continue;
         all++;
-        if (clear(ty * width + tx) && farmland(ty * width + tx)) good++;
+        if (open(ty * width + tx) && farmland(ty * width + tx)) good++;
       }
     }
     if (all === 0 || good < C.farmShare * all || rng() >= C.farmsteadChance) continue;
-    for (const q of cells) taken.add(q);
+    for (const q of cells) {
+      taken.add(q);
+      // Its farmland is fields from now on: no trees (lanes and yard too).
+      const x0 = (q % cols) * FIELD_CELL, y0 = Math.floor(q / cols) * FIELD_CELL;
+      for (let ty = y0; ty < Math.min(height, y0 + FIELD_CELL); ty++) for (let tx = x0; tx < Math.min(width, x0 + FIELD_CELL); tx++) {
+        const i = ty * width + tx;
+        if (vegetation[i] !== VEG_NONE && mask[i] === 0 && farmland(i)) { vegetation[i] = VEG_NONE; world.grid.markDirty(tx, ty); }
+      }
+    }
     farmsteads.push({ x, y });
   }
   farmsteads.sort((p, q) => p.y - q.y || p.x - q.x);
