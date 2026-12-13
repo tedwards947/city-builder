@@ -113,6 +113,7 @@
  "ui.tileInfo.landmarkOccupancy": "Running at {pct}% of capacity",
  "ui.tileInfo.landmarkShort": "Short of: {list}",
  "ui.tileInfo.landmarkAllMet": "Every need met: running at full capacity",
+ "ui.tileInfo.landmarkSeated": "{service}: {seated} of {n} residents have a place",
  "ui.tileInfo.landmarkNeed.school": "A school in reach",
  "ui.tileInfo.landmarkNeed.hospital": "A hospital in reach",
  "ui.tileInfo.landmarkNeed.police": "Police cover",

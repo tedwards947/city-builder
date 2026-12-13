@@ -97,6 +97,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       landmarkOccupancy: "定員の {pct}% で稼働中",
       landmarkShort: "不足：{list}",
       landmarkAllMet: "条件はすべて満たされています：定員いっぱいで稼働中",
+      landmarkSeated: "{service}：住民 {n} 人のうち {seated} 人に枠あり",
       landmarkNeed: { school: "通える範囲に学校", hospital: "通える範囲に病院", police: "警察の範囲", fireYes: "消防の範囲：あり", fireNo: "消防の範囲：なし" },
       costs: "費用：${amount}／日",
       jam: {

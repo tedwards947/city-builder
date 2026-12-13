@@ -19,6 +19,8 @@ import { ROAD_NONE, ZONE_NONE, ZONE_R, BUILDING_POLICE, BUILDING_FIRE, BUILDING_
 import { BALANCE } from '../../data/balance';
 import { footprintTiles, footprintEdge } from '../buildingShapes';
 import { serviceCapacity, seatHomes, type BuildingReach } from '../serviceCapacity';
+import { landmarkSeatGroups } from '../landmarkCapacity';
+import { newLandmarkSeating, recordLandmarkSeats, publishLandmarkSeats } from '../landmarkSeats';
 import { runSteps, type Steps } from '../Scheduler';
 import { serviceCrossesFreeways, serviceFreewayGraph, serviceRoadWalk, serviceRoadWalkOut } from '../serviceWalk';
 
@@ -446,11 +448,18 @@ export class ServiceSystem {
     const { zone, devLevel, abandoned } = world.layers;
     const popPerLevel = BALANCE.growth.popPerLevel;
     let changed = false;
+    // Residential landmarks are seated as groups (sim/landmarkSeats.ts); published when every kind is done.
+    // A kind with a capacity and no building seats none of them.
+    const groups = landmarkSeatGroups(world);
+    const landmarkSeating = newLandmarkSeating(groups);
+    const none = new Float64Array(groups.length);
+    for (const kind in BALANCE.service.coverageRange) if (serviceCapacity(+kind) > 0) recordLandmarkSeats(landmarkSeating, +kind, groups, none);
     for (const entry of this._kinds) {
       if (entry.capacity <= 0 || !entry.nearest) continue;
       const { union, nearest, reaches, capacity } = entry;
       const load = new Float64Array(reaches.length);
-      let fits = true;
+      // With a landmark, the full seating always runs: the quick test knows only homes.
+      let fits = groups.length === 0;
       for (let k = 0; k < union.length; k++) {
         const i = union[k];
         if (zone[i] !== ZONE_R || devLevel[i] === 0 || abandoned[i] !== 0) continue;
@@ -462,7 +471,10 @@ export class ServiceSystem {
       if (!fits) {
         const seatAt = this._seatAt;
         for (let k = 0; k < union.length; k++) seatAt[union[k]] = -1;
-        if (seatHomes(world, reaches, capacity, seatAt, load) > 0) {
+        const groupSeated = new Float64Array(groups.length);
+        const unseated = seatHomes(world, reaches, capacity, seatAt, load, groups, groupSeated);
+        if (groups.length > 0) recordLandmarkSeats(landmarkSeating, entry.kind, groups, groupSeated);
+        if (unseated > 0) {
           full = new Uint8Array(this._n);
           for (let k = 0; k < union.length; k++) if (seatAt[union[k]] === -2) full[union[k]] = 1;
         }
@@ -471,6 +483,7 @@ export class ServiceSystem {
       entry.full = full;
       yield;
     }
+    publishLandmarkSeats(world, landmarkSeating);
     return changed;
   }
 

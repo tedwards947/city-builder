@@ -405,6 +405,11 @@ function landmarkRows(world: World, tx: number, ty: number): string {
     const list = unmet.map((x) => landmarkNeedLabel(x.key, n.pollution)).join(t("ui.tileInfo.listSeparator"));
     html += `<div class="ti-req"><span class="ti-no">${t("common.no")}</span> ${t("ui.tileInfo.landmarkShort", {list})}</div>`;
   } else html += `<div class="ti-growth-ok">${t("ui.tileInfo.landmarkAllMet")}</div>`;
+  // Its residents' places at schools, hospitals and police and fire stations (split over the buildings around it).
+  for (const s of n.seats) {
+    const all = s.seated >= s.residents - 1e-6;
+    html += `<div class="ti-detail" style="color:${all ? "#7dd87d" : "#e0b050"}">${t("ui.tileInfo.landmarkSeated", {service: t(BUILDING_NAME[s.kind]), seated: Math.round(s.seated).toLocaleString("en-US"), n: Math.round(s.residents).toLocaleString("en-US")})}</div>`;
+  }
   const lvKey = n.landValue < 60 ? "landValue.low" : n.landValue < 110 ? "landValue.medium" : n.landValue < 160 ? "landValue.good" : "landValue.prime";
   html += `<div class="ti-detail">${t("ui.tileInfo.landValue", {value: n.landValue, label: t(lvKey)})}</div>`;
   const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
