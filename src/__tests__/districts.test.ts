@@ -551,7 +551,7 @@ describe('district names', () => {
 });
 
 describe('the shipped district name lists', () => {
-  it('are parallel: the same length, and the same tags and geo at every index (a city saves the index)', async () => {
+  it('are parallel: the same length, and the same tags, geo and flavor at every index (a city saves the index)', async () => {
     for (const k of Object.keys(DISTRICT_NAMES)) delete DISTRICT_NAMES[k];
     expect(await loadDistrictNames('xx')).toBe(false);
     expect(districtNameList()).toEqual([]);                        // nothing is loaded until asked for
@@ -564,6 +564,8 @@ describe('the shipped district name lists', () => {
         expect(typeof e.name === 'string' && e.name.trim().length > 0, `${locale} ${k}`).toBe(true);
         expect([e.tags].flat(), `${locale} ${k} tags`).toEqual([en[k].tags].flat());
         expect(listOf(e.geo), `${locale} ${k} geo`).toEqual(listOf(en[k].geo));
+        expect(e.flavor, `${locale} ${k} flavor`).toBe(en[k].flavor);
+        expect(['us', 'es', 'fr', 'nl', 'de', 'en'], `${locale} ${k} flavor`).toContain(e.flavor);
         for (const tag of [e.tags].flat()) expect(['leafy', 'industrial', 'upscale', 'neutral'], `${locale} ${k}`).toContain(tag);
         for (const geo of listOf(e.geo)) expect(['water', 'center'], `${locale} ${k}`).toContain(geo);
       });

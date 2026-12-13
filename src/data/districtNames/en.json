@@ -7,7 +7,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Midtown",
@@ -17,7 +18,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Harbor View",
@@ -27,7 +29,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Uptown",
@@ -37,7 +40,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Harbor Yards",
@@ -46,19 +50,22 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cedar Park",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mill Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Town Green",
@@ -68,7 +75,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Shipyard",
@@ -77,7 +85,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Courthouse Square",
@@ -87,7 +96,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Press Row",
@@ -96,7 +106,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Laurel Bay",
@@ -106,13 +117,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fox Run",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Founders Square",
@@ -122,19 +135,22 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Creekside",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Elm Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Levee Street",
@@ -144,7 +160,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Plaza",
@@ -154,7 +171,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Mill Landing",
@@ -164,7 +182,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Place du Marché",
@@ -174,14 +193,16 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Elm Heights",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Dry Dock",
@@ -190,25 +211,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Oak Glen",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Iron Works",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Willow Bend",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fountain Circle",
@@ -218,13 +243,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Brewery Gulch",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Marktplatz",
@@ -234,13 +261,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Warehouse Row",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Burgher Square",
@@ -250,13 +279,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Hickory Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Canal Basin",
@@ -266,7 +297,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Downtown",
@@ -275,26 +307,30 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "The Summit",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sycamore Flats",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Northgate",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bayfront",
@@ -304,58 +340,67 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Walnut Grove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "College Hill",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Foundry Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fairview",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Birch Run",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Westover",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Boilermaker Hill",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pine Knoll",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kingsgate",
@@ -365,39 +410,45 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Parkside",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Coke Ovens",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Dogwood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Slag Heap",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cedar Heights",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cannery Point",
@@ -406,60 +457,69 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Eastover",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Steepleview",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Millrace",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Academy Hill",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fairlawn",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Roundhouse",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Magnolia",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fox Chase",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Willow Landing",
@@ -468,40 +528,46 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ridgeview",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cottonwood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Clearview",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Aspen Glen",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Villa Alegre",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Towpath",
@@ -511,20 +577,23 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hunt Club",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Laurel Springs",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Commerce Street",
@@ -534,14 +603,16 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Paseo Real",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Pier Row",
@@ -550,80 +621,92 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Loma",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Holly Ridge",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Plaza Vista",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Persimmon Grove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pecan Grove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cerro Alto",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Chestnut Run",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Magnolia Estates",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Belle Place",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Greenway",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hofstede",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Ferry Slip",
@@ -632,13 +715,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Linden Park",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "The Crescent",
@@ -648,200 +733,231 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Poplar Bend",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sonnenhof",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Laurel Ridge",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Juniper Flats",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Crestview",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Redbud",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kingsbury",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Catalpa",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kingswood",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Buckeye Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lindale",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sassafras",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hackberry",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Dogwood Estates",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ellsworth Park",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Switchyard",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Wexford",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Sweetgum",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Box Elder",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Freight Junction",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cypress Bend",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Briarcliff",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Bur Oak",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Glen Haven",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Locust Grove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sunnyside",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Belle Forêt",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Boxcar Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pleasant Hill",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mulberry",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Tugboat Flats",
@@ -850,13 +966,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Orchard Hill",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lakeshore",
@@ -866,175 +984,202 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ridgecrest",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Applewood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mount Pleasant",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Tree Streets",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cinder Row",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cherry Lane",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Tool and Die",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cherrydale",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Brookmont",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Highland Estates",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hampton Park",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Peach Orchard",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Brickyard",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Avondale",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kenilworth",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Plum Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Blackberry Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Rosedale",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Depot Square",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Machinists Row",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fern Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Trolley Junction",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lumberyard",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Grandview",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Railroad Addition",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Clover Meadow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Old Mill Square",
@@ -1044,190 +1189,219 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Meadowbrook",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bakers Corner",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Prairie View",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Linen Mill",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "The Junction",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hardscrabble",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sunflower",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Goosetown",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Union Hill",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Freight House",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Stockyards",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bluebonnet",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Car Shops",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Market Yards",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Goldenrod",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Telegraph Row",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Las Vías",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Honeysuckle",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kleinfeld",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Wildwood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Greenbriar",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Brickton",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Brookside",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Scale House",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Spoolville",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Five Points",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Spring Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "The Flats",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Heron Point",
@@ -1237,13 +1411,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Crossroads",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Heron Cove",
@@ -1252,51 +1428,59 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Deer Run",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Four Corners",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Turkey Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Thornapple",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Southgate",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Eastgate",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bosque Alto",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Coal Dock",
@@ -1305,38 +1489,44 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Quail Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sunset Hills",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pheasant Run",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Orchard Street",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Midway",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cattail Marsh",
@@ -1345,103 +1535,120 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Halfway",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Northside",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Robin Glen",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cardinal Woods",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Southside",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Golden Bluff",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Eastside",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Westside",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lower End",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bluejay Park",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Upper End",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Elevator Row",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Owl Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Beaver Pond",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "San Miguel",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Possum Trot",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lakeview",
@@ -1451,263 +1658,306 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Frog Pond",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Middletown",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sawmill Bend",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Centerville",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Crosstown",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Liberty",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Harmony",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Powerhouse",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Woodchuck Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Shady Grove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Silver Crest",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Prosperity",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Concord Corners",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Rivetville",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Green Acres",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Twin Oaks",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Elm Corners",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "El Pinar",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Arbor Park",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Chapel Corners",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Blacksmith Corner",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Las Lomas",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Treetops",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Schoolhouse Hill",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Copper Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "The Thicket",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Country Club Estates",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bugtussle",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Briarwood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hollyhock",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lickskillet",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sugar Maple",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pigeon Hill",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Arbor Heights",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Maple Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Goat Hill",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hidden Glen",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bucksnort",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pumpkin Center",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Rosewood Estates",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Polo Fields",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cool Springs",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lakeside Park",
@@ -1717,13 +1967,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Shadowbrook",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lake Terrace",
@@ -1732,68 +1984,79 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Tin Can Alley",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mossy Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bois Joli",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Tater Patch",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sugartown",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ash Bottom",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fieldstone",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Timberline",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mallard Pond",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Skunk Hollow",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Marina Point",
@@ -1803,134 +2066,156 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Heron Woods",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Whistle Stop",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Nickel Corner",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Tincup",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Wren Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Whippoorwill",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Dogleg",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fiddletown",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Firefly Meadow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "The Pinnacle",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Banjo Flats",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Shake Rag",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cricket Hollow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Depot Street",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Goose Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Birchwood Manor",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Gooseneck",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bear Creek",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Brookfield",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bottling Works",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Elk Meadow",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Riverside",
@@ -1939,45 +2224,52 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Grovetown",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mill Town",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Greendale",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Old Orchard",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Waldesruh",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Fairhaven",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Market Square",
@@ -1986,68 +2278,79 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Prado Verde",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Carbarn",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Les Saules",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Ravenscroft",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Eagle Crest",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Stony Run",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kirchberg",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Los Nogales",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "La Esquina",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Hawk Ridge",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Harborside",
@@ -2056,98 +2359,114 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Larch Hill",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lindenkill",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "El Cruce",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Cedar Bluff",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Maplewood",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Oakwood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Elmwood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Grand Rue",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Ashgrove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Vrijburg",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Union Yards",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pinecrest",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Weinberg",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Acorn Lane",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hazel Dell",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bayside",
@@ -2156,116 +2475,135 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bittersweet",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pawpaw Grove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Wisteria Hill",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Stonybrook",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sumac Ridge",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Indigo Bend",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pine Hollow",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Stone Gate",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Las Palmas",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "La Prairie",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Los Robles",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Water Tower",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Las Encinas",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Hickory Corners",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "El Bosque",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "County Line",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ivy Gate",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Los Olmos",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Bahía Vista",
@@ -2275,99 +2613,115 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Grade Crossing",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Arroyo Verde",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Spur Line",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Two Mile",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Big Spring",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Section Line",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Los Sauces",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Parkview",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Dutchtown",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Alameda",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Frenchtown",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Signal Row",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Los Cerezos",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Irish Bend",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hidden Oaks",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ore Dock",
@@ -2376,38 +2730,44 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Little Norway",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Rancho Nogal",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Hopper Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Shamrock",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cottage Row",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Altstadt",
@@ -2416,7 +2776,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Lily Pond",
@@ -2425,13 +2786,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Vista Hermosa",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Barge Landing",
@@ -2440,57 +2803,66 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Los Pinos",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Swabia",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Tinker Street",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Neustadt",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Copper Beech",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kleindorf",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "La Gravera",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Loma Alta",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Drawbridge",
@@ -2499,49 +2871,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Arboleda",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Rheinfeld",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Monte Alto",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Holzhausen",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Limestone Cut",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cañada Verde",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Nieuwdorp",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Silk Stocking Row",
@@ -2550,7 +2930,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Lighter Wharf",
@@ -2559,73 +2940,85 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Oostdorp",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Kleinkill",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Mortar Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mirador",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Stoopville",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "San Isidro",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Factoryville",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Los Portales",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Los Laureles",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "El Paseo",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Las Flores",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Ferry Landing",
@@ -2634,31 +3027,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Cumbre",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Barrio Nuevo",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "La Huerta",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "The Bottoms",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Boat Landing",
@@ -2667,55 +3065,64 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Loma Verde",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Mission Flats",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Puddlers Row",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Old Mission",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Valle Verde",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Scrapyard",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Calle Real",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Gasworks",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Port Haven",
@@ -2724,14 +3131,16 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sylvan Heights",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Grain Wharf",
@@ -2740,31 +3149,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Santa Lucía",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "San Felipe",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Steelbend",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Belle Prairie",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Steamboat Landing",
@@ -2773,25 +3187,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kiln Hollow",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Los Arcos",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Tannery Bottoms",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bayou Vert",
@@ -2800,13 +3218,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Faubourg Neuf",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Salt Works",
@@ -2815,49 +3235,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bois Blanc",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Bonterre",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Crane Yard",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Altamira",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Petit Coteau",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Smelter Gulch",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Haute Ville",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Fishermans Landing",
@@ -2866,49 +3294,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bois d'Arc",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Pipe Works",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Croix",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Chateau Ridge",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Grand Bois",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Tar Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Côte Rouge",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Laguna Verde",
@@ -2917,31 +3353,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Molino Viejo",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Ashby",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Petit Bois",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Engine House",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Shore Road",
@@ -2950,43 +3391,50 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Beau Chêne",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Bellerive",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Thornton",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Cannon Works",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Prairie Fleurie",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Hartwell",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Net Shed Row",
@@ -2995,25 +3443,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Elmkill",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Pemberton",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Wire Mill",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bay Heights",
@@ -3022,49 +3474,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Cranford",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Paper Mill Run",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bloemhof",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Marlow",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Hoogland",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Grist Mill",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Groenveld",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Sand Point",
@@ -3073,79 +3533,92 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bahnhof Yards",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Boschwyck",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Sonnenberg",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Pig Iron Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Boomgaard",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Hochberg",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Railhead",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Wildekill",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Ascot Hill",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Ashbourne",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Lindenhof",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Fenwick",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Dockside",
@@ -3154,37 +3627,43 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Waldheim",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Hadley",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "High Trestle",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Tannenwald",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Redfield",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Harbor Heights",
@@ -3193,31 +3672,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Vanderkill Works",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Eichenhof",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Milford",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Abbey Ridge",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Riverbend",
@@ -3226,31 +3710,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Wickford",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Brauhaus Hill",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Rosenau",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Stanmore",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Fishery Wharf",
@@ -3259,25 +3748,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Blumenfeld",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
-  "name": "Kessler Works",
+  "name": "Kesselring Works",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Little Bavaria",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Gull Point",
@@ -3286,31 +3779,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mueller Mills",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Carlton Heights",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Waldhof",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Steinmetz Yards",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Pelican Point",
@@ -3319,25 +3817,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ashcombe",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Hollins",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "La Fundición",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Mossy Bank",
@@ -3346,31 +3848,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Quality Hill",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "El Molino",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Bramblewood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Wexley",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Yacht Club",
@@ -3379,25 +3886,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Los Hornos",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Hazelmere",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Mansion Row",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Boatworks",
@@ -3406,31 +3917,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Thorn Copse",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Burnham",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Overlook",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Cantera",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Cypress Slough",
@@ -3439,25 +3955,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bluff Heights",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Petit Moulin",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Larkspur",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Seaside",
@@ -3466,25 +3986,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "La Forge",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Foxglove",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Dunmore",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Lighthouse Hill",
@@ -3493,31 +4017,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Steenwerk",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Primrose Dell",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Bell Corner",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Skyline Ridge",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Steamboat Bend",
@@ -3526,31 +4055,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Heatherdown",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Halfmoon",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sunrise Heights",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Molenkill",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Bayou Bleu",
@@ -3559,31 +4093,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Honeywood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Pebblebrook",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Hollander Yards",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Round Top",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Playa Alta",
@@ -3592,31 +4131,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Fabrica Flats",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Flat Rock",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Fernleigh",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Saddle Ridge",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Muelle Viejo",
@@ -3625,37 +4169,43 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Red Brick",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Carriage Hill",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ladrillera",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Cross Keys",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Oakhurst",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Pointe Royale",
@@ -3664,31 +4214,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Eisenberg Yards",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Weathervane",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Elmstead",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Gatehouse",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Pointe Fer",
@@ -3697,25 +4252,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "Morgenthal",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Rowan Glen",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Bergmann Mills",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "Bahía Chica",
@@ -3724,31 +4283,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Bluebell Wood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Highpoint",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Furnace Lane",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Northcrest",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kingfisher Bay",
@@ -3757,31 +4321,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Crown Ridge",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Weavers Row",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Southmoor",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Coppice End",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Commodore Bluff",
@@ -3790,7 +4359,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Freight Square",
@@ -3799,25 +4369,29 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Eastfield",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Bracken Dell",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Regal Heights",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Havenkill",
@@ -3826,31 +4400,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "Westridge",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Birchmead",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Ridgemoor",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Kilnworth",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Haven Hook",
@@ -3859,25 +4438,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Greenleigh",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Hilltop",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ropewalk",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Oyster Shoals",
@@ -3886,31 +4469,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Mapledene",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Belvedere",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Coalbrook",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Glenwood",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Reed Lake",
@@ -3919,31 +4507,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Ashford Manor",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Smithy Lane",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Los Ranchos",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "Applegarth",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Seawatch",
@@ -3952,31 +4545,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Dyers Yard",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Bridgewater",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Linwood",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Prospect Ridge",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "Sailmaker Quay",
@@ -3985,12 +4583,14 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "Silo Row",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  }
 ]
