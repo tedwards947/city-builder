@@ -94,6 +94,10 @@ export const ja: DeepPartial<TranslationSchema> = {
       detailsHintTouchOpen: "タップして詳細を隠す",
       allServicesInReach: "✓ すべての施設が範囲内にあります",
       unmetLeft: "{n}／{total} 件が未充足。レベル {level} に必要：{list}",
+      landmarkOccupancy: "定員の {pct}% で稼働中",
+      landmarkShort: "不足：{list}",
+      landmarkAllMet: "条件はすべて満たされています：定員いっぱいで稼働中",
+      landmarkNeed: { school: "通える範囲に学校", hospital: "通える範囲に病院", police: "警察の範囲", fireYes: "消防の範囲：あり", fireNo: "消防の範囲：なし" },
       costs: "費用：${amount}／日",
       jam: {
         one: "渋滞中：主に{who}が{where}へ向かっています。",

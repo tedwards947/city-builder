@@ -257,7 +257,7 @@ const PLOT_ASPECT = 0.905;
 // slab backwards to the standard shape, behind whatever stands on it, with
 // slab texture taken from the clear strip along its front.
 const corner0 = (plotW) => Math.round(plotW * 0.03);
-function extendSlab(img, aspect = PLOT_ASPECT, forceFlat = false, flatFromBack = false) {
+function extendSlab(img, aspect = PLOT_ASPECT, forceFlat = false, flatFromBack = false, sides = false) {
   const { w, h, rgba } = img;
   const p = findPlot(img), plotW = p.right - p.left + 1;
   const wantTop = Math.round(p.bottom + 1 - plotW * aspect);
@@ -267,6 +267,7 @@ function extendSlab(img, aspect = PLOT_ASPECT, forceFlat = false, flatFromBack =
   // Something may overhang one side; the slab's own edge is the lower reading.
   const top = Math.max(median(p.left + inset, p.left + inset + span), median(p.right - inset - span, p.right - inset));
   if (top - wantTop < plotW * 0.015) return { grown: 0 };
+  if (sides) return extendSlabSides(img, p, wantTop, top);
   // Texture: plain rows of ground (no path, hedge or prop across them) from the
   // front of the plot, mirrored back and forth. A strip with a path in it,
   // repeated, made stripes behind a tower (owner, 2026-11-20). With too few
@@ -308,6 +309,57 @@ function extendSlab(img, aspect = PLOT_ASPECT, forceFlat = false, flatFromBack =
       const ea = rgba[d + 3] / 255, a = ea + fa * (1 - ea);
       if (a <= 0) continue;
       for (let c = 0; c < 3; c++) rgba[d + c] = Math.round((rgba[d + c] * ea + (flat ? flat[c] : rgba[s + c]) * fa * (1 - ea)) / a);
+      rgba[d + 3] = Math.round(a * 255);
+    }
+  }
+  return { grown: top - wantTop };
+}
+
+// A building that fills the plot's width at the back (the garden tower's courtyard ring), standing on a slab painted
+// too shallow: only the strips beside it show the grown slab. A flat fill there read as a second, khaki plot behind
+// the painted one (owner, 2026-12-12: "the back 1/3 of the plot looks off"). Instead each column of those strips is
+// continued backwards from plain rows of its own painted paving (mirrored), over the painted back edge and its
+// rounded corners too, so the paving, its rim and its shading run on unbroken to the new back edge.
+function extendSlabSides(img, p, wantTop, top) {
+  const { w, rgba } = img, plotW = p.right - p.left + 1;
+  // The building's sides, where it stands on the grown part (nothing else is drawn there yet).
+  const mid = Math.round((wantTop + top) / 2);
+  let bL = p.right, bR = p.left;
+  for (let x = p.left; x <= p.right; x++) if (rgba[(mid * w + x) * 4 + 3] > 128) { bL = Math.min(bL, x); bR = Math.max(bR, x); }
+  if (bL > bR) { bL = Math.round(p.left + plotW / 2); bR = bL; }
+  const side = (x) => x < bL - 1 || x > bR + 1;
+  const inset = Math.round(plotW * 0.03), corner = corner0(plotW);
+  const strip = [];
+  for (let x = p.left + inset; x < bL - 2; x++) strip.push(x);
+  for (let x = bR + 3; x <= p.right - inset; x++) strip.push(x);
+  const lumAt = (x, y) => { const d = (y * w + x) * 4; return rgba[d + 3] < 250 ? -1 : rgba[d] + rgba[d + 1] + rgba[d + 2]; };
+  // Plain rows: no path or prop across the strips. The rim and the shading run down the columns, so each pixel is
+  // held against its own column's median over the painted strip, not against its row.
+  const from = top + Math.round(plotW * 0.05), to = Math.round(p.bottom - plotW * 0.08);   // clear of both edges
+  const colMed = strip.map((x) => { const v = []; for (let y = from; y < to; y++) { const l = lumAt(x, y); if (l >= 0) v.push(l); } v.sort((a, b) => a - b); return v[v.length >> 1] ?? -1; });
+  const plain = (y) => {
+    let off = 0;
+    for (let i = 0; i < strip.length; i++) { const v = lumAt(strip[i], y); if (v < 0) return false; if (Math.abs(v - colMed[i]) > 36) off++; }
+    return off <= strip.length * 0.04;
+  };
+  const rows = [];
+  for (let y = from; y < to && rows.length < 64; y++) if (plain(y)) rows.push(y);
+  if (rows.length < 4) throw new Error(`extendSlabSides: only ${rows.length} plain rows beside the building`);
+  const sn = rows.length, end = top + corner + Math.round(plotW * 0.02);   // past the painted rim
+  const src = new Uint8ClampedArray(rgba);
+  for (let y = wantTop; y < end; y++) {
+    const k = sn > 1 ? (y - wantTop) % (2 * sn - 2) : 0, sy = rows[k < sn ? k : 2 * sn - 2 - k];
+    for (let x = p.left; x <= p.right; x++) {
+      const d = (y * w + x) * 4, s = (sy * w + x) * 4;
+      // Beside the building the grown slab replaces whatever was there (the painted rim); under it, it goes behind.
+      const over = side(x) && y >= top;
+      if (!side(x) && src[d + 3] > 0) continue;
+      const cx = x < p.left + corner ? p.left + corner : x > p.right - corner ? p.right - corner : x;
+      const cy = y < wantTop + corner ? wantTop + corner : y;
+      const fa = (src[s + 3] / 255) * Math.max(0, Math.min(1, corner - Math.hypot(x - cx, y - cy) + 0.5));
+      const ea = over ? 0 : src[d + 3] / 255, a = ea + fa * (1 - ea);
+      if (a <= 0) { if (over) rgba[d + 3] = 0; continue; }
+      for (let c = 0; c < 3; c++) rgba[d + c] = Math.round((src[d + c] * ea + src[s + c] * fa * (1 - ea)) / a);
       rgba[d + 3] = Math.round(a * 255);
     }
   }
@@ -663,7 +715,8 @@ for (const { src, w, d } of CAPSTONES) {
 // w × d: the plot in tiles (BALANCE.landmarks.kinds[kind].size). Glass that picked up the magenta is pulled back
 // to grey (`untint`, as the plaza). Game ids are `landmarks/<id>` (clay/landmarkArt.ts).
 const LANDMARKS = [
-  { src: 'garden-tower', w: 3, d: 3 }, { src: 'market-hall', w: 4, d: 3, untint: true }, { src: 'signature-office', w: 2, d: 2, untint: true, trimRight: true },
+  // The garden tower's slab is grown from its side paving (extendSlabSides): its ring fills the plot's back.
+  { src: 'garden-tower', w: 3, d: 3, sides: true }, { src: 'market-hall', w: 4, d: 3, untint: true }, { src: 'signature-office', w: 2, d: 2, untint: true, trimRight: true },
   // The hub was redrawn lower (owner, 2026-12-09: its first picture came out about twice its guide's height); its
   // high-bay wall was squashed to its true 10 floors by hand (the painter kept the old height).
   // Its yard stood on a thick clay plinth (soil, a stone strip and a dark edge, y 867–935 of the raw): cut below
@@ -672,7 +725,7 @@ const LANDMARKS = [
   // Mudweiser (5×4) is held (owner, 2026-12-09): its in-scale picture lost the brick facade he liked; placeholder.
 ];
 mkdirSync(join(GAME_OUT, 'landmarks'), { recursive: true });
-for (const { src, w, d, untint, trimRight, cutBelow } of LANDMARKS) {
+for (const { src, w, d, untint, trimRight, cutBelow, sides } of LANDMARKS) {
   execFileSync('sips', ['-s', 'format', 'bmp', join(here, 'raw-landmarks', src + '.png'), '--out', tmp], { stdio: 'ignore' });
   let cut = cutout(readBmp(tmp));
   if (untint) for (let i = 0; i < cut.w * cut.h; i++) {
@@ -689,7 +742,7 @@ for (const { src, w, d, untint, trimRight, cutBelow } of LANDMARKS) {
   const p0 = findPlot(cut), want = (p0.right - p0.left + 1) * ANCHOR_DEPTH * d / w, depth = p0.bottom - plotTop(cut);
   let squash = 1;
   if (depth > want * 1.02) { squash = want / depth; cut = resample(cut, cut.w, Math.round(cut.h * squash)); }
-  const { grown } = extendSlab(cut, PLOT_ASPECT * d / w);
+  const { grown } = extendSlab(cut, PLOT_ASPECT * d / w, false, false, sides);
   const p = findPlot(cut), k = w * 101 / (p.right - p.left + 1);
   const game = resample(cut, Math.round(cut.w * k), Math.round(cut.h * k));
   const id = 'landmarks/' + src;

@@ -21,9 +21,22 @@
 //   utilities   it draws power, water and sewage as that many levels of zoned land do (landmarkUtilityLevels),
 //               and so is in the per-unit running cost of the utilities.
 //
-// Not yet: a landmark's residents take no school or hospital seats (seating is home tile by home tile, and a
-// landmark is thousands of residents on one site: it needs its own rule), and are not in the services'
-// per-resident running cost.
+// NEEDS AND OCCUPANCY (owner 2026-12-12: "behave very similar to real residences and shops"). A landmark is
+// judged on its footprint as a merged lot is on its tiles: a need is met if any tile has it (pollution: the
+// worst tile). The needs are the ones a lot of its zone grows on (sim/systems/ZoneGrowthSystem.ts):
+//   BASIC   a street or avenue, power, water. A lot without them never develops: the landmark stands EMPTY (0).
+//   UPPER   sewage and service cover (every zone); a school and a hospital in reach (R); pollution under the
+//           growth threshold and police cover (R and C). A lot short of one is held at level 2, so the landmark
+//           runs at a level-2 lot's share of a full one (levelWeight(2) ÷ levelWeight(maxLevel): 2/3).
+//   All met: full capacity. Landmark tiles are not zoned, so they carry no crime, education or sickness of
+//   their own: police, school and hospital cover stand for them (what lowers those on a lot).
+// The occupancy scales everything above: residents, tax, demand, traffic and the utilities it draws.
+//
+//   running cost   its residents (× occupancy) are in the services' per-resident running cost
+//                  (sim/runningCost.ts headcountCost) for every kind whose cover reaches its footprint.
+//
+// Not yet: a landmark's residents take no school or hospital SEATS (seating gives a whole home one building's
+// seats, and a landmark is thousands of residents on one site: it needs a split-seating rule of its own).
 // Every number is read live; nothing is saved.
 
 import type { World, BuildingEntity } from './World';
@@ -32,6 +45,7 @@ import { levelWeight } from './lots';
 import { footprintTiles } from './buildingShapes';
 import { setMarketScale } from './TrafficData';
 import { landmarkRow, isLandmarkKind } from './landmarks';
+import { ZONE_R, ZONE_C, ZONE_I } from './constants';
 
 /** Residents one level of homes stands for (a level-3 tile's, per level). */
 function residentsPerLevel(): number {
@@ -56,32 +70,93 @@ export function landmarkWorking(world: World, b: BuildingEntity): boolean {
   return world.buildingAccessRoads(b.tx, b.ty).length > 0;
 }
 
-/** The working landmarks of the city, with their rows. Empty for a city with none (the usual case: no cost). */
-function working(world: World): { b: BuildingEntity; row: LandmarkRow }[] {
-  let out: { b: BuildingEntity; row: LandmarkRow }[] | null = null;
+/** A need of a landmark's (see the top of the file): whether it is met, and whether it is a BASIC one. */
+export type LandmarkNeedKey = 'road' | 'power' | 'water' | 'sewage' | 'services' | 'school' | 'hospital' | 'pollution' | 'police';
+export interface LandmarkNeeds {
+  /** The needs its zone has, in this order, each met or not. */
+  needs: { key: LandmarkNeedKey; met: boolean; basic: boolean }[];
+  /** 0 (a basic need unmet), a level-2 lot's share (an upper one unmet) or 1. */
+  occupancy: number;
+  /** Shown, not needs: fire cover, the worst pollution and the mean land value on its footprint. */
+  fire: boolean; pollution: number; landValue: number;
+}
+
+/** The share of a full landmark that runs with an upper need unmet: a level-2 lot's against a full one. */
+export function landmarkPartialOccupancy(): number {
+  const full = levelWeight(BALANCE.growth.maxLevel);
+  return full > 0 ? levelWeight(2) / full : 0;
+}
+
+/** What landmark `b` has of its needs, and the occupancy that gives (see the top of the file). */
+export function landmarkNeeds(world: World, b: BuildingEntity, row: LandmarkRow = landmarkRow(b.kind)!): LandmarkNeeds {
+  const L = world.layers, { width, height } = world.grid;
+  const tiles = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [];
+  let power = false, water = false, sewage = false, services = false, school = false, hospital = false, police = false, fire = false;
+  let pollution = 0, lv = 0;
+  for (const i of tiles) {
+    power ||= L.power[i] !== 0; water ||= L.water[i] !== 0; sewage ||= L.sewage[i] !== 0; services ||= L.services[i] !== 0;
+    school ||= L.school[i] !== 0; hospital ||= L.hospital[i] !== 0; police ||= L.police[i] !== 0; fire ||= L.fireStation[i] !== 0;
+    if (L.pollution[i] > pollution) pollution = L.pollution[i];
+    lv += L.landValue[i];
+  }
+  const zone = row.zone === 'R' ? ZONE_R : row.zone === 'C' ? ZONE_C : ZONE_I;
+  const needs: LandmarkNeeds['needs'] = [
+    { key: 'road', met: landmarkWorking(world, b), basic: true },
+    { key: 'power', met: power, basic: true },
+    { key: 'water', met: water, basic: true },
+    { key: 'sewage', met: sewage, basic: false },
+    { key: 'services', met: services, basic: false },
+  ];
+  if (zone === ZONE_R) needs.push({ key: 'school', met: school, basic: false }, { key: 'hospital', met: hospital, basic: false });
+  if (zone !== ZONE_I) needs.push({ key: 'pollution', met: pollution <= BALANCE.pollution.growthThreshold, basic: false }, { key: 'police', met: police, basic: false });
+  const occupancy = needs.some((n) => n.basic && !n.met) ? 0 : needs.some((n) => !n.met) ? landmarkPartialOccupancy() : 1;
+  return { needs, occupancy, fire, pollution, landValue: tiles.length > 0 ? Math.round(lv / tiles.length) : 0 };
+}
+
+/** The share of its capacity landmark `b` runs at now (0–1). 1 for any building that is not a landmark. */
+export function landmarkOccupancy(world: World, b: BuildingEntity): number {
+  const row = landmarkRow(b.kind);
+  return row ? landmarkNeeds(world, b, row).occupancy : 1;
+}
+
+/** The landmarks of the city that are running (occupancy above 0), with their rows and occupancy. Empty for a city with none (the usual case: no cost). */
+function working(world: World): { b: BuildingEntity; row: LandmarkRow; occ: number }[] {
+  let out: { b: BuildingEntity; row: LandmarkRow; occ: number }[] | null = null;
   for (const b of world.buildings) {
     if (!isLandmarkKind(b.kind)) continue;
-    if (!landmarkWorking(world, b)) continue;
-    (out ??= []).push({ b, row: landmarkRow(b.kind)! });
+    const row = landmarkRow(b.kind)!;
+    const occ = landmarkNeeds(world, b, row).occupancy;
+    if (occ > 0) (out ??= []).push({ b, row, occ });
   }
   return out ?? NONE;
 }
-const NONE: { b: BuildingEntity; row: LandmarkRow }[] = [];
+const NONE: { b: BuildingEntity; row: LandmarkRow; occ: number }[] = [];
 
-/** Residents living in the city's working landmarks. */
+/** Residents living in the city's working landmarks (each at its occupancy). */
 export function landmarkResidents(world: World): number {
   let n = 0;
-  for (const { row } of working(world)) n += Math.max(0, row.capacity.residents ?? 0);
+  for (const { row, occ } of working(world)) n += Math.round(Math.max(0, row.capacity.residents ?? 0) * occ);
   return n;
+}
+
+/** Each working landmark's residents (at its occupancy) and the tiles of its footprint: for the per-resident running cost. */
+export function landmarkHomes(world: World): { residents: number; tiles: number[] }[] {
+  const out: { residents: number; tiles: number[] }[] = [];
+  const { width, height } = world.grid;
+  for (const { b, row, occ } of working(world)) {
+    const residents = Math.round(Math.max(0, row.capacity.residents ?? 0) * occ);
+    if (residents > 0) out.push({ residents, tiles: footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [] });
+  }
+  return out;
 }
 
 /** Levels the working landmarks add to each zone's tally for growth demand: homes to R, jobs and shops to the row's zone. */
 export function landmarkDemandLevels(world: World): { R: number; C: number; I: number } {
   const out = { R: 0, C: 0, I: 0 };
-  for (const { row } of working(world)) {
+  for (const { row, occ } of working(world)) {
     const l = landmarkLevels(row);
-    out.R += l.homes;
-    if (row.zone === 'I') out.I += l.jobs + l.shops; else if (row.zone === 'C') out.C += l.jobs + l.shops;
+    out.R += l.homes * occ;
+    if (row.zone === 'I') out.I += (l.jobs + l.shops) * occ; else if (row.zone === 'C') out.C += (l.jobs + l.shops) * occ;
   }
   return out;
 }
@@ -93,7 +168,7 @@ export function landmarkDemandLevels(world: World): { R: number; C: number; I: n
  */
 export function landmarkUtilityLevels(world: World): number {
   let levels = 0;
-  for (const { row } of working(world)) { const l = landmarkLevels(row); levels += l.homes + l.jobs + l.shops; }
+  for (const { row, occ } of working(world)) { const l = landmarkLevels(row); levels += (l.homes + l.jobs + l.shops) * occ; }
   return levels;
 }
 
@@ -109,14 +184,14 @@ export function landmarkTax(world: World, shopIncome: number, industryIncome: nu
   const { taxRates } = world.budget;
   const floor = BALANCE.tax.landValueFloor;
   let tax = 0;
-  for (const { b, row } of list) {
+  for (const { b, row, occ } of list) {
     const l = landmarkLevels(row);
     const tiles = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [];
     let lv = 0;
     for (const i of tiles) lv += world.layers.landValue[i];
     const lvMult = floor + (1 - floor) * ((tiles.length > 0 ? lv / tiles.length : 128) / 128);
-    tax += l.homes * taxRates.R * lvMult;
-    const work = l.jobs + l.shops;
+    tax += l.homes * occ * taxRates.R * lvMult;
+    const work = (l.jobs + l.shops) * occ;
     if (row.zone === 'C') tax += work * taxRates.C * lvMult * shopIncome;
     else if (row.zone === 'I') tax += work * taxRates.I * BALANCE.tax.industryLandValueMult * industryIncome;
   }
@@ -153,10 +228,10 @@ export function landmarkTrafficRows(): Record<number, BuildingTrafficRow> {
   return out;
 }
 
-/** What industry's export trucks are multiplied by: the exportsMult of every working landmark (1 with none). */
+/** What industry's export trucks are multiplied by: the exportsMult of every working landmark, scaled toward 1 by its occupancy (1 with none). */
 export function landmarkExportsMult(world: World): number {
   let mult = 1;
-  for (const { row } of working(world)) if (row.exportsMult !== undefined && row.exportsMult > 0) mult *= row.exportsMult;
+  for (const { row, occ } of working(world)) if (row.exportsMult !== undefined && row.exportsMult > 0) mult *= 1 + (row.exportsMult - 1) * occ;
   return mult;
 }
 

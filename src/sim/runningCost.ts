@@ -21,6 +21,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { capstoneResidents, capstoneRow, capstoneWorking } from './capstones';
 import { residentsCoveredBy } from './serviceValue';
+import { landmarkHomes } from './landmarkCapacity';
 import {
   BUILDING_FIRE, BUILDING_HOSPITAL, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_LARGE_WATER_PLANT,
   BUILDING_POLICE, BUILDING_POWER_PLANT, BUILDING_SCHOOL, BUILDING_SEWAGE_PLANT, BUILDING_WATER_TOWER, ZONE_R,
@@ -80,6 +81,11 @@ export function headcountCost(world: World): HeadcountCost {
     const n = pop[L.devLevel[i]] ?? 0;
     population += n;
     for (const kind of SERVICE_KINDS) if (layer[kind][i]) residents[kind] += n;
+  }
+  // Landmarks' residents too (sim/landmarkCapacity.ts), for each kind whose cover reaches any tile of the footprint.
+  for (const h of landmarkHomes(world)) {
+    population += h.residents;
+    for (const kind of SERVICE_KINDS) if (h.tiles.some((i) => layer[kind][i] !== 0)) residents[kind] += h.residents;
   }
   const charged = population > 0 ? Math.max(0, population - BALANCE.runningCost.freeResidents) / population : 0;
   const services: Record<number, number> = {};
