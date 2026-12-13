@@ -355,6 +355,17 @@ export const en: TranslationSchema = {
       smooth: "Event days with no jam: {n} of {need}",
       note: "Meet all three before the year is out.",
     },
+    land: {
+      view: "Land",
+      hint: "Click a plot to see what it costs.",
+      owned: "Your land",
+      forSale: "Plot for sale",
+      notYet: "Buy a plot next to this one first.",
+      contents: "Land: {land} tiles · Trees: {forest} · Water: {water}",
+      price: "{money} and {pc} political capital",
+      buy: "Buy this plot",
+      noUndo: "Buying land cannot be undone.",
+    },
     toast: {
       festivalBidTitle: "Festival awarded",
       festivalBidMsg: "The city won its bid. You have {days} days: a stadium, a park beside it, and event days without a jam. See the quest log.",
@@ -452,6 +463,8 @@ export const en: TranslationSchema = {
       reservedFreeway: "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
       unowned: "You don't own this land yet.",
+      plotBoughtTitle: "Land bought",
+      plotBought: "The plot is yours to build on.",
       noPoliticalCapital:
         "Not enough political capital for this.",
     },

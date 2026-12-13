@@ -5,7 +5,7 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_TREE_1 } from '../sim/constants';
 import {
-  annexEnabled, makePlots, startAnnex, plots, plotAt, plotNeighbors, tileOwned, ownedMask, ownedPlotCount, packAnnex, unpackAnnex, plotSideFor, startPlotsFor,
+  annexEnabled, makePlots, startAnnex, plots, plotAt, plotNeighbors, tileOwned, ownedMask, ownedPlotCount, packAnnex, unpackAnnex, plotSideFor, startPlotsFor, plotPrice, plotBlocker, buyPlot,
 } from '../sim/annex';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
@@ -133,12 +133,12 @@ describe('a new game with annexing on', () => {
       const reach = new Set([owned[0].id]), queue = [owned[0].id];
       while (queue.length) for (const k of info[queue.pop()!].neighbors) if (a.owned[k] && !reach.has(k)) { reach.add(k); queue.push(k); }
       expect(reach.size).toBe(want);
-      // Near the highway point: some owned plot is within two plots of its plot.
+      // Near the highway point: its plot, or one touching it.
       const home = info.find((p) => p.connections.some((k) => w.connections[k].kind === 'highway'))!;
       expect(home).toBeDefined();
       const hops = new Map([[home.id, 0]]), q2 = [home.id];
       for (let h = 0; h < q2.length; h++) for (const k of info[q2[h]].neighbors) if (!hops.has(k)) { hops.set(k, hops.get(q2[h])! + 1); q2.push(k); }
-      expect(Math.min(...owned.map((p) => hops.get(p.id)!))).toBeLessThanOrEqual(2);
+      expect(Math.min(...owned.map((p) => hops.get(p.id)!))).toBeLessThanOrEqual(1);
       // Land to build on.
       expect(owned.reduce((s, p) => s + p.clear, 0)).toBeGreaterThan(0.3 * owned.reduce((s, p) => s + p.tiles, 0));
     }
@@ -195,5 +195,59 @@ describe('a new game with annexing on', () => {
       undefined, null, 7, {}, { ...good, runs: good.runs.slice(2) }, { ...good, cols: good.cols + 1 }, { ...good, size: 8 },
       { ...good, owned: [] }, { ...good, owned: [9999] }, { ...good, runs: [...good.runs.slice(0, -1), 0.5] }, { ...good, runs: 'x' },
     ]) expect(unpackAnnex(w, bad)).toBeNull();
+  });
+});
+
+describe('buying a plot', () => {
+  it('needs a plot touching owned land, the money and the political capital; pays both; costs more each time; has no undo', () => {
+    on();
+    const w = new World(256, 256, 3);
+    startAnnex(w);
+    const a = w.annex!, info = plots(w);
+    const next = info.find((p) => !p.owned && p.neighbors.some((k) => a.owned[k]))!;
+    const far = info.find((p) => !p.owned && !p.neighbors.some((k) => a.owned[k]))!;
+    const mine = info.find((p) => p.owned)!;
+    const price = plotPrice(w, next.id);
+    expect(price.money).toBeGreaterThan(0);
+    expect(price.pc).toBe(BALANCE.annex.price.pc);                 // the first plot bought: the base price
+    expect(plotBlocker(w, mine.id)).toBe('owned');
+    expect(plotBlocker(w, far.id)).toBe('notAdjacent');
+    expect(plotBlocker(w, 9999)).toBe('none');
+    expect(buyPlot(w, far.id)).toBe('notAdjacent');
+
+    w.budget.money = price.money - 1; w.budget.politicalCapital = 1000;
+    expect(buyPlot(w, next.id)).toBe('funds');
+    w.budget.money = 1_000_000; w.budget.politicalCapital = price.pc - 1;
+    expect(buyPlot(w, next.id)).toBe('politicalCapital');
+    expect(a.owned[next.id]).toBe(0);
+    expect(w.budget.money).toBe(1_000_000);
+
+    w.budget.politicalCapital = 1000;
+    const version = a.version;
+    expect(buyPlot(w, next.id)).toBeNull();
+    expect(a.owned[next.id]).toBe(1);
+    expect(a.version).toBeGreaterThan(version);
+    expect(w.budget.money).toBe(1_000_000 - price.money);
+    expect(w.budget.politicalCapital).toBe(1000 - price.pc);
+    expect(tileOwned(w, next.tile)).toBe(true);
+    expect(buyPlot(w, next.id)).toBe('owned');
+    // The next one is dearer, in both.
+    const third = plots(w).find((p) => !p.owned && p.neighbors.some((k) => a.owned[k]))!;
+    expect(plotPrice(w, third.id).pc).toBe(Math.round(BALANCE.annex.price.pc * (1 + BALANCE.annex.price.growth)));
+    // What was far may now touch; and the purchase is in the save.
+    expect(deserialize(serialize(w)).annex!.owned[next.id]).toBe(1);
+  });
+
+  it('a plot that is mostly water is cheaper, but never free', () => {
+    on();
+    const w = new World(256, 256, 5, { mapType: 'coastal' });
+    startAnnex(w);
+    const info = plots(w);
+    const byLand = [...info].sort((x, y) => x.land / x.tiles - y.land / y.tiles);
+    const wet = byLand[0], dry = byLand[byLand.length - 1];
+    expect(wet.land / wet.tiles).toBeLessThan(dry.land / dry.tiles);
+    expect(plotPrice(w, wet.id).money).toBeLessThan(plotPrice(w, dry.id).money);
+    expect(plotPrice(w, wet.id).money).toBeGreaterThan(0);
+    expect(plotPrice(w, wet.id).pc).toBe(plotPrice(w, dry.id).pc);
   });
 });

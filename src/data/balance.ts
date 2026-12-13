@@ -1068,6 +1068,9 @@ export const BALANCE = {
     // The highway laid from the edge to the start (layEdgeHighway): a tile over water counts as this many, a turn as this many.
     bridgeCost: 6,
     turnCost: 12,
+    // What a plot costs (plotPrice). PLACEHOLDERS for the lab: money and political capital for the first plot
+    // bought, each `growth` dearer per plot bought since; the money scaled by the plot's share of dry land, at least `minLandShare`.
+    price: { money: 10000, pc: 20, growth: 0.5, minLandShare: 0.25 },
   },
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
   // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.
