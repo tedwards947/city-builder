@@ -14,7 +14,7 @@ import { perDay, daysText } from './perDay';
 import { roadCapacity, trafficVolume, railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
 import { hasFreeway, freewayOpenEnd } from '../sim/freeway';
 import { freewayEntryLead, connectionTiles } from '../sim/connections';
-import { isFreewayPiece, freewayPieceLinks, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
+import { isFreewayPiece, freewayPieceJoined, freewayPieceLinks, freewayPieceLoad, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
 import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END } from '../sim/constants';
 import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
 import { seatWords, seatsView, homeSeatState } from './capacityFormat';
@@ -573,7 +573,7 @@ export function freewayRows(world: World, i: number): string {
       const links = freewayPieceLinks(world, b.tx, b.ty, kind, b.rot ?? 0);
       const anchor = b.ty * width + b.tx;
       if (links.lead < 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
-      else if (links.roads.length === 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoRoad")}</div>`;
+      else if (!freewayPieceJoined(links)) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoRoad")}</div>`;
       else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", loadParams(freewayPieceVolume(d, anchor), freewayPieceNumbers(kind).capacity))}</div>`;
     }
   }
@@ -718,6 +718,8 @@ export function tileVerdict(world: World, tx: number, ty: number): Verdict | nul
     const {reqs, maxLevel} = analyzeZone(world, tx, ty), unmet = reqs.filter((r) => !r.met);
     if (L.abandoned[i] !== 0) {
       return !hasRoadAccess(world, tx, ty) ? {key: "abandonedNoRoad", tone: "bad"}
+        : L.fireRisk[i] >= BALANCE.fire.abandonThreshold ? {key: "abandonedFire", tone: "bad"}
+        : L.crime[i] >= BALANCE.crime.abandonThreshold ? {key: "abandonedCrime", tone: "bad"}
         : unmet.length > 0 ? {key: "abandonedWhy", params: {why: unmet[0].label.toLowerCase()}, tone: "bad"} : {key: "abandoned", tone: "bad"};
     }
     if (L.devLevel[i] >= maxLevel) return {key: "full", tone: "ok"};
@@ -1036,7 +1038,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
           const state = homeSeatState(seat), key = state === "full" ? "fullState" : state;
           if (state === "has") { seated++; continue; }
           const color = state === "full" ? "#e0b050" : "#e07070";
-          html += `<div class="ti-detail">${t(BUILDING_NAME[kind])}: <span style="color:${color}">${t(seatWords(kind) + "." + key)}</span></div>`;
+          html += `<div class="ti-detail">${t("ui.tileInfo.nameState", {name: t(BUILDING_NAME[kind]), state: `<span style="color:${color}">${t(seatWords(kind) + "." + key)}</span>`})}</div>`;
         }
         if (total > 0 && seated === total) html += `<div class="ti-detail" style="color:#7dd87d">${t("ui.tileInfo.allServicesInReach")}</div>`;
         const edu = world.layers.education[i];
