@@ -297,6 +297,10 @@ export const BALANCE = {
   //   okCoolShare    at least this share of homes kept cool (the average over its days), for it to go well.
   //   pc             Political capital won if it went well, lost (negative) if badly.
   disasters: {
+    // Disasters are paused: the game turns this off unless it is opened with ?debug=true (main.ts). While off,
+    // every city plays as if its setting were Off: none is scheduled, and one in progress in a save stands still
+    // and unseen. The saved setting and happenings are kept as they are.
+    enabled: true,
     minPopulation: 20000,
     everyDays: { mild: 720, normal: 360, harsh: 180 },
     restDays: { mild: 180, normal: 120, harsh: 60 },

@@ -88,6 +88,14 @@ export function disasterKinds(): string[] { return [...DEFS.values()].filter((d)
 
 const DAY = (): number => BALANCE.ticksPerDay;
 
+/** A disaster while disasters are turned off (BALANCE.disasters.enabled): it stands still and is not shown. */
+const paused = (kind: string): boolean => !BALANCE.disasters.enabled && DEFS.get(kind)?.disaster === true;
+/** The happenings that are running: all of them, but for disasters while disasters are turned off. */
+export function liveHappenings(world: World): Happening[] {
+  if (world.happenings.length === 0 || BALANCE.disasters.enabled) return world.happenings;
+  return world.happenings.filter((h) => !paused(h.kind));
+}
+
 /** How many results the city keeps for the quest log. */
 const RESULTS_KEPT = 3;
 
@@ -97,7 +105,7 @@ const RESULTS_KEPT = 3;
  */
 export function startHappening(world: World, kind: string, level: DisasterLevel = world.disasters, rng: () => number = world.rng): Happening | null {
   const def = DEFS.get(kind);
-  if (!def || world.happenings.some((h) => h.kind === kind)) return null;
+  if (!def || paused(kind) || world.happenings.some((h) => h.kind === kind)) return null;
   const at = level === 'off' ? 'mild' : level;
   const plan = def.begin(world, at, rng);
   const forecast = Math.max(0, Math.round(plan.forecastDays)) * DAY(), active = Math.max(1, Math.round(plan.activeDays)) * DAY();
@@ -138,7 +146,7 @@ export function endHappening(world: World, h: Happening): HappeningResult | null
 /** Move every happening on by one tick: a forecast that has run out starts, one under way keeps its daily counts, one that has run out ends. */
 export function stepHappenings(world: World): void {
   if (world.happenings.length === 0) return;
-  for (const h of [...world.happenings]) {
+  for (const h of [...liveHappenings(world)]) {
     if (h.phase === 'forecast') {
       if (world.tick >= h.phaseEnd) begin(world, h);
       continue;
@@ -151,7 +159,7 @@ export function stepHappenings(world: World): void {
 /** The happening of `kind` that is under way (not just forecast), or null. What a system asks before it bends its numbers. */
 export function activeHappening(world: World, kind: string): Happening | null {
   if (world.happenings.length === 0) return null;
-  for (const h of world.happenings) if (h.kind === kind && h.phase === 'active') return h;
+  for (const h of liveHappenings(world)) if (h.kind === kind && h.phase === 'active') return h;
   return null;
 }
 
@@ -163,17 +171,17 @@ export function happeningDaysLeft(world: World, h: Happening): number {
 /** What the quest log shows for a happening in progress. */
 export interface HappeningCard { happening: Happening; daysLeft: number; targets: HappeningTarget[] }
 export function happeningCards(world: World): HappeningCard[] {
-  return world.happenings.map((h) => ({ happening: h, daysLeft: happeningDaysLeft(world, h), targets: DEFS.get(h.kind)?.targets(world, h) ?? [] }));
+  return liveHappenings(world).map((h) => ({ happening: h, daysLeft: happeningDaysLeft(world, h), targets: DEFS.get(h.kind)?.targets(world, h) ?? [] }));
 }
 
 /** The results still worth showing: those that ended in the last `days` game days, newest first. */
 export function recentResults(world: World, days = 30): HappeningResult[] {
-  return world.happeningResults.filter((r) => world.tick - r.endedTick <= days * DAY()).reverse();
+  return world.happeningResults.filter((r) => !paused(r.kind) && world.tick - r.endedTick <= days * DAY()).reverse();
 }
 
 /** What is going on, for the map: one entry for each happening in progress. Empty for most cities, most of the time. */
 export function happeningFlair(world: World): HappeningFlair[] {
-  return world.happenings.map((h) => ({
+  return liveHappenings(world).map((h) => ({
     kind: h.kind, phase: h.phase, level: h.level,
     progress: h.phaseEnd > h.phaseStart ? Math.min(1, Math.max(0, (world.tick - h.phaseStart) / (h.phaseEnd - h.phaseStart))) : 1,
   }));
@@ -187,7 +195,7 @@ export function happeningFlair(world: World): HappeningFlair[] {
  */
 export function scheduleDisasters(world: World): void {
   const level = world.disasters;
-  if (level === 'off' || world.tutorial) return;
+  if (level === 'off' || world.tutorial || !BALANCE.disasters.enabled) return;
   const D = BALANCE.disasters;
   if (world.stats.population < D.minPopulation || world.tick < world.disasterNotBefore) return;
   const kinds = disasterKinds();

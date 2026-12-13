@@ -283,3 +283,51 @@ describe('the heatwave', () => {
     expect(words.targets.shortage && words.targets.cool && words.score.shortage && words.score.cool).toBeTruthy();
   });
 });
+
+describe('disasters turned off (paused: the game without ?debug=true)', () => {
+  const D = BALANCE.disasters as { enabled: boolean };
+  const everyDays = BALANCE.disasters.everyDays as Record<string, number>;
+  const every = { ...everyDays };
+  afterEach(() => { D.enabled = true; Object.assign(everyDays, every); });
+
+  it('a city saved on Normal plays as Off, and keeps its setting', () => {
+    const w = landWorld(32);
+    w.disasters = 'normal';
+    everyDays.normal = 1;
+    w.stats.population = 500_000;
+    D.enabled = false;
+    let draws = 0;
+    const rng = w.rng;
+    w.rng = () => { draws++; return rng(); };
+    const sys = new HappeningSystem();
+    for (let k = 0; k < 30 * DAY; k++) { w.tick++; sys.update(w); }
+    expect(draws).toBe(0);
+    expect(w.happenings).toEqual([]);
+    expect(startHappening(w, HEATWAVE, 'normal')).toBeNull();
+    expect(w.disasters).toBe('normal');
+    expect(deserialize(serialize(w)).disasters).toBe('normal');
+  });
+
+  it('a heatwave in progress in a save stands still and unseen, and comes back when disasters do', () => {
+    const w = landWorld(32);
+    const h = startHappening(w, HEATWAVE, 'harsh')!;
+    while (h.phase !== 'active') run(w, 1);
+    expect(activeHappening(w, HEATWAVE)).toBe(h);
+    expect(heatDemandMult(w)).toBeGreaterThan(1);
+    D.enabled = false;
+    const end = h.phaseEnd;
+    expect(activeHappening(w, HEATWAVE)).toBeNull();
+    expect(heatDemandMult(w)).toBe(1);
+    expect(happeningCards(w)).toEqual([]);
+    expect(happeningFlair(w)).toEqual([]);
+    run(w, 400);
+    expect(w.happenings).toEqual([h]);
+    expect(h.phaseEnd).toBe(end);
+    expect(recentResults(w)).toEqual([]);
+    // An event that is not a disaster still runs.
+    expect(startHappening(w, 'drill')).not.toBeNull();
+    expect(happeningCards(w).map((c) => c.happening.kind)).toEqual(['drill']);
+    D.enabled = true;
+    expect(happeningCards(w).map((c) => c.happening.kind).sort()).toEqual(['drill', HEATWAVE].sort());
+  });
+});
