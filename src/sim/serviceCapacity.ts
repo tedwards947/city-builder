@@ -16,6 +16,12 @@
 // A kind's capacity comes from BALANCE.service.capacity. 0 or missing means no
 // limit: the kind is served by reach alone, as police, fire and parks are.
 //
+// A residential landmark is seated too, as one GROUP (sim/landmarkSeats.ts):
+// where a building's walk in that order first meets a tile of its footprint,
+// it takes whatever room the building has left, up to its residents still
+// unseated. So it is split over the buildings around it, and competes with the
+// homes for the same seats; a home still takes a seat whole or not at all.
+//
 // Pure: reads the world, changes nothing. ServiceSystem uses assignSeats() to
 // decide which homes its school and hospital layers leave uncovered; the
 // queries at the bottom are for the UI and the PC rule.
@@ -25,6 +31,8 @@ import { ZONE_R } from './constants';
 import { BALANCE } from '../data/balance';
 import { computeServiceCoverage, publishedReaches } from './systems/ServiceSystem';
 import { isServiceCapstone, serviceBaseKind, serviceRange } from './capstones';
+import type { SeatGroup } from './landmarkSeats';
+import { landmarkSeatGroups } from './landmarkCapacity';
 
 /** Residents a building of `kind` can serve; 0 = no limit (reach alone decides). */
 export function serviceCapacity(kind: number): number {
@@ -75,6 +83,8 @@ export interface Seating {
   seatOf: Map<number, number>;
   /** Homes in reach of at least one building but seated nowhere: every building that reaches them is full. */
   full: Set<number>;
+  /** Per landmark group (landmarkSeatGroups order): its residents with a place at one of these buildings. */
+  groupSeated: Float64Array;
 }
 
 /**
@@ -84,6 +94,7 @@ export interface Seating {
  */
 export function nothingIsFull(world: World, reaches: readonly BuildingReach[], capacity: number): boolean {
   if (capacity <= 0) return true;
+  if (landmarkSeatGroups(world).length > 0) return false;   // a landmark's residents count too: the full seating decides
   for (const r of reaches) {
     const room = r.room ?? capacity;
     if (room === Infinity) continue;
@@ -102,6 +113,8 @@ export function nothingIsFull(world: World, reaches: readonly BuildingReach[], c
  * home in reach: the index into `reaches` of the building it is seated at,
  * or −2 if it has no seat. `seated` (one entry per building) comes back with
  * the residents seated at each. Returns how many homes were left without a seat.
+ * With `groups` (landmarks, see the top of the file), `groupSeated` (one entry
+ * per group) comes back with each group's residents that have a place.
  *
  * Each reach must list its tiles nearest first (as the road walk gives them),
  * so the order "distance, then building, then walk order" is had by taking
@@ -109,10 +122,22 @@ export function nothingIsFull(world: World, reaches: readonly BuildingReach[], c
  */
 export function seatHomes(
   world: World, reaches: readonly BuildingReach[], capacity: number, seatAt: Int32Array, seated: Float64Array,
+  groups: readonly SeatGroup[] = [], groupSeated?: Float64Array,
 ): number {
   const nB = reaches.length;
   seated.fill(0);
+  groupSeated?.fill(0);
   if (nB === 0) return 0;
+  // Landmark groups: which group a footprint tile is of, the residents each still has to seat, and which
+  // buildings each has met already (a building gives a group one share, where its walk first meets it).
+  let groupOf: Map<number, number> | null = null;
+  let left: Float64Array | null = null, met: Uint8Array[] | null = null;
+  if (groups.length > 0 && groupSeated) {
+    groupOf = new Map();
+    for (let g = 0; g < groups.length; g++) for (const t of groups[g].tiles) groupOf.set(t, g);
+    left = Float64Array.from(groups, (g) => Math.max(0, g.residents));
+    met = groups.map(() => new Uint8Array(nB));
+  }
   // Buildings are taken by anchor tile so the order they were built in cannot matter.
   const byAnchor = reaches.map((_, k) => k).sort((x, y) => reaches[x].anchor - reaches[y].anchor);
   const { zone, devLevel, abandoned } = world.layers;
@@ -129,6 +154,17 @@ export function seatHomes(
       let k = next[b];
       while (k < len && dist[k] <= d) {
         const i = tiles[k++];
+        if (groupOf !== null) {
+          const g = groupOf.get(i);
+          if (g !== undefined) {
+            if (met![g][b] === 0) {
+              met![g][b] = 1;
+              const take = Math.min(left![g], room - seated[b]);
+              if (take > 0) { seated[b] += take; left![g] -= take; groupSeated![g] += take; }
+            }
+            continue;
+          }
+        }
         const at = seatAt[i];
         if (at >= 0) continue;
         if (zone[i] !== ZONE_R || devLevel[i] === 0 || abandoned[i] !== 0) continue;
@@ -159,10 +195,12 @@ export function assignSeats(world: World, reaches: readonly BuildingReach[], cap
   const inReachUnseated = new Float64Array(nB);
   const seatOf = new Map<number, number>();
   const full = new Set<number>();
-  if (nB === 0) return { seated, inReachUnseated, seatOf, full };
+  const groups = landmarkSeatGroups(world);
+  const groupSeated = new Float64Array(groups.length);
+  if (nB === 0) return { seated, inReachUnseated, seatOf, full, groupSeated };
 
   const seatAt = new Int32Array(world.grid.width * world.grid.height).fill(-1);
-  seatHomes(world, reaches, capacity, seatAt, seated);
+  seatHomes(world, reaches, capacity, seatAt, seated, groups, groupSeated);
   for (let b = 0; b < nB; b++) {
     const tiles = reaches[b].tiles;
     for (let k = 0; k < tiles.length; k++) {
@@ -175,7 +213,7 @@ export function assignSeats(world: World, reaches: readonly BuildingReach[], cap
       }
     }
   }
-  return { seated, inReachUnseated, seatOf, full };
+  return { seated, inReachUnseated, seatOf, full, groupSeated };
 }
 
 // ── Queries for the UI and the PC rule ──────────────────────────────────────

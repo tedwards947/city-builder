@@ -137,6 +137,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       landmarkOccupancy: "以 {pct}% 的容量运行",
       landmarkShort: "缺少：{list}",
       landmarkAllMet: "需求已全部满足：满负荷运行",
+      landmarkSeated: "{service}：{n} 名居民中 {seated} 名有名额",
       landmarkNeed: { school: "范围内有学校", hospital: "范围内有医院", police: "警力覆盖", fireYes: "消防覆盖：有", fireNo: "消防覆盖：无" },
       costs: "成本：${amount}/天",
       jam: {

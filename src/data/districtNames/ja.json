@@ -7,7 +7,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "城見坂",
@@ -17,7 +18,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "汐見台",
@@ -27,7 +29,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大門通",
@@ -37,7 +40,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "築港",
@@ -46,19 +50,22 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杜の里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松ヶ枝",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳町",
@@ -68,7 +75,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新港",
@@ -77,7 +85,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御殿前",
@@ -87,7 +96,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鍛冶町",
@@ -96,7 +106,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "磯松台",
@@ -106,13 +117,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "若葉台",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "殿町",
@@ -122,19 +135,22 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹の台",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅ノ木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "舟入",
@@ -144,7 +160,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "本丸",
@@ -154,7 +171,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "船大工町",
@@ -164,7 +182,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大名小路",
@@ -174,14 +193,16 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "桜ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "造船町",
@@ -190,25 +211,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "緑野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鉄工団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楓坂",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御幸通",
@@ -218,13 +243,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "製糸町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "錦町",
@@ -234,13 +261,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "東工場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "元町",
@@ -250,13 +279,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "椿谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "荷揚場",
@@ -266,7 +297,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "本町",
@@ -275,26 +307,30 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "山手台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "欅野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "高見原",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浜の手",
@@ -304,58 +340,67 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉ノ沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "高砂",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鉄鋼通",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "月見野",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青葉の杜",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "宮前",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "倉庫町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜堤",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "二の丸",
@@ -365,39 +410,45 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "柳原",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鋳物師",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "若松",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "金属町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白樺台",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浮洲",
@@ -406,60 +457,69 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鷹取",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "泉ヶ丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "末広",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "若宮",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西ヶ丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西操車場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "緑ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松ヶ浜",
@@ -468,40 +528,46 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "朝日ヶ丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹ノ内",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "見晴台",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅園",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂坂",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "臨港",
@@ -511,20 +577,23 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "檜の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "城内",
@@ -534,14 +603,16 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "弥生",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "東埠頭",
@@ -550,80 +621,92 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白鷺",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "若草",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "藤ヶ丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "篠原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "栗原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "春日",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "楢林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青葉台",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "花園",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "松原",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "千代ヶ丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "扇浜",
@@ -632,13 +715,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "野中",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "表町",
@@ -648,200 +733,231 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "萩野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "東雲",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "紅葉ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柏木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "高殿",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桃の里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西山手",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "杉谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鶴巻",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "松葉",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "清水谷",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樫野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大楠",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "緑苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御園",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "材木町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "月ヶ丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "若杉",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜川",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鋼管通",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "瑞穂",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "藤野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "常盤",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柏野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "葵坂",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "貨物駅前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "蓬莱",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新浜",
@@ -850,13 +966,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小松原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "海岸通",
@@ -866,175 +984,202 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "長者原",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "若竹",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "東山",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉田",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "金屋",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "瓦町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白鳥",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "宝田",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "上屋敷",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中屋敷",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梨木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北工業団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "美園",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "美里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "桐原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森川",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "高丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "栄町",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新開",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "日進",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "製鋼通",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "昭和町",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "笹沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "市場町",
@@ -1044,190 +1189,219 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柊野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大川",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青柳",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "水江",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "工場通",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白石",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "若林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新川",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "堀之内",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大工町",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西工場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樅山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桶屋町",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紺屋町",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "野原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "問屋場",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新堀",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "杉原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大和",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "緑井",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "花ノ木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中島",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "宮の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "貯木場",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新田",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "仲宿",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松波台",
@@ -1237,13 +1411,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "汐の森",
@@ -1252,51 +1428,59 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜坂",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南ヶ丘",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "上沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "八幡",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "椿ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "南埠頭",
@@ -1305,38 +1489,44 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "藤の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南高台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜小路",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "宮川",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳津",
@@ -1345,103 +1535,120 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "石橋",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松尾",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "六軒",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鷹ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小川",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大橋",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "槻木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鍛冶田",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小竹",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "和田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "栗木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松ヶ江",
@@ -1451,263 +1658,306 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "前沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大島新田",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中丸",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "今井",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "長尾",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "坂下",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "吹屋",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "千本松",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜並木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青雲台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "上宿",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "下河原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "流通団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "椎ノ木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樫山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳橋",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "栃の木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "東操車場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楓ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "野路",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "寺尾",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "煉瓦通",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森崎",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紫苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "本村",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柏谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "萩原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "堀川",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "高田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "長沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "檜沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新井",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中川",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松風台",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "高見台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹園",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳ヶ浦",
@@ -1717,13 +1967,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "林崎",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浜町",
@@ -1732,68 +1984,79 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "工場前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楓の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "銀杏坂",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "西沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "本宿",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紙屋",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "花見台",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楠の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "呉竹",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北川",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "潮見ヶ丘",
@@ -1803,134 +2066,156 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紅葉野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西川",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "東野",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松ヶ谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楢原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南野",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北条",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御殿坂",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西島",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "笹野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南工業団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "仲田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "野口",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "宮田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "製鉄所前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "藤棚",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "港町",
@@ -1939,45 +2224,52 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松川",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "車庫前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "石塚",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白梅台",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "欅並木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "中橋",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "駅前",
@@ -1986,68 +2278,79 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "扇田",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "銀杏ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "鳳台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "林ノ内",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新道",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "松岡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "東原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "東山手",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浜崎",
@@ -2056,98 +2359,114 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜台",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "西町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "柳谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柏の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北山",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "柿ノ木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "上ノ橋",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "開成",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "藤谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南条",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "松沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "椿原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浜中",
@@ -2156,116 +2475,135 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楓林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "若葉",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杜の丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "東田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳瀬",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青松",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "本宮",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "錦ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉崎",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "新保",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "萱野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "中井",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "篠谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "坂上",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小梅",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "高井",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "陽光台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森の郷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "望洋台",
@@ -2275,99 +2613,115 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "大沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "栗ノ木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "製鉄町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小橋",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "山内",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大池",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "赤松",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "柳田",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "平沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樫ノ木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "浅川",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南新開",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "本山",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "椿苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "埋立地",
@@ -2376,38 +2730,44 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "神明",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹ノ坂",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "大成",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "宮原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桑原",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "本町通",
@@ -2416,7 +2776,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "松ヶ岬",
@@ -2425,13 +2786,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鶯ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "製鉄浜",
@@ -2440,57 +2803,66 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青葉野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "下沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "日の出町",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中里",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "青葉ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西坂",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "蔵本",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "北山手",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "汐入",
@@ -2499,49 +2871,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "野上",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "古町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "星見坂",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "大和田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "鉄工所前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "宮下",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "城山",
@@ -2550,7 +2930,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "入船",
@@ -2559,73 +2940,85 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "茶屋ヶ坂",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "馬場",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "発電所前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鷹匠町",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "寺町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "中通",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "東新開",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "片町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "楡の木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "川端",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "萩沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "浜通",
@@ -2634,31 +3027,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "清和台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "元宿",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "竹の里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "鉄工坂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浦田",
@@ -2667,55 +3065,64 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "椎野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "新屋敷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "倉庫団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "番場",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "柳森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "車両基地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "堀越",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "錬鉄町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "魚河岸",
@@ -2724,14 +3131,16 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "欅ヶ丘",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "臨海",
@@ -2740,31 +3149,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "小谷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "南新田",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青葉坂",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "浜野",
@@ -2773,25 +3187,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中新田",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中山",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "錦織",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松ヶ浦",
@@ -2800,13 +3218,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "東沢",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "大浜",
@@ -2815,49 +3235,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜の森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "北島",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "窯場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "美山",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "西宿",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "金谷",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "夕日ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "汐崎",
@@ -2866,49 +3294,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉ノ平",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "西新開",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南方",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "富士見台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "檜山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "鉄道工場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中瀬",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "柳ヶ洲",
@@ -2917,31 +3353,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "工業団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "宮本",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "栗沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "鈴川",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浜宿",
@@ -2950,43 +3391,50 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "萩谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "高嶺台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "大泉",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "鉄道通",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "林野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "北橋",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "浜工場",
@@ -2995,25 +3443,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松ノ木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "西小路",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "黒鉄町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "望海台",
@@ -3022,49 +3474,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "岩井",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "石切場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹ヶ谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "石原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "東高台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "製鋼町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桜野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "津田",
@@ -3073,79 +3533,92 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "共栄",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "森の泉",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "公園通",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "塩田",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "御所台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "製油所前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "椿野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "富士ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "国分",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "林沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "二ノ宮",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "造船浜",
@@ -3154,37 +3627,43 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "栃谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "上之郷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "協和",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青葉沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "川原田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "汐見坂",
@@ -3193,31 +3672,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "製鉄団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "松並",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "福田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "雅苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "松磯",
@@ -3226,31 +3710,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中坂",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "炭坂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "桜沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "東中原",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "鉄工浜",
@@ -3259,25 +3748,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "木立野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "銅山",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "杉ノ森",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "湊町",
@@ -3286,31 +3779,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "製材所前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "千草台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "竹ヶ原",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "糸屋",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "渚台",
@@ -3319,25 +3817,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉の里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "曙町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "鋳物団地",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "浜の森",
@@ -3346,31 +3848,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白樺坂",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鉄山",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "栗生",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "稲荷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "潮風台",
@@ -3379,25 +3886,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "機屋",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "楢崎",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "紫ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "東港",
@@ -3406,31 +3917,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大欅",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "岩倉",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "望月",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "弥栄",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "浦の杜",
@@ -3439,25 +3955,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "宝ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "窯元",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "椿沢",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "今津",
@@ -3466,25 +3986,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新工場",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "桐畑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "富田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "浜見台",
@@ -3493,31 +4017,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "工場坂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "柊坂",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "二本木",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白壁",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新埋立地",
@@ -3526,31 +4055,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白樫",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "吉野",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "上ノ山",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鍛冶ヶ谷",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "磯辺",
@@ -3559,31 +4093,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "老松",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "南平",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白土",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "千田",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浜御殿",
@@ -3592,31 +4131,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "石山",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "前野",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楓谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "瑞光",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "修船浜",
@@ -3625,37 +4169,43 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "立石",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "風見坂",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "機関庫前",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "橘坂",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杜の郷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "浜ヶ丘",
@@ -3664,31 +4214,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "岩淵",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "旭町",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "森ヶ谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "殿山",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "扇洲",
@@ -3697,25 +4252,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "幸ヶ谷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "松ヶ根",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "金物通",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "入江",
@@ -3724,31 +4283,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "桂木",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "希望ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小島",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "住吉",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "浜林",
@@ -3757,31 +4321,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "雲雀ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鋳物町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "立花",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "笹ヶ谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "白砂",
@@ -3790,7 +4359,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "職人通",
@@ -3799,25 +4369,29 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "一色",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉尾",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "山王",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "福浜",
@@ -3826,31 +4400,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "落合",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "木ノ下",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "若葉ヶ丘",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "氷室",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "船越",
@@ -3859,25 +4438,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楡野",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "白雲台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "酒蔵",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "江尻",
@@ -3886,31 +4469,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青竹",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "鶴ヶ峰",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "豊原",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "柴崎",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "葦浜",
@@ -3919,31 +4507,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "羽衣",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "富岡",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "関口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "椿井",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "岬台",
@@ -3952,31 +4545,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "機業町",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "根岸",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紅梅",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "光風台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "千鳥浜",
@@ -3985,12 +4583,14 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "二俣",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  }
 ]
