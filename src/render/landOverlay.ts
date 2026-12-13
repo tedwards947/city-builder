@@ -32,7 +32,7 @@ export class LandOverlay {
     ctx.save();
     ctx.translate(camera.worldToScreenX(0), camera.worldToScreenY(0));
     ctx.scale(ts, ts);   // the shapes are in tiles
-    ctx.fillStyle = 'rgba(205,176,84,0.5)'; ctx.fill(s.farmland);
+    ctx.fillStyle = 'rgba(224,178,40,0.7)'; ctx.fill(s.farmland);
     ctx.fillStyle = 'rgba(222,190,140,0.6)'; ctx.fill(s.desert);
     ctx.fillStyle = 'rgba(40,96,52,0.3)'; ctx.fill(s.forest);
     ctx.fillStyle = view ? 'rgba(10,16,24,0.5)' : 'rgba(10,16,24,0.3)';
