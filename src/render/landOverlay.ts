@@ -5,6 +5,9 @@
 //                owns. Plots are cut from square patches, so their true edges step; the line is the steps rounded
 //                off (Chaikin corner-cutting), so it reads as a border on a map, not a grid. Where the owned land
 //                meets the map's edge there is no line.
+//   Countryside  Land not owned shows its ground (sim/countryside.ts) as flat tints for now: farmland straw, desert
+//                sand, forest green; the city's own farm tiles (sim/farmland.ts) gold where their blob is beside a road,
+//                dull where not. PLACEHOLDERS (engine's) until the countryside art is picked.
 //   Land view    Each plot for sale gets a faint outline; those next to the city's land (the ones that can be bought
 //                now) a warm wash, a dashed gold edge and their price in a pill; the chosen plot is outlined in gold.
 //
@@ -14,6 +17,8 @@
 import type { World } from '../sim/World';
 import type { Camera } from './Camera';
 import type { AnnexState } from '../sim/annex';
+import { GROUND_FARMLAND, GROUND_FOREST, GROUND_DESERT } from '../sim/countryside';
+import { farmStatus } from '../sim/farmland';
 import { TILE_SIZE } from './Projection';
 import { CJK_SANS } from './canvasFont';
 
@@ -97,6 +102,8 @@ interface Shapes {
   edge: Path2D;
   /** Each plot's own smoothed outline, by plot id. */
   plots: Path2D[];
+  /** The countryside's ground on land not owned, by patch (placeholders). */
+  farmland: Path2D; forest: Path2D; desert: Path2D;
   width: number; height: number;
 }
 
@@ -108,10 +115,14 @@ export class LandOverlay {
     if (!a) return;
     if (!this.shapes || this.shapes.state !== a || this.shapes.version !== a.version) this.shapes = this.build(world, a);
     const s = this.shapes, ts = TILE_SIZE * camera.zoom, px = (n: number) => n / ts;
+    if (world.farm) this.farms(ctx, world, camera);
     ctx.save();
     ctx.translate(camera.worldToScreenX(0), camera.worldToScreenY(0));
     ctx.scale(ts, ts);   // the shapes are in tiles
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.fillStyle = 'rgba(224,178,40,0.7)'; ctx.fill(s.farmland);
+    ctx.fillStyle = 'rgba(222,190,140,0.6)'; ctx.fill(s.desert);
+    ctx.fillStyle = 'rgba(40,96,52,0.3)'; ctx.fill(s.forest);
     // Not owned: dimmed (a little more in the Land view, so the plots' marks read).
     const dim = new Path2D();
     dim.rect(0, 0, s.width, s.height);
@@ -143,6 +154,24 @@ export class LandOverlay {
     }
     ctx.restore();
     if (view) this.drawLabels(ctx, camera, chosen, labels);
+  }
+
+  /** The city's farm tiles in view, a row's runs at a time (placeholder tints). */
+  private farms(ctx: CanvasRenderingContext2D, world: World, camera: Camera): void {
+    const state = farmStatus(world).state, W = world.grid.width, b = camera.visibleTileBounds(world.grid), ts = TILE_SIZE * camera.zoom;
+    const ox = camera.worldToScreenX(0), oy = camera.worldToScreenY(0);
+    ctx.save();
+    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1;) {
+      const v = state[y * W + x];
+      let e = x + 1;
+      while (e <= b.x1 && state[y * W + e] === v) e++;
+      if (v) {
+        ctx.fillStyle = v === 2 ? 'rgba(224,178,40,0.6)' : 'rgba(150,140,110,0.55)';
+        ctx.fillRect(ox + x * ts, oy + y * ts, (e - x) * ts + 0.5, ts + 0.5);
+      }
+      x = e;
+    }
+    ctx.restore();
   }
 
   /** The prices, as pills on their plots: gold where the plot can be bought now; the chosen one larger. */
@@ -200,6 +229,14 @@ export class LandOverlay {
     // Each plot's outline, from one pass over the patches: its patches, then its loops.
     const cells: number[][] = Array.from({ length: a.count }, () => []);
     for (let y = 0; y < a.rows; y++) for (let x = 0; x < a.cols; x++) { const k = at(x, y); if (k >= 0) cells[k].push(y * a.cols + x); }
+    // The countryside on land not owned, patch by patch.
+    const farmland = new Path2D(), forest = new Path2D(), desert = new Path2D();
+    for (let y = 0; y < a.rows; y++) for (let x = 0; x < a.cols; x++) {
+      const k = at(x, y);
+      if (k < 0 || a.owned[k] === 1) continue;
+      const g = a.ground[y * a.cols + x], x0 = x * S, y0 = y * S;
+      (g === GROUND_FARMLAND ? farmland : g === GROUND_FOREST ? forest : g === GROUND_DESERT ? desert : null)?.rect(x0, y0, Math.min(width, x0 + S) - x0, Math.min(height, y0 + S) - y0);
+    }
     const plots = cells.map((list, id) => {
       if (!list.length) return new Path2D();
       // Only the patches' bounding box needs walking.
@@ -208,6 +245,6 @@ export class LandOverlay {
       const loops = patchLoops(x1 - x0 + 1, y1 - y0 + 1, (x, y) => at(x + x0, y + y0) === id).map((l) => l.map(([x, y]): Pt => [x + x0, y + y0]));
       return path(loops);
     });
-    return { state: a, version: a.version, owned, edge, plots, width, height };
+    return { state: a, version: a.version, owned, edge, plots, farmland, forest, desert, width, height };
   }
 }

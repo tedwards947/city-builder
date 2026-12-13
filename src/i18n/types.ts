@@ -20,6 +20,7 @@ export interface TranslationSchema {
   ui: {
     tileInfo: {
       coords: string;
+      nameState: string;
       notConnected: string;
       notBuildable: string;
       abandoned: string;
@@ -69,7 +70,7 @@ export interface TranslationSchema {
         where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
-      verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedNoRoad' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
+      verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedNoRoad' | 'abandonedFire' | 'abandonedCrime' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
       stationPlatform: string;
       maintenance: string;
       output: string;
@@ -257,7 +258,7 @@ export interface TranslationSchema {
       smooth: string;
       note: string;
     };
-    land: { view: string; hint: string; owned: string; forSale: string; notYet: string; contents: string; price: string; buy: string; noUndo: string };
+    land: { view: string; hint: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string };
     toast: {
       festivalBidTitle: string;
       festivalBidMsg: string;
@@ -657,7 +658,7 @@ export interface TranslationSchema {
     tutorial: {
       label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; close: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
       service: { police: string; fire: string; school: string; hospital: string; park: string };
-      note: { budgetRed: string; budgetBlack: string; budgetDebt: string };
+      note: { budgetRed: string; budgetBlack: string; budgetDebt: string; fireTip: string };
       progress: { streets: string; homes: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };
       step: { camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
       /** The same steps worded for a touch screen. */

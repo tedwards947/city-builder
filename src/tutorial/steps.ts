@@ -92,10 +92,30 @@ export function homesBesideRoad(world: World, ...layers: Uint8Array[]): number {
   return countZone(world, ZONE_R, (i, x, y) => touchesAccessRoad(world, x, y) && layers.every((l) => l[i] !== 0));
 }
 
-/** The first Focus marker labelled `label` (any case), as a one-tile area. */
+/**
+ * The first Focus marker labelled `label` (any case), as a one-tile area. If the player has built on that
+ * tile (the street they carried on from step 4 often runs right over it), the nearest free tile beside a
+ * street, within a few tiles, instead; the marker's own tile if there is none.
+ */
 function markerArea(world: World, label: string): TutorialTarget | null {
   const m = world.markers.find((k) => k.label?.trim().toLowerCase() === label);
-  return m ? { area: { x: m.x, y: m.y, w: 1, h: 1 } } : null;
+  if (!m) return null;
+  const { grid, layers } = world;
+  const free = (x: number, y: number): boolean => {
+    if (!grid.inBounds(x, y)) return false;
+    const i = grid.idx(x, y);
+    return layers.terrain[i] !== TERRAIN_WATER && layers.building[i] === BUILDING_NONE && layers.roadClass[i] === ROAD_NONE && layers.zone[i] === 0;
+  };
+  let at: [number, number] = [m.x, m.y];
+  if (!free(m.x, m.y)) {
+    let best = Infinity;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+      const x = m.x + dx, y = m.y + dy, d = dx * dx + dy * dy;
+      if (d >= best || !free(x, y) || !touchesAccessRoad(world, x, y)) continue;
+      best = d; at = [x, y];
+    }
+  }
+  return { area: { x: at[0], y: at[1], w: 1, h: 1 } };
 }
 
 /**
@@ -237,6 +257,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     copy: (w) => (askedService(w).forHome ? 'servicesHome' : 'services'),
     vars: (w) => ({ service: t('ui.tutorial.service.' + askedService(w).service.id) }),
     point: (w) => [askedService(w).service.key],
+    // Level-3 industry abandons without a fire station, and nothing else in the tutorial says so.
+    notes: (w) => (askedService(w).service.id === 'fire' ? [] : ['fireTip']),
     done: servicesDone,
   },
   {

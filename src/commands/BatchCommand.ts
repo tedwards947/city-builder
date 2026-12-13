@@ -22,6 +22,12 @@ export class BatchCommand extends Command {
     return any;
   }
 
+  undoPcCost(world: World): number {
+    let sum = 0;
+    for (const cmd of this.commands) sum += cmd.undoPcCost(world);
+    return sum;
+  }
+
   /** Undoes members in reverse order. */
   undo(world: World): void {
     for (let i = this.commands.length - 1; i >= 0; i--) {

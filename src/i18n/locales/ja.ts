@@ -110,9 +110,10 @@ export const ja: DeepPartial<TranslationSchema> = {
         where: { jobs: "工業地帯", shopping: "店", goods: "工業地帯", exports: "港または町の端", visitors: "町の端", leisure: "娯楽施設", event: "スタジアム", students: "学校", campus: "大学" },
         dir: { n: "北", ne: "北東", e: "東", se: "南東", s: "南", sw: "南西", w: "西", nw: "北西", here: "付近" },
       },
+      nameState: "{name}：{state}",
       verdict: {
         growing: "成長中 ✓", full: "発展済み ✓", stuck: "停止中：{what} が必要", abandoned: "廃墟",
-        abandonedNoRoad: "廃墟：道路がありません", abandonedWhy: "廃墟：{why}",
+        abandonedNoRoad: "廃墟：道路がありません", abandonedFire: "廃墟：火災の危険が高い", abandonedCrime: "廃墟：治安が悪い", abandonedWhy: "廃墟：{why}",
         ok: "正常 ✓", overloaded: "定員超過：{n} 人が利用できません", notConnected: "未接続",
         jammed: "渋滞", busy: "混雑", clear: "スムーズ",
         stationOver: "定員超過", stationRiders: "{n} 人の乗客", stationNoRoad: "道路がありません",
@@ -365,6 +366,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       forSale: "販売中の区画",
       notYet: "先に、この区画に隣接する区画を購入してください。",
       contents: "土地：{land} マス · 木：{forest} · 水：{water}",
+      ground: "農地：{farmland} マス · 砂漠：{desert}",
       price: "{money} と政治資本 {pc}",
       buy: "この区画を購入",
       noUndo: "土地の購入は取り消せません。",
@@ -835,6 +837,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       note: {
         budgetRed: "支出が収入を上回っています。小さな町ではよくあることです。住民が移り住むと税収も増えるので、大丈夫です。",
         budgetBlack: "黒字です。いいですね！",
+        fireTip: "消防署も早めに建ててください。ないと、汚染する工場が火事を起こし、廃墟になることがあります。",
         budgetDebt: "負債を長く抱えすぎないでください。さもないと議会に罷免されます。",
       },
       progress: {

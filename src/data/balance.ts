@@ -50,6 +50,8 @@ export interface LandmarkRow {
   needs?: { water?: boolean; freewayAccessWithin?: number; harbor?: boolean; sparePower?: number; landValue?: number; services?: boolean };
   exportsMult?: number;
   ready: boolean;
+  /** In the game for every player (not only under ?debug=true): see the table. */
+  released?: boolean;
 }
 
 export interface LeisureRow {
@@ -244,6 +246,9 @@ export const BALANCE = {
   //   ready       false = a stub: listed, never unlocked. All 21 are ready (the rows past Big City since
   //               2026-12-09, to test under ?debug: their art is a placeholder block and docs/LANDMARK_LAB.md
   //               lists what to measure).
+  //   released    true = in the game for every player: the Landmarks button, picker and tool. The rest are
+  //               ?debug=true only (hidden from the picker, their tool not armed) until their art is done.
+  //               Big City's five since 2026-12-12 (owner). The sim does not read it: a save with one keeps it.
   //   visitorsPerTrip  A landmark's `visitors` capacity ÷ this = the visitor trips a tick it can take.
   //   visitorIncome    Money per visitor trip it takes, per tick (trade, not tax), as the airport's passengers pay.
   landmarks: {
@@ -251,11 +256,11 @@ export const BALANCE = {
     visitorIncome: 2,
     kinds: {
       // Big City (50k), measured: all five together on two 56k cities, +4,700–5,000 residents in 120 days.
-      39: { id: 'gardenTower', zone: 'R', rung: 'bigCity', size: [3, 3], max: 1, pcCost: 100, landValue: { bonus: 18, radius: 8 }, capacity: { residents: 5000 }, needs: { services: true }, ready: true },
-      40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 100, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 5000, visitors: 1500 }, ready: true },
-      41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 100, landValue: { bonus: 28, radius: 12 }, capacity: { jobs: 6000 }, ready: true },
-      42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 4000 }, ready: true },
-      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true },
+      39: { id: 'gardenTower', zone: 'R', rung: 'bigCity', size: [3, 3], max: 1, pcCost: 100, landValue: { bonus: 18, radius: 8 }, capacity: { residents: 5000 }, needs: { services: true }, ready: true, released: true },
+      40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 100, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 5000, visitors: 1500 }, ready: true, released: true },
+      41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 100, landValue: { bonus: 28, radius: 12 }, capacity: { jobs: 6000 }, ready: true, released: true },
+      42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 4000 }, ready: true, released: true },
+      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true, released: true },
       // Metropolis (100k), first pass.
       44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 175, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 10000 }, needs: { water: true }, ready: true },
       45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 8000, visitors: 3000 }, ready: true },   // 12,000 / 4,000 jammed its site at 100k (owner 2026-12-09)
@@ -407,7 +412,7 @@ export const BALANCE = {
   //   countsAsPark      Counts as a park for the 2×2 lots' prime-spot rule (BALANCE.lots.parkRadius).
   leisure: {
     kinds: {
-      8:  { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 0,  radius: 0 }, countsAsPark: true,  capacity: 4,   appeal: 5,  pull: 0,  ticket: 0, shopShare: 0   }, // the park: a little leisure (owner 2026-11-20); its land value comes from its service coverage
+      8:  { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 10, radius: 3 }, countsAsPark: true,  capacity: 4,   appeal: 5,  pull: 0,  ticket: 0, shopShare: 0   }, // the park: a little leisure (owner 2026-11-20); a small lift round it (owner 2026-12-13: before, only its coverage, which every covered tile has)
       19: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 30, radius: 5 }, countsAsPark: true,  capacity: 30,  appeal: 20, pull: 4,  ticket: 0, shopShare: 0.5 }, // big park
       20: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // beach park
       21: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 40, radius: 4 }, countsAsPark: false, capacity: 20,  appeal: 15, pull: 6,  ticket: 0, shopShare: 0.5 }, // plaza / monument: the biggest lift
@@ -669,6 +674,11 @@ export const BALANCE = {
     industryRadius: 2,    // tiles to scan for nearby I zones
     industryPenalty: 24,  // per adjacent developed I zone tile
     neighborBonus: 8,     // per adjacent developed non-I zone tile
+    // A home (R tile) gets this for each GREEN tile touching it: a park's tile (countsAsPark) or open land with
+    // trees (no zone, road or building). Half a developed neighbour: a leafy suburb, whose lots touch parks and
+    // woods instead of other lots, is not docked for its greenery (owner 2026-12-13, fancy-suburb save: its homes
+    // were 115 against a dense core's 123, short 24 of neighbour bonus). Homes only; 0 turns it off.
+    greenNeighborBonus: 4,
     abandonedPenalty: 20, // per adjacent abandoned tile
     // Trees nearby raise land value (LANDSCAPING_DESIGN.md): treeBonus per
     // tree tile within treeRadius tiles (a square, the tile itself included),
@@ -1075,6 +1085,15 @@ export const BALANCE = {
     // What a plot costs (plotPrice). PLACEHOLDERS for the lab: money and political capital for the first plot
     // bought, each `growth` dearer per plot bought since; the money scaled by the plot's share of dry land, at least `minLandShare`.
     price: { money: 10000, pc: 20, growth: 0.5, minLandShare: 0.25 },
+    // Countryside (sim/countryside.ts): the ground type of land not yet owned. Scenery only. Forest is where the
+    // trees are; open land is farmland where its wetness reaches farmAt, else desert. PLACEHOLDERS.
+    ground: {
+      farmReach: 12,     // wetness from water: 1 beside it, falling to 0 this many patches away (12 = 48 tiles) [4–30]
+      noise: 0.7,        // …plus a slow noise (0–1) times this: pockets of farmland far from water, of desert nearer [0–1]
+      noiseCell: 8,      // the noise's grain, in patches [4–16]
+      farmAt: 0.45,      // farmland at this wetness or more (lower = more farmland) [0.2–0.9]
+      smoothPasses: 2,   // passes that give a patch the type most of the patches around it have [0–4]
+    },
   },
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
   // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.
@@ -1131,6 +1150,13 @@ export const BALANCE = {
     upscaleSpan: 0.3,        // Affordable / Upscale: homes this far below / above the city's median home land value lean all the way
     targetEveryDays: 10,     // how often the targets are worked out again
     targetHalfLifeDays: 360, // half the way to a new target in a game year (about 24 real minutes at 1×)
+  },
+
+  // ── Farmland (sim/farmland.ts) ───────────────────────────────────────────────
+  // PLACEHOLDER for the lab and the owner ("modest!"): what a farm tile in a blob beside a road pays a game day.
+  // 0.05: a plot's 2,000 tiles of farmland pay $100 a day.
+  farm: {
+    incomePerTileDay: 0.05,
   },
 
   // ── Abandonment ──────────────────────────────────────────────────────────────

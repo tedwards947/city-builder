@@ -32,7 +32,7 @@ localizeHTML();
 import { CommandHistory } from './commands/CommandHistory';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
-import { landmarkNeedParams, landmarkToolKind, type LandmarkNeed } from './sim/landmarks';
+import { landmarkNeedParams, landmarkToolKind, landmarkReleased, type LandmarkNeed } from './sim/landmarks';
 import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
 import { startHappening, liveHappenings, type DisasterLevel } from './sim/happenings';
 import { HEATWAVE } from './sim/heatwave';
@@ -282,6 +282,7 @@ const milestoneBanner = new MilestoneBanner(document.getElementById('game')!, (t
 const demandChart = new DemandChart();
 
 const store   = new LocalStore();
+void store.warm();
 // Old saves without vibe layers get them seeded on load. bootstrapVibes keeps
 // no state, so a throwaway VibeSystem is enough.
 const manager = new SaveManager(store, 'local', {
@@ -618,13 +619,13 @@ if (DEBUG) {
 
 const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () => state.world);
 // The Landmarks picker (ui/LandmarkPanel.ts): the toolbar's Landmarks button calls openLandmarks().
-const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool));
+const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool), DEBUG);
 landmarkPicker.open = () => togglePanel('landmarks');
 // The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
-// Landmarks hang off ?debug=true for now (owner, 2026-12-09): without it the button is hidden, the picker does not open,
-// and no landmark tool can be armed (setTool). A landmark already in a save keeps working; the growth ladder is not touched.
-landmarkButton.shown = () => DEBUG && landmarksShown(state.world);
-landmarkButton.open = () => { if (DEBUG) openLandmarks(); };
+// Only the released landmarks (BALANCE.landmarks.kinds `released`: Big City's five, owner 2026-12-12) are for every
+// player; the rest are ?debug=true only: the picker does not list them and their tool is not armed (setTool).
+landmarkButton.shown = () => landmarksShown(state.world, DEBUG);
+landmarkButton.open = () => openLandmarks();
 
 // Jumping to a place: a toast about somewhere, or a quest-log row, moves the
 // camera there, and the place is outlined and blinks for a moment.
@@ -700,7 +701,7 @@ dropAim = () => { input.cancelAim(); };
 // ✗ drops the aim and an Auto road's start with it (the start's marker is part of the same plan).
 const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => { input.cancelAim(); input.cancelAutoRoad(); });
 /** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
-function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); state.history.undo(); }
+function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); const why = state.history.undo(); if (why) notifyRejected(why); }
 function redoStep(): void { input.cancelAim(); sfx.redo(state.history.canRedo); redo(); }
 let infoAnchorFor = '';
 const paneClose = new PaneClose(document.body, [
@@ -870,7 +871,7 @@ function setUnderground(on: boolean): void {
 }
 
 function setTool(tool: Tool): void {
-  if (!DEBUG && landmarkToolKind(tool) !== undefined) return;   // landmarks are ?debug=true only for now
+  { const lm = landmarkToolKind(tool); if (!DEBUG && lm !== undefined && !landmarkReleased(lm)) return; }   // unreleased landmarks: ?debug=true only
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
@@ -1581,7 +1582,7 @@ function updatePanels(now: number): void {
   }
   // Demand / supply; red while demand outruns supply.
   const utility = (el: HTMLElement, demand: number, supply: number) => {
-    setHud(el, `${demand} / ${supply}`);
+    setHud(el, `${demand.toLocaleString('en-US')} / ${supply.toLocaleString('en-US')}`);
     el.classList.toggle('short', demand > supply);
   };
   const stats = state.world.stats;

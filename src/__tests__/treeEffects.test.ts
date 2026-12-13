@@ -31,12 +31,14 @@ describe('trees and land value', () => {
   it('ships at the lab-tuned numbers (owner 2026-11-19); at treeBonus 0 trees change no land value', () => {
     expect([shipped.lv.treeBonus, shipped.lv.treeRadius, shipped.lv.treeBonusMax]).toEqual([3, 2, 16]);
     LV.treeBonus = 0;
+    LV.greenNeighborBonus = 0;   // trees touching a home are also green neighbours (leafyLandValue.test.ts): out of the way here
     const bare = settled([]), wooded = settled([[10, 9], [11, 9], [9, 8]]);
     expect(Array.from(wooded.layers.landValue)).toEqual(Array.from(bare.layers.landValue));
   });
 
   it('each tree within the radius adds the bonus, up to the cap; trees further off add nothing', () => {
     LV.treeBonus = 10; LV.treeRadius = 2; LV.treeBonusMax = 35;
+    LV.greenNeighborBonus = 0;   // the tree bonus alone (green neighbours: leafyLandValue.test.ts)
     const bare = settled([]);
     const base = at(bare, 10, 10);
     // Land value eases toward its target in whole steps and stops within one of it.

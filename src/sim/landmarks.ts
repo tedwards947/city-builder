@@ -33,6 +33,9 @@ export function isLandmarkKind(kind: number): boolean { return rows()[kind] !== 
 /** Every landmark kind, stubs too, lowest number first. */
 export function landmarkKinds(): number[] { return Object.keys(rows()).map(Number).sort((a, b) => a - b); }
 
+/** Whether landmark `kind` is in the game for every player (its row's `released`); the rest are ?debug=true only. UI only: the sim never asks. */
+export function landmarkReleased(kind: number): boolean { return rows()[kind]?.released === true; }
+
 /** The tool that places landmark `kind` (input/InputController.ts Tool): 'landmark39'. The Landmarks picker selects it. */
 export function landmarkTool(kind: number): `landmark${number}` { return `landmark${kind}`; }
 

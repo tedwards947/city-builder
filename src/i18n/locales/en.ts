@@ -55,6 +55,7 @@ export const en: TranslationSchema = {
   ui: {
     tileInfo: {
       coords: "({tx}, {ty})",
+      nameState: "{name}: {state}",
       notConnected: "✗ NO STREET OR AVENUE BESIDE IT",
       notBuildable: "Not buildable",
       abandoned: "ABANDONED",
@@ -111,7 +112,7 @@ export const en: TranslationSchema = {
       },
       verdict: {
         growing: "Growing ✓", full: "Fully developed ✓", stuck: "Stuck: needs {what}", abandoned: "Abandoned",
-        abandonedNoRoad: "Abandoned: no road", abandonedWhy: "Abandoned: {why}",
+        abandonedNoRoad: "Abandoned: no road", abandonedFire: "Abandoned: high fire risk", abandonedCrime: "Abandoned: high crime", abandonedWhy: "Abandoned: {why}",
         ok: "OK ✓", overloaded: "Overloaded: {n} residents without a seat", notConnected: "Not connected",
         jammed: "Jammed", busy: "Busy", clear: "Clear",
         stationOver: "Over capacity", stationRiders: "{n} riders", stationNoRoad: "No road",
@@ -363,6 +364,7 @@ export const en: TranslationSchema = {
       forSale: "Plot for sale",
       notYet: "Buy a plot next to this one first.",
       contents: "Land: {land} tiles · Trees: {forest} · Water: {water}",
+      ground: "Farmland: {farmland} tiles · Desert: {desert}",
       price: "{money} and {pc} political capital",
       buy: "Buy this plot",
       noUndo: "Buying land cannot be undone.",
@@ -833,6 +835,7 @@ export const en: TranslationSchema = {
       note: {
         budgetRed: "You're spending more than you earn. That's normal for a young town: taxes grow as people move in, so you'll get there.",
         budgetBlack: "You're in the black. Nice!",
+        fireTip: "Add a fire station soon, too. Without one, polluting factories can catch fire and be abandoned.",
         budgetDebt: "Just don't stay deep in debt for long, or the council will vote you out.",
       },
       progress: {

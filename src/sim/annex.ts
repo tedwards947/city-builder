@@ -32,6 +32,8 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY } from './constants';
 import { mulberry32 } from './rng';
+import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
+import { plantPlotFarms } from './farmland';
 
 export interface AnnexState {
   /** Patch size in tiles, and the patch grid. */
@@ -41,6 +43,8 @@ export interface AnnexState {
   count: number;
   /** Plot → 1 if the city owns it. */
   owned: Uint8Array;
+  /** Patch → its ground type as the map was made (sim/countryside.ts): scenery on land not yet owned. */
+  ground: Uint8Array;
   /** Goes up whenever `owned` changes: what caches of it are keyed on. */
   version: number;
 }
@@ -49,6 +53,7 @@ export interface AnnexState {
 export function annexEnabled(): boolean { return BALANCE.annex.enabled; }
 
 const OPEN = 0, WATER = 1, FOREST = 2;
+export const PATCH_WATER = WATER, PATCH_FOREST = FOREST;
 
 /** The side, in tiles, of a square as big as the plots aimed for on this map (BALANCE.annex.plotTiles). */
 export function plotSideFor(width: number, height: number): number {
@@ -72,7 +77,7 @@ function bySize(table: readonly [number, number][], width: number, height: numbe
 }
 
 /** Each patch's kind of land: water if a quarter of it is (so a narrow river still counts), forest if half its dry land has trees, else open. */
-function patchClasses(world: World, P: number, cols: number, rows: number): Uint8Array {
+export function patchClasses(world: World, P: number, cols: number, rows: number): Uint8Array {
   const { width, height } = world.grid, { terrain, vegetation } = world.layers;
   const cls = new Uint8Array(cols * rows);
   for (let py = 0; py < rows; py++) for (let px = 0; px < cols; px++) {
@@ -88,7 +93,7 @@ function patchClasses(world: World, P: number, cols: number, rows: number): Uint
 }
 
 /** A slow noise in 0 … 1 over the patch grid: random values on a coarse lattice, blended smoothly between. */
-function slowNoise(cols: number, rows: number, cell: number, rng: () => number): Float32Array {
+export function slowNoise(cols: number, rows: number, cell: number, rng: () => number): Float32Array {
   const gc = Math.ceil(cols / cell) + 2, gr = Math.ceil(rows / cell) + 2;
   const lattice = new Float32Array(gc * gr);
   for (let k = 0; k < lattice.length; k++) lattice[k] = rng();
@@ -326,6 +331,8 @@ export interface PlotInfo {
   id: number; owned: boolean;
   /** Tiles in all; dry tiles; dry tiles with no trees; water tiles; tiles with trees. */
   tiles: number; land: number; clear: number; water: number; forest: number;
+  /** Dry tiles of farmland and of desert, as the map was made (sim/countryside.ts). */
+  farmland: number; desert: number;
   /** The tile nearest the middle of its dry land (of all of it if it has none). */
   tile: number;
   neighbors: number[];
@@ -340,15 +347,18 @@ export function plots(world: World): PlotInfo[] {
   const { width, height } = world.grid, { terrain, vegetation } = world.layers;
   const near = plotNeighbors(a);
   const out: PlotInfo[] = Array.from({ length: a.count }, (_, id) => ({
-    id, owned: a.owned[id] === 1, tiles: 0, land: 0, clear: 0, water: 0, forest: 0, tile: -1, neighbors: near[id], connections: [],
+    id, owned: a.owned[id] === 1, tiles: 0, land: 0, clear: 0, water: 0, forest: 0, farmland: 0, desert: 0, tile: -1, neighbors: near[id], connections: [],
   }));
   const sx = new Float64Array(a.count), sy = new Float64Array(a.count), ax = new Float64Array(a.count), ay = new Float64Array(a.count);
-  const plotOfTile = (i: number): number => a.plotOf[Math.floor(((i - (i % width)) / width) / a.size) * a.cols + Math.floor((i % width) / a.size)];
+  const patchOfTile = (i: number): number => Math.floor(((i - (i % width)) / width) / a.size) * a.cols + Math.floor((i % width) / a.size);
+  const plotOfTile = (i: number): number => a.plotOf[patchOfTile(i)];
   for (let i = 0; i < width * height; i++) {
     const p = out[plotOfTile(i)], x = i % width, y = (i - x) / width;
     p.tiles++; ax[p.id] += x; ay[p.id] += y;
     if (terrain[i] === TERRAIN_WATER) { p.water++; continue; }
     p.land++; sx[p.id] += x; sy[p.id] += y;
+    const g = a.ground[patchOfTile(i)];
+    if (g === GROUND_FARMLAND) p.farmland++; else if (g === GROUND_DESERT) p.desert++;
     if (vegetation[i] !== VEG_NONE) p.forest++; else p.clear++;
   }
   // The middle: the plot's own tile nearest the mean of its dry tiles (a dry one if it has any).
@@ -372,7 +382,7 @@ export function plots(world: World): PlotInfo[] {
 export function startAnnex(world: World): void {
   if (!annexEnabled()) { world.annex = null; return; }
   const made = makePlots(world);
-  const a: AnnexState = { ...made, owned: new Uint8Array(made.count), version: 1 };
+  const a: AnnexState = { ...made, owned: new Uint8Array(made.count), ground: makeGround(world, made), version: 1 };
   world.annex = a;
   const info = plots(world), near = plotNeighbors(a);
   const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));
@@ -535,12 +545,13 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
   world.budget.politicalCapital -= price.pc;
   a.owned[id] = 1;
   a.version++;
+  plantPlotFarms(world, id);   // its farmland is the city's farms from now on (sim/farmland.ts)
   world.grid.markAllDirty();
   return null;
 }
 
 /** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */
-export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[] } | undefined {
+export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[] } | undefined {
   const a = world.annex;
   if (!a) return undefined;
   const runs: number[] = [];
@@ -552,12 +563,12 @@ export function packAnnex(world: World): { size: number; cols: number; rows: num
   }
   const owned: number[] = [];
   for (let p = 0; p < a.count; p++) if (a.owned[p]) owned.push(p);
-  return { size: a.size, cols: a.cols, rows: a.rows, runs, owned };
+  return { size: a.size, cols: a.cols, rows: a.rows, runs, owned, ...(a.ground.some((g) => g !== 0) ? { ground: packGround(a.ground) } : {}) };
 }
 
 /** A saved `annex` read back. Null (the whole map owned) if it is missing or does not fit this map: a damaged save must never lock a city out of its land. */
 export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
-  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown } | null | undefined;
+  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown } | null | undefined;
   if (!r || typeof r !== 'object' || !Array.isArray(r.runs) || r.runs.length % 2 !== 0 || !Array.isArray(r.owned)) return null;
   const size = Number(r.size), cols = Number(r.cols), rows = Number(r.rows);
   if (!Number.isInteger(size) || size < 1) return null;
@@ -578,5 +589,5 @@ export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
     owned[p] = 1;
   }
   if (!owned.some((v) => v === 1)) return null;                     // a city that owns nothing cannot be played
-  return { size, cols, rows, plotOf, count, owned, version: 1 };
+  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), version: 1 };
 }

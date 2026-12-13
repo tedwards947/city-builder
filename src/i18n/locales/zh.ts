@@ -150,12 +150,15 @@ export const zh: DeepPartial<TranslationSchema> = {
         where: { jobs: "工业区", shopping: "商店", goods: "工业区", exports: "港口或城市边缘", visitors: "城市边缘", leisure: "景点", event: "体育场", students: "学校", campus: "大学" },
         dir: { n: "北边", ne: "东北边", e: "东边", se: "东南边", s: "南边", sw: "西南边", w: "西边", nw: "西北边", here: "附近" },
       },
+      nameState: "{name}：{state}",
       verdict: {
         growing: "增长中 ✓",
         full: "已完全发展 ✓",
         stuck: "停滞：需要{what}",
         abandoned: "已废弃",
         abandonedNoRoad: "已废弃：没有道路",
+        abandonedFire: "已废弃：火灾风险高",
+        abandonedCrime: "已废弃：犯罪率高",
         abandonedWhy: "已废弃：{why}",
         ok: "正常 ✓",
         overloaded: "超载：{n} 名居民无法得到服务",
@@ -558,6 +561,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       forSale: "可购买地块",
       notYet: "请先购买与此地相邻的地块。",
       contents: "土地：{land} 格 · 树木：{forest} · 水域：{water}",
+      ground: "农田：{farmland} 格 · 荒漠：{desert}",
       price: "{money} 与 {pc} 政治资本",
       buy: "购买此地块",
       noUndo: "购买土地无法撤销。",
@@ -1068,6 +1072,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       note: {
         budgetRed: "你的支出超过了收入。小城刚起步时这很正常：人口迁入后税收会增长，你会做到的。",
         budgetBlack: "你已经盈余了。很好！",
+        fireTip: "也尽早建一座消防站。没有它，污染工厂可能起火，然后被废弃。",
         budgetDebt: "别长期深陷负债，否则议会会投票罢免你。",
       },
       progress: {

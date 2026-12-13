@@ -105,6 +105,7 @@ export class LandPanel {
     const mine = why === 'owned';
     el('div', mine ? 'lc-name lc-mine' : 'lc-name', t(mine ? 'ui.land.owned' : 'ui.land.forSale'));
     el('div', 'lc-holds', t('ui.land.contents', { land: p.land.toLocaleString('en-US'), forest: p.forest.toLocaleString('en-US'), water: p.water.toLocaleString('en-US') }));
+    if (!p.owned && p.farmland + p.desert > 0) el('div', 'lc-holds', t('ui.land.ground', { farmland: p.farmland.toLocaleString('en-US'), desert: p.desert.toLocaleString('en-US') }));
     if (mine) return;
     el('div', 'lc-price', t('ui.land.price', { money: this.hooks.formatMoney(price.money), pc: price.pc }));
     if (why === 'notAdjacent') { el('div', 'lc-note', t('ui.land.notYet')); return; }
