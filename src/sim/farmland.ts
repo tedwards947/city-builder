@@ -7,8 +7,10 @@
 //                tiles, where the land is dry, clear and empty. The plot a game starts on has none: it is the
 //                land the city builds on first. Land not owned has no farm tiles: it is scenery.
 //   Gone         A farm tile that something now stands on (a zone, a road, a building, ground track, a tree,
-//                water) is farmland no more: farmStatus drops it for good. So far paving costs nothing and is
-//                not undone with the build; the political-capital cost and undo come with the commands.
+//                water) is farmland no more: farmStatus drops it. Building over one costs BALANCE.farm.pavePc
+//                of political capital (sim/politics.ts pcQuote, reason 'farmland': zones, roads, buildings,
+//                ground track), and undoing the build brings the farm back (a tile snapshot carries `farm`).
+//   Zoning       ZoneFarmlandCommand makes a clear, empty tile of the city's land farmland, free.
 //   Alive        Farm tiles joined edge to edge are a BLOB. A blob with at least one tile beside a road tile
 //                (any class) is ALIVE, all of it. Farms need no power, water or workers.
 //   Income       Each alive tile pays BALANCE.farm.incomePerTileDay a game day (EconomySystem adds
