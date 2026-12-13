@@ -1095,6 +1095,14 @@ export const BALANCE = {
       farmAt: 0.45,      // farmland at this wetness or more (lower = more farmland) [0.2–0.9]
       smoothPasses: 2,   // passes that give a patch the type most of the patches around it have [0–4]
     },
+    // Country roads and countryside farmsteads (sim/countryRoads.ts), made when the game starts. PLACEHOLDERS.
+    country: {
+      roadEvery: 2,        // a section line every this many field cells (2 = every 32 tiles) [1–4]
+      roadFarmShare: 0.5,  // a stretch of line is a road when at least this share of it is on farmland ground [0–1]
+      keepRoad: 0.85,      // …and the dice keep it this often (lower = a patchier network) [0–1]
+      farmShare: 0.6,      // a farmstead needs this share of its four cells to be clear farmland [0–1]
+      farmsteadChance: 0.8, // …and then stands this often [0–1]
+    },
   },
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
   // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.
