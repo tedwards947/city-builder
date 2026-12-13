@@ -50,6 +50,8 @@ export interface LandmarkRow {
   needs?: { water?: boolean; freewayAccessWithin?: number; harbor?: boolean; sparePower?: number; landValue?: number; services?: boolean };
   exportsMult?: number;
   ready: boolean;
+  /** In the game for every player (not only under ?debug=true): see the table. */
+  released?: boolean;
 }
 
 export interface LeisureRow {
@@ -244,6 +246,9 @@ export const BALANCE = {
   //   ready       false = a stub: listed, never unlocked. All 21 are ready (the rows past Big City since
   //               2026-12-09, to test under ?debug: their art is a placeholder block and docs/LANDMARK_LAB.md
   //               lists what to measure).
+  //   released    true = in the game for every player: the Landmarks button, picker and tool. The rest are
+  //               ?debug=true only (hidden from the picker, their tool not armed) until their art is done.
+  //               Big City's five since 2026-12-12 (owner). The sim does not read it: a save with one keeps it.
   //   visitorsPerTrip  A landmark's `visitors` capacity ÷ this = the visitor trips a tick it can take.
   //   visitorIncome    Money per visitor trip it takes, per tick (trade, not tax), as the airport's passengers pay.
   landmarks: {
@@ -251,11 +256,11 @@ export const BALANCE = {
     visitorIncome: 2,
     kinds: {
       // Big City (50k), measured: all five together on two 56k cities, +4,700–5,000 residents in 120 days.
-      39: { id: 'gardenTower', zone: 'R', rung: 'bigCity', size: [3, 3], max: 1, pcCost: 100, landValue: { bonus: 18, radius: 8 }, capacity: { residents: 5000 }, needs: { services: true }, ready: true },
-      40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 100, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 5000, visitors: 1500 }, ready: true },
-      41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 100, landValue: { bonus: 28, radius: 12 }, capacity: { jobs: 6000 }, ready: true },
-      42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 4000 }, ready: true },
-      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true },
+      39: { id: 'gardenTower', zone: 'R', rung: 'bigCity', size: [3, 3], max: 1, pcCost: 100, landValue: { bonus: 18, radius: 8 }, capacity: { residents: 5000 }, needs: { services: true }, ready: true, released: true },
+      40: { id: 'marketHall', zone: 'C', rung: 'bigCity', size: [4, 3], max: 1, pcCost: 100, landValue: { bonus: 14, radius: 8 }, capacity: { shoppers: 5000, visitors: 1500 }, ready: true, released: true },
+      41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 100, landValue: { bonus: 28, radius: 12 }, capacity: { jobs: 6000 }, ready: true, released: true },
+      42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 4000 }, ready: true, released: true },
+      43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true, released: true },
       // Metropolis (100k), first pass.
       44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 175, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 10000 }, needs: { water: true }, ready: true },
       45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 8000, visitors: 3000 }, ready: true },   // 12,000 / 4,000 jammed its site at 100k (owner 2026-12-09)
