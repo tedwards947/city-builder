@@ -1,6 +1,7 @@
 // The water tools (LANDSCAPING_DESIGN.md): turn a brush stroke's tiles to
 // water or to land. One command per stroke, so one undo puts it all back.
 
+import { ownedTilesOf } from './owned';
 import { Command } from './Command';
 import { BulldozeCommand } from './BulldozeCommand';
 import type { World } from '../sim/World';
@@ -33,7 +34,7 @@ export class EditWaterCommand extends Command {
   }
 
   execute(world: World): boolean {
-    const quote = waterQuote(world, this.tiles, this.add);
+    const quote = waterQuote(world, ownedTilesOf(this, world, this.tiles), this.add);
     if (quote.tiles.length === 0) return false;
     if (!quote.affordable) { this.failReason = 'funds'; return false; }
     if (!quote.pc.affordable) { this.failReason = 'politicalCapital'; return false; }

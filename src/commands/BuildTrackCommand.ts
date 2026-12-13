@@ -1,3 +1,4 @@
+import { refuseUnowned } from './owned';
 import { Command } from './Command';
 import type { TileSnapshot } from './Command';
 import { snapshotTile, restoreTile } from './Command';
@@ -32,6 +33,7 @@ export class BuildTrackCommand extends Command {
   }
 
   execute(world: World): boolean {
+    if (world.grid.inBounds(this.tx, this.ty) && refuseUnowned(this, world, [world.grid.idx(this.tx, this.ty)])) return false;
     const cost = trackBuildCost(world, this.tx, this.ty, this.level);
     if (cost === null) return false;
     if (world.budget.money < cost) { this.failReason = 'funds'; return false; }
@@ -72,6 +74,7 @@ export class RemoveSubwayCommand extends Command {
   }
 
   execute(world: World): boolean {
+    if (world.grid.inBounds(this.tx, this.ty) && refuseUnowned(this, world, [world.grid.idx(this.tx, this.ty)])) return false;
     if (!world.removeSubway(this.tx, this.ty)) return false;
     this.done = true;
     this.cost = BALANCE.costs.bulldoze;

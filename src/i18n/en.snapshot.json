@@ -569,6 +569,7 @@
  "ui.toast.reservedHighway": "This tile is the highway's way into the map. Only a highway can go here.",
  "ui.toast.reservedFreeway": "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
  "ui.toast.reservedRail": "This tile is the railway's way into the map. Only track can go here.",
+ "ui.toast.unowned": "You don't own this land yet.",
  "ui.toast.noPoliticalCapital": "Not enough political capital for this.",
  "ui.hud.showTools": "Show the tools",
  "ui.hud.hideTools": "Put the tools away",

@@ -1,3 +1,4 @@
+import { ownedMask } from '../annex';
 import { landmarkTax, landmarkResidents } from '../landmarkCapacity';
 import { levelWeight } from '../lots';
 import { trackMaintenance, railFareIncome } from '../rail';
@@ -92,9 +93,11 @@ export class EconomySystem {
     income += railFareIncome(world);
     income += visitorSpendingIncome(world) * festivalSpendingMult(world);    // shoppers from outside: 0 with no open point (× exactly 1 without a festival)
     noteIncomeBeforeTaxLevel(world, taxBase, income - taxed);
+    // A road on land the city does not own (the highway laid for it from the edge: sim/annex.ts) costs it nothing.
+    const mine = ownedMask(world);
     for (let k = 0; k < roadCount; k++) {
       const i = roads[k];
-      if (roadClass[i] !== ROAD_NONE) {
+      if (roadClass[i] !== ROAD_NONE && (mine === null || mine[i] === 1)) {
         roadMaintenance += BALANCE.roadClasses[roadClass[i]]?.maintenance ?? 0;
       }
     }

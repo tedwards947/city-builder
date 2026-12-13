@@ -1,3 +1,5 @@
+import { refuseUnowned } from './owned';
+import { ownedMask } from '../sim/annex';
 import { Command } from './Command';
 import type { TileSnapshot, FailReason } from './Command';
 import { snapshotTiles, restoreTiles, withLots, tileDisruption } from './Command';
@@ -49,6 +51,12 @@ export class PlaceBuildingCommand extends Command {
   execute(world: World): boolean {
     // A kind the city is not big enough for yet (sim/leisure.ts).
     if (!buildingUnlocked(world, this.kind)) { this.failReason = 'locked'; return false; }
+    // Every tile it stands on or builds under or over must be the city's.
+    const shape = footprintTiles(world.grid.width, world.grid.height, this.tx, this.ty, this.kind, this.rot);
+    if (shape && refuseUnowned(this, world, [
+      ...shape,
+      ...[...subwayPlatform(this.kind, this.rot), ...overheadPlatform(this.kind, this.rot)].filter(([dx, dy]) => world.grid.inBounds(this.tx + dx, this.ty + dy)).map(([dx, dy]) => world.grid.idx(this.tx + dx, this.ty + dy)),
+    ])) return false;
     const where = world.checkPlacement(this.tx, this.ty, this.kind, this.rot);
     if (!where.ok) {
       // Free land, but this kind needs water beside it, or open water under its docks: worth saying so.
@@ -104,6 +112,12 @@ export class PlaceBuildingCommand extends Command {
   private closeGaps(world: World): void {
     const fill = freewayGapFill(world, this.tx, this.ty, this.kind, this.rot);
     if (fill.pairs.length === 0) return;
+    // Deck is laid only on the city's own land (the piece itself stands; the gap stays for the player to see).
+    const mask = ownedMask(world);
+    if (mask && fill.pairs.some((q) => {
+      const ox = q.side === 2 ? 1 : q.side === 8 ? -1 : 0, oy = q.side === 4 ? 1 : q.side === 1 ? -1 : 0;
+      return mask[q.ty * world.grid.width + q.tx] === 0 || mask[(q.ty + oy) * world.grid.width + q.tx + ox] === 0;
+    })) return;
     const price = freewayGapFillCost(world, fill.pairs);
     if (price === null || world.budget.money < price) return;
     const { width } = world.grid;

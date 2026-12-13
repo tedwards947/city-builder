@@ -1,3 +1,4 @@
+import { refuseUnowned } from './owned';
 import { Command } from './Command';
 import type { TileSnapshot } from './Command';
 import { snapshotTiles, restoreTiles, tilesClearedWith, tileDisruption } from './Command';
@@ -38,6 +39,7 @@ export class PaintZoneCommand extends Command {
   execute(world: World): boolean {
     if (!world.isBuildable(this.tx, this.ty)) return false;
     const i = world.grid.idx(this.tx, this.ty);
+    if (refuseUnowned(this, world, [i])) return false;
     if (world.layers.roadClass[i] !== ROAD_NONE) return false;
     if (reservedAgainst(world, i, null)) return false;   // an outside connection's tile (sim/connections.ts)
 
