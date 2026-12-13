@@ -16,15 +16,17 @@
 //   Ownership    `world.annex` = the plots and which are owned. NULL = THE WHOLE MAP IS OWNED: every save from
 //                before annexing, the golden city, the tutorial and the title city, and every game while
 //                BALANCE.annex.enabled is off. Nothing here changes those.
-//   Start        A new game owns `startPlots` plots (one, on every size): the best building land within
-//                two plots of the highway point's plot (near it, not necessarily on it), then its best neighbours.
+//   Start        A new game owns `startPlots` plots (one, on every size): the best building land among
+//                the highway point's plot and the plots touching it (near it, not necessarily on it), then its best neighbours.
 //
 //   The gate     Every land-changing command refuses on unowned land ('unowned'; commands/owned.ts).
 //   The highway  A highway is laid free from the highway point on the edge to the start (layEdgeHighway): the
 //                point is joined from day one. On unowned land it cannot be bulldozed and costs no upkeep.
 //
 // Saved as `annex` (persistence/SaveFormat.ts), no version bump: missing = null = all owned.
-// Buying, prices and the Land view come in a later PR.
+//   Buying       Any plot touching owned land, for money and political capital, both growing with the plots
+//                bought (plotPrice, buyPlot). No undo. The Land view (render/landOverlay.ts, ui/LandPanel.ts)
+//                is a placeholder for graphics to replace.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
@@ -374,7 +376,7 @@ export function startAnnex(world: World): void {
   world.annex = a;
   const info = plots(world), near = plotNeighbors(a);
   const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));
-  // Plots within two of the highway point's (any plot, on a map with no highway point): the one with the most clear dry land.
+  // The highway point's plot or one touching it (any plot, on a map with no highway point): the one with the most clear dry land.
   const highway = world.connections.findIndex((cn) => cn.kind === 'highway');
   const home = info.find((p) => p.connections.includes(highway));
   let pool = info;
@@ -382,7 +384,7 @@ export function startAnnex(world: World): void {
     const hops = new Int32Array(a.count).fill(-1), queue = [home.id];
     hops[home.id] = 0;
     for (let h = 0; h < queue.length; h++) for (const k of near[queue[h]]) if (hops[k] < 0) { hops[k] = hops[queue[h]] + 1; queue.push(k); }
-    pool = info.filter((p) => hops[p.id] >= 0 && hops[p.id] <= 2);
+    pool = info.filter((p) => hops[p.id] >= 0 && hops[p.id] <= 1);
   }
   const better = (x: PlotInfo, y: PlotInfo): number => y.clear - x.clear || x.id - y.id;
   const first = [...pool].sort(better)[0];
@@ -488,6 +490,53 @@ export function ownedPlotCount(world: World): number {
   let k = 0;
   if (a) for (let p = 0; p < a.count; p++) k += a.owned[p];
   return k;
+}
+
+/** What a plot costs: money and political capital. */
+export interface PlotPrice { money: number; pc: number }
+
+/**
+ * The price of plot `id` now (BALANCE.annex.price, placeholders): a base in money and political capital, each
+ * `growth` dearer for every plot the city has bought since it began, the money scaled by how much of the plot is
+ * dry land (never under `minLandShare`: open sea is cheap, not free).
+ */
+export function plotPrice(world: World, id: number, info: readonly PlotInfo[] = plots(world)): PlotPrice {
+  const c = BALANCE.annex.price, p = info[id];
+  const bought = Math.max(0, ownedPlotCount(world) - startPlotsFor(world.grid.width, world.grid.height));
+  const grow = 1 + c.growth * bought;
+  const land = p && p.tiles > 0 ? Math.max(c.minLandShare, p.land / p.tiles) : 1;
+  return { money: Math.round(c.money * grow * land / 100) * 100, pc: Math.round(c.pc * grow) };
+}
+
+/** Why plot `id` cannot be bought now, or null if it can. */
+export type PlotBlocker = 'none' | 'owned' | 'notAdjacent' | 'funds' | 'politicalCapital';
+export function plotBlocker(world: World, id: number, info: readonly PlotInfo[] = plots(world)): PlotBlocker | null {
+  const a = world.annex;
+  if (!a || !Number.isInteger(id) || id < 0 || id >= a.count) return 'none';
+  if (a.owned[id]) return 'owned';
+  if (!plotNeighbors(a)[id].some((k) => a.owned[k] === 1)) return 'notAdjacent';
+  const price = plotPrice(world, id, info);
+  if (world.budget.money < price.money) return 'funds';
+  if (world.budget.politicalCapital < price.pc) return 'politicalCapital';
+  return null;
+}
+
+/**
+ * Buy plot `id`: it must touch owned land, and the city must have the money and the political capital. Pays both
+ * and owns it from now on. NOT a command: there is no undo (owner 2026-12-12). What stands on the plot (the
+ * highway from the edge, trees) is the city's as it is; its roads cost upkeep from now on. Returns why not, or
+ * null when bought.
+ */
+export function buyPlot(world: World, id: number): PlotBlocker | null {
+  const why = plotBlocker(world, id);
+  if (why) return why;
+  const a = world.annex!, price = plotPrice(world, id);
+  world.budget.money -= price.money;
+  world.budget.politicalCapital -= price.pc;
+  a.owned[id] = 1;
+  a.version++;
+  world.grid.markAllDirty();
+  return null;
 }
 
 /** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */

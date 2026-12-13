@@ -97,7 +97,10 @@ import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
 import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
-import { DEBUG, TRUST } from './debug';
+import { DEBUG, TRUST, ANNEX } from './debug';
+import { startAnnex, plots as annexPlots, plotAt, buyPlot } from './sim/annex';
+import { LandOverlay } from './render/landOverlay';
+import { LandPanel } from './ui/LandPanel';
 import { setLiveCitySave } from './ui/LanguagePicker';
 import { mergeLot, mergeReport, nearestMergeable, type LotShape } from './sim/lots';
 import { MarkerPanel, markerZoomOf } from './ui/MarkerPanel';
@@ -134,6 +137,7 @@ const canvas       = document.getElementById('canvas') as HTMLCanvasElement;
 const camera       = new Camera(window.innerWidth, window.innerHeight);
 const renderer     = new CanvasRenderer(canvas);
 const trafficOverlay = new TrafficOverlay();
+const landOverlay = new LandOverlay();
 
 /**
  * The most map pixels per CSS pixel, by screen. Touch: 1.5 (owner, 2026-12-09: a phone fills ~44% fewer pixels at
@@ -187,6 +191,8 @@ const state = {
 // refusal toast. Without ?trust=on shipped play is unchanged (?debug=true alone no longer turns it on).
 // Named districts (sim/districts.ts) are debug-only for now: a name is permanent once given.
 if (DEBUG) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
+// Annexing (sim/annex.ts) is behind ?annex=1 until the owner has played it. A city begun with it keeps its plots without the flag.
+if (ANNEX) Object.assign(BALANCE.annex, { enabled: true });
 if (TRUST) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: object }).localTrust,
   { enabled: true, cityGate: false, homeShare: 0.25, refillDays: 30, spill: 0.15 });
 
@@ -243,6 +249,18 @@ const badgeTooltip = new BadgeTooltip(canvas, (x, y) => renderer.badgeAt(x, y), 
 });
 const econPanel = new EconPanel(() => state.world);
 const toastPanel = new ToastPanel();
+// The Land view (annexing; a placeholder for graphics): its button shows only in a city with land still to buy.
+const landPanel: LandPanel = new LandPanel({
+  getWorld: () => state.world,
+  formatMoney: (n) => formatMoney(n),
+  onView: (on) => { if (on) setTool('none'); state.world.grid.markDirty(0, 0); },
+  onBuy: (plot) => {
+    const why = buyPlot(state.world, plot);
+    if (why === null) { toastPanel.showToast(t('ui.toast.plotBoughtTitle'), t('ui.toast.plotBought'), 'info'); landPanel.choose(-1); }
+    else if (why === 'funds' || why === 'politicalCapital') notifyRejected(why);
+    landPanel.update();
+  },
+});
 // Sound effects only listen (world events, toolbar and toast DOM); see src/audio/SoundEffects.ts.
 const sfx = new SoundEffects({ camera, getWorld: () => state.world, getSpeed: () => state.scheduler.speed });
 const pcFloat = new PcFloat(document.getElementById('game')!, camera);
@@ -377,8 +395,12 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   else {
     // A phone starts closer in (mobile audit A9): about 30 px a tile (was 40: too close, everyone pinched out), not the 24 px a fingertip cannot place on.
     if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600) camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, 30 / TILE_SIZE));
-    camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
+    // A city with land still to buy (sim/annex.ts) opens on the land it owns.
+    const home = world.annex ? annexPlots(world).find((q) => q.owned) : undefined;
+    if (home) camera.centerOnTile(home.tile % world.grid.width, Math.floor(home.tile / world.grid.width));
+    else camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
   }
+  landPanel.setView(false);
   tutorial.attach(world, camera);
   document.getElementById('hint')?.classList.remove('hidden');
   if (!behindTitle) {
@@ -494,6 +516,7 @@ const newGameDialog = new NewGameDialog((opts) => {
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType });
   world.disasters = opts.disasters;   // Off unless picked (DISASTERS_DESIGN.md)
+  if (!opts.blank) startAnnex(world);   // only with ?annex=1: one plot owned, the highway laid from the edge
   startGame(world);
 });
 
@@ -835,6 +858,7 @@ function setTool(tool: Tool): void {
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
+  if (tool !== 'none') landPanel.setView(false);   // the Land view is for looking and buying: picking a tool leaves it
   currentTool = tool;
   sfx.toolPicked(tool);
   tileInfoPanel.setVisible(tool === 'inspect');
@@ -852,6 +876,20 @@ document.querySelectorAll<HTMLButtonElement>('.speed').forEach(btn => {
 });
 
 // ── Keyboard shortcuts ────────────────────────────────────────────────────────
+
+// In the Land view a click on the map (not a drag) chooses the plot under it.
+let landPress: { x: number; y: number } | null = null;
+canvas.addEventListener('pointerdown', (e) => { landPress = landPanel.view && e.button === 0 ? { x: e.clientX, y: e.clientY } : null; });
+canvas.addEventListener('pointerup', (e) => {
+  const press = landPress;
+  landPress = null;
+  if (!press || !landPanel.view || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) return;
+  const r = canvas.getBoundingClientRect();
+  const { tx, ty } = camera.screenToTile(e.clientX - r.left, e.clientY - r.top);
+  const w = state.world;
+  landPanel.choose(w.grid.inBounds(tx, ty) ? plotAt(w, w.grid.idx(tx, ty)) : -1);
+  w.grid.markDirty(0, 0);
+});
 
 // Arrow keys pan the view (src/input/keyPan.ts): a tap nudges, holding pans smoothly. Never while typing or in a dialog.
 const keyPan = new KeyPan();
@@ -1381,6 +1419,8 @@ function frame(now: number): void {
     lowBuildings,
   });
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
+  if (state.world.annex && !titleUp && !underground) landOverlay.render(renderer.ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels());
+  landPanel.update();
   if (DEBUG && !titleUp) drawMarkerPins(renderer.ctx, state.world, camera);
   if (governor.hud(now, hudChanged())) updatePanels(now);
   nextFrame(now);

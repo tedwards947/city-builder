@@ -4,6 +4,7 @@
 // under "Advanced". Edits BALANCE live; nothing is saved. ?econPreset=<id>
 // opens a preset directly.
 
+import { ownedMask } from '../sim/annex';
 import { headcountCost } from '../sim/runningCost';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
@@ -129,7 +130,8 @@ export class EconomyTuningPanel {
     // Expenses by group, the same sums EconomySystem charges per tick (utilities and services include their per-resident running costs).
     let roads = 0, utilities = 0, services = 0;
     const { roads: list, roadCount } = world.index;
-    for (let k = 0; k < roadCount; k++) roads += BALANCE.roadClasses[world.layers.roadClass[list[k]]]?.maintenance ?? 0;
+    const mine = ownedMask(world);   // roads on land the city does not own cost it nothing (sim/annex.ts)
+    for (let k = 0; k < roadCount; k++) if (!mine || mine[list[k]]) roads += BALANCE.roadClasses[world.layers.roadClass[list[k]]]?.maintenance ?? 0;
     for (const b of world.buildings) {
       const m = BALANCE.buildings[b.kind]?.maintenance ?? 0;
       if (isServiceKind(b.kind)) services += m * BALANCE.maintenance.serviceMult; else utilities += m;

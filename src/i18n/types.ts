@@ -252,6 +252,7 @@ export interface TranslationSchema {
       smooth: string;
       note: string;
     };
+    land: { view: string; hint: string; owned: string; forSale: string; notYet: string; contents: string; price: string; buy: string; noUndo: string };
     toast: {
       festivalBidTitle: string;
       festivalBidMsg: string;
@@ -343,6 +344,8 @@ export interface TranslationSchema {
       reservedFreeway: string;
       reservedRail: string;
       unowned: string;
+      plotBoughtTitle: string;
+      plotBought: string;
       noPoliticalCapital: string;
     };
     hud: {
