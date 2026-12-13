@@ -84,7 +84,7 @@ export function chunkSignature(world: World, cx: number, cy: number): number {
   for (let ty = y0; ty < y1; ty++) ring = (Math.imul(ring, 31) + (treeAt(x0 - 1, ty) | treeAt(x1, ty) << 1)) | 0;
   h = Math.imul(h ^ ring, 0x9e3779b1);
   // The countryside on land not owned (render/countryside.ts) changes only when a plot is bought.
-  h = Math.imul(h ^ countrysideSignature(world), 0x85ebca6b);
+  h = Math.imul(h ^ countrysideSignature(world, cx, cy, CHUNK_SIZE), 0x85ebca6b);
   return h ^ (h >>> 15);
 }
 

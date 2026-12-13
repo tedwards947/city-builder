@@ -12,14 +12,17 @@
 // Small things (bushes) are drawn about three times life size, as the wild trees are; fields, tracks and buildings
 // are true size (17 m a tile, 0.04 tile of height a metre: docs/SCALE.md).
 //
-// Until the engine places the countryside's farmsteads (annex.farmsteads, farmland.ts countryFields) they are worked
-// out here, the same way: corners where at least two of the four cells round are mostly open farmland.
+// The fields come from the engine (sim/farmland.ts farmStatus): the city's own (`state`: 1 cut off from the roads, drawn
+// faded; 2 alive), worked by its farmstead buildings (BUILDING_FARMSTEAD), and the countryside's would-be fields
+// (`country`) round annex.farmsteads. Until the engine places those countryside farmsteads they are worked out here:
+// corners where at least two of the four cells round are mostly open farmland.
 
 import type { World } from '../sim/World';
 import type { AnnexState } from '../sim/annex';
 import { GROUND_FARMLAND, GROUND_DESERT } from '../sim/countryside';
 import { patchLoops, smoothLoop } from './landOverlay';
-import { TERRAIN_GRASS } from '../sim/constants';
+import { TERRAIN_GRASS, BUILDING_FARMSTEAD } from '../sim/constants';
+import { farmStatus, isFarmTrack } from '../sim/farmland';
 
 export const FIELD = 16;
 
@@ -45,27 +48,28 @@ function ball(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c:
 
 // ── What the countryside holds ───────────────────────────────────────────────────────────────────────────────────
 
-/** Per tile: 0 nothing, 1 a field, 2 a farm lane (track), 3 a farmstead's yard. */
-export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3;
+/** Per tile: 0 nothing, 1 a field, 2 a farm lane (track), 3 a farmstead's yard, 4 a field cut off from the roads. */
+export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4;
 
 export interface Countryside {
-  state: AnnexState; version: number;
+  state: AnnexState; version: number; edits: number; buildings: number;
   /** Per tile, what the farms make of it (C_…). */
   farm: Uint8Array;
-  /** The farmsteads' grid corners, in cells: the yard is the 2 × 2 tiles round (gx·16, gy·16). */
-  steads: { gx: number; gy: number }[];
+  /** The countryside's farmsteads (land not owned), by their yard's north-west tile. */
+  steads: { x: number; y: number }[];
   /** The desert's outline in tiles (rounded), for an even-odd clip. */
   desert: Path2D | null;
 }
 
 const memo = new WeakMap<World, Countryside>();
+const sameArray = (p: Uint8Array, q: Uint8Array) => p.length === q.length && p.every((v, k) => v === q[k]);
 
 /** The countryside of land not owned, worked out once per change of ownership. Null with no annexing. */
 export function countryside(world: World): Countryside | null {
   const a = world.annex;
   if (!a) return null;
   const hit = memo.get(world);
-  if (hit && hit.state === a && hit.version === a.version) return hit;
+  if (hit && hit.state === a && hit.version === a.version && hit.edits === world.grid.edits && hit.buildings === world.buildings.length) return hit;
   const { width: W, height: H } = world.grid, L = world.layers, S = a.size;
   const owned = (tx: number, ty: number) => a.owned[a.plotOf[Math.floor(ty / S) * a.cols + Math.floor(tx / S)]] === 1;
   const ground = (tx: number, ty: number) => a.ground[Math.floor(ty / S) * a.cols + Math.floor(tx / S)];
@@ -83,30 +87,45 @@ export function countryside(world: World): Countryside | null {
     for (let ty = cy * FIELD + 1; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD + 1; tx < Math.min(W, (cx + 1) * FIELD); tx++) if (farmable(tx, ty)) n++;
     share[cy * cols + cx] = n / ((FIELD - 1) * (FIELD - 1));
   }
-  // Farmsteads: corners where two or more of the four cells are mostly farmland, no cell worked twice.
-  const farm = new Uint8Array(W * H), worked = new Uint8Array(cols * rows), steads: Countryside['steads'] = [];
-  for (let gy = 1; gy < rows; gy++) for (let gx = 1; gx < cols; gx++) {
-    const round = [[gx - 1, gy - 1], [gx, gy - 1], [gx - 1, gy], [gx, gy]];
-    if (round.some(([x, y]) => worked[y * cols + x])) continue;
-    const yard = [[gx * FIELD - 1, gy * FIELD - 1], [gx * FIELD, gy * FIELD - 1], [gx * FIELD - 1, gy * FIELD], [gx * FIELD, gy * FIELD]];
-    if (!yard.every(([x, y]) => farmable(x, y))) continue;
-    if (round.filter(([x, y]) => share[y * cols + x] > 0.5).length < 2) continue;
-    steads.push({ gx, gy });
-    for (const [x, y] of yard) farm[y * W + x] = C_YARD;
-    for (const [cx, cy] of round) {
-      if (share[cy * cols + cx] <= 0.5) continue;
-      worked[cy * cols + cx] = 1;
-      for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) {
-        if (farm[ty * W + tx] || !farmable(tx, ty)) continue;
-        farm[ty * W + tx] = lane(tx, ty) ? C_LANE : C_FIELD;
+  const farm = new Uint8Array(W * H), steads: Countryside['steads'] = [];
+  const fs = farmStatus(world);
+  // The city's own fields, and the yards of its farmsteads (the building is drawn over its yard).
+  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.state[i]) farm[i] = fs.state[i] === 2 ? C_FIELD : C_DULL;
+  for (const b of world.buildings) if (b.kind === BUILDING_FARMSTEAD) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (b.tx + dx < W && b.ty + dy < H) farm[(b.ty + dy) * W + b.tx + dx] = C_YARD;
+  if (a.farmsteads && a.farmsteads.length) {
+    // The engine's countryside farmsteads and their would-be fields.
+    if (fs.any) for (let i = 0; i < W * H; i++) if (fs.country[i] && !farm[i]) farm[i] = C_FIELD;
+    for (const s of a.farmsteads) {
+      steads.push({ x: s.x, y: s.y });
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) farm[(s.y + dy) * W + s.x + dx] = C_YARD;
+    }
+  } else {
+    // Worked out here until the engine places them: corners where two or more of the four cells are mostly
+    // farmland, no cell worked twice.
+    const worked = new Uint8Array(cols * rows);
+    for (let gy = 1; gy < rows; gy++) for (let gx = 1; gx < cols; gx++) {
+      const round = [[gx - 1, gy - 1], [gx, gy - 1], [gx - 1, gy], [gx, gy]];
+      if (round.some(([x, y]) => worked[y * cols + x])) continue;
+      const yard = [[gx * FIELD - 1, gy * FIELD - 1], [gx * FIELD, gy * FIELD - 1], [gx * FIELD - 1, gy * FIELD], [gx * FIELD, gy * FIELD]];
+      if (!yard.every(([x, y]) => farmable(x, y))) continue;
+      if (round.filter(([x, y]) => share[y * cols + x] > 0.5).length < 2) continue;
+      steads.push({ x: gx * FIELD - 1, y: gy * FIELD - 1 });
+      for (const [x, y] of yard) farm[y * W + x] = C_YARD;
+      for (const [cx, cy] of round) {
+        if (share[cy * cols + cx] <= 0.5) continue;
+        worked[cy * cols + cx] = 1;
+        for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) {
+          if (farm[ty * W + tx] || !farmable(tx, ty) || lane(tx, ty)) continue;
+          farm[ty * W + tx] = C_FIELD;
+        }
       }
     }
   }
-  // A lane only where it runs beside a field (or out of a yard): no track to nowhere.
+  // Tracks: the lanes (sim/farmland.ts isFarmTrack) that are open ground beside a field or a yard.
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-    if (farm[ty * W + tx] !== C_LANE) continue;
-    const by = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && (farm[y * W + x] === C_FIELD || farm[y * W + x] === C_YARD);
-    if (!by(tx - 1, ty) && !by(tx + 1, ty) && !by(tx, ty - 1) && !by(tx, ty + 1)) farm[ty * W + tx] = C_NONE;
+    if (farm[ty * W + tx] || !isFarmTrack(tx, ty) || !open(tx, ty)) continue;
+    const by = (x: number, y: number) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const v = farm[y * W + x]; return v === C_FIELD || v === C_DULL || v === C_YARD; };
+    if (by(tx - 1, ty) || by(tx + 1, ty) || by(tx, ty - 1) || by(tx, ty + 1)) farm[ty * W + tx] = C_LANE;
   }
   // The desert: its patches on land not owned, rounded off.
   let desert: Path2D | null = null;
@@ -121,7 +140,9 @@ export function countryside(world: World): Countryside | null {
       desert.closePath();
     }
   }
-  const out: Countryside = { state: a, version: a.version, farm, steads, desert };
+  const out: Countryside = { state: a, version: a.version, edits: world.grid.edits, buildings: world.buildings.length, farm, steads, desert };
+  // The fields changed: have the chunks look again (the change can reach 16 tiles from the edit that made it).
+  if (hit && !sameArray(hit.farm, farm)) world.grid.markAllDirty();
   memo.set(world, out);
   return out;
 }
@@ -183,7 +204,12 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
     // The field: the cell's field tiles, rounded at the outline's corners (a whole cell is a square).
     const path = new Path2D();
     let any = false;
-    for (const loop of patchLoops(FIELD, FIELD, (x, y) => x >= 0 && y >= 0 && x < FIELD && y < FIELD && at(cx * FIELD + x, cy * FIELD + y) === C_FIELD)) {
+    // One farm works a cell, so its field is all alive or all cut off.
+    let kind = C_NONE;
+    for (let ty = cy * FIELD; ty < cy * FIELD + FIELD && !kind; ty++) for (let tx = cx * FIELD; tx < cx * FIELD + FIELD; tx++) { const v = at(tx, ty); if (v === C_FIELD || v === C_DULL) { kind = v; break; } }
+    if (!kind) continue;
+    const dull = kind === C_DULL;
+    for (const loop of patchLoops(FIELD, FIELD, (x, y) => x >= 0 && y >= 0 && x < FIELD && y < FIELD && at(cx * FIELD + x, cy * FIELD + y) === kind)) {
       any = true;
       const pts: [number, number][] = [];
       for (let k = 0; k < loop.length; k++) {
@@ -196,7 +222,10 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
       path.closePath();
     }
     if (!any) continue;
-    const crop = CROPS[Math.floor(hash(cx, cy, 3) * CROPS.length)], across = hash(cx, cy, 5) < 0.5;
+    const crop0 = CROPS[Math.floor(hash(cx, cy, 3) * CROPS.length)], across = hash(cx, cy, 5) < 0.5;
+    // Cut off from the roads: the same crop gone dull and weedy.
+    const fade = (c: RGB): RGB => [c[0] * 0.45 + 82, c[1] * 0.45 + 74, c[2] * 0.45 + 58];
+    const crop = dull ? { base: fade(crop0.base), row: fade(crop0.row) } : crop0;
     const fx = X(cx * FIELD), fy = Y(cy * FIELD), w = FIELD * ts;
     ctx.save(); ctx.clip(path);
     ctx.fillStyle = rgb(crop.base); ctx.fillRect(fx, fy, w, w);
@@ -207,6 +236,7 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
       if (across) for (let x = fx + step / 2; x < fx + w; x += step) { ctx.moveTo(x, fy); ctx.lineTo(x, fy + w); }
       else for (let y = fy + step / 2; y < fy + w; y += step) { ctx.moveTo(fx, y); ctx.lineTo(fx + w, y); }
       ctx.stroke();
+      if (dull) { ctx.fillStyle = 'rgba(110,120,70,0.55)'; for (let k = 0; k < 90; k++) ctx.fillRect(fx + hash(cx, cy, 200 + k) * w, fy + hash(cy, cx, 300 + k) * w, ts * 0.12, ts * 0.12); }
     }
     // Clay light across the field: lighter top-left, darker bottom-right.
     const g = ctx.createLinearGradient(fx, fy, fx + w, fy + w);
@@ -237,10 +267,14 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
   }
 }
 
-/** Mixed into a chunk's signature: the countryside changes only with ownership. */
-export function countrysideSignature(world: World): number {
-  const a = world.annex;
-  return a ? (a.version * 2654435761 + 1) | 0 : 0;
+/** Mixed into chunk (cx, cy)'s signature: ownership, and what the farms make of the chunk's tiles. */
+export function countrysideSignature(world: World, cx: number, cy: number, size: number): number {
+  const c = countryside(world);
+  if (!c) return 0;
+  const W = world.grid.width, H = world.grid.height;
+  let h = (c.version * 2654435761 + 1) | 0;
+  for (let ty = cy * size; ty < Math.min(H, (cy + 1) * size); ty++) for (let tx = cx * size; tx < Math.min(W, (cx + 1) * size); tx++) h = (Math.imul(h, 31) + c.farm[ty * W + tx]) | 0;
+  return h;
 }
 
 // ── Farmsteads (drawn each frame) ────────────────────────────────────────────────────────────────────────────────
@@ -285,7 +319,7 @@ export function drawCountryFarmsteads(ctx: CanvasRenderingContext2D, world: Worl
   const c = countryside(world);
   if (!c || T < 4) return;
   for (const s of c.steads) {
-    const tx = s.gx * FIELD - 1, ty = s.gy * FIELD - 1;
+    const tx = s.x, ty = s.y;
     if (tx > x1 + 1 || ty > y1 + 2 || tx + 2 < x0 || ty + 2 < y0) continue;
     drawFarmstead(ctx, tx, ty, T, X, Y);
   }
