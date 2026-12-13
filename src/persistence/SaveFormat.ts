@@ -132,7 +132,7 @@ export interface WorldSnapshot {
    * and the plots the city owns. Added without a version bump: missing (or not fitting the map) = the whole map
    * is owned, as in every save from before annexing.
    */
-  annex?: { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[] };
+  annex?: { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[] };
   /** No longer read or written: painted farm tiles of ?annex=1 test saves from before farmsteads (2026-12-13). Fields now follow from the farmsteads (sim/farmland.ts). */
   farmland?: number[];
   happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];

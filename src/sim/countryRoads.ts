@@ -7,21 +7,22 @@
 //                  between two crossings.
 //   Roads          A segment is WANTED when it is dry, on land not owned, mostly through farmland ground, and
 //                  the dice keep it (`keepRoad`): so the roads follow the farmland and are no perfect lattice.
-//                  Wanted segments are laid as ordinary STREET tiles, with whatever stretches of line it takes
+//                  Wanted segments become country roads, with whatever stretches of line it takes
 //                  to join each to the highway from the edge (the shortest way along the lines, over any dry
 //                  ground). What cannot be joined is not laid. If the highway crosses no line, one short spur
 //                  joins it to the nearest. If the highway is all on the city's own land (a start at the map's
 //                  edge), the roads run from the edge of that land instead, for the player to join.
-//   On land not    They are like the edge highway: no upkeep (EconomySystem), and nothing can be bulldozed or
-//   owned          built there (commands/owned.ts). Traffic may use them. Once their plot is bought they are
-//                  the city's streets like any other.
+//   Scenery        A country road is NOT a road tile while its land is not owned: it is a mark in
+//                  world.annex.roads (saved), which the renderer draws and nothing in the simulation reads.
+//                  (As real street tiles they doubled a grown 512 city's tick: ENGINEER 3, 2026-12-13.) So no
+//                  traffic uses them and they cost nothing. When a plot is bought its country roads are laid
+//                  as ordinary STREET tiles (openCountryRoads): the city's streets from then on, with upkeep.
 //   Farmsteads     At field-grid corners beside a laid road, where the four cells round the corner are mostly
 //                  clear farmland and no other countryside farmstead works them: world.annex.farmsteads
 //                  (scenery until bought; buyPlot makes them real, and with a road beside them they are alive
 //                  at once). Each stands just south-east of its corner, off the lanes.
 //
-// Draws from its own seeded rng for every choice. (Laying a road tile draws its look from world.rng, as the edge
-// highway does.)
+// Draws from its own seeded rng for every choice.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
@@ -31,7 +32,7 @@ import { GROUND_FARMLAND } from './countryside';
 import { FIELD_CELL, farmsteadCells, isFarmTrack } from './farmland';
 import { mulberry32 } from './rng';
 
-/** Lay the country roads and choose the countryside farmsteads. Returns the street tiles laid and the farmsteads (also put in world.annex.farmsteads). Nothing with the whole map owned. */
+/** Mark the country roads and choose the countryside farmsteads. Returns the road tiles (also in world.annex.roads) and the farmsteads (also in world.annex.farmsteads). Nothing with the whole map owned. */
 export function layCountryside(world: World): { roads: number[]; farmsteads: { x: number; y: number }[] } {
   const a = world.annex, mask = ownedMask(world);
   if (!a || !mask) return { roads: [], farmsteads: [] };
@@ -117,23 +118,28 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
     if (!wanted[i] || parent[i] === -2) continue;
     for (let j = i; j >= 0 && !keep[j]; j = parent[j]) keep[j] = 1;
   }
-  const roads: number[] = [];
+  const roads: number[] = [], scenery = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    if (keep[i] && roadClass[i] === ROAD_NONE && world.setRoad(i % width, (i - (i % width)) / width, ROAD_STREET)) roads.push(i);
+    if (!keep[i] || roadClass[i] !== ROAD_NONE) continue;
+    scenery[i] = 1;
+    roads.push(i);
+    // No tree stands on a road.
+    if (vegetation[i] !== VEG_NONE) { vegetation[i] = VEG_NONE; world.grid.markDirty(i % width, (i - (i % width)) / width); }
   }
+  a.roads = roads.length > 0 ? scenery : undefined;
 
   // Farmsteads: at field-grid corners with a street beside the yard, in an order the dice choose.
   const corners: number[] = [];
   for (let cy = FIELD_CELL; cy + 2 < height; cy += FIELD_CELL) for (let cx = FIELD_CELL; cx + 2 < width; cx += FIELD_CELL) corners.push(cy * width + cx);
   for (let k = corners.length - 1; k > 0; k--) { const r = Math.floor(rng() * (k + 1)); [corners[k], corners[r]] = [corners[r], corners[k]]; }
-  const clear = (i: number): boolean => free(i) && roadClass[i] === ROAD_NONE && vegetation[i] === VEG_NONE;
+  const clear = (i: number): boolean => free(i) && roadClass[i] === ROAD_NONE && scenery[i] === 0 && vegetation[i] === VEG_NONE;
   const cols = Math.ceil(width / FIELD_CELL), taken = new Set<number>(), farmsteads: { x: number; y: number }[] = [];
   for (const c of corners) {
     const x = c % width + 1, y = (c - (c % width)) / width + 1;     // the yard's north-west tile: just off the lanes
     const yard = [y * width + x, y * width + x + 1, (y + 1) * width + x, (y + 1) * width + x + 1];
     if (!yard.every((i) => clear(i) && farmland(i))) continue;
-    // A street along the lane to its west or its north.
-    if (![yard[0] - 1, yard[2] - 1, yard[0] - width, yard[1] - width].some((i) => roadClass[i] === ROAD_STREET)) continue;
+    // A country road along the lane to its west or its north.
+    if (![yard[0] - 1, yard[2] - 1, yard[0] - width, yard[1] - width].some((i) => scenery[i] === 1)) continue;
     const cells = farmsteadCells(world, x, y);
     if (cells.some((q) => taken.has(q))) continue;
     let all = 0, good = 0;
@@ -153,4 +159,38 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
   a.farmsteads = farmsteads;
   a.version++;
   return { roads, farmsteads };
+}
+
+/** Plot `plot` has just been bought: lay its country roads as ordinary street tiles, free. Returns how many. */
+export function openCountryRoads(world: World, plot: number): number {
+  const a = world.annex;
+  if (!a || !a.roads) return 0;
+  const { width, height } = world.grid, roads = a.roads;
+  let laid = 0;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = y * width + x;
+    if (roads[i] !== 1 || a.plotOf[Math.floor(y / a.size) * a.cols + Math.floor(x / a.size)] !== plot) continue;
+    roads[i] = 0;
+    if (world.layers.roadClass[i] === ROAD_NONE && world.setRoad(x, y, ROAD_STREET)) laid++;
+  }
+  if (!roads.some((v) => v === 1)) a.roads = undefined;
+  a.version++;
+  return laid;
+}
+
+/**
+ * A save from the few hours when country roads were real street tiles (#881): every street on land not owned is
+ * one (nothing can be built there), so take them off the map and mark them as scenery. Does nothing to any other save.
+ */
+export function adoptCountryRoads(world: World): number {
+  const a = world.annex, mask = ownedMask(world);
+  if (!a || !mask || a.roads) return 0;
+  const { width } = world.grid, n = mask.length, roads = new Uint8Array(n);
+  let moved = 0;
+  for (let i = 0; i < n; i++) {
+    if (mask[i] !== 0 || world.layers.roadClass[i] !== ROAD_STREET) continue;
+    if (world.setRoad(i % width, (i - (i % width)) / width, ROAD_NONE)) { roads[i] = 1; moved++; }
+  }
+  if (moved > 0) { a.roads = roads; a.version++; }
+  return moved;
 }

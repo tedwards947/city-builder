@@ -123,6 +123,7 @@ export class LandOverlay {
     ctx.fillStyle = 'rgba(224,178,40,0.7)'; ctx.fill(s.farmland);
     ctx.fillStyle = 'rgba(222,190,140,0.6)'; ctx.fill(s.desert);
     ctx.fillStyle = 'rgba(40,96,52,0.3)'; ctx.fill(s.forest);
+    if (a.roads) this.countryRoads(ctx, world, a.roads, camera);   // over the ground tints, under the dimming
     // Not owned: dimmed (a little more in the Land view, so the plots' marks read).
     const dim = new Path2D();
     dim.rect(0, 0, s.width, s.height);
@@ -154,6 +155,25 @@ export class LandOverlay {
     }
     ctx.restore();
     if (view) this.drawLabels(ctx, camera, chosen, labels);
+  }
+
+  /** Country roads on land not owned (sim/countryRoads.ts: scenery, not road tiles), a row's runs at a time, drawn in TILE units (the caller has scaled the canvas). PLACEHOLDER until graphics draws them. */
+  private countryRoads(ctx: CanvasRenderingContext2D, world: World, roads: Uint8Array, camera: Camera): void {
+    const W = world.grid.width, b = camera.visibleTileBounds(world.grid), inset = 0.15;
+    ctx.save();
+    ctx.fillStyle = 'rgb(140,134,122)';
+    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1;) {
+      const v = roads[y * W + x];
+      let e = x + 1;
+      while (e <= b.x1 && roads[y * W + e] === v) e++;
+      if (v) {
+        // A lone tile in its row is part of a north–south road: narrow across. A run is an east–west road: narrow down.
+        if (e - x === 1) ctx.fillRect(x + inset, y, 1 - 2 * inset, 1.02);
+        else ctx.fillRect(x, y + inset, e - x + 0.02, 1 - 2 * inset);
+      }
+      x = e;
+    }
+    ctx.restore();
   }
 
   /** The city's farm tiles in view, a row's runs at a time (placeholder tints). */

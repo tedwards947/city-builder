@@ -32,7 +32,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY, BUILDING_FARMSTEAD } from './constants';
 import { mulberry32 } from './rng';
-import { layCountryside } from './countryRoads';
+import { layCountryside, openCountryRoads } from './countryRoads';
 import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
 
 export interface AnnexState {
@@ -47,7 +47,9 @@ export interface AnnexState {
   ground: Uint8Array;
   /** Countryside farmsteads on land not yet bought: each one's anchor (north-west) tile (sim/farmland.ts). buyPlot makes a plot's real. */
   farmsteads: { x: number; y: number }[];
-  /** Goes up whenever `owned` or `farmsteads` changes: what caches of it are keyed on. */
+  /** Country roads on land not yet bought, per tile (1 = road; sim/countryRoads.ts): scenery, not road tiles. buyPlot lays a plot's as streets. Missing = none. */
+  roads?: Uint8Array;
+  /** Goes up whenever `owned`, `farmsteads` or `roads` changes: what caches of it are keyed on. */
   version: number;
 }
 
@@ -548,6 +550,7 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
   world.budget.politicalCapital -= price.pc;
   a.owned[id] = 1;
   a.version++;
+  openCountryRoads(world, id);   // its country roads are streets from now on (sim/countryRoads.ts)
   // Its countryside farmsteads are the city's from now on (sim/farmland.ts): real buildings, at no price.
   const size = a.size, mine = (f: { x: number; y: number }) => a.plotOf[Math.floor(f.y / size) * a.cols + Math.floor(f.x / size)] === id;
   for (const f of a.farmsteads.filter(mine)) world.placeBuilding(f.x, f.y, BUILDING_FARMSTEAD);
@@ -557,7 +560,7 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
 }
 
 /** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */
-export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[] } | undefined {
+export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[] } | undefined {
   const a = world.annex;
   if (!a) return undefined;
   const runs: number[] = [];
@@ -570,12 +573,40 @@ export function packAnnex(world: World): { size: number; cols: number; rows: num
   const owned: number[] = [];
   for (let p = 0; p < a.count; p++) if (a.owned[p]) owned.push(p);
   return { size: a.size, cols: a.cols, rows: a.rows, runs, owned, ...(a.ground.some((g) => g !== 0) ? { ground: packGround(a.ground) } : {}),
-    ...(a.farmsteads.length > 0 ? { farmsteads: a.farmsteads.map((f) => f.y * world.grid.width + f.x) } : {}) };
+    ...(a.farmsteads.length > 0 ? { farmsteads: a.farmsteads.map((f) => f.y * world.grid.width + f.x) } : {}),
+    ...(a.roads ? { roads: packBits(a.roads) } : {}) };
+}
+
+/** A 0/1 tile layer for a save: run lengths, zeros first, alternating. */
+function packBits(bits: Uint8Array): number[] {
+  const runs: number[] = [];
+  let want = 0;
+  for (let i = 0; i < bits.length;) {
+    let e = i;
+    while (e < bits.length && bits[e] === want) e++;
+    runs.push(e - i);
+    i = e; want = 1 - want;
+  }
+  return runs;
+}
+
+/** Saved run lengths read back for `n` tiles. Undefined if missing, damaged or all zero. */
+function unpackBits(raw: unknown, n: number): Uint8Array | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const bits = new Uint8Array(n);
+  let i = 0, want = 0, any = false;
+  for (const r of raw) {
+    const len = Number(r);
+    if (!Number.isInteger(len) || len < 0 || i + len > n) return undefined;
+    if (want && len > 0) { bits.fill(1, i, i + len); any = true; }
+    i += len; want = 1 - want;
+  }
+  return i === n && any ? bits : undefined;
 }
 
 /** A saved `annex` read back. Null (the whole map owned) if it is missing or does not fit this map: a damaged save must never lock a city out of its land. */
 export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
-  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown; farmsteads?: unknown } | null | undefined;
+  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown; farmsteads?: unknown; roads?: unknown } | null | undefined;
   if (!r || typeof r !== 'object' || !Array.isArray(r.runs) || r.runs.length % 2 !== 0 || !Array.isArray(r.owned)) return null;
   const size = Number(r.size), cols = Number(r.cols), rows = Number(r.rows);
   if (!Number.isInteger(size) || size < 1) return null;
@@ -599,5 +630,6 @@ export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
   // Countryside farmsteads: tile indexes. Any that do not fit the map are left out (scenery must never cost a city its save).
   const W = world.grid.width, tiles = W * world.grid.height;
   const farmsteads = (Array.isArray(r.farmsteads) ? r.farmsteads : []).filter((t): t is number => Number.isInteger(t) && t >= 0 && t < tiles).map((t) => ({ x: t % W, y: Math.floor(t / W) }));
-  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), farmsteads, version: 1 };
+  const roads = unpackBits(r.roads, tiles);
+  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), farmsteads, ...(roads ? { roads } : {}), version: 1 };
 }

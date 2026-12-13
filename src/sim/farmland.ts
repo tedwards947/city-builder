@@ -101,14 +101,14 @@ export function farmStatus(world: World): FarmStatus {
   let status = NONE;
   if (mine.length + country.length > 0) {
     const { width, height } = world.grid, n = width * height, cols = Math.ceil(width / FIELD_CELL);
-    const mask = ownedMask(world);
+    const mask = ownedMask(world), lanes = a?.roads;
     status = { any: true, tiles: 0, alive: 0, farms: mine.length, aliveFarms: 0, state: new Uint8Array(n), owner: new Int32Array(n), country: new Uint8Array(n), byFarm: new Map() };
     const { state, owner } = status;
     const cellTiles = (cell: number, each: (i: number) => void) => {
       const x0 = (cell % cols) * FIELD_CELL, y0 = Math.floor(cell / cols) * FIELD_CELL;
       for (let y = y0 + 1; y < Math.min(height, y0 + FIELD_CELL); y++) for (let x = x0 + 1; x < Math.min(width, x0 + FIELD_CELL); x++) {
         const i = y * width + x;
-        if (farmable(world, i)) each(i);
+        if (farmable(world, i) && !(lanes && lanes[i] === 1)) each(i);   // a country road is no field
       }
     };
     for (const b of mine) {
