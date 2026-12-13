@@ -20,6 +20,7 @@ import {
 } from '../sim/constants';
 import { offMapSide } from './clay/connectionStubs';
 import type { ChunkPainter } from './ChunkCache';
+import { paintCountryside, countrysideSignature } from './countryside';
 
 /** Tile size (px) from which trees are clay sprites drawn per frame; below it they are flat marks in the chunk layer. */
 export const CLAY_TREE_MIN_TILE = 8;
@@ -82,6 +83,8 @@ export function chunkSignature(world: World, cx: number, cy: number): number {
   for (let tx = x0; tx < x1; tx++) ring = (Math.imul(ring, 31) + (treeAt(tx, y0 - 1) | treeAt(tx, y1) << 1)) | 0;
   for (let ty = y0; ty < y1; ty++) ring = (Math.imul(ring, 31) + (treeAt(x0 - 1, ty) | treeAt(x1, ty) << 1)) | 0;
   h = Math.imul(h ^ ring, 0x9e3779b1);
+  // The countryside on land not owned (render/countryside.ts) changes only when a plot is bought.
+  h = Math.imul(h ^ countrysideSignature(world), 0x85ebca6b);
   return h ^ (h >>> 15);
 }
 
@@ -226,6 +229,8 @@ export function paintChunk(chunkCtx: CanvasRenderingContext2D, world: World, cx:
       }
     }
   }
+  // The countryside on land not owned: dry scrub, farm fields and their tracks (render/countryside.ts).
+  paintCountryside(chunkCtx, world, tileX0, tileY0, Math.min(CHUNK_SIZE, world.grid.width - tileX0), Math.min(CHUNK_SIZE, world.grid.height - tileY0), ts);
   paintGroundGuides(chunkCtx, world, tileX0, tileY0, ts);
 }
 
