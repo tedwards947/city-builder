@@ -109,6 +109,7 @@ export class LandPanel {
     if (!p || !price) { line(t('ui.land.hint')); return; }
     line(t(why === 'owned' ? 'ui.land.owned' : 'ui.land.forSale'), 'font-weight:700;margin-bottom:2px');
     line(t('ui.land.contents', { land: p.land.toLocaleString('en-US'), forest: p.forest.toLocaleString('en-US'), water: p.water.toLocaleString('en-US') }));
+    if (!p.owned && p.farmland + p.desert > 0) line(t('ui.land.ground', { farmland: p.farmland.toLocaleString('en-US'), desert: p.desert.toLocaleString('en-US') }));
     if (why === 'owned') return;
     line(t('ui.land.price', { money: this.hooks.formatMoney(price.money), pc: price.pc }), 'color:#ffe196');
     if (why === 'notAdjacent') { line(t('ui.land.notYet'), 'color:#c8cdd2'); return; }

@@ -38,7 +38,7 @@ function halves(): void {
   w.politics.peakPopulation = 1_000_000;   // freeways unlocked
   const plotOf = new Int16Array(16 * 16);
   for (let q = 0; q < plotOf.length; q++) plotOf[q] = q % 16 < 8 ? 0 : 1;
-  const a: AnnexState = { size: 4, cols: 16, rows: 16, plotOf, count: 2, owned: Uint8Array.of(1, 0), version: 1 };
+  const a: AnnexState = { size: 4, cols: 16, rows: 16, plotOf, count: 2, owned: Uint8Array.of(1, 0), ground: new Uint8Array(16 * 16), version: 1 };
   w.annex = a;
 }
 beforeEach(halves);

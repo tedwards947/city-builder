@@ -1075,6 +1075,15 @@ export const BALANCE = {
     // What a plot costs (plotPrice). PLACEHOLDERS for the lab: money and political capital for the first plot
     // bought, each `growth` dearer per plot bought since; the money scaled by the plot's share of dry land, at least `minLandShare`.
     price: { money: 10000, pc: 20, growth: 0.5, minLandShare: 0.25 },
+    // Countryside (sim/countryside.ts): the ground type of land not yet owned. Scenery only. Forest is where the
+    // trees are; open land is farmland where its wetness reaches farmAt, else desert. PLACEHOLDERS.
+    ground: {
+      farmReach: 12,     // wetness from water: 1 beside it, falling to 0 this many patches away (12 = 48 tiles) [4–30]
+      noise: 0.7,        // …plus a slow noise (0–1) times this: pockets of farmland far from water, of desert nearer [0–1]
+      noiseCell: 8,      // the noise's grain, in patches [4–16]
+      farmAt: 0.45,      // farmland at this wetness or more (lower = more farmland) [0.2–0.9]
+      smoothPasses: 2,   // passes that give a patch the type most of the patches around it have [0–4]
+    },
   },
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
   // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.

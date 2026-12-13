@@ -558,6 +558,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       forSale: "可购买地块",
       notYet: "请先购买与此地相邻的地块。",
       contents: "土地：{land} 格 · 树木：{forest} · 水域：{water}",
+      ground: "农田：{farmland} 格 · 荒漠：{desert}",
       price: "{money} 与 {pc} 政治资本",
       buy: "购买此地块",
       noUndo: "购买土地无法撤销。",
