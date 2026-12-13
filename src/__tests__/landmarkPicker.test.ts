@@ -2,7 +2,8 @@
 
 import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
-import { landmarkKinds, landmarkRow, landmarkTool, landmarkToolKind } from '../sim/landmarks';
+import { landmarkKinds, landmarkRow, landmarkTool, landmarkToolKind, landmarkReleased } from '../sim/landmarks';
+import { landmarkArtUrl } from '../render/clay/landmarkArt';
 import { landmarkEntries, landmarkLines, landmarksShown, landmarkWorth, landmarkPcText, landmarkStartRung, landmarkHolds } from '../ui/LandmarkPanel';
 import { hasReachedRung } from '../sim/growthLadder';
 import { buildingKindForTool, toolPrice } from '../ui/Toolbar';
@@ -33,31 +34,43 @@ describe('the Landmarks picker', () => {
     const w = landWorld(48);
     w.budget.money = 1e9;
     w.budget.politicalCapital = 1000;
-    expect(landmarksShown(w)).toBe(false);
-    let entries = landmarkEntries(w);
+    expect(landmarksShown(w, true)).toBe(false);
+    let entries = landmarkEntries(w, true);
     expect(entries.length).toBe(21);
     expect(entries.every((e) => e.state === 'locked')).toBe(true);
     expect(entries.slice(0, 5).every((e) => e.rung === 'bigCity')).toBe(true);
     expect(entries[20].rung).toBe('worldCity');
 
     w.politics.peakPopulation = 120_000;                 // a Metropolis
-    expect(landmarksShown(w)).toBe(true);
-    entries = landmarkEntries(w);
+    expect(landmarksShown(w, true)).toBe(true);
+    entries = landmarkEntries(w, true);
     const state = (id: string) => entries.find((e) => e.id === id)!.state;
     expect(state('gardenTower')).toBe('available');
     expect(state('megaMall')).toBe('available');         // its rung is reached
     const mall = (BALANCE.landmarks.kinds as Record<number, { ready: boolean }>)[byId('megaMall')];
     mall.ready = false;                                  // a stub: listed, not yet to be had
-    try { expect(landmarkEntries(w).find((e) => e.id === 'megaMall')!.state).toBe('soon'); } finally { mall.ready = true; }
+    try { expect(landmarkEntries(w, true).find((e) => e.id === 'megaMall')!.state).toBe('soon'); } finally { mall.ready = true; }
     expect(state('shipyard')).toBe('locked');            // Megacity
 
     expect(new PlaceBuildingCommand(10, 10, byId('officeTower')).execute(w)).toBe(true);   // no needs
-    expect(landmarkEntries(w).find((e) => e.id === 'officeTower')!.state).toBe('built');
+    expect(landmarkEntries(w, true).find((e) => e.id === 'officeTower')!.state).toBe('built');
+  });
+
+  it("a player's picker (no ?debug) lists only the released five: Big City's, the ones with art", () => {
+    const w = landWorld(48);
+    expect(landmarksShown(w, false)).toBe(false);
+    const ids = landmarkEntries(w, false).map((e) => e.id);
+    expect(ids).toEqual(['gardenTower', 'marketHall', 'officeTower', 'brewery', 'logisticsHub']);
+    for (const k of landmarkKinds()) expect(landmarkReleased(k)).toBe(ids.includes(landmarkRow(k)!.id));
+    for (const k of landmarkKinds().filter(landmarkReleased)) expect(landmarkArtUrl(k)).not.toBeNull();
+    w.politics.peakPopulation = 120_000;                 // a Metropolis: still only the five
+    expect(landmarksShown(w, false)).toBe(true);
+    expect(landmarkEntries(w, false).map((e) => e.state)).toEqual(Array(5).fill('available'));
   });
 
   it("a row's lines say what it holds and what it needs", () => {
     const w = landWorld(32);
-    const entries = landmarkEntries(w);
+    const entries = landmarkEntries(w, true);
     // What it holds; for a job or shop landmark, what it stands for in play (landmarkWorth); then what it needs.
     const market = entries.find((e) => e.id === 'marketHall')!, hub = entries.find((e) => e.id === 'logisticsHub')!;
     expect(landmarkLines(market)).toEqual(['Shops and offices · 5,000 shoppers · 1,500 visitors', landmarkWorth(market)]);
@@ -68,13 +81,13 @@ describe('the Landmarks picker', () => {
   it('opens on the highest reached rung with one to build, and writes political capital out in words', () => {
     const w = landWorld(48);
     const reached = (r: string) => hasReachedRung(w, r);
-    expect(landmarkStartRung(landmarkEntries(w), reached)).toBe('bigCity');        // nothing reached: the first tab
+    expect(landmarkStartRung(landmarkEntries(w, true), reached)).toBe('bigCity');        // nothing reached: the first tab
     w.politics.peakPopulation = 120_000;                                            // a Metropolis
-    expect(landmarkStartRung(landmarkEntries(w), reached)).toBe('metropolis');
+    expect(landmarkStartRung(landmarkEntries(w, true), reached)).toBe('metropolis');
     const office = byId('officeTower');
     expect(landmarkPcText(office)).toBe(`${BALANCE.landmarks.kinds[office].pcCost} political capital`);
     expect(landmarkPcText(office)).not.toContain('◆');
-    expect(landmarkHolds(landmarkEntries(w).find((e) => e.id === 'marketHall')!)).toBe('5,000 shoppers · 1,500 visitors');
+    expect(landmarkHolds(landmarkEntries(w, true).find((e) => e.id === 'marketHall')!)).toBe('5,000 shoppers · 1,500 visitors');
   });
 });
 

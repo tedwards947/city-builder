@@ -24,6 +24,10 @@ describe('verdict per type', () => {
     expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'growing', tone: 'ok' });
     L.abandoned[i] = 1;
     expect(tileVerdict(w, 8, 9)!.key).toMatch(/^abandoned/);
+    L.fireRisk[i] = 200;
+    expect(tileVerdict(w, 8, 9)!.key).toBe('abandonedFire');
+    L.fireRisk[i] = 0; L.crime[i] = 255;
+    expect(tileVerdict(w, 8, 9)!.key).toBe('abandonedCrime');
     const lone = landWorld(32); home(lone, 8, 9, 2);
     lone.layers.abandoned[lone.grid.idx(8, 9)] = 1;
     expect(tileVerdict(lone, 8, 9)).toMatchObject({ key: 'abandonedNoRoad', tone: 'bad' });

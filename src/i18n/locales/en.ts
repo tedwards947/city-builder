@@ -55,6 +55,7 @@ export const en: TranslationSchema = {
   ui: {
     tileInfo: {
       coords: "({tx}, {ty})",
+      nameState: "{name}: {state}",
       notConnected: "✗ NO STREET OR AVENUE BESIDE IT",
       notBuildable: "Not buildable",
       abandoned: "ABANDONED",
@@ -111,7 +112,7 @@ export const en: TranslationSchema = {
       },
       verdict: {
         growing: "Growing ✓", full: "Fully developed ✓", stuck: "Stuck: needs {what}", abandoned: "Abandoned",
-        abandonedNoRoad: "Abandoned: no road", abandonedWhy: "Abandoned: {why}",
+        abandonedNoRoad: "Abandoned: no road", abandonedFire: "Abandoned: high fire risk", abandonedCrime: "Abandoned: high crime", abandonedWhy: "Abandoned: {why}",
         ok: "OK ✓", overloaded: "Overloaded: {n} residents without a seat", notConnected: "Not connected",
         jammed: "Jammed", busy: "Busy", clear: "Clear",
         stationOver: "Over capacity", stationRiders: "{n} riders", stationNoRoad: "No road",
