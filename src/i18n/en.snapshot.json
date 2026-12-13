@@ -498,6 +498,7 @@
  "ui.land.forSale": "Plot for sale",
  "ui.land.notYet": "Buy a plot next to this one first.",
  "ui.land.contents": "Land: {land} tiles · Trees: {forest} · Water: {water}",
+ "ui.land.ground": "Farmland: {farmland} tiles · Desert: {desert}",
  "ui.land.price": "{money} and {pc} political capital",
  "ui.land.buy": "Buy this plot",
  "ui.land.noUndo": "Buying land cannot be undone.",

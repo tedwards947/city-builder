@@ -364,6 +364,7 @@ export const en: TranslationSchema = {
       forSale: "Plot for sale",
       notYet: "Buy a plot next to this one first.",
       contents: "Land: {land} tiles · Trees: {forest} · Water: {water}",
+      ground: "Farmland: {farmland} tiles · Desert: {desert}",
       price: "{money} and {pc} political capital",
       buy: "Buy this plot",
       noUndo: "Buying land cannot be undone.",

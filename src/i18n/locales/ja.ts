@@ -366,6 +366,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       forSale: "販売中の区画",
       notYet: "先に、この区画に隣接する区画を購入してください。",
       contents: "土地：{land} マス · 木：{forest} · 水：{water}",
+      ground: "農地：{farmland} マス · 砂漠：{desert}",
       price: "{money} と政治資本 {pc}",
       buy: "この区画を購入",
       noUndo: "土地の購入は取り消せません。",
