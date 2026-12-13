@@ -116,6 +116,25 @@ describe('a farmstead', () => {
     expect(farmIncome(plain)).toBe(0);
   });
 
+  it('keeps its arrays from one run to the next, wiping what is no longer a field', () => {
+    const w = farmWorld();
+    expect(w.placeBuilding(47, 47, BUILDING_FARMSTEAD)).toBe(true);  // far off: cells x, y 32–63
+    const s = farmStatus(w), state = s.state, owner = s.owner, country = s.country;
+    expect(s.tiles).toBe(2 * 899);
+    expect(state[40 * W + 40]).toBe(1);
+    w.clearTile(47, 47);
+    const t = farmStatus(w);
+    expect(t).not.toBe(s);
+    expect(t.state).toBe(state); expect(t.owner).toBe(owner); expect(t.country).toBe(country);
+    expect(t.tiles).toBe(899);
+    for (let y = 32; y < W; y++) for (let x = 32; x < W; x++) { expect(state[y * W + x]).toBe(0); expect(owner[y * W + x]).toBe(0); }
+    expect(state[5 * W + 5]).toBe(1);
+    // A lot growing elsewhere (grid.edits moves on) changes nothing.
+    w.grid.markDirty(60, 60);
+    expect(farmStatus(w).tiles).toBe(899);
+    expect(farmStatus(w).state).toBe(state);
+  });
+
   it('is what the Farmstead tool places, for its price', () => {
     const w = landWorld(W);
     w.budget.money = 1e6;

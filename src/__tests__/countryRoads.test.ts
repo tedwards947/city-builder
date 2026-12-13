@@ -115,6 +115,22 @@ describe('countryside farmsteads', () => {
     expect(total).toBeGreaterThan(4);
   });
 
+  it('are found on a leafy map too: trees on farmland do not rule a farmstead out, and its cells are cleared of them', () => {
+    let total = 0;
+    for (const seed of [5, 11, 23, 42]) {
+      Object.assign(BALANCE.annex, { enabled: true });
+      const w = new World(256, 256, seed, { mapType: 'coastal', vegAmount: 'high' });
+      startAnnex(w);
+      total += w.annex!.farmsteads.length;
+      const s = farmStatus(w);
+      for (const f of w.annex!.farmsteads) {
+        expect(w.layers.vegetation[f.y * 256 + f.x]).toBe(VEG_NONE);
+        expect(s.country[(f.y + 3) * 256 + f.x + 3] === 1 || w.layers.terrain[(f.y + 3) * 256 + f.x + 3] === TERRAIN_WATER || w.annex!.ground[Math.floor((f.y + 3) / w.annex!.size) * w.annex!.cols + Math.floor((f.x + 3) / w.annex!.size)] !== 1 || ownedMask(w)![(f.y + 3) * 256 + f.x + 3] === 1).toBe(true);
+      }
+    }
+    expect(total).toBeGreaterThan(4);
+  });
+
   it('is alive at once when its plot is bought: the plot\'s country roads are streets from then on', () => {
     const w = game(5);
     w.budget.money = 1e12; w.budget.politicalCapital = 1e9;
