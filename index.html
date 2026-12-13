@@ -372,6 +372,21 @@
     #landmark-panel { position: absolute; top: 60px; right: 220px; z-index: 54; width: 360px; max-width: calc(100vw - 250px); max-height: calc(100dvh - 80px); overflow-y: auto; box-sizing: border-box;
       background: rgba(10,18,28,0.96); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 10px 12px 12px; font-size: 12px; line-height: 1.4; color: #dde; pointer-events: auto; }
     #landmark-panel.hidden { display: none; }
+    /* The Land view's card (ui/LandPanel.ts; annexing): bottom left on a desktop, a sheet along the bottom on touch. */
+    #land-card { position: fixed; left: 12px; bottom: 12px; z-index: 54; width: 290px; max-width: calc(100vw - 24px); box-sizing: border-box;
+      background: rgba(10,18,28,0.96); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 10px 12px 12px; font-size: 12px; line-height: 1.45; color: #dde; pointer-events: auto; }
+    #land-card.hidden { display: none; }
+    #land-card .ep-title { margin-bottom: 6px; color: #e3c27a; }
+    #land-card .lc-hint { color: #aab6c0; }
+    #land-card .lc-name { font-size: 14px; font-weight: 700; color: #fff; }
+    #land-card .lc-name.lc-mine { color: #fff6de; }
+    #land-card .lc-holds { color: #9fb0bc; margin-top: 2px; }
+    #land-card .lc-price { margin-top: 8px; font-size: 13px; font-weight: 600; color: #ffe196; }
+    #land-card .lc-short { margin-top: 4px; color: #ff9d8a; }
+    #land-card .lc-buy { display: block; width: 100%; margin-top: 10px; padding: 9px 12px; font-size: 13px; }
+    #land-card .lc-buy:disabled { background: #3a424c; border-color: #4a525c; color: #98a2ac; cursor: default; }
+    #land-card .lc-note { margin-top: 6px; font-size: 11px; color: #8d98a3; }
+    body.hud-touch #land-card { left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: min(420px, calc(100vw - 20px)); }
     #landmark-panel .lp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
     #landmark-panel .lp-x { background: none; border: 0; color: #8aa; font-size: 17px; line-height: 1; cursor: pointer; padding: 0 2px; }
     body.hud-touch #landmark-panel .lp-x { display: none; }   /* touch screens get the 44 px pane × (ui/PaneClose.ts) */

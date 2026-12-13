@@ -729,6 +729,7 @@ export const en: TranslationSchema = {
       ordinances: "Ordinances",
       requests: "Requests",
       landmarks: "Landmarks",
+      landView: "Land",
       roads: "Roads",
       freeways: "Freeways",
       zones: "Zones",
@@ -980,6 +981,7 @@ export const en: TranslationSchema = {
       ordinances: "City-wide ordinances, paid for with political capital",
       requests: "What residents are asking for, and how long is left",
       landmarks: "Unique buildings that unlock as your city grows",
+      landView: "Buy land next to your city: borders and plot prices",
     },
   },
   zones: {

@@ -67,6 +67,8 @@ const ICONS = {
   traffic: p('M5 16v-3l2-5h10l2 5v3zM6 13h12M7 16v2M17 16v2'),
   crime: p('M3 9c6-3 12-3 18 0 0 5-3 7-6 7-1.5 0-2-2-3-2s-1.5 2-3 2c-3 0-6-2-6-7zM7.5 11.5h2M14.5 11.5h2'),
   neighbourhoods: p('M3 3h18v18H3zM12 3v18M3 12h18M6.5 7.5h2M15.5 16.5h2'),
+  // The Land view (annexing): a folded map with a stake in it.
+  land: p('M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20M12 15.5v-6l3.5 1.5L12 12.5'),
   vibe: p('M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4'),
   // A price tag: what each lot is worth.
   landValue: p('M3 11V4a1 1 0 011-1h7l10 10-8 8z') + '<circle cx="7.5" cy="7.5" r="1.6"/>',

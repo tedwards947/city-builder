@@ -28,6 +28,7 @@ import type { NuisanceConfig } from '../sim/politics';
 import { PC_SYMBOL } from './pcFormat';
 import { ordinancesShown } from './OrdinancePanel';
 import { requestLogShown, requestLogState } from './RequestLog';
+import { landViewShown } from './LandPanel';
 import { t } from '../i18n';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
 import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
@@ -35,7 +36,7 @@ import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
-export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'districts' | 'landValue';
+export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'districts' | 'landValue' | 'land';
 export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
@@ -223,6 +224,8 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'undergroundView', icon: 'underground', action: 'underground', sepBefore: true },
     { key: 'lowBuildings', icon: 'lowBuildings', action: 'lowBuildings' },
   ] },
+  // The Land view (annexing; ui/LandPanel.ts, render/landOverlay.ts): only in a city with land still to buy.
+  { key: 'landView', icon: 'land', overlay: 'land', hotkey: 's', shown: landViewShown },
   { key: 'econ', icon: 'budget', action: 'budget' },
   { key: 'ordinances', icon: 'ordinances', action: 'ordinances', hotkey: 'o', shown: ordinancesShown },
   { key: 'requests', icon: 'requests', action: 'requests', hotkey: 'l', shown: requestLogShown, count: () => requestLogState.open },

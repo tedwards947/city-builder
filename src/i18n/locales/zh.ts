@@ -941,6 +941,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       ordinances: "法令",
       requests: "诉求",
       landmarks: "奇观",
+      landView: "土地",
       roads: "道路",
       zones: "分区",
       utilities: "公用设施",
@@ -1217,6 +1218,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       ordinances: "全城法令，使用政治资本支付",
       requests: "居民正在要求什么，以及还剩多长时间",
       landmarks: "随城市成长解锁的独特建筑",
+      landView: "购买城市旁边的土地：边界和地块价格",
     },
   },
   zones: {

@@ -732,6 +732,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       ordinances: "条例",
       requests: "要望",
       landmarks: "ランドマーク",
+      landView: "土地",
       roads: "道路",
       zones: "ゾーン",
       utilities: "インフラ",
@@ -982,6 +983,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       ordinances: "市全体の条例。政治資本で支払います",
       requests: "住民が何を求めていて、あとどれくらい残っているか",
       landmarks: "街の成長とともに解放される特別な建物",
+      landView: "市に隣接する土地を買う：境界と区画の価格",
     },
   },
   zones: {

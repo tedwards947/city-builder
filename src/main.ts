@@ -98,7 +98,8 @@ import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
 import { DEBUG, TRUST, ANNEX } from './debug';
-import { startAnnex, plots as annexPlots, plotAt, buyPlot } from './sim/annex';
+import { startAnnex, plots as annexPlots, plotAt, buyPlot, ownedMask } from './sim/annex';
+import { shapeTiles } from './render/clay/bigBuildings';
 import { LandOverlay } from './render/landOverlay';
 import { LandPanel } from './ui/LandPanel';
 import { setLiveCitySave } from './ui/LanguagePicker';
@@ -257,11 +258,15 @@ const badgeTooltip = new BadgeTooltip(canvas, (x, y) => renderer.badgeAt(x, y), 
 });
 const econPanel = new EconPanel(() => state.world);
 const toastPanel = new ToastPanel();
-// The Land view (annexing; a placeholder for graphics): its button shows only in a city with land still to buy.
+// The Land view (annexing; ui/LandPanel.ts): the toolbar's Land button (overlay 'land') turns it on, only in a city with land still to buy.
 const landPanel: LandPanel = new LandPanel({
   getWorld: () => state.world,
   formatMoney: (n) => formatMoney(n),
-  onView: (on) => { if (on) setTool('none'); state.world.grid.markDirty(0, 0); },
+  onView: (on) => {
+    if (on) setTool('none');
+    else if (overlay === 'land') { overlay = 'none'; toolbar.setOverlay(overlay); }   // left by picking a tool, or nothing left to buy
+    state.world.grid.markDirty(0, 0);
+  },
   onBuy: (plot) => {
     const why = buyPlot(state.world, plot);
     if (why === null) { toastPanel.showToast(t('ui.toast.plotBoughtTitle'), t('ui.toast.plotBought'), 'info'); landPanel.choose(-1); }
@@ -542,7 +547,7 @@ let hoverTile: { tx: number; ty: number } | null = null;
 /** The last tile the pointer was over on the map (it stays when the pointer leaves for a button). */
 let lastMapTile: { tx: number; ty: number } | null = null;
 // At most one overlay is shown at a time.
-type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'districts' | 'landValue';
+type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'districts' | 'landValue' | 'land';
 let overlay: Overlay = 'none';
 
 // A refused click or drag says why, at most once every few seconds per reason
@@ -848,6 +853,9 @@ function keepToastsClear(): void {
 /** Toggle one overlay; turning one on turns the others off. */
 function toggleOverlay(which: Exclude<Overlay, 'none'>): void {
   overlay = overlay === which ? 'none' : which;
+  // The Land view is an overlay too: on with it, off with any other (and never on with nothing to buy).
+  landPanel.setView(overlay === 'land');
+  if (overlay === 'land' && !landPanel.view) overlay = 'none';
   toolbar.setOverlay(overlay);
   sfx.menuClicked();
 }
@@ -1392,6 +1400,28 @@ function frame(now: number): void {
     if (pcPreview?.money && kind !== undefined && isFreewayPiece(kind)) pcPreview.upkeep = upkeepPerDayText(buildingUpkeep(kind) * BALANCE.ticksPerDay);
   }
   if (landscape) pcPreview = null;
+  // Annexing: a tool held over land the city has not bought is refused there. The renderer turns those tiles red;
+  // the tag says why (owner 2026-12-12).
+  const ownedTiles = ownedMask(state.world);
+  if (ownedTiles && hoverTile && !landscape && currentTool !== 'none' && currentTool !== 'inspect') {
+    const W = state.world.grid.width, kind = buildingKindForTool(currentTool);
+    const off = (tx: number, ty: number) => state.world.grid.inBounds(tx, ty) && ownedTiles[ty * W + tx] === 0;
+    let under: readonly { tx: number; ty: number }[] = [hoverTile];
+    if (zonePreview) under = zonePreview.tiles;
+    else if (roadPreview) under = roadPreview.tiles;
+    else if (kind !== undefined && isLargeBuilding(kind)) {
+      const a = placementFor(state.world, kind, hoverTile.tx, hoverTile.ty);
+      under = shapeTiles(kind, a.tx, a.ty, a.rot).map((p) => ({ tx: p.x, ty: p.y }));
+    }
+    if (under.some((p) => off(p.tx, p.ty))) {
+      const note = t('ui.toast.unowned'), plan = zonePreview ?? roadPreview;
+      if (plan) plan.pc = { ...(plan.pc ?? { text: '', ok: true }), note };
+      else {
+        pcPreview ??= { at: hoverTile, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost };
+        Object.assign(pcPreview, { ok: false, note, good: false, warning: false });
+      }
+    }
+  }
   // Seats and beds on the map while placing a school or hospital, or looking at one.
   let seatView: { kind: number; gained: readonly number[] } | null = null;
   if (serviceKind !== undefined && hasCapacity(serviceKind)) {
@@ -1423,7 +1453,7 @@ function frame(now: number): void {
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
     areaHighlights: timedMarks(areaHighlights(performance.now())),
     hoverTile, tool: currentTool, coveragePreview, now, roadPreview, zonePreview, landscape,
-    overlay: overlay === 'traffic' ? 'none' : overlay,   // the traffic overlay is drawn separately, below
+    overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
     underground,
     lowBuildings,
   });
