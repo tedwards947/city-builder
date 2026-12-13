@@ -79,6 +79,31 @@ The festival prototype grows into events with **several venues**, e.g. Olympics:
   - Runs on the festival prototype's crowd traffic.
   - A farmers market is a smaller, repeating version.
 
+## 4. The county fair, in detail (PM, 2026-12-13; numbers are placeholders for ENGINEER 3)
+The first event most players see. Small, friendly, and a test of the event framework before the big ones. It reuses the festival prototype (docs/FESTIVAL_PROTOTYPE.md) and takes its lessons: a festival week, not one dice roll; judge on fans who arrive.
+
+**Unlock and bid.** At the 20k City rung, a quest-log card offers "Host the county fair". Bidding costs $25k and 10% of the PC cap. One fair at a time; after a fair, the next bid opens a game year later.
+
+**The fairground** is a new ploppable, about 6×6 tiles:
+- placed by the player like a park, on land you own;
+- **open-air**: no utilities needed, a road must touch it;
+- **after the fair** it stays as a **park** (with the park's coverage), so the land isn't wasted. It hosts the next fair for free (no second fairground needed).
+
+**Targets** (about a game year ≈ 24 real minutes, shown as a quest card with ticks):
+1. The fairground is built.
+2. **Getting there:** a bus stop or rail station within 6 tiles of the fairground, *or* 12 tiles of parking lot beside it (parking lots: an existing tile or a simple new one; engine to check).
+3. **Fair week:** near the end of the year, the fair runs 3 event days (like stadium events, on the `event` traffic market). Passed if, on at least 2 of the 3 days, most wanted visitors arrive (e.g. ≥60%) without residents stuck (the prototype's suggestion, not the stadium's "smooth" rule).
+
+**Payoff:**
+- **Success:** PC +30% of the cap; visitor spending ×1.3 for 120 days; land value up to +15 around the fairground, fading over 10 tiles, for the same 120 days; a toast and a small permanent ribbon on the fairground.
+- **Shortfall:** the fair still happens: PC +5%, a cheerful-but-honest toast ("Long lines at the county fair"), and nothing lost. Never a punishment.
+
+**Farmers market** (the small repeat): once a fairground exists, a market day every ~60 game days brings a small visitor trip burst and a little income. No bid, no targets; just life. Later: more farmland nearby means bigger markets.
+
+**Out of scope for the first build:** rides or animated art on the fairground (graphics later), countryside-farmland links (after farmland zoning), saving a bid in progress (must be saved for the real build: the prototype doesn't).
+
+**Build:** engine (M: the event framework from the festival, the fairground ploppable, targets, save); ENGINEER 3 tunes the numbers; graphics: a fairground sprite through the two art gates (placeholder first).
+
 ## Risks (ENGINEER 3's survey, 2026-12-12)
 - **The pre-built highway** is new map-generation code: it must be free, protected and count as joined.
 - **Plots on Small maps** may be too coarse; a lab check.
