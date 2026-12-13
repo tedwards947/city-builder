@@ -499,8 +499,6 @@
  "ui.land.notYet": "Buy a plot next to this one first.",
  "ui.land.contents": "Land: {land} tiles · Trees: {forest} · Water: {water}",
  "ui.land.ground": "Farmland: {farmland} tiles · Desert: {desert}",
- "ui.land.farmTool": "Farmland",
- "ui.land.farmToolHint": "Zone clear land as farmland. Farmland beside a road earns a little each day. Building over it costs a little political capital.",
  "ui.land.price": "{money} and {pc} political capital",
  "ui.land.buy": "Buy this plot",
  "ui.land.noUndo": "Buying land cannot be undone.",

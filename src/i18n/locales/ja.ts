@@ -367,8 +367,6 @@ export const ja: DeepPartial<TranslationSchema> = {
       notYet: "先に、この区画に隣接する区画を購入してください。",
       contents: "土地：{land} マス · 木：{forest} · 水：{water}",
       ground: "農地：{farmland} マス · 砂漠：{desert}",
-      farmTool: "農地",
-      farmToolHint: "空き地を農地に指定します。道路沿いの農地は毎日わずかな収入になります。農地に建設すると、政治資本が少し消費されます。",
       price: "{money} と政治資本 {pc}",
       buy: "この区画を購入",
       noUndo: "土地の購入は取り消せません。",

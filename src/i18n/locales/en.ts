@@ -365,8 +365,6 @@ export const en: TranslationSchema = {
       notYet: "Buy a plot next to this one first.",
       contents: "Land: {land} tiles · Trees: {forest} · Water: {water}",
       ground: "Farmland: {farmland} tiles · Desert: {desert}",
-      farmTool: "Farmland",
-      farmToolHint: "Zone clear land as farmland. Farmland beside a road earns a little each day. Building over it costs a little political capital.",
       price: "{money} and {pc} political capital",
       buy: "Buy this plot",
       noUndo: "Buying land cannot be undone.",
