@@ -1,8 +1,8 @@
-// The Land view's button and card (annexing: sim/annex.ts). A PLACEHOLDER for graphics to replace: plain boxes,
-// no art. Shown only in a city that has land still to buy (world.annex set).
-//
-// The button turns the Land view on and off. In the view, a click on the map chooses a plot (main.ts tells us):
-// the card says what it holds and what it costs, with a Buy button when it can be bought now.
+// The Land view's card (annexing: sim/annex.ts; the map side is render/landOverlay.ts). The view is turned on and
+// off from the toolbar (the Land button, hotkey S, shown only in a city with land still to buy: landViewShown);
+// main.ts tells this panel. In the view a click on the map chooses a plot: the card says what it holds and what it
+// costs, with a Buy button when it can be bought now. Styled like the game's other panes (index.html #land-card):
+// bottom left on a desktop, a sheet along the bottom on a touch screen.
 
 import type { World } from '../sim/World';
 import { plots, plotPrice, plotBlocker, type PlotInfo, type PlotBlocker } from '../sim/annex';
@@ -12,15 +12,17 @@ import { t } from '../i18n';
 export interface LandHooks {
   getWorld: () => World;
   formatMoney: (n: number) => string;
-  /** The view was turned on or off. */
+  /** The view was turned on or off (here: off when the city's last plot is bought, or the world changes). */
   onView: (on: boolean) => void;
   /** Buy was pressed for this plot. */
   onBuy: (plot: number) => void;
 }
 
+let annexLive = false;
+/** Whether the toolbar shows the Land button: the city has land still to buy. */
+export function landViewShown(): boolean { return annexLive; }
+
 export class LandPanel {
-  private readonly root: HTMLDivElement;
-  private readonly button: HTMLButtonElement;
   private readonly card: HTMLDivElement;
   private on = false;
   private plot = -1;
@@ -31,16 +33,10 @@ export class LandPanel {
 
   constructor(hooks: LandHooks) {
     this.hooks = hooks;
-    this.root = document.createElement('div');
-    this.root.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:40;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font:13px system-ui,sans-serif';
     this.card = document.createElement('div');
-    this.card.style.cssText = 'display:none;pointer-events:auto;background:rgba(16,22,30,0.94);color:#e8e6df;border:1px solid rgba(255,255,255,0.18);border-radius:8px;padding:10px 12px;max-width:300px;line-height:1.45';
-    this.button = document.createElement('button');
-    this.button.type = 'button';
-    this.button.style.cssText = 'pointer-events:auto;background:rgba(16,22,30,0.94);color:#e8e6df;border:1px solid rgba(255,255,255,0.25);border-radius:16px;padding:6px 14px;font:inherit;cursor:pointer';
-    this.button.addEventListener('click', () => this.setView(!this.on));
-    this.root.append(this.card, this.button);
-    document.body.appendChild(this.root);
+    this.card.id = 'land-card';
+    this.card.className = 'hidden';
+    document.body.appendChild(this.card);
   }
 
   get view(): boolean { return this.on; }
@@ -79,17 +75,18 @@ export class LandPanel {
     for (const p of list) {
       const why = plotBlocker(w, p.id, list);
       if (why === 'owned' || why === 'notAdjacent' || why === 'none') continue;
-      out.push({ tx: p.tile % width, ty: (p.tile - (p.tile % width)) / width, text: this.hooks.formatMoney(plotPrice(w, p.id, list).money), can: why === null });
+      out.push({ plot: p.id, tx: p.tile % width, ty: (p.tile - (p.tile % width)) / width, text: this.hooks.formatMoney(plotPrice(w, p.id, list).money), can: why === null });
     }
     return out;
   }
 
-  /** Bring the button and the card up to date (cheap when nothing changed). */
+  /** Bring the card up to date (cheap when nothing changed). */
   update(): void {
     const w = this.hooks.getWorld(), a = w.annex;
+    annexLive = !!a;
     if (!a) {
       if (this.on) { this.on = false; this.plot = -1; this.hooks.onView(false); }
-      if (this.shown !== 'hidden') { this.root.style.display = 'none'; this.shown = 'hidden'; }
+      if (this.shown !== 'hidden') { this.card.className = 'hidden'; this.shown = 'hidden'; }
       return;
     }
     const list = this.on ? this.list() : [];
@@ -99,29 +96,25 @@ export class LandPanel {
     const key = [this.on, this.plot, a.version, why, price?.money, price?.pc, p?.land, p?.forest, p?.water].join('|');
     if (key === this.shown) return;
     this.shown = key;
-    this.root.style.display = 'flex';
-    this.button.textContent = t('ui.land.view');
-    this.button.style.borderColor = this.on ? 'rgb(255,205,90)' : 'rgba(255,255,255,0.25)';
+    this.card.className = this.on ? '' : 'hidden';
     this.card.replaceChildren();
-    this.card.style.display = this.on ? 'block' : 'none';
     if (!this.on) return;
-    const line = (text: string, style = ''): void => { const d = document.createElement('div'); d.textContent = text; if (style) d.style.cssText = style; this.card.appendChild(d); };
-    if (!p || !price) { line(t('ui.land.hint')); return; }
-    line(t(why === 'owned' ? 'ui.land.owned' : 'ui.land.forSale'), 'font-weight:700;margin-bottom:2px');
-    line(t('ui.land.contents', { land: p.land.toLocaleString('en-US'), forest: p.forest.toLocaleString('en-US'), water: p.water.toLocaleString('en-US') }));
-    if (why === 'owned') return;
-    line(t('ui.land.price', { money: this.hooks.formatMoney(price.money), pc: price.pc }), 'color:#ffe196');
-    if (why === 'notAdjacent') { line(t('ui.land.notYet'), 'color:#c8cdd2'); return; }
-    if (why === 'funds') line(t('ui.toast.noFunds'), 'color:#ff9d8a');
-    if (why === 'politicalCapital') line(t('ui.toast.noPoliticalCapital'), 'color:#ff9d8a');
-    const buy = document.createElement('button');
+    const el = (tag: string, cls: string, text = ''): HTMLElement => { const d = document.createElement(tag); d.className = cls; d.textContent = text; this.card.appendChild(d); return d; };
+    el('div', 'ep-title', t('ui.toolbar.landView'));
+    if (!p || !price) { el('div', 'lc-hint', t('ui.land.hint')); return; }
+    const mine = why === 'owned';
+    el('div', mine ? 'lc-name lc-mine' : 'lc-name', t(mine ? 'ui.land.owned' : 'ui.land.forSale'));
+    el('div', 'lc-holds', t('ui.land.contents', { land: p.land.toLocaleString('en-US'), forest: p.forest.toLocaleString('en-US'), water: p.water.toLocaleString('en-US') }));
+    if (mine) return;
+    el('div', 'lc-price', t('ui.land.price', { money: this.hooks.formatMoney(price.money), pc: price.pc }));
+    if (why === 'notAdjacent') { el('div', 'lc-note', t('ui.land.notYet')); return; }
+    if (why === 'funds') el('div', 'lc-short', t('ui.toast.noFunds'));
+    if (why === 'politicalCapital') el('div', 'lc-short', t('ui.toast.noPoliticalCapital'));
+    const buy = el('button', 'btn primary lc-buy', t('ui.land.buy')) as HTMLButtonElement;
     buy.type = 'button';
-    buy.textContent = t('ui.land.buy');
     buy.disabled = why !== null;
-    buy.style.cssText = `margin-top:8px;pointer-events:auto;background:${why === null ? '#c98a1e' : '#444b55'};color:#fff;border:0;border-radius:6px;padding:7px 14px;font:inherit;font-weight:600;cursor:${why === null ? 'pointer' : 'default'}`;
     const id = p.id;
     buy.addEventListener('click', () => this.hooks.onBuy(id));
-    this.card.appendChild(buy);
-    line(t('ui.land.noUndo'), 'margin-top:6px;font-size:11px;color:#a9afb6');
+    el('div', 'lc-note', t('ui.land.noUndo'));
   }
 }

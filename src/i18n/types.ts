@@ -592,6 +592,7 @@ export interface TranslationSchema {
       ordinances: string;
       requests: string;
       landmarks: string;
+      landView: string;
       roads: string;
       freeways: string;
       zones: string;
@@ -762,6 +763,7 @@ export interface TranslationSchema {
       ordinances: string;
       requests: string;
       landmarks: string;
+      landView: string;
     };
   };
   zones: {

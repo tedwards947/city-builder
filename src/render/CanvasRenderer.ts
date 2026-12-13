@@ -23,6 +23,7 @@ import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, 
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
+import { ownedMask } from '../sim/annex';
 import { drawTrains } from './clay/trains';
 import { buildingSeats, homeSeat } from '../sim/serviceCapacity';
 import { drawConnectionStubs, drawConnectionHints } from './clay/connectionStubs';
@@ -389,6 +390,9 @@ export class CanvasRenderer {
 
   private _renderFrame(ctx: CanvasRenderingContext2D, cw: number, ch: number, world: World, camera: Camera, options: RenderOptions): void {
     const { hoverTile = null, tool = 'none', overlay = 'none', coveragePreview = null, now = 0, roadPreview = null, zonePreview = null, pcPreview = null, landscape = null, underground = false, bare = false } = options;
+    // Annexing: the land the city does not own, for the tool previews (red there; sim/annex.ts).
+    const owned = ownedMask(world), W = world.grid.width;
+    this._unowned = owned ? (tx, ty) => tx >= 0 && ty >= 0 && tx < W && ty < world.grid.height && owned[ty * W + tx] === 0 : () => false;
     ctx.fillStyle = '#0d1b2a';
     ctx.fillRect(0, 0, cw, ch);
 
@@ -1368,6 +1372,9 @@ export class CanvasRenderer {
   }
 
   /** The road about to be built in auto road mode: its tiles tinted, the start outlined, the price by the end. */
+  /** Whether tile (tx, ty) is on land the city has not bought (annexing): set each frame; always false with no annexing. */
+  private _unowned: (tx: number, ty: number) => boolean = () => false;
+
   private _drawRoadPreview(ctx: CanvasRenderingContext2D, world: World, camera: Camera, ts: number, preview: RoadPreview): void {
     const { tiles, ok, label } = preview;
     if (tiles.length === 0) return;
@@ -1377,8 +1384,8 @@ export class CanvasRenderer {
     for (const { tx, ty } of tiles) {
       const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx)));
       const sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
-      // A tile no road can go on (a building) is skipped when building: show it fainter and red.
-      ctx.fillStyle = world.isBuildable(tx, ty, true) ? fill : blocked;
+      // A tile no road can go on (a building) is skipped when building: show it fainter and red. Land not owned: red.
+      ctx.fillStyle = this._unowned(tx, ty) ? 'rgba(230,60,50,0.55)' : world.isBuildable(tx, ty, true) ? fill : blocked;
       ctx.fillRect(sx, sy, size, size);
     }
     const start = tiles[0], end = tiles[tiles.length - 1];
@@ -1419,9 +1426,10 @@ export class CanvasRenderer {
       ctx.strokeStyle = add ? 'rgba(205,232,255,0.9)' : 'rgba(232,240,205,0.9)'; ctx.lineWidth = 1.5;
       for (const i of p.change) { const [x, y] = at(i); ctx.fillRect(x, y, size, size); ctx.strokeRect(x + 1, y + 1, size - 2, size - 2); }
     }
-    // What blocks it: red with a cross.
+    // What blocks it: red with a cross. Land not owned blocks it too.
     ctx.lineWidth = Math.max(1.5, ts * 0.07);
-    for (const i of p.blocked) {
+    const refusedTiles = [...p.blocked, ...p.brush.filter((i) => this._unowned(i % W, Math.floor(i / W)) && !p.blocked.includes(i))];
+    for (const i of refusedTiles) {
       const [x, y] = at(i), m = size * 0.28;
       ctx.fillStyle = 'rgba(230,60,50,0.55)'; ctx.fillRect(x, y, size, size);
       ctx.strokeStyle = '#ffdfda'; ctx.beginPath(); ctx.moveTo(x + m, y + m); ctx.lineTo(x + size - m, y + size - m); ctx.moveTo(x + size - m, y + m); ctx.lineTo(x + m, y + size - m); ctx.stroke();
@@ -1474,11 +1482,12 @@ export class CanvasRenderer {
     for (const { tx, ty } of tiles) {
       const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx)));
       const sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
+      const mine = !this._unowned(tx, ty);   // land not owned is refused: red
       ctx.globalAlpha = 0.55;
-      ctx.fillStyle = ok ? color : '#ff5a5a';
+      ctx.fillStyle = ok && mine ? color : '#ff5a5a';
       ctx.fillRect(sx, sy, size + 1, size + 1);
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = ok ? 'rgba(255,255,255,0.7)' : '#f66';
+      ctx.strokeStyle = ok && mine ? 'rgba(255,255,255,0.7)' : '#f66';
       ctx.strokeRect(sx + 0.5, sy + 0.5, size, size);
     }
     if (label && tiles.length > 0) this._drawPriceTag(ctx, camera, ts, at, label, ok, preview.pc);
@@ -1588,8 +1597,10 @@ export class CanvasRenderer {
     const isRoadTool = ['road', 'avenue', 'highway'].includes(tool);
     const isBuildable = world.isBuildable(hoverTile.tx, hoverTile.ty, isRoadTool);
     
-    // Red when nothing can go here, or when the action would be refused for lack of political capital.
-    const ok = isBuildable && !refused;
+    // Red when nothing can go here, when the action would be refused for lack of political capital, or (any tool
+    // that changes the land) on land the city has not bought.
+    const looking = tool === 'none' || tool === 'inspect';
+    const ok = isBuildable && !refused && (looking || !this._unowned(hoverTile.tx, hoverTile.ty));
     // Amber: allowed, but with a warning (a service building off the road network).
     ctx.strokeStyle = !ok ? '#f66' : warn ? '#ffd166' : '#fff';
     ctx.lineWidth = 2;
@@ -1601,9 +1612,10 @@ export class CanvasRenderer {
       // A merged 2×2 lot comes down (or is rezoned) as one building.
       const tiles = (merged ? world.lotTilesAt(i) : world.buildingTilesAt(hoverTile.tx, hoverTile.ty)).map(k => ({ x: k % width, y: Math.floor(k / width) }));
       const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
-      if (refused) {
+      if (refused || (!looking && tiles.some((p) => this._unowned(p.x, p.y)))) {
         ctx.fillStyle = 'rgba(224,112,112,0.3)';
         for (const p of tiles) ctx.fillRect(X(p.x), Y(p.y), X(p.x + 1) - X(p.x), Y(p.y + 1) - Y(p.y));
+        if (!looking) ctx.strokeStyle = '#f66';
       }
       if (tool === 'inspect') ctx.strokeStyle = '#fff';
       this._strokeTileSet(ctx, tiles, X, Y);
@@ -1613,12 +1625,13 @@ export class CanvasRenderer {
     const placing = buildingKindForPlacing(tool);
     // An elevated station: its three overhead platform tiles, the pointer on the middle one (any of them may be the problem).
     if (placing === BUILDING_STATION_ELEVATED) {
-      const a = placementFor(world, placing, hoverTile.tx, hoverTile.ty), check = a.check, can = check.ok && !refused;
+      const a = placementFor(world, placing, hoverTile.tx, hoverTile.ty), check = a.check;
       const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
       const tiles = overheadPlatform(placing, a.rot).map(([dx, dy]) => ({ x: a.tx + dx, y: a.ty + dy }));
+      const can = check.ok && !refused && !tiles.some((p) => this._unowned(p.x, p.y));
       tiles.forEach(p => {
         if (!world.grid.inBounds(p.x, p.y)) return;
-        const blocked = check.blocked.includes(world.grid.idx(p.x, p.y));
+        const blocked = check.blocked.includes(world.grid.idx(p.x, p.y)) || this._unowned(p.x, p.y);
         ctx.fillStyle = blocked ? 'rgba(224,72,72,0.5)' : refused ? 'rgba(224,112,112,0.3)' : 'rgba(190,230,255,0.3)';
         ctx.fillRect(X(p.x), Y(p.y), X(p.x + 1) - X(p.x), Y(p.y + 1) - Y(p.y));
       });
@@ -1632,7 +1645,7 @@ export class CanvasRenderer {
       const tiles = shapeTiles(placing, a.tx, a.ty, a.rot);
       const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
       const check = a.check;
-      const can = check.ok && !refused;
+      const can = check.ok && !refused && !tiles.some((p) => this._unowned(p.x, p.y));
       const docks = hasDocks(placing), roles = shapeRoles(placing);
       // A seaport: wash the open water near the pointer and light its shores; ponds stay dark.
       if (docks) this._drawShoreHint(ctx, world, hoverTile, X, Y, check.notOpenWater.length > 0, openWater(world));
@@ -1659,7 +1672,7 @@ export class CanvasRenderer {
         const i = world.grid.idx(p.x, p.y);
         // A dock on a pond is a problem tile too; a dock that fits shows blue-white, on the water.
         // A second airport: every tile is the problem (one per city).
-        const blocked = check.blocked.includes(i) || check.notOpenWater.includes(i) || !!check.alreadyBuilt;
+        const blocked = check.blocked.includes(i) || check.notOpenWater.includes(i) || !!check.alreadyBuilt || this._unowned(p.x, p.y);
         ctx.fillStyle = blocked ? 'rgba(224,72,72,0.5)' : refused ? 'rgba(224,112,112,0.3)' : roles[k] === 'dock' ? 'rgba(190,230,255,0.32)' : 'rgba(255,255,255,0.16)';
         ctx.fillRect(X(p.x), Y(p.y), X(p.x + 1) - X(p.x), Y(p.y + 1) - Y(p.y));
       });
