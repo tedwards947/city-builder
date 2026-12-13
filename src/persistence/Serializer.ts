@@ -1,6 +1,7 @@
 // Converts a live World to a point-in-time WorldSnapshot and back.
 // All typed arrays are copied (not referenced) so the snapshot is immutable.
 
+import { packAnnex, unpackAnnex } from '../sim/annex';
 import { cleanDistricts, packDistrictPatches, unpackDistrictPatches } from '../sim/districts';
 import { cleanLots } from '../sim/lots';
 import { World, type TerrainOptions } from '../sim/World';
@@ -54,6 +55,7 @@ export function serialize(world: World): WorldSnapshot {
     ...(world.happeningResults.length > 0 ? { happeningResults: world.happeningResults.map((r) => ({ ...r, lines: r.lines.map((l) => ({ ...l })) })) } : {}),
     ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
     ...(packDistrictPatches(world) ? { districtPatches: packDistrictPatches(world)! } : {}),
+    ...(world.annex ? { annex: packAnnex(world)! } : {}),
     ...(world.nextHappeningId !== 1 ? { nextHappeningId: world.nextHappeningId } : {}),
     ...(world.disasters !== 'off' ? { disasters: world.disasters } : {}),
     ...(world.disasterNotBefore !== 0 ? { disasterNotBefore: world.disasterNotBefore } : {}),
@@ -144,6 +146,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.happeningResults = cleanResults(snapshot.happeningResults);
   world.districts = cleanDistricts(snapshot.namedDistricts, snapshot.width * snapshot.height);
   world.districtOwn = unpackDistrictPatches(world, snapshot.districtPatches);
+  world.annex = unpackAnnex(world, snapshot.annex);
   world.nextHappeningId = Math.max(1, Math.floor(Number(snapshot.nextHappeningId) || 1), ...world.happenings.map((h) => h.id + 1));
   world.disasters = cleanLevel(snapshot.disasters);
   world.disasterNotBefore = Math.max(0, Number(snapshot.disasterNotBefore) || 0);

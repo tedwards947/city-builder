@@ -127,6 +127,12 @@ export interface WorldSnapshot {
    * for another patch size) = drawn from the anchors on the next pass.
    */
   districtPatches?: { size: number; runs: number[] };
+  /**
+   * world.annex (sim/annex.ts): the map's plots (patch size, patch grid, runs of (plot, count) over the patches)
+   * and the plots the city owns. Added without a version bump: missing (or not fitting the map) = the whole map
+   * is owned, as in every save from before annexing.
+   */
+  annex?: { size: number; cols: number; rows: number; runs: number[]; owned: number[] };
   happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];
   nextHappeningId?: number;
   disasters?: string;

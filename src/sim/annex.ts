@@ -1,0 +1,443 @@
+// Annexing (EXPANSION_DESIGN.md §1; owner 2026-12-12): the city starts on a small part of the map and buys the
+// rest, plot by plot.
+//
+//   Plots        The whole map is cut into PLOTS: blobs shaped like neighbourhoods, made once when the map is
+//                made and never moved (they are saved, not worked out again: the land they were drawn from
+//                changes). They are built from the same 4 × 4 PATCHES as the districts (BALANCE.districts.patchSize),
+//                so a plot's edge never cuts a district patch. Every patch is in exactly one plot, sea included.
+//                A plot has no name (districts keep theirs).
+//   Shape        Seeds on a jittered grid, about one a `plotTiles` of map (by map size). Each patch goes to the
+//                seed it is nearest by a walk over the patches whose steps cost more into water and across a
+//                change of land (open ↔ forest ↔ water), with a slow noise on top: so an edge settles in a river,
+//                on a coast or along a forest's edge where one is close, and wanders gently elsewhere. Then the
+//                edges are smoothed (a patch with too few of its own around it goes to its neighbours'), loose
+//                bits are given to the plot they touch most, and a plot that came out too small joins a neighbour:
+//                no slivers.
+//   Ownership    `world.annex` = the plots and which are owned. NULL = THE WHOLE MAP IS OWNED: every save from
+//                before annexing, the golden city, the tutorial and the title city, and every game while
+//                BALANCE.annex.enabled is off. Nothing here changes those.
+//   Start        A new game owns `startPlots` plots (one, on every size): the best building land within
+//                two plots of the highway point's plot (near it, not necessarily on it), then its best neighbours.
+//
+// Saved as `annex` (persistence/SaveFormat.ts), no version bump: missing = null = all owned.
+// The gate on the build tools, buying, prices and the Land view come in later PRs.
+
+import type { World } from './World';
+import { BALANCE } from '../data/balance';
+import { TERRAIN_WATER, VEG_NONE } from './constants';
+import { mulberry32 } from './rng';
+
+export interface AnnexState {
+  /** Patch size in tiles, and the patch grid. */
+  size: number; cols: number; rows: number;
+  /** Patch → plot (0 … count − 1). */
+  plotOf: Int16Array;
+  count: number;
+  /** Plot → 1 if the city owns it. */
+  owned: Uint8Array;
+  /** Goes up whenever `owned` changes: what caches of it are keyed on. */
+  version: number;
+}
+
+/** Whether new games start with most of the map still to buy. Off: every map is fully owned, as before. */
+export function annexEnabled(): boolean { return BALANCE.annex.enabled; }
+
+const OPEN = 0, WATER = 1, FOREST = 2;
+
+/** The side, in tiles, of a square as big as the plots aimed for on this map (BALANCE.annex.plotTiles). */
+export function plotSideFor(width: number, height: number): number {
+  return Math.sqrt(Math.max(1, bySize(BALANCE.annex.plotTiles, width, height)));
+}
+
+/** How many plots a new game on this map owns (BALANCE.annex.startPlots): rounded, at least one. */
+export function startPlotsFor(width: number, height: number): number {
+  return Math.max(1, Math.round(bySize(BALANCE.annex.startPlots, width, height)));
+}
+
+/** A by-map-size table read for this map: its value at √ of the map's area, between sizes in a straight line. */
+function bySize(table: readonly [number, number][], width: number, height: number): number {
+  const s = Math.sqrt(width * height);
+  if (s <= table[0][0]) return table[0][1];
+  for (let k = 1; k < table.length; k++) {
+    const [s0, v0] = table[k - 1], [s1, v1] = table[k];
+    if (s <= s1) return v0 + (v1 - v0) * (s - s0) / (s1 - s0);
+  }
+  return table[table.length - 1][1];
+}
+
+/** Each patch's kind of land: water if a quarter of it is (so a narrow river still counts), forest if half its dry land has trees, else open. */
+function patchClasses(world: World, P: number, cols: number, rows: number): Uint8Array {
+  const { width, height } = world.grid, { terrain, vegetation } = world.layers;
+  const cls = new Uint8Array(cols * rows);
+  for (let py = 0; py < rows; py++) for (let px = 0; px < cols; px++) {
+    let n = 0, water = 0, forest = 0;
+    for (let y = py * P; y < Math.min(height, (py + 1) * P); y++) for (let x = px * P; x < Math.min(width, (px + 1) * P); x++) {
+      const i = y * width + x;
+      n++;
+      if (terrain[i] === TERRAIN_WATER) water++; else if (vegetation[i] !== VEG_NONE) forest++;
+    }
+    cls[py * cols + px] = water * 4 >= n ? WATER : forest * 2 >= n - water ? FOREST : OPEN;
+  }
+  return cls;
+}
+
+/** A slow noise in 0 … 1 over the patch grid: random values on a coarse lattice, blended smoothly between. */
+function slowNoise(cols: number, rows: number, cell: number, rng: () => number): Float32Array {
+  const gc = Math.ceil(cols / cell) + 2, gr = Math.ceil(rows / cell) + 2;
+  const lattice = new Float32Array(gc * gr);
+  for (let k = 0; k < lattice.length; k++) lattice[k] = rng();
+  const out = new Float32Array(cols * rows);
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const fx = x / cell, fy = y / cell, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = ease(fx - x0), ty = ease(fy - y0);
+    const a = lattice[y0 * gc + x0], b = lattice[y0 * gc + x0 + 1], c = lattice[(y0 + 1) * gc + x0], d = lattice[(y0 + 1) * gc + x0 + 1];
+    out[y * cols + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+  }
+  return out;
+}
+
+const DX8 = [-1, 1, 0, 0, -1, 1, -1, 1], DY8 = [0, 0, -1, 1, -1, -1, 1, 1];
+
+/**
+ * Cut the map as it stands into plots (see the top of the file). From the map's seed and land alone, with a
+ * generator of its own: `world.rng` is not touched, and the same map gives the same plots.
+ */
+export function makePlots(world: World): Pick<AnnexState, 'size' | 'cols' | 'rows' | 'plotOf' | 'count'> {
+  const c = BALANCE.annex;
+  const { width, height } = world.grid;
+  const P = Math.max(1, Math.floor(BALANCE.districts.patchSize));
+  const cols = Math.ceil(width / P), rows = Math.ceil(height / P), n = cols * rows;
+  const rng = mulberry32((world.seed ^ 0xA11E7) >>> 0);
+  const cls = patchClasses(world, P, cols, rows);
+  const side = plotSideFor(width, height) / P;                      // in patches
+  const target = side * side;
+
+  // Seeds: a grid of cells about a plot across, one seed a cell, off-centre, on land where the cell has any.
+  const gx = Math.max(1, Math.round(cols / side)), gy = Math.max(1, Math.round(rows / side));
+  const seeds: number[] = [];
+  for (let cy = 0; cy < gy; cy++) for (let cx = 0; cx < gx; cx++) {
+    let pick = -1;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const jitter = attempt < 6 ? 0.3 : 0.5;
+      const x = Math.min(cols - 1, Math.max(0, Math.floor((cx + 0.5 + (rng() * 2 - 1) * jitter) * cols / gx)));
+      const y = Math.min(rows - 1, Math.max(0, Math.floor((cy + 0.5 + (rng() * 2 - 1) * jitter) * rows / gy)));
+      const q = y * cols + x;
+      if (seeds.includes(q)) continue;
+      if (pick < 0) pick = q;
+      if (cls[q] !== WATER) { pick = q; break; }
+    }
+    if (pick >= 0) seeds.push(pick);
+  }
+  if (seeds.length === 0) seeds.push(0);
+
+  // Every patch to its nearest seed, by a walk whose steps cost more into water and across a change of land.
+  const noise = slowNoise(cols, rows, Math.max(2, side / 2), rng);
+  const dist = new Float64Array(n).fill(Infinity);
+  const plotOf = new Int16Array(n).fill(-1);
+  const heapNode: number[] = [], heapKey: number[] = [];
+  const push = (q: number, key: number): void => {
+    let k = heapNode.length;
+    heapNode.push(q); heapKey.push(key);
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (heapKey[p] <= key) break;
+      heapNode[k] = heapNode[p]; heapKey[k] = heapKey[p]; k = p;
+    }
+    heapNode[k] = q; heapKey[k] = key;
+  };
+  const pop = (): [number, number] => {
+    const q = heapNode[0], key = heapKey[0], lastNode = heapNode.pop()!, lastKey = heapKey.pop()!;
+    const len = heapNode.length;
+    if (len > 0) {
+      let k = 0;
+      for (;;) {
+        let ch = 2 * k + 1;
+        if (ch >= len) break;
+        if (ch + 1 < len && heapKey[ch + 1] < heapKey[ch]) ch++;
+        if (heapKey[ch] >= lastKey) break;
+        heapNode[k] = heapNode[ch]; heapKey[k] = heapKey[ch]; k = ch;
+      }
+      heapNode[k] = lastNode; heapKey[k] = lastKey;
+    }
+    return [q, key];
+  };
+  seeds.forEach((q, k) => { dist[q] = 0; plotOf[q] = k; push(q, 0); });
+  while (heapNode.length) {
+    const [q, key] = pop();
+    if (key > dist[q]) continue;
+    const x = q % cols, y = (q - x) / cols;
+    for (let d = 0; d < 8; d++) {
+      const nx = x + DX8[d], ny = y + DY8[d];
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const r = ny * cols + nx;
+      const step = (d < 4 ? 1 : Math.SQRT2) * (1 + c.wander * (noise[r] * 2 - 1)) * (cls[r] === WATER ? c.waterCost : 1)
+        + (cls[r] !== cls[q] ? c.natureCost : 0);
+      if (key + step < dist[r]) { dist[r] = key + step; plotOf[r] = plotOf[q]; push(r, key + step); }
+    }
+  }
+
+  // Smooth the edges: a patch with at most two of its own among the eight around it goes to the plot most of them are in.
+  const counts = new Map<number, number>();
+  for (let pass = 0; pass < c.smoothPasses; pass++) {
+    const next = plotOf.slice();
+    for (let q = 0; q < n; q++) {
+      const x = q % cols, y = (q - x) / cols;
+      counts.clear();
+      let around = 0;
+      for (let d = 0; d < 8; d++) {
+        const nx = x + DX8[d], ny = y + DY8[d];
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        around++;
+        counts.set(plotOf[ny * cols + nx], (counts.get(plotOf[ny * cols + nx]) ?? 0) + 1);
+      }
+      if ((counts.get(plotOf[q]) ?? 0) * 8 > 2 * around) continue;
+      let best = plotOf[q], bestN = 0;
+      for (const [k, v] of counts) if (v > bestN || (v === bestN && k < best)) { best = k; bestN = v; }
+      if (bestN * 2 > around) next[q] = best;
+    }
+    plotOf.set(next);
+  }
+
+  // One piece each: a plot's loose bits (all but its largest piece) go to the plot they share the most edge with.
+  const comp = new Int32Array(n), stack: number[] = [];
+  const pieces = (): { plot: number; patches: number[] }[] => {
+    comp.fill(-1);
+    const out: { plot: number; patches: number[] }[] = [];
+    for (let q0 = 0; q0 < n; q0++) {
+      if (comp[q0] >= 0) continue;
+      const id = out.length, patches = [q0];
+      comp[q0] = id; stack.push(q0);
+      while (stack.length) {
+        const q = stack.pop()!, x = q % cols, y = (q - x) / cols;
+        for (let d = 0; d < 4; d++) {
+          const nx = x + DX8[d], ny = y + DY8[d];
+          if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+          const r = ny * cols + nx;
+          if (comp[r] < 0 && plotOf[r] === plotOf[q0]) { comp[r] = id; patches.push(r); stack.push(r); }
+        }
+      }
+      out.push({ plot: plotOf[q0], patches });
+    }
+    return out;
+  };
+  /** The plot the patches share the most edge with (not their own), the lowest number on a tie; -1 if they touch none. */
+  const mostTouched = (patches: number[], own: number): number => {
+    counts.clear();
+    for (const q of patches) {
+      const x = q % cols, y = (q - x) / cols;
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX8[d], ny = y + DY8[d];
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        const k = plotOf[ny * cols + nx];
+        if (k !== own) counts.set(k, (counts.get(k) ?? 0) + 1);
+      }
+    }
+    let best = -1, bestN = 0;
+    for (const [k, v] of counts) if (v > bestN || (v === bestN && k < best)) { best = k; bestN = v; }
+    return best;
+  };
+  for (let guard = 0; guard < 8; guard++) {
+    const list = pieces(), largest = new Map<number, number>();
+    for (const p of list) largest.set(p.plot, Math.max(largest.get(p.plot) ?? 0, p.patches.length));
+    let moved = false;
+    const kept = new Set<number>();
+    for (const p of list) {
+      if (p.patches.length === largest.get(p.plot) && !kept.has(p.plot)) { kept.add(p.plot); continue; }
+      const to = mostTouched(p.patches, p.plot);
+      if (to < 0) continue;
+      for (const q of p.patches) plotOf[q] = to;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  // No runts: a plot under `minShare` of the size aimed for joins the neighbour it shares the most edge with, the smallest first.
+  for (let guard = 0; guard < seeds.length; guard++) {
+    const list = pieces().filter((p) => p.patches.length < c.minShare * target).sort((a, b) => a.patches.length - b.patches.length || a.plot - b.plot);
+    if (list.length === 0 || pieces().length <= 1) break;
+    const p = list[0], to = mostTouched(p.patches, p.plot);
+    if (to < 0) break;
+    for (const q of p.patches) plotOf[q] = to;
+  }
+
+  // Number them 0 … count − 1, in the order they are first met.
+  const renumber = new Map<number, number>();
+  for (let q = 0; q < n; q++) {
+    let k = renumber.get(plotOf[q]);
+    if (k === undefined) { k = renumber.size; renumber.set(plotOf[q], k); }
+    plotOf[q] = k;
+  }
+  return { size: P, cols, rows, plotOf, count: renumber.size };
+}
+
+/** For each plot, the plots it shares an edge with, in number order. Fixed for a map; kept. */
+const neighbourCache = new WeakMap<Int16Array, number[][]>();
+export function plotNeighbors(a: Pick<AnnexState, 'cols' | 'rows' | 'plotOf' | 'count'>): number[][] {
+  let out = neighbourCache.get(a.plotOf);
+  if (out) return out;
+  const sets: Set<number>[] = Array.from({ length: a.count }, () => new Set<number>());
+  for (let y = 0; y < a.rows; y++) for (let x = 0; x < a.cols; x++) {
+    const q = y * a.cols + x, k = a.plotOf[q];
+    if (x + 1 < a.cols && a.plotOf[q + 1] !== k) { sets[k].add(a.plotOf[q + 1]); sets[a.plotOf[q + 1]].add(k); }
+    if (y + 1 < a.rows && a.plotOf[q + a.cols] !== k) { sets[k].add(a.plotOf[q + a.cols]); sets[a.plotOf[q + a.cols]].add(k); }
+  }
+  out = sets.map((s) => [...s].sort((x, y) => x - y));
+  neighbourCache.set(a.plotOf, out);
+  return out;
+}
+
+/** The plot tile `i` is in, or -1 while the whole map is owned (no plots). */
+export function plotAt(world: World, i: number): number {
+  const a = world.annex;
+  if (!a) return -1;
+  const x = i % world.grid.width, y = (i - x) / world.grid.width;
+  return a.plotOf[Math.floor(y / a.size) * a.cols + Math.floor(x / a.size)];
+}
+
+const masks = new WeakMap<AnnexState, { version: number; mask: Uint8Array }>();
+/** Per tile, 1 where the city owns the land; null while the whole map is owned. Kept until a plot is bought. */
+export function ownedMask(world: World): Uint8Array | null {
+  const a = world.annex;
+  if (!a) return null;
+  const c = masks.get(a);
+  if (c && c.version === a.version) return c.mask;
+  const { width, height } = world.grid, mask = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const row = Math.floor(y / a.size) * a.cols;
+    for (let x = 0; x < width; x++) mask[y * width + x] = a.owned[a.plotOf[row + Math.floor(x / a.size)]];
+  }
+  masks.set(a, { version: a.version, mask });
+  return mask;
+}
+
+/** Whether the city owns tile `i`. Always true while the whole map is owned. */
+export function tileOwned(world: World, i: number): boolean {
+  const mask = ownedMask(world);
+  return mask === null || mask[i] === 1;
+}
+
+/** What a plot holds, for the Land view and for choosing where a game starts. */
+export interface PlotInfo {
+  id: number; owned: boolean;
+  /** Tiles in all; dry tiles; dry tiles with no trees; water tiles; tiles with trees. */
+  tiles: number; land: number; clear: number; water: number; forest: number;
+  /** The tile nearest the middle of its dry land (of all of it if it has none). */
+  tile: number;
+  neighbors: number[];
+  /** The outside connection points on it, as indexes into world.connections. */
+  connections: number[];
+}
+
+/** Every plot, with what it holds as the map now stands. Empty while the whole map is owned. */
+export function plots(world: World): PlotInfo[] {
+  const a = world.annex;
+  if (!a) return [];
+  const { width, height } = world.grid, { terrain, vegetation } = world.layers;
+  const near = plotNeighbors(a);
+  const out: PlotInfo[] = Array.from({ length: a.count }, (_, id) => ({
+    id, owned: a.owned[id] === 1, tiles: 0, land: 0, clear: 0, water: 0, forest: 0, tile: -1, neighbors: near[id], connections: [],
+  }));
+  const sx = new Float64Array(a.count), sy = new Float64Array(a.count), ax = new Float64Array(a.count), ay = new Float64Array(a.count);
+  const plotOfTile = (i: number): number => a.plotOf[Math.floor(((i - (i % width)) / width) / a.size) * a.cols + Math.floor((i % width) / a.size)];
+  for (let i = 0; i < width * height; i++) {
+    const p = out[plotOfTile(i)], x = i % width, y = (i - x) / width;
+    p.tiles++; ax[p.id] += x; ay[p.id] += y;
+    if (terrain[i] === TERRAIN_WATER) { p.water++; continue; }
+    p.land++; sx[p.id] += x; sy[p.id] += y;
+    if (vegetation[i] !== VEG_NONE) p.forest++; else p.clear++;
+  }
+  // The middle: the plot's own tile nearest the mean of its dry tiles (a dry one if it has any).
+  const best = new Float64Array(a.count).fill(Infinity);
+  for (let i = 0; i < width * height; i++) {
+    const p = out[plotOfTile(i)];
+    if (p.land > 0 && terrain[i] === TERRAIN_WATER) continue;
+    const mx = p.land > 0 ? sx[p.id] / p.land : ax[p.id] / p.tiles, my = p.land > 0 ? sy[p.id] / p.land : ay[p.id] / p.tiles;
+    const x = i % width, y = (i - x) / width, d = (x - mx) * (x - mx) + (y - my) * (y - my);
+    if (d < best[p.id]) { best[p.id] = d; p.tile = i; }
+  }
+  world.connections.forEach((cn, k) => { if (cn.tile >= 0 && cn.tile < width * height) out[plotOfTile(cn.tile)].connections.push(k); });
+  return out;
+}
+
+/**
+ * Begin a game on a new map with most of it still to buy: cut the plots and own the starting ones. For a map
+ * just generated (the highway point decides where). Does nothing, and leaves the whole map owned, unless
+ * annexing is on.
+ */
+export function startAnnex(world: World): void {
+  if (!annexEnabled()) { world.annex = null; return; }
+  const made = makePlots(world);
+  const a: AnnexState = { ...made, owned: new Uint8Array(made.count), version: 1 };
+  world.annex = a;
+  const info = plots(world), near = plotNeighbors(a);
+  const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));
+  // Plots within two of the highway point's (any plot, on a map with no highway point): the one with the most clear dry land.
+  const highway = world.connections.findIndex((cn) => cn.kind === 'highway');
+  const home = info.find((p) => p.connections.includes(highway));
+  let pool = info;
+  if (home) {
+    const hops = new Int32Array(a.count).fill(-1), queue = [home.id];
+    hops[home.id] = 0;
+    for (let h = 0; h < queue.length; h++) for (const k of near[queue[h]]) if (hops[k] < 0) { hops[k] = hops[queue[h]] + 1; queue.push(k); }
+    pool = info.filter((p) => hops[p.id] >= 0 && hops[p.id] <= 2);
+  }
+  const better = (x: PlotInfo, y: PlotInfo): number => y.clear - x.clear || x.id - y.id;
+  const first = [...pool].sort(better)[0];
+  a.owned[first.id] = 1;
+  // Then, one at a time, the unowned plot touching the start with the most clear dry land.
+  for (let have = 1; have < want; have++) {
+    const edge = info.filter((p) => !a.owned[p.id] && p.neighbors.some((k) => a.owned[k])).sort(better);
+    if (edge.length === 0) break;
+    a.owned[edge[0].id] = 1;
+  }
+  a.version++;
+}
+
+/** How many plots the city owns (0 while the whole map is owned and there are none). */
+export function ownedPlotCount(world: World): number {
+  const a = world.annex;
+  let k = 0;
+  if (a) for (let p = 0; p < a.count; p++) k += a.owned[p];
+  return k;
+}
+
+/** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */
+export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[] } | undefined {
+  const a = world.annex;
+  if (!a) return undefined;
+  const runs: number[] = [];
+  for (let q = 0; q < a.plotOf.length;) {
+    let e = q + 1;
+    while (e < a.plotOf.length && a.plotOf[e] === a.plotOf[q]) e++;
+    runs.push(a.plotOf[q], e - q);
+    q = e;
+  }
+  const owned: number[] = [];
+  for (let p = 0; p < a.count; p++) if (a.owned[p]) owned.push(p);
+  return { size: a.size, cols: a.cols, rows: a.rows, runs, owned };
+}
+
+/** A saved `annex` read back. Null (the whole map owned) if it is missing or does not fit this map: a damaged save must never lock a city out of its land. */
+export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
+  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown } | null | undefined;
+  if (!r || typeof r !== 'object' || !Array.isArray(r.runs) || r.runs.length % 2 !== 0 || !Array.isArray(r.owned)) return null;
+  const size = Number(r.size), cols = Number(r.cols), rows = Number(r.rows);
+  if (!Number.isInteger(size) || size < 1) return null;
+  if (cols !== Math.ceil(world.grid.width / size) || rows !== Math.ceil(world.grid.height / size)) return null;
+  const n = cols * rows, plotOf = new Int16Array(n);
+  let q = 0, count = 0;
+  for (let k = 0; k < r.runs.length; k += 2) {
+    const plot = Number(r.runs[k]), len = Number(r.runs[k + 1]);
+    if (!Number.isInteger(plot) || plot < 0 || plot > 0x7ffe || !Number.isInteger(len) || len < 1 || q + len > n) return null;
+    plotOf.fill(plot, q, q + len);
+    q += len;
+    count = Math.max(count, plot + 1);
+  }
+  if (q !== n) return null;
+  const owned = new Uint8Array(count);
+  for (const p of r.owned) {
+    if (!Number.isInteger(p) || p < 0 || p >= count) return null;
+    owned[p] = 1;
+  }
+  if (!owned.some((v) => v === 1)) return null;                     // a city that owns nothing cannot be played
+  return { size, cols, rows, plotOf, count, owned, version: 1 };
+}
