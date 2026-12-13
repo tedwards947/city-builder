@@ -121,6 +121,16 @@ export function countryside(world: World): Countryside | null {
       }
     }
   }
+  // A tree in a worked cell stands in its field (it is drawn over it) rather than punching a hole in it.
+  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+    let kind = 0, mine = false;
+    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD) && !kind; ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) { const v = farm[ty * W + tx]; if (v === C_FIELD || v === C_DULL) { kind = v; mine = owned(tx, ty); break; } }
+    if (!kind) continue;
+    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) {
+      const i = ty * W + tx;
+      if (!farm[i] && L.vegetation[i] !== 0 && open(tx, ty) && !lane(tx, ty) && owned(tx, ty) === mine) farm[i] = kind;
+    }
+  }
   // Tracks: the lanes (sim/farmland.ts isFarmTrack) that are open ground beside a field or a yard.
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
     if (farm[ty * W + tx] || !isFarmTrack(tx, ty) || !open(tx, ty)) continue;
@@ -172,13 +182,17 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
   // Desert: inside its rounded outline, less any tile that is not open ground (the highway, water).
   if (c.desert) {
     ctx.save();
-    const clip = new Path2D();
-    clip.addPath(c.desert, new DOMMatrix([ts, 0, 0, ts, -x0 * ts, -y0 * ts]));
+    const inside = new Path2D();
+    inside.addPath(c.desert, new DOMMatrix([ts, 0, 0, ts, -x0 * ts, -y0 * ts]));
+    ctx.clip(inside);
+    // Less any tile that is not open ground: a second clip, the canvas with those tiles cut out (two clips intersect).
+    const open = new Path2D();
+    open.rect(-ts, -ts, ctx.canvas.width + 2 * ts, ctx.canvas.height + 2 * ts);
     for (let ty = y0; ty < y0 + m; ty++) for (let tx = x0; tx < x0 + n; tx++) {
       const i = ty * W + tx;
-      if (L.terrain[i] !== TERRAIN_GRASS || L.roadClass[i] !== 0 || L.rail[i] !== 0 || L.building[i] !== 0) clip.rect(X(tx), Y(ty), ts, ts);
+      if (L.terrain[i] !== TERRAIN_GRASS || L.roadClass[i] !== 0 || L.rail[i] !== 0 || L.building[i] !== 0) open.rect(X(tx), Y(ty), ts, ts);
     }
-    ctx.clip(clip, 'evenodd');
+    ctx.clip(open, 'evenodd');
     // The whole canvas (it can be a pixel wider than n × ts): a strip left as grass shows as a seam between chunks.
     ctx.fillStyle = rgb(SAND); ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     // Mottling: soft blotches 25–60 m across, from 4 × 4-tile spots near the chunk too, so they cross its edge.

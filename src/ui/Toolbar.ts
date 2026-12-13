@@ -153,6 +153,8 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'res', icon: 'res', tool: 'zoneR', cls: 'tb-r', hotkey: '3' },
     { key: 'com', icon: 'com', tool: 'zoneC', cls: 'tb-c', hotkey: '4' },
     { key: 'ind', icon: 'ind', tool: 'zoneI', cls: 'tb-i', hotkey: '5' },
+    // A farmstead (sim/farmland.ts; owner's pick C, 2026-12-13): only in a city with land still to buy, like the Land view.
+    { key: 'farmstead', icon: 'farmstead', tool: 'farmstead', hotkey: 'y', sepBefore: true, shown: landViewShown },
   ] },
   { family: 'utilities', icon: 'power', items: [
     { key: 'plant', icon: 'power', tool: 'power', hotkey: '6' },
