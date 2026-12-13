@@ -688,10 +688,10 @@ export class Toolbar {
       hotkey: item.hotkey ? labelled(t('ui.toolbar.shortcut'), hotkeyLabel(item.hotkey, IS_MAC)) : undefined,
       hint: item.tool !== undefined && onePerCity.built(item.tool) ? t('ui.toolbar.builtOnce')
         : isRoad
-        ? (this.roadMode === 'auto' ? t('ui.roadMode.auto') + ': ' + t('ui.roadMode.autoDesc')
-                                    : t('ui.roadMode.manual') + ': ' + t('ui.roadMode.manualDesc'))
+        // "Name: what it does", with each language's own colon (zh/ja '：'; #851).
+        ? t('ui.tileInfo.nameState', { name: t('ui.roadMode.' + this.roadMode), state: t('ui.roadMode.' + this.roadMode + 'Desc') })
         : isZone
-        ? t('ui.zoneMode.' + this.zoneMode) + ': ' + t('ui.zoneMode.' + this.zoneMode + 'Desc')
+        ? t('ui.tileInfo.nameState', { name: t('ui.zoneMode.' + this.zoneMode), state: t('ui.zoneMode.' + this.zoneMode + 'Desc') })
         : undefined,
     };
   }

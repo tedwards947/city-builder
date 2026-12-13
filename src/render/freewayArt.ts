@@ -19,7 +19,7 @@
 
 import { noteMotion, MOTION_FPS } from './frameReport';
 import type { World } from '../sim/World';
-import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers, freewayPieces } from '../sim/freewayPieces';
+import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers, freewayPieces, freewayPieceSeats } from '../sim/freewayPieces';
 import { freewayNode, freewayVolume, freewayCapacity, freewayLeadFor } from '../sim/TrafficData';
 import { CAR_COLOURS, TRUCK_LEN } from './clay/roads';
 import { buildingShape } from '../sim/buildingShapes';
@@ -117,6 +117,24 @@ function laneCars(scr: (s: number) => [number, number], len: number, base: numbe
 /** A ramp's lane width and how far its merge runs, in tiles (owner, 2026-12-04: slim, one lane of 5 m; a long merge). */
 const RAMP_W = 0.3, RAMP_MERGE = 2;
 
+/**
+ * Whether a freeway piece on tile (tx + ox, ty + oy) takes the run whose end pair is (tx, ty) and (tx + px, ty + py),
+ * looking `dir` from it: a freeway end's or a cloverleaf's seat on that side is exactly this pair. A run's end merely
+ * against a piece (a cloverleaf's corner, one row off its side) is not joined and keeps its pin (#813). A ramp has no
+ * seats (it meets a run alongside): any end against one is left alone, as before.
+ */
+function pieceTakes(world: World, tx: number, ty: number, px: number, py: number, dir: number, ox: number, oy: number): boolean {
+  const width = world.grid.width, x = tx + ox, y = ty + oy;
+  if (!world.grid.inBounds(x, y)) return false;
+  const i = y * width + x, kind = world.layers.building[i];
+  if (!isFreewayPiece(kind)) return false;
+  const anchor = world.buildingAnchorAt(i), ax = anchor % width, ay = (anchor - ax) / width;
+  const seats = freewayPieceSeats(ax, ay, kind, world.buildingRot[anchor] ?? 0);
+  if (seats.length === 0) return true;
+  const on = (s: [number, number], u: number, v: number) => s[0] === u && s[1] === v;
+  return seats.some(([a, b, d]) => d === dir && (on(a, tx, ty) || on(b, tx, ty)) && (on(a, tx + px, ty + py) || on(b, tx + px, ty + py)));
+}
+
 /** The freeway over the tiles x0..x1, y0..y1 (the view), with the map's origin at screen (sx, sy) and `T` pixels a tile. */
 export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: number, x0: number, y0: number, x1: number, y1: number, now = 0): void {
   const { width, height } = world.grid;
@@ -126,7 +144,6 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
   // A deck is lifted up the page, so rows below the view can show in it.
   const xa = Math.max(0, x0 - 2), xb = Math.min(width - 1, x1 + 2), ya = Math.max(0, y0 - 1), yb = Math.min(height - 1, y1 + 2);
   const free = (tx: number, ty: number): boolean => { if (!world.grid.inBounds(tx, ty)) return false; const i = ty * width + tx; return world.layers.roadClass[i] === 0 && world.layers.rail[i] === 0; };
-  const pieceAt = (tx: number, ty: number): boolean => world.grid.inBounds(tx, ty) && isFreewayPiece(world.layers.building[ty * width + tx]);
   const units: Unit[] = [];
   const seen = new Set<number>();
   const d = world.traffic;
@@ -148,7 +165,7 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
       const px = side === LINK_E ? 1 : side === LINK_W ? -1 : 0, py = side === LINK_S ? 1 : side === LINK_N ? -1 : 0;
       const alongX = py !== 0;   // the run goes east–west when the partner is north or south
       // An end with no join is unfinished, unless a piece takes it or it runs off the map (a freeway point's mouth).
-      const open = (dir: number, ox: number, oy: number): boolean => !(links & dir) && world.grid.inBounds(tx + ox, ty + oy) && !pieceAt(tx + ox, ty + oy);
+      const open = (dir: number, ox: number, oy: number): boolean => !(links & dir) && world.grid.inBounds(tx + ox, ty + oy) && !pieceTakes(world, tx, ty, px, py, dir, ox, oy);
       const ends = alongX ? { a: open(LINK_W, -1, 0), b: open(LINK_E, 1, 0) } : { a: open(LINK_N, 0, -1), b: open(LINK_S, 0, 1) };
       // A north–south run carrying on off the map's south edge into a freeway point's mouth: its deck runs on, no face.
       const offSouth = !alongX && Math.min(ty, ty + py) + 1 >= height;
@@ -263,7 +280,7 @@ export function freewayUnjoinedSpots(world: World): readonly FreewaySpot[] {
       const px = side === LINK_E ? 1 : side === LINK_W ? -1 : 0, py = side === LINK_S ? 1 : side === LINK_N ? -1 : 0;
       const ends: [number, number, number][] = alongX ? [[LINK_W, -1, 0], [LINK_E, 1, 0]] : [[LINK_N, 0, -1], [LINK_S, 0, 1]];
       for (const [dir, ox, oy] of ends) {
-        if ((links & dir) || !world.grid.inBounds(tx + ox, ty + oy) || pieceAt(tx + ox, ty + oy)) continue;
+        if ((links & dir) || !world.grid.inBounds(tx + ox, ty + oy) || pieceTakes(world, tx, ty, px, py, dir, ox, oy)) continue;
         // Look on ahead of the open end, across the pair, for the freeway it nearly meets.
         let hit = 0;
         for (let k = 1; k <= FREEWAY_NEAR_MISS && !hit; k++) if (freewayAt(tx + ox * k, ty + oy * k) || freewayAt(tx + px + ox * k, ty + py + oy * k)) hit = k;

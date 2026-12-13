@@ -168,4 +168,18 @@ describe('a near miss: a run stopped short of another freeway (owner: one tile s
     runEast(far, 10, 29, 32);
     expect(freewayUnjoinedSpots(far).every((s) => !s.near && !s.gap)).toBe(true);
   });
+
+  it('pins a run end against a cloverleaf one row off its side: against it is not joined to it (#813)', async () => {
+    const { freewayUnjoinedSpots } = await import('../render/freewayArt');
+    // The cloverleaf at (30, 30): its east side's seat is the pair on rows 32–33 at x 36.
+    const seated = landWorld(64);
+    expect(seated.placeBuilding(30, 30, 37, 0)).toBe(true);
+    runEast(seated, 36, 45, 32);
+    expect(freewayUnjoinedSpots(seated).some((s) => s.x === 36)).toBe(false);   // seated: no pin at its west end
+    const off = landWorld(64);
+    expect(off.placeBuilding(30, 30, 37, 0)).toBe(true);
+    runEast(off, 36, 45, 31);                                                     // rows 31–32: one row too high
+    expect(freewayUnjoinedSpots(off).some((s) => s.x === 36)).toBe(true);
+    expect(freewayUnjoinedSpots(off).some((s) => s.x === 46)).toBe(true);        // and its east end, as before
+  });
 });
