@@ -2,7 +2,8 @@
 // Displays terrain, zone, development level, coverage status, and a clear
 // breakdown of what's blocking the next level of growth.
 
-import { landmarkKinds, landmarkRow } from '../sim/landmarks';
+import { landmarkKinds, landmarkRow, isLandmarkKind } from '../sim/landmarks';
+import { landmarkNeeds, type LandmarkNeedKey } from '../sim/landmarkCapacity';
 import { isAccessRoad } from '../sim/roadRules';
 import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_SURFACE } from '../sim/constants';
 import { railLinks, stationGrowthMask, stationPeak } from '../sim/rail';
@@ -370,6 +371,45 @@ function attractionRows(world: World, tx: number, ty: number, _kind: number): st
     if (a.toShops > 0) html += `<div class="ti-detail">${t("ui.tileInfo.attractionToShops", {n: Math.round(perDay(a.toShops))})}</div>`;
   }
   if (a.pull > 0 && !hasGateway(world)) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.tileInfo.attractionResidentsOnly")}</div>`;
+  return html;
+}
+
+/** A landmark's need, as the line a lot of its zone shows for it (police, school, hospital: what lowers crime, education and sickness there). */
+function landmarkNeedLabel(key: LandmarkNeedKey, pollution: number): string {
+  switch (key) {
+    case "road": return t("ui.tileInfo.roadAccess");
+    case "power": return t("ui.tileInfo.powerCoverage");
+    case "water": return t("ui.tileInfo.waterCoverage");
+    case "sewage": return t("ui.tileInfo.sewageCoverage");
+    case "services": return t("ui.tileInfo.servicesCoverage");
+    case "school": return t("ui.tileInfo.landmarkNeed.school");
+    case "hospital": return t("ui.tileInfo.landmarkNeed.hospital");
+    case "police": return t("ui.tileInfo.landmarkNeed.police");
+    case "pollution": return t("ui.tileInfo.pollBelowThreshold", {value: pollution, threshold: BALANCE.pollution.growthThreshold});
+  }
+}
+
+/**
+ * A landmark (sim/landmarkCapacity.ts): the share of its capacity it runs at, what it is short of (the needs a
+ * lot of its zone grows on), and the rows a lot shows: land value, pollution, fire cover.
+ */
+function landmarkRows(world: World, tx: number, ty: number): string {
+  const b = world.buildingAt(tx, ty);
+  if (!b || !isLandmarkKind(b.kind)) return "";
+  const n = landmarkNeeds(world, b);
+  const pct = Math.round(n.occupancy * 100);
+  const color = n.occupancy >= 1 ? "#7dd87d" : n.occupancy > 0 ? "#e0b050" : "#e07070";
+  let html = `<div class="ti-detail" style="color:${color};font-weight:600">${t("ui.tileInfo.landmarkOccupancy", {pct})}</div>`;
+  const unmet = n.needs.filter((x) => !x.met);
+  if (unmet.length > 0) {
+    const list = unmet.map((x) => landmarkNeedLabel(x.key, n.pollution)).join(t("ui.tileInfo.listSeparator"));
+    html += `<div class="ti-req"><span class="ti-no">${t("common.no")}</span> ${t("ui.tileInfo.landmarkShort", {list})}</div>`;
+  } else html += `<div class="ti-growth-ok">${t("ui.tileInfo.landmarkAllMet")}</div>`;
+  const lvKey = n.landValue < 60 ? "landValue.low" : n.landValue < 110 ? "landValue.medium" : n.landValue < 160 ? "landValue.good" : "landValue.prime";
+  html += `<div class="ti-detail">${t("ui.tileInfo.landValue", {value: n.landValue, label: t(lvKey)})}</div>`;
+  const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
+  if (n.pollution > 0) html += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: n.pollution, label: t(level3(n.pollution))})}</div>`;
+  html += `<div class="ti-detail" style="color:${n.fire ? "#7dd87d" : "#e0b050"}">${t(n.fire ? "ui.tileInfo.landmarkNeed.fireYes" : "ui.tileInfo.landmarkNeed.fireNo")}</div>`;
   return html;
 }
 
@@ -848,6 +888,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       html += capstoneRows(world, tx, ty, building);
       if (building === BUILDING_AIRPORT) html += airportRows(world, tx, ty);
       html += attractionRows(world, tx, ty, building);
+      if (isLandmarkKind(building)) html += landmarkRows(world, tx, ty);
       if (building === BUILDING_STADIUM) html += stadiumRows(world);
       if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 

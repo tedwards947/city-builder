@@ -1,4 +1,5 @@
-// What a landmark's capacity does (sim/landmarkCapacity.ts): residents, tax, growth demand, traffic, exports.
+// What a landmark's capacity does (sim/landmarkCapacity.ts): residents, tax, growth demand, traffic, exports; and its
+// needs: the share of its capacity it runs at (occupancy) and the per-resident running cost of its residents.
 
 import './pcOffBaseline';
 import { describe, it, expect, afterEach } from 'vitest';
@@ -7,8 +8,11 @@ import { BALANCE } from '../data/balance';
 import { landmarkKinds, landmarkRow } from '../sim/landmarks';
 import {
   landmarkLevels, landmarkResidents, landmarkDemandLevels, landmarkTax, landmarkTrafficRow, landmarkTrafficRows,
-  landmarkExportsMult, landmarkWorking, landmarkUtilityLevels,
+  landmarkExportsMult, landmarkWorking, landmarkUtilityLevels, landmarkNeeds, landmarkOccupancy, landmarkPartialOccupancy,
 } from '../sim/landmarkCapacity';
+import { headcountCost } from '../sim/runningCost';
+import { tileInfoHtml } from '../ui/TileInfoPanel';
+import { BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT, BUILDING_SCHOOL } from '../sim/constants';
 import { marketScale, extraDoors, extraTrips } from '../sim/TrafficData';
 import '../sim/buildingTraffic';
 import { EconomySystem } from '../sim/systems/EconomySystem';
@@ -30,13 +34,20 @@ function change(kind: number, patch: object): void {
   Object.assign(BALANCE.landmarks.kinds[kind], patch);
 }
 
-/** A 60k city. The garden tower's need (full services at its site; landmarks.test.ts) is set aside here. */
+/** Every cover a lot can have, on every tile: what the systems would give a well-served city. */
+function serve(w: World): void {
+  const L = w.layers;
+  for (const layer of [L.power, L.water, L.sewage, L.services, L.school, L.hospital, L.police, L.fireStation]) layer.fill(1);
+}
+
+/** A 60k city with every cover (serve). The garden tower's need (full services at its site; landmarks.test.ts) is set aside here. */
 function bigCity(): World {
   const w = landWorld(64);
   w.politics.peakPopulation = 60_000;
   w.budget.money = 1e9;
   w.budget.politicalCapital = 1000;
   change(GARDEN, { needs: undefined });
+  serve(w);
   return w;
 }
 /** Place `kind` at (x, y) with a street along its top side. */
@@ -144,10 +155,17 @@ describe('a landmark in the city', () => {
     };
     const w = bigCity();
     homes(w, 40, 40, 44, 44);
+    // Plants on a street, so the systems below give real power, water and sewage cover (they redraw those layers).
+    for (let x = 14; x <= 40; x++) w.setRoad(x, 9, 1);
+    for (const [x, kind] of [[16, BUILDING_POWER_PLANT], [18, BUILDING_WATER_TOWER], [20, BUILDING_SEWAGE_PLANT]] as const) {
+      if (!new PlaceBuildingCommand(x, 8, kind).execute(w)) throw new Error('plant not placed');
+    }
     const before = demand(w);
     place(w, GARDEN, 10, 10, false);
     expect(demand(w)).toEqual(before);                   // no road: it draws nothing
-    w.setRoad(10, 9, 1);
+    for (let x = 10; x <= 13; x++) w.setRoad(x, 9, 1);
+    demand(w);                                           // cover reaches it along the street
+    expect(landmarkOccupancy(w, w.buildings.find((b) => b.kind === GARDEN)!)).toBe(1);
     const l = landmarkLevels(landmarkRow(GARDEN)!);
     expect(landmarkUtilityLevels(w)).toBeCloseTo(l.homes, 9);
     const after = demand(w);
@@ -166,5 +184,91 @@ describe('a landmark in the city', () => {
     expect(landmarkExportsMult(w)).toBe(1);              // no road yet
     w.setRoad(10, 9, 1);
     expect(marketScale(w, 'exports')).toBe(landmarkRow(HUB)!.exportsMult);
+  });
+});
+
+describe("a landmark's needs", () => {
+  const garden = (w: World) => w.buildings.find((b) => b.kind === GARDEN)!;
+  const tiles = (w: World, kind: number) => { const b = w.buildings.find((x) => x.kind === kind)!; const out: number[] = []; const [sx, sy] = landmarkRow(kind)!.size; for (let y = 0; y < sy; y++) for (let x = 0; x < sx; x++) out.push(w.grid.idx(b.tx + x, b.ty + y)); return out; };
+  const partial = landmarkPartialOccupancy();
+
+  it('runs full with every need met, at a level-2 lot\'s share short of an upper one, empty short of a basic one', () => {
+    expect(partial).toBeCloseTo(BALANCE.growth.levelWeight[2] / BALANCE.growth.levelWeight[BALANCE.growth.maxLevel], 9);
+    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeLessThan(1);
+    const w = bigCity();
+    place(w, GARDEN, 10, 10);
+    const cap = landmarkRow(GARDEN)!.capacity.residents!;
+    expect(landmarkNeeds(w, garden(w)).occupancy).toBe(1);
+    expect(landmarkResidents(w)).toBe(cap);
+    // No school in reach of any of its tiles: held at a level-2 lot's share.
+    for (const i of tiles(w, GARDEN)) w.layers.school[i] = 0;
+    expect(landmarkNeeds(w, garden(w)).needs.find((n) => n.key === 'school')!.met).toBe(false);
+    expect(landmarkOccupancy(w, garden(w))).toBeCloseTo(partial, 9);
+    expect(landmarkResidents(w)).toBe(Math.round(cap * partial));
+    // Cover on one tile of the footprint is enough (as a merged lot's).
+    w.layers.school[tiles(w, GARDEN)[4]] = 1;
+    expect(landmarkOccupancy(w, garden(w))).toBe(1);
+    // Pollution is judged at the worst tile.
+    w.layers.pollution[tiles(w, GARDEN)[0]] = BALANCE.pollution.growthThreshold + 1;
+    expect(landmarkOccupancy(w, garden(w))).toBeCloseTo(partial, 9);
+    w.layers.pollution[tiles(w, GARDEN)[0]] = 0;
+    // No power: it stands empty, and does nothing at all.
+    for (const i of tiles(w, GARDEN)) w.layers.power[i] = 0;
+    expect(landmarkOccupancy(w, garden(w))).toBe(0);
+    expect(landmarkResidents(w)).toBe(0);
+    expect(landmarkTax(w, 1, 1)).toBe(0);
+    expect(landmarkUtilityLevels(w)).toBe(0);
+    let trips = 0;
+    extraTrips(w, 'shopping', (_ri, n) => { trips += n; });
+    expect(trips).toBe(0);
+  });
+
+  it('each zone has the needs its lots grow on: no school or police for industry', () => {
+    const w = bigCity();
+    place(w, GARDEN, 10, 10);
+    place(w, MARKET, 20, 10);
+    place(w, BREWERY, 30, 10);
+    const keys = (kind: number) => landmarkNeeds(w, w.buildings.find((b) => b.kind === kind)!).needs.map((n) => n.key);
+    expect(keys(GARDEN)).toEqual(['road', 'power', 'water', 'sewage', 'services', 'school', 'hospital', 'pollution', 'police']);
+    expect(keys(MARKET)).toEqual(['road', 'power', 'water', 'sewage', 'services', 'pollution', 'police']);
+    expect(keys(BREWERY)).toEqual(['road', 'power', 'water', 'sewage', 'services']);
+    w.layers.police.fill(0);
+    expect(landmarkOccupancy(w, w.buildings.find((b) => b.kind === BREWERY)!)).toBe(1);
+    expect(landmarkOccupancy(w, w.buildings.find((b) => b.kind === MARKET)!)).toBeCloseTo(partial, 9);
+  });
+
+  it('scales its trips by its occupancy', () => {
+    const w = bigCity();
+    place(w, GARDEN, 10, 10);
+    const full = landmarkTrafficRow(landmarkRow(GARDEN)!)!.sends!.shopping!;
+    for (const i of tiles(w, GARDEN)) w.layers.hospital[i] = 0;
+    let trips = 0;
+    extraTrips(w, 'shopping', (_ri, n) => { trips += n; });
+    expect(trips).toBeCloseTo(full * partial, 6);
+  });
+
+  it('its residents are in the per-resident running cost of the services that reach it', () => {
+    const w = bigCity();
+    homes(w, 40, 40, 44, 44);
+    const before = headcountCost(w);
+    place(w, GARDEN, 10, 10);
+    const after = headcountCost(w);
+    const cap = landmarkRow(GARDEN)!.capacity.residents!;
+    expect(after.residents[BUILDING_SCHOOL] - before.residents[BUILDING_SCHOOL]).toBe(cap);
+    expect(after.total).toBeGreaterThan(before.total);
+    for (const i of tiles(w, GARDEN)) w.layers.school[i] = 0;
+    const noSchool = headcountCost(w);
+    expect(noSchool.residents[BUILDING_SCHOOL]).toBe(before.residents[BUILDING_SCHOOL]);
+  });
+
+  it('Inspect shows its occupancy and what it is short of', () => {
+    const w = bigCity();
+    place(w, GARDEN, 10, 10);
+    expect(tileInfoHtml(w, 11, 11)).toContain('Running at 100% of capacity');
+    for (const i of tiles(w, GARDEN)) w.layers.school[i] = 0;
+    const html = tileInfoHtml(w, 11, 11);
+    expect(html).toContain(`Running at ${Math.round(partial * 100)}% of capacity`);
+    expect(html).toContain('A school in reach');
   });
 });

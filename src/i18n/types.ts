@@ -57,6 +57,10 @@ export interface TranslationSchema {
       detailsHintTouchOpen: string;
       allServicesInReach: string;
       unmetLeft: string;
+      landmarkOccupancy: string;
+      landmarkShort: string;
+      landmarkAllMet: string;
+      landmarkNeed: { school: string; hospital: string; police: string; fireYes: string; fireNo: string };
       costs: string;
       jam: {
         one: string; two: string; and: string; at: string; entrance: string;
