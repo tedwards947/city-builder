@@ -76,6 +76,7 @@ export class BuildFreewayCommand extends Command {
   private takeBack(world: World): void {
     world.removeFreeway(this.tx, this.ty);
     for (const { i, veg } of this.trees) world.layers.vegetation[i] = veg;
+    world.fieldVersion++;   // trees back: sim/farmland.ts
   }
 }
 

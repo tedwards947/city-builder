@@ -70,6 +70,8 @@ export interface FarmsteadInfo {
 export interface FarmStatus {
   /** False in a city with no farmstead, in it or round it: then the arrays below are EMPTY (length 0). */
   any: boolean;
+  /** Goes up each time the status is worked out afresh (0 with no farms): what a drawing made from the arrays below is keyed on. */
+  version: number;
   /** Field tiles in all, and those that are alive; farmsteads in the city, and those with a road. */
   tiles: number; alive: number; farms: number; aliveFarms: number;
   /** Per tile: 0 not a field, 1 a field whose farmstead has no road, 2 alive. */
@@ -82,13 +84,22 @@ export interface FarmStatus {
   byFarm: Map<number, FarmsteadInfo>;
 }
 
-const NONE: FarmStatus = { any: false, tiles: 0, alive: 0, farms: 0, aliveFarms: 0, state: new Uint8Array(0), owner: new Int32Array(0), country: new Uint8Array(0), byFarm: new Map() };
+const NONE: FarmStatus = { any: false, version: 0, tiles: 0, alive: 0, farms: 0, aliveFarms: 0, state: new Uint8Array(0), owner: new Int32Array(0), country: new Uint8Array(0), byFarm: new Map() };
 // What is remembered for a world. The three map-sized arrays are made once and used again on every run: a run
 // wipes only the cells the last one wrote (`touched`) and walks only the cells the farmsteads work, never the
-// whole map (grid.edits changes whenever any lot grows, so in a growing city this runs most ticks).
+// whole map.
+// The key is everything that can change the answer and nothing that cannot: NOT grid.edits, which moves whenever a
+// lot grows (a run cost a grown 512 city with 9 farmsteads about 7 ms a tick that way; ENGINEER 3, 2026-12-13).
+//   layout   world.layoutVersion: a road, zone or building added or removed (and every undo: restoreTile)
+//   rails    world.railVersion + world.freewayVersion: ground track, and a freeway clearing trees
+//   fields   world.fieldVersion: trees and water changed by their own tools
+//   annex    world.annex.version: land bought, countryside farmsteads and roads
+//   farms    how many buildings and countryside farmsteads there are
 interface Remembered {
-  edits: number; annex: number; farms: number; status: FarmStatus;
+  layout: number; rails: number; fields: number; annex: number; farms: number; status: FarmStatus;
   state: Uint8Array | null; owner: Int32Array | null; country: Uint8Array | null; touched: number[];
+  /** How many times the status has been worked out for this world. */
+  runs: number;
 }
 const cache = new WeakMap<World, Remembered>();
 
@@ -107,17 +118,20 @@ function hasFarmstead(world: World): boolean {
 }
 
 /**
- * The farms as the map stands (cached until the map, the owned land or the farmsteads change). `state`, `owner`
- * and `country` are the SAME arrays from one run to the next, rewritten in place: do not keep a reference to tell
- * whether something changed (key on world.grid.edits, world.annex.version and world.buildings.length).
+ * The farms as the map stands (cached until a road, zone, building, track, tree, water, the owned land or the
+ * farmsteads change: see Remembered). `state`, `owner` and `country` are the SAME arrays from one run to the next,
+ * rewritten in place: do not keep a reference to tell whether something changed (compare `version`, which goes
+ * up on every run).
  */
 export function farmStatus(world: World): FarmStatus {
   const a = world.annex, country = a?.farmsteads ?? [];
   let mem = cache.get(world);
   const farms = world.buildings.length + country.length;
-  if (mem && mem.edits === world.grid.edits && mem.annex === (a?.version ?? 0) && mem.farms === farms) return mem.status;
-  if (!mem) { mem = { edits: 0, annex: 0, farms: 0, status: NONE, state: null, owner: null, country: null, touched: [] }; cache.set(world, mem); }
-  mem.edits = world.grid.edits; mem.annex = a?.version ?? 0; mem.farms = farms;
+  const rails = world.railVersion + world.freewayVersion;
+  if (mem && mem.layout === world.layoutVersion && mem.rails === rails && mem.fields === world.fieldVersion && mem.annex === (a?.version ?? 0) && mem.farms === farms) return mem.status;
+  if (!mem) { mem = { layout: 0, rails: 0, fields: 0, annex: 0, farms: 0, status: NONE, state: null, owner: null, country: null, touched: [], runs: 0 }; cache.set(world, mem); }
+  mem.layout = world.layoutVersion; mem.rails = rails; mem.fields = world.fieldVersion; mem.annex = a?.version ?? 0; mem.farms = farms;
+  mem.runs++;
   const { width, height } = world.grid, n = width * height, cols = Math.ceil(width / FIELD_CELL);
   // Wipe what the last run wrote: its cells, a row at a time.
   if (mem.state && mem.state.length === n) {
@@ -133,7 +147,7 @@ export function farmStatus(world: World): FarmStatus {
   if (mine.length + country.length === 0) { mem.status = NONE; return NONE; }
   const state = mem.state ??= new Uint8Array(n), owner = mem.owner ??= new Int32Array(n), far = mem.country ??= new Uint8Array(n);
   const mask = ownedMask(world), lanes = a?.roads, touched = mem.touched, seen = new Set<number>();
-  const status: FarmStatus = { any: true, tiles: 0, alive: 0, farms: mine.length, aliveFarms: 0, state, owner, country: far, byFarm: new Map() };
+  const status: FarmStatus = { any: true, version: mem.runs, tiles: 0, alive: 0, farms: mine.length, aliveFarms: 0, state, owner, country: far, byFarm: new Map() };
   /** Each tile of `cell` a field could be on: off the lanes, dry, clear, empty, and no country road. */
   const cellTiles = (cell: number, each: (i: number) => void) => {
     if (!seen.has(cell)) { seen.add(cell); touched.push(cell); }
