@@ -134,6 +134,10 @@ export const zh: DeepPartial<TranslationSchema> = {
       detailsHintTouchOpen: "点按收起详情",
       allServicesInReach: "✓ 所有服务都在范围内",
       unmetLeft: "{n}/{total} 项未满足，升到 {level} 级所需：{list}",
+      landmarkOccupancy: "以 {pct}% 的容量运行",
+      landmarkShort: "缺少：{list}",
+      landmarkAllMet: "需求已全部满足：满负荷运行",
+      landmarkNeed: { school: "范围内有学校", hospital: "范围内有医院", police: "警力覆盖", fireYes: "消防覆盖：有", fireNo: "消防覆盖：无" },
       costs: "成本：${amount}/天",
       jam: {
         one: "拥堵：主要是{who}，前往{where}。",

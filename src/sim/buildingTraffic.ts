@@ -14,6 +14,8 @@
 // footprint (World.buildingAccessRoads); what it takes or sends is shared
 // evenly between them, so a long building on one road has a door at every
 // tile of that road it touches. A building with no access road does nothing.
+// A landmark takes and sends at its occupancy (sim/landmarkCapacity.ts); every
+// other building at its full row.
 //
 // A new building needs only a row in the table. The seaport is the exception:
 // its trade depends on open water, so it has its own rules (sim/seaport.ts).
@@ -23,7 +25,7 @@
 
 import type { World, BuildingEntity } from './World';
 import { BALANCE, type BuildingTrafficRow } from '../data/balance';
-import { landmarkTrafficRows } from './landmarkCapacity';
+import { landmarkTrafficRows, landmarkOccupancy } from './landmarkCapacity';
 import { MARKET_DEFS, addDoorProvider, addTripProvider, servedAtDoors, marketWeight, type MarketKey } from './TrafficData';
 
 // The landmarks' rows are worked out from their capacity (sim/landmarkCapacity.ts), not listed in the table.
@@ -41,14 +43,16 @@ function accessRoads(world: World, b: BuildingEntity): number[] {
   return roads;
 }
 
-/** Call `fn` for every building whose kind has a row and that a street or avenue reaches. */
-function eachConnected(world: World, fn: (row: BuildingTrafficRow, roads: number[]) => void): void {
+/** Call `fn` for every building whose kind has a row, that a street or avenue reaches and that is running, with the share of its row it runs at (a landmark's occupancy; 1 for the rest). */
+function eachConnected(world: World, fn: (row: BuildingTrafficRow, roads: number[], scale: number) => void): void {
   const rows = table();
   for (const b of world.buildings) {
     const row = rows[b.kind];
     if (!row) continue;
     const roads = accessRoads(world, b);
-    if (roads.length > 0) fn(row, roads);
+    if (roads.length === 0) continue;
+    const scale = landmarkOccupancy(world, b);
+    if (scale > 0) fn(row, roads, scale);
   }
 }
 
@@ -66,19 +70,19 @@ function anyRow(part: 'takes' | 'sends' | 'incomePerTrip', market?: MarketKey): 
 
 addDoorProvider((world, market, add) => {
   if (!anyRow('takes', market)) return;
-  eachConnected(world, (row, roads) => {
+  eachConnected(world, (row, roads, scale) => {
     const capacity = row.takes?.[market];
     if (!(capacity! > 0)) return;
-    for (const ri of roads) add(ri, capacity! / roads.length);
+    for (const ri of roads) add(ri, capacity! * scale / roads.length);
   });
 });
 
 addTripProvider((world, market, add) => {
   if (!anyRow('sends', market)) return;
-  eachConnected(world, (row, roads) => {
+  eachConnected(world, (row, roads, scale) => {
     const trips = row.sends?.[market];
     if (!(trips! > 0)) return;
-    for (const ri of roads) add(ri, trips! / roads.length);
+    for (const ri of roads) add(ri, trips! * scale / roads.length);
   });
 });
 
@@ -91,12 +95,12 @@ export function buildingTripIncome(world: World): number {
   const traffic = world.traffic;
   if (!traffic || !anyRow('incomePerTrip')) return 0;
   let income = 0;
-  eachConnected(world, (row, roads) => {
+  eachConnected(world, (row, roads, scale) => {
     if (!row.incomePerTrip || !row.takes) return;
     for (const def of MARKET_DEFS) {
       const perTrip = row.incomePerTrip[def.key], capacity = row.takes[def.key];
       if (!(perTrip! > 0) || !(capacity! > 0)) continue;
-      income += servedAtDoors(roads, traffic[def.key].field, capacity!) / marketWeight(def) * perTrip!;
+      income += servedAtDoors(roads, traffic[def.key].field, capacity! * scale) / marketWeight(def) * perTrip!;
     }
   });
   return income;
@@ -142,16 +146,18 @@ export function buildingTripsAt(world: World, tx: number, ty: number): BuildingT
   if (!b || !row) return null;
   const roads = accessRoads(world, b);
   const out: BuildingTrips = { connected: roads.length > 0, takes: [], sends: [], income: 0 };
+  const scale = landmarkOccupancy(world, b);
   for (const def of MARKET_DEFS) {
     const capacity = row.takes?.[def.key];
     if (capacity! > 0) {
-      const trips = servedAtDoors(roads, world.traffic?.[def.key].field, capacity!) / marketWeight(def);
-      out.takes.push({ market: def.key, trips, capacity: capacity! });
+      const room = capacity! * scale;
+      const trips = room > 0 ? servedAtDoors(roads, world.traffic?.[def.key].field, room) / marketWeight(def) : 0;
+      out.takes.push({ market: def.key, trips, capacity: room });
       const perTrip = row.incomePerTrip?.[def.key];
       if (perTrip! > 0) out.income += trips * perTrip!;
     }
     const sent = row.sends?.[def.key];
-    if (sent! > 0) out.sends.push({ market: def.key, trips: roads.length > 0 ? sent! : 0 });
+    if (sent! > 0) out.sends.push({ market: def.key, trips: roads.length > 0 ? sent! * scale : 0 });
   }
   return out;
 }
