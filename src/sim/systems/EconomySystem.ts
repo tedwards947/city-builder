@@ -18,6 +18,7 @@ import { buildingTripIncome } from '../buildingTraffic';
 import { leisureTicketIncome } from '../leisureTraffic';
 import { eventTicketIncome } from '../eventDays';
 import { headcountCost } from '../runningCost';
+import { farmIncome } from '../farmland';
 
 export class EconomySystem {
   private _inDebt = false;
@@ -92,6 +93,7 @@ export class EconomySystem {
     income += eventTicketIncome(world);
     income += railFareIncome(world);
     income += visitorSpendingIncome(world) * festivalSpendingMult(world);    // shoppers from outside: 0 with no open point (× exactly 1 without a festival)
+    if (world.farm) income += farmIncome(world);   // farmland beside a road (sim/farmland.ts): only in a city that has some
     noteIncomeBeforeTaxLevel(world, taxBase, income - taxed);
     // A road on land the city does not own (the highway laid for it from the edge: sim/annex.ts) costs it nothing.
     const mine = ownedMask(world);
