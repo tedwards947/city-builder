@@ -23,7 +23,7 @@ PC finally has three uses that pull against each other: annexing, bulldozing for
 - **Edge connections come pre-built** through the countryside to the starting area and work from day one. The land around them stays unowned until bought.
 
 ## 1. Annexing (ENG3: L, with the cost included)
-**Plots.** The map is cut into square plots. You may buy any plot touching land you own.
+**Plots.** The map is cut into plots (blob-shaped, see the second round of decisions; the square options below are superseded). You may buy any plot touching land you own.
 
 | Map | Option A: map ÷ 8 (64 plots) | Option B: fixed 32×32 |
 |---|---|---|
@@ -57,11 +57,27 @@ The festival prototype grows into events with **several venues**, e.g. Olympics:
 3. **Countryside phase 1** (engine generation, graphics ground art through the two art gates), then phases 2 and 3.
 4. **The first multi-venue event** alongside 3, building on the festival.
 
-## Open questions for the owner
-1. **Plot size:** A (every map 8×8) or B (fixed 32×32)? Recommended: A.
-2. **Annexing undo:** none (recommended), or sell plots back at a loss?
-3. **Does buying land need a rung?** E.g. the outer ring of plots only after Metropolis. Recommended: no gate at first, price alone; add one if playtests show land rushes.
-4. **Which first multi-venue event:** a smaller "Games" at 100k, or wait for the Olympics at 250k–500k? Recommended: a smaller one at 100k, so most players see it.
+## Decided (owner, 2026-12-12, second round)
+1. **Plots are blobs, not squares:** shaped like neighborhoods, which is more interesting and closer to real life, but **not gory** (smooth edges, no slivers). Size to be set: roughly **4× an average district**, scaled by map size. This replaces options A and B above. ENG3 to measure the average district on each map size and propose blob sizes.
+2. **No undo** for buying a plot.
+3. **No rung gate** on buying land at first; price alone. Revisit if playtests show land rushes.
+4. **The first event is a small-city one:** a **county fair** or **farmers market** (or similar), not a Games. The Olympics stays the big late one.
+
+## Decided (owner, 2026-12-12, third round)
+- **Plot borders follow nature** (rivers, coast, forest edges) where they're close. **Plots are fixed at map creation** and never move.
+- **Showing land:** a soft border line always; a **Land view** shows each plot's price and contents; click a plot there to buy it.
+- **When you buy a plot:** forest stays until you build; country roads and small businesses join the city as they are; anything else clears by ordinary bulldozing.
+- **Farmland:**
+  - Scenery that earns a **modest** income while left untouched (owner: "modest!").
+  - Paving it over costs a **small** amount of PC.
+  - **Players can zone farmland.** A farm blob doesn't need every tile on a road: if one tile of a connected farm blob touches a road, the whole blob is alive.
+  - No full food system for now.
+- **County fair:**
+  - The first event, unlocking at the 20k City rung.
+  - Bidding costs a little money and PC.
+  - Targets: a fairground site (it can become a park afterwards), parking or a bus line, and a target number of visitors within about a game year.
+  - Runs on the festival prototype's crowd traffic.
+  - A farmers market is a smaller, repeating version.
 
 ## Risks (ENGINEER 3's survey, 2026-12-12)
 - **The pre-built highway** is new map-generation code: it must be free, protected and count as joined.
