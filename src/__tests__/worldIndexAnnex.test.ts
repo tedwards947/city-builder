@@ -26,7 +26,7 @@ describe('the built-up area with land to buy', () => {
   it('lists every road but leaves the bare roads on land not owned out of the area, until their plot is bought', () => {
     const w = game(23), W = 256, mask = ownedMask(w)!, rc = w.layers.roadClass;
     const unowned = [...rc.keys()].filter((i) => rc[i] !== ROAD_NONE && mask[i] === 0);
-    expect(unowned.length).toBeGreaterThan(500);                          // the country roads
+    expect(unowned.length).toBeGreaterThan(10);                           // the edge highway (country roads are scenery now, not road tiles: sim/countryRoads.ts)
     const index = w.index, listed = new Set(Array.from(index.roads.subarray(0, index.roadCount)));
     for (const i of unowned) expect(listed.has(i)).toBe(true);
     // The area is the owned land's (or less): no unowned road tile lies outside every owned tile's box.

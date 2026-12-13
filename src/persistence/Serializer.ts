@@ -1,6 +1,7 @@
 // Converts a live World to a point-in-time WorldSnapshot and back.
 // All typed arrays are copied (not referenced) so the snapshot is immutable.
 
+import { adoptCountryRoads } from '../sim/countryRoads';
 import { packAnnex, unpackAnnex } from '../sim/annex';
 import { cleanDistricts, packDistrictPatches, unpackDistrictPatches } from '../sim/districts';
 import { cleanLots } from '../sim/lots';
@@ -147,6 +148,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.districts = cleanDistricts(snapshot.namedDistricts, snapshot.width * snapshot.height);
   world.districtOwn = unpackDistrictPatches(world, snapshot.districtPatches);
   world.annex = unpackAnnex(world, snapshot.annex);
+  adoptCountryRoads(world);   // a save from when country roads were real street tiles (sim/countryRoads.ts)
   world.nextHappeningId = Math.max(1, Math.floor(Number(snapshot.nextHappeningId) || 1), ...world.happenings.map((h) => h.id + 1));
   world.disasters = cleanLevel(snapshot.disasters);
   world.disasterNotBefore = Math.max(0, Number(snapshot.disasterNotBefore) || 0);
