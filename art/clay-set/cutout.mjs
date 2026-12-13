@@ -722,7 +722,10 @@ const LANDMARKS = [
   // Its yard stood on a thick clay plinth (soil, a stone strip and a dark edge, y 867–935 of the raw): cut below
   // the yard's front edge so it meets the ground (owner, 2026-12-09: "it needs to be flush with the ground").
   { src: 'logistics-hub', w: 6, d: 4, cutBelow: 867, untint: true, trimRight: true },
-  // Mudweiser (5×4) is held (owner, 2026-12-09): its in-scale picture lost the brick facade he liked; placeholder.
+  // Mudweiser (owner, 2026-12-12: "free hand fix first"): the in-scale v3 painting with v2's materials put on by hand
+  // (review/lm-art/mudweiser-fix.html): raised to about 14 floors (owner: "taller"), concrete roofs, v2's brick
+  // facade at about its own proportions, v2's weathered silos. Its plot stood on a soil plinth (y 941–985 of the raw): cut below the slab's edge.
+  { src: 'mudweiser', w: 5, d: 4, cutBelow: 939 },
 ];
 mkdirSync(join(GAME_OUT, 'landmarks'), { recursive: true });
 for (const { src, w, d, untint, trimRight, cutBelow, sides } of LANDMARKS) {
