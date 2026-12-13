@@ -836,6 +836,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       note: {
         budgetRed: "支出が収入を上回っています。小さな町ではよくあることです。住民が移り住むと税収も増えるので、大丈夫です。",
         budgetBlack: "黒字です。いいですね！",
+        fireTip: "消防署も早めに建ててください。ないと、汚染する工場が火事を起こし、廃墟になることがあります。",
         budgetDebt: "負債を長く抱えすぎないでください。さもないと議会に罷免されます。",
       },
       progress: {

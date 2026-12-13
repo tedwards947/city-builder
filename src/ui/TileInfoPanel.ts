@@ -476,7 +476,7 @@ export function capstoneRows(world: World, tx: number, ty: number, kind: number)
   if (!row) return "";
   let html = "";
   if (isServiceCapstone(kind)) html += `<div class="ti-detail">${t("ui.tileInfo.coverageWholeCity")}</div>`;
-  else html += `<div class="ti-detail">${t(row.need === "sewage" ? "ui.tileInfo.capacity" : "ui.tileInfo.output", {amount: row.output ?? 0})}</div>`;
+  else html += `<div class="ti-detail">${t(row.need === "sewage" ? "ui.tileInfo.capacity" : "ui.tileInfo.output", {amount: (row.output ?? 0).toLocaleString("en-US")})}</div>`;
   const served = capstoneResidents(world, world.stats.population, (b) => residentsCoveredBy(world, b))[kind] ?? 0;
   const day = BALANCE.ticksPerDay, fixed = buildingUpkeep(kind) * day;
   const extra = (headcountCost(world).capstones[kind] ?? 0) * day;
@@ -880,18 +880,18 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (students) html += `<div class="ti-detail">${students}</div>`;
       if (seats || UTILITY_OF[building]) html += runningCostRows(world, building, seats?.seated ?? 0);
       if (building === BUILDING_POWER_PLANT) {
-        html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: BALANCE.power.plantOutput})}</div>`;
+        html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: (BALANCE.power.plantOutput).toLocaleString("en-US")})}</div>`;
       }
       if (building === BUILDING_WATER_TOWER) {
-        html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: BALANCE.water.towerOutput})}</div>`;
+        html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: (BALANCE.water.towerOutput).toLocaleString("en-US")})}</div>`;
       }
       if (building === BUILDING_SEWAGE_PLANT) {
-        html += `<div class="ti-detail">${t("ui.tileInfo.capacity", {amount: BALANCE.sewage.plantOutput})}</div>`;
+        html += `<div class="ti-detail">${t("ui.tileInfo.capacity", {amount: (BALANCE.sewage.plantOutput).toLocaleString("en-US")})}</div>`;
       }
       // The large plants (several tiles): the same lines from any of their tiles.
-      if (building === BUILDING_LARGE_POWER_PLANT) html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: BALANCE.power.largePlantOutput})}</div>`;
-      if (building === BUILDING_LARGE_WATER_PLANT) html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: BALANCE.water.largePlantOutput})}</div>`;
-      if (building === BUILDING_LARGE_SEWAGE_PLANT) html += `<div class="ti-detail">${t("ui.tileInfo.capacity", {amount: BALANCE.sewage.largePlantOutput})}</div>`;
+      if (building === BUILDING_LARGE_POWER_PLANT) html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: (BALANCE.power.largePlantOutput).toLocaleString("en-US")})}</div>`;
+      if (building === BUILDING_LARGE_WATER_PLANT) html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: (BALANCE.water.largePlantOutput).toLocaleString("en-US")})}</div>`;
+      if (building === BUILDING_LARGE_SEWAGE_PLANT) html += `<div class="ti-detail">${t("ui.tileInfo.capacity", {amount: (BALANCE.sewage.largePlantOutput).toLocaleString("en-US")})}</div>`;
       html += capstoneRows(world, tx, ty, building);
       if (building === BUILDING_AIRPORT) html += airportRows(world, tx, ty);
       html += attractionRows(world, tx, ty, building);
