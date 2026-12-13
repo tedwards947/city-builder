@@ -96,6 +96,7 @@ export const en: TranslationSchema = {
       landmarkOccupancy: "Running at {pct}% of capacity",
       landmarkShort: "Short of: {list}",
       landmarkAllMet: "Every need met: running at full capacity",
+      landmarkSeated: "{service}: {seated} of {n} residents have a place",
       landmarkNeed: { school: "A school in reach", hospital: "A hospital in reach", police: "Police cover", fireYes: "Fire cover: yes", fireNo: "Fire cover: none" },
       costs: "Costs: ${amount}/day",
       jam: {

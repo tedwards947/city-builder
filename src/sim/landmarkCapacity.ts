@@ -30,13 +30,16 @@
 //           runs at a level-2 lot's share of a full one (levelWeight(2) ÷ levelWeight(maxLevel): 2/3).
 //   All met: full capacity. Landmark tiles are not zoned, so they carry no crime, education or sickness of
 //   their own: police, school and hospital cover stand for them (what lowers those on a lot).
+//   SEATS: a residential landmark takes seats at schools, hospitals and police and fire stations as homes do,
+//   split over the buildings around it (sim/landmarkSeats.ts). Its police, school and hospital needs are met
+//   when every resident has a place, as a home's are when it is seated; until ServiceSystem has seated the city
+//   once, reach alone decides. It asks for seats for its whole capacity once it has a road, power and water.
 // The occupancy scales everything above: residents, tax, demand, traffic and the utilities it draws.
 //
 //   running cost   its residents (× occupancy) are in the services' per-resident running cost
-//                  (sim/runningCost.ts headcountCost) for every kind whose cover reaches its footprint.
+//                  (sim/runningCost.ts headcountCost): for a kind with seats, the share that has a place;
+//                  for the rest, all of them if the kind's cover reaches its footprint.
 //
-// Not yet: a landmark's residents take no school or hospital SEATS (seating gives a whole home one building's
-// seats, and a landmark is thousands of residents on one site: it needs a split-seating rule of its own).
 // Every number is read live; nothing is saved.
 
 import type { World, BuildingEntity } from './World';
@@ -45,7 +48,8 @@ import { levelWeight } from './lots';
 import { footprintTiles } from './buildingShapes';
 import { setMarketScale } from './TrafficData';
 import { landmarkRow, isLandmarkKind } from './landmarks';
-import { ZONE_R, ZONE_C, ZONE_I } from './constants';
+import { ZONE_R, ZONE_C, ZONE_I, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL } from './constants';
+import { landmarkSeats, type SeatGroup } from './landmarkSeats';
 
 /** Residents one level of homes stands for (a level-3 tile's, per level). */
 function residentsPerLevel(): number {
@@ -79,6 +83,44 @@ export interface LandmarkNeeds {
   occupancy: number;
   /** Shown, not needs: fire cover, the worst pollution and the mean land value on its footprint. */
   fire: boolean; pollution: number; landValue: number;
+  /** Per kind with seats (police, fire, school, hospital), its residents with a place: empty until the city is seated, or with no residents. */
+  seats: { kind: number; seated: number; residents: number }[];
+}
+
+/** The kinds a landmark's residents take seats at (each only while it has a capacity: landmarkSeats says). */
+const SEAT_KINDS = [BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL] as const;
+
+/** Whether a landmark has the BASIC needs (a street or avenue, power, water) on its footprint. */
+function basicNeedsMet(world: World, b: BuildingEntity, tiles: readonly number[]): boolean {
+  if (!landmarkWorking(world, b)) return false;
+  const L = world.layers;
+  let power = false, water = false;
+  for (const i of tiles) { power ||= L.power[i] !== 0; water ||= L.water[i] !== 0; }
+  return power && water;
+}
+
+/**
+ * The residential landmarks as seating groups (sim/landmarkSeats.ts): those with the basic needs, asking for
+ * a place for their whole capacity. Empty for a city with none (the usual case: the seating is as before).
+ */
+export function landmarkSeatGroups(world: World): SeatGroup[] {
+  let out: SeatGroup[] | null = null;
+  const { width, height } = world.grid;
+  for (const b of world.buildings) {
+    const row = landmarkRow(b.kind);
+    const residents = row ? Math.max(0, row.capacity.residents ?? 0) : 0;
+    if (residents <= 0) continue;
+    const tiles = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [];
+    if (basicNeedsMet(world, b, tiles)) (out ??= []).push({ anchor: b.ty * width + b.tx, tiles, residents });
+  }
+  return out ?? NO_GROUPS;
+}
+const NO_GROUPS: SeatGroup[] = [];
+
+/** The share of landmark `b`'s residents with a place at a `kind` building, or null when reach decides (see the top). */
+export function landmarkSeatShare(world: World, b: BuildingEntity, kind: number): number | null {
+  const s = landmarkSeats(world, b.ty * world.grid.width + b.tx, kind);
+  return s ? s.seated / s.residents : null;
 }
 
 /** The share of a full landmark that runs with an upper need unmet: a level-2 lot's against a full one. */
@@ -99,6 +141,12 @@ export function landmarkNeeds(world: World, b: BuildingEntity, row: LandmarkRow 
     if (L.pollution[i] > pollution) pollution = L.pollution[i];
     lv += L.landValue[i];
   }
+  // A kind with seats: every resident has a place; otherwise (no seating yet, no residents) reach.
+  const anchor = b.ty * width + b.tx;
+  const seats: LandmarkNeeds['seats'] = [];
+  for (const kind of SEAT_KINDS) { const s = landmarkSeats(world, anchor, kind); if (s) seats.push({ kind, ...s }); }
+  const seated = (kind: number, reach: boolean) => { const s = seats.find((x) => x.kind === kind); return s ? s.seated >= s.residents - 1e-6 : reach; };
+  school = seated(BUILDING_SCHOOL, school); hospital = seated(BUILDING_HOSPITAL, hospital); police = seated(BUILDING_POLICE, police); fire = seated(BUILDING_FIRE, fire);
   const zone = row.zone === 'R' ? ZONE_R : row.zone === 'C' ? ZONE_C : ZONE_I;
   const needs: LandmarkNeeds['needs'] = [
     { key: 'road', met: landmarkWorking(world, b), basic: true },
@@ -110,7 +158,7 @@ export function landmarkNeeds(world: World, b: BuildingEntity, row: LandmarkRow 
   if (zone === ZONE_R) needs.push({ key: 'school', met: school, basic: false }, { key: 'hospital', met: hospital, basic: false });
   if (zone !== ZONE_I) needs.push({ key: 'pollution', met: pollution <= BALANCE.pollution.growthThreshold, basic: false }, { key: 'police', met: police, basic: false });
   const occupancy = needs.some((n) => n.basic && !n.met) ? 0 : needs.some((n) => !n.met) ? landmarkPartialOccupancy() : 1;
-  return { needs, occupancy, fire, pollution, landValue: tiles.length > 0 ? Math.round(lv / tiles.length) : 0 };
+  return { needs, occupancy, fire, pollution, landValue: tiles.length > 0 ? Math.round(lv / tiles.length) : 0, seats };
 }
 
 /** The share of its capacity landmark `b` runs at now (0–1). 1 for any building that is not a landmark. */
@@ -139,13 +187,16 @@ export function landmarkResidents(world: World): number {
   return n;
 }
 
-/** Each working landmark's residents (at its occupancy) and the tiles of its footprint: for the per-resident running cost. */
-export function landmarkHomes(world: World): { residents: number; tiles: number[] }[] {
-  const out: { residents: number; tiles: number[] }[] = [];
+/**
+ * Each working landmark's residents (at its occupancy), the tiles of its footprint, and per seat kind the share
+ * of them with a place (null where reach decides): for the per-resident running cost.
+ */
+export function landmarkHomes(world: World): { residents: number; tiles: number[]; seatShare: (kind: number) => number | null }[] {
+  const out: { residents: number; tiles: number[]; seatShare: (kind: number) => number | null }[] = [];
   const { width, height } = world.grid;
   for (const { b, row, occ } of working(world)) {
     const residents = Math.round(Math.max(0, row.capacity.residents ?? 0) * occ);
-    if (residents > 0) out.push({ residents, tiles: footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [] });
+    if (residents > 0) out.push({ residents, tiles: footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [], seatShare: (kind) => landmarkSeatShare(world, b, kind) });
   }
   return out;
 }

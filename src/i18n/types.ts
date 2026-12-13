@@ -60,6 +60,7 @@ export interface TranslationSchema {
       landmarkOccupancy: string;
       landmarkShort: string;
       landmarkAllMet: string;
+      landmarkSeated: string;
       landmarkNeed: { school: string; hospital: string; police: string; fireYes: string; fireNo: string };
       costs: string;
       jam: {
