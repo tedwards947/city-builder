@@ -34,7 +34,7 @@ import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import { landmarkNeedParams, landmarkToolKind, type LandmarkNeed } from './sim/landmarks';
 import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
-import { startHappening, type DisasterLevel } from './sim/happenings';
+import { startHappening, liveHappenings, type DisasterLevel } from './sim/happenings';
 import { HEATWAVE } from './sim/heatwave';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
@@ -195,6 +195,8 @@ const state = {
 // you clear about a quarter of its homes, refills in about 30 days, and a clearance spills 0.15 onto each
 // neighbour. Only demolition is refused; projects are charged but go ahead. Text only: a row in Inspect and the
 // refusal toast. Without ?trust=on shipped play is unchanged (?debug=true alone no longer turns it on).
+// Disasters are paused: without ?debug=true every city plays with them Off, whatever its save says (sim/happenings.ts).
+if (!DEBUG) Object.assign(BALANCE.disasters, { enabled: false });
 // Named districts (sim/districts.ts) are debug-only for now: a name is permanent once given.
 if (DEBUG) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts) is behind ?annex=1 until the owner has played it. A city begun with it keeps its plots without the flag.
@@ -1462,7 +1464,7 @@ function updatePanels(now: number): void {
   }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   badgeTooltip.update(currentTool === 'inspect');
-  requestLogState.open = state.world.politics.requests.length + state.world.happenings.length;   // a happening in progress counts on the tile's badge
+  requestLogState.open = state.world.politics.requests.length + liveHappenings(state.world).length;   // a happening in progress counts on the tile's badge
   requestLogState.festival = state.world.festival?.phase === 'bid';
   toolbar.syncShown();
   requestLog.update();

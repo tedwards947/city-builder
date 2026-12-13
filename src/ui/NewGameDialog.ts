@@ -89,7 +89,8 @@ export class NewGameDialog {
       });
     });
 
-    // Disasters
+    // Disasters: paused, so the choice shows only with ?debug=true and a new city is Off.
+    if (!DEBUG) this.el.querySelector<HTMLElement>('[data-disasters]')?.closest<HTMLElement>('.field')?.style.setProperty('display', 'none');
     this.el.querySelectorAll<HTMLButtonElement>('[data-disasters]').forEach(btn => {
       btn.addEventListener('click', () => {
         this.selectedDisasters = btn.dataset.disasters as DisasterLevel;
