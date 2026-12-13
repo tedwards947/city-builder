@@ -965,6 +965,7 @@
  "ui.tutorial.service.park": "park",
  "ui.tutorial.note.budgetRed": "You're spending more than you earn. That's normal for a young town: taxes grow as people move in, so you'll get there.",
  "ui.tutorial.note.budgetBlack": "You're in the black. Nice!",
+ "ui.tutorial.note.fireTip": "Add a fire station soon, too. Without one, polluting factories can catch fire and be abandoned.",
  "ui.tutorial.note.budgetDebt": "Just don't stay deep in debt for long, or the council will vote you out.",
  "ui.tutorial.progress.streets": "Street tiles",
  "ui.tutorial.progress.homes": "Home tiles",

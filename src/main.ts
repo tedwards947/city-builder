@@ -279,6 +279,7 @@ const milestoneBanner = new MilestoneBanner(document.getElementById('game')!, (t
 const demandChart = new DemandChart();
 
 const store   = new LocalStore();
+void store.warm();
 // Old saves without vibe layers get them seeded on load. bootstrapVibes keeps
 // no state, so a throwaway VibeSystem is enough.
 const manager = new SaveManager(store, 'local', {
@@ -1553,7 +1554,7 @@ function updatePanels(now: number): void {
   }
   // Demand / supply; red while demand outruns supply.
   const utility = (el: HTMLElement, demand: number, supply: number) => {
-    setHud(el, `${demand} / ${supply}`);
+    setHud(el, `${demand.toLocaleString('en-US')} / ${supply.toLocaleString('en-US')}`);
     el.classList.toggle('short', demand > supply);
   };
   const stats = state.world.stats;

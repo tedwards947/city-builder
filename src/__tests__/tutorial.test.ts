@@ -143,6 +143,24 @@ describe('the tutorial step list', () => {
     expect(step('power').target?.(w)).toEqual({ area: { x: 7, y: 8, w: 1, h: 1 } });
   });
 
+  it('power: if the street was carried over the marker, the spot moves to a free tile beside a street', () => {
+    const w = stubWorld();
+    w.markers.push({ x: 7, y: 10, kind: 'focus', label: 'power' });
+    for (let x = 5; x <= 12; x++) w.setRoad(x, 10, ROAD_STREET);   // the street runs right over the marker
+    const area = step('power').target!(w)!.area!;
+    const i = w.grid.idx(area.x, area.y);
+    expect(w.layers.roadClass[i]).toBe(0);
+    expect(Math.abs(area.y - 10)).toBe(1);   // beside the street
+  });
+
+  it('services: mentions fire stations unless the card is already asking for one', () => {
+    const w = stubWorld();
+    w.tutorial = { step: 0, service: 'police' };
+    expect(step('services').notes?.(w)).toEqual(['fireTip']);
+    w.tutorial = { step: 0, service: 'fire' };
+    expect(step('services').notes?.(w)).toEqual([]);
+  });
+
   it('grow: forty residents', () => {
     const w = stubWorld();
     w.stats.population = 39;
