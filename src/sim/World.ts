@@ -280,6 +280,10 @@ export class World {
   districtOwn: Int16Array = new Int16Array(0);
   /** Annexing (sim/annex.ts): the map's plots and which the city owns. Null = the whole map is owned (every game until annexing is on, and every older save). */
   annex: AnnexState | null = null;
+  /** Farmland (sim/farmland.ts): 1 on a farm tile. Null = none (every game without annexing, every older save). Saved. */
+  farm: Uint8Array | null = null;
+  /** Goes up when farm tiles are added (what farmStatus's cache is keyed on, with the grid's edits). Not saved. */
+  farmVersion = 0;
   nextHappeningId = 1;
   /** Disasters: Off (the default; no disasters), Mild, Normal or Harsh (DISASTERS_DESIGN.md). Chosen at New City. Saved. */
   disasters: DisasterLevel = 'off';

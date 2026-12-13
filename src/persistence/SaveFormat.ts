@@ -133,6 +133,8 @@ export interface WorldSnapshot {
    * is owned, as in every save from before annexing.
    */
   annex?: { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[] };
+  /** world.farm (sim/farmland.ts): run lengths over the tiles, not-farmland first, alternating. Added without a version bump: missing = no farmland. */
+  farmland?: number[];
   happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];
   nextHappeningId?: number;
   disasters?: string;

@@ -33,6 +33,7 @@ import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY } from './constants';
 import { mulberry32 } from './rng';
 import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
+import { plantPlotFarms } from './farmland';
 
 export interface AnnexState {
   /** Patch size in tiles, and the patch grid. */
@@ -544,6 +545,7 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
   world.budget.politicalCapital -= price.pc;
   a.owned[id] = 1;
   a.version++;
+  plantPlotFarms(world, id);   // its farmland is the city's farms from now on (sim/farmland.ts)
   world.grid.markAllDirty();
   return null;
 }

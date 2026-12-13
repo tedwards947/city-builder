@@ -1142,6 +1142,13 @@ export const BALANCE = {
     targetHalfLifeDays: 360, // half the way to a new target in a game year (about 24 real minutes at 1×)
   },
 
+  // ── Farmland (sim/farmland.ts) ───────────────────────────────────────────────
+  // PLACEHOLDER for the lab and the owner ("modest!"): what a farm tile in a blob beside a road pays a game day.
+  // 0.05: a plot's 2,000 tiles of farmland pay $100 a day.
+  farm: {
+    incomePerTileDay: 0.05,
+  },
+
   // ── Abandonment ──────────────────────────────────────────────────────────────
   // Zones lose conditions long enough → distress accumulates → abandonment.
   // Abandoned tiles generate no income and cannot grow.

@@ -3,6 +3,7 @@
 //
 //   Always       Land the city does not own is lightly dimmed, with a soft line along the edge of what it owns.
 //                Its countryside (sim/countryside.ts) shows as flat tints: farmland straw, desert sand, forest green.
+//                The city's own farm tiles (sim/farmland.ts): gold where their blob is beside a road, dull where not.
 //   Land view    Every plot's edge, the price on each plot that can be bought now, the chosen plot outlined.
 //
 // Drawn by main.ts over the finished map. Nothing is drawn while the whole map is owned (world.annex null).
@@ -11,6 +12,7 @@ import type { World } from '../sim/World';
 import type { Camera } from './Camera';
 import type { AnnexState } from '../sim/annex';
 import { GROUND_FARMLAND, GROUND_FOREST, GROUND_DESERT } from '../sim/countryside';
+import { farmStatus } from '../sim/farmland';
 import { TILE_SIZE } from './Projection';
 import { CJK_SANS } from './canvasFont';
 
@@ -29,6 +31,7 @@ export class LandOverlay {
     if (!a) return;
     if (!this.shapes || this.shapes.state !== a || this.shapes.version !== a.version || this.shapes.chosenId !== chosen) this.shapes = this.build(world, a, chosen);
     const s = this.shapes, ts = TILE_SIZE * camera.zoom;
+    if (world.farm) this.farms(ctx, world, camera);
     ctx.save();
     ctx.translate(camera.worldToScreenX(0), camera.worldToScreenY(0));
     ctx.scale(ts, ts);   // the shapes are in tiles
@@ -54,6 +57,24 @@ export class LandOverlay {
       ctx.fillRect(Math.round(x - w / 2), Math.round(y - 11), Math.round(w), 22);
       ctx.fillStyle = l.can ? 'rgb(255,225,150)' : 'rgb(200,205,210)';
       ctx.fillText(l.text, Math.round(x), Math.round(y));
+    }
+    ctx.restore();
+  }
+
+  /** The city's farm tiles in view, a row's runs at a time. */
+  private farms(ctx: CanvasRenderingContext2D, world: World, camera: Camera): void {
+    const state = farmStatus(world).state, W = world.grid.width, b = camera.visibleTileBounds(world.grid), ts = TILE_SIZE * camera.zoom;
+    const ox = camera.worldToScreenX(0), oy = camera.worldToScreenY(0);
+    ctx.save();
+    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1;) {
+      const v = state[y * W + x];
+      let e = x + 1;
+      while (e <= b.x1 && state[y * W + e] === v) e++;
+      if (v) {
+        ctx.fillStyle = v === 2 ? 'rgba(224,178,40,0.6)' : 'rgba(150,140,110,0.55)';
+        ctx.fillRect(ox + x * ts, oy + y * ts, (e - x) * ts + 0.5, ts + 0.5);
+      }
+      x = e;
     }
     ctx.restore();
   }

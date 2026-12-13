@@ -7,9 +7,9 @@
 //                and desert far from it, with a slow seeded noise bending the line and making pockets of
 //                each, then smoothed so the regions are blobs.
 //   Scenery      Nothing in the simulation reads it. It shows only on land the city does not own
-//                (groundAt): once a plot is bought its farmland and desert are plain buildable land, and its
-//                forest is the trees that stand there, as before. The saved types are kept as made (farmland
-//                zoning, the next job, will want to know where the farms were).
+//                (groundAt). Once a plot is bought its farmland is the city's farm tiles (sim/farmland.ts),
+//                its desert is plain buildable land, and its forest is the trees that stand there, as
+//                before. The saved types are kept as made.
 //
 // The look is a placeholder in render/landOverlay.ts; graphics paints the ground art.
 
