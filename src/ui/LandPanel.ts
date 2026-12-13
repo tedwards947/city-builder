@@ -16,11 +16,15 @@ export interface LandHooks {
   onView: (on: boolean) => void;
   /** Buy was pressed for this plot. */
   onBuy: (plot: number) => void;
+  /** Whether the Farmland tool is the one in hand, and its button was pressed. */
+  farmTool: () => boolean;
+  onFarmTool: () => void;
 }
 
 export class LandPanel {
   private readonly root: HTMLDivElement;
   private readonly button: HTMLButtonElement;
+  private readonly farmButton: HTMLButtonElement;
   private readonly card: HTMLDivElement;
   private on = false;
   private plot = -1;
@@ -39,7 +43,14 @@ export class LandPanel {
     this.button.type = 'button';
     this.button.style.cssText = 'pointer-events:auto;background:rgba(16,22,30,0.94);color:#e8e6df;border:1px solid rgba(255,255,255,0.25);border-radius:16px;padding:6px 14px;font:inherit;cursor:pointer';
     this.button.addEventListener('click', () => this.setView(!this.on));
-    this.root.append(this.card, this.button);
+    this.farmButton = document.createElement('button');
+    this.farmButton.type = 'button';
+    this.farmButton.style.cssText = this.button.style.cssText;
+    this.farmButton.addEventListener('click', () => { this.hooks.onFarmTool(); this.update(); });
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px';
+    row.append(this.button, this.farmButton);
+    this.root.append(this.card, row);
     document.body.appendChild(this.root);
   }
 
@@ -96,12 +107,16 @@ export class LandPanel {
     const p = this.on && this.plot >= 0 ? list[this.plot] : undefined;
     const why: PlotBlocker | null = p ? plotBlocker(w, p.id, list) : 'none';
     const price = p ? plotPrice(w, p.id, list) : null;
-    const key = [this.on, this.plot, a.version, why, price?.money, price?.pc, p?.land, p?.forest, p?.water].join('|');
+    const farming = this.hooks.farmTool();
+    const key = [this.on, this.plot, a.version, why, price?.money, price?.pc, p?.land, p?.forest, p?.water, farming].join('|');
     if (key === this.shown) return;
     this.shown = key;
     this.root.style.display = 'flex';
     this.button.textContent = t('ui.land.view');
     this.button.style.borderColor = this.on ? 'rgb(255,205,90)' : 'rgba(255,255,255,0.25)';
+    this.farmButton.textContent = t('ui.land.farmTool');
+    this.farmButton.title = t('ui.land.farmToolHint');
+    this.farmButton.style.borderColor = farming ? 'rgb(255,205,90)' : 'rgba(255,255,255,0.25)';
     this.card.replaceChildren();
     this.card.style.display = this.on ? 'block' : 'none';
     if (!this.on) return;

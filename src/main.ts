@@ -268,6 +268,8 @@ const landPanel: LandPanel = new LandPanel({
     else if (why === 'funds' || why === 'politicalCapital') notifyRejected(why);
     landPanel.update();
   },
+  farmTool: () => currentTool === 'farmland',
+  onFarmTool: () => setTool(currentTool === 'farmland' ? 'none' : 'farmland'),
 });
 // Sound effects only listen (world events, toolbar and toast DOM); see src/audio/SoundEffects.ts.
 const sfx = new SoundEffects({ camera, getWorld: () => state.world, getSpeed: () => state.scheduler.speed });

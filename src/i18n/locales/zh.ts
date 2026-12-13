@@ -562,6 +562,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       notYet: "请先购买与此地相邻的地块。",
       contents: "土地：{land} 格 · 树木：{forest} · 水域：{water}",
       ground: "农田：{farmland} 格 · 荒漠：{desert}",
+      farmTool: "农田",
+      farmToolHint: "把空地划为农田。道路旁的农田每天有少量收入。在农田上建造会消耗少量政治资本。",
       price: "{money} 与 {pc} 政治资本",
       buy: "购买此地块",
       noUndo: "购买土地无法撤销。",

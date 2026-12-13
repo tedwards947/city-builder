@@ -1152,6 +1152,8 @@ export const BALANCE = {
   // 0.05: a plot's 2,000 tiles of farmland pay $100 a day.
   farm: {
     incomePerTileDay: 0.05,
+    // Political capital to build over one farm tile (a zone, a road, a building, ground track): "small". 0.05: 1 PC for 20 tiles.
+    pavePc: 0.05,
   },
 
   // ── Abandonment ──────────────────────────────────────────────────────────────
