@@ -146,10 +146,16 @@ const landOverlay = new LandOverlay();
  */
 const MAP_DPR_CAP = { desktop: 1.5, touch: 1.5 };
 
-/** The map's pixels per CSS pixel: the screen's, at most MAP_DPR_CAP. The HUD and panels stay at the screen's own. */
+/**
+ * `?mapdpr=1`, `1.5` or `2`: that cap instead of MAP_DPR_CAP, on every screen (owner's pinch test of the zoom speed,
+ * 2026-12-12). Anything else is ignored. Still never above the screen's own ratio.
+ */
+const MAP_DPR_OVERRIDE = ((v) => (v === 1 || v === 1.5 || v === 2 ? v : null))(Number(new URLSearchParams(location.search).get('mapdpr') ?? NaN));
+
+/** The map's pixels per CSS pixel: the screen's, at most MAP_DPR_CAP (or ?mapdpr). The HUD and panels stay at the screen's own. */
 function mapDpr(): number {
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  return Math.min(window.devicePixelRatio || 1, coarse ? MAP_DPR_CAP.touch : MAP_DPR_CAP.desktop);
+  return Math.min(window.devicePixelRatio || 1, MAP_DPR_OVERRIDE ?? (coarse ? MAP_DPR_CAP.touch : MAP_DPR_CAP.desktop));
 }
 
 function resize(): void {
