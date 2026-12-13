@@ -1,125 +1,156 @@
-// Farmland (EXPANSION_DESIGN.md, owner 2026-12-12: "scenery that earns a modest income while left untouched";
-// "if one tile of a connected farm blob touches a road, the whole blob is alive"). Numbers in BALANCE.farm.
+// Farmsteads and their fields (EXPANSION_DESIGN.md; owner 2026-12-13: farm option C, "farmsteads"). Numbers in
+// BALANCE.farm. Nothing here is saved: fields follow from where the farmsteads stand and what the land is.
 //
-//   Farm tiles   world.farm, one byte a tile (1 = farmland), null in a city with none: every older save, every
-//                game without annexing, the golden city. Saved (`farmland`, runs; no version bump).
-//   Where from   Buying a plot (sim/annex.ts buyPlot) turns its FARMLAND ground (sim/countryside.ts) into farm
-//                tiles, where the land is dry, clear and empty. The plot a game starts on has none: it is the
-//                land the city builds on first. Land not owned has no farm tiles: it is scenery.
-//   Gone         A farm tile that something now stands on (a zone, a road, a building, ground track, a tree,
-//                water) is farmland no more: farmStatus drops it. Building over one costs BALANCE.farm.pavePc
-//                of political capital (sim/politics.ts pcQuote, reason 'farmland': zones, roads, buildings,
-//                ground track), and undoing the build brings the farm back (a tile snapshot carries `farm`).
-//   Zoning       ZoneFarmlandCommand makes a clear, empty tile of the city's land farmland, free.
-//   Alive        Farm tiles joined edge to edge are a BLOB. A blob with at least one tile beside a road tile
-//                (any class) is ALIVE, all of it. Farms need no power, water or workers.
-//   Income       Each alive tile pays BALANCE.farm.incomePerTileDay a game day (EconomySystem adds
-//                farmIncome each tick: nothing, and no change to the sums, in a city with no farm tiles).
+//   Field grid   One grid over the whole map, cells of FIELD_CELL (16) tiles. The west column and the north row
+//                of every cell are FARM TRACKS (isFarmTrack): dirt lanes between the fields, never field, drawn
+//                by the renderer only. So a cell holds at most 15×15 field tiles.
+//   Farmstead    A 2×2 building (BUILDING_FARMSTEAD), placed like any other. It WORKS the four cells that meet
+//                at the grid corner nearest its middle (farmsteadCells; fewer at the map's edge).
+//   Fields       A tile is a FIELD when it is in a cell a farmstead works, is not a farm track, is the city's
+//                land, and is dry, clear and empty (farmable). No list of them is kept: build on one and it is
+//                a field no more; clear the land again and it is one again; bulldoze the farmstead and its
+//                fields go (a cell another farmstead also works keeps them).
+//   Alive        A farmstead with a street or an avenue beside it is ALIVE, and so are its fields. A field tile
+//                in a cell two farmsteads work is alive if either is. Farms need no power, water or workers.
+//   Income       Each alive field tile pays BALANCE.farm.incomePerTileDay a game day (EconomySystem adds
+//                farmIncome each tick: nothing, and no change to the sums, in a city with no farmstead).
+//   Paving       Building over a field tile costs BALANCE.farm.pavePc of political capital (sim/politics.ts
+//                pcQuote, reason 'farmland': zones, roads, buildings, ground track). Undo refunds it, and the
+//                tile is a field again because the land is clear again.
+//   Countryside  world.annex.farmsteads are farmsteads on land not yet bought (scenery, saved with the annex
+//                data). `country` marks their would-be field tiles, by the same rule on land not owned (and
+//                the not-owned part of a city farmstead's cells). buyPlot makes a plot's farmsteads real.
 //
-// Nothing else reads farm tiles: not land value, vibe, pollution or demand.
+// Nothing else reads fields: not land value, vibe, pollution or demand.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { TERRAIN_WATER, ZONE_NONE, ROAD_NONE, VEG_NONE, RAIL_GROUND } from './constants';
-import { GROUND_FARMLAND } from './countryside';
+import { TERRAIN_WATER, ZONE_NONE, ROAD_NONE, VEG_NONE, RAIL_GROUND, BUILDING_FARMSTEAD } from './constants';
+import { ownedMask } from './annex';
+import { shapeTouchesAccessRoad } from './serviceValue';
 
-/** Whether farmland can be on tile `i` as the map stands: dry, clear and empty. */
+/** Side of a field-grid cell, in tiles. */
+export const FIELD_CELL = 16;
+
+/** Whether tile (x, y) is a farm track: the west column or the north row of its field cell. Never a field. */
+export function isFarmTrack(x: number, y: number): boolean {
+  return x % FIELD_CELL === 0 || y % FIELD_CELL === 0;
+}
+
+/** Whether a field can be on tile `i` as the map stands: dry, clear and empty. */
 export function farmable(world: World, i: number): boolean {
   const l = world.layers;
   return l.terrain[i] !== TERRAIN_WATER && l.zone[i] === ZONE_NONE && l.roadClass[i] === ROAD_NONE && l.building[i] === 0
     && l.vegetation[i] === VEG_NONE && (l.rail[i] & RAIL_GROUND) === 0;
 }
 
-/** Turn plot `id`'s farmland ground into farm tiles (it has just been bought). Returns how many. */
-export function plantPlotFarms(world: World, id: number): number {
-  const a = world.annex;
-  if (!a) return 0;
-  const { width, height } = world.grid;
-  let n = 0;
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const q = Math.floor(y / a.size) * a.cols + Math.floor(x / a.size), i = y * width + x;
-    if (a.plotOf[q] !== id || a.ground[q] !== GROUND_FARMLAND || !farmable(world, i)) continue;
-    (world.farm ??= new Uint8Array(width * height))[i] = 1;
-    n++;
+/**
+ * The field cells (cy × cols + cx, with cols = ceil(width / FIELD_CELL)) worked by a farmstead whose anchor
+ * (north-west) tile is (tx, ty): the cells meeting at the grid corner nearest the middle of its 2×2. Four, or
+ * fewer at the map's edge.
+ */
+export function farmsteadCells(world: World, tx: number, ty: number): number[] {
+  const cols = Math.ceil(world.grid.width / FIELD_CELL), rows = Math.ceil(world.grid.height / FIELD_CELL);
+  const cx = Math.round((tx + 1) / FIELD_CELL), cy = Math.round((ty + 1) / FIELD_CELL), out: number[] = [];
+  for (let y = cy - 1; y <= cy; y++) for (let x = cx - 1; x <= cx; x++) {
+    if (x >= 0 && y >= 0 && x < cols && y < rows) out.push(y * cols + x);
   }
-  if (n > 0) world.farmVersion++;
-  return n;
+  return out;
+}
+
+export interface FarmsteadInfo {
+  /** Its field tiles (a tile two farmsteads work counts for the one that is alive, else the first). */
+  fields: number;
+  /** Whether a street or an avenue is beside it. */
+  alive: boolean;
+  /** What its fields earn a game day (0 when not alive). */
+  incomePerDay: number;
 }
 
 export interface FarmStatus {
-  /** Farm tiles in all, and those in a blob beside a road. */
-  tiles: number; alive: number; blobs: number; aliveBlobs: number;
-  /** Per tile: 0 not farmland, 1 farmland with no road beside its blob, 2 alive. */
+  /** False in a city with no farmstead, in it or round it: then the arrays below are EMPTY (length 0). */
+  any: boolean;
+  /** Field tiles in all, and those that are alive; farmsteads in the city, and those with a road. */
+  tiles: number; alive: number; farms: number; aliveFarms: number;
+  /** Per tile: 0 not a field, 1 a field whose farmstead has no road, 2 alive. */
   state: Uint8Array;
+  /** Per tile: the farmstead that works it (its anchor tile + 1; World.buildingId), 0 for none. */
+  owner: Int32Array;
+  /** Per tile: 1 where a countryside field shows, on land the city does not own. */
+  country: Uint8Array;
+  /** City farmstead (anchor tile + 1) → what it has. */
+  byFarm: Map<number, FarmsteadInfo>;
 }
 
-const NONE: FarmStatus = { tiles: 0, alive: 0, blobs: 0, aliveBlobs: 0, state: new Uint8Array(0) };
-const cache = new WeakMap<World, { farm: Uint8Array; version: number; edits: number; status: FarmStatus }>();
+const NONE: FarmStatus = { any: false, tiles: 0, alive: 0, farms: 0, aliveFarms: 0, state: new Uint8Array(0), owner: new Int32Array(0), country: new Uint8Array(0), byFarm: new Map() };
+const cache = new WeakMap<World, { edits: number; annex: number; farms: number; status: FarmStatus }>();
 
-/** The city's farmland as the map stands (cached until the map or the farm tiles change). Drops tiles that have been built on. */
+/** The 2×2 of a farmstead anchored at (tx, ty), as tile indexes on the map. */
+function yard(world: World, tx: number, ty: number): number[] {
+  const { width, height } = world.grid, out: number[] = [];
+  for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (tx + dx < width && ty + dy < height) out.push((ty + dy) * width + tx + dx);
+  return out;
+}
+
+/** The farms as the map stands (cached until the map, the owned land or the farmsteads change). */
 export function farmStatus(world: World): FarmStatus {
-  const farm = world.farm;
-  if (!farm) return NONE;
+  const a = world.annex, country = a?.farmsteads ?? [];
   const hit = cache.get(world);
-  if (hit && hit.farm === farm && hit.version === world.farmVersion && hit.edits === world.grid.edits) return hit.status;
-  const { width, height } = world.grid, n = width * height, roads = world.layers.roadClass;
-  const state = new Uint8Array(n), stack: number[] = [], blob: number[] = [];
-  const status: FarmStatus = { tiles: 0, alive: 0, blobs: 0, aliveBlobs: 0, state };
-  for (let i = 0; i < n; i++) if (farm[i] && !farmable(world, i)) farm[i] = 0;
-  for (let s = 0; s < n; s++) {
-    if (!farm[s] || state[s]) continue;
-    let road = false;
-    blob.length = 0;
-    stack.push(s); state[s] = 1;
-    while (stack.length) {
-      const i = stack.pop()!, x = i % width;
-      blob.push(i);
-      for (let d = 0; d < 4; d++) {
-        const j = d === 0 ? (x > 0 ? i - 1 : -1) : d === 1 ? (x < width - 1 ? i + 1 : -1) : d === 2 ? i - width : i + width;
-        if (j < 0 || j >= n) continue;
-        if (roads[j] !== ROAD_NONE) road = true;
-        else if (farm[j] && !state[j]) { state[j] = 1; stack.push(j); }
+  if (hit && hit.edits === world.grid.edits && hit.annex === (a?.version ?? 0) && hit.farms === world.buildings.length + country.length) return hit.status;
+  const mine = world.buildings.filter((b) => b.kind === BUILDING_FARMSTEAD);
+  let status = NONE;
+  if (mine.length + country.length > 0) {
+    const { width, height } = world.grid, n = width * height, cols = Math.ceil(width / FIELD_CELL);
+    const mask = ownedMask(world);
+    status = { any: true, tiles: 0, alive: 0, farms: mine.length, aliveFarms: 0, state: new Uint8Array(n), owner: new Int32Array(n), country: new Uint8Array(n), byFarm: new Map() };
+    const { state, owner } = status;
+    const cellTiles = (cell: number, each: (i: number) => void) => {
+      const x0 = (cell % cols) * FIELD_CELL, y0 = Math.floor(cell / cols) * FIELD_CELL;
+      for (let y = y0 + 1; y < Math.min(height, y0 + FIELD_CELL); y++) for (let x = x0 + 1; x < Math.min(width, x0 + FIELD_CELL); x++) {
+        const i = y * width + x;
+        if (farmable(world, i)) each(i);
       }
+    };
+    for (const b of mine) {
+      const id = b.ty * width + b.tx + 1, alive = shapeTouchesAccessRoad(world, yard(world, b.tx, b.ty));
+      status.byFarm.set(id, { fields: 0, alive, incomePerDay: 0 });
+      if (alive) status.aliveFarms++;
+      for (const cell of farmsteadCells(world, b.tx, b.ty)) cellTiles(cell, (i) => {
+        if (mask && mask[i] === 0) { status.country[i] = 1; return; }
+        // The first farmstead to reach a tile has it, unless a later one is alive and it is not.
+        if (state[i] === 0 || (alive && state[i] === 1)) { state[i] = alive ? 2 : 1; owner[i] = id; }
+      });
     }
-    status.blobs++; status.tiles += blob.length;
-    if (road) { status.aliveBlobs++; status.alive += blob.length; for (const i of blob) state[i] = 2; }
+    for (const f of country) {
+      for (const cell of farmsteadCells(world, f.x, f.y)) cellTiles(cell, (i) => { if (mask && mask[i] === 0) status.country[i] = 1; });
+    }
+    for (let i = 0; i < n; i++) {
+      if (state[i] === 0) continue;
+      status.tiles++;
+      if (state[i] === 2) status.alive++;
+      status.byFarm.get(owner[i])!.fields++;
+    }
+    for (const f of status.byFarm.values()) f.incomePerDay = f.alive ? f.fields * BALANCE.farm.incomePerTileDay : 0;
   }
-  cache.set(world, { farm, version: world.farmVersion, edits: world.grid.edits, status });
+  cache.set(world, { edits: world.grid.edits, annex: a?.version ?? 0, farms: world.buildings.length + country.length, status });
   return status;
 }
 
-/** What the farms earn per economy tick: each alive tile's daily income over the ticks in a day. 0 with no farmland. */
+/** The farmstead standing on tile (tx, ty) (any of its four): its fields, whether it is alive, what it earns. Null if none is there. */
+export function farmsteadAt(world: World, tx: number, ty: number): FarmsteadInfo | null {
+  if (!world.grid.inBounds(tx, ty)) return null;
+  const i = world.grid.idx(tx, ty);
+  if (world.layers.building[i] !== BUILDING_FARMSTEAD) return null;
+  return farmStatus(world).byFarm.get(world.buildingId[i]) ?? null;
+}
+
+/** Per tile, 1 where a countryside field shows on land the city does not own (empty array when there are no farms at all). */
+export function countryFields(world: World): Uint8Array {
+  return farmStatus(world).country;
+}
+
+/** What the farms earn per economy tick: each alive field tile's daily income over the ticks in a day. 0 with no farms. */
 export function farmIncome(world: World): number {
-  if (!world.farm) return 0;
   const alive = farmStatus(world).alive;
   return alive > 0 ? alive * BALANCE.farm.incomePerTileDay / BALANCE.ticksPerDay : 0;
-}
-
-/** `world.farm` for a save: run lengths, not-farmland first, alternating. Undefined with no farm tiles. */
-export function packFarm(world: World): number[] | undefined {
-  const farm = world.farm;
-  if (!farm || !farm.some((v) => v === 1)) return undefined;
-  const runs: number[] = [];
-  let want = 0;
-  for (let i = 0; i < farm.length;) {
-    let e = i;
-    while (e < farm.length && farm[e] === want) e++;
-    runs.push(e - i);
-    i = e; want = 1 - want;
-  }
-  return runs;
-}
-
-/** Saved farm tiles read back. Null (no farmland) if missing or damaged. */
-export function unpackFarm(world: World, raw: unknown): Uint8Array | null {
-  if (!Array.isArray(raw)) return null;
-  const n = world.grid.width * world.grid.height, farm = new Uint8Array(n);
-  let i = 0, want = 0;
-  for (const r of raw) {
-    const len = Number(r);
-    if (!Number.isInteger(len) || len < 0 || i + len > n) return null;
-    if (want) farm.fill(1, i, i + len);
-    i += len; want = 1 - want;
-  }
-  return i === n ? farm : null;
 }

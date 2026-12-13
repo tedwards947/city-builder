@@ -30,10 +30,9 @@
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY } from './constants';
+import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY, BUILDING_FARMSTEAD } from './constants';
 import { mulberry32 } from './rng';
 import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
-import { plantPlotFarms } from './farmland';
 
 export interface AnnexState {
   /** Patch size in tiles, and the patch grid. */
@@ -45,7 +44,9 @@ export interface AnnexState {
   owned: Uint8Array;
   /** Patch → its ground type as the map was made (sim/countryside.ts): scenery on land not yet owned. */
   ground: Uint8Array;
-  /** Goes up whenever `owned` changes: what caches of it are keyed on. */
+  /** Countryside farmsteads on land not yet bought: each one's anchor (north-west) tile (sim/farmland.ts). buyPlot makes a plot's real. */
+  farmsteads: { x: number; y: number }[];
+  /** Goes up whenever `owned` or `farmsteads` changes: what caches of it are keyed on. */
   version: number;
 }
 
@@ -382,7 +383,7 @@ export function plots(world: World): PlotInfo[] {
 export function startAnnex(world: World): void {
   if (!annexEnabled()) { world.annex = null; return; }
   const made = makePlots(world);
-  const a: AnnexState = { ...made, owned: new Uint8Array(made.count), ground: makeGround(world, made), version: 1 };
+  const a: AnnexState = { ...made, owned: new Uint8Array(made.count), ground: makeGround(world, made), farmsteads: [], version: 1 };
   world.annex = a;
   const info = plots(world), near = plotNeighbors(a);
   const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));
@@ -545,13 +546,16 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
   world.budget.politicalCapital -= price.pc;
   a.owned[id] = 1;
   a.version++;
-  plantPlotFarms(world, id);   // its farmland is the city's farms from now on (sim/farmland.ts)
+  // Its countryside farmsteads are the city's from now on (sim/farmland.ts): real buildings, at no price.
+  const size = a.size, mine = (f: { x: number; y: number }) => a.plotOf[Math.floor(f.y / size) * a.cols + Math.floor(f.x / size)] === id;
+  for (const f of a.farmsteads.filter(mine)) world.placeBuilding(f.x, f.y, BUILDING_FARMSTEAD);
+  a.farmsteads = a.farmsteads.filter((f) => !mine(f));
   world.grid.markAllDirty();
   return null;
 }
 
 /** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */
-export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[] } | undefined {
+export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[] } | undefined {
   const a = world.annex;
   if (!a) return undefined;
   const runs: number[] = [];
@@ -563,12 +567,13 @@ export function packAnnex(world: World): { size: number; cols: number; rows: num
   }
   const owned: number[] = [];
   for (let p = 0; p < a.count; p++) if (a.owned[p]) owned.push(p);
-  return { size: a.size, cols: a.cols, rows: a.rows, runs, owned, ...(a.ground.some((g) => g !== 0) ? { ground: packGround(a.ground) } : {}) };
+  return { size: a.size, cols: a.cols, rows: a.rows, runs, owned, ...(a.ground.some((g) => g !== 0) ? { ground: packGround(a.ground) } : {}),
+    ...(a.farmsteads.length > 0 ? { farmsteads: a.farmsteads.map((f) => f.y * world.grid.width + f.x) } : {}) };
 }
 
 /** A saved `annex` read back. Null (the whole map owned) if it is missing or does not fit this map: a damaged save must never lock a city out of its land. */
 export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
-  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown } | null | undefined;
+  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown; farmsteads?: unknown } | null | undefined;
   if (!r || typeof r !== 'object' || !Array.isArray(r.runs) || r.runs.length % 2 !== 0 || !Array.isArray(r.owned)) return null;
   const size = Number(r.size), cols = Number(r.cols), rows = Number(r.rows);
   if (!Number.isInteger(size) || size < 1) return null;
@@ -589,5 +594,8 @@ export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
     owned[p] = 1;
   }
   if (!owned.some((v) => v === 1)) return null;                     // a city that owns nothing cannot be played
-  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), version: 1 };
+  // Countryside farmsteads: tile indexes. Any that do not fit the map are left out (scenery must never cost a city its save).
+  const W = world.grid.width, tiles = W * world.grid.height;
+  const farmsteads = (Array.isArray(r.farmsteads) ? r.farmsteads : []).filter((t): t is number => Number.isInteger(t) && t >= 0 && t < tiles).map((t) => ({ x: t % W, y: Math.floor(t / W) }));
+  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), farmsteads, version: 1 };
 }

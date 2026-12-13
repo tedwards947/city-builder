@@ -88,6 +88,8 @@ export const BUILDING_POLICE_HQ        = 29;
 export const BUILDING_GENERAL_HOSPITAL = 30;
 export const BUILDING_NUCLEAR_PLANT    = 31;
 export const BUILDING_UNIVERSITY       = 32;
+// 39–59 are the landmarks (BALANCE.landmarks).
+export const BUILDING_FARMSTEAD  = 100; // 2×2 barn, silo and house: farms the field cells round it (sim/farmland.ts)
 export const BUILDING_MID_PARK   = 24;  // 2×2 park, repeatable (owner 2026-11-20: a size between the 1×1 park and the 3×3)
 
 

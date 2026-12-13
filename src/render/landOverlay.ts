@@ -6,9 +6,7 @@
 //                off (Chaikin corner-cutting), so it reads as a border on a map, not a grid. Where the owned land
 //                meets the map's edge there is no line.
 //   Countryside  Land not owned shows its ground (render/countryside.ts: the scrub and fields are in the map's chunks;
-//                its farmsteads stand up, so they are drawn here, under the dim). The city's own farm tiles
-//                (sim/farmland.ts) are still the engine's flat tints, gold where their blob is beside a road, dull where
-//                not, until farmsteads come to the city.
+//                its farmsteads stand up, so they are drawn here, under the dim).
 //   Land view    Each plot for sale gets a faint outline; those next to the city's land (the ones that can be bought
 //                now) a warm wash, a dashed gold edge and their price in a pill; the chosen plot is outlined in gold.
 //
@@ -18,7 +16,6 @@
 import type { World } from '../sim/World';
 import type { Camera } from './Camera';
 import type { AnnexState } from '../sim/annex';
-import { farmStatus } from '../sim/farmland';
 import { drawCountryFarmsteads } from './countryside';
 import { TILE_SIZE } from './Projection';
 import { CJK_SANS } from './canvasFont';
@@ -114,7 +111,6 @@ export class LandOverlay {
     if (!a) return;
     if (!this.shapes || this.shapes.state !== a || this.shapes.version !== a.version) this.shapes = this.build(world, a);
     const s = this.shapes, ts = TILE_SIZE * camera.zoom, px = (n: number) => n / ts;
-    if (world.farm) this.farms(ctx, world, camera);
     { const b = camera.visibleTileBounds(world.grid), X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
       drawCountryFarmsteads(ctx, world, ts, X, Y, b.x0, b.y0, b.x1, b.y1); }
     ctx.save();
@@ -152,24 +148,6 @@ export class LandOverlay {
     }
     ctx.restore();
     if (view) this.drawLabels(ctx, camera, chosen, labels);
-  }
-
-  /** The city's farm tiles in view, a row's runs at a time (placeholder tints). */
-  private farms(ctx: CanvasRenderingContext2D, world: World, camera: Camera): void {
-    const state = farmStatus(world).state, W = world.grid.width, b = camera.visibleTileBounds(world.grid), ts = TILE_SIZE * camera.zoom;
-    const ox = camera.worldToScreenX(0), oy = camera.worldToScreenY(0);
-    ctx.save();
-    for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1;) {
-      const v = state[y * W + x];
-      let e = x + 1;
-      while (e <= b.x1 && state[y * W + e] === v) e++;
-      if (v) {
-        ctx.fillStyle = v === 2 ? 'rgba(224,178,40,0.6)' : 'rgba(150,140,110,0.55)';
-        ctx.fillRect(ox + x * ts, oy + y * ts, (e - x) * ts + 0.5, ts + 0.5);
-      }
-      x = e;
-    }
-    ctx.restore();
   }
 
   /** The prices, as pills on their plots: gold where the plot can be bought now; the chosen one larger. */

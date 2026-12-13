@@ -18,7 +18,7 @@ import type { World } from './World';
 import { announceLadder } from './growthLadder';
 import { ROAD_NONE, ZONE_NONE, ZONE_R, ZONE_I, RAIL_ELEVATED, RAIL_GROUND } from './constants';
 import { BALANCE } from '../data/balance';
-import { farmable } from './farmland';
+import { farmStatus } from './farmland';
 import { isServiceCapstone } from './capstones';
 import { serviceOpeningValue, serviceClosureValue, isServiceKind, isUtilityKind, touchesAccessRoad, shapeTouchesAccessRoad } from './serviceValue';
 import { footprintTiles, shapeRoles, hasDocks, overheadPlatform } from './buildingShapes';
@@ -42,7 +42,7 @@ export type PcReason =
   | 'requestMet'       // a resident request was met (src/sim/requests.ts)
   | 'requestFailed'    // a resident request ran past its deadline
   | 'bigProject'       // a big project was built: a unique building costs political capital (sim/leisure.ts)
-  | 'farmland'         // farmland was built over (sim/farmland.ts): a little for each tile
+  | 'farmland'         // a farmstead's fields were built over (sim/farmland.ts): a little for each tile
   | 'eventJam'         // residents were stuck in an event day's jam (sim/eventDays.ts)
   | 'eventSmooth'      // an event went smoothly: most fans got in, few residents were stuck (sim/eventDays.ts)
   | 'festival'         // the festival: the bid's cost, and its payoff when held (sim/festival.ts, debug prototype)
@@ -667,10 +667,11 @@ export function pcQuote(
     }
   }
 
-  // Building over farmland (sim/farmland.ts): a little for each farm tile the thing stands on. Never in a city with none.
-  if (world.farm && (action.type === 'zone' || action.type === 'building' || action.type === 'road' || (action.type === 'track' && action.level === RAIL_GROUND))) {
+  // Building over a farmstead's fields (sim/farmland.ts): a little for each field tile the thing stands on. Never in a city with none.
+  const fields = farmStatus(world);
+  if (fields.any && (action.type === 'zone' || action.type === 'building' || action.type === 'road' || (action.type === 'track' && action.level === RAIL_GROUND))) {
     for (const fi of footprint) {
-      if (world.farm[fi] === 1 && farmable(world, fi)) addPart(q, 'farmland', fi % grid.width, (fi - (fi % grid.width)) / grid.width, -BALANCE.farm.pavePc);
+      if (fields.state[fi] !== 0) addPart(q, 'farmland', fi % grid.width, (fi - (fi % grid.width)) / grid.width, -BALANCE.farm.pavePc);
     }
   }
   capActionCost(world, q);
