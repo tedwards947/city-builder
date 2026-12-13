@@ -63,6 +63,7 @@ export class EditWaterCommand extends Command {
       world.grid.markDirty(i % width, (i - (i % width)) / width);
     }
     this.sand = relaySand(world, quote.tiles);
+    world.fieldVersion++;   // water and trees decide what can be a field (sim/farmland.ts)
     world.events.emit('waterEdited', { tiles: quote.tiles, add: this.add, cost: quote.cost });
     return true;
   }
@@ -76,6 +77,7 @@ export class EditWaterCommand extends Command {
       L.vegetation[i] = veg;
       world.grid.markDirty(i % width, (i - (i % width)) / width);
     }
+    world.fieldVersion++;
     world.budget.money += this.cost;
     for (let k = this.demolitions.length - 1; k >= 0; k--) this.demolitions[k].undo(world);
     this.demolitions = [];
