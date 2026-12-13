@@ -32,6 +32,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY, BUILDING_FARMSTEAD } from './constants';
 import { mulberry32 } from './rng';
+import { layCountryside } from './countryRoads';
 import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
 
 export interface AnnexState {
@@ -408,6 +409,7 @@ export function startAnnex(world: World): void {
   }
   a.version++;
   layEdgeHighway(world);
+  layCountryside(world);   // country roads and farmsteads on the land still to buy (sim/countryRoads.ts)
 }
 
 /**
