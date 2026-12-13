@@ -19,12 +19,16 @@
 //   Start        A new game owns `startPlots` plots (one, on every size): the best building land within
 //                two plots of the highway point's plot (near it, not necessarily on it), then its best neighbours.
 //
+//   The gate     Every land-changing command refuses on unowned land ('unowned'; commands/owned.ts).
+//   The highway  A highway is laid free from the highway point on the edge to the start (layEdgeHighway): the
+//                point is joined from day one. On unowned land it cannot be bulldozed and costs no upkeep.
+//
 // Saved as `annex` (persistence/SaveFormat.ts), no version bump: missing = null = all owned.
-// The gate on the build tools, buying, prices and the Land view come in later PRs.
+// Buying, prices and the Land view come in a later PR.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { TERRAIN_WATER, VEG_NONE } from './constants';
+import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY } from './constants';
 import { mulberry32 } from './rng';
 
 export interface AnnexState {
@@ -390,6 +394,92 @@ export function startAnnex(world: World): void {
     a.owned[edge[0].id] = 1;
   }
   a.version++;
+  layEdgeHighway(world);
+}
+
+/**
+ * The highway from the highway point on the map's edge to the land the city starts on (owner 2026-12-12: edge
+ * connections come pre-built and work from day one). Laid free, as ordinary highway tiles: the point is joined
+ * at once (sim/connections.ts isJoined). The tiles on land the city does not own cannot be bulldozed or built
+ * on until their plot is bought (commands/owned.ts), and cost no upkeep (EconomySystem). The route is the
+ * cheapest by: a step 1, over water `bridgeCost`, a turn `turnCost` (so it runs straight where it can); it ends
+ * on the first dry tile of owned land, where the player takes it on. Returns the tiles laid, edge first; empty
+ * with no highway point, with the whole map owned, or if no route exists.
+ */
+export function layEdgeHighway(world: World): number[] {
+  const mask = ownedMask(world);
+  const point = world.connections.find((cn) => cn.kind === 'highway');
+  if (!mask || !point) return [];
+  const { width, height } = world.grid, n = width * height, c = BALANCE.annex;
+  const { terrain, building, rail } = world.layers;
+  const reserved = new Set<number>();
+  for (const cn of world.connections) if (cn !== point) { reserved.add(cn.tile); if (cn.kind === 'freeway') reserved.add(cn.tile + (cn.tile < width || cn.tile >= n - width ? 1 : width)); }
+  const STEP = [-width, 1, width, -1];                              // north, east, south, west
+  const ok = (i: number, from: number, d: number): boolean => {
+    if (d === 1 && from % width === width - 1) return false;
+    if (d === 3 && from % width === 0) return false;
+    return i >= 0 && i < n && building[i] === 0 && rail[i] === 0 && !reserved.has(i);
+  };
+  // Cheapest route over (tile, heading), from the point heading inward.
+  const x0 = point.tile % width, y0 = (point.tile - x0) / width;
+  const inward = y0 === 0 ? 2 : x0 === width - 1 ? 3 : y0 === height - 1 ? 0 : 1;
+  const best = new Float64Array(n * 4).fill(Infinity), prev = new Int32Array(n * 4).fill(-1);
+  const heapNode: number[] = [], heapKey: number[] = [];
+  const push = (node: number, key: number): void => {
+    let k = heapNode.length;
+    heapNode.push(node); heapKey.push(key);
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (heapKey[p] <= key) break;
+      heapNode[k] = heapNode[p]; heapKey[k] = heapKey[p]; k = p;
+    }
+    heapNode[k] = node; heapKey[k] = key;
+  };
+  const pop = (): [number, number] => {
+    const node = heapNode[0], key = heapKey[0], lastNode = heapNode.pop()!, lastKey = heapKey.pop()!;
+    const len = heapNode.length;
+    if (len > 0) {
+      let k = 0;
+      for (;;) {
+        let ch = 2 * k + 1;
+        if (ch >= len) break;
+        if (ch + 1 < len && heapKey[ch + 1] < heapKey[ch]) ch++;
+        if (heapKey[ch] >= lastKey) break;
+        heapNode[k] = heapNode[ch]; heapKey[k] = heapKey[ch]; k = ch;
+      }
+      heapNode[k] = lastNode; heapKey[k] = lastKey;
+    }
+    return [node, key];
+  };
+  const start = point.tile * 4 + inward;
+  best[start] = 0; push(start, 0);
+  let end = -1;
+  while (heapNode.length) {
+    const [node, key] = pop();
+    if (key > best[node]) continue;
+    const i = node >> 2, d = node & 3;
+    if (mask[i] === 1 && terrain[i] !== TERRAIN_WATER && i !== point.tile) { end = node; break; }
+    for (let nd = 0; nd < 4; nd++) {
+      if (nd === ((d + 2) & 3)) continue;                           // no turning back
+      if (i === point.tile && nd !== inward) continue;              // straight in from the edge
+      const j = i + STEP[nd];
+      if (!ok(j, i, nd)) continue;
+      const cost = key + (terrain[j] === TERRAIN_WATER ? c.bridgeCost : 1) + (nd !== d ? c.turnCost : 0);
+      const next = j * 4 + nd;
+      if (cost < best[next]) { best[next] = cost; prev[next] = node; push(next, cost); }
+    }
+  }
+  if (end < 0 && !(mask[point.tile] === 1)) return [];
+  const tiles: number[] = [];
+  for (let node = end; node >= 0; node = prev[node]) tiles.push(node >> 2);
+  if (end < 0) tiles.push(point.tile);                              // the point is on owned land already: just its tile
+  tiles.reverse();
+  const laid: number[] = [];
+  for (const i of tiles) {
+    const x = i % width, y = (i - x) / width;
+    if (world.layers.roadClass[i] === ROAD_HIGHWAY || world.setRoad(x, y, ROAD_HIGHWAY)) laid.push(i);
+  }
+  return laid;
 }
 
 /** How many plots the city owns (0 while the whole map is owned and there are none). */

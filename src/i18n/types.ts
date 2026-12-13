@@ -346,6 +346,7 @@ export interface TranslationSchema {
       reservedHighway: string;
       reservedFreeway: string;
       reservedRail: string;
+      unowned: string;
       noPoliticalCapital: string;
     };
     hud: {

@@ -451,6 +451,7 @@ export const en: TranslationSchema = {
       reservedHighway: "This tile is the highway's way into the map. Only a highway can go here.",
       reservedFreeway: "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
+      unowned: "You don't own this land yet.",
       noPoliticalCapital:
         "Not enough political capital for this.",
     },

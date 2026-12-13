@@ -571,6 +571,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       reservedHighway: "这一格是高速公路进入地图的通道。这里只能建高速公路。",
       reservedFreeway: "这一格是快速路进入地图的通道。只有快速路工具可以接入。",
       reservedRail: "这一格是铁路进入地图的通道。这里只能铺设轨道。",
+      unowned: "这块地还不归你所有。",
       freewayPiecesTitle: "快速路匝道已改变",
       freewayPieces: "匝道与菱形立交有了新形状。城内 {n} 个已被拆除，并退还了 {money} 的费用。请在快速路旁重新建造。",
       freewayDiamondsTitle: "快速路菱形立交已退役",

@@ -1,3 +1,5 @@
+import { freewayUnit } from '../sim/freeway';
+import { refuseUnowned } from './owned';
 import { Command } from './Command';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
@@ -40,6 +42,7 @@ export class BuildFreewayCommand extends Command {
 
   execute(world: World): boolean {
     if (!freewayUnlocked(world)) { this.failReason = 'locked'; return false; }
+    if (refuseUnowned(this, world, freewayShapeTiles(world, this.tx, this.ty, this.shape) ?? [])) return false;
     const cost = freewayBuildCost(world, this.tx, this.ty, this.shape);
     if (cost === null) return false;
     if (world.budget.money < cost) { this.failReason = 'funds'; return false; }
@@ -98,6 +101,7 @@ export class RemoveFreewayCommand extends Command {
     if (!world.grid.inBounds(this.tx, this.ty)) return false;
     const i = world.grid.idx(this.tx, this.ty);
     if (!hasFreeway(world, i)) return false;
+    if (refuseUnowned(this, world, freewayUnit(world, i))) return false;
     // The unit, and the tiles joined to it, whose stored links change.
     const before = freewayRemovalTiles(world, i).map((t) => ({ i: t, word: world.layers.freeway[t] }));
     if (!world.removeFreeway(this.tx, this.ty)) return false;

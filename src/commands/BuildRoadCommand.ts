@@ -1,3 +1,4 @@
+import { refuseUnowned } from './owned';
 import { isLimitedAccess } from '../sim/roadRules';
 import { Command } from './Command';
 import type { TileSnapshot } from './Command';
@@ -66,6 +67,7 @@ export class BuildRoadCommand extends Command {
     if (!world.isBuildable(this.tx, this.ty, true)) return false;
 
     const i = world.grid.idx(this.tx, this.ty);
+    if (refuseUnowned(this, world, [i])) return false;
     const current = world.layers.roadClass[i];
     if (current >= this.targetClass) return false; // already same or better class
 

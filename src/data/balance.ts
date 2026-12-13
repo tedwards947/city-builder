@@ -1065,6 +1065,9 @@ export const BALANCE = {
     wander: 0.25,        // how much a slow noise bends the edges elsewhere (0 = straight lines between seeds) [0–0.5]
     smoothPasses: 2,     // passes that move a patch with too few of its own around it to its neighbours' plot [0–4]
     minShare: 0.4,       // a plot under this share of the size aimed for joins a neighbour [0.2–0.6]
+    // The highway laid from the edge to the start (layEdgeHighway): a tile over water counts as this many, a turn as this many.
+    bridgeCost: 6,
+    turnCost: 12,
   },
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
   // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.

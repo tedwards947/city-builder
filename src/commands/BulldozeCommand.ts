@@ -1,3 +1,4 @@
+import { refuseUnowned } from './owned';
 import { Command } from './Command';
 import type { TileSnapshot } from './Command';
 import { snapshotTiles, restoreTiles, tilesClearedWith, tileDisruption } from './Command';
@@ -30,6 +31,8 @@ export class BulldozeCommand extends Command {
   execute(world: World): boolean {
     if (!world.grid.inBounds(this.tx, this.ty)) return false;
     const i = world.grid.idx(this.tx, this.ty);
+    // Land the city does not own is not its to clear: so the highway laid for it from the edge stays until its plot is bought.
+    if (refuseUnowned(this, world, [i, ...tilesClearedWith(world, this.tx, this.ty)])) return false;
     // Under an elevated station's platform the station goes first, and only the station: its platform stays
     // as plain elevated track and the road under it is not touched. Bulldoze again for those.
     const station = world.overheadStationAt(i);

@@ -1,6 +1,7 @@
 // The tree brush and the tree eraser (LANDSCAPING_DESIGN.md). One command per
 // brush stroke, so one undo puts a whole stroke back.
 
+import { ownedTilesOf } from './owned';
 import { Command } from './Command';
 import type { World } from '../sim/World';
 import { VEG_NONE } from '../sim/constants';
@@ -20,7 +21,7 @@ abstract class TreeStrokeCommand extends Command {
   }
 
   execute(world: World): boolean {
-    const quote = treeQuote(world, this.tiles, this.species);
+    const quote = treeQuote(world, ownedTilesOf(this, world, this.tiles), this.species);
     if (quote.tiles.length === 0) return false;
     if (!quote.affordable) { this.failReason = 'funds'; return false; }
     const veg = world.layers.vegetation, width = world.grid.width;
