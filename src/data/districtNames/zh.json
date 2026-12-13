@@ -7,7 +7,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鼓楼",
@@ -17,7 +18,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "望江台",
@@ -27,7 +29,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西大街",
@@ -37,7 +40,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "船厂路",
@@ -46,19 +50,22 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松林坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "海棠园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "槐荫里",
@@ -68,7 +75,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "盐仓埠",
@@ -77,7 +85,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "钟楼",
@@ -87,7 +96,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "站前路",
@@ -96,7 +106,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳岸华庭",
@@ -106,13 +117,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大十字",
@@ -122,19 +135,22 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青松岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "枫林坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "河口货场",
@@ -144,7 +160,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "府前街",
@@ -154,7 +171,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "东码头",
@@ -164,7 +182,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "市口",
@@ -174,14 +193,16 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "梅岭公馆",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "造船厂",
@@ -190,25 +211,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳荫里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老仓库区",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂花苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "文庙前",
@@ -218,13 +243,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "纺织厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南大街",
@@ -234,13 +261,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "北货场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西关",
@@ -250,13 +279,15 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "松荫岗",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "渔港街",
@@ -266,7 +297,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东关",
@@ -275,26 +307,30 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御景台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "菊花坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "锦华里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "临江府",
@@ -304,58 +340,67 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白杨林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东园新村",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "机修站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "兴华坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹溪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "嘉和里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "砖瓦场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉木塘",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中和街",
@@ -365,39 +410,45 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "槐树巷",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "印染厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "茶园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "水泥厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松岭雅苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北港码头",
@@ -406,60 +457,69 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "望华里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "嘉禾坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "砖窑",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "永安里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "长乐坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "铁厂路",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂园雅居",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳堤",
@@ -468,40 +528,46 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "庆丰里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅坞",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "怡景新村",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紫薇台",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "河埠头",
@@ -511,20 +577,23 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东山公馆",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "荷塘",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "钟鼓巷",
@@ -534,14 +603,16 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "锦绣里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "老港区",
@@ -550,80 +621,92 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北台",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "听松坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "丰泽坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "杉林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青檀岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "雅园新村",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "榆树沟",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠峰苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "文华坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "柳条巷",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "富民里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "煤码头",
@@ -632,13 +715,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "芦花坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "县前街",
@@ -648,200 +733,231 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "梧桐坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "迎春里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "桂岭华府",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "枫树岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "雅居",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东华坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "白桦林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "康乐里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "林场",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "兴隆坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠柏山庄",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "永和坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "机床厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "华阳里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "翠竹苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "槐花沟",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "石料场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松涛园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西华苑",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "杨柳坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松鹤坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "枫杨林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "怡和里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "香樟华庭",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "车辆段",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "瑞安坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樟树下",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "船坞",
@@ -850,13 +966,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "兰苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "滨江里",
@@ -866,175 +984,202 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "华府",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "嘉园",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老槐树",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "玻璃厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "丁香坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "粮库",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梧桐院",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "永宁坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "云顶",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "永丰坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "林荫路",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "煤矿",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "迎宾里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "景和坊",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "桑园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梨花坞",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南台",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南仓",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老粮仓",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "向阳坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "货场口",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "电厂路",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "凤凰台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "仓前",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "车站口",
@@ -1044,190 +1189,219 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "后山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "工人村",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杨树林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东仓",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "窑头",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "五金城",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "瓦窑",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "染坊口",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老磨坊",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "化工区",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桃林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "二厂",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "三厂口",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "金桂园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "碾坊",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南货站",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "鹤林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "锯木场",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "柏树岗",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "万松岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "铁匠营",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杏林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "工农新村",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "造纸厂",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南岗",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "槐林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "三道街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅湾公馆",
@@ -1237,13 +1411,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "二里桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "苇岸",
@@ -1252,51 +1428,59 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桐木冲",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松树巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹荫里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "祥和里",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杨家庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹林雅居",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "江湾货场",
@@ -1305,38 +1489,44 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松柏峪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御园",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳塘",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杨柳村",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹竿巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳渡",
@@ -1345,103 +1535,120 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "前街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "后街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "芳草坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "荷园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "王家营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "尚府",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柴市口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南门口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北门",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樟林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新村",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "冶金路",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂花坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "茶山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "兰花巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "百花岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳树湾",
@@ -1451,263 +1658,306 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "苍松岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桐村",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "工业路",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "小街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "陈家桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "赵家村",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "盐场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白杨沟",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂坞",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "荷花池",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "机务段",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "茶岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西林村",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "芙蓉里",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "柳岗",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "草桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "木器社",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松风雅苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "银杏坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "石板巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "铸造厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桃溪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "华庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "大院",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樟荫路",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "绿杨坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东岗",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杉岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "前营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠岭山庄",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "黄杨坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青石巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杨柳洼",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "榆树屯",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "张家屯",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "丹桂华府",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御峰",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "石松岗",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "苇塘村",
@@ -1717,13 +1967,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桦林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "河沿",
@@ -1732,68 +1984,79 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "机械局",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桃李园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "朱家巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西岗",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东货场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "和园",
   "tags": [
    "neutral",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "菊苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "打铁巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "临河里",
@@ -1803,134 +2066,156 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "七里铺",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "上坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青竹岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松风岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "下街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "兰圃",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "御府",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东十字",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "毛纺厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹篱坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠竹公馆",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "小桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梨园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "新庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "皮革城",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樟木岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "河西",
@@ -1939,45 +2224,52 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅林村",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "煤场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "岗头",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "云杉雅苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "绿苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "李家庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老街",
@@ -1986,68 +2278,79 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青冈坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "北仓",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "红叶坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "杏花苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "悦府",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柏岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "柳屯",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "茶坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "西坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "雅苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "渡口",
@@ -2056,98 +2359,114 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "兰园雅居",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "红枫岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "东坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "花园村",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西村",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紫藤园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "橡树林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西里",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "桑林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "高岗",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "碱厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "后营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "芳草甸",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老樟树",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "河湾",
@@ -2156,116 +2475,135 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "花圃",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅溪雅苑",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "下庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梨树沟",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "楠木林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "后巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "揽月台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "芙蓉冲",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "窑前",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "蔷薇园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "关口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杏坞",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "祠堂前",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "苗圃",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "道口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "云邸",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "湖滨里",
@@ -2275,99 +2613,115 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "西巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "西岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "药厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "正街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "马市",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "二道街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杜鹃岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "杏花巷",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂花巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "冬青路",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "窑上",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "轧钢厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "云林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "十里铺",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "半山",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "煤港",
@@ -2376,38 +2730,44 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "槐树庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "栗树坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "货运站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "街口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "果园村",
   "tags": [
    "leafy",
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "中街",
@@ -2416,7 +2776,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "松溪",
@@ -2425,13 +2786,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "兰庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "航运街",
@@ -2440,57 +2803,66 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杨林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "新街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "铁路街",
   "tags": [
    "neutral",
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "樟园雅居",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "布街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "物流园",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "望景台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "江口",
@@ -2499,49 +2871,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "三里桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "西府",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "砖桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "橡胶厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠柏岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "吉祥里",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "御街",
@@ -2550,7 +2930,8 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "货运码头",
@@ -2559,73 +2940,85 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "盐店街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "北庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "纱厂路",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "锦华庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "北营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "东庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "电机厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "窑口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "东篱园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "仁和坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "芳华苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "前河",
@@ -2634,31 +3027,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "凤阁",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "望楼口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "蒲塘",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "冷库",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "湾头",
@@ -2667,55 +3065,64 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "海桐苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "榆树营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "南货场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "瓦市",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "花坞",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "钟表厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "万安桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "储运站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "沙洲",
@@ -2724,14 +3131,16 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "白桦公馆",
   "tags": [
    "leafy",
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南港",
@@ -2740,31 +3149,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北关",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "柏树巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "泵站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "石榴园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "北渡",
@@ -2773,25 +3187,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "织布局",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "横街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "机车段",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹湾",
@@ -2800,13 +3218,15 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "双桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "木材港",
@@ -2815,49 +3235,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "栾树坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "前庄",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "钢城",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "嘉苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "下坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "竹器社",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "月华庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "渡头",
@@ -2866,49 +3294,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "物资站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东里",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "瑞府",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "竹坞",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "汽配城",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "胡同口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "苇洲",
@@ -2917,31 +3353,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "窑场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "前院",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "甘棠坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "仪表厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南渡",
@@ -2950,43 +3391,50 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "木兰坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "翠庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "槐坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "麻纺厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "棠梨沟",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "南街",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "东港",
@@ -2995,25 +3443,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "莲花山",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "东村",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "工业园",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "临湖公馆",
@@ -3022,49 +3474,57 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "五里墩",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "陶瓷城",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "东林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "中坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "高台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "农机站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "春晖园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "湖边村",
@@ -3073,79 +3533,92 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹木场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "桐苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "华景台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "桥梁厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "名邸",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "糖厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "花木坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "嘉庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "青石桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "茂林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "牌楼",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "盐码头",
@@ -3154,37 +3627,43 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "紫竹林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "梧桐巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "被服厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樟苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "窑坡",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "月湾",
@@ -3193,31 +3672,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "家具城",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "杉谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "前塘",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "柏庐",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "绿洲",
@@ -3226,31 +3710,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "四牌坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "变电站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "云杉林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "何家巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "港前",
@@ -3259,25 +3748,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "芝兰园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "北窑",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "梧桐林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "东堤",
@@ -3286,31 +3779,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "钢管厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "景邸",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "槐树岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "料场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "滨湖府",
@@ -3319,25 +3817,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "云松坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "棉花地",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "棉仓",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "荷湾",
@@ -3346,31 +3848,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "锦庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "茶场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "杉树冲",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "白云桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "湖畔华庭",
@@ -3379,25 +3886,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "林溪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "揽胜台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "南码头",
@@ -3406,31 +3917,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "翠屏",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "茶亭",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "锦苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "油库",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "柳汀",
@@ -3439,25 +3955,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松庐",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "车辆厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "银桦苑",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "下渡",
@@ -3466,25 +3986,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "电缆厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "雪松坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "织坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "澜湾",
@@ -3493,31 +4017,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "鞋厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "茶花坡",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "煤市口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "青竹台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "江南仓",
@@ -3526,31 +4055,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桂园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "渔家巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "桐府",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "煤炭场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "盐埠",
@@ -3559,31 +4093,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "青草坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "景苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "预制场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "东巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "半岛",
@@ -3592,31 +4131,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "孙家窑",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "杨柳巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "榆岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "悦庭",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "修船坞",
@@ -3625,37 +4169,43 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "芦营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "雅邸",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "焦化厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "苇子巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "榕树头",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "江景府",
@@ -3664,31 +4214,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "油漆厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "杏园村",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "樱花园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "听雨苑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "沙港",
@@ -3697,25 +4252,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "fr"
  },
  {
   "name": "马道口",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "桐林",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "老站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "de"
  },
  {
   "name": "南堤",
@@ -3724,31 +4283,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "鹤岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "凌云阁",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "煤站",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "花市",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "梅洲",
@@ -3757,31 +4321,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "云阁",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "印刷厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "铁桥",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "白石岭",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "湖景苑",
@@ -3790,7 +4359,8 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老厂区",
@@ -3799,25 +4369,29 @@
   ],
   "geo": [
    "center"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "周家营",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "枫香坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "锦绣台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "港区",
@@ -3826,31 +4400,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "nl"
  },
  {
   "name": "北里",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "竹坪",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "华邸",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "石灰窑",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "石埠",
@@ -3859,25 +4438,29 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松坳",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "北岭公馆",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "采石场",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "西渡",
@@ -3886,31 +4469,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "幽兰谷",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "紫金台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "新窑",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "南院",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "杨柳岸",
@@ -3919,31 +4507,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "观云台",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "工具厂",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "新坊",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "es"
  },
  {
   "name": "杏园",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "江洲雅苑",
@@ -3952,31 +4545,36 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "老窑",
   "tags": [
    "industrial"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "竹篾巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "松坞",
   "tags": [
    "leafy"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "雅筑",
   "tags": [
    "upscale"
-  ]
+  ],
+  "flavor": "us"
  },
  {
   "name": "北码头",
@@ -3985,12 +4583,14 @@
   ],
   "geo": [
    "water"
-  ]
+  ],
+  "flavor": "en"
  },
  {
   "name": "打鼓巷",
   "tags": [
    "neutral"
-  ]
+  ],
+  "flavor": "us"
  }
 ]

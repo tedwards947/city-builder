@@ -3,9 +3,11 @@
 //   tags  'leafy' | 'industrial' | 'upscale' | 'neutral' (one, or a list): the character the name suits
 //   geo   'water' (only for a district that touches water) or 'center' (only for the city's first district);
 //         one, or a list (then every one must hold)
+//   flavor 'us' (plain American) | 'es' | 'fr' | 'nl' | 'de' (US heritage styles) | 'en' (English-style): the
+//         style of the English name, the same at each index in all three files, so the pick can spread styles out
 //
 // A city saves a district's name as its INDEX in the list, so it keeps its districts when the language changes.
-// So the three lists are PARALLEL: the same length, and entry i has the same tags and geo in each (checked by
+// So the three lists are PARALLEL: the same length, and entry i has the same tags, geo and flavor in each (checked by
 // districts.test.ts). New names go at the END; never reorder or delete (that would rename districts in saved
 // cities).
 //
@@ -15,7 +17,8 @@
 
 export type DistrictTag = 'leafy' | 'industrial' | 'upscale' | 'neutral';
 export type DistrictGeo = 'water' | 'center';
-export interface DistrictNameEntry { name: string; tags: DistrictTag | DistrictTag[]; geo?: DistrictGeo | DistrictGeo[] }
+export type DistrictFlavor = 'us' | 'es' | 'fr' | 'nl' | 'de' | 'en';
+export interface DistrictNameEntry { name: string; tags: DistrictTag | DistrictTag[]; geo?: DistrictGeo | DistrictGeo[]; flavor?: DistrictFlavor }
 
 /** An entry's field as a list (the files write a tag or a geo alone or as a list). */
 export const listOf = <T>(v: T | T[] | undefined): T[] => v === undefined ? [] : Array.isArray(v) ? v : [v];
