@@ -27,7 +27,7 @@ import { roadHierarchyOn, updateRoadFeel, roadLandValue, jamShares } from '../ro
 import { waterfrontOn, waterDistance, waterShare, waterfrontLandValue } from '../waterfront';
 import { festivalLift, liftAt } from '../festival';
 import { isEstablished, establishedAfterYears } from '../established';
-import { addLeisureLandValue, leisureLandValueReach } from '../leisure';
+import { addLeisureLandValue, leisureLandValueReach, countsAsPark } from '../leisure';
 import { landmarkLandValueReach } from '../landmarks';
 import { landmarkDemandLevels } from '../landmarkCapacity';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
@@ -42,6 +42,28 @@ const DM = BALANCE.demand;
 const REACH = Math.max(2, LV.industryRadius, BALANCE.power.propagationRange, BALANCE.water.propagationRange, 1);
 // Leisure buildings lift land value further out than that (sim/leisure.ts): read when used, the numbers are tuned live.
 const reach = (): number => Math.max(REACH, leisureLandValueReach(), landmarkLandValueReach());   // a landmark lifts land value like a leisure building (sim/landmarks.ts)
+
+/**
+ * The green tiles among the 8 around a home at (x, y): a park's tile (a building whose kind is in `parkKind`), or
+ * open land with trees (no zone, no road, no building). Developed lots count as neighbours already (neighborBonus).
+ */
+function greenNeighbours(i: number, x: number, y: number, width: number, height: number, zone: Uint8Array, roadClass: Uint8Array,
+  building: Uint8Array, veg: Uint8Array, parkKind: Uint8Array): number {
+  let n = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    const yy = y + dy;
+    if (yy < 0 || yy >= height) continue;
+    for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx;
+      if ((dx === 0 && dy === 0) || xx < 0 || xx >= width) continue;
+      const q = i + dy * width + dx;
+      const b = building[q];
+      if (b !== 0) { if (parkKind[b] === 1) n++; }
+      else if (veg[q] !== 0 && zone[q] === ZONE_NONE && roadClass[q] === 0) n++;
+    }
+  }
+  return n;
+}
 
 export class LandValueSystem {
   // Land value is defined on every tile, but away from the city it sits at a
@@ -162,6 +184,11 @@ export class LandValueSystem {
     const shoreShare = shore !== null ? waterShare(world) : null;   // once a pass: each fetch scans the map
     // The festival's lift round the stadium (sim/festival.ts, debug prototype): null unless one was held.
     const lift = festivalLift(world);
+    // Green neighbours of a home (landValue.greenNeighborBonus): which building kinds are parks, once a pass.
+    const green = (LV as { greenNeighborBonus?: number }).greenNeighborBonus ?? 0;
+    const parkKind = new Uint8Array(256);
+    if (green !== 0) for (let k = 1; k < 256; k++) if (countsAsPark(k)) parkKind[k] = 1;
+    const building = world.layers.building;
     const band = Math.max(1, Math.floor(LandValueSystem.tilesAStep / Math.max(1, region.x1 - region.x0 + 1)));
     for (let y = region.y0; y <= region.y1; y++) {
       if (y > region.y0 && (y - region.y0) % band === 0) yield;
@@ -178,6 +205,7 @@ export class LandValueSystem {
         if (feel !== null) target += roadLandValue(world, feel, i);
         if (shore !== null && shore[i] !== 0) target += waterfrontLandValue(world, shore, i, shoreShare!);
         if (lift !== null) target += liftAt(lift, x, y);
+        if (green !== 0 && zone[i] === ZONE_R) target += green * greenNeighbours(i, x, y, width, height, zone, roadClass, building, veg, parkKind);
         acc[i] = target;
       }
     }

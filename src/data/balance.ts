@@ -412,7 +412,7 @@ export const BALANCE = {
   //   countsAsPark      Counts as a park for the 2×2 lots' prime-spot rule (BALANCE.lots.parkRadius).
   leisure: {
     kinds: {
-      8:  { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 0,  radius: 0 }, countsAsPark: true,  capacity: 4,   appeal: 5,  pull: 0,  ticket: 0, shopShare: 0   }, // the park: a little leisure (owner 2026-11-20); its land value comes from its service coverage
+      8:  { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 10, radius: 3 }, countsAsPark: true,  capacity: 4,   appeal: 5,  pull: 0,  ticket: 0, shopShare: 0   }, // the park: a little leisure (owner 2026-11-20); a small lift round it (owner 2026-12-13: before, only its coverage, which every covered tile has)
       19: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 30, radius: 5 }, countsAsPark: true,  capacity: 30,  appeal: 20, pull: 4,  ticket: 0, shopShare: 0.5 }, // big park
       20: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // beach park
       21: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 40, radius: 4 }, countsAsPark: false, capacity: 20,  appeal: 15, pull: 6,  ticket: 0, shopShare: 0.5 }, // plaza / monument: the biggest lift
@@ -674,6 +674,11 @@ export const BALANCE = {
     industryRadius: 2,    // tiles to scan for nearby I zones
     industryPenalty: 24,  // per adjacent developed I zone tile
     neighborBonus: 8,     // per adjacent developed non-I zone tile
+    // A home (R tile) gets this for each GREEN tile touching it: a park's tile (countsAsPark) or open land with
+    // trees (no zone, road or building). Half a developed neighbour: a leafy suburb, whose lots touch parks and
+    // woods instead of other lots, is not docked for its greenery (owner 2026-12-13, fancy-suburb save: its homes
+    // were 115 against a dense core's 123, short 24 of neighbour bonus). Homes only; 0 turns it off.
+    greenNeighborBonus: 4,
     abandonedPenalty: 20, // per adjacent abandoned tile
     // Trees nearby raise land value (LANDSCAPING_DESIGN.md): treeBonus per
     // tree tile within treeRadius tiles (a square, the tile itself included),
