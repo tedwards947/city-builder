@@ -28,7 +28,6 @@ import type { CommandHistory } from '../commands/CommandHistory';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { BuildTrackCommand, RemoveSubwayCommand } from '../commands/BuildTrackCommand';
 import { PaintZoneCommand } from '../commands/PaintZoneCommand';
-import { ZoneFarmlandCommand } from '../commands/ZoneFarmlandCommand';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { placementAnchor, placementFor } from './placement';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
@@ -36,7 +35,7 @@ import { PlantTreesCommand, ClearTreesCommand } from '../commands/TreeCommands';
 import { EditWaterCommand } from '../commands/EditWaterCommand';
 import { brushTiles, landscapeBrush, speciesGroups, treeChoice } from './landscape';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
-import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
+import { BUILDING_FARMSTEAD, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
 import { ZONE_R, ZONE_C, ZONE_I, ROAD_NONE, VEG_NONE, BUILDING_NONE, ROAD_STREET, ROAD_AVENUE, ROAD_HIGHWAY, BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK } from '../sim/constants';
 import { tilesBetween, dominantAxis, axisLockedLine } from './dragPath';
 import { connectionOn, reservedAgainst } from '../sim/connections';
@@ -53,7 +52,7 @@ import { planFreeway } from './freewayPlan';
 /** How the road tools lay roads: by dragging, or click a start then click an end. */
 export type RoadMode = 'manual' | 'auto';
 
-export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'subwayCross' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf' | 'farmland' | `landmark${number}`;   // a landmark's tool (sim/landmarks.ts landmarkTool): picked in the Landmarks panel, not on the toolbar
+export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'subwayCross' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf' | 'farmstead' | `landmark${number}`;   // a landmark's tool (sim/landmarks.ts landmarkTool): picked in the Landmarks panel, not on the toolbar
 
 const ROAD_TOOL_CLASS: Partial<Record<Tool, number>> = {
   // The tool lays the highway class specifically.
@@ -72,6 +71,7 @@ const BUILDING_TOOL_KIND: Partial<Record<Tool, number>> = {
   freewayRamp: BUILDING_FREEWAY_RAMP, freewayEnd: BUILDING_FREEWAY_END, freewayCloverleaf: BUILDING_FREEWAY_CLOVERLEAF,
   police: BUILDING_POLICE, fire: BUILDING_FIRE, school: BUILDING_SCHOOL,
   hospital: BUILDING_HOSPITAL, park: BUILDING_PARK,
+  farmstead: BUILDING_FARMSTEAD,   // sim/farmland.ts
 };
 
 export { placementAnchor } from './placement';
@@ -105,7 +105,7 @@ export function trackLevelForTool(tool: Tool): number | undefined {
 
 /** Tools that paint along a drag instead of panning. */
 export function isPaintTool(tool: Tool): boolean {
-  return tool in ROAD_TOOL_CLASS || tool in TRACK_TOOL_LEVEL || tool in ZONE_TOOL_ZONE || tool === 'bulldoze' || isLandscapeTool(tool) || tool === 'freeway' || tool === 'farmland';
+  return tool in ROAD_TOOL_CLASS || tool in TRACK_TOOL_LEVEL || tool in ZONE_TOOL_ZONE || tool === 'bulldoze' || isLandscapeTool(tool) || tool === 'freeway';
 }
 
 /**
@@ -145,7 +145,6 @@ export function commandForTool(tool: Tool, tx: number, ty: number, world?: World
   if (level !== undefined) return new BuildTrackCommand(tx, ty, level);
   const zone = ZONE_TOOL_ZONE[tool];
   if (zone !== undefined) return new PaintZoneCommand(tx, ty, zone);
-  if (tool === 'farmland') return new ZoneFarmlandCommand(tx, ty);
   const kind = buildingKindForPlacing(tool);   // a landmark's tool too
   if (kind !== undefined) {
     // With the world to hand, a kind that turns (the seaport) goes the way the preview shows it.

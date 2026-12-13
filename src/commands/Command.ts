@@ -54,8 +54,6 @@ export interface TileSnapshot {
   rot?: number;
   /** world.layers.lot: which quarter of a merged 2×2 lot the tile is. Missing = 0, an ordinary tile. */
   lot?: number;
-  /** 1 if the tile was farmland (world.farm, sim/farmland.ts): restoring it brings the farm back. Missing = not. */
-  farm?: number;
 }
 
 export function snapshotTile(world: World, tx: number, ty: number): TileSnapshot {
@@ -74,7 +72,6 @@ export function snapshotTile(world: World, tx: number, ty: number): TileSnapshot
     buildingId:    world.buildingId[i],
     rot:           world.buildingRot[i],
     lot:           world.layers.lot[i],
-    ...(world.farm && world.farm[i] === 1 ? { farm: 1 } : {}),
   };
 }
 
@@ -135,8 +132,6 @@ export function restoreTile(world: World, tx: number, ty: number, snap: TileSnap
   world.layers.distress[i]      = snap.distress ?? 0;
   world.layers.vegetation[i]    = snap.vegetation ?? 0;
   world.layers.visualVariant[i] = snap.visualVariant ?? 0;
-  // Farmland that was built over comes back with the land (sim/farmland.ts).
-  if (snap.farm === 1 && (!world.farm || world.farm[i] !== 1)) { (world.farm ??= new Uint8Array(world.grid.width * world.grid.height))[i] = 1; world.farmVersion++; }
   // Keep unified buildings list consistent on undo.
   if (prevBuilding !== BUILDING_NONE) {
     world.buildings = world.buildings.filter(b => !(b.tx === tx && b.ty === ty));

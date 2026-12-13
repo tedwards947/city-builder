@@ -93,7 +93,8 @@ export class EconomySystem {
     income += eventTicketIncome(world);
     income += railFareIncome(world);
     income += visitorSpendingIncome(world) * festivalSpendingMult(world);    // shoppers from outside: 0 with no open point (× exactly 1 without a festival)
-    if (world.farm) income += farmIncome(world);   // farmland beside a road (sim/farmland.ts): only in a city that has some
+    const farms = farmIncome(world);               // the fields of farmsteads with a road (sim/farmland.ts)
+    if (farms > 0) income += farms;                // only in a city that has some: the sums of any other are untouched
     noteIncomeBeforeTaxLevel(world, taxBase, income - taxed);
     // A road on land the city does not own (the highway laid for it from the edge: sim/annex.ts) costs it nothing.
     const mine = ownedMask(world);

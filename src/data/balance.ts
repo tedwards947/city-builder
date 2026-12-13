@@ -154,6 +154,7 @@ export const BALANCE = {
     21: { cost: 4000,   maintenance: 15 },  // BUILDING_PLAZA (2×2)
     22: { cost: 250000, maintenance: 75 },  // BUILDING_MUSEUM (2×2, one per city)
     23: { cost: 400000, maintenance: 74 },  // BUILDING_STADIUM (4×4 + plaza, one per city): stadium suite, tickets less upkeep about break-even to +400 a day
+    100: { cost: 1500,  maintenance: 0 },   // BUILDING_FARMSTEAD (2×2; sim/farmland.ts). PLACEHOLDER: a farmstead with four full cells earns about 45 a day
     24: { cost: 2500,   maintenance: 19 },  // BUILDING_MID_PARK (2×2): 14 after ×0.75
     25: { cost: 8000,   maintenance: 47 },  // BUILDING_LIDO (3×2), as the beach park until tuned: 35 after ×0.75
     // Capstones (CAPSTONE_DESIGN.md, ENGINEER 3's model 2026-11-20): the airport's band to build. No fixed
@@ -1153,11 +1154,11 @@ export const BALANCE = {
   },
 
   // ── Farmland (sim/farmland.ts) ───────────────────────────────────────────────
-  // PLACEHOLDER for the lab and the owner ("modest!"): what a farm tile in a blob beside a road pays a game day.
-  // 0.05: a plot's 2,000 tiles of farmland pay $100 a day.
+  // PLACEHOLDER for the lab and the owner ("modest!"): what a field tile of a farmstead with a road pays a game day.
+  // 0.05: a farmstead with four full cells (900 field tiles) earns $45 a day.
   farm: {
     incomePerTileDay: 0.05,
-    // Political capital to build over one farm tile (a zone, a road, a building, ground track): "small". 0.05: 1 PC for 20 tiles.
+    // Political capital to build over one field tile (a zone, a road, a building, ground track): "small". 0.05: 1 PC for 20 tiles.
     pavePc: 0.05,
   },
 

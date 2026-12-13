@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_FARMSTEAD, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -235,6 +235,7 @@ setBuildingShape(BUILDING_MID_PARK, block(2, 2));
 setBuildingShape(BUILDING_BEACH_PARK, block(3, 2));
 setBuildingShape(BUILDING_LIDO, block(3, 2));
 setBuildingShape(BUILDING_PLAZA, block(2, 2));
+setBuildingShape(BUILDING_FARMSTEAD, block(2, 2));
 setBuildingShape(BUILDING_MUSEUM, block(2, 2));
 setBuildingShape(BUILDING_STADIUM, [...block(4, 4), [1, 4], [2, 4]]);
 // Capstones (CAPSTONE_DESIGN.md): plain blocks of the size in BALANCE.capstones.kinds, read once here.
@@ -390,6 +391,7 @@ setPlacementRules(BUILDING_MID_PARK, { noRotation: true });
 setPlacementRules(BUILDING_BEACH_PARK, { needsWaterEdge: true });
 setPlacementRules(BUILDING_LIDO, { needsWaterEdge: true });
 setPlacementRules(BUILDING_PLAZA, { noRotation: true });
+setPlacementRules(BUILDING_FARMSTEAD, { noRotation: true });
 setPlacementRules(BUILDING_MUSEUM, { noRotation: true, onePerCity: true });
 setPlacementRules(BUILDING_STADIUM, { noRotation: true, onePerCity: true });
 // Capstones: one of each per city, each with one facing (their art has one, like the airport's); the Waterworks is a pump and stands beside water.

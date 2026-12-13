@@ -157,6 +157,7 @@ export interface TranslationSchema {
       attractionToShops: string;
       attractionResidentsOnly: string;
       attractionNoRoad: string;
+      farmFields: string; farmIdle: string;
       airportPerTick: string;
       airportEarns: string;
       airportArrivals: string;
@@ -556,6 +557,7 @@ export interface TranslationSchema {
       beachPark: string;
       lido: string;
       plaza: string;
+      farmstead: string;
       museum: string;
       stadium: string;
       sewageWorks: string;
@@ -723,6 +725,7 @@ export interface TranslationSchema {
       beachPark: string;
       lido: string;
       plaza: string;
+      farmstead: string;
       museum: string;
       stadium: string;
       sewageWorks: string;
@@ -814,6 +817,7 @@ export interface TranslationSchema {
     beachPark: string;
     lido: string;
     plaza: string;
+    farmstead: string;
     museum: string;
     stadium: string;
     sewageWorks: string;

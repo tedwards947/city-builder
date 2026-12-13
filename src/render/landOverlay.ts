@@ -6,7 +6,7 @@
 //                off (Chaikin corner-cutting), so it reads as a border on a map, not a grid. Where the owned land
 //                meets the map's edge there is no line.
 //   Countryside  Land not owned shows its ground (sim/countryside.ts) as flat tints for now: farmland straw, desert
-//                sand, forest green; the city's own farm tiles (sim/farmland.ts) gold where their blob is beside a road,
+//                sand, forest green; the city's own fields (sim/farmland.ts) gold where their farmstead has a road,
 //                dull where not. PLACEHOLDERS (engine's) until the countryside art is picked.
 //   Land view    Each plot for sale gets a faint outline; those next to the city's land (the ones that can be bought
 //                now) a warm wash, a dashed gold edge and their price in a pill; the chosen plot is outlined in gold.
@@ -115,7 +115,7 @@ export class LandOverlay {
     if (!a) return;
     if (!this.shapes || this.shapes.state !== a || this.shapes.version !== a.version) this.shapes = this.build(world, a);
     const s = this.shapes, ts = TILE_SIZE * camera.zoom, px = (n: number) => n / ts;
-    if (world.farm) this.farms(ctx, world, camera);
+    if (farmStatus(world).any) this.farms(ctx, world, camera);
     ctx.save();
     ctx.translate(camera.worldToScreenX(0), camera.worldToScreenY(0));
     ctx.scale(ts, ts);   // the shapes are in tiles

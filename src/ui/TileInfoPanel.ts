@@ -19,13 +19,14 @@ import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END } from '../sim/constants';
 import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
 import { seatWords, seatsView, homeSeatState } from './capacityFormat';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
-import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
+import { BUILDING_FARMSTEAD, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { headcountCost, perResidentCost, perUnitCost } from '../sim/runningCost';
 import type { BuildingEntity } from '../sim/World';
 import { overheadPlatform } from '../sim/buildingShapes';
 import { capstoneRow, capstoneResidents, isServiceCapstone, isCapstone, serviceRange } from '../sim/capstones';
 import { eventStatus } from '../sim/eventDays';
+import { farmsteadAt } from '../sim/farmland';
 import { attractionAt, hasGateway, lacksLeisure, leisureReachAt } from '../sim/leisureTraffic';
 import { buildingTripsAt } from '../sim/buildingTraffic';
 import type {World} from "../sim/World";
@@ -208,6 +209,7 @@ export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_BEACH_PARK]: "buildings.beachPark",
   [BUILDING_LIDO]: "buildings.lido",
   [BUILDING_PLAZA]: "buildings.plaza",
+  [BUILDING_FARMSTEAD]: "buildings.farmstead",
   [BUILDING_MUSEUM]: "buildings.museum",
   [BUILDING_STADIUM]: "buildings.stadium",
   [BUILDING_SEWAGE_WORKS]: "buildings.sewageWorks",
@@ -545,6 +547,15 @@ function railRows(world: World, i: number, level: number = RAIL_GROUND): string 
 }
 
 /** An outside connection point: joined or not, then what comes and goes through it each tick. */
+/** A farmstead (sim/farmland.ts): its fields and what they earn a day, or that it needs a road. */
+function farmsteadRows(world: World, tx: number, ty: number): string {
+  const f = farmsteadAt(world, tx, ty);
+  if (!f) return "";
+  const n = f.fields.toLocaleString("en-US");
+  if (f.alive) return `<div class="ti-detail">${t("ui.tileInfo.farmFields", {n, amount: Math.round(f.incomePerDay).toLocaleString("en-US")})}</div>`;
+  return `<div class="ti-detail">${t("ui.tileInfo.farmIdle", {n})}</div><div class="ti-detail" style="color:#e55;font-weight:bold;margin-top:4px">${t("ui.tileInfo.attractionNoRoad")}</div>`;
+}
+
 /**
  * The warning under a home's leisure bar, or "" when it isn't held back. Text only: the growth rule is
  * lacksLeisure. "None" only when nothing reaches the home (the bar reads 0%); a partly served home gets the
@@ -897,6 +908,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       html += attractionRows(world, tx, ty, building);
       if (isLandmarkKind(building)) html += landmarkRows(world, tx, ty);
       if (building === BUILDING_STADIUM) html += stadiumRows(world);
+      if (building === BUILDING_FARMSTEAD) html += farmsteadRows(world, tx, ty);
       if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 
       // One cost row: a service or plant's running cost already includes its upkeep; for the rest, the upkeep alone.
