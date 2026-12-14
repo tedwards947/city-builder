@@ -57,6 +57,7 @@ import { NewerSaveError } from './persistence/SaveFormat';
 import { applyView, leaveViewFor, rememberView, savedViewOf, viewOfCamera, writeLeaveView, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
 import { SoundEffects } from './audio/SoundEffects';
+import { MediaKeys } from './audio/MediaKeys';
 import { NewGameDialog } from './ui/NewGameDialog';
 import { SaveLoadPanel } from './ui/SaveLoadPanel';
 import { DebtUi } from './ui/DebtUi';
@@ -1717,6 +1718,8 @@ void boot().finally(() => requestAnimationFrame(frame));
 const musicManager = new MusicManager((name) => musicPanel.onTrackChange(name));
 const musicPanel = new MusicPanel(musicManager, sfx);
 sfx.setMusic(musicManager);
+// The keyboard's play/pause key, headphone taps and the system's Now Playing controls pause all the game's sound
+const mediaKeys = new MediaKeys(musicManager, sfx);
 
 // Auto-play on first interaction, except under browser automation
 // (Playwright / Puppeteer / headless Chrome set navigator.webdriver) or with
@@ -1726,7 +1729,7 @@ const musicAutoplayOff =
   navigator.webdriver === true ||
   new URLSearchParams(location.search).get('music') === 'off';
 const startMusic = () => {
-  musicManager.start();
+  if (!mediaKeys.isPaused) musicManager.start(); // left paused by the media keys last time: stay quiet
   musicPanel.updateUI();
   window.removeEventListener('mousedown', startMusic);
   window.removeEventListener('touchstart', startMusic);

@@ -1,16 +1,8 @@
 import { t } from '../i18n';
-import type { MusicManager } from '../audio/MusicManager';
+import { trackDisplayName as displayName, type MusicManager } from '../audio/MusicManager';
 import type { Track } from '../audio/types';
 
 const VOLUME_KEY = 'city-builder.musicVolume';
-
-/**
- * Name shown to the player: a take's own name ("Cloudy Sky · Drifting Over" -> "Drifting Over").
- * The full "Song · Take" name stays internal; the shuffle uses it to keep related takes apart.
- */
-function displayName(trackName: string): string {
-  return trackName.split(' · ').pop()!;
-}
 
 /** Song picker sections, in display order. */
 const STYLES: Track['genre'][] = ['ambient', 'classical', 'country', 'edm', 'molam', 'tropical'];
@@ -116,6 +108,8 @@ export class MusicPanel {
     volumeEl.addEventListener('change', () => volumeEl.blur());
 
     if (effects) this.wireEffects(effects);
+    // Follow playback however it changes: these buttons, the song picker, or the keyboard's media keys
+    this.musicManager.subscribe(() => this.updateUI());
 
     // Song picker
     this.listBtn = document.getElementById('mp-list') as HTMLButtonElement;

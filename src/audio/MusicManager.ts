@@ -13,6 +13,11 @@ export function noteFrequency(pitch: string): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
+/** Name shown to the player: a take's own name ("Cloudy Sky · Drifting Over" -> "Drifting Over"). */
+export function trackDisplayName(trackName: string): string {
+  return trackName.split(' · ').pop()!;
+}
+
 /** A track's song family: takes are named "Song · Take", so "Dusty Roads · Prairie Waltz" is "Dusty Roads". */
 const songOf = (t: Track) => t.name.split(' · ')[0];
 
@@ -68,6 +73,8 @@ export class MusicManager {
   /** A pending suspend of the audio context (see syncPower). */
   private sleepTimer: ReturnType<typeof setTimeout> | null = null;
   private onTrackChange: (trackName: string) => void;
+  /** Told whenever playback starts or stops or the track changes (the panel and the media keys follow it). */
+  private listeners = new Set<() => void>();
   private random: () => number;
   public ready: Promise<void>;
 
@@ -105,6 +112,21 @@ export class MusicManager {
       // Handle environment where import.meta.glob is missing (like Node tests)
       console.warn("import.meta.glob not available, tracks must be added manually in this environment.");
     }
+  }
+
+  /** Calls `fn` whenever playback starts or stops or the track changes. Returns an unsubscribe. */
+  public subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  private trackChanged() {
+    this.onTrackChange(this.tracks[this.currentTrackIndex].name);
+    this.emit();
+  }
+
+  private emit() {
+    for (const fn of this.listeners) fn();
   }
 
   // Helper for tests or manual track addition
@@ -156,13 +178,15 @@ export class MusicManager {
     if (wasPlaying) return;
     this.nextNoteTime = this.ctx!.currentTime;
     this.scheduler();
-    this.onTrackChange(this.tracks[this.currentTrackIndex].name);
+    this.trackChanged();
   }
 
   public stop() {
+    const wasPlaying = this.isPlaying;
     this.isPlaying = false;
     if (this.timerId) { clearTimeout(this.timerId); this.timerId = null; }
     this.syncPower(STOP_TAIL);
+    if (wasPlaying) this.emit();
   }
 
   public toggle() {
@@ -176,7 +200,7 @@ export class MusicManager {
     this.advance();
     this.noteIndex = 0;
     this.seqIndex = 0;
-    if (wasPlaying) this.start(); else this.onTrackChange(this.tracks[this.currentTrackIndex].name);
+    if (wasPlaying) this.start(); else this.trackChanged();
   }
 
   /** Move to the next track in the shuffle; after the last one, reshuffle for a fresh pass. */
@@ -256,7 +280,7 @@ export class MusicManager {
       if (this.seqIndex >= track.sequence.length) {
         this.advance();
         this.seqIndex = 0;
-        this.onTrackChange(this.tracks[this.currentTrackIndex].name);
+        this.trackChanged();
       }
     }
   }
@@ -307,6 +331,11 @@ export class MusicManager {
   }
   
   public isCurrentlyPlaying(): boolean { return this.isPlaying; }
+
+  /** The current track's style, or null while the tracks are loading. */
+  public getTrackGenre(): Track['genre'] | null {
+    return this.tracks[this.currentTrackIndex]?.genre ?? null;
+  }
 
   /** Dip the music (to `depth` of its level) for `seconds`, then bring it back: room for a fanfare or an alarm. */
   public duck(seconds: number, depth = 0.6) {

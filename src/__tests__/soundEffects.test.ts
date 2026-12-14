@@ -123,6 +123,21 @@ describe('SoundEffects', () => {
     } finally { (fx as any).ctx = null; (fx as any).syncTicking(); vi.useRealTimers(); }
   });
 
+  it('pauses (media keys) to silence, keeps the FX level, and turning the FX up lifts the pause', () => {
+    fx.setVolume(0.6);
+    const lifted = vi.fn();
+    fx.onUnpause = lifted;
+    fx.setPaused(true);
+    expect(fx.level).toBe(0);
+    expect(fx.getVolume()).toBeCloseTo(0.6);
+    fx.setVolume(0);                                        // turning it down keeps the pause
+    expect(fx.isPaused()).toBe(true);
+    fx.setVolume(0.5);
+    expect(fx.isPaused()).toBe(false);
+    expect(lifted).toHaveBeenCalledTimes(1);
+    expect(fx.level).toBeCloseTo(0.5);
+  });
+
   it('hears a speed change made after the listener starts, not one made while silent', () => {
     vi.useFakeTimers();
     try {
