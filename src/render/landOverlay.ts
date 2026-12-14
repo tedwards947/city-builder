@@ -17,6 +17,7 @@ import type { World } from '../sim/World';
 import type { Camera } from './Camera';
 import type { AnnexState } from '../sim/annex';
 import { drawCountryFarmsteads } from './countryside';
+import { Livestock } from './livestock';
 import { TILE_SIZE } from './Projection';
 import { CJK_SANS } from './canvasFont';
 
@@ -121,6 +122,8 @@ function hudBoxes(canvas: HTMLCanvasElement): [number, number, number, number][]
 
 export class LandOverlay {
   private shapes: Shapes | null = null;
+  /** The farms' beasts, grazing (render/livestock.ts). */
+  private readonly livestock = new Livestock();
 
   render(ctx: CanvasRenderingContext2D, world: World, camera: Camera, view: boolean, chosen: number, labels: readonly LandLabel[]): void {
     const a = world.annex;
@@ -128,6 +131,7 @@ export class LandOverlay {
     if (!this.shapes || this.shapes.state !== a || this.shapes.version !== a.version) this.shapes = this.build(world, a);
     const s = this.shapes, ts = TILE_SIZE * camera.zoom, px = (n: number) => n / ts;
     { const b = camera.visibleTileBounds(world.grid), X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
+      this.livestock.draw(ctx, world, ts, X, Y, b.x0, b.y0, b.x1, b.y1, performance.now());
       drawCountryFarmsteads(ctx, world, ts, X, Y, b.x0, b.y0, b.x1, b.y1); }
     ctx.save();
     ctx.translate(camera.worldToScreenX(0), camera.worldToScreenY(0));

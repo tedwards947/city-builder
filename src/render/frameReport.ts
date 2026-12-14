@@ -61,3 +61,8 @@ export const MOTION_FPS = 20;
  */
 export const RAIL_FPS = 30;
 export const STEPPED_FPS = 10, LABEL_FPS = 1;
+/**
+ * Grazing livestock (render/livestock.ts): beasts amble a few centimetres of screen a second, so a few steps a second
+ * look smooth. A clean divisor of 60. Owner, 2026-12-15: "Gentle grazing".
+ */
+export const GRAZE_FPS = 5;
