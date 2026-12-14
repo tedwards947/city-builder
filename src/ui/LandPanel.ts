@@ -103,7 +103,12 @@ export class LandPanel {
     this.card.replaceChildren();
     if (!this.on) return;
     const el = (tag: string, cls: string, text = ''): HTMLElement => { const d = document.createElement(tag); d.className = cls; d.textContent = text; this.card.appendChild(d); return d; };
-    el('div', 'ep-title', t('ui.toolbar.landView'));
+    // The title, with a × to leave the view: on a phone the toolbar (and its Land button) folds away meanwhile.
+    const head = el('div', 'lc-head', t('ui.toolbar.landView'));   // not .ep-title: on touch that gets a pane sheet's fold chevron
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'lc-x'; x.textContent = '×'; x.setAttribute('aria-label', t('ui.pane.close'));
+    x.addEventListener('click', () => this.setView(false));
+    head.appendChild(x);
     if (!p || !price) { el('div', 'lc-hint', t('ui.land.hint')); return; }
     const mine = why === 'owned';
     el('div', mine ? 'lc-name lc-mine' : 'lc-name', t(mine ? 'ui.land.owned' : 'ui.land.forSale'));

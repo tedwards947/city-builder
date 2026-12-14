@@ -103,6 +103,22 @@ interface Shapes {
   width: number; height: number;
 }
 
+/** The screen boxes (canvas CSS px) of the HUD's panels over the map, read at most twice a second. */
+let hudMemo: { at: number; boxes: [number, number, number, number][] } | null = null;
+function hudBoxes(canvas: HTMLCanvasElement): [number, number, number, number][] {
+  const now = performance.now();
+  if (hudMemo && now - hudMemo.at < 500) return [...hudMemo.boxes];
+  const c = canvas.getBoundingClientRect(), boxes: [number, number, number, number][] = [];
+  for (const id of ['citystats', 'toolbar', 'tools-toggle', 'speedbar', 'music-panel', 'land-card']) {
+    const el = document.getElementById(id);
+    if (!el || el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) boxes.push([r.left - c.left - 4, r.top - c.top - 4, r.width + 8, r.height + 8]);
+  }
+  hudMemo = { at: now, boxes };
+  return [...boxes];
+}
+
 export class LandOverlay {
   private shapes: Shapes | null = null;
 
@@ -154,7 +170,8 @@ export class LandOverlay {
   private drawLabels(ctx: CanvasRenderingContext2D, camera: Camera, chosen: number, labels: readonly LandLabel[]): void {
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const taken: [number, number, number, number][] = [];
+    // The HUD's panels count as taken, so no price hides under them (ENG2's phone pass, #887).
+    const taken: [number, number, number, number][] = hudBoxes(ctx.canvas);
     // The chosen plot's first, so it is never the one left out where two would overlap.
     for (const l of [...labels].sort((p, q) => Number(q.plot === chosen) - Number(p.plot === chosen))) {
       const big = l.plot === chosen;
