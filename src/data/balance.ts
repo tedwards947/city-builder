@@ -1177,6 +1177,8 @@ export const BALANCE = {
   // 0.05: a farmstead with four full cells (900 field tiles) earns $45 a day.
   farm: {
     incomePerTileDay: 0.05,
+    // A farmstead placed away from a road lays a driveway to a street or avenue at most this many tiles off (owner 2026-12-15: "~10") [4–20]
+    drivewayReach: 10,
     // Political capital to build over one field tile (a zone, a road, a building, ground track): "small". 0.05: 1 PC for 20 tiles.
     pavePc: 0.05,
   },
