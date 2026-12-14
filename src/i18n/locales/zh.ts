@@ -151,6 +151,9 @@ export const zh: DeepPartial<TranslationSchema> = {
         dir: { n: "北边", ne: "东北边", e: "东边", se: "东南边", s: "南边", sw: "西南边", w: "西边", nw: "西北边", here: "附近" },
       },
       nameState: "{name}：{state}",
+      country: { road: "乡间道路", farmstead: "农舍", farmland: "农田", forest: "树林", grass: "草地", scrub: "荒草地", desert: "荒漠", water: "水域", track: "农场小路" },
+      farmKind: { crops: "农场：作物", dairy: "农场：奶牛", beef: "农场：肉牛", pigs: "农场：猪", sheep: "农场：羊" },
+      notYours: "尚不属于你。请先纳入此地块，才能在这里建造。",
       verdict: {
         growing: "增长中 ✓",
         full: "已完全发展 ✓",

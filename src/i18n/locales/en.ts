@@ -56,6 +56,9 @@ export const en: TranslationSchema = {
     tileInfo: {
       coords: "({tx}, {ty})",
       nameState: "{name}: {state}",
+      country: { road: "Country road", farmstead: "Farmstead", farmland: "Farmland", forest: "Forest", grass: "Grassland", scrub: "Scrub", desert: "Desert", water: "Water", track: "Farm track" },
+      farmKind: { crops: "Farm: crops", dairy: "Farm: dairy cattle", beef: "Farm: beef cattle", pigs: "Farm: pigs", sheep: "Farm: sheep" },
+      notYours: "Not yours yet. Annex this plot to build here.",
       notConnected: "✗ NO STREET OR AVENUE BESIDE IT",
       notBuildable: "Not buildable",
       abandoned: "ABANDONED",

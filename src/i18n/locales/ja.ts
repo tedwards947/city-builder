@@ -111,6 +111,9 @@ export const ja: DeepPartial<TranslationSchema> = {
         dir: { n: "北", ne: "北東", e: "東", se: "南東", s: "南", sw: "南西", w: "西", nw: "北西", here: "付近" },
       },
       nameState: "{name}：{state}",
+      country: { road: "田舎道", farmstead: "農家", farmland: "農地", forest: "森林", grass: "草地", scrub: "荒れ草地", desert: "砂漠", water: "水域", track: "農道" },
+      farmKind: { crops: "農場：作物", dairy: "農場：乳牛", beef: "農場：肉牛", pigs: "農場：豚", sheep: "農場：羊" },
+      notYours: "まだあなたのものではありません。ここに建てるには、この区画を編入してください。",
       verdict: {
         growing: "成長中 ✓", full: "発展済み ✓", stuck: "停止中：{what} が必要", abandoned: "廃墟",
         abandonedNoRoad: "廃墟：道路がありません", abandonedFire: "廃墟：火災の危険が高い", abandonedCrime: "廃墟：治安が悪い", abandonedWhy: "廃墟：{why}",
