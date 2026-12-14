@@ -1115,14 +1115,16 @@ export const BALANCE = {
       // each tile with this `chance`.
       riparian: { reach: 3, look: 9, narrow: 0.3, chance: 0.5 },
     },
-    // Country roads and countryside farmsteads (sim/countryRoads.ts), made when the game starts. PLACEHOLDERS.
+    // Country roads and countryside farmsteads (sim/countryRoads.ts; docs/COUNTRYSIDE_ECOSYSTEM.md), made when the game starts.
     country: {
       roadEvery: 2,        // a section line every this many field cells (2 = every 32 tiles) [1–4]
-      roadFarmShare: 0.5,  // a stretch of line is a road when at least this share of it is on farmland ground [0–1]
-      keepRoad: 0.85,      // …and the dice keep it this often (lower = a patchier network) [0–1]
-      minCells: 2,         // a farmstead needs this many of its four cells to lie wholly inside its own plot (it works only those) [1–4]
-      farmShare: 0.6,      // …and this share of them to be clear farmland [0–1]
-      farmsteadChance: 0.8, // …and then stands this often [0–1]
+      keepRoad: 0.85,      // a stretch of line with fields on ONE side is a road this often (both sides: always) [0–1]
+      minCells: 2,         // a farmstead needs this many whole cells of its own plot (a last round takes single cells) [1–4]
+      farmShare: 0.6,      // …each of them at least this share clear farmland ground [0–1]
+      // No long lonely roads: a stretch of a farm's way to the hub over forest, scrub or desert up to `wildFree`
+      // tiles long is fine; a longer one must serve a farmstead for every `wildPerFarm` tiles of it.
+      wildFree: 24,
+      wildPerFarm: 16,
     },
   },
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for

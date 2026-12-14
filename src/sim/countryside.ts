@@ -27,7 +27,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_GRASS, TERRAIN_WATER, VEG_NONE } from './constants';
 import { mulberry32 } from './rng';
-import { fbm } from './terrainGen';
+import { fbm, mapKindFor } from './terrainGen';
 import { patchClasses, PATCH_WATER, PATCH_FOREST, type AnnexState } from './annex';
 
 export const GROUND_NONE = 0, GROUND_FARMLAND = 1, GROUND_FOREST = 2, GROUND_DESERT = 3, GROUND_GRASS = 4, GROUND_SCRUB = 5;
@@ -204,7 +204,7 @@ export function makeGround(world: World, a: Grid): Uint8Array {
 
 /**
  * Make the map's trees fit the ground (a map just generated): every tree on scrub or desert goes, and a line of
- * trees is planted along the rivers (narrow water: not a lake's or the sea's shore), where the ground is not
+ * trees is planted along the rivers (a River map's narrow water: not a lake's or the sea's shore), where the ground is not
  * scrub or desert. The whole map, the starting land too. Everything else stands as the map made it: the woods, and
  * the light scatter on grass and farmland the Vegetation setting gives. Own seeded rng. Returns the trees taken and planted.
  */
@@ -227,6 +227,9 @@ export function fitTrees(world: World, a: Grid & Pick<AnnexState, 'ground'>): { 
     return S[y1 * (width + 1) + x1] - S[y0 * (width + 1) + x1] - S[y1 * (width + 1) + x0] + S[y0 * (width + 1) + x0];
   };
   const tilesIn = (x: number, y: number, r: number): number => (Math.min(width, x + r + 1) - Math.max(0, x - r)) * (Math.min(height, y + r + 1) - Math.max(0, y - r));
+  // Only a River map (and the old Classic generator) has rivers: the other kinds' water is lakes and sea.
+  const kind = mapKindFor(world.terrainOptions.mapType ?? 'classic', world.seed);
+  if (kind !== null && kind !== 'river') return { taken, planted };
   const rng = mulberry32((world.seed ^ 0x51DE7) >>> 0), main = 1 + Math.floor(rng() * 6);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const roll = rng(), pick = rng();                    // drawn for every tile, so the rolls do not depend on the land

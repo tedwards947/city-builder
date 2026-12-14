@@ -197,3 +197,16 @@ What the first build PR does, where it differs from the prototype above:
 | ![](ecosystem/built-b-lakes-mixed.jpg) | ![](ecosystem/built-c-river-dry.jpg) | ![](ecosystem/built-g-island-verydry.jpg) |
 
 Roads and farms in these pictures are still the old ones: PR 2 replaces them.
+
+## 14. As built: PR 2, farms and roads
+
+- **Section farms and served roads** as in sections 4 and 5, with no dice for the farms.
+- **Streets in the start plot (decision 1):** as prototyped. Where a farm's way to the highway crosses the city's land it is a real street, free to lay, with upkeep.
+- **Long lonely roads (section 10):** a stretch of road over forest, scrub or desert longer than 24 tiles must serve a farmstead for every 16 tiles of it, or the farms behind it are not placed. So a dry map gets one road out to its farm belt, not a road to each far farm. Section roads no longer find their own way to the highway; they only join roads that farms already need.
+- **Islands:** with no highway, the roads start from the tile where the bridge will land.
+- **River-bank trees** are planted only on River maps (the other kinds have lakes and sea, no rivers), and a farm does not clear them.
+- A farmstead works every whole cell of its plot round its corner, so two neighbors can share a cell; Inspect then says "Shares fields with another farmstead".
+
+| River, Farmland | Lakes, Mixed | River, Dry |
+|---|---|---|
+| ![](ecosystem/built2-a-river-farmland.jpg) | ![](ecosystem/built2-b-lakes-mixed.jpg) | ![](ecosystem/built2-c-river-dry.jpg) |

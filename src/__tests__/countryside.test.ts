@@ -203,6 +203,11 @@ describe('the trees of a new map', () => {
     for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) sea.layers.terrain[y * 128 + x] = TERRAIN_WATER;
     const b = patchGrid(sea);
     expect(fitTrees(sea, { ...b, ground: makeGround(sea, b) }).planted).toBe(0);
+    // A Lakes map has no river: none planted, small lakes or not.
+    const lakes = new World(256, 256, 9, { mapType: 'lakes' }), c = patchGrid(lakes);
+    expect(fitTrees(lakes, { ...c, ground: makeGround(lakes, c) }).planted).toBe(0);
+    const real = new World(256, 256, 23, { mapType: 'river' }), d = patchGrid(real);
+    expect(fitTrees(real, { ...d, ground: makeGround(real, d) }).planted).toBeGreaterThan(50);
     // Very dry: the river's banks are scrub or desert, so none there either.
     const dry = riverMap();
     dry.terrainOptions.countryside = 'verydry';
