@@ -20,7 +20,7 @@
 
 import type { World } from '../sim/World';
 import type { AnnexState } from '../sim/annex';
-import { GROUND_FARMLAND, GROUND_DESERT } from '../sim/countryside';
+import { GROUND_FARMLAND, GROUND_DESERT, GROUND_SCRUB } from '../sim/countryside';
 import { patchLoops, smoothLoop } from './landOverlay';
 import { TERRAIN_GRASS, BUILDING_FARMSTEAD } from '../sim/constants';
 import { farmStatus, isFarmTrack } from '../sim/farmland';
@@ -53,7 +53,7 @@ function ball(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c:
  * Per tile: 0 nothing, 1 a field, 2 a farm lane (track), 3 a farmstead's yard, 4 a field cut off from the roads,
  * 5 desert sand, 6 a country road (scenery on land not owned: annex.roads).
  */
-export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4, C_SAND = 5, C_ROAD = 6;
+export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4, C_SAND = 5, C_ROAD = 6, C_SCRUB = 7;   // 7: dry grass and scrub (PLACEHOLDER look, engine prototype: graphics to paint)
 
 export interface Countryside {
   state: AnnexState; version: number; farms: number; layout: number; fields: number;
@@ -154,6 +154,7 @@ export function countryside(world: World): Countryside | null {
     const i = ty * W + tx;
     if (roads && roads[i] && !owned(tx, ty)) tiles[i] = C_ROAD;
     else if (!tiles[i] && !owned(tx, ty) && ground(tx, ty) === GROUND_DESERT && open(tx, ty)) tiles[i] = C_SAND;
+    else if (!tiles[i] && !owned(tx, ty) && ground(tx, ty) === GROUND_SCRUB && open(tx, ty)) tiles[i] = C_SCRUB;
   }
   const out: Countryside = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, tiles, steads };
   // It changed: have the chunks look again (a farm's change can reach 16 tiles from the edit that made it).
@@ -172,6 +173,7 @@ const CROPS: readonly { base: RGB; row: RGB }[] = [
   { base: [218, 204, 96], row: [194, 180, 74] },     // rapeseed
 ];
 const SAND: RGB = [218, 198, 150], SAGE: RGB = [132, 150, 96], SAGE_DARK: RGB = [112, 128, 80], DRY: RGB = [182, 162, 112];
+const DRY_GRASS: RGB = [176, 172, 112];
 const TRACK: RGB = [180, 154, 110], DIRT_ROAD: RGB = [166, 144, 106];
 
 /**
@@ -189,11 +191,13 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
   const detail = ts >= 6;
   // Desert, tile by tile: flat sand, each tile a shade off its neighbours, a scrub clump or dry tufts on some.
   for (let ty = y0; ty < y0 + m; ty++) for (let tx = x0; tx < x0 + n; tx++) {
-    if (at(tx, ty) !== C_SAND) continue;
+    const kind = at(tx, ty);
+    if (kind !== C_SAND && kind !== C_SCRUB) continue;
     const x = X(tx), y = Y(ty), w = X(tx + 1) - x, h = Y(ty + 1) - y, f = 0.97 + 0.06 * hash(tx, ty, 1);
-    ctx.fillStyle = rgb(SAND, f); ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = rgb(kind === C_SAND ? SAND : DRY_GRASS, f); ctx.fillRect(x, y, w, h);
     if (!detail) continue;
-    const r = hash(tx, ty, 2);
+    // Scrub: more brush, no bare rock. Desert: sparse.
+    const r = kind === C_SAND ? 0.15 + hash(tx, ty, 2) * 0.85 : hash(tx, ty, 2) * 0.6;
     if (r < 0.3) {
       // A clump of sagebrush, kept inside its tile.
       const cx = x + w * (0.3 + 0.4 * hash(tx, ty, 3)), cy = y + h * (0.3 + 0.4 * hash(tx, ty, 4)), k = ts * 0.1;

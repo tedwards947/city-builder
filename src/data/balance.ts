@@ -1089,14 +1089,20 @@ export const BALANCE = {
     // Countryside (sim/countryside.ts): the ground type of land not yet owned. Scenery only. Forest is where the
     // trees are; open land is farmland where its wetness reaches farmAt, else desert. PLACEHOLDERS.
     ground: {
-      farmReach: 12,     // wetness from water: 1 beside it, falling to 0 this many patches away (12 = 48 tiles) [4–30]
-      noise: 0.7,        // …plus a slow noise (0–1) times this: pockets of farmland far from water, of desert nearer [0–1]
-      noiseCell: 8,      // the noise's grain, in patches [4–16]
-      // Farmland at this wetness or more (lower = more farmland) [0.05–0.9], by the New City "Countryside" choice
-      // (TerrainOptions.countryside; owner 2026-12-14: "too much desert", so Farmland is the default). Share of
-      // the open land that is farmland, 12 maps of three sizes, 2026-12-14: farmland 85–97%, mixed 34–69% (what
-      // every map was until then), dry 8–48%.
-      farmAt: { farmland: 0.2, mixed: 0.45, dry: 0.7 },
+      // Moisture, 0–1 for every patch = base + range × rain + waterWet × nearness to water. Rain is one slope
+      // across the map (`slope` of it) plus a very slow noise (grain: `noiseSpan` of the map's side).
+      slope: 0.55,
+      noiseSpan: 0.3,
+      waterReach: 10,    // wetness from water: 1 beside it, falling to 0 this many patches away (10 = 40 tiles) [4–30]
+      waterWet: 0.5,
+      // By the New City "Countryside" choice (TerrainOptions.countryside).
+      rain: { farmland: { base: 0.42, range: 0.5 }, mixed: { base: 0.0, range: 0.9 }, dry: { base: 0.0, range: 0.4 } },
+      // The bands, by moisture: desert < scrubAt ≤ scrub < grassAt ≤ grass < farmAt ≤ farmland. The map's woods
+      // are forest where moisture is at least forestAt.
+      scrubAt: 0.25, grassAt: 0.36, farmAt: 0.44, forestAt: 0.44,
+      buffer: 3,         // desert comes no nearer than this many patches to forest or water (3 = 12 tiles) [1–6]
+      // Regions smaller than this many patches (16 tiles each) are given to the type around them.
+      minForest: 12, minDesert: 60, minFarm: 48, minScrub: 12,
       smoothPasses: 2,   // passes that give a patch the type most of the patches around it have [0–4]
     },
     // Country roads and countryside farmsteads (sim/countryRoads.ts), made when the game starts. PLACEHOLDERS.

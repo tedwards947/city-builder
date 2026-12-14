@@ -33,7 +33,7 @@ import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY, BUILDING_FARMSTEAD } from './constants';
 import { mulberry32 } from './rng';
 import { layCountryside, openCountryRoads } from './countryRoads';
-import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
+import { makeGround, fitTrees, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
 
 export interface AnnexState {
   /** Patch size in tiles, and the patch grid. */
@@ -388,6 +388,7 @@ export function startAnnex(world: World): void {
   const made = makePlots(world);
   const a: AnnexState = { ...made, owned: new Uint8Array(made.count), ground: makeGround(world, made), farmsteads: [], version: 1 };
   world.annex = a;
+  fitTrees(world, a);
   const info = plots(world), near = plotNeighbors(a);
   const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));
   // The highway point's plot or one touching it (any plot, on a map with no highway point): the one with the most clear dry land.
