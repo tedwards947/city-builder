@@ -157,7 +157,7 @@ export interface TranslationSchema {
       attractionToShops: string;
       attractionResidentsOnly: string;
       attractionNoRoad: string;
-      farmFields: string; farmIdle: string; farmCellOutOne: string; farmCellOutMany: string;
+      farmFields: string; farmIdle: string; farmCellOutOne: string; farmCellOutMany: string; farmShares: string;
       airportPerTick: string;
       airportEarns: string;
       airportArrivals: string;
@@ -319,6 +319,8 @@ export interface TranslationSchema {
       healthcareCrisisMsg: string;
       roadLostTitle: string;
       roadLostMsg: string;
+      farmNoRoadTitle: string;
+      farmNoRoadMsg: string;
       roadLostManyTitle: string;
       roadLostManyMsg: string;
       buildingAbandonedTitle: string;
@@ -368,6 +370,9 @@ export interface TranslationSchema {
       pcShort: string;
       noRoad: string;
       noRoadUtility: string;
+      farmNewFields: string;
+      farmNoNewFields: string;
+      farmNoStreet: string;
       needsWater: string;
       needsOpenWater: string;
       needsFreewayAccess: string;
