@@ -312,6 +312,13 @@ export class World {
    */
   layoutVersion = 0;
   /**
+   * Goes up when trees or water change by a path that does not touch layoutVersion (the tree and water tools and
+   * their undo, a freeway's undo putting trees back). With layoutVersion, railVersion and freewayVersion it covers
+   * everything that decides whether a tile can be a field (sim/farmland.ts farmable). ANY NEW CODE THAT WRITES
+   * layers.vegetation OR layers.terrain DIRECTLY DURING PLAY MUST BUMP IT. Not saved.
+   */
+  fieldVersion = 0;
+  /**
    * The index outside a tick is also rebuilt only on change (see `index`). The Scheduler turns it on with
    * `spread`, in the game; off in tests and tools, which often write layers directly.
    */

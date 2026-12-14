@@ -14,6 +14,8 @@ import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { PaintZoneCommand } from '../commands/PaintZoneCommand';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
+import { PlantTreesCommand } from '../commands/TreeCommands';
+import { EditWaterCommand } from '../commands/EditWaterCommand';
 import { pcQuote } from '../sim/politics';
 import { commandForTool, isPaintTool } from '../input/InputController';
 import type { AnnexState } from '../sim/annex';
@@ -26,7 +28,7 @@ function farmWorld(): World {
   expect(w.placeBuilding(15, 15, BUILDING_FARMSTEAD)).toBe(true);
   return w;
 }
-function road(w: World, x: number, y: number): void { w.layers.roadClass[y * W + x] = ROAD_STREET; w.grid.markDirty(x, y); }
+function road(w: World, x: number, y: number): void { expect(w.setRoad(x, y, ROAD_STREET)).toBe(true); }
 /** The west half of the map owned (plot 0), the east half not (plot 1). */
 function halfOwned(w: World): AnnexState {
   const plotOf = new Int16Array(16 * 16);
@@ -69,12 +71,20 @@ describe('a farmstead', () => {
 
   it('loses a field that is built on and has it again when the land is clear; trees and water are no field', () => {
     const w = farmWorld();
-    w.layers.zone[5 * W + 5] = ZONE_R; w.grid.markDirty(5, 5);
-    w.layers.vegetation[6 * W + 6] = 1; w.grid.markDirty(6, 6);
-    w.layers.terrain[7 * W + 7] = 1; w.grid.markDirty(7, 7);
-    expect(farmStatus(w).tiles).toBe(896);
-    w.layers.zone[5 * W + 5] = 0; w.grid.markDirty(5, 5);
+    w.budget.money = 1e6;
+    const h = new CommandHistory(w);
+    expect(w.setZone(5, 5, ZONE_R)).toBe(true);
+    expect(farmStatus(w).tiles).toBe(898);
+    expect(h.run(new PlantTreesCommand([6 * W + 6], 1))).toBe(true);
     expect(farmStatus(w).tiles).toBe(897);
+    expect(h.run(new EditWaterCommand([7 * W + 7], true))).toBe(true);
+    expect(farmStatus(w).tiles).toBe(896);
+    expect(w.setZone(5, 5, 0)).toBe(true);
+    expect(farmStatus(w).tiles).toBe(897);
+    expect(h.undo()).toBeNull();                                    // the water goes
+    expect(farmStatus(w).tiles).toBe(898);
+    expect(h.undo()).toBeNull();                                    // the tree goes
+    expect(farmStatus(w).tiles).toBe(899);
   });
 
   it('shares a cell with another: a field is alive if either has a road; bulldozing one leaves the other its fields', () => {
@@ -114,6 +124,25 @@ describe('a farmstead', () => {
     expect(farmStatus(plain).any).toBe(false);
     expect(farmStatus(plain).state.length).toBe(0);
     expect(farmIncome(plain)).toBe(0);
+  });
+
+  it('keeps its arrays from one run to the next, wiping what is no longer a field', () => {
+    const w = farmWorld();
+    expect(w.placeBuilding(47, 47, BUILDING_FARMSTEAD)).toBe(true);  // far off: cells x, y 32–63
+    const s = farmStatus(w), state = s.state, owner = s.owner, country = s.country;
+    expect(s.tiles).toBe(2 * 899);
+    expect(state[40 * W + 40]).toBe(1);
+    w.clearTile(47, 47);
+    const t = farmStatus(w);
+    expect(t).not.toBe(s);
+    expect(t.state).toBe(state); expect(t.owner).toBe(owner); expect(t.country).toBe(country);
+    expect(t.tiles).toBe(899);
+    for (let y = 32; y < W; y++) for (let x = 32; x < W; x++) { expect(state[y * W + x]).toBe(0); expect(owner[y * W + x]).toBe(0); }
+    expect(state[5 * W + 5]).toBe(1);
+    // A lot growing elsewhere (grid.edits moves on) is no reason to work it out again.
+    w.grid.markDirty(60, 60);
+    expect(farmStatus(w)).toBe(t);
+    expect(t.version).toBeGreaterThan(s.version);
   });
 
   it('is what the Farmstead tool places, for its price', () => {

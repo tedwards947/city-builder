@@ -33,6 +33,7 @@ abstract class TreeStrokeCommand extends Command {
       veg[i] = this.species;
       world.grid.markDirty(i % width, (i - (i % width)) / width);
     }
+    world.fieldVersion++;   // trees decide what can be a field (sim/farmland.ts)
     if (this.species === VEG_NONE) world.events.emit('treesCleared', { tiles: quote.tiles, cost: quote.cost });
     else world.events.emit('treesPlanted', { tiles: quote.tiles, species: this.species, cost: quote.cost });
     return true;
@@ -44,6 +45,7 @@ abstract class TreeStrokeCommand extends Command {
       veg[i] = this.before[k];
       world.grid.markDirty(i % width, (i - (i % width)) / width);
     });
+    world.fieldVersion++;
     world.budget.money += this.cost;
     this.changed = [];
     this.before = [];
