@@ -159,6 +159,19 @@ describe('MusicManager', () => {
     expect(musicManager.isCurrentlyPlaying()).toBe(false);
   });
 
+  it('tells subscribers when playback starts or stops or the track changes (the panel and media keys follow it)', () => {
+    const heard = vi.fn();
+    musicManager.subscribe(heard);
+    musicManager.start();
+    expect(heard).toHaveBeenCalledTimes(1);
+    musicManager.next();                                  // stop + start
+    expect(heard.mock.calls.length).toBeGreaterThanOrEqual(2);
+    heard.mockClear();
+    musicManager.stop();
+    musicManager.stop();                                  // already stopped: nothing new
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
   it('toggles playback', () => {
     musicManager.toggle();
     expect(musicManager.isCurrentlyPlaying()).toBe(true);

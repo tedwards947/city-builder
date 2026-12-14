@@ -124,6 +124,10 @@ export class SoundEffects {
   private volume: number;
   /** A passing multiplier on top of `volume` (setScale). Never saved. */
   private scale = 1;
+  /** Silenced by the keyboard's pause key (MediaKeys), which also remembers it. */
+  private paused = false;
+  /** Told when moving the FX slider lifts a media-key pause (MediaKeys listens). */
+  onUnpause: (() => void) | null = null;
 
   private readonly lastPlayed = new Map<SfxName, number>();
   private toastCoveredUntil = 0;
@@ -184,8 +188,16 @@ export class SoundEffects {
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0.8));
     save(VOLUME_KEY, String(this.volume));
+    // Turning the effects up while the media keys have the game's audio paused un-pauses them.
+    if (this.paused && this.volume > 0) { this.paused = false; this.onUnpause?.(); }
     this.applyLevel();
   }
+  /** Silences (or restores) every effect and the ambience, keeping the player's FX level. See MediaKeys. */
+  setPaused(p: boolean): void {
+    this.paused = p;
+    this.applyLevel();
+  }
+  isPaused(): boolean { return this.paused; }
   /**
    * A passing multiplier on the effects, on top of the player's FX slider: the
    * title screen plays them quieter (main.ts). Not saved, and the slider and
@@ -195,8 +207,10 @@ export class SoundEffects {
     this.scale = Math.max(0, Math.min(1, Number.isFinite(k) ? k : 1));
     this.applyLevel();
   }
-  /** The level the effects play at, 0–1: the player's slider times the passing multiplier. */
-  get level(): number { return this.volume * this.scale; }
+  /** The level the effects play at, 0–1: the player's slider times the passing multiplier, or 0 while paused. */
+  get level(): number { return this.paused ? 0 : this.volume * this.scale; }
+  /** The level the effects play at when not paused. */
+  get unpausedLevel(): number { return this.volume * this.scale; }
   private applyLevel(): void {
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(SFX_BASE * this.level, this.ctx.currentTime, 0.02);
     this.syncPower();
