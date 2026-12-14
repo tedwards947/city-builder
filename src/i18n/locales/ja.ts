@@ -541,7 +541,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       low: "少",
       high: "多",
       veg: "植生",
-      countryside: "田園地帯", countryFarmland: "農地", countryMixed: "混合", countryDry: "乾燥地",
+      countryside: "田園地帯", countryFarmland: "農地", countryMixed: "混合", countryDry: "乾燥地", countryVeryDry: "極度の乾燥地",
       disasters: "災害",
       disastersOff: "オフ",
       disastersMild: "弱め",

@@ -21,7 +21,7 @@ export const DEFAULT_USER_ID = 'local';
 /** The map settings a save's meta kept (the terrain itself is saved as bytes), so saving the loaded city again keeps them. */
 function terrainOptionsOf(meta: SaveMeta | undefined): TerrainOptions {
   const water = meta?.mapSettings?.waterAmount, country = meta?.mapSettings?.countryside;
-  return { ...(water ? { waterAmount: water } : {}), ...(country === 'farmland' || country === 'mixed' || country === 'dry' ? { countryside: country } : {}) };
+  return { ...(water ? { waterAmount: water } : {}), ...(country === 'farmland' || country === 'mixed' || country === 'dry' || country === 'verydry' ? { countryside: country } : {}) };
 }
 
 export class SaveManager {

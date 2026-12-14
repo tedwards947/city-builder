@@ -174,7 +174,7 @@ export interface BuildingEntity {
 export type WaterAmount = 'low' | 'medium' | 'high';
 export type VegAmount   = 'low' | 'medium' | 'high';
 /** What the land not yet owned is mostly like (sim/countryside.ts): only in a game with land to buy. */
-export type CountrysideKind = 'farmland' | 'mixed' | 'dry';
+export type CountrysideKind = 'farmland' | 'mixed' | 'dry' | 'verydry';
 
 export interface TerrainOptions {
   waterAmount?: WaterAmount;

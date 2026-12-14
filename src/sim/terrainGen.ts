@@ -65,7 +65,7 @@ function noise(seed: number, x: number, y: number): number {
 }
 
 /** Several octaves of noise, in [0, 1): big shapes with smaller ones on top. */
-function fbm(seed: number, x: number, y: number, octaves = 4): number {
+export function fbm(seed: number, x: number, y: number, octaves = 4): number {
   let sum = 0, amp = 1, total = 0, f = 1;
   for (let o = 0; o < octaves; o++) {
     sum += noise(seed + o * 1013, x * f, y * f) * amp;

@@ -539,7 +539,7 @@ export const en: TranslationSchema = {
       low: "Low",
       high: "High",
       veg: "Vegetation",
-      countryside: "Countryside", countryFarmland: "Farmland", countryMixed: "Mixed", countryDry: "Dry",
+      countryside: "Countryside", countryFarmland: "Farmland", countryMixed: "Mixed", countryDry: "Dry", countryVeryDry: "Very dry",
       disasters: "Disasters",
       disastersOff: "Off",
       disastersMild: "Mild",
