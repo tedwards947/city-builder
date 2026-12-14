@@ -323,6 +323,13 @@ export class World {
    */
   fieldVersion = 0;
   /**
+   * What is kept for a farmstead the player placed (sim/farmland.ts planFarmstead), by its anchor tile: the grid
+   * corner it works round, and its driveway's tiles (yard end first; empty for none). Read only while a farmstead
+   * stands at that anchor: an entry is left when its farmstead is bulldozed, so undo brings both back. Saved.
+   * WHOEVER CHANGES IT DURING PLAY MUST BUMP fieldVersion.
+   */
+  farmPlans = new Map<number, { corner: number; drive: number[] }>();
+  /**
    * The index outside a tick is also rebuilt only on change (see `index`). The Scheduler turns it on with
    * `spread`, in the game; off in tests and tools, which often write layers directly.
    */

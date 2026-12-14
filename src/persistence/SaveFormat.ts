@@ -135,6 +135,12 @@ export interface WorldSnapshot {
    * is owned, as in every save from before annexing.
    */
   annex?: { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[] };
+  /**
+   * world.farmPlans (sim/farmland.ts): one list per farmstead the player placed: its anchor tile, the grid corner it
+   * works round, then its driveway's tiles. Added without a version bump: missing = none (every farmstead works
+   * round its nearest corner and has no driveway, as before).
+   */
+  farms?: number[][];
   /** No longer read or written: painted farm tiles of ?annex=1 test saves from before farmsteads (2026-12-13). Fields now follow from the farmsteads (sim/farmland.ts). */
   farmland?: number[];
   happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];

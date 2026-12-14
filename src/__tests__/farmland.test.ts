@@ -6,7 +6,7 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ROAD_STREET, ZONE_R, BUILDING_FARMSTEAD, BUILDING_PARK } from '../sim/constants';
 import { buyPlot } from '../sim/annex';
-import { farmStatus, farmIncome, farmsteadAt, farmsteadCells, countryFields, isFarmTrack, FIELD_CELL } from '../sim/farmland';
+import { farmStatus, farmIncome, farmsteadAt, farmsteadCells, countryFields, isFarmTrack, planFarmstead, newFieldsIfPlaced, drivewayFor, drivewayAt, FIELD_CELL } from '../sim/farmland';
 import { EconomySystem } from '../sim/systems/EconomySystem';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { CommandHistory } from '../commands/CommandHistory';
@@ -39,34 +39,35 @@ function halfOwned(w: World, border = 32): AnnexState {
 }
 
 describe('a farmstead', () => {
-  it('works the four cells at its corner: the clear land in them is field, the lanes between are not', () => {
+  it('works the four cells at its corner: the clear land in them is field, edge to edge', () => {
     const w = farmWorld();
     expect(FIELD_CELL).toBe(16);
     expect(farmsteadCells(w, 15, 15)).toEqual([0, 1, 4, 5]);
     expect(farmsteadCells(w, 40, 40)).toEqual([10, 11, 14, 15]);
     expect(farmsteadCells(w, 2, 2)).toEqual([0]);                   // at the map's corner: one cell
     const s = farmStatus(w);
-    // 4 × 15 × 15, less the one tile of its yard that is not on a lane.
-    expect([s.any, s.tiles, s.alive, s.farms, s.aliveFarms]).toEqual([true, 899, 0, 1, 0]);
+    // 4 × 16 × 16, less its yard: no lanes between the fields.
+    expect([s.any, s.tiles, s.alive, s.farms, s.aliveFarms]).toEqual([true, 1020, 0, 1, 0]);
     for (let i = 0; i < W * W; i++) {
       const x = i % W, y = (i - x) / W;
-      if (s.state[i]) { expect(isFarmTrack(x, y)).toBe(false); expect(x < 32 && y < 32).toBe(true); expect(s.owner[i]).toBe(15 * W + 15 + 1); }
+      if (s.state[i]) { expect(x < 32 && y < 32).toBe(true); expect(s.owner[i]).toBe(15 * W + 15 + 1); }
     }
-    expect(s.state[20 * W + 16]).toBe(0);                           // a farm track
+    expect(s.state[20 * W + 16]).toBe(1);                           // a cell's edge: field like the rest
+    expect(isFarmTrack(16, 20)).toBe(false);
     expect(s.state[20 * W + 40]).toBe(0);                           // a cell it does not work
   });
 
   it('is alive with a street beside it, and then every field of it is', () => {
     const w = farmWorld();
-    expect(farmsteadAt(w, 16, 16)).toEqual({ fields: 899, alive: false, incomePerDay: 0, outside: 0 });
+    expect(farmsteadAt(w, 16, 16)).toEqual({ fields: 1020, alive: false, driveway: false, shares: false, incomePerDay: 0, outside: 0 });
     expect(farmIncome(w)).toBe(0);
-    road(w, 17, 16);                                                // on a lane: no field lost
+    road(w, 17, 16);                                                // on a field: one lost
     const s = farmStatus(w);
-    expect([s.tiles, s.alive, s.aliveFarms]).toEqual([899, 899, 1]);
+    expect([s.tiles, s.alive, s.aliveFarms]).toEqual([1019, 1019, 1]);
     expect(s.state[5 * W + 5]).toBe(2);
-    expect(farmsteadAt(w, 15, 16)!.incomePerDay).toBeCloseTo(899 * BALANCE.farm.incomePerTileDay, 10);
+    expect(farmsteadAt(w, 15, 16)!.incomePerDay).toBeCloseTo(1019 * BALANCE.farm.incomePerTileDay, 10);
     expect(farmsteadAt(w, 5, 5)).toBeNull();
-    expect(farmIncome(w)).toBeCloseTo(899 * BALANCE.farm.incomePerTileDay / BALANCE.ticksPerDay, 10);
+    expect(farmIncome(w)).toBeCloseTo(1019 * BALANCE.farm.incomePerTileDay / BALANCE.ticksPerDay, 10);
   });
 
   it('loses a field that is built on and has it again when the land is clear; trees and water are no field', () => {
@@ -74,17 +75,17 @@ describe('a farmstead', () => {
     w.budget.money = 1e6;
     const h = new CommandHistory(w);
     expect(w.setZone(5, 5, ZONE_R)).toBe(true);
-    expect(farmStatus(w).tiles).toBe(898);
+    expect(farmStatus(w).tiles).toBe(1019);
     expect(h.run(new PlantTreesCommand([6 * W + 6], 1))).toBe(true);
-    expect(farmStatus(w).tiles).toBe(897);
+    expect(farmStatus(w).tiles).toBe(1018);
     expect(h.run(new EditWaterCommand([7 * W + 7], true))).toBe(true);
-    expect(farmStatus(w).tiles).toBe(896);
+    expect(farmStatus(w).tiles).toBe(1017);
     expect(w.setZone(5, 5, 0)).toBe(true);
-    expect(farmStatus(w).tiles).toBe(897);
+    expect(farmStatus(w).tiles).toBe(1018);
     expect(h.undo()).toBeNull();                                    // the water goes
-    expect(farmStatus(w).tiles).toBe(898);
+    expect(farmStatus(w).tiles).toBe(1019);
     expect(h.undo()).toBeNull();                                    // the tree goes
-    expect(farmStatus(w).tiles).toBe(899);
+    expect(farmStatus(w).tiles).toBe(1020);
   });
 
   it('shares a cell with another: a field is alive if either has a road; bulldozing one leaves the other its fields', () => {
@@ -119,7 +120,7 @@ describe('a farmstead', () => {
     road(plain, 17, 16);
     w.budget.money = plain.budget.money = 1000;
     new EconomySystem().update(w); new EconomySystem().update(plain);
-    expect(w.budget.income - plain.budget.income).toBeCloseTo(899 * BALANCE.farm.incomePerTileDay / BALANCE.ticksPerDay, 10);
+    expect(w.budget.income - plain.budget.income).toBeCloseTo(1019 * BALANCE.farm.incomePerTileDay / BALANCE.ticksPerDay, 10);
     expect(w.budget.expenses).toBe(plain.budget.expenses);          // a farmstead has no upkeep
     expect(farmStatus(plain).any).toBe(false);
     expect(farmStatus(plain).state.length).toBe(0);
@@ -130,13 +131,13 @@ describe('a farmstead', () => {
     const w = farmWorld();
     expect(w.placeBuilding(47, 47, BUILDING_FARMSTEAD)).toBe(true);  // far off: cells x, y 32–63
     const s = farmStatus(w), state = s.state, owner = s.owner, country = s.country;
-    expect(s.tiles).toBe(2 * 899);
+    expect(s.tiles).toBe(2 * 1020);
     expect(state[40 * W + 40]).toBe(1);
     w.clearTile(47, 47);
     const t = farmStatus(w);
     expect(t).not.toBe(s);
     expect(t.state).toBe(state); expect(t.owner).toBe(owner); expect(t.country).toBe(country);
-    expect(t.tiles).toBe(899);
+    expect(t.tiles).toBe(1020);
     for (let y = 32; y < W; y++) for (let x = 32; x < W; x++) { expect(state[y * W + x]).toBe(0); expect(owner[y * W + x]).toBe(0); }
     expect(state[5 * W + 5]).toBe(1);
     // A lot growing elsewhere (grid.edits moves on) is no reason to work it out again.
@@ -153,7 +154,7 @@ describe('a farmstead', () => {
     expect(cmd).toBeInstanceOf(PlaceBuildingCommand);
     expect(cmd.execute(w)).toBe(true);
     expect(w.budget.money).toBe(1e6 - BALANCE.buildings[BUILDING_FARMSTEAD].cost);
-    expect(farmStatus(w).tiles).toBe(899);
+    expect(farmStatus(w).tiles).toBe(1020);
     cmd.undo(w);
     expect(farmStatus(w).any).toBe(false);
   });
@@ -169,19 +170,19 @@ describe('building over a field', () => {
     expect(pcQuote(w, { type: 'road', tx: 6, ty: 6, roadClass: ROAD_STREET }).cost).toBeCloseTo(P, 10);
     expect(pcQuote(w, { type: 'zone', tx: 6, ty: 6, zone: ZONE_R }).cost).toBeCloseTo(P, 10);
     expect(pcQuote(w, { type: 'road', tx: 40, ty: 40, roadClass: ROAD_STREET }).cost).toBe(0);   // not a field
-    expect(pcQuote(w, { type: 'road', tx: 16, ty: 6, roadClass: ROAD_STREET }).cost).toBe(0);    // a farm track
+    expect(pcQuote(w, { type: 'road', tx: 16, ty: 6, roadClass: ROAD_STREET }).cost).toBeCloseTo(P, 10);    // a cell's edge is field too
     expect(pcQuote(w, { type: 'bulldoze', tx: 6, ty: 6 }).cost).toBe(0);
 
     expect(h.run(new BuildRoadCommand(6, 6))).toBe(true);
     expect(w.budget.politicalCapital).toBeCloseTo(50 - P, 10);
-    expect(farmStatus(w).tiles).toBe(898);
+    expect(farmStatus(w).tiles).toBe(1019);
     expect(h.run(new PaintZoneCommand(8, 8, ZONE_R))).toBe(true);
     expect(h.run(new PlaceBuildingCommand(10, 10, BUILDING_PARK))).toBe(true);
     expect(w.budget.politicalCapital).toBeCloseTo(50 - 3 * P, 10);
-    expect(farmStatus(w).tiles).toBe(896);
+    expect(farmStatus(w).tiles).toBe(1017);
     expect(h.undo()).toBeNull(); expect(h.undo()).toBeNull(); expect(h.undo()).toBeNull();
     expect(w.budget.politicalCapital).toBeCloseTo(50, 10);
-    expect(farmStatus(w).tiles).toBe(899);
+    expect(farmStatus(w).tiles).toBe(1020);
   });
 
   it('is refused with political capital below 0, and costs nothing in a city with no farmstead', () => {
@@ -218,7 +219,7 @@ describe('with land the city does not own', () => {
     a.farmsteads.push({ x: 47, y: 15 });                            // the countryside's, at corner (48, 16): cells x 32–63, y 0–31
     a.farmsteads.push({ x: 31, y: 47 });                            // and at corner (32, 48): cells x 16–47, y 32–63, the western two crossed
     const s = farmStatus(w);
-    expect(s.tiles).toBe(2 * 225 - 1);                              // the city's farmstead: its two western cells only (less a yard tile)
+    expect(s.tiles).toBe(2 * 256 - 2);                              // the city's farmstead: its two western cells only (less two yard tiles)
     expect(farmsteadAt(w, 15, 15)!.outside).toBe(2);
     let west = 0, east = 0;
     for (let i = 0; i < W * W; i++) {
@@ -227,8 +228,8 @@ describe('with land the city does not own', () => {
       if (s.state[i]) west++;
       if (s.country[i]) east++;
     }
-    expect(west).toBe(449);
-    expect(east).toBe(900 + 2 * 225);                               // four whole cells of the one, the two eastern cells of the other
+    expect(west).toBe(510);
+    expect(east).toBe(1024 + 2 * 256);                               // four whole cells of the one, the two eastern cells of the other
   });
 
   it('crumbs are no fields: a tile needs two field tiles beside it, worked out until none is left', () => {
@@ -241,7 +242,7 @@ describe('with land the city does not own', () => {
     expect(h.run(new PlantTreesCommand(ring, 1))).toBe(true);
     const s = farmStatus(w);
     for (let x = 5; x <= 7; x++) expect(s.state[5 * W + x]).toBe(0);
-    expect(s.tiles).toBe(899 - 15);
+    expect(s.tiles).toBe(1020 - 15);
     expect(s.state[5 * W + 9]).toBe(1);                             // the open land beside the trees is field as before
     expect(pcQuote(w, { type: 'road', tx: 6, ty: 5, roadClass: ROAD_STREET }).cost).toBe(0);   // paving a crumb costs nothing
   });
@@ -257,11 +258,11 @@ describe('with land the city does not own', () => {
     const t = farmStatus(w);
     expect(t).not.toBe(s);
     expect(t.version).toBeGreaterThan(s.version);
-    expect(t.tiles).toBe(898);
+    expect(t.tiles).toBe(1019);
     expect(t.country[mark]).toBe(7);
     a.version++;
     expect(farmStatus(w).country[mark]).toBe(1);
-    expect(farmStatus(w).tiles).toBe(898);
+    expect(farmStatus(w).tiles).toBe(1019);
   });
 
   it('a countryside farmstead shows its fields, and is the city\'s, with them, once its plot is bought', () => {
@@ -270,7 +271,7 @@ describe('with land the city does not own', () => {
     a.farmsteads.push({ x: 47, y: 15 });                            // corner (48, 16): cells x 32–63, y 0–31
     let s = farmStatus(w);
     expect([s.any, s.tiles, s.farms]).toEqual([true, 0, 0]);
-    expect(s.country.reduce((n, v) => n + v, 0)).toBe(900);         // scenery: its yard is not a building yet
+    expect(s.country.reduce((n, v) => n + v, 0)).toBe(1024);        // scenery: its yard is not a building yet
     expect(farmIncome(w)).toBe(0);
     w.budget.money = 1e9; w.budget.politicalCapital = 1e6;
     expect(buyPlot(w, 1)).toBeNull();
@@ -278,7 +279,7 @@ describe('with land the city does not own', () => {
     expect(w.layers.building[15 * W + 47]).toBe(BUILDING_FARMSTEAD);
     expect(w.buildings.filter((b) => b.kind === BUILDING_FARMSTEAD)).toEqual([{ tx: 47, ty: 15, kind: BUILDING_FARMSTEAD }]);
     s = farmStatus(w);
-    expect([s.tiles, s.farms]).toEqual([899, 1]);
+    expect([s.tiles, s.farms]).toEqual([1020, 1]);
     expect(s.country.some((v) => v === 1)).toBe(false);
   });
 
@@ -296,5 +297,132 @@ describe('with land the city does not own', () => {
     const odd = deserialize({ ...snap, annex: { ...snap.annex!, farmsteads: [15 * W + 47, -3, W * W, 1.5] } });
     expect(odd.annex!.farmsteads).toEqual([{ x: 47, y: 15 }]);
     expect(serialize(landWorld(W)).annex).toBeUndefined();
+  });
+});
+
+describe('where a placed farmstead farms, and its driveway', () => {
+  const place = (h: CommandHistory, x: number, y: number): void => { expect(h.run(new PlaceBuildingCommand(x, y, BUILDING_FARMSTEAD))).toBe(true); };
+  const rich = (w: World): CommandHistory => { w.budget.money = 1e6; w.budget.politicalCapital = 1e6; return new CommandHistory(w); };
+
+  it('takes the corner with the most new fields: on owned grass beside the border it still has fields', () => {
+    // The owner's case (2026-12-15): the border down x = 40 crosses every cell at the farmstead's nearest corner (32, 16).
+    const w = landWorld(W);
+    halfOwned(w, 40);
+    const h = rich(w);
+    const plan = planFarmstead(w, 33, 14);
+    expect(plan.corner).toBe(1 * 5 + 2);                            // nearest (32, 16): its western cells are whole and owned
+    expect(plan.newFields).toBe(2 * 256);                           // the yard is in an eastern cell, crossed by the border
+    place(h, 33, 14);
+    expect(farmsteadAt(w, 33, 14)!.fields).toBe(2 * 256);
+    // Farther south-east the nearest corner (48, 32) has nothing: (32, 32) has two whole cells to its west.
+    const south = planFarmstead(w, 38, 30);
+    expect(south.corner).toBe(2 * 5 + 2);
+    expect(south.newFields).toBe(256);                              // one new (x 16–31, y 32–47); the other is the first's
+    place(h, 38, 30);
+    const info = farmsteadAt(w, 38, 30)!;
+    expect([info.fields, info.shares]).toEqual([256, true]);
+    expect(farmsteadAt(w, 33, 14)!.shares).toBe(true);
+    expect(newFieldsIfPlaced(w, 38, 30)).toBe(256);                 // asked again for the same spot: the same answer (it does not count itself)
+  });
+
+  it('what the plan says it adds is what it adds; a tie goes to the nearest corner', () => {
+    const w = landWorld(W);
+    const h = rich(w);
+    for (const [x, y] of [[20, 20], [15, 15], [40, 9]]) {
+      const plan = planFarmstead(w, x, y);
+      place(h, x, y);
+      expect(farmsteadAt(w, x, y)!.fields).toBe(plan.newFields);
+    }
+    const lone = landWorld(W);
+    expect(planFarmstead(lone, 15, 15).corner).toBe(1 * 5 + 1);     // every corner gives 1,024: the nearest wins
+    expect(planFarmstead(lone, 15, 15).newFields).toBe(1020);
+  });
+
+  it('lays a driveway to a street within reach, and is alive by it; none when a road is beside it or too far', () => {
+    const w = landWorld(W);
+    const h = rich(w);
+    for (let y = 0; y < 40; y++) road(w, 30, y);
+    expect(drivewayFor(w, 28, 10)).toEqual([]);                     // the street is beside the yard
+    expect(drivewayFor(w, 5, 10)).toBeNull();                       // 23 tiles off: out of reach
+    const plan = planFarmstead(w, 22, 10);
+    expect(plan.driveway).toEqual([10 * W + 24, 10 * W + 25, 10 * W + 26, 10 * W + 27, 10 * W + 28, 10 * W + 29]);
+    expect([plan.beside, plan.connected]).toEqual([false, true]);
+    expect(planFarmstead(w, 5, 10).connected).toBe(false);
+    place(h, 22, 10);
+    const info = farmsteadAt(w, 22, 10)!;
+    expect([info.alive, info.driveway]).toEqual([true, true]);
+    expect(info.fields).toBe(plan.newFields);
+    const s = farmStatus(w);
+    for (const i of plan.driveway) { expect(s.drive[i]).toBe(1); expect(s.state[i]).toBe(0); }   // no field on a driveway
+    expect(s.alive).toBe(s.tiles);
+    // No trips, no upkeep: it is not a road.
+    for (const i of plan.driveway) expect(w.layers.roadClass[i]).toBe(0);
+    // Undo takes the driveway with the farmstead.
+    expect(h.undo()).toBeNull();
+    expect(farmStatus(w).any).toBe(false);
+    expect(w.farmPlans.size).toBe(0);
+  });
+
+  it('a driveway is cut by building over it, ends at a street built across it, and the bulldozer takes it away', () => {
+    const w = landWorld(W);
+    const h = rich(w);
+    for (let y = 0; y < 40; y++) road(w, 30, y);
+    place(h, 22, 10);
+    const mid = 10 * W + 26;
+    expect(drivewayAt(w, mid)).toBe(10 * W + 22);
+    expect(h.run(new PaintZoneCommand(26, 10, ZONE_R))).toBe(true);
+    expect(farmsteadAt(w, 22, 10)!.alive).toBe(false);              // cut
+    expect(farmStatus(w).drive.some((v) => v === 1)).toBe(false);
+    expect(h.undo()).toBeNull();
+    expect(farmsteadAt(w, 22, 10)!.alive).toBe(true);
+    expect(h.run(new BuildRoadCommand(26, 10))).toBe(true);         // a street across it: it ends there
+    expect(farmsteadAt(w, 22, 10)!.alive).toBe(true);
+    expect([...farmStatus(w).drive].reduce((n, v) => n + v, 0)).toBe(2);
+    expect(h.undo()).toBeNull();
+    const money = w.budget.money;
+    expect(h.run(new BulldozeCommand(26, 10))).toBe(true);
+    expect(w.budget.money).toBe(money - BALANCE.costs.bulldoze);
+    expect(farmsteadAt(w, 22, 10)).toMatchObject({ alive: false, driveway: false });
+    expect(drivewayAt(w, mid)).toBe(-1);
+    expect(farmStatus(w).state[mid]).toBe(1);                       // the land is field again
+    expect(h.undo()).toBeNull();
+    expect(farmsteadAt(w, 22, 10)).toMatchObject({ alive: true, driveway: true });
+    // Bulldozing the farmstead and undoing brings its driveway and its corner back.
+    expect(h.run(new BulldozeCommand(22, 10))).toBe(true);
+    expect(farmStatus(w).any).toBe(false);
+    expect(h.undo()).toBeNull();
+    expect(farmsteadAt(w, 22, 10)).toMatchObject({ alive: true, driveway: true });
+  });
+
+  it('keeps to clear land the city owns', () => {
+    const w = landWorld(W);
+    halfOwned(w, 28);
+    for (let y = 0; y < 40; y++) w.layers.roadClass[y * W + 30] = ROAD_STREET;   // a street on land not owned
+    expect(drivewayFor(w, 22, 10)).toBeNull();
+    const open = landWorld(W);
+    for (let y = 0; y < 40; y++) road(open, 30, y);
+    for (let y = 0; y < 40; y++) if (y !== 14) open.layers.vegetation[y * W + 27] = 1;          // a wall of trees with one gap
+    const path = drivewayFor(open, 22, 10)!;
+    expect(path).toContain(14 * W + 27);
+    expect(path.length).toBeLessThanOrEqual(BALANCE.farm.drivewayReach);
+  });
+
+  it('is saved: the corner and the driveway come back; a save with none loads as before', () => {
+    const w = landWorld(W);
+    const h = rich(w);
+    for (let y = 0; y < 40; y++) road(w, 30, y);
+    place(h, 22, 10);
+    expect(w.placeBuilding(47, 47, BUILDING_FARMSTEAD)).toBe(true);  // one with nothing kept (as from an older save)
+    const snap = serialize(w);
+    expect(snap.farms).toEqual([[10 * W + 22, w.farmPlans.get(10 * W + 22)!.corner, 10 * W + 24, 10 * W + 25, 10 * W + 26, 10 * W + 27, 10 * W + 28, 10 * W + 29]]);
+    const back = deserialize(snap);
+    expect(farmsteadAt(back, 22, 10)).toEqual(farmsteadAt(w, 22, 10));
+    expect(farmStatus(back).tiles).toBe(farmStatus(w).tiles);
+    expect([...farmStatus(back).drive]).toEqual([...farmStatus(w).drive]);
+    const old = deserialize({ ...snap, farms: undefined });
+    expect(farmsteadAt(old, 22, 10)).toMatchObject({ alive: false, driveway: false });
+    const odd = deserialize({ ...snap, farms: [[-1, 0], [5, 99999], 'x', [10 * W + 22, 6, W * W]] as unknown as number[][] });
+    expect(odd.farmPlans.size).toBe(0);
+    expect(serialize(landWorld(W)).farms).toBeUndefined();
   });
 });
