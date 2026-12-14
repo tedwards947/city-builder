@@ -1438,7 +1438,8 @@ function frame(now: number): void {
     allUnowned = under.length > 0 && under.every((p) => off(p.tx, p.ty));
     if (under.some((p) => off(p.tx, p.ty))) {
       const note = t('ui.toast.unowned'), plan = zonePreview ?? roadPreview;
-      if (plan) plan.pc = { ...(plan.pc ?? { text: '', ok: true }), note };
+      // Red, and never "Free": the land is refused (ENG2's phone pass, #887).
+      if (plan) { plan.ok = false; if (plan.label === t('ui.toolbar.free')) plan.label = ''; plan.pc = { ...(plan.pc ?? { text: '', ok: true }), ok: false, note }; }
       else {
         pcPreview ??= { at: hoverTile, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost };
         Object.assign(pcPreview, { ok: false, note, good: false, warning: false });
@@ -1479,9 +1480,10 @@ function frame(now: number): void {
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
     underground,
     lowBuildings,
+    // The land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
+    underGuides: state.world.annex && !underground ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
   });
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
-  if (state.world.annex && !titleUp && !underground) landOverlay.render(renderer.ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels());
   landPanel.update();
   if (DEBUG && !titleUp) drawMarkerPins(renderer.ctx, state.world, camera);
   if (governor.hud(now, hudChanged())) updatePanels(now);
@@ -1542,7 +1544,8 @@ function updatePanels(now: number): void {
   landmarkPanel.update();
   econPanel.update();
   paneSheetUi.update();
-  hudCollapse.setPaneOpen(econPanel.isOpen || ordinancePanel.isOpen || requestLog.isOpen || landmarkPanel.isOpen);
+  // The Land view counts as a pane: on a phone the toolbar folds out of the map's way (its card has a × to leave).
+  hudCollapse.setPaneOpen(econPanel.isOpen || ordinancePanel.isOpen || requestLog.isOpen || landmarkPanel.isOpen || landPanel.view);
   const { rDemand, cDemand, iDemand } = state.world.stats;
   demandChart.update(state.world.tick, rDemand, cDemand, iDemand);
   if (hoverTile) setHud(statTile, `${hoverTile.tx}, ${hoverTile.ty}`);

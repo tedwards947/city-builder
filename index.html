@@ -126,6 +126,11 @@
     #tools-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
     #tools-toggle { display: none; pointer-events: auto; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); }
     body.hud-touch #tools-toggle { display: grid; }
+    /* Touch: toolbar tiles 44 px, the least a thumb can be sure of (ENG2's phone pass, #887). */
+    body.hud-touch { --tb: 44px; }
+    body.hud-touch #land-card .lc-buy { min-height: 44px; }
+    body.hud-touch #land-card { background: rgb(10,18,28); z-index: 58; }
+    body.hud-touch #land-card .lc-x { min-width: 44px; min-height: 44px; }
     body.hud-touch.tools-hidden #toolbar { display: none; }
     body.hud-touch #stats { display: none; }
     body.hud-touch #hud-right { margin-left: auto; }
@@ -169,16 +174,16 @@
       /* Toasts move to the right of an open sheet rather than over it. */
       body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed), #landmark-panel:not(.hidden):not(.sheet-collapsed)) #toast-container {
         left: calc(min(360px, 46vw) + 16px + env(safe-area-inset-left, 0px)) !important; width: min(320px, calc(54vw - 180px)); }
-      body.hud-touch #toolbar { grid-template-columns: repeat(4, 40px); }
+      body.hud-touch #toolbar { grid-template-columns: repeat(4, var(--tb, 40px)); }
       body.hud-touch .tut-card { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; width: min(520px, calc(100vw - 400px)); }
       /* The music box stays left of the toolbar, and a tall fly-out (Views) scrolls. */
       body.hud-touch:not(.title-up) #music-panel { max-width: calc(100vw - 420px); }
       body.hud-touch .tb-fly { max-height: calc(100dvh - 66px); overflow-y: auto; }
     }
     @media (max-width: 600px) {
-      /* Portrait: the toolbar three wide (140px), the panels below the folded city pane and left of the toolbar's
+      /* Portrait: the toolbar three wide (152px with 44 px tiles), the panels below the folded city pane and left of the toolbar's
          column, whether or not it is put away, so the right-hand strip of the map stays free to play on. */
-      body.hud-touch #toolbar { grid-template-columns: repeat(3, 40px); }
+      body.hud-touch #toolbar { grid-template-columns: repeat(3, var(--tb, 40px)); }
       /* The panes are a sheet along the bottom, the full width and at most 45% of the height, with the toolbar
          folded away while one is open: the city stays in view above it (owner P0, 2026-12-09). Tap its title to
          fold it to that line (ui/paneSheet.ts); a tap on the map folds it too. */
@@ -188,7 +193,7 @@
       /* Toasts sit above an open sheet rather than under it. */
       body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed), #landmark-panel:not(.hidden):not(.sheet-collapsed)) #toast-container { bottom: calc(45dvh + 18px + env(safe-area-inset-bottom, 0px)); }
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
-      body.hud-touch .tb-fly { max-width: calc(100vw - 168px - env(safe-area-inset-left, 0px)); white-space: normal; }
+      body.hud-touch .tb-fly { max-width: calc(100vw - 180px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
     /* A folded pane sheet (ui/paneSheet.ts): only its title line shows, with a chevron to unfold it. */
     body.hud-touch #econ-panel.sheet-collapsed > :not(.ep-title), body.hud-touch #ordinance-panel.sheet-collapsed > :not(.ord-head),
@@ -233,11 +238,11 @@
     @media (max-height: 500px) { .modal-box { padding: 16px 20px; } .modal-box h2 { margin-bottom: 10px; } .field { margin-bottom: 10px; } }
     /* ── Toolbar: icon palette under the stats panel (built by src/ui/Toolbar.ts) ── */
     #hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-    #toolbar { position: relative; pointer-events: auto; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 6px; padding: 6px; display: grid; grid-template-columns: repeat(2, 40px); gap: 4px; }
-    @media (max-height: 760px) { #toolbar { grid-template-columns: repeat(4, 40px); } }
+    #toolbar { position: relative; pointer-events: auto; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); border-radius: 6px; padding: 6px; display: grid; grid-template-columns: repeat(2, var(--tb, 40px)); gap: 4px; }
+    @media (max-height: 760px) { #toolbar { grid-template-columns: repeat(4, var(--tb, 40px)); } }
     /* Too short to stack under the stats (a phone on its side): sit beside them instead. */
-    @media (max-height: 560px) { #hud-right { flex-direction: row-reverse; align-items: flex-start; } #toolbar { grid-template-columns: repeat(2, 40px); } }
-    .tb-tile { position: relative; width: 40px; height: 40px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #dfe7ee; cursor: pointer; display: grid; place-items: center; padding: 0; transition: background 0.12s; }
+    @media (max-height: 560px) { #hud-right { flex-direction: row-reverse; align-items: flex-start; } #toolbar { grid-template-columns: repeat(2, var(--tb, 40px)); } }
+    .tb-tile { position: relative; width: var(--tb, 40px); height: var(--tb, 40px); border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #dfe7ee; cursor: pointer; display: grid; place-items: center; padding: 0; transition: background 0.12s; }
     .tb-tile:hover { background: rgba(255,255,255,0.14); }
     .tb-tile:active { transform: scale(0.95); }
     .tb-tile.on { background: #4a7a9a; border-color: #8cc0e0; color: #fff; }
@@ -376,7 +381,8 @@
     #land-card { position: fixed; left: 12px; bottom: 12px; z-index: 54; width: 290px; max-width: calc(100vw - 24px); box-sizing: border-box;
       background: rgba(10,18,28,0.96); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 10px 12px 12px; font-size: 12px; line-height: 1.45; color: #dde; pointer-events: auto; }
     #land-card.hidden { display: none; }
-    #land-card .ep-title { margin-bottom: 6px; color: #e3c27a; }
+    #land-card .lc-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #e3c27a; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    #land-card .lc-x { background: none; border: 0; color: #8aa; font-size: 17px; line-height: 1; cursor: pointer; padding: 0 2px; margin: -4px -4px -4px 0; }
     #land-card .lc-hint { color: #aab6c0; }
     #land-card .lc-name { font-size: 14px; font-weight: 700; color: #fff; }
     #land-card .lc-name.lc-mine { color: #fff6de; }

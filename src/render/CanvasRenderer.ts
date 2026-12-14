@@ -105,6 +105,8 @@ export type MapOverlay = 'none' | 'crime' | 'fire' | 'vibe' | 'school' | 'health
 
 /** Everything about a frame besides the world and the camera. All optional. */
 export interface RenderOptions {
+  /** Drawn over the map and under the guides (tool previews, hover): the land view's dimming, so it never mutes a preview's red. */
+  underGuides?: (ctx: CanvasRenderingContext2D) => void;
   /** The tile under the pointer: outlined, and with the inspect tool its trips are drawn. */
   hoverTile?: { tx: number; ty: number } | null;
   /** The selected tool's name (decides the hover outline's colour and the inspect routes). */
@@ -487,6 +489,7 @@ export class CanvasRenderer {
     }
 
     // 5. Guides: overlay key, coverage preview, hover outline, map edge (the tile grid is on the ground, 1a').
+    options.underGuides?.(ctx);
     if (overlay !== 'none') this._drawOverlayLegend(ctx, overlay, camera.viewportH);
     if (pcPreview !== null) this._drawPcPreview(ctx, camera, ts, pcPreview);
     if (coveragePreview !== null) this._drawCoveragePreview(ctx, world, camera, bounds, ts, coveragePreview);
@@ -1507,7 +1510,7 @@ export class CanvasRenderer {
    */
   private _drawPriceTag(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, at: { tx: number; ty: number }, label: string, ok: boolean, pc?: PcTag): void {
     let x = camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts + 8;
-    const y = camera.worldToScreenY(Projection.tileToWorldY(at.ty)) + ts / 2;
+    let y = camera.worldToScreenY(Projection.tileToWorldY(at.ty)) + ts / 2;
     const FONT = '600 12px system-ui, ' + CJK_SANS, SMALL = '500 10px system-ui, ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -1524,7 +1527,12 @@ export class CanvasRenderer {
     const w = Math.max(wLabel + wPc + wUpkeep, wNote), h = note ? 34 : 20;
     // Kept on screen: near the right edge (a phone, a long tag) it slides left over the ghost rather than off the edge.
     if (x + w + 9 > camera.viewportW) x = Math.max(9, camera.viewportW - 9 - w);
-    ctx.fillStyle = 'rgba(10,18,28,0.88)';
+    // On a touch screen the finger covers the tile: the tag sits just above it, centred, where it can be read.
+    if (typeof document !== 'undefined' && document.body.classList.contains('hud-touch')) {
+      x = Math.max(9, Math.min(camera.viewportW - 9 - w, camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts / 2 - w / 2));
+      y = Math.max(10, camera.worldToScreenY(Projection.tileToWorldY(at.ty)) - 36 - h + 10);
+    }
+    ctx.fillStyle = 'rgba(10,18,28,0.92)';
     ctx.fillRect(x - 5, y - 10, w + 10, h);
     if (pc && !pc.ok) {
       ctx.strokeStyle = '#e07070';
@@ -1544,7 +1552,7 @@ export class CanvasRenderer {
     }
     if (note) {
       ctx.font = SMALL;
-      ctx.fillStyle = pc?.warn ? '#ffd166' : pc?.good ? '#9fe89f' : '#9ab';
+      ctx.fillStyle = pc?.warn ? '#ffd166' : pc?.good ? '#9fe89f' : pc && !pc.ok ? '#ffb4a8' : '#9ab';   // a refusal reads in light red
       ctx.fillText(note, x, y + 15);
     }
   }
