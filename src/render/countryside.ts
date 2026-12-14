@@ -24,6 +24,7 @@ import { GROUND_FARMLAND, GROUND_DESERT } from '../sim/countryside';
 import { patchLoops, smoothLoop } from './landOverlay';
 import { TERRAIN_GRASS, BUILDING_FARMSTEAD } from '../sim/constants';
 import { farmStatus, isFarmTrack } from '../sim/farmland';
+import { BALANCE } from '../data/balance';
 
 export const FIELD = 16;
 
@@ -57,13 +58,38 @@ export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4, C_SAND
 
 export interface Countryside {
   state: AnnexState; version: number; farms: number; layout: number; fields: number;
+  /** The farming season it was drawn for (SEASONS index); fields are redrawn when it turns. */
+  season: number;
   /** Per tile, what the countryside makes of it (C_…). */
   tiles: Uint8Array;
+  /** Per 16-tile cell: how its farm uses it (ROLE_…). */
+  roles: Uint8Array;
+  /** Per cell: its farm's type (FARM_KINDS index), or 255 for none. */
+  kinds: Uint8Array;
   /** The countryside's farmsteads (land not owned), by their yard's north-west tile. */
   steads: { x: number; y: number }[];
 }
 
 const memo = new WeakMap<World, Countryside>();
+
+// ── Farm types and seasons (owner's picks, 2026-12-14: review/farms) ─────────────────────────────────────────────
+/** What a farm keeps. Picked from its farmstead's tile, so it never changes (and a countryside farm keeps its type when bought). */
+export const FARM_KINDS = ['crops', 'dairy', 'beef', 'pigs', 'sheep'] as const;
+export type FarmKind = typeof FARM_KINDS[number];
+/** Half the farms grow crops; the rest keep one kind of livestock. */
+export function farmKindAt(tx: number, ty: number): FarmKind {
+  const r = hash(tx, ty, 77);
+  return r < 0.5 ? 'crops' : FARM_KINDS[1 + Math.floor((r - 0.5) * 8)];
+}
+/** How a farm uses a cell: crops, pasture, a beef feedlot, pig pens. */
+export const ROLE_NONE = 0, ROLE_CROP = 1, ROLE_PASTURE = 2, ROLE_FEEDLOT = 3, ROLE_PENS = 4;
+/** The farming seasons (no snow: owner, 2026-12-14). A 360-day year of 30-day months: Dec–Feb winter, Mar–Apr spring, May–Jul summer, Aug–Sep harvest, Oct–Nov autumn. */
+export const SEASONS = ['winter', 'spring', 'summer', 'harvest', 'autumn'] as const;
+const SEASON_OF_MONTH = [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 0];
+export function farmSeason(world: World): number {
+  const day = Math.floor(world.tick / BALANCE.ticksPerDay) % 360;
+  return SEASON_OF_MONTH[Math.floor(day / 30)];
+}
 const sameArray = (p: Uint8Array, q: Uint8Array) => p.length === q.length && p.every((v, k) => v === q[k]);
 
 /**
@@ -73,8 +99,12 @@ const sameArray = (p: Uint8Array, q: Uint8Array) => p.length === q.length && p.e
 export function countryside(world: World): Countryside | null {
   const a = world.annex;
   if (!a) return null;
-  const fs = farmStatus(world), hit = memo.get(world);
-  if (hit && hit.state === a && hit.version === a.version && hit.farms === fs.version && hit.layout === world.layoutVersion && hit.fields === world.fieldVersion) return hit;
+  const fs = farmStatus(world), hit = memo.get(world), season = farmSeason(world);
+  if (hit && hit.state === a && hit.version === a.version && hit.farms === fs.version && hit.layout === world.layoutVersion && hit.fields === world.fieldVersion) {
+    // A season's turn: the fields look different, so the chunks look again (once).
+    if (hit.season !== season) { hit.season = season; world.grid.markAllDirty(); }
+    return hit;
+  }
   const { width: W, height: H } = world.grid, L = world.layers, S = a.size;
   const owned = (tx: number, ty: number) => a.owned[a.plotOf[Math.floor(ty / S) * a.cols + Math.floor(tx / S)]] === 1;
   const ground = (tx: number, ty: number) => a.ground[Math.floor(ty / S) * a.cols + Math.floor(tx / S)];
@@ -155,7 +185,31 @@ export function countryside(world: World): Countryside | null {
     if (roads && roads[i] && !owned(tx, ty)) tiles[i] = C_ROAD;
     else if (!tiles[i] && !owned(tx, ty) && ground(tx, ty) === GROUND_DESERT && open(tx, ty)) tiles[i] = C_SAND;
   }
-  const out: Countryside = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, tiles, steads };
+  // Each worked cell's farm (the farmstead working it), that farm's type, and how it uses the cell: dairy and sheep
+  // graze all their cells; beef keeps a feedlot in its first cell (north-west first), pigs their pens; the rest crops.
+  const kinds = new Uint8Array(cols * rows).fill(255), roles = new Uint8Array(cols * rows), byFarm = new Map<number, number[]>();
+  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+    let first = -1;
+    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD) && first < 0; ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) { const v = tiles[ty * W + tx]; if (v === C_FIELD || v === C_DULL) { first = ty * W + tx; break; } }
+    if (first < 0) continue;
+    let anchor = fs.any && fs.owner.length && fs.owner[first] > 0 ? fs.owner[first] - 1 : -1;
+    if (anchor < 0) {   // a countryside cell: the nearest countryside farmstead
+      let best = Infinity;
+      for (const st of steads) { const d = Math.abs(st.x + 1 - (cx * FIELD + 8)) + Math.abs(st.y + 1 - (cy * FIELD + 8)); if (d < best) { best = d; anchor = st.y * W + st.x; } }
+    }
+    if (anchor < 0) continue;
+    const k = cy * cols + cx;
+    kinds[k] = FARM_KINDS.indexOf(farmKindAt(anchor % W, Math.floor(anchor / W)));
+    (byFarm.get(anchor) ?? byFarm.set(anchor, []).get(anchor)!).push(k);
+  }
+  for (const cells of byFarm.values()) {
+    cells.sort((p, q) => p - q);
+    cells.forEach((k, n) => {
+      const kind = FARM_KINDS[kinds[k]];
+      roles[k] = kind === 'dairy' || kind === 'sheep' ? ROLE_PASTURE : kind === 'beef' ? (n === 0 ? ROLE_FEEDLOT : ROLE_PASTURE) : kind === 'pigs' && n === 0 ? ROLE_PENS : ROLE_CROP;
+    });
+  }
+  const out: Countryside = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, season, tiles, roles, kinds, steads };
   // It changed: have the chunks look again (a farm's change can reach 16 tiles from the edit that made it).
   if (hit && !sameArray(hit.tiles, tiles)) world.grid.markAllDirty();
   memo.set(world, out);
@@ -271,9 +325,10 @@ export function countrysideSignature(world: World, cx: number, cy: number, size:
   const c = countryside(world);
   if (!c) return 0;
   const W = world.grid.width, H = world.grid.height;
-  let h = (c.version * 2654435761 + 1) | 0;
-  for (let ty = cy * size; ty < Math.min(H, (cy + 1) * size); ty++) for (let tx = cx * size; tx < Math.min(W, (cx + 1) * size); tx++) h = (Math.imul(h, 31) + c.tiles[ty * W + tx]) | 0;
-  return h;
+  let h = (c.version * 2654435761 + 1) | 0, farm = false;
+  for (let ty = cy * size; ty < Math.min(H, (cy + 1) * size); ty++) for (let tx = cx * size; tx < Math.min(W, (cx + 1) * size); tx++) { const v = c.tiles[ty * W + tx]; h = (Math.imul(h, 31) + v) | 0; if (v === C_FIELD || v === C_DULL) farm = true; }
+  // A chunk with fields changes with the season; one without does not.
+  return farm ? (Math.imul(h, 31) + c.season + 1) | 0 : h;
 }
 
 // ── Farmsteads (drawn each frame) ────────────────────────────────────────────────────────────────────────────────
