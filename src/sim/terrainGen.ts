@@ -1,5 +1,6 @@
 // Map types for a new city (owner, 2026-11-19): River, Coastal, Lakes, Bay,
-// and Random (one of those four, chosen by the seed). Each fills the terrain
+// and Random (one of those four, chosen by the seed); and Island (owner, 2026-12-15: one
+// island with sea all round; Random never picks it, so Random maps are what they were). Each fills the terrain
 // layer with water and sand, and the vegetation layer with forests in patches.
 // Everything comes from seeded noise: the same size, seed, type and amounts
 // always give the same map.
@@ -21,9 +22,13 @@
 import { TERRAIN_GRASS, TERRAIN_WATER, TERRAIN_SAND, VEG_NONE } from './constants';
 import { mulberry32 } from './rng';
 
-export type MapKind = 'river' | 'coastal' | 'lakes' | 'bay';
+export type MapKind = 'river' | 'coastal' | 'lakes' | 'bay' | 'island';
 export type MapType = 'classic' | MapKind | 'random';
+/** The kinds Random picks from (not Island: its one outside connection is a choice the player makes knowingly). */
 export const MAP_KINDS: readonly MapKind[] = ['river', 'coastal', 'lakes', 'bay'];
+
+/** An island map's land, as a share of the whole map, by the water setting. */
+export const ISLAND_LAND: Record<'low' | 'medium' | 'high', number> = { low: 0.62, medium: 0.54, high: 0.47 };
 
 type Amount = 'low' | 'medium' | 'high';
 
@@ -85,7 +90,7 @@ export function mapKindFor(type: MapType, seed: number): MapKind | null {
   return MAP_KINDS[Math.floor(mulberry32(seed ^ 0x51ab)() * MAP_KINDS.length)];
 }
 
-interface Ctx { w: number; h: number; size: number; seed: number; k: number; t: Uint8Array; rng: () => number }
+interface Ctx { w: number; h: number; size: number; seed: number; k: number; water: Amount; t: Uint8Array; rng: () => number }
 
 /** A point on one edge of the map (0 top, 1 right, 2 bottom, 3 left), `at` of the way along it. */
 function edgePoint(c: Ctx, edge: number, at: number): [number, number] {
@@ -146,8 +151,8 @@ function sea(c: Ctx, edge: number, depth: number, rough: number, salt: number): 
   }
 }
 
-/** A patch of land (an island) with a wobbly outline, drawn over whatever is there. */
-function island(c: Ctx, cx: number, cy: number, r: number): void {
+/** A patch of land (an islet) with a wobbly outline, drawn over whatever is there. */
+function islet(c: Ctx, cx: number, cy: number, r: number): void {
   for (let y = Math.max(0, Math.floor(cy - r * 1.6)); y <= Math.min(c.h - 1, Math.ceil(cy + r * 1.6)); y++) {
     for (let x = Math.max(0, Math.floor(cx - r * 1.6)); x <= Math.min(c.w - 1, Math.ceil(cx + r * 1.6)); x++) {
       const edge = r * (0.6 + 0.8 * fbm(c.seed + 301, x / (r * 0.9), y / (r * 0.9), 3));
@@ -167,7 +172,7 @@ function coastal(c: Ctx): void {
     const inland = depth * 0.42;
     const cx = edge === 1 ? ex - inland : edge === 3 ? ex + inland : ex;
     const cy = edge === 0 ? ey + inland : edge === 2 ? ey - inland : ey;
-    island(c, cx, cy, Math.max(3, c.size * 0.045));
+    islet(c, cx, cy, Math.max(3, c.size * 0.045));
   }
 }
 
@@ -206,7 +211,69 @@ function bay(c: Ctx): void {
   }
 }
 
-const DRAW: Record<MapKind, (c: Ctx) => void> = { river, coastal, lakes, bay };
+/**
+ * Island: one landmass in the middle with sea on every side, and sometimes an islet or two. Its height is high
+ * in the middle and falls to the map's edges, bent by slow noise (bays and headlands, no speckle); the land is
+ * the highest ISLAND_LAND share of the map, so it is the same share at every size. Then the scraps go: a patch
+ * of land too small to be an islet is sea, a puddle too small to be a lagoon is land.
+ */
+function island(c: Ctx): void {
+  const { w, h, size, t } = c, n = w * h;
+  const turn = c.rng() * Math.PI, long = 1 + c.rng() * 0.3, cos = Math.cos(turn), sin = Math.sin(turn);
+  const f = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = x - w / 2, dy = y - h / 2;
+    const d = Math.hypot((dx * cos + dy * sin) / long, (dy * cos - dx * sin) * long) / (size / 2);
+    const shape = fbm(c.seed + 601, x / (size * 0.3), y / (size * 0.3), 4);
+    const rim = Math.min(1, Math.min(x, y, w - 1 - x, h - 1 - y) / (size * 0.1));
+    f[y * w + x] = 1 - d + (shape - 0.5) * 1.5 - (1 - rim) * (1 - rim) * 2;
+  }
+  const sorted = Float32Array.from(f).sort();
+  const at = sorted[Math.min(n - 1, Math.floor(n * (1 - ISLAND_LAND[c.water])))];
+  for (let i = 0; i < n; i++) t[i] = f[i] > at ? TERRAIN_GRASS : TERRAIN_WATER;
+
+  // Scraps. Patches of one kind, joined edge to edge.
+  const label = new Int32Array(n), queue = new Int32Array(n);
+  const patches = (kind: number): { tiles: number[]; edge: boolean }[] => {
+    const out: { tiles: number[]; edge: boolean }[] = [];
+    label.fill(0);
+    for (let s = 0; s < n; s++) {
+      if (label[s] !== 0 || (t[s] === TERRAIN_WATER) !== (kind === TERRAIN_WATER)) continue;
+      let head = 0, tail = 0, edge = false;
+      queue[tail++] = s; label[s] = 1;
+      while (head < tail) {
+        const i = queue[head++], x = i % w, y = (i - x) / w;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+          if (j >= 0 && label[j] === 0 && (t[j] === TERRAIN_WATER) === (kind === TERRAIN_WATER)) { label[j] = 1; queue[tail++] = j; }
+        }
+      }
+      out.push({ tiles: Array.from(queue.subarray(0, tail)), edge });
+    }
+    return out;
+  };
+  const islet0 = Math.max(24, (size * 0.03) ** 2), lagoon0 = Math.max(30, (size * 0.035) ** 2);
+  const lands = patches(TERRAIN_GRASS).sort((p, q) => q.tiles.length - p.tiles.length);
+  lands.forEach((p, k) => { if (k > 0 && (k > 2 || p.tiles.length < islet0)) for (const i of p.tiles) t[i] = TERRAIN_WATER; });
+  for (const p of patches(TERRAIN_WATER)) if (!p.edge && p.tiles.length < lagoon0) for (const i of p.tiles) t[i] = TERRAIN_GRASS;
+
+  // Up to two islets, each in open sea a little way off the shore (never joined to the island, never at the map's edge).
+  for (let k = Math.floor(c.rng() * 3); k > 0; k--) {
+    const a = c.rng() * Math.PI * 2, r = size * (0.025 + c.rng() * 0.02), off = size * 0.06 + r * 1.6;
+    let d = 0;
+    while (d < size) { const x = Math.round(w / 2 + Math.cos(a) * d), y = Math.round(h / 2 + Math.sin(a) * d); if (x < 0 || y < 0 || x >= w || y >= h || t[y * w + x] === TERRAIN_WATER) break; d++; }
+    const px = w / 2 + Math.cos(a) * (d + off), py = h / 2 + Math.sin(a) * (d + off), clear = r * 1.6 + 3, edge = Math.max(6, size * 0.06);
+    if (px - clear < edge || py - clear < edge || px + clear > w - 1 - edge || py + clear > h - 1 - edge) continue;
+    let open = true;
+    for (let y = Math.floor(py - clear); y <= Math.ceil(py + clear) && open; y++) for (let x = Math.floor(px - clear); x <= Math.ceil(px + clear); x++) if (t[y * w + x] !== TERRAIN_WATER) { open = false; break; }
+    if (open) islet(c, px, py, r);
+  }
+  // The outermost ring is sea whatever the numbers say: sea all round.
+  for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) { t[k * w + x] = TERRAIN_WATER; t[(h - 1 - k) * w + x] = TERRAIN_WATER; }
+  for (let y = 0; y < h; y++) for (let k = 0; k < 3; k++) { t[y * w + k] = TERRAIN_WATER; t[y * w + w - 1 - k] = TERRAIN_WATER; }
+}
+
+const DRAW: Record<MapKind, (c: Ctx) => void> = { river, coastal, lakes, bay, island };
 
 // ── Checks ──────────────────────────────────────────────────────────────────
 
@@ -275,7 +342,7 @@ export function generateTerrain(terrain: Uint8Array, width: number, height: numb
   for (let attempt = 0; attempt <= START.tries; attempt++) {
     const s = (seed + Math.imul(attempt, 0x9e3779b1)) | 0;
     terrain.fill(TERRAIN_GRASS);
-    DRAW[kind]({ w: width, h: height, size, seed: s, k: WATER_SCALE[water], t: terrain, rng: mulberry32(s ^ 0x7e44a1) });
+    DRAW[kind]({ w: width, h: height, size, seed: s, k: WATER_SCALE[water], water, t: terrain, rng: mulberry32(s ^ 0x7e44a1) });
     if (acceptable(terrain, width, height)) break;
     if (attempt === START.tries) {
       // Nothing passed (a very wet setting on a small map): keep this one, with the start area filled in.

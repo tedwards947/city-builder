@@ -531,6 +531,7 @@ export const en: TranslationSchema = {
       mapCoastal: "Coastal",
       mapLakes: "Lakes",
       mapBay: "Bay",
+      mapIsland: "Island",
       mapClassic: "Classic",
       small: "Small",
       medium: "Medium",

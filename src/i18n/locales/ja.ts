@@ -533,6 +533,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       mapCoastal: "海岸",
       mapLakes: "湖",
       mapBay: "湾",
+      mapIsland: "島",
       mapClassic: "クラシック",
       small: "小",
       medium: "中",

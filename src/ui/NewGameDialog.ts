@@ -67,6 +67,8 @@ export class NewGameDialog {
     });
 
     // Map type
+    // Classic (the old generator) is for ?debug=true only (owner, 2026-12-15); saves made with it load as ever.
+    if (!DEBUG) this.el.querySelector<HTMLElement>('[data-map="classic"]')?.remove();
     this.el.querySelectorAll<HTMLButtonElement>('[data-map]').forEach(btn => {
       btn.addEventListener('click', () => {
         this.selectedMap = btn.dataset.map as MapType;
