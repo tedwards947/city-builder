@@ -221,16 +221,18 @@ export function makePlots(world: World, ground?: Uint8Array): Pick<AnnexState, '
   if (ground && ground.length === n) {
     const B = Math.max(1, Math.round(16 / P)), votes = new Map<number, number>();
     for (let by = 0; by < rows; by += B) for (let bx = 0; bx < cols; bx += B) {
-      let farm = 0, land = 0;
+      let farm = 0, land = 0, first = -1, split = false;
       votes.clear();
       for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) {
         const q = y * cols + x;
+        // (The cell's water goes with its land: a farmstead works a cell only when every tile of it is in one plot.)
+        if (first < 0) first = plotOf[q]; else if (plotOf[q] !== first) split = true;
         if (ground[q] === GROUND_NONE) continue;
         land++;
         if (ground[q] === GROUND_FARMLAND) farm++;
         votes.set(plotOf[q], (votes.get(plotOf[q]) ?? 0) + 1);
       }
-      if (votes.size < 2 || farm * 2 < land) continue;
+      if (!split || land === 0 || farm * 2 < land) continue;
       let best = -1, bestN = 0;
       for (const [k, v] of votes) if (v > bestN || (v === bestN && k < best)) { best = k; bestN = v; }
       for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) plotOf[y * cols + x] = best;

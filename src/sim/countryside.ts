@@ -6,7 +6,7 @@
 //                choice, plus nearness to water. Everything below follows from it.
 //   Bands        The ground types are bands of moisture, always in this order, wet to dry: FOREST (the map's own
 //                woods, where it is wet enough for them), FARMLAND, GRASS, SCRUB, DESERT. Made once with the map
-//                and saved with the plots (world.annex.ground).
+//                and saved with the plots (world.annex.ground). None only for a patch that is all water.
 //   Rules        These hold on every map (tests in countryside.test.ts):
 //                · Desert touches only desert, scrub and water: scrub at least `scrubRing` patches wide lies
 //                  between it and anything greener, and it keeps `buffer` patches from forest. So desert never
@@ -110,9 +110,12 @@ export function makeGround(world: World, a: Grid): Uint8Array {
   const R = G.rain[world.terrainOptions.countryside ?? 'farmland'];
   const cls = patchClasses(world, a.size, cols, rows);
   const m = makeMoisture(world, a, cls);
+  // A shore patch (mostly water, some land) has ground too, or its land would show as a dark scrap on a desert coast.
+  const dry = new Uint8Array(n), { width, height } = world.grid, terrain = world.layers.terrain;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (terrain[y * width + x] !== TERRAIN_WATER) dry[Math.floor(y / a.size) * cols + Math.floor(x / a.size)] = 1;
   // Where desert begins: the band's own line, moved so the desert is a share of the land in the choice's range.
   const land: number[] = [];
-  for (let q = 0; q < n; q++) if (cls[q] !== PATCH_WATER) land.push(m[q]);
+  for (let q = 0; q < n; q++) if (dry[q]) land.push(m[q]);
   land.sort((p, q) => p - q);
   const quantile = (share: number): number => land.length === 0 ? 0 : share <= 0 ? -1 : share >= 1 ? 2 : land[Math.min(land.length - 1, Math.floor(share * land.length))];
   const scrubAt = Math.min(Math.max(G.scrubAt, quantile(R.desert[0])), quantile(R.desert[1])), shift = scrubAt - G.scrubAt;
@@ -122,7 +125,7 @@ export function makeGround(world: World, a: Grid): Uint8Array {
   // Forest: the map's own woods, where it is wet enough for them, and not the small ones.
   for (let q = 0; q < n; q++) if (cls[q] === PATCH_FOREST && m[q] >= forestAt) ground[q] = GROUND_FOREST;
   dropSmall(ground, cols, rows, GROUND_FOREST, G.minForest, () => GROUND_NONE);
-  for (let q = 0; q < n; q++) if (cls[q] !== PATCH_WATER && ground[q] !== GROUND_FOREST) ground[q] = byMoisture(q);
+  for (let q = 0; q < n; q++) if (dry[q] && ground[q] !== GROUND_FOREST) ground[q] = byMoisture(q);
   // Smooth: an open patch with at least 5 of the 8 around it of one other open type takes that type.
   const count = new Array<number>(GROUND_MAX + 1).fill(0);
   for (let pass = 0; pass < G.smoothPasses; pass++) {
@@ -168,9 +171,34 @@ export function makeGround(world: World, a: Grid): Uint8Array {
       if (to === GROUND_FARMLAND || g === GROUND_FARMLAND) ground[q] = to;
     }
   }
+  // …and a farm belt (cells with farmland, joined side to side) under the least size is grass, cell by cell.
+  {
+    const bc = Math.ceil(cols / B), br = Math.ceil(rows / B), farmIn = new Int32Array(bc * br), seen = new Uint8Array(bc * br);
+    for (let q = 0; q < n; q++) if (ground[q] === GROUND_FARMLAND) farmIn[Math.floor(Math.floor(q / cols) / B) * bc + Math.floor((q % cols) / B)]++;
+    for (let s = 0; s < bc * br; s++) {
+      if (farmIn[s] === 0 || seen[s]) continue;
+      const belt = [s];
+      let size = 0;
+      seen[s] = 1;
+      for (let h = 0; h < belt.length; h++) {
+        const c = belt[h], x = c % bc, y = (c - x) / bc;
+        size += farmIn[c];
+        for (let d = 0; d < 4; d++) {
+          const nx = x + DX8[d], ny = y + DY8[d];
+          if (nx >= 0 && ny >= 0 && nx < bc && ny < br && farmIn[ny * bc + nx] > 0 && !seen[ny * bc + nx]) { seen[ny * bc + nx] = 1; belt.push(ny * bc + nx); }
+        }
+      }
+      if (size >= G.minFarm) continue;
+      for (const c of belt) {
+        const x0 = (c % bc) * B, y0 = Math.floor(c / bc) * B;
+        for (let y = y0; y < Math.min(rows, y0 + B); y++) for (let x = x0; x < Math.min(cols, x0 + B); x++) if (ground[y * cols + x] === GROUND_FARMLAND) ground[y * cols + x] = GROUND_GRASS;
+      }
+    }
+  }
   // The bands keep their order: scrub `scrubRing` patches wide lies between desert and anything greener.
   const green = patchDistance(cols, rows, (q) => ground[q] === GROUND_FARMLAND || ground[q] === GROUND_FOREST || ground[q] === GROUND_GRASS);
   for (let q = 0; q < n; q++) if (ground[q] === GROUND_DESERT && green[q] < G.scrubRing + 0.5) ground[q] = GROUND_SCRUB;
+  dropSmall(ground, cols, rows, GROUND_DESERT, G.minDesert, () => GROUND_SCRUB);   // what the ring cut off
   return ground;
 }
 
@@ -198,14 +226,15 @@ export function fitTrees(world: World, a: Grid & Pick<AnnexState, 'ground'>): { 
     const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r), x1 = Math.min(width, x + r + 1), y1 = Math.min(height, y + r + 1);
     return S[y1 * (width + 1) + x1] - S[y0 * (width + 1) + x1] - S[y1 * (width + 1) + x0] + S[y0 * (width + 1) + x0];
   };
-  const rng = mulberry32((world.seed ^ 0x51DE7) >>> 0), main = 1 + Math.floor(rng() * 6), look = (2 * T.look + 1) ** 2;
+  const tilesIn = (x: number, y: number, r: number): number => (Math.min(width, x + r + 1) - Math.max(0, x - r)) * (Math.min(height, y + r + 1) - Math.max(0, y - r));
+  const rng = mulberry32((world.seed ^ 0x51DE7) >>> 0), main = 1 + Math.floor(rng() * 6);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const roll = rng(), pick = rng();                    // drawn for every tile, so the rolls do not depend on the land
     const i = y * width + x;
     if (terrain[i] !== TERRAIN_GRASS || veg[i] !== VEG_NONE || roll >= T.chance) continue;
     const g = groundOf(x, y);
     if (g === GROUND_DESERT || g === GROUND_SCRUB || g === GROUND_NONE) continue;
-    if (waterIn(x, y, T.reach) === 0 || waterIn(x, y, T.look) > T.narrow * look) continue;
+    if (waterIn(x, y, T.reach) === 0 || waterIn(x, y, T.look) > T.narrow * tilesIn(x, y, T.look)) continue;
     veg[i] = pick < 0.75 ? main : 1 + Math.floor((pick - 0.75) * 4 * 6);
     planted++;
     world.grid.markDirty(x, y);

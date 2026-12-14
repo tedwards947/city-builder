@@ -179,3 +179,21 @@ Size M–L, about two PRs:
 2. Farms and roads: section farms, served roads, no dead ends, the start-plot choice from decision 1, tests, AGENT.md.
 
 Island maps (a separate order) will use the same rules; with no edge highway, country roads anchor on the bridge landing.
+
+## 13. As built: PR 1, ground and trees
+
+What the first build PR does, where it differs from the prototype above:
+
+- **Trees (decision 4):** only trees on scrub and desert are removed. Woods, the light scatter on grass and farmland, and the start plot keep theirs.
+- **Trees along rivers (decision 7):** planted on the banks of narrow water, not on lake or sea shores, and not where the bank is scrub or desert.
+- **Annexed desert and scrub keep their look (decision 5).** The start plot too.
+- **Dry is capped at 60% desert; a new "Very dry" choice gives about 85% (decision 6).** In Very dry the sea barely wets the shore, so a Very dry island is desert to the beach.
+- **Desert may touch water.** The prototype kept desert 12 tiles from any water; that rule is gone (it was mine, not the owner's, and a desert island needs a desert coast). Desert still never touches forest, farmland or grass.
+- **Diamond band edges (section 10):** distance to water is now measured round, not in city blocks, and the noise weighs more than the slope. Edges are still stair-steps of 4-tile patches.
+- **Plots on the field grid (decision 3)** is inside `makePlots`, so no plot is left in two parts.
+
+| Lakes, Mixed | River, Dry | Island, Very dry |
+|---|---|---|
+| ![](ecosystem/built-b-lakes-mixed.jpg) | ![](ecosystem/built-c-river-dry.jpg) | ![](ecosystem/built-g-island-verydry.jpg) |
+
+Roads and farms in these pictures are still the old ones: PR 2 replaces them.

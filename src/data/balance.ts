@@ -1090,7 +1090,7 @@ export const BALANCE = {
     ground: {
       // Moisture, 0–1 for every patch = base + range × rain + waterWet × nearness to water. Rain is one slope
       // across the map (`slope` of it) plus a slow noise (grain: `noiseSpan` of the map's side).
-      slope: 0.55,
+      slope: 0.4,
       noiseSpan: 0.3,
       waterReach: 10,    // wetness from water: 1 beside it, falling to 0 this many patches away (10 = 40 tiles) [4–30]
       // By the New City "Countryside" choice (TerrainOptions.countryside). `desert`: the least and the most of
@@ -1099,8 +1099,8 @@ export const BALANCE = {
       rain: {
         farmland: { base: 0.3, range: 0.5, waterWet: 0.5, desert: [0, 0] },
         mixed: { base: -0.1, range: 1.0, waterWet: 0.5, desert: [0, 0.35] },
-        dry: { base: 0.0, range: 0.4, waterWet: 0.5, desert: [0.3, 0.64] },
-        verydry: { base: -0.1, range: 0.3, waterWet: 0.2, desert: [0.93, 1] },
+        dry: { base: 0.0, range: 0.4, waterWet: 0.5, desert: [0.3, 0.6] },
+        verydry: { base: -0.1, range: 0.3, waterWet: 0.2, desert: [0.84, 0.88] },
       } as Record<'farmland' | 'mixed' | 'dry' | 'verydry', { base: number; range: number; waterWet: number; desert: [number, number] }>,
       // The bands, by moisture: desert < scrubAt ≤ scrub < grassAt ≤ grass < farmAt ≤ farmland. The map's woods
       // are forest where moisture is at least forestAt. (All four move together when `desert` moves scrubAt.)
