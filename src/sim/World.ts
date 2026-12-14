@@ -287,6 +287,12 @@ export class World {
   nextHappeningId = 1;
   /** Disasters: Off (the default; no disasters), Mild, Normal or Harsh (DISASTERS_DESIGN.md). Chosen at New City. Saved. */
   disasters: DisasterLevel = 'off';
+  /**
+   * The calendar day the game began on (sim/calendar.ts calendarDay): 0 = 1 Jan 1900, as every game was until
+   * 2026-12-15. A new game begins on BALANCE.calendar.newGameStartDay (spring: the farms open with crops in).
+   * Only the calendar reads it (the date shown, the farming season): time since the start is still world.tick. Saved.
+   */
+  startDay = 0;
   /** No disaster is announced before this tick (sim/happenings.ts scheduleDisasters). Saved. */
   disasterNotBefore = 0;
   /** Points on the map that are not part of the city (sim/markers.ts): the title tour's focus points. Saved. The sim never reads it. */

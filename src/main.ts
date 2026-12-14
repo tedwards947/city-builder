@@ -18,7 +18,7 @@ import { PageTouches } from './input/pageTouches';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
 import { reachPreviewAnchor } from './input/reachPreview';
-import { dayOfWeek } from './sim/calendar';
+import { calendarDay, weekday as weekdayOf } from './sim/calendar';
 import { Camera } from './render/Camera';
 import { CanvasRenderer } from './render/CanvasRenderer';
 import type { RoadPreview, ZonePreview } from './render/CanvasRenderer';
@@ -553,6 +553,7 @@ const newGameDialog = new NewGameDialog((opts) => {
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
   world.disasters = opts.disasters;   // Off unless picked (DISASTERS_DESIGN.md)
+  if (!opts.blank) world.startDay = BALANCE.calendar.newGameStartDay;   // spring; the tutorial keeps 1 Jan
   if (!opts.blank) startAnnex(world);   // only with ?annex=1: one plot owned, the highway laid from the edge
   startGame(world);
 });
@@ -561,7 +562,9 @@ const newGameDialog = new NewGameDialog((opts) => {
 // If an autosave exists it replaces this as soon as it has loaded (see the
 // bottom of this file); the frame loop does not start until then.
 // (`true`: if the title screen is up, it stays up.)
-startGame(new World(256, 256, 42, { vegAmount: 'low' }), true);
+const firstWorld = new World(256, 256, 42, { vegAmount: 'low' });
+firstWorld.startDay = BALANCE.calendar.newGameStartDay;
+startGame(firstWorld, true);
 
 // ── Input ─────────────────────────────────────────────────────────────────────
 
@@ -1156,14 +1159,15 @@ function formatMoney(n: number): string {
   return sign + '$' + abs;
 }
 
-function formatDate(tick: number): string {
-  const totalDays = Math.floor(tick / BALANCE.ticksPerDay);
+/** The date shown: the calendar's day (it began on world.startDay), with the simulation's weekday (from days played: event days are Saturdays). */
+function formatDate(world: World): string {
+  const totalDays = calendarDay(world);
   const year      = 1900 + Math.floor(totalDays / 360);
   const dayOfYear = totalDays % 360;
   const month     = Math.floor(dayOfYear / 30) + 1;
   const day       = (dayOfYear % 30) + 1;
   const months    = tArray('common.months');
-  const weekday   = tArray('common.weekdays')[dayOfWeek(totalDays)] ?? '???';
+  const weekday   = tArray('common.weekdays')[weekdayOf(world.tick)] ?? '???';
   return weekday + ' ' + day + ' ' + (months[month - 1] ?? '???') + ' ' + year;
 }
 
@@ -1640,7 +1644,7 @@ function updatePanels(now: number): void {
   utility(statSewage, stats.sewageDemand, stats.sewageSupply);
   setHud(statServices, `${state.world.stats.servicesCoveredZones}`);
   setHud(statCongestion, `${state.world.stats.avgCongestion}`);
-  setHud(statDate, formatDate(state.world.tick));
+  setHud(statDate, formatDate(state.world));
 }
 
 // ── Autosave ──────────────────────────────────────────────────────────────────

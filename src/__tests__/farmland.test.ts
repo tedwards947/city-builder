@@ -363,15 +363,21 @@ describe('where a placed farmstead farms, and its driveway', () => {
     expect(w.farmPlans.size).toBe(0);
   });
 
-  it('a driveway is cut by building over it, ends at a street built across it, and the bulldozer takes it away', () => {
+  it('a driveway is skipped by zoning, cut by a building, ends at a street built across it, and the bulldozer takes it away', () => {
     const w = landWorld(W);
     const h = rich(w);
     for (let y = 0; y < 40; y++) road(w, 30, y);
     place(h, 22, 10);
     const mid = 10 * W + 26;
     expect(drivewayAt(w, mid)).toBe(10 * W + 22);
-    expect(h.run(new PaintZoneCommand(26, 10, ZONE_R))).toBe(true);
-    expect(farmsteadAt(w, 22, 10)!.alive).toBe(false);              // cut
+    // Zoning skips a driveway as it skips a road (owner, 2026-12-15): nothing is painted, nothing is cut.
+    expect(h.run(new PaintZoneCommand(26, 10, ZONE_R))).toBe(false);
+    expect(w.layers.zone[mid]).toBe(0);
+    expect(farmsteadAt(w, 22, 10)!.alive).toBe(true);
+    expect(h.run(new PaintZoneCommand(26, 11, ZONE_R))).toBe(true); // beside it is ordinary land
+    expect(h.undo()).toBeNull();
+    expect(h.run(new PlaceBuildingCommand(26, 10, BUILDING_PARK))).toBe(true);
+    expect(farmsteadAt(w, 22, 10)!.alive).toBe(false);              // a building on it cuts it
     expect(farmStatus(w).drive.some((v) => v === 1)).toBe(false);
     expect(h.undo()).toBeNull();
     expect(farmsteadAt(w, 22, 10)!.alive).toBe(true);

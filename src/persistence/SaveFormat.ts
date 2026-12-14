@@ -146,6 +146,8 @@ export interface WorldSnapshot {
   happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];
   nextHappeningId?: number;
   disasters?: string;
+  /** world.startDay: the calendar day the game began on (0–359). Added without a version bump: missing = 0 (1 Jan 1900), as every save before it. */
+  startDay?: number;
   disasterNotBefore?: number;
   /** world.eventClock (sim/eventDays.ts). Added without a version bump: missing = the first event is set from the load. */
   eventClock?: { start: number; n: number; judged: number; wanted: number; arrived: number; stuckNow: number; pc: number; pcOwed: number };
