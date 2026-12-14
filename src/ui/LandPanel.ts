@@ -26,6 +26,8 @@ export class LandPanel {
   private readonly card: HTMLDivElement;
   private on = false;
   private plot = -1;
+  /** Touch: Buy was tapped once for this plot; a second tap buys (the buy cannot be undone, and the button sits where a thumb rests). */
+  private armed = -1;
   private shown = '';
   private info: { world: World; version: number; edits: number; list: PlotInfo[] } | null = null;
 
@@ -56,6 +58,7 @@ export class LandPanel {
   choose(plot: number): void {
     if (!this.on) return;
     this.plot = plot;
+    this.armed = -1;
     this.update();
   }
 
@@ -93,7 +96,7 @@ export class LandPanel {
     const p = this.on && this.plot >= 0 ? list[this.plot] : undefined;
     const why: PlotBlocker | null = p ? plotBlocker(w, p.id, list) : 'none';
     const price = p ? plotPrice(w, p.id, list) : null;
-    const key = [this.on, this.plot, a.version, why, price?.money, price?.pc, p?.land, p?.forest, p?.water].join('|');
+    const key = [this.on, this.plot, a.version, why, price?.money, price?.pc, p?.land, p?.forest, p?.water, this.armed].join('|');
     if (key === this.shown) return;
     this.shown = key;
     this.card.className = this.on ? '' : 'hidden';
@@ -111,11 +114,17 @@ export class LandPanel {
     if (why === 'notAdjacent') { el('div', 'lc-note', t('ui.land.notYet')); return; }
     if (why === 'funds') el('div', 'lc-short', t('ui.toast.noFunds'));
     if (why === 'politicalCapital') el('div', 'lc-short', t('ui.toast.noPoliticalCapital'));
-    const buy = el('button', 'btn primary lc-buy', t('ui.land.buy')) as HTMLButtonElement;
+    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const confirming = touch && this.armed === p.id;
+    const buy = el('button', 'btn primary lc-buy', t(confirming ? 'ui.land.buyConfirm' : 'ui.land.buy')) as HTMLButtonElement;
     buy.type = 'button';
     buy.disabled = why !== null;
     const id = p.id;
-    buy.addEventListener('click', () => this.hooks.onBuy(id));
+    buy.addEventListener('click', () => {
+      if (touch && this.armed !== id) { this.armed = id; this.update(); return; }
+      this.armed = -1;
+      this.hooks.onBuy(id);
+    });
     el('div', 'lc-note', t('ui.land.noUndo'));
   }
 }

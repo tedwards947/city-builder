@@ -558,6 +558,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     land: {
       view: "土地",
       hint: "点击地块，查看价格。",
+      hintTouch: "点按地块，查看价格。",
       owned: "你的土地",
       forSale: "可购买地块",
       notYet: "请先购买与此地相邻的地块。",
@@ -565,6 +566,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       ground: "农田：{farmland} 格 · 荒漠：{desert}",
       price: "{money} 与 {pc} 政治资本",
       buy: "购买此地块",
+      buyConfirm: "再点一次购买",
       noUndo: "购买土地无法撤销。",
     },
     toast: {
