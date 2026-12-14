@@ -58,6 +58,7 @@ import { makeStructurePainter, chunkEmitters, mergedLotVibe } from './structureP
 import { CHUNK_SIZE } from '../sim/Grid';
 import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
+import { VehicleLayer, roadCarsStill } from './vehicleLayer';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar } from './clay/roads';
@@ -147,6 +148,12 @@ export interface RenderOptions {
    * frame land on whole pixels unevenly, so roads and buildings wiggle.
    */
   smooth?: boolean;
+  /**
+   * The road traffic on its own canvas over the map (render/vehicleLayer.ts), so that a frame where only the cars
+   * move repaints that canvas alone (renderVehicles). Off: drawn on the map as before. main.ts turns it off under the
+   * traffic overlay, which is drawn on the map after this.
+   */
+  vehicleLayer?: boolean;
 }
 
 /** `tiles`, when given, is what gets outlined (a cluster of homes); otherwise the rectangle. */
@@ -276,6 +283,9 @@ const PROBLEM_SMALL_PIN_MIN_TILE = 10;
 const PROBLEM_PIN_REFRESH_MS = 400;
 const BADGE_KINDS: readonly BadgeKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road', 'death', 'freeway'];
 
+/** How many rows behind its footprint a big building's picture can reach up on screen (towers, stadium stands, landmarks). */
+const BIG_RISE_ROWS = 6;
+
 /** How many rows behind a building its upper floors can reach on screen (a 26-floor tower rises about 2.4 tiles). */
 const IN_FRONT_ROWS = 3;
 
@@ -330,6 +340,15 @@ export class CanvasRenderer {
   private _lastBurn = new Map<number, number>();
   private _lastBurnWorld: World | null = null;
   private readonly _smooth = new SmoothZoom();
+  /** The road traffic's own canvas (render/vehicleLayer.ts), and this frame's `over` while it is in use. */
+  private readonly _veh = new VehicleLayer();
+  private _over: CanvasRenderingContext2D | null = null;
+  /** The big buildings drawn this frame (anchor, kind pairs), for what they hide of the cars on the vehicle layer. */
+  private readonly _bigsDrawn: number[] = [];
+  /** The runs of road tiles whose cars get the standing layer put back over them (x0, x1, row, tower), with the cars on their layer. */
+  private readonly _carCovers: number[] = [];
+  /** A scratch canvas for a big building's part over the roads behind it (_coversBehind). */
+  private _bigScratch: HTMLCanvasElement | null = null;
   private readonly _neighbourhoods = new NeighbourhoodOverlay();
   private readonly _districtMap = new DistrictMap();
 
@@ -380,6 +399,12 @@ export class CanvasRenderer {
   render(world: World, camera: Camera, options: RenderOptions = {}): void {
     beginFrameReport();
     if (camera.zoom < 0.1) return;
+    // The cars on their own layer: only where the standing layer is cached (the cars' covers come from it), in a view
+    // drawn directly (not the smooth zoom's scaled copy), above ground.
+    const ts = TILE_SIZE * camera.zoom;
+    const layer = options.vehicleLayer === true && !options.smooth && !options.underground && ts >= TRAFFIC_MIN_TILE && ts <= STRUCTURE_MAX_TILE
+      && !(globalThis as { __liveStructures?: boolean }).__liveStructures && this._veh.attach(this.canvas);
+    if (!layer) this._veh.off();
     if (options.smooth) {
       const dpr = this.ctx.getTransform().a || 1;
       const view = this._smooth.frame(camera, dpr);
@@ -389,7 +414,26 @@ export class CanvasRenderer {
         return;
       }
     }
-    this._renderFrame(this.ctx, this.canvas.width, this.canvas.height, world, camera, options);
+    this._over = layer ? this._veh.begin(this.ctx, Math.ceil(ts)) : null;
+    this._bigsDrawn.length = 0;
+    this._carCovers.length = 0;
+    try {
+      this._renderFrame(this.ctx, this.canvas.width, this.canvas.height, world, camera, options);
+    } finally {
+      const over = this._over;
+      this._over = null;
+      if (over) this._veh.finish(this.ctx, camera, options.now ?? 0, (o) => this._coversBehind(o, world, camera, options.now ?? 0));
+    }
+  }
+
+  /**
+   * A frame where only the road traffic moves: repaint the vehicle layer alone, for `now` (render/vehicleLayer.ts).
+   * False if it cannot be (the cars are on the map, or the view is not the one last drawn): draw a full frame.
+   */
+  renderVehicles(camera: Camera, now: number): boolean {
+    if (!this._veh.matches(this.ctx, camera)) return false;
+    this._veh.draw(now);
+    return true;
   }
 
   private _renderFrame(ctx: CanvasRenderingContext2D, cw: number, ch: number, world: World, camera: Camera, options: RenderOptions): void {
@@ -437,6 +481,9 @@ export class CanvasRenderer {
     // 2. Trees, sprites, overlay tints, cars, then smoke and fire above them.
     this._lotHover = hoverTile; this._lowBuildings = options.lowBuildings === true;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
+    // With the cars on their own layer, everything from here is drawn on `over` (put onto the map at the end, and
+    // over the cars on each car frame): render/vehicleLayer.ts.
+    if (this._over) ctx = this._over;
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
     // it) and its trains; then, in the underground view, the dimmed surface, subway track and its trains.
     {
@@ -593,6 +640,7 @@ export class CanvasRenderer {
     };
     const drawBig = (anchor: number, kind: number): void => {
       this._drawBigBuilding(ctx, world, camera, anchor, kind, now);
+      if (over) this._bigsDrawn.push(anchor, kind);
       if (!structured) return;
       const W = world.grid.width, ax = anchor % W, ay = (anchor - ax) / W, box = shapeBox(kind, world.buildingRotAt(anchor));
       frontFix(ax + box.minX, ax + box.maxX, ay + box.minY, ay + box.maxY);
@@ -600,8 +648,12 @@ export class CanvasRenderer {
 
     /** A run of road tiles in this row whose cars get the standing layer put back over them (x0 −1: none). */
     const run = { x0: -1, x1: -2, tower: false };
+    const over = this._over;
     const flushRun = (ty: number): void => {
-      if (run.x0 >= 0) this.structures.blit(ctx, world, camera, run.x0, run.tower ? ty : ty + 0.2, run.x1 + 1, ty + 1);
+      if (run.x0 >= 0) {
+        if (over) this._carCovers.push(run.x0, run.x1, ty, run.tower ? 1 : 0);
+        else this.structures.blit(ctx, world, camera, run.x0, run.tower ? ty : ty + 0.2, run.x1 + 1, ty + 1);
+      }
       run.x0 = -1; run.x1 = -2;
     };
     for (let ty = bounds.y0; ty <= bounds.y1; ty++) {
@@ -754,10 +806,20 @@ export class CanvasRenderer {
           const load = traffic ? shownRoadLoad(traffic, i, road, (world.layers.rail[i] & RAIL_GROUND) !== 0) : congestion / 255;
           const cars = this._trafficCars;
           // Cars only a few pixels long are thinned by half: they cost as much to draw and say no more.
-          const count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load,
-            volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1);
-          drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
-          if (count > 0) noteMotion(MOTION_FPS);
+          const goods = volume > 0 ? traffic!.goods.volume[i] / volume : 0, density = ts < TRAFFIC_FULL_TILE ? 0.5 : 1;
+          let count: number;
+          if (over) {
+            // On the vehicle layer: drawn there, after the map (render/vehicleLayer.ts). What is in front of this
+            // tile is put on `over` below, whether it shows cars this frame or not (they come and go between draws).
+            this._veh.smoothing = ctx.imageSmoothingEnabled;
+            this._veh.add(tx, ty, sxi, syi, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load, goods, density);
+            count = 1;
+          } else {
+            const still = roadCarsStill();
+            count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load, goods, still ? 0 : now / 1000, cars, density);
+            drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
+            if (count > 0 && !still) noteMotion(MOTION_FPS);
+          }
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
           // Joined into runs along the row (one copy per run, not per tile: ENG3 counted ~1,550 a frame).
@@ -772,6 +834,7 @@ export class CanvasRenderer {
     }
 
     flushRun(bounds.y1);
+    if (over) ctx = over;
 
     // Merged lots whose bottom-left quarter is off screen but whose building is not (a tower reaches up).
     {
@@ -995,6 +1058,54 @@ export class CanvasRenderer {
     const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay)));
     if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe);
     else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
+  }
+
+  /**
+   * What the map drew over its cars in the lots' pass, put BEHIND what `over` already holds (it is drawn with
+   * `destination-over`, after `over` went onto the map, so none of it lands on the map twice): the big buildings drawn
+   * this frame, each only over the road tiles with traffic behind and beside it; then the standing layer over each run
+   * of road tiles with something in front (render/vehicleLayer.ts). Later draws go behind earlier ones, so the
+   * buildings come first.
+   */
+  private _coversBehind(over: CanvasRenderingContext2D, world: World, camera: Camera, now: number): void {
+    const W = world.grid.width, T = Math.ceil(TILE_SIZE * camera.zoom), b = this._bigsDrawn;
+    const t = this.ctx.getTransform(), d = t.a;
+    for (let q = 0; q < b.length; q += 2) {
+      const anchor = b[q], kind = b[q + 1], ax = anchor % W, ay = (anchor - ax) / W, box = shapeBox(kind, world.buildingRotAt(anchor));
+      const rects: number[] = [];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      this._veh.tilesIn(ax + box.minX - 1, ax + box.maxX + 1, ay + box.minY - BIG_RISE_ROWS, ay + box.maxY, (sx, sy) => {
+        rects.push(sx, sy);
+        x0 = Math.min(x0, sx); y0 = Math.min(y0, sy); x1 = Math.max(x1, sx + T); y1 = Math.max(y1, sy + T);
+      });
+      if (rects.length === 0) continue;
+      // Drawn whole on a scratch canvas the size of those tiles (a building is several drawing steps, which
+      // `destination-over` would put in the wrong order), then put behind in one copy.
+      const px0 = Math.floor(x0 * d), py0 = Math.floor(y0 * d), pw = Math.ceil(x1 * d) - px0, ph = Math.ceil(y1 * d) - py0;
+      if (pw <= 0 || ph <= 0) continue;
+      const sc = this._bigScratch ??= document.createElement('canvas');
+      if (sc.width < pw || sc.height < ph) { sc.width = Math.max(sc.width, pw); sc.height = Math.max(sc.height, ph); }
+      const s = sc.getContext('2d');
+      if (!s) continue;
+      s.setTransform(1, 0, 0, 1, 0, 0);
+      s.clearRect(0, 0, pw, ph);
+      s.setTransform(d, 0, 0, d, -px0, -py0);
+      s.save();
+      s.beginPath();
+      for (let k = 0; k < rects.length; k += 2) s.rect(rects[k], rects[k + 1], T, T);
+      s.clip();
+      this._drawBigBuilding(s, world, camera, anchor, kind, now);
+      s.restore();
+      over.save();
+      over.setTransform(1, 0, 0, 1, 0, 0);
+      over.drawImage(sc, 0, 0, pw, ph, px0, py0, pw, ph);
+      over.restore();
+    }
+    const c = this._carCovers;
+    for (let q = 0; q < c.length; q += 4) {
+      const x0 = c[q], x1 = c[q + 1], ty = c[q + 2], tower = c[q + 3] === 1;
+      this.structures.blit(over, world, camera, x0, tower ? ty : ty + 0.2, x1 + 1, ty + 1);
+    }
   }
 
   private _drawBigBuilding(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {

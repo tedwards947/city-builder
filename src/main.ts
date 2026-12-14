@@ -1190,6 +1190,8 @@ function debugHeatwave(level?: DisasterLevel): void {
 // ── How often to draw (frameGovernor.ts) ─────────────────────────────────────
 const governor = new FrameGovernor();
 governor.on = new URLSearchParams(location.search).get('fps') !== '60';   // `?fps=60`: a draw on every frame, as before
+// `?vehicles=map`: the road traffic drawn on the map as before, not on its own layer (render/vehicleLayer.ts), to compare.
+const VEHICLE_LAYER = new URLSearchParams(location.search).get('vehicles') !== 'map';
 // Anything the player does: draw at the live rate for a moment.
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend']) {
   window.addEventListener(type, () => { governor.poke(performance.now()); wakeLoop(); }, { capture: true, passive: true });
@@ -1295,7 +1297,13 @@ function frame(now: number): void {
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as
   // often as what is on screen needs (frameGovernor.ts).
-  if (!governor.draw(now, frameState(now, pd.x !== 0 || pd.y !== 0))) { nextFrame(now); return; }
+  const fs = frameState(now, pd.x !== 0 || pd.y !== 0);
+  governor.vehicleRate(fs.covered ? 0 : renderer.frameReport.vehicles);
+  if (!governor.draw(now, fs)) {
+    // Only the cars move: their layer alone (render/vehicleLayer.ts). If it cannot be drawn alone, a full frame.
+    if (!governor.vehiclesDue(now) || renderer.renderVehicles(camera, now)) { nextFrame(now); return; }
+    governor.drew(now);
+  }
   noteDrawn();
   const serviceKind = SERVICE_TOOL_KIND[currentTool];
   // The reach of the building about to be placed (input/reachPreview.ts): the parks of every size too.
@@ -1476,9 +1484,11 @@ function frame(now: number): void {
   else if (seatView === null && overlay === 'police') seatView = { kind: BUILDING_POLICE, gained: [] };
   else if (seatView === null && overlay === 'fireCover') seatView = { kind: BUILDING_FIRE, gained: [] };
   // Behind the title: the city alone, with no pointer marks, badges or guides.
-  if (titleUp) renderer.render(state.world, camera, { now, bare: true, smooth: tour.active });
+  if (titleUp) renderer.render(state.world, camera, { now, bare: true, smooth: tour.active, vehicleLayer: VEHICLE_LAYER });
   else renderer.render(state.world, camera, {
     smooth: tourPreview && tour.active,
+    // The cars on their own layer, but not under the traffic overlay: it is drawn on the map after this, over them.
+    vehicleLayer: VEHICLE_LAYER && overlay !== 'traffic',
     seatView,
     pcPreview,
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),

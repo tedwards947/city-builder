@@ -11,11 +11,14 @@
 //     RAIL_FPS (30): trains, ships, planes.
 //   - settling: draw again next frame (soon), whatever fps says: something on screen is still being brought up to
 //     date a little per frame.
+//   - vehicles: the rate the vehicle layer needs (the road traffic, drawn on a canvas of its own over the map:
+//     CanvasRenderer.renderVehicles). A frame that only needs this repaints that layer alone, not the map; fps
+//     above counts only what moves on the map itself. 0 when no car shows (or the player asked for reduced motion).
 
-export interface FrameReport { fps: number; settling: boolean }
+export interface FrameReport { fps: number; settling: boolean; vehicles: number }
 
 /** The report being filled in for the frame in progress (and, once it is drawn, the last frame's). */
-export const frameReport: FrameReport = { fps: 0, settling: false };
+export const frameReport: FrameReport = { fps: 0, settling: false, vehicles: 0 };
 
 /** Images still loading (artImage): until they are all in, every frame may show something new. */
 let artPending = 0;
@@ -36,6 +39,9 @@ export function artImage(): HTMLImageElement {
   img.addEventListener('error', finish);
   return img;
 }
+
+/** The vehicle layer was drawn (CanvasRenderer): what it needs from now on, 0 for nothing moving on it. */
+export function noteVehicles(fps: number): void { frameReport.vehicles = fps; }
 
 /** Something time-driven was drawn that needs `fps` frames a second to look right. */
 export function noteMotion(fps: number): void {
