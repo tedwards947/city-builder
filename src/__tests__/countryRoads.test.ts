@@ -6,8 +6,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ROAD_NONE, ROAD_STREET, ROAD_HIGHWAY, TERRAIN_WATER, VEG_NONE, BUILDING_FARMSTEAD } from '../sim/constants';
-import { startAnnex, ownedMask, buyPlot, plots } from '../sim/annex';
-import { farmStatus, farmsteadCells, FIELD_CELL } from '../sim/farmland';
+import { startAnnex, ownedMask, buyPlot, plots, plotAt } from '../sim/annex';
+import { farmStatus, farmsteadCells, cellWithin, FIELD_CELL } from '../sim/farmland';
 import { serialize, deserialize } from '../persistence/Serializer';
 import type { MapType } from '../sim/terrainGen';
 
@@ -95,6 +95,15 @@ describe('country roads', () => {
 });
 
 describe('countryside farmsteads', () => {
+  it('the roads reach across the map whatever the start: no pocket by the map\'s edge', () => {
+    // 256 lakes 8 and 512 coastal 5 start near the edge: the highway alone joined 30 tiles of road there.
+    for (const [seed, type, size] of [[8, 'lakes', 256], [10, 'random', 256], [5, 'coastal', 512]] as [number, MapType, number][]) {
+      const w = game(seed, type, size);
+      expect(country(w).length).toBeGreaterThan(size * 3);
+      expect(w.annex!.farmsteads.length).toBeGreaterThan(4);
+    }
+  });
+
   it('stand on land not owned, beside a country road, each with cells of its own', () => {
     let total = 0;
     for (const seed of [5, 11, 23, 42]) {
@@ -105,11 +114,17 @@ describe('countryside farmsteads', () => {
         for (const i of yard) { expect(mask[i]).toBe(0); expect(roads[i]).toBe(0); expect(w.layers.terrain[i]).not.toBe(TERRAIN_WATER); }
         expect([yard[0] - 1, yard[2] - 1, yard[0] - W, yard[1] - W].some((i) => roads[i] === 1)).toBe(true);
         expect(w.canPlaceBuilding(f.x, f.y, BUILDING_FARMSTEAD)).toBe(true);
-        for (const q of farmsteadCells(w, f.x, f.y)) { expect(used.has(q)).toBe(false); used.add(q); }
+        // It works whole cells of its own plot, at least two, and no other works them.
+        const plot = plotAt(w, yard[0]), cells = farmsteadCells(w, f.x, f.y).filter((q) => cellWithin(w, q, plot));
+        expect(cells.length).toBeGreaterThanOrEqual(BALANCE.annex.country.minCells);
+        for (const q of cells) { expect(used.has(q)).toBe(false); used.add(q); }
       }
       const s = farmStatus(w);
       if (w.annex!.farmsteads.length > 0) expect(s.country.some((v) => v === 1)).toBe(true);
       for (const i of country(w)) expect(s.country[i] ?? 0).toBe(0);   // a country road is no field
+      // Every countryside field is in a cell one of them works: whole cells of one plot, never cut by a border.
+      const cols = Math.ceil(W / FIELD_CELL);
+      s.country.forEach((v, i) => { if (v) expect(used.has(Math.floor(Math.floor(i / W) / FIELD_CELL) * cols + Math.floor((i % W) / FIELD_CELL))).toBe(true); });
       expect(s.tiles).toBe(0);                                      // none is the city's yet
     }
     expect(total).toBeGreaterThan(4);
@@ -123,10 +138,8 @@ describe('countryside farmsteads', () => {
       startAnnex(w);
       total += w.annex!.farmsteads.length;
       const s = farmStatus(w);
-      for (const f of w.annex!.farmsteads) {
-        expect(w.layers.vegetation[f.y * 256 + f.x]).toBe(VEG_NONE);
-        expect(s.country[(f.y + 3) * 256 + f.x + 3] === 1 || w.layers.terrain[(f.y + 3) * 256 + f.x + 3] === TERRAIN_WATER || w.annex!.ground[Math.floor((f.y + 3) / w.annex!.size) * w.annex!.cols + Math.floor((f.x + 3) / w.annex!.size)] !== 1 || ownedMask(w)![(f.y + 3) * 256 + f.x + 3] === 1).toBe(true);
-      }
+      for (const f of w.annex!.farmsteads) expect(w.layers.vegetation[f.y * 256 + f.x]).toBe(VEG_NONE);
+      if (w.annex!.farmsteads.length > 0) expect(s.country.some((v) => v === 1)).toBe(true);
     }
     expect(total).toBeGreaterThan(4);
   });

@@ -24,7 +24,9 @@ function riverMap(seed = 77): World {
 
 describe('the ground of a new map', () => {
   it('is farmland by the water, desert far from it, forest where the trees are, and nothing on water', () => {
-    const w = riverMap(), a = makePlots(w), g = makeGround(w, a);
+    const w = riverMap();
+    w.terrainOptions.countryside = 'mixed';
+    const a = makePlots(w), g = makeGround(w, a);
     expect(g.length).toBe(a.cols * a.rows);
     const at = (px: number, py: number) => g[py * a.cols + px];
     let nearFarm = 0, near = 0, farFarm = 0, far = 0, desert = 0;
@@ -39,6 +41,22 @@ describe('the ground of a new map', () => {
     expect(desert).toBeGreaterThan(0);
     expect(farFarm / far).toBeLessThan(0.6);                       // mostly desert far away, with pockets of farmland
     for (let py = 11; py < 19; py++) for (let px = 28; px < 30; px++) expect(at(px, py)).toBe(GROUND_FOREST);   // inside the wood
+  });
+
+  it('is mostly farmland unless the New City choice says otherwise: Farmland (the default) > Mixed > Dry', () => {
+    const share = (kind?: 'farmland' | 'mixed' | 'dry'): number => {
+      const w = riverMap();
+      if (kind) w.terrainOptions.countryside = kind;
+      const g = makeGround(w, makePlots(w));
+      let farm = 0, open = 0;
+      for (const v of g) { if (v === GROUND_FARMLAND) farm++; if (v === GROUND_FARMLAND || v === GROUND_DESERT) open++; }
+      return farm / open;
+    };
+    expect(share()).toBe(share('farmland'));
+    expect(share('farmland')).toBeGreaterThan(0.75);
+    expect(share('farmland')).toBeLessThan(1);                       // a little desert
+    expect(share('mixed')).toBeLessThan(share('farmland') - 0.1);
+    expect(share('dry')).toBeLessThan(share('mixed') - 0.1);
   });
 
   it('is the same for the same map, differs with the seed, and leaves the world\'s random numbers alone', () => {

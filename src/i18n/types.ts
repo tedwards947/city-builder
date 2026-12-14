@@ -157,7 +157,7 @@ export interface TranslationSchema {
       attractionToShops: string;
       attractionResidentsOnly: string;
       attractionNoRoad: string;
-      farmFields: string; farmIdle: string;
+      farmFields: string; farmIdle: string; farmCellOutOne: string; farmCellOutMany: string;
       airportPerTick: string;
       airportEarns: string;
       airportArrivals: string;
@@ -407,6 +407,7 @@ export interface TranslationSchema {
       low: string;
       high: string;
       veg: string;
+      countryside: string; countryFarmland: string; countryMixed: string; countryDry: string;
       disasters: string;
       disastersOff: string;
       disastersMild: string;

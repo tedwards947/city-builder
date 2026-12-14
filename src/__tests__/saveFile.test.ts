@@ -99,5 +99,8 @@ describe('save files', () => {
     const once = manager.importGame(manager.exportGame(w, 'Wet'));
     const twice = decodeSaveFile(manager.exportGame(once, 'Wet again'));
     expect(twice.meta.mapSettings).toEqual({ width: 24, height: 16, waterAmount: 'high' });
+    // The New City "Countryside" choice too, when one was made.
+    const dry = manager.importGame(manager.exportGame(new World(24, 16, 7, { countryside: 'dry' }), 'Dry'));
+    expect(decodeSaveFile(manager.exportGame(dry, 'Dry again')).meta.mapSettings).toEqual({ width: 24, height: 16, waterAmount: 'medium', countryside: 'dry' });
   });
 });

@@ -1092,7 +1092,11 @@ export const BALANCE = {
       farmReach: 12,     // wetness from water: 1 beside it, falling to 0 this many patches away (12 = 48 tiles) [4–30]
       noise: 0.7,        // …plus a slow noise (0–1) times this: pockets of farmland far from water, of desert nearer [0–1]
       noiseCell: 8,      // the noise's grain, in patches [4–16]
-      farmAt: 0.45,      // farmland at this wetness or more (lower = more farmland) [0.2–0.9]
+      // Farmland at this wetness or more (lower = more farmland) [0.05–0.9], by the New City "Countryside" choice
+      // (TerrainOptions.countryside; owner 2026-12-14: "too much desert", so Farmland is the default). Share of
+      // the open land that is farmland, 12 maps of three sizes, 2026-12-14: farmland 85–97%, mixed 34–69% (what
+      // every map was until then), dry 8–48%.
+      farmAt: { farmland: 0.2, mixed: 0.45, dry: 0.7 },
       smoothPasses: 2,   // passes that give a patch the type most of the patches around it have [0–4]
     },
     // Country roads and countryside farmsteads (sim/countryRoads.ts), made when the game starts. PLACEHOLDERS.
@@ -1100,7 +1104,8 @@ export const BALANCE = {
       roadEvery: 2,        // a section line every this many field cells (2 = every 32 tiles) [1–4]
       roadFarmShare: 0.5,  // a stretch of line is a road when at least this share of it is on farmland ground [0–1]
       keepRoad: 0.85,      // …and the dice keep it this often (lower = a patchier network) [0–1]
-      farmShare: 0.6,      // a farmstead needs this share of its four cells to be clear farmland [0–1]
+      minCells: 2,         // a farmstead needs this many of its four cells to lie wholly inside its own plot (it works only those) [1–4]
+      farmShare: 0.6,      // …and this share of them to be clear farmland [0–1]
       farmsteadChance: 0.8, // …and then stands this often [0–1]
     },
   },

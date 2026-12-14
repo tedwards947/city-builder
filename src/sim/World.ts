@@ -173,10 +173,14 @@ export interface BuildingEntity {
 
 export type WaterAmount = 'low' | 'medium' | 'high';
 export type VegAmount   = 'low' | 'medium' | 'high';
+/** What the land not yet owned is mostly like (sim/countryside.ts): only in a game with land to buy. */
+export type CountrysideKind = 'farmland' | 'mixed' | 'dry';
 
 export interface TerrainOptions {
   waterAmount?: WaterAmount;
   vegAmount?:   VegAmount;
+  /** Left out: 'farmland'. Read once, when the plots' ground is made (sim/annex.ts startAnnex). */
+  countryside?: CountrysideKind;
   /**
    * The kind of map (sim/terrainGen.ts). Left out, or 'classic': the original
    * generator below (one north–south river, one round lake, trees scattered

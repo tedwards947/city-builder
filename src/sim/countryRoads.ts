@@ -9,16 +9,17 @@
 //                  the dice keep it (`keepRoad`): so the roads follow the farmland and are no perfect lattice.
 //                  Wanted segments become country roads, with whatever stretches of line it takes
 //                  to join each to the highway from the edge (the shortest way along the lines, over any dry
-//                  ground). What cannot be joined is not laid. If the highway crosses no line, one short spur
-//                  joins it to the nearest. If the highway is all on the city's own land (a start at the map's
-//                  edge), the roads run from the edge of that land instead, for the player to join.
+//                  ground), or to the edge of the city's own land, for the player to join. What cannot be
+//                  joined is not laid. If the highway crosses no line, one short spur joins it to the nearest.
 //   Scenery        A country road is NOT a road tile while its land is not owned: it is a mark in
 //                  world.annex.roads (saved), which the renderer draws and nothing in the simulation reads.
 //                  (As real street tiles they doubled a grown 512 city's tick: ENGINEER 3, 2026-12-13.) So no
 //                  traffic uses them and they cost nothing. When a plot is bought its country roads are laid
 //                  as ordinary STREET tiles (openCountryRoads): the city's streets from then on, with upkeep.
-//   Farmsteads     At field-grid corners beside a laid road, where the four cells round the corner are mostly
-//                  farmland ground (trees on it do not count against it: the chosen cells are cleared of them) and no other countryside farmstead works them: world.annex.farmsteads
+//   Farmsteads     At field-grid corners beside a laid road. A farmstead works those of the four cells round
+//                  its corner that lie WHOLLY inside its own plot (no field is cut by a plot's border: owner,
+//                  2026-12-14) and that no other works; it stands only with `minCells` of them, mostly
+//                  farmland ground (trees do not count against it: its cells are cleared of them): world.annex.farmsteads
 //                  (scenery until bought; buyPlot makes them real, and with a road beside them they are alive
 //                  at once). Each stands just south-east of its corner, off the lanes.
 //
@@ -27,9 +28,9 @@
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, ROAD_NONE, ROAD_STREET, ROAD_HIGHWAY, VEG_NONE } from './constants';
-import { ownedMask } from './annex';
+import { ownedMask, plotAt } from './annex';
 import { GROUND_FARMLAND } from './countryside';
-import { FIELD_CELL, farmsteadCells, isFarmTrack } from './farmland';
+import { FIELD_CELL, farmsteadCells, isFarmTrack, cellWithin } from './farmland';
 import { mulberry32 } from './rng';
 
 /** Mark the country roads and choose the countryside farmsteads. Returns the road tiles (also in world.annex.roads) and the farmsteads (also in world.annex.farmsteads). Nothing with the whole map owned. */
@@ -94,12 +95,11 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
     }
     if (best) { spur.push(...best); seeds.push(best[best.length - 1]); }
   }
-  if (seeds.length === 0) {
-    // The highway is all on the city's own land (the start is at the map's edge): the roads start where the lines leave that land.
-    for (let i = 0; i < n; i++) {
-      if (!line[i]) continue;
-      for (let d = 0; d < 4; d++) { const j = steps(i, d); if (j >= 0 && j < n && mask[j] === 1) { seeds.push(i); break; } }
-    }
+  // …and where the lines leave the city's own land, for the player to join. (With the highway alone, a start near
+  // the map's edge left the roads a pocket of a few tiles between the edge and the city: 3 maps in 14, 2026-12-14.)
+  for (let i = 0; i < n; i++) {
+    if (!line[i]) continue;
+    for (let d = 0; d < 4; d++) { const j = steps(i, d); if (j >= 0 && j < n && mask[j] === 1) { seeds.push(i); break; } }
   }
 
   // Out from there along the lines; each wanted tile reached keeps its way back.
@@ -141,8 +141,11 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
     if (!yard.every((i) => open(i) && farmland(i))) continue;
     // A country road along the lane to its west or its north.
     if (![yard[0] - 1, yard[2] - 1, yard[0] - width, yard[1] - width].some((i) => scenery[i] === 1)) continue;
-    const cells = farmsteadCells(world, x, y);
-    if (cells.some((q) => taken.has(q))) continue;
+    // It works whole cells of its own plot only (no field is cut by a plot's border), and needs enough of them.
+    const plot = plotAt(world, yard[0]);
+    if (yard.some((i) => plotAt(world, i) !== plot)) continue;
+    const cells = farmsteadCells(world, x, y).filter((q) => cellWithin(world, q, plot));
+    if (cells.length < C.minCells || cells.some((q) => taken.has(q))) continue;
     let all = 0, good = 0;
     for (const q of cells) {
       const x0 = (q % cols) * FIELD_CELL, y0 = Math.floor(q / cols) * FIELD_CELL;
@@ -162,6 +165,7 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
         if (vegetation[i] !== VEG_NONE && mask[i] === 0 && farmland(i)) { vegetation[i] = VEG_NONE; world.grid.markDirty(tx, ty); }
       }
     }
+    for (const i of yard) if (vegetation[i] !== VEG_NONE) { vegetation[i] = VEG_NONE; world.grid.markDirty(i % width, (i - (i % width)) / width); }
     farmsteads.push({ x, y });
   }
   farmsteads.sort((p, q) => p.y - q.y || p.x - q.x);
