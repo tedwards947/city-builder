@@ -32,6 +32,7 @@ import { landmarkLandValueReach } from '../landmarks';
 import { landmarkDemandLevels } from '../landmarkCapacity';
 import { FieldBounds, unionRect, growRect, type Rect } from '../FieldBounds';
 import { runSteps, type Steps } from '../Scheduler';
+import { lastingCongestion } from '../eventDays';
 
 const LV = BALANCE.landValue;
 const DM = BALANCE.demand;
@@ -103,7 +104,6 @@ export class LandValueSystem {
     const svc   = world.layers.services;
     const poll  = world.layers.pollution;
     const abandoned = world.layers.abandoned;
-    const congestion = world.layers.congestion;
     const roadClass = world.layers.roadClass;
     const veg = world.layers.vegetation;
 
@@ -159,9 +159,11 @@ export class LandValueSystem {
     // Road hierarchy (prototype): the jam penalty counts trips, not how full the road is, so a full street (20 trips)
     // weighs a quarter of a full avenue (80). Avenues and highways are as before (sim/roadHierarchy.ts jamShare).
     const share = roadHierarchyOn() ? jamShares() : null;
+    // An event's crowd counts only where it overflows the road (sim/eventDays.ts lastingCongestion).
     for (let k = 0; k < roadCount; k++) {
       const ri = roads[k];
-      const c = share === null ? congestion[ri] : Math.round(congestion[ri] * share[roadClass[ri]]);
+      const cg = lastingCongestion(world, ri);
+      const c = share === null ? cg : Math.round(cg * share[roadClass[ri]]);
       if (c === 0 || roadClass[ri] === 0) continue;
       const rx = ri % width, ry = (ri - rx) / width;
       const ax0 = Math.max(sx0, rx - 2), ax1 = Math.min(sx1, rx + 2);
