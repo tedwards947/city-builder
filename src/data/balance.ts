@@ -1169,6 +1169,13 @@ export const BALANCE = {
   // ── Farmland (sim/farmland.ts) ───────────────────────────────────────────────
   // PLACEHOLDER for the lab and the owner ("modest!"): what a field tile of a farmstead with a road pays a game day.
   // 0.05: a farmstead with four full cells (900 field tiles) earns $45 a day.
+  // The calendar (sim/calendar.ts).
+  calendar: {
+    // The calendar day a NEW game begins on (owner 2026-12-15: spring, not January, so the farms open with crops
+    // in; not the tutorial, not old saves). 120 = 1 May: the farms' summer greens begin that day (April is
+    // ploughed land with shoots). The weekday shown is still the simulation's (days played: day one is a Monday).
+    newGameStartDay: 120,
+  },
   farm: {
     incomePerTileDay: 0.05,
     // A farmstead placed away from a road lays a driveway to a street or avenue at most this many tiles off (owner 2026-12-15: "~10") [4–20]

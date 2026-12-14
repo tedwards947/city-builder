@@ -5,6 +5,7 @@ import { snapshotTiles, restoreTiles, tilesClearedWith, tileDisruption } from '.
 import type { PcCharges } from '../sim/politics';
 import type { World } from '../sim/World';
 import { ZONE_NONE, ZONE_R, ZONE_C, ROAD_NONE } from '../sim/constants';
+import { drivewayAt } from '../sim/farmland';
 import { BALANCE } from '../data/balance';
 import { reservedAgainst } from '../sim/connections';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, changePc } from '../sim/politics';
@@ -41,6 +42,8 @@ export class PaintZoneCommand extends Command {
     const i = world.grid.idx(this.tx, this.ty);
     if (refuseUnowned(this, world, [i])) return false;
     if (world.layers.roadClass[i] !== ROAD_NONE) return false;
+    // A farmstead's driveway is skipped like a road (owner, 2026-12-15): zoning across one does not cut it.
+    if (drivewayAt(world, i) >= 0) return false;
     if (reservedAgainst(world, i, null)) return false;   // an outside connection's tile (sim/connections.ts)
 
     const sameZone = world.layers.zone[i] === this.newZone;

@@ -24,7 +24,7 @@ import { GROUND_FARMLAND, GROUND_DESERT } from '../sim/countryside';
 import { patchLoops, smoothLoop } from './landOverlay';
 import { TERRAIN_GRASS, BUILDING_FARMSTEAD } from '../sim/constants';
 import { farmStatus } from '../sim/farmland';
-import { BALANCE } from '../data/balance';
+import { calendarDay } from '../sim/calendar';
 
 export const FIELD = 16;
 
@@ -87,7 +87,7 @@ export const ROLE_NONE = 0, ROLE_CROP = 1, ROLE_PASTURE = 2, ROLE_FEEDLOT = 3, R
 export const SEASONS = ['winter', 'spring', 'summer', 'harvest', 'autumn'] as const;
 const SEASON_OF_MONTH = [0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 0];
 export function farmSeason(world: World): number {
-  const day = Math.floor(world.tick / BALANCE.ticksPerDay) % 360;
+  const day = calendarDay(world) % 360;   // the calendar's day, not days played: a new game begins in spring (world.startDay)
   return SEASON_OF_MONTH[Math.floor(day / 30)];
 }
 const sameArray = (p: Uint8Array, q: Uint8Array) => p.length === q.length && p.every((v, k) => v === q[k]);

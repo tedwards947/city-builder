@@ -61,6 +61,7 @@ export function serialize(world: World): WorldSnapshot {
     ...(packFarmPlans(world).length > 0 ? { farms: packFarmPlans(world) } : {}),
     ...(world.nextHappeningId !== 1 ? { nextHappeningId: world.nextHappeningId } : {}),
     ...(world.disasters !== 'off' ? { disasters: world.disasters } : {}),
+    ...(world.startDay !== 0 ? { startDay: world.startDay } : {}),
     ...(world.disasterNotBefore !== 0 ? { disasterNotBefore: world.disasterNotBefore } : {}),
     // The derived layers (SaveFormat.DERIVED_LAYERS: coverage, road networks, congestion, accessibility) are
     // not saved: deserialize works them out again.
@@ -154,6 +155,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   adoptCountryRoads(world);   // a save from when country roads were real street tiles (sim/countryRoads.ts)
   world.nextHappeningId = Math.max(1, Math.floor(Number(snapshot.nextHappeningId) || 1), ...world.happenings.map((h) => h.id + 1));
   world.disasters = cleanLevel(snapshot.disasters);
+  world.startDay = Number.isInteger(snapshot.startDay) && snapshot.startDay! >= 0 && snapshot.startDay! < 360 ? snapshot.startDay! : 0;
   world.disasterNotBefore = Math.max(0, Number(snapshot.disasterNotBefore) || 0);
   world.lastEvent = snapshot.lastEvent ? { smooth: false, reward: 0, ...snapshot.lastEvent } : null;   // saves before 2026-11-20 have no smooth / reward
   cleanLots(world);
