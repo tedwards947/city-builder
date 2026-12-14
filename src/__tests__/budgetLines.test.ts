@@ -10,6 +10,8 @@ import { makeTrafficData } from '../sim/TrafficData';
 import { BALANCE } from '../data/balance';
 import { enactOrdinance } from '../sim/ordinances';
 import { lostFareIncome, railFareIncome } from '../sim/rail';
+import { farmIncome } from '../sim/farmland';
+import { BUILDING_FARMSTEAD } from '../sim/constants';
 
 let w: World;
 
@@ -35,6 +37,18 @@ beforeEach(() => {
 });
 
 describe('budget lines', () => {
+  it('farms: their income has its own line, out of other income, and the lines still add up', () => {
+    tick();
+    expect(budgetLines(w).farms).toBe(0);
+    w.layers.terrain.fill(TERRAIN_GRASS);
+    expect(w.placeBuilding(2, 5, BUILDING_FARMSTEAD)).toBe(true);   // beside the street on y = 4
+    tick();
+    const l = budgetLines(w);
+    expect(farmIncome(w)).toBeGreaterThan(0);
+    expect(l.farms).toBeCloseTo(farmIncome(w), 9);
+    expect(l.tax + l.visitors + l.farms + l.other - l.upkeep - l.running - l.ordinances).toBeCloseTo(l.net, 6);
+  });
+
   it('lost fares: shown only under Free Transit, equal to the fares not collected, never in the money flow', () => {
     w.budget.politicalCapital = 100;
     expect(lostFareIncome(w)).toBe(0);

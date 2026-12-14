@@ -437,6 +437,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       ordinances: "法令",
       lostFares: "损失的车费（免费公交）",
       visitorSpending: "游客消费",
+      farms: "农田",
       satisfaction: "满意度",
       growth: "增长",
       polCapital: "政治资本",

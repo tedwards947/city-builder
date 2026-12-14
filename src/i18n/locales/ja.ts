@@ -275,6 +275,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       ordinances: "条例",
       lostFares: "失われた運賃（無料交通）",
       visitorSpending: "観光客の消費",
+      farms: "農地",
       satisfaction: "満足度",
       growth: "成長",
       polCapital: "政治資本",
