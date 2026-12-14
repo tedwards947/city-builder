@@ -5,6 +5,8 @@
 import type { World } from '../sim/World';
 import type { Tool } from '../input/InputController';
 import { treeQuote, waterQuote } from '../sim/landscaping';
+import { groundQuote, GROUND_GRASS, GROUND_SCRUB, GROUND_DESERT, type PaintGround } from '../sim/countryside';
+import { ownedMask } from '../sim/annex';
 import { mixedSpecies, treeChoice } from '../input/landscape';
 import { WILD_SPECIES } from '../render/clay/wildTrees';
 import { t } from '../i18n';
@@ -13,7 +15,7 @@ export type TagTone = 'title' | 'money' | 'bad' | 'pc' | 'warn' | 'good' | 'dim'
 export interface TagLine { text: string; tone: TagTone }
 
 export interface LandscapePreview {
-  tool: 'trees' | 'addWater' | 'removeWater';
+  tool: 'trees' | 'addWater' | 'removeWater' | 'groundGrass' | 'groundScrub' | 'groundDesert';
   /** Every tile under the brush or the stroke so far (outlined). */
   brush: readonly number[];
   /** Tiles that would change, and for trees the species each would get. */
@@ -33,8 +35,27 @@ export interface LandscapePreview {
 const dollars = (n: number) => n > 0 ? '$' + Math.round(n).toLocaleString('en-US') : t('ui.toolbar.free');
 
 export function landscapePreview(world: World, tool: Tool, tiles: readonly number[], at: { tx: number; ty: number }): LandscapePreview | null {
-  if (tool !== 'trees' && tool !== 'addWater' && tool !== 'removeWater') return null;
   const lines: TagLine[] = [];
+  // The Ground brush: the whole 4 × 4 patches it would repaint on your land, their count and price. Land you do not
+  // own is left out (it shows red, with the renderer's own note).
+  const ground: PaintGround | undefined = tool === 'groundGrass' ? GROUND_GRASS : tool === 'groundScrub' ? GROUND_SCRUB : tool === 'groundDesert' ? GROUND_DESERT : undefined;
+  if (ground !== undefined && world.annex) {
+    const mask = ownedMask(world), mine = mask ? tiles.filter((i) => mask[i] === 1) : tiles, q = groundQuote(world, mine, ground), a = world.annex, W = world.grid.width;
+    const change: number[] = [];
+    for (const p of q.patches) {
+      const x0 = (p % a.cols) * a.size, y0 = Math.floor(p / a.cols) * a.size;
+      for (let y = y0; y < Math.min(world.grid.height, y0 + a.size); y++) for (let x = x0; x < Math.min(W, x0 + a.size); x++) change.push(y * W + x);
+    }
+    lines.push({ text: t(('ui.toolbar.' + tool) as 'ui.toolbar.groundGrass'), tone: 'title' });
+    if (q.patches.length === 0) lines.push({ text: t('ui.landscape.nothing'), tone: 'dim' });
+    else {
+      lines.push({ text: t('ui.landscape.patches', { n: q.patches.length }) + ' · ' + dollars(q.cost), tone: q.affordable ? 'money' : 'bad' });
+      if (!q.affordable) lines.push({ text: t('ui.landscape.debt'), tone: 'bad' });
+    }
+    if (mine.length < tiles.length) lines.push({ text: t('ui.toast.unowned'), tone: 'bad' });
+    return { tool: tool as LandscapePreview['tool'], brush: tiles, change, species: [], blocked: [], demolished: [], rings: [], at, lines };
+  }
+  if (tool !== 'trees' && tool !== 'addWater' && tool !== 'removeWater') return null;
   if (tool === 'trees') {
     const choice = treeChoice();
     // Mixed: quote each species' share; the price per tree is the same, so this sums exactly.

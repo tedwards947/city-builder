@@ -596,6 +596,9 @@ export interface TranslationSchema {
       trees: string;
       addWater: string;
       removeWater: string;
+      groundGrass: string;
+      groundScrub: string;
+      groundDesert: string;
       clear: string;
       undo: string;
       redo: string;
@@ -645,6 +648,7 @@ export interface TranslationSchema {
       brushHint: string;
       trees: string;
       tiles: string;
+      patches: string;
       blockedRoad: string;
       blockedBuilt: string;
       floods: string;
@@ -768,6 +772,9 @@ export interface TranslationSchema {
       trees: string;
       addWater: string;
       removeWater: string;
+      groundGrass: string;
+      groundScrub: string;
+      groundDesert: string;
       clear: string;
       undo: string;
       redo: string;

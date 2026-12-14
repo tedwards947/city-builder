@@ -1430,6 +1430,12 @@ export class CanvasRenderer {
         else { ctx.fillStyle = '#3f7a35'; ctx.fillRect(x, y, size, size); }
       }
       ctx.globalAlpha = 1;
+    } else if (p.tool === 'groundGrass' || p.tool === 'groundScrub' || p.tool === 'groundDesert') {
+      // The Ground brush: the patches it would repaint, in the new ground's colour (render/countryside.ts), outlined.
+      ctx.fillStyle = p.tool === 'groundDesert' ? 'rgba(222,200,152,0.85)' : p.tool === 'groundScrub' ? 'rgba(168,160,104,0.85)' : 'rgba(118,160,84,0.85)';
+      ctx.strokeStyle = 'rgba(255,250,232,0.7)'; ctx.lineWidth = 1;
+      for (const i of p.change) { const [x, y] = at(i); ctx.fillRect(x, y, size, size); }
+      for (const i of p.change) { const [x, y] = at(i); ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1); }
     } else {
       const add = p.tool === 'addWater';
       ctx.fillStyle = add ? 'rgba(80,150,215,0.7)' : 'rgba(125,150,85,0.85)';

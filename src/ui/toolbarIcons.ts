@@ -69,6 +69,10 @@ const ICONS = {
   neighbourhoods: p('M3 3h18v18H3zM12 3v18M3 12h18M6.5 7.5h2M15.5 16.5h2'),
   // A farmstead: a barn with its gable and door, a silo beside it.
   farmstead: p('M2 21h20M3 21V11l5-4 5 4v10M3 11h10M6.5 21v-5h3v5M16 21V8a2 2 0 014 0v13M16 12h4'),
+  // The Ground brush: grass blades, a scrub clump, a cactus.
+  groundGrass: p('M3 20h18M6 20c0-4 1-7 2-9M10 20c0-5 1-9 3-12M14 20c0-4 1-6 3-8M18 20c0-3 0-5 1-6'),
+  groundScrub: p('M3 20h18M5 20a4 4 0 017-3 4 4 0 017 3M8 16a3 3 0 015-3 3 3 0 014 1'),
+  groundDesert: p('M3 21h18M10 21V5a2 2 0 014 0v16M10 12H8a2 2 0 01-2-2V8M14 14h2a2 2 0 002-2v-2'),
   // The Land view (annexing): a folded map with a stake in it.
   land: p('M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20M12 15.5v-6l3.5 1.5L12 12.5'),
   vibe: p('M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4'),
