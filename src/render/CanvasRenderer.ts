@@ -19,11 +19,13 @@ import { isLeisureKind } from '../sim/leisure';
 import { eventStatus } from '../sim/eventDays';
 import { setBeachCrowd, beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
-import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_SEAPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND } from '../sim/constants';
+import { isFreewayPieceKind, TERRAIN_WATER, BUILDING_STADIUM, BUILDING_AIRPORT, BUILDING_SEAPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
+import { farmsteadAt } from '../sim/farmland';
+import { countryside, drawFarmstead } from './countryside';
 import { drawTrains } from './clay/trains';
 import { buildingSeats, homeSeat } from '../sim/serviceCapacity';
 import { drawConnectionStubs, drawConnectionHints } from './clay/connectionStubs';
@@ -400,6 +402,9 @@ export class CanvasRenderer {
     const ts = TILE_SIZE * camera.zoom;
 
     // 1. The static layer.
+    // The countryside's fields (render/countryside.ts): worked out again after an edit, marking the chunks to look
+    // again only when the fields changed.
+    countryside(world);
     // The standing layer reads the same dirty marks as the ground (which drains them): a change also touches the
     // chunks around it, whose ring of neighbour tiles it may lean into.
     if (world.grid.dirtyChunks.size > 0) {
@@ -1014,6 +1019,8 @@ export class CanvasRenderer {
     // A freeway piece is drawn whole by render/freewayArt.ts, with the deck: no stand-in, no outline.
     if (isFreewayPieceKind(kind)) return;
     const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
+    // A farmstead (render/countryside.ts): barn, silo and house; faded while it has no road (its fields are too).
+    if (kind === BUILDING_FARMSTEAD) { drawFarmstead(ctx, ax, ay, camera.zoom * TILE_SIZE, X, Y, farmsteadAt(world, ax, ay)?.alive === false); return; }
     const box = shapeBox(kind, rot), n = box.maxX - box.minX + 1;
     // A ramp (clay/rail.ts): its picture, and the game's track up (or down) its strip.
     if (kind === BUILDING_RAMP_ELEVATED || kind === BUILDING_RAMP_SUBWAY) {
