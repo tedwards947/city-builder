@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
+import { LandValueSystem } from '../sim/systems/LandValueSystem';
 import { BUILDING_STADIUM, BUILDING_POLICE, ROAD_STREET, ROAD_AVENUE, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import {
@@ -272,7 +273,7 @@ describe('the event jam', () => {
 
   it('a jammed event is not smooth and earns nothing; a smooth one stops at the cap; pcShare 0 is off', () => {
     jammed();
-    EV.jam = { load: 1, eventShare: 0.25 };
+    EV.jam = { ...EV.jam, load: 1, eventShare: 0.25 };
     EV.smooth = { ...EV.smooth, maxStuckShare: 0 };
     const bad = hold()!;
     expect(bad.stuckResidents).toBeGreaterThan(0);
@@ -400,6 +401,36 @@ describe('the event jam', () => {
     expect(hold()).toBeNull();
     expect(w.budget.politicalCapital).toBe(100);
     expect(w.eventClock).toMatchObject({ n: 1, start: START + EV.duration + eventGap(w, 1) });
+  });
+});
+
+describe('the crowd and land value', () => {
+  // Land value at the 40 homes after the traffic pass at the peak of an event, settled (sim/systems/LandValueSystem.ts).
+  const homesLv = (): number => {
+    peak();
+    const lv = new LandValueSystem();
+    w.layers.landValue.fill(128);
+    for (let k = 0; k < 60; k++) lv.update(w);
+    let s = 0;
+    for (let k = 0; k < 40; k++) s += w.layers.landValue[idx(10 + k, ROW + 1)];
+    return s / 40;
+  };
+
+  it('a crowd the roads carry costs the homes no land value', () => {
+    town(40, ROAD_AVENUE); EV.fansPerLevel = 0.5;
+    const game = homesLv();
+    expect(eventOn(w)).toBe(true);
+    town(40, ROAD_AVENUE); EV.fansPerLevel = 0.5; EV.seats = 0;
+    expect(game).toBeCloseTo(homesLv(), 0);
+  });
+
+  it('a jam costs land value for what overflows the road, times jam.landValueOverflow', () => {
+    const lv = (overflow: number) => { town(40); EV.fansPerLevel = 0.5; EV.jam = { ...EV.jam, landValueOverflow: overflow }; return homesLv(); };
+    const none = lv(0), shipped = lv(0.25), full = lv(1);
+    town(40); EV.seats = 0;
+    expect(none).toBeCloseTo(homesLv(), 0);       // overflow 0: as if there were no game
+    expect(shipped).toBeLessThan(none);
+    expect(full).toBeLessThan(shipped);
   });
 });
 

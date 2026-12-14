@@ -472,11 +472,11 @@ export const BALANCE = {
     event: {
       kind: 23, duration: 600, ramp: 120, drain: 120, gapMin: 1440, gapMax: 3600, firstGap: 600,
       seats: 500, fansPerLevel: 0.27, touristFans: 40, ticket: 1, reach: 120,
-      jam: { load: 1, eventShare: 1 }, pcPerStuckResident: 0.01, stuckShare: 0.25, dropAfter: 0,
+      jam: { load: 1, eventShare: 1, landValueOverflow: 0.25 }, pcPerStuckResident: 0.01, stuckShare: 0.25, dropAfter: 0,
       smooth: { minFill: 0.75, maxStuckShare: 0.06, pcShare: 0.05 },
     } as { kind: number; duration: number; ramp: number; drain: number; gapMin: number; gapMax: number; firstGap: number;
       seats: number; fansPerLevel: number; touristFans: number; ticket: number; reach: number;
-      jam: { load: number; eventShare: number }; pcPerStuckResident: number; stuckShare: number; dropAfter: number;
+      jam: { load: number; eventShare: number; landValueOverflow: number }; pcPerStuckResident: number; stuckShare: number; dropAfter: number;
       smooth: { minFill: number; maxStuckShare: number; pcShare: number } },
   },
   tax: {
