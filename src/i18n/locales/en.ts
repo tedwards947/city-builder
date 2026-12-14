@@ -361,6 +361,7 @@ export const en: TranslationSchema = {
     land: {
       view: "Land",
       hint: "Click a plot to see what it costs.",
+      hintTouch: "Tap a plot to see what it costs.",
       owned: "Your land",
       forSale: "Plot for sale",
       notYet: "Buy a plot next to this one first.",
@@ -368,6 +369,7 @@ export const en: TranslationSchema = {
       ground: "Farmland: {farmland} tiles · Desert: {desert}",
       price: "{money} and {pc} political capital",
       buy: "Buy this plot",
+      buyConfirm: "Tap again to buy",
       noUndo: "Buying land cannot be undone.",
     },
     toast: {
