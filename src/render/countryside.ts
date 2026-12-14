@@ -39,14 +39,6 @@ export function hash(x: number, y: number, k = 0): number {
 type RGB = readonly [number, number, number];
 const rgb = (c: RGB, f = 1): string => `rgb(${Math.min(255, Math.round(c[0] * f))},${Math.min(255, Math.round(c[1] * f))},${Math.min(255, Math.round(c[2] * f))})`;
 
-/** A soft clay ball: lit top-left, a dark rim, a shadow down-right on the ground. */
-function ball(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c: RGB, shadow = 0.25): void {
-  ctx.fillStyle = `rgba(30,40,20,${shadow})`;
-  ctx.beginPath(); ctx.ellipse(x + r * 0.45, y + r * 0.55, r * 1.05, r * 0.7, 0, 0, Math.PI * 2); ctx.fill();
-  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-  g.addColorStop(0, rgb(c, 1.22)); g.addColorStop(0.65, rgb(c)); g.addColorStop(1, rgb(c, 0.78));
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-}
 
 // ── What the countryside holds ───────────────────────────────────────────────────────────────────────────────────
 
@@ -54,7 +46,7 @@ function ball(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c:
  * Per tile: 0 nothing, 1 a field, 2 a farm lane (track), 3 a farmstead's yard, 4 a field cut off from the roads,
  * 5 desert sand, 6 a country road (scenery on land not owned: annex.roads).
  */
-export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4, C_SAND = 5, C_ROAD = 6, C_DRIVE = 7, C_SCRUB = 8, C_PASTURE = 9;   // 8 dry grass and scrub, 9 pasture: ENGINE PLACEHOLDER looks (flat colour), graphics to paint
+export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4, C_SAND = 5, C_ROAD = 6, C_DRIVE = 7, C_SCRUB = 8, C_PASTURE = 9;   // 8 dry grass (scrub), 9 pasture
 
 export interface Countryside {
   state: AnnexState; version: number; farms: number; layout: number; fields: number;
@@ -221,8 +213,8 @@ export function countryside(world: World): Countryside | null {
 
 // ── Painting the ground (into a chunk) ───────────────────────────────────────────────────────────────────────────
 
-const DRY_GRASS: RGB = [176, 172, 112], PASTURE: RGB = [128, 158, 92];   // engine placeholders
-const SAND: RGB = [218, 198, 150], SAGE: RGB = [132, 150, 96], SAGE_DARK: RGB = [112, 128, 80], DRY: RGB = [182, 162, 112];
+const DRY_GRASS: RGB = [168, 160, 104], PASTURE: RGB = [118, 160, 84];   // dry grass (scrub) and pasture (owner's picks, 2026-12-15)
+const SAND: RGB = [222, 200, 152], SAGE: RGB = [128, 142, 96], SAGE_DARK: RGB = [112, 126, 82], DRY: RGB = [190, 176, 112];
 const TRACK: RGB = [180, 154, 110], DIRT_ROAD: RGB = [166, 144, 106];
 
 /**
@@ -238,24 +230,33 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
   const X = (tx: number) => (tx >= x0 + n ? ctx.canvas.width : Math.floor((tx - x0) * ts)), Y = (ty: number) => (ty >= y0 + m ? ctx.canvas.height : Math.floor((ty - y0) * ts));
   const at = (tx: number, ty: number) => (tx >= 0 && ty >= 0 && tx < W && ty < H ? t[ty * W + tx] : C_NONE);
   const detail = ts >= 6;
-  // Desert, tile by tile: flat sand, each tile a shade off its neighbours, a scrub clump or dry tufts on some.
+  // Desert, tile by tile: flat sand, each tile only a shade off its neighbours (owner: the old desert was too splotchy).
   for (let ty = y0; ty < y0 + m; ty++) for (let tx = x0; tx < x0 + n; tx++) {
     const kind = at(tx, ty);
     if (kind !== C_SAND && kind !== C_SCRUB && kind !== C_PASTURE) continue;
-    const x = X(tx), y = Y(ty), w = X(tx + 1) - x, h = Y(ty + 1) - y, f = 0.97 + 0.06 * hash(tx, ty, 1);
-    ctx.fillStyle = rgb(kind === C_SAND ? SAND : kind === C_SCRUB ? DRY_GRASS : PASTURE, f); ctx.fillRect(x, y, w, h);
-    if (!detail || kind === C_PASTURE) continue;
-    // Scrub: more brush, no bare rock. Desert: sparse.
-    const r = kind === C_SAND ? 0.15 + hash(tx, ty, 2) * 0.85 : hash(tx, ty, 2) * 0.6;
-    if (r < 0.3) {
-      // A clump of sagebrush, kept inside its tile.
-      const cx = x + w * (0.3 + 0.4 * hash(tx, ty, 3)), cy = y + h * (0.3 + 0.4 * hash(tx, ty, 4)), k = ts * 0.1;
-      ball(ctx, cx - k, cy + k * 0.3, k, SAGE_DARK); ball(ctx, cx + k * 0.6, cy + k * 0.5, k * 0.85, SAGE); ball(ctx, cx, cy - k * 0.4, k * 1.1, SAGE);
-    } else if (r < 0.55) {
-      ctx.strokeStyle = rgb(DRY); ctx.lineWidth = Math.max(1, ts * 0.04); ctx.beginPath();
-      for (let k = 0; k < 4; k++) { const gx = x + w * (0.2 + 0.6 * hash(tx, ty, 10 + k)), gy = y + h * (0.3 + 0.6 * hash(ty, tx, 20 + k)); ctx.moveTo(gx, gy); ctx.lineTo(gx + ts * 0.04, gy - ts * 0.12); }
-      ctx.stroke();
-    } else if (r > 0.96) ball(ctx, x + w * 0.5, y + h * 0.55, ts * 0.08, [186, 180, 168], 0.3);   // a rock
+    ctx.fillStyle = rgb(kind === C_SAND ? SAND : kind === C_SCRUB ? DRY_GRASS : PASTURE, 0.985 + 0.03 * hash(tx, ty, 1));
+    ctx.fillRect(X(tx), Y(ty), X(tx + 1) - X(tx), Y(ty + 1) - Y(ty));
+  }
+  // Plants (owner's picks, 2026-12-15, review/flora; each 16-tile cell keeps one look). Desert: saguaro country,
+  // Joshua trees, or low and sparse. Scrub: sagebrush, or bunchgrass. Pasture: a few clover patches. They stand up
+  // the screen, so the row below this chunk and the columns either side are drawn too (their tops reach onto this
+  // canvas); back to front, a row's plants over the row behind.
+  if (detail) for (let ty = y0; ty <= y0 + m; ty++) for (let tx = x0 - 1; tx <= x0 + n; tx++) {
+    const kind = at(tx, ty);
+    if (kind !== C_SAND && kind !== C_SCRUB && kind !== C_PASTURE) continue;
+    const r = hash(tx, ty, 2), look = hash(Math.floor(tx / FIELD), Math.floor(ty / FIELD), 41), k = ty * 4096 + tx;
+    const x = Math.floor((tx - x0) * ts), y = Math.floor((ty - y0) * ts), px = x + ts * (0.3 + 0.4 * hash(tx, ty, 3)), py = y + ts * (0.55 + 0.35 * hash(tx, ty, 4));
+    if (kind === C_SAND) {
+      if (look < 1 / 3) { if (r < 0.035) saguaro(ctx, px, py, ts, k); else if (r < 0.07) barrel(ctx, px, py, ts); else if (r < 0.1) pear(ctx, px, py, ts, k); else if (r < 0.2) scrubClump(ctx, px, py, ts); else if (r > 0.975) rock(ctx, px, py, ts); }
+      else if (look < 2 / 3) { if (r < 0.03) joshua(ctx, px, py, ts, k); else if (r < 0.06) barrel(ctx, px, py, ts); else if (r < 0.2) scrubClump(ctx, px, py, ts); else if (r > 0.97) rock(ctx, px, py, ts); }
+      else { if (r < 0.05) barrel(ctx, px, py, ts); else if (r < 0.09) pear(ctx, px, py, ts, k); else if (r < 0.2) scrubClump(ctx, px, py, ts); else if (r > 0.975) rock(ctx, px, py, ts); }
+    } else if (kind === C_SCRUB) {
+      if (look < 0.5) { if (r < 0.26) scrubClump(ctx, px, py, ts, SAGE); else if (r < 0.62) tufts(ctx, x, y, ts, k); }
+      else { if (r < 0.22) tussock(ctx, px, py, ts); else if (r < 0.32) scrubClump(ctx, px, py, ts, SAGE_DARK); else if (r < 0.6) tufts(ctx, x, y, ts, k); }
+    } else if (r < 0.12) {
+      ctx.fillStyle = rgb([PASTURE[0] * 1.12, PASTURE[1] * 1.12, PASTURE[2] * 1.12]);
+      const s = Math.max(1, Math.round(ts * 0.18)); ctx.fillRect(x + ts * hash(tx, ty, 5) * 0.7, y + ts * hash(ty, tx, 6) * 0.7, s, s);
+    }
   }
   // Fields, by how their farm uses them (crops through the seasons, pasture, a feedlot, pens), then the hedgerows on
   // the cells' edge lines, then driveways, yards and country roads.
@@ -347,6 +348,64 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
       if (ew && !ns) ctx.fillRect(x, oy + Math.round((sw - g) / 2), w, g);
     }
   }
+}
+
+// ── Desert plants (owner's picks, 2026-12-15): from above, their height drawn up the screen, about as large as the
+// game's trees draw. Square, blocky shapes lit on the left.
+const shade = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => { ctx.fillStyle = 'rgba(40,30,10,0.28)'; ctx.fillRect(x, y, w, h); };
+/** A saguaro: a column with an arm or two, about 12 m, drawn 0.75 tile tall. */
+function saguaro(ctx: CanvasRenderingContext2D, x: number, y: number, T: number, k: number): void {
+  const g: RGB = [86, 132, 72], gl: RGB = [112, 160, 90], cw = Math.max(2, Math.round(T * 0.14)), H = T * 0.75;
+  shade(ctx, x + cw * 0.5, y - cw * 0.2, T * 0.42, cw * 0.8);
+  const col = (cx: number, top: number, bot: number) => { ctx.fillStyle = rgb(g); ctx.fillRect(cx, top, cw, bot - top); ctx.fillStyle = rgb(gl); ctx.fillRect(cx, top, Math.max(1, cw * 0.4), bot - top); ctx.fillStyle = rgb(g, 1.1); ctx.fillRect(cx, top - cw * 0.3, cw, cw * 0.4); };
+  col(x - cw / 2, y - H, y);
+  if (hash(k, 1, 2) < 0.8) { ctx.fillStyle = rgb(g); ctx.fillRect(x - cw * 1.8, y - H * 0.5, cw * 1.3, cw * 0.8); col(x - cw * 1.8, y - H * 0.8, y - H * 0.45); }
+  if (hash(k, 2, 3) < 0.7) { ctx.fillStyle = rgb(g); ctx.fillRect(x + cw / 2, y - H * 0.4, cw * 1.2, cw * 0.8); col(x + cw * 1.1, y - H * 0.68, y - H * 0.35); }
+}
+/** A Joshua tree: a short trunk forking into spiky tufts, about 8 m. */
+function joshua(ctx: CanvasRenderingContext2D, x: number, y: number, T: number, k: number): void {
+  const trunk: RGB = [128, 112, 86], leaf: RGB = [104, 132, 76], H = T * 0.55, tw = Math.max(2, T * 0.07);
+  shade(ctx, x, y - tw, T * 0.5, tw * 1.5);
+  ctx.fillStyle = rgb(trunk); ctx.fillRect(x - tw / 2, y - H * 0.6, tw, H * 0.6);
+  for (let b = 0; b < 3; b++) {
+    const bx = x + (b - 1) * T * 0.14, by = y - H * (0.75 + 0.15 * hash(k, b, 4)), s = T * 0.13;
+    ctx.fillStyle = rgb(trunk); ctx.fillRect(Math.min(x, bx), by, Math.abs(bx - x) + tw, tw); ctx.fillRect(bx - tw / 2, by, tw, y - H * 0.6 - by);
+    ctx.fillStyle = rgb(leaf); ctx.fillRect(bx - s / 2, by - s, s, s); ctx.fillStyle = rgb(leaf, 1.2); ctx.fillRect(bx - s / 2, by - s, s / 2, s / 2);
+  }
+}
+/** A barrel cactus: a fat knob, 1 m, a red flower on top. */
+function barrel(ctx: CanvasRenderingContext2D, x: number, y: number, T: number): void {
+  const s = T * 0.2; shade(ctx, x - s * 0.2, y - s * 0.3, s * 1.3, s * 0.6);
+  ctx.fillStyle = rgb([96, 140, 78]); ctx.fillRect(x - s / 2, y - s, s, s); ctx.fillStyle = rgb([126, 168, 96]); ctx.fillRect(x - s / 2, y - s, s * 0.4, s);
+  ctx.fillStyle = rgb([220, 120, 90]); ctx.fillRect(x - s * 0.15, y - s * 1.1, s * 0.3, s * 0.2);
+}
+/** A prickly pear: flat paddles stacked, 1.5 m. */
+function pear(ctx: CanvasRenderingContext2D, x: number, y: number, T: number, k: number): void {
+  const p = T * 0.15; shade(ctx, x - p * 0.4, y - p * 0.3, p * 2.6, p * 0.6);
+  for (const [dx, dy] of [[-0.6, -1], [0.3, -1.2], [-0.1, -1.9], [0.9, -1.8]].slice(0, 3 + Math.floor(hash(k, 9, 1) * 2))) {
+    ctx.fillStyle = rgb([110, 150, 84]); ctx.fillRect(x + dx * p, y + dy * p, p, p * 0.9); ctx.fillStyle = rgb([136, 172, 104]); ctx.fillRect(x + dx * p, y + dy * p, p * 0.4, p * 0.9);
+  }
+}
+/** Low scrub (creosote, sagebrush): a squat clump of grey-green blocks. */
+function scrubClump(ctx: CanvasRenderingContext2D, x: number, y: number, T: number, col: RGB = [124, 132, 90]): void {
+  const s = T * 0.13; shade(ctx, x - s, y - s * 0.4, s * 2.6, s * 0.8);
+  ctx.fillStyle = rgb(col, 0.85); ctx.fillRect(x - s * 1.1, y - s, s * 1.2, s); ctx.fillRect(x + s * 0.1, y - s * 0.9, s * 1.1, s * 0.9);
+  ctx.fillStyle = rgb(col); ctx.fillRect(x - s * 0.6, y - s * 1.5, s * 1.2, s); ctx.fillStyle = rgb(col, 1.15); ctx.fillRect(x - s * 0.6, y - s * 1.5, s * 0.5, s * 0.5);
+}
+/** Dry grass: a few short straw strokes in a tile. */
+function tufts(ctx: CanvasRenderingContext2D, x: number, y: number, T: number, k: number): void {
+  ctx.strokeStyle = rgb(DRY); ctx.lineWidth = Math.max(1, T * 0.04); ctx.beginPath();
+  for (let q = 0; q < 4; q++) { const gx = x + T * (0.15 + 0.7 * hash(k, q, 10)), gy = y + T * (0.3 + 0.6 * hash(q, k, 20)); ctx.moveTo(gx, gy); ctx.lineTo(gx + T * 0.04, gy - T * 0.14); }
+  ctx.stroke();
+}
+/** Bunchgrass: a tussock, a squat straw block with a lit top. */
+function tussock(ctx: CanvasRenderingContext2D, x: number, y: number, T: number): void {
+  const s = T * 0.16; shade(ctx, x - s * 0.3, y - s * 0.2, s * 1.4, s * 0.5);
+  ctx.fillStyle = rgb([176, 164, 100]); ctx.fillRect(x - s / 2, y - s * 0.8, s, s * 0.8); ctx.fillStyle = rgb([204, 190, 124]); ctx.fillRect(x - s / 2, y - s * 0.8, s, s * 0.3);
+}
+function rock(ctx: CanvasRenderingContext2D, x: number, y: number, T: number): void {
+  const s = T * 0.14; shade(ctx, x - s * 0.2, y - s * 0.2, s * 1.3, s * 0.5);
+  ctx.fillStyle = rgb([176, 168, 152]); ctx.fillRect(x - s / 2, y - s * 0.7, s, s * 0.7); ctx.fillStyle = rgb([206, 198, 182]); ctx.fillRect(x - s / 2, y - s * 0.7, s * 0.5, s * 0.3);
 }
 
 // ── Field looks (painted into a chunk, clipped to the field) ─────────────────────────────────────────────────────
