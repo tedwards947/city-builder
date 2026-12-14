@@ -4,7 +4,8 @@ import { Command } from './Command';
 import type { TileSnapshot, FailReason } from './Command';
 import { snapshotTiles, restoreTiles, withLots, tileDisruption } from './Command';
 import { footprintTiles, subwayPlatform, overheadPlatform } from '../sim/buildingShapes';
-import { RAIL_SUBWAY } from '../sim/constants';
+import { RAIL_SUBWAY, BUILDING_FARMSTEAD } from '../sim/constants';
+import { planFarmstead } from '../sim/farmland';
 import type { PcCharges } from '../sim/politics';
 import type { World } from '../sim/World';
 import { buildingUnlocked } from '../sim/leisure';
@@ -38,6 +39,8 @@ export class PlaceBuildingCommand extends Command {
   private cost = 0;
   // Political capital changes applied at execute.
   private pcCharges: PcCharges = NO_PC_CHARGES;
+  // A farmstead: what world.farmPlans held for its anchor before (undefined = nothing), to put back on undo.
+  private farmBefore: { corner: number; drive: number[] } | undefined | null = null;
 
   /** `rot`: quarter turns clockwise about the anchor (0–3), for kinds that can be turned (the seaport). */
   constructor(tx: number, ty: number, kind: number, rot = 0) {
@@ -99,7 +102,15 @@ export class PlaceBuildingCommand extends Command {
     this.cost = cost;
     world.budget.money -= this.cost;
     this.pcCharges = chargeQuote(world, quote, this.tx, this.ty);
+    // A farmstead: which corner's fields it takes and the driveway it lays, worked out on the land as it is now (sim/farmland.ts).
+    const farm = this.kind === BUILDING_FARMSTEAD ? planFarmstead(world, this.tx, this.ty) : null;
     const ok = world.placeBuilding(this.tx, this.ty, this.kind, this.rot);
+    if (ok && farm) {
+      const anchor = world.grid.idx(this.tx, this.ty);
+      this.farmBefore = world.farmPlans.get(anchor);
+      world.farmPlans.set(anchor, { corner: farm.corner, drive: farm.driveway });
+      world.fieldVersion++;
+    }
     if (ok) this.closeGaps(world);
     if (ok) world.events.emit('buildingPlaced', {
       tx: this.tx, ty: this.ty, kind: this.kind, cost: this.cost,
@@ -152,6 +163,12 @@ export class PlaceBuildingCommand extends Command {
       if (st) world.removeOverheadStation(st);
     }
     if (this.snaps) restoreTiles(world, this.snaps);
+    if (this.farmBefore !== null) {
+      const anchor = world.grid.idx(this.tx, this.ty);
+      if (this.farmBefore) world.farmPlans.set(anchor, this.farmBefore); else world.farmPlans.delete(anchor);
+      this.farmBefore = null;
+      world.fieldVersion++;
+    }
     // The run a cloverleaf cut: its tiles in the footprint are back (above); join the pairs outside to them again.
     for (const { i, word } of this.joined) {
       world.layers.freeway[i] = word;
