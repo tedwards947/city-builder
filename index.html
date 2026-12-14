@@ -25,6 +25,12 @@
     #stats, #citystats { background: rgba(0,0,0,0.82); padding: 8px 12px; border-radius: 6px; line-height: 1.5; }
     #stats .label, #citystats .label { color: #8aa; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
     #stats .value, #citystats .value { color: #fff; font-weight: 600; }
+    /* Tile / Camera / Zoom hold still as the numbers change (owner, 2026-12-14): a two-column grid, figures in
+       tabular digits, the value column wide enough for the widest usual figure: a camera position like "-5600, 10240"
+       (12 ch: panning past a 512-tile map's edge zoomed right out), so the pane never resizes. */
+    #stats { display: grid; grid-template-columns: auto minmax(12.5ch, auto); column-gap: 8px; align-items: baseline; font-variant-numeric: tabular-nums; }
+    #stats > div { display: contents; }
+    #stats .value { white-space: nowrap; }
     /* The pane never resizes as the figures change (owner: it jumped whenever PC moved): tabular digits, the PC
        figure in a box of its own width, and its rate beside the bar under it (not on the figure's line, so
        the rate never sets the pane's width), and a floor width the usual figures fit inside. */
@@ -538,7 +544,7 @@
     /* ── Music panel ── */
     /* Stops 100px short of the screen centre, clear of the centred #speedbar (~165px wide).
        The title and volume slider shrink to fit; long titles scroll (see MusicPanel.refreshMarquee). */
-    #music-panel { position: absolute; top: 10px; left: 160px; max-width: calc(50vw - 260px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.76); padding: 8px 12px; border-radius: 6px; pointer-events: auto; font-size: 11px; color: #eee; border: 1px solid rgba(255,255,255,0.12); }
+    #music-panel { position: absolute; top: 10px; left: 206px; max-width: calc(50vw - 306px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.76); padding: 8px 12px; border-radius: 6px; pointer-events: auto; font-size: 11px; color: #eee; border: 1px solid rgba(255,255,255,0.12); }
     /* Below ~1140px the side slot is narrower than the panel needs (~310px with the music and FX sliders): tuck it centred under the speed bar */
     @media (max-width: 1140px) {
       #music-panel { top: 48px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 340px); min-width: 300px; }
