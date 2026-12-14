@@ -363,6 +363,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     land: {
       view: "土地",
       hint: "区画をクリックすると費用が表示されます。",
+      hintTouch: "区画をタップすると費用が表示されます。",
       owned: "あなたの土地",
       forSale: "販売中の区画",
       notYet: "先に、この区画に隣接する区画を購入してください。",
@@ -370,6 +371,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       ground: "農地：{farmland} マス · 砂漠：{desert}",
       price: "{money} と政治資本 {pc}",
       buy: "この区画を購入",
+      buyConfirm: "もう一度タップで購入",
       noUndo: "土地の購入は取り消せません。",
     },
     toast: {

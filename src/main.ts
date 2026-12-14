@@ -263,7 +263,7 @@ const landPanel: LandPanel = new LandPanel({
   getWorld: () => state.world,
   formatMoney: (n) => formatMoney(n),
   onView: (on) => {
-    if (on) setTool('none');
+    if (on) { setTool('none'); frameLand(); }
     else if (overlay === 'land') { overlay = 'none'; toolbar.setOverlay(overlay); }   // left by picking a tool, or nothing left to buy
     state.world.grid.markDirty(0, 0);
   },
@@ -274,6 +274,27 @@ const landPanel: LandPanel = new LandPanel({
     landPanel.update();
   },
 });
+/** Everything the tool would touch is land the city has not bought, so there is nothing for ✓ to confirm (touch). Set each frame. */
+let allUnowned = false;
+
+/**
+ * Turning the Land view on: zoom out (if need be) to take in the land the player owns and the plots beside it,
+ * so the plots on sale and their prices are on screen. A phone opens a city close in, inside the one plot owned.
+ */
+function frameLand(): void {
+  const w = state.world;
+  if (!w.annex) return;
+  const list = annexPlots(w), width = w.grid.width;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = (id: number): void => {
+    const tile = list[id]?.tile ?? -1;
+    if (tile < 0) return;
+    const x = tile % width, y = (tile - x) / width;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  };
+  for (const p of list) if (p.owned) { take(p.id); for (const n of p.neighbors) take(n); }
+  if (x0 <= x1) camera.focusOn(x0, y0, x1, y1);
+}
 // Sound effects only listen (world events, toolbar and toast DOM); see src/audio/SoundEffects.ts.
 const sfx = new SoundEffects({ camera, getWorld: () => state.world, getSpeed: () => state.scheduler.speed });
 const pcFloat = new PcFloat(document.getElementById('game')!, camera);
@@ -1403,6 +1424,7 @@ function frame(now: number): void {
   // Annexing: a tool held over land the city has not bought is refused there. The renderer turns those tiles red;
   // the tag says why (owner 2026-12-12).
   const ownedTiles = ownedMask(state.world);
+  allUnowned = false;
   if (ownedTiles && hoverTile && !landscape && currentTool !== 'none' && currentTool !== 'inspect') {
     const W = state.world.grid.width, kind = buildingKindForTool(currentTool);
     const off = (tx: number, ty: number) => state.world.grid.inBounds(tx, ty) && ownedTiles[ty * W + tx] === 0;
@@ -1413,6 +1435,7 @@ function frame(now: number): void {
       const a = placementFor(state.world, kind, hoverTile.tx, hoverTile.ty);
       under = shapeTiles(kind, a.tx, a.ty, a.rot).map((p) => ({ tx: p.x, ty: p.y }));
     }
+    allUnowned = under.length > 0 && under.every((p) => off(p.tx, p.ty));
     if (under.some((p) => off(p.tx, p.ty))) {
       const note = t('ui.toast.unowned'), plan = zonePreview ?? roadPreview;
       if (plan) plan.pc = { ...(plan.pc ?? { text: '', ok: true }), note };
@@ -1511,7 +1534,7 @@ function updatePanels(now: number): void {
       aimConfirm.update({
         x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
         y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
-      }, viewWidth, viewHeight, !aim);
+      }, viewWidth, viewHeight, !aim || allUnowned);
     } else aimConfirm.update(null, viewWidth, viewHeight);
   }
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open

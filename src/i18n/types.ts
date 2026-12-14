@@ -259,7 +259,7 @@ export interface TranslationSchema {
       smooth: string;
       note: string;
     };
-    land: { view: string; hint: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string };
+    land: { view: string; hint: string; hintTouch: string; buyConfirm: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string };
     toast: {
       festivalBidTitle: string;
       festivalBidMsg: string;
