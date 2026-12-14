@@ -1,6 +1,6 @@
-# QA process (trial)
+# QA process
 
-*Owner-approved 2026-12-08 as a 5-day trial. Check-in on 2026-12-13: keep, tune or stop.*
+*Owner-approved 2026-12-08 as a 5-day trial; kept and tuned on 2026-12-13 (see the end). The cadence there overrides "daily" below.*
 
 ## Why
 CI, the nightly balance lab and each agent's own real-click check all test the change that was made. Nobody tests the live game as a whole. The owner has been our main bug finder, merges deploy straight to the live site, and bugs live in chat. This adds an independent daily check and a bug list.
@@ -50,5 +50,8 @@ One issue per bug. Title: what's wrong, in plain words. Body:
 - **One muted headless browser at a time.** Close it after each run.
 - **Keep it cheap:** if a run finds nothing two days in a row on the same theme, retire that theme.
 
-## Check-in (2026-12-13)
-The PM reports to the owner: issues filed (how many were real and how many the owner hadn't seen), time and tokens per day, and anything the checklist missed. Then keep, tune or stop.
+## Check-in result (2026-12-13): keep, tuned
+- **Found in the trial:** 9 issues, all sev:low. The smoke test found 1 (10/10 passes otherwise). The themed playtests found 8, including a real exploit (#853: undoing a zone stroke demolished grown homes for free). ENG2 fixed 7 within a day (#870, #879).
+- **New cadence:** a themed playtest every 2 days. The smoke test runs only when main has notable `src` changes since the last smoke.
+- **Reports:** each run posts its report as a comment on issue #869 and messages the PM. Bridge messages alone got lost in runs 2–5.
+- **Known risk:** the QA box's Claude sign-in must be renewed periodically, or runs stop.
