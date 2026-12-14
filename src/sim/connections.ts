@@ -40,6 +40,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_NONE, RAIL_GROUND, RAIL_SURFACE, ROAD_HIGHWAY, ROAD_NONE, TERRAIN_SAND, TERRAIN_WATER, ZONE_NONE } from './constants';
 import { mulberry32 } from './rng';
+import { mapKindFor } from './terrainGen';
 import { hasFreeway, isFreewayCorner, isFreewayLead, freewayUnit } from './freeway';
 
 /**
@@ -284,11 +285,65 @@ function mainLand(world: World): Uint8Array {
  * Without it (a save from before points, the tutorial map): highway and rail points by BALANCE.connections.counts.
  */
 export function generateConnections(world: World, newMap = false): Connection[] {
+  // An island (owner, 2026-12-15): one freeway point out at sea and nothing else. No highway or rail points.
+  if (newMap && mapKindFor(world.terrainOptions.mapType ?? 'classic', world.seed) === 'island') return islandPoint(world);
   const all = highwayAndRailPoints(world);
   if (!newMap) return all;
   let highways = 0;
   const kept = all.filter((c) => c.kind !== 'highway' || highways++ === 0);
   return [...kept, ...freewayPoints(world, kept)];
+}
+
+/**
+ * The water a freeway from point `c` must cross, straight in from its mouth: the tiles of the mouth's first
+ * column from the edge to the first land tile (that tile last). Empty if `c` is no freeway point, or its mouth is
+ * on land, or no land lies straight in from it.
+ */
+export function crossingFrom(world: World, c: Connection): number[] {
+  if (c.kind !== 'freeway') return [];
+  const { width, height } = world.grid, terrain = world.layers.terrain, step = inwardStep(width, c.edge);
+  const span = c.edge === EDGE_N || c.edge === EDGE_S ? height : width, out: number[] = [];
+  if (terrain[c.tile] !== TERRAIN_WATER) return out;
+  for (let k = 0, i = c.tile; k < span; k++, i += step) {
+    out.push(i);
+    if (terrain[i] !== TERRAIN_WATER) return out;
+  }
+  return [];
+}
+
+/**
+ * An island map's one point: a freeway mouth on the sea's edge, where the crossing to the island is shortest
+ * (the dice choose among the near-shortest), away from the corners. Both columns of the crossing are open water
+ * up to the island's shore, so a straight bridge can be built. It opens by the ordinary rule (the first
+ * `unlockAt`). None on a map too small for points.
+ */
+function islandPoint(world: World): Connection[] {
+  const { width, height } = world.grid, C = BALANCE.connections, L = world.layers, size = Math.min(width, height);
+  if (size < C.minSize) return [];
+  const land = mainLand(world), corner = C.cornerGap * size;
+  const sites: { tile: number; edge: number; far: number }[] = [];
+  for (const i of edgeTiles(width, height)) {
+    const edge = edgeOf(width, height, i), along = alongStep(width, edge), second = i + along;
+    if (edgeOf(width, height, second) !== edge) continue;
+    const x = i % width, y = (i - x) / width;
+    if ((edge === EDGE_N || edge === EDGE_S ? Math.min(x, width - 2 - x) : Math.min(y, height - 2 - y)) < corner) continue;
+    const step = inwardStep(width, edge), span = edge === EDGE_N || edge === EDGE_S ? height : width;
+    let far = -1;
+    for (let k = 0; k < span; k++) {
+      const a = i + k * step, b = second + k * step, wetA = L.terrain[a] === TERRAIN_WATER, wetB = L.terrain[b] === TERRAIN_WATER;
+      if (wetA && wetB) continue;
+      // The shore: both columns come ashore within a tile of each other, on the island itself.
+      const a2 = a + step, b2 = b + step;
+      if ((wetA ? L.terrain[a2] !== TERRAIN_WATER && land[a2] : land[a]) && (wetB ? L.terrain[b2] !== TERRAIN_WATER && land[b2] : land[b])) far = k;
+      break;
+    }
+    if (far >= 3) sites.push({ tile: i, edge, far });
+  }
+  if (sites.length === 0) return [];
+  const least = Math.min(...sites.map((s) => s.far)), near = sites.filter((s) => s.far <= least + 4);
+  const pick = near[Math.floor(mulberry32((world.seed ^ 0x15A1D) >>> 0)() * near.length)];
+  const unlockAt = C.freeway.unlockAt[0] ?? 0;
+  return [{ kind: 'freeway', tile: pick.tile, edge: pick.edge, ...(unlockAt > 0 ? { unlockAt } : {}) }];
 }
 
 /** Whether edge tile `i` could hold a new point: free, dry (not beach), dry land behind it, away from the corners. */
