@@ -27,6 +27,9 @@ import { overheadPlatform } from '../sim/buildingShapes';
 import { capstoneRow, capstoneResidents, isServiceCapstone, isCapstone, serviceRange } from '../sim/capstones';
 import { eventStatus } from '../sim/eventDays';
 import { farmsteadAt } from '../sim/farmland';
+import { ownedMask, plotAt, plotPrice } from '../sim/annex';
+import { groundAt, GROUND_FARMLAND, GROUND_FOREST, GROUND_DESERT, GROUND_GRASS, GROUND_SCRUB } from '../sim/countryside';
+import { countryside, C_ROAD, C_YARD, C_FIELD, C_DULL, C_PASTURE, C_SAND, C_SCRUB, C_LANE, C_DRIVE, FARM_KINDS, FIELD } from '../render/countryside';
 import { attractionAt, hasGateway, lacksLeisure, leisureReachAt } from '../sim/leisureTraffic';
 import { buildingTripsAt } from '../sim/buildingTraffic';
 import type {World} from "../sim/World";
@@ -547,6 +550,43 @@ function railRows(world: World, i: number, level: number = RAIL_GROUND): string 
 }
 
 /** An outside connection point: joined or not, then what comes and goes through it each tick. */
+/**
+ * What land the city does not own is, in plain words (the countryside's own data: sim/annex.ts, render/countryside.ts),
+ * and a farm's kind when it is one; null on owned land. Land that is the city's keeps its own panel.
+ */
+function countryTile(world: World, i: number): { name: string; farm?: string } | null {
+  const mask = ownedMask(world);
+  if (mask === null || mask[i] === 1) return null;
+  const L = world.layers, W = world.grid.width, cs = countryside(world), c = cs ? cs.tiles[i] : 0;
+  const farmOf = (): string | undefined => {
+    if (!cs) return undefined;
+    const cols = Math.ceil(W / FIELD), cell = Math.floor(i / W / FIELD) * cols + Math.floor((i % W) / FIELD), k = cs.kinds[cell];
+    return k === undefined || k >= FARM_KINDS.length ? undefined : t(`ui.tileInfo.farmKind.${FARM_KINDS[k]}`);
+  };
+  if (L.terrain[i] === TERRAIN_WATER) return { name: t("ui.tileInfo.country.water") };
+  if (c === C_ROAD) return { name: t("ui.tileInfo.country.road") };
+  if (c === C_YARD) return { name: t("ui.tileInfo.country.farmstead") };
+  if (c === C_FIELD || c === C_DULL || c === C_PASTURE) return { name: t("ui.tileInfo.country.farmland"), farm: farmOf() };
+  if (c === C_LANE || c === C_DRIVE) return { name: t("ui.tileInfo.country.track") };
+  if (L.vegetation[i] !== VEG_NONE) return { name: t("ui.tileInfo.country.forest") };
+  const g = groundAt(world, i);
+  if (c === C_SAND || g === GROUND_DESERT) return { name: t("ui.tileInfo.country.desert") };
+  if (c === C_SCRUB || g === GROUND_SCRUB) return { name: t("ui.tileInfo.country.scrub") };
+  if (g === GROUND_FOREST) return { name: t("ui.tileInfo.country.forest") };
+  if (g === GROUND_FARMLAND) return { name: t("ui.tileInfo.country.farmland") };
+  if (g === GROUND_GRASS) return { name: t("ui.tileInfo.country.grass") };
+  return null;
+}
+
+/** On land the city does not own: it cannot be used until annexed, and what that costs. */
+function notYoursRows(world: World, i: number): string {
+  const mask = ownedMask(world);
+  if (mask === null || mask[i] === 1) return "";
+  const p = plotAt(world, i), price = p >= 0 ? plotPrice(world, p) : null;
+  return `<div class="ti-detail" style="color:#e8b030;margin-top:4px">${t("ui.tileInfo.notYours")}</div>`
+    + (price ? `<div class="ti-detail">${t("ui.land.price", {money: "$" + price.money.toLocaleString("en-US"), pc: price.pc})}</div>` : "");
+}
+
 /** A farmstead (sim/farmland.ts): its fields and what they earn a day, or that it needs a road. */
 function farmsteadRows(world: World, tx: number, ty: number): string {
   const f = farmsteadAt(world, tx, ty);
@@ -1105,7 +1145,11 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const terrainName = TERRAIN_NAME[terrain]
         ? t(TERRAIN_NAME[terrain])
         : t("terrain.unknown");
-      if (vegetation !== VEG_NONE) {
+      const country = countryTile(world, i);
+      if (country) {
+        html += `<div class="ti-type">${country.name}</div>`;
+        if (country.farm) html += `<div class="ti-detail">${country.farm}</div>`;
+      } else if (vegetation !== VEG_NONE) {
         const treeName = TREE_SPECIES[vegetation]
           ? t(TREE_SPECIES[vegetation])
           : t("trees.trees");
@@ -1117,6 +1161,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         html += `<div class="ti-note">${t("ui.tileInfo.noZone")}</div>`;
       }
     }
+
+    html += notYoursRows(world, i);
 
     // Track on the other levels of the tile, whatever stands on it: elevated overhead, a subway underneath.
     {

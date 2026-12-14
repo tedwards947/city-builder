@@ -21,6 +21,9 @@ export interface TranslationSchema {
     tileInfo: {
       coords: string;
       nameState: string;
+      country: Record<'road' | 'farmstead' | 'farmland' | 'forest' | 'grass' | 'scrub' | 'desert' | 'water' | 'track', string>;
+      farmKind: Record<'crops' | 'dairy' | 'beef' | 'pigs' | 'sheep', string>;
+      notYours: string;
       notConnected: string;
       notBuildable: string;
       abandoned: string;
