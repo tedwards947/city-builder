@@ -4,21 +4,25 @@ One section per area, each a ranked list (1 = do first). Each session owns its o
 
 DESIGN is the owner's list: things that need a design decision before anyone builds them. Sessions add to it only when the owner asks, and move an item into their own section once it is decided.
 
-## Owner's priorities (2026-12-09)
+## Owner's priorities (updated 2026-12-14)
 Set by the owner; sessions work P0 first. The PM keeps this table current.
+
+**Next up, top of the list:** **Revisit districts with the owner** (owner + PM), as soon as annexing is settled with graphics. The owner doesn't love how named districts are presented yet (labels, Districts view, traits). Talk it through before going live or building destinations.
+
+**Current focus:** **annexing + countryside polish** (EXPANSION_DESIGN.md): annexing phase 1, countryside, farmsteads and country roads are in behind `?annex=1`. Graphics is drawing the picked countryside art (Farmland C farmsteads, Desert A scrub, Forest A) and the Farmstead button. ENG2 is doing a phone pass. The county fair is deferred until this is polished.
 
 | Pri | Item | Who | Status |
 |---|---|---|---|
 | P0 | **Perf at every size, and battery.** Small cities too: no phone batteries eaten needlessly. Plus huge-city smoothness (slice a market's round at 1M; edits not waiting for the tick). "Just do": no owner input needed. | ENG3 audits CPU per state → engine (sim), graphics (render), ENG2 (UI) | In progress |
 | P0 | **Growth ladder:** city titles, "bigger than…" milestones, rewards per rung (LATE_GAME_DESIGN.md §1). Needs the owner's rung numbers and rewards. | PM proposal → owner → engine/graphics | Proposal next |
 | P0 | **Phone polish:** start zoom, toolbar + Budget overlap, a warning when a utility is off the road, no keyboard hints on touch. | ENG2; graphics (overlap) | In progress |
-| P1 | **Disasters** (grown from the heatwave idea): a family of crises (heatwave first). Design needed. | PM design → owner | Not started |
+| P1 | **Disasters** (grown from the heatwave idea): a family of crises (heatwave first). | PM design → owner | **Paused** (owner, 2026-12-09); hidden behind `?debug` (#863) |
 | P1 | **Make vibe matter, and explain it** (DESIGN a + y). The owner isn't sure where to head; needs design help. | PM options → owner | Design set (VIBE_DESIGN.md). **Named districts + identity strength built** (engine, 2026-12-10: `sim/districts.ts`, drawn by vibe with stable saved outlines, Historic, Inspect line; debug-only; map labels and outlines are graphics'; ENGINEER 3 tunes border stability). Next: destinations, mini-events, rare buildings, style sets. Engine next: retire `sim/identity.ts`, re-base the vibe layer's Affordable / Upscale on land value, Heritage Protection per historic district |
-| P1 | **Per-tick → per-day wording** (copy items 3 and 18). | ENG2 + HAIKU1 | After phone polish |
+| P1 | **Per-tick → per-day wording** (copy items 3 and 18). | ENG2 + HAIKU1 | Done |
 | P2 | **Event framework + festival v2** (LATE_GAME_DESIGN.md §2). | Engine (+ graphics) | Prototype #740 played; owner liked it |
 | P2 | **Marathon / parade day.** | Engine | After the framework |
 | P2 | **Company HQ moves in.** | Engine (+ art gates) | After the framework |
-| P2 | **Language switcher + Traditional Chinese** (gg). | ENG2 + HAIKU1, CITY-ONCALL QC | Not started |
+| P2 | **Language switcher + Traditional Chinese** (gg). | ENG2 + HAIKU1, CITY-ONCALL QC | Switcher done (title screen); Traditional Chinese not started |
 
 ## GRAPHICS
 
