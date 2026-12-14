@@ -143,31 +143,31 @@ The start plot with the streets laid into it (River, Farmland):
 
 **1. Streets inside the start plot.** Farm roads that pass through the city's land are laid as real streets: 0–285 tiles on day one, with upkeep. Options: (a) as prototyped; (b) laid, but free of upkeep until the player builds beside them; (c) none: route country roads round the start plot.
 - *PM:* **(b)**. The roads are there and believable, and a new city isn't charged for streets it didn't build.
-- **Owner:**
+- **Owner:** a.. hopefully the farms can offset the cost of the roads
 
 **2. Farmsteads in a belt everywhere** (30–46 on a Medium Farmland map, up from 14–23), so each annexed plot brings more farm income. OK, or thin them out?
 - *PM:* **OK.** Income is modest; ENGINEER 3 tunes it later.
-- **Owner:**
+- **Owner:** OK
 
 **3. Plot borders follow the 16-tile field grid in farmland** (so fields are whole). OK?
 - *PM:* **OK.** It is what makes whole fields work, and borders already step with the plots.
-- **Owner:**
+- **Owner:** *(left blank; taken as the PM's OK)*
 
 **4. Trees removed everywhere outside forest**, the start plot included. OK?
 - *PM:* **No.** Trees now raise land value for leafy suburbs (#878). Keep light, scattered trees on grass and farmland and in the start plot (per the Vegetation setting). None on desert or scrub.
-- **Owner:**
+- **Owner:** agree. 'no.'
 
 **5. Annexed desert and scrub turn to green lawn.** Keep that, or keep their dry look?
 - *PM:* **Keep the dry look**; lawns come with buildings.
-- **Owner:**
+- **Owner:** keep the dry look.
 
 **6. How dry is "Dry"?** It reaches 87% desert now.
 - *PM:* **Too much: cap Dry at about 60% desert.**
-- **Owner:**
+- **Owner:** lets make a 'very dry' setting. imagine a desert island or sth. but we'll need a way to paint land type now.
 
 **7. Riparian trees and wetland** (a line of trees along rivers, marsh at lake edges) are left out.
 - *PM:* **Add trees along rivers now; wetland later.**
-- **Owner:**
+- **Owner:** agree.
 
 **Also from the prototype (section 10):** the diamond-shaped band edges and the long lonely connector roads in dry maps get fixed in the build, not shipped as they are.
 
