@@ -2,6 +2,8 @@
 
 ENGINEER 3, 2026-12-08, for the PM and the owner. Measurement and reading only: nothing is changed here.
 
+For battery (CPU of a city left at 1×, `npm run battery`) see [BATTERY.md](BATTERY.md).
+
 **Setup:**
 - **Source:** the owner's second-opinion list from a Gemini session. It read the old `vibecheck` branch (6170f9d, ~1,500 commits behind), so much of it is stale.
 - **Code:** current main (f2a2088, with the waterfront fix #723).
