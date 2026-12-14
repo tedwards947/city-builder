@@ -62,6 +62,7 @@ import {
   BUILDING_PARK,
 } from "../sim/constants";
 import {BALANCE} from "../data/balance";
+import {coverOf} from "../sim/regionalCover";
 import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
 import {taxDemandMult, feltTax} from "../sim/tax";
 import {t, getLocale} from "../i18n";
@@ -1082,6 +1083,9 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
       if (pollution > 0) det += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: pollution, label: t(level3(pollution))})}</div>`;
       if (crime > 0) det += `<div class="ti-detail" style="color:#e55">${t("ui.tileInfo.crime", {value: crime, label: t(level3(crime))})}</div>`;
+      // A small town is covered by the region's police and hospital (sim/regionalCover.ts): say so on homes and shops.
+      const cover = zone === ZONE_R || zone === ZONE_C ? coverOf(world) : 0;
+      if (cover > 0) det += `<div class="ti-detail" style="color:#7dd87d">${t(cover >= 1 ? "ui.tileInfo.regionalCover.full" : "ui.tileInfo.regionalCover.fading")}</div>`;
 
       if (zone === ZONE_R) {
         // Services: only a place that is missing is a line of its own; all seated is one tick.

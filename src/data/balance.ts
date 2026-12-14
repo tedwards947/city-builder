@@ -576,6 +576,11 @@ export const BALANCE = {
     // and the early game is unchanged.
     freeResidents: 1000,
   },
+  // Regional cover (sim/regionalCover.ts; owner 2026-12-14): a small town is covered by the region's police and
+  // hospital. Cover is 1 up to `full` people and fades in a straight line to 0 at `none`. It cuts each lot's crime
+  // target by cover × `crimeStrength` (0.85: what a police station in reach does), slows sickness by (1 − cover)
+  // and eases it at the hospital's rate × cover. Below `alertsFrom` people: no crime or sickness toasts or pins.
+  regionalCover: { enabled: true, full: 1000, none: 5000, crimeStrength: 0.85, alertsFrom: 1500 },
   crime: {
     // Base crime added per tick per developed level.
     baseRateR: 0.7,

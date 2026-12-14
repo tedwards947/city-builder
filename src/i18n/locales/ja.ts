@@ -73,6 +73,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       crime: "犯罪：{value}（{label}）",
       education: "教育：{value}（{label}）",
       sickness: "病気：{value}（{label}）",
+      regionalCover: { full: "小さな町：近隣地域の警察と病院が町をカバーしています。", fading: "成長中の町：町が大きくなるにつれ、近隣地域の警察と病院によるカバーは少しずつ減ります。" },
       recentDeathOne: "最近死者が出ました（1 日前）",
       recentDeathMany: "最近死者が出ました（{n} 日前）",
       fireRisk: "火災リスク：{value}（{label}）",
