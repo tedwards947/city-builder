@@ -6,8 +6,12 @@
 //                by the renderer only. So a cell holds at most 15×15 field tiles.
 //   Farmstead    A 2×2 building (BUILDING_FARMSTEAD), placed like any other. It WORKS the four cells that meet
 //                at the grid corner nearest its middle (farmsteadCells; fewer at the map's edge).
-//   Fields       A tile is a FIELD when it is in a cell a farmstead works, is not a farm track, is the city's
-//                land, and is dry, clear and empty (farmable). No list of them is kept: build on one and it is
+//   Whole cells  A farmstead works a cell only when ALL of the cell is the city's land (owner, 2026-12-14: no
+//                field is cut off at a plot's border). A cell that crosses the border lies idle until the rest
+//                is bought; Inspect says how many do (FarmsteadInfo.outside).
+//   Fields       A tile is a FIELD when it is in a cell a farmstead works, is not a farm track, is dry, clear
+//                and empty (farmable), and has at least two field tiles beside it (no crumbs: a lone tile
+//                among trees is no field; worked out until none is left). No list of them is kept: build on one and it is
 //                a field no more; clear the land again and it is one again; bulldoze the farmstead and its
 //                fields go (a cell another farmstead also works keeps them).
 //   Alive        A farmstead with a street or an avenue beside it is ALIVE, and so are its fields. A field tile
@@ -18,15 +22,15 @@
 //                pcQuote, reason 'farmland': zones, roads, buildings, ground track). Undo refunds it, and the
 //                tile is a field again because the land is clear again.
 //   Countryside  world.annex.farmsteads are farmsteads on land not yet bought (scenery, saved with the annex
-//                data). `country` marks their would-be field tiles, by the same rule on land not owned (and
-//                the not-owned part of a city farmstead's cells). buyPlot makes a plot's farmsteads real.
+//                data). `country` marks their would-be field tiles by the same rule, in each of their cells
+//                that lies wholly inside the farmstead's own plot (so it is the same field the day the plot
+//                is bought). buyPlot makes a plot's farmsteads real.
 //
 // Nothing else reads fields: not land value, vibe, pollution or demand.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, ZONE_NONE, ROAD_NONE, VEG_NONE, RAIL_GROUND, BUILDING_FARMSTEAD } from './constants';
-import { ownedMask } from './annex';
 import { shapeTouchesAccessRoad } from './serviceValue';
 
 /** Side of a field-grid cell, in tiles. */
@@ -65,6 +69,8 @@ export interface FarmsteadInfo {
   alive: boolean;
   /** What its fields earn a game day (0 when not alive). */
   incomePerDay: number;
+  /** How many of its cells it does not work because part of the cell is not the city's land. */
+  outside: number;
 }
 
 export interface FarmStatus {
@@ -78,28 +84,82 @@ export interface FarmStatus {
   state: Uint8Array;
   /** Per tile: the farmstead that works it (its anchor tile + 1; World.buildingId), 0 for none. */
   owner: Int32Array;
-  /** Per tile: 1 where a countryside field shows, on land the city does not own. */
+  /** Per tile: 1 where a countryside field shows, on land the city does not own (whole cells of one plot). */
   country: Uint8Array;
   /** City farmstead (anchor tile + 1) → what it has. */
   byFarm: Map<number, FarmsteadInfo>;
 }
 
 const NONE: FarmStatus = { any: false, version: 0, tiles: 0, alive: 0, farms: 0, aliveFarms: 0, state: new Uint8Array(0), owner: new Int32Array(0), country: new Uint8Array(0), byFarm: new Map() };
+
+/**
+ * Whether every tile of field cell `cell` (lanes too) is the city's land (`plot` < 0), or lies in plot `plot`.
+ * A cell is worked whole or not at all: no field is cut by a border (owner, 2026-12-14).
+ */
+export function cellWithin(world: World, cell: number, plot: number): boolean {
+  const a = world.annex;
+  if (!a) return plot < 0;
+  const { width, height } = world.grid, cols = Math.ceil(width / FIELD_CELL), S = a.size;
+  const x0 = (cell % cols) * FIELD_CELL, y0 = Math.floor(cell / cols) * FIELD_CELL;
+  for (let y = y0; y < Math.min(height, y0 + FIELD_CELL); y++) for (let x = x0; x < Math.min(width, x0 + FIELD_CELL); x++) {
+    const p = a.plotOf[Math.floor(y / S) * a.cols + Math.floor(x / S)];
+    if (plot < 0 ? a.owned[p] !== 1 : p !== plot) return false;
+  }
+  return true;
+}
+
+// One cell's field tiles, by place in the cell (row × FIELD_CELL + column): written by cellFields, read at once.
+const inCell = new Uint8Array(FIELD_CELL * FIELD_CELL);
+
+/**
+ * Works out the field tiles of `cell` into `inCell` and returns how many: every tile off the lanes that is dry,
+ * clear and empty and no country road, less the CRUMBS: a tile with fewer than two field tiles beside it is no
+ * field, and so on until none is left (a farm among trees is solid blocks of crop, not speckle: owner, 2026-12-14).
+ */
+function cellFields(world: World, cell: number): number {
+  const { width, height } = world.grid, cols = Math.ceil(width / FIELD_CELL), lanes = world.annex?.roads;
+  const x0 = (cell % cols) * FIELD_CELL, y0 = Math.floor(cell / cols) * FIELD_CELL, N = FIELD_CELL;
+  inCell.fill(0);
+  let left = 0;
+  for (let ly = 1; ly < N && y0 + ly < height; ly++) for (let lx = 1; lx < N && x0 + lx < width; lx++) {
+    const i = (y0 + ly) * width + x0 + lx;
+    if (farmable(world, i) && !(lanes && lanes[i] === 1)) { inCell[ly * N + lx] = 1; left++; }
+  }
+  for (let again = left > 0; again;) {
+    again = false;
+    for (let k = N + 1; k < N * N; k++) {
+      if (inCell[k] === 0) continue;     // (column 0 and row 0 are lanes: never set, so k − 1 and k − N are safe)
+      const beside = inCell[k - N] + (k + N < N * N ? inCell[k + N] : 0) + inCell[k - 1] + (k % N < N - 1 ? inCell[k + 1] : 0);
+      if (beside < 2) { inCell[k] = 0; left--; again = true; }
+    }
+  }
+  return left;
+}
+
 // What is remembered for a world. The three map-sized arrays are made once and used again on every run: a run
-// wipes only the cells the last one wrote (`touched`) and walks only the cells the farmsteads work, never the
-// whole map.
-// The key is everything that can change the answer and nothing that cannot: NOT grid.edits, which moves whenever a
-// lot grows (a run cost a grown 512 city with 9 farmsteads about 7 ms a tick that way; ENGINEER 3, 2026-12-13).
-//   layout   world.layoutVersion: a road, zone or building added or removed (and every undo: restoreTile)
-//   rails    world.railVersion + world.freewayVersion: ground track, and a freeway clearing trees
-//   fields   world.fieldVersion: trees and water changed by their own tools
-//   annex    world.annex.version: land bought, countryside farmsteads and roads
-//   farms    how many buildings and countryside farmsteads there are
+// wipes only the cells the last one wrote and walks only the cells the farmsteads work, never the whole map.
+// It is kept in TWO PARTS, each with its own key, because a cell is the city's (wholly owned) or the
+// countryside's (wholly in a plot not owned) and never both:
+//   The city's farmsteads: `state`, `owner` and the counts. Redone when anything that can change them does, and
+//   NOT on grid.edits, which moves whenever a lot grows (a run cost a grown 512 city with 9 farmsteads about
+//   7 ms a tick that way; ENGINEER 3, 2026-12-13):
+//     layout     world.layoutVersion: a road, zone or building added or removed (and every undo: restoreTile)
+//     rails      world.railVersion + world.freewayVersion: ground track, and a freeway clearing trees
+//     fields     world.fieldVersion: trees and water changed by their own tools
+//     annex      world.annex.version: land bought
+//     buildings  how many buildings there are
+//   The countryside's farmsteads: `country`. Nothing is built on land not owned, so it is redone only on `rails`,
+//   `fields`, `annex` and how many countryside farmsteads there are: a change in the city leaves it alone.
 interface Remembered {
-  layout: number; rails: number; fields: number; annex: number; farms: number; status: FarmStatus;
-  state: Uint8Array | null; owner: Int32Array | null; country: Uint8Array | null; touched: number[];
-  /** How many times the status has been worked out for this world. */
+  layout: number; rails: number; fields: number; annex: number; buildings: number;
+  cRails: number; cFields: number; cAnnex: number; cFarms: number;
+  state: Uint8Array | null; owner: Int32Array | null; country: Uint8Array | null;
+  /** The cells each part wrote on its last run. */
+  cityCells: number[]; countryCells: number[];
+  city: Pick<FarmStatus, 'tiles' | 'alive' | 'farms' | 'aliveFarms' | 'byFarm'>;
+  /** How many times either part has been worked out for this world. */
   runs: number;
+  status: FarmStatus;
 }
 const cache = new WeakMap<World, Remembered>();
 
@@ -118,72 +178,100 @@ function hasFarmstead(world: World): boolean {
 }
 
 /**
- * The farms as the map stands (cached until a road, zone, building, track, tree, water, the owned land or the
- * farmsteads change: see Remembered). `state`, `owner` and `country` are the SAME arrays from one run to the next,
- * rewritten in place: do not keep a reference to tell whether something changed (compare `version`, which goes
- * up on every run).
+ * The farms as the map stands (cached: see Remembered). `state`, `owner` and `country` are the SAME arrays from one
+ * run to the next, rewritten in place: do not keep a reference to tell whether something changed (compare
+ * `version`, which goes up on every run).
  */
 export function farmStatus(world: World): FarmStatus {
-  const a = world.annex, country = a?.farmsteads ?? [];
+  const a = world.annex, outside = a?.farmsteads ?? [];
   let mem = cache.get(world);
-  const farms = world.buildings.length + country.length;
-  const rails = world.railVersion + world.freewayVersion;
-  if (mem && mem.layout === world.layoutVersion && mem.rails === rails && mem.fields === world.fieldVersion && mem.annex === (a?.version ?? 0) && mem.farms === farms) return mem.status;
-  if (!mem) { mem = { layout: 0, rails: 0, fields: 0, annex: 0, farms: 0, status: NONE, state: null, owner: null, country: null, touched: [], runs: 0 }; cache.set(world, mem); }
-  mem.layout = world.layoutVersion; mem.rails = rails; mem.fields = world.fieldVersion; mem.annex = a?.version ?? 0; mem.farms = farms;
-  mem.runs++;
-  const { width, height } = world.grid, n = width * height, cols = Math.ceil(width / FIELD_CELL);
-  // Wipe what the last run wrote: its cells, a row at a time.
-  if (mem.state && mem.state.length === n) {
-    for (const cell of mem.touched) {
-      const x0 = (cell % cols) * FIELD_CELL, y0 = Math.floor(cell / cols) * FIELD_CELL, x1 = Math.min(width, x0 + FIELD_CELL);
-      for (let y = y0; y < Math.min(height, y0 + FIELD_CELL); y++) {
-        mem.state.fill(0, y * width + x0, y * width + x1); mem.owner!.fill(0, y * width + x0, y * width + x1); mem.country!.fill(0, y * width + x0, y * width + x1);
+  if (!mem) {
+    mem = { layout: -1, rails: -1, fields: -1, annex: -1, buildings: -1, cRails: -1, cFields: -1, cAnnex: -1, cFarms: -1, state: null, owner: null, country: null,
+      cityCells: [], countryCells: [], city: { tiles: 0, alive: 0, farms: 0, aliveFarms: 0, byFarm: new Map() }, runs: 0, status: NONE };
+    cache.set(world, mem);
+  }
+  const rails = world.railVersion + world.freewayVersion, annex = a?.version ?? 0;
+  const cityOld = mem.layout !== world.layoutVersion || mem.rails !== rails || mem.fields !== world.fieldVersion || mem.annex !== annex || mem.buildings !== world.buildings.length;
+  const countryOld = mem.cRails !== rails || mem.cFields !== world.fieldVersion || mem.cAnnex !== annex || mem.cFarms !== outside.length;
+  if (!cityOld && !countryOld) return mem.status;
+  const { width, height } = world.grid, n = width * height, cols = Math.ceil(width / FIELD_CELL), N = FIELD_CELL;
+  /** Zero `cells` in each of `arrays`, a row at a time. */
+  const wipe = (cells: number[], ...arrays: (Uint8Array | Int32Array)[]): void => {
+    for (const cell of cells) {
+      const x0 = (cell % cols) * N, y0 = Math.floor(cell / cols) * N, x1 = Math.min(width, x0 + N);
+      for (let y = y0; y < Math.min(height, y0 + N); y++) for (const arr of arrays) arr.fill(0, y * width + x0, y * width + x1);
+    }
+    cells.length = 0;
+  };
+  const make = (): void => { mem.state ??= new Uint8Array(n); mem.owner ??= new Int32Array(n); mem.country ??= new Uint8Array(n); };
+
+  if (cityOld) {
+    mem.layout = world.layoutVersion; mem.rails = rails; mem.fields = world.fieldVersion; mem.annex = annex; mem.buildings = world.buildings.length;
+    if (mem.state) wipe(mem.cityCells, mem.state, mem.owner!);
+    const c: Remembered['city'] = mem.city = { tiles: 0, alive: 0, farms: 0, aliveFarms: 0, byFarm: new Map() };
+    const mine = hasFarmstead(world) ? world.buildings.filter((b) => b.kind === BUILDING_FARMSTEAD) : [];
+    c.farms = mine.length;
+    if (mine.length > 0) {
+      make();
+      const state = mem.state!, owner = mem.owner!, cells = mem.cityCells, seen = new Set<number>();
+      for (const b of mine) {
+        const id = b.ty * width + b.tx + 1, alive = shapeTouchesAccessRoad(world, yard(world, b.tx, b.ty));
+        const info: FarmsteadInfo = { fields: 0, alive, incomePerDay: 0, outside: 0 };
+        c.byFarm.set(id, info);
+        if (alive) c.aliveFarms++;
+        for (const cell of farmsteadCells(world, b.tx, b.ty)) {
+          if (!cellWithin(world, cell, -1)) { info.outside++; continue; }
+          if (!seen.has(cell)) { seen.add(cell); cells.push(cell); }
+          if (cellFields(world, cell) === 0) continue;
+          const x0 = (cell % cols) * N, y0 = Math.floor(cell / cols) * N;
+          for (let k = N + 1; k < N * N; k++) {
+            if (inCell[k] === 0) continue;
+            const i = (y0 + Math.floor(k / N)) * width + x0 + (k % N);
+            // The first farmstead to reach a tile has it, unless a later one is alive and it is not.
+            if (state[i] === 0 || (alive && state[i] === 1)) { state[i] = alive ? 2 : 1; owner[i] = id; }
+          }
+        }
+      }
+      // Count the fields: only the cells written above can hold one.
+      for (const cell of cells) {
+        const x0 = (cell % cols) * N, y0 = Math.floor(cell / cols) * N;
+        for (let y = y0 + 1; y < Math.min(height, y0 + N); y++) for (let x = x0 + 1; x < Math.min(width, x0 + N); x++) {
+          const i = y * width + x;
+          if (state[i] === 0) continue;
+          c.tiles++;
+          if (state[i] === 2) c.alive++;
+          c.byFarm.get(owner[i])!.fields++;
+        }
+      }
+      for (const f of c.byFarm.values()) f.incomePerDay = f.alive ? f.fields * BALANCE.farm.incomePerTileDay : 0;
+    }
+  }
+
+  if (countryOld) {
+    mem.cRails = rails; mem.cFields = world.fieldVersion; mem.cAnnex = annex; mem.cFarms = outside.length;
+    if (mem.country) wipe(mem.countryCells, mem.country);
+    if (a && outside.length > 0) {
+      make();
+      const far = mem.country!, cells = mem.countryCells, seen = new Set<number>();
+      for (const f of outside) {
+        const plot = a.plotOf[Math.floor(f.y / a.size) * a.cols + Math.floor(f.x / a.size)];
+        if (a.owned[plot] === 1) continue;
+        for (const cell of farmsteadCells(world, f.x, f.y)) {
+          if (seen.has(cell) || !cellWithin(world, cell, plot)) continue;
+          seen.add(cell); cells.push(cell);
+          if (cellFields(world, cell) === 0) continue;
+          const x0 = (cell % cols) * N, y0 = Math.floor(cell / cols) * N;
+          for (let k = N + 1; k < N * N; k++) if (inCell[k] === 1) far[(y0 + Math.floor(k / N)) * width + x0 + (k % N)] = 1;
+        }
       }
     }
-  } else { mem.state = null; mem.owner = null; mem.country = null; }
-  mem.touched.length = 0;
-  const mine = hasFarmstead(world) ? world.buildings.filter((b) => b.kind === BUILDING_FARMSTEAD) : [];
-  if (mine.length + country.length === 0) { mem.status = NONE; return NONE; }
-  const state = mem.state ??= new Uint8Array(n), owner = mem.owner ??= new Int32Array(n), far = mem.country ??= new Uint8Array(n);
-  const mask = ownedMask(world), lanes = a?.roads, touched = mem.touched, seen = new Set<number>();
-  const status: FarmStatus = { any: true, version: mem.runs, tiles: 0, alive: 0, farms: mine.length, aliveFarms: 0, state, owner, country: far, byFarm: new Map() };
-  /** Each tile of `cell` a field could be on: off the lanes, dry, clear, empty, and no country road. */
-  const cellTiles = (cell: number, each: (i: number) => void) => {
-    if (!seen.has(cell)) { seen.add(cell); touched.push(cell); }
-    const x0 = (cell % cols) * FIELD_CELL, y0 = Math.floor(cell / cols) * FIELD_CELL;
-    for (let y = y0 + 1; y < Math.min(height, y0 + FIELD_CELL); y++) for (let x = x0 + 1; x < Math.min(width, x0 + FIELD_CELL); x++) {
-      const i = y * width + x;
-      if (farmable(world, i) && !(lanes && lanes[i] === 1)) each(i);
-    }
-  };
-  for (const b of mine) {
-    const id = b.ty * width + b.tx + 1, alive = shapeTouchesAccessRoad(world, yard(world, b.tx, b.ty));
-    status.byFarm.set(id, { fields: 0, alive, incomePerDay: 0 });
-    if (alive) status.aliveFarms++;
-    for (const cell of farmsteadCells(world, b.tx, b.ty)) cellTiles(cell, (i) => {
-      if (mask && mask[i] === 0) { far[i] = 1; return; }
-      // The first farmstead to reach a tile has it, unless a later one is alive and it is not.
-      if (state[i] === 0 || (alive && state[i] === 1)) { state[i] = alive ? 2 : 1; owner[i] = id; }
-    });
   }
-  for (const f of country) {
-    for (const cell of farmsteadCells(world, f.x, f.y)) cellTiles(cell, (i) => { if (mask && mask[i] === 0) far[i] = 1; });
-  }
-  // Count the fields: only the cells written above can hold one.
-  if (mine.length > 0) for (const cell of touched) {
-    const x0 = (cell % cols) * FIELD_CELL, y0 = Math.floor(cell / cols) * FIELD_CELL;
-    for (let y = y0 + 1; y < Math.min(height, y0 + FIELD_CELL); y++) for (let x = x0 + 1; x < Math.min(width, x0 + FIELD_CELL); x++) {
-      const i = y * width + x;
-      if (state[i] === 0) continue;
-      status.tiles++;
-      if (state[i] === 2) status.alive++;
-      status.byFarm.get(owner[i])!.fields++;
-    }
-  }
-  for (const f of status.byFarm.values()) f.incomePerDay = f.alive ? f.fields * BALANCE.farm.incomePerTileDay : 0;
-  mem.status = status;
-  return status;
+
+  mem.runs++;
+  const c = mem.city;
+  mem.status = c.farms + outside.length === 0 ? NONE
+    : { any: true, version: mem.runs, tiles: c.tiles, alive: c.alive, farms: c.farms, aliveFarms: c.aliveFarms, state: mem.state!, owner: mem.owner!, country: mem.country!, byFarm: c.byFarm };
+  return mem.status;
 }
 
 /** The farmstead standing on tile (tx, ty) (any of its four): its fields, whether it is alive, what it earns. Null if none is there. */

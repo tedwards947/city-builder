@@ -5,7 +5,9 @@
 //                saved with the plots (world.annex.ground): FARMLAND, FOREST, DESERT (dry scrub), or none
 //                (water). Forest is where the map's trees already stand. Open land is farmland near water
 //                and desert far from it, with a slow seeded noise bending the line and making pockets of
-//                each, then smoothed so the regions are blobs.
+//                each, then smoothed so the regions are blobs. How much is farmland is the New City
+//                "Countryside" choice (TerrainOptions.countryside): Farmland (the default: mostly farmland, a
+//                little desert), Mixed, or Dry.
 //   Scenery      Nothing in the simulation reads it. It shows only on land the city does not own
 //                (groundAt). Once a plot is bought its farmland is the city's farm tiles (sim/farmland.ts),
 //                its desert is plain buildable land, and its forest is the trees that stand there, as
@@ -40,12 +42,13 @@ export function makeGround(world: World, a: Pick<AnnexState, 'size' | 'cols' | '
     }
   }
   const noise = slowNoise(cols, rows, Math.max(2, G.noiseCell), mulberry32((world.seed ^ 0xFA2B1AD) >>> 0));
+  const farmAt = G.farmAt[world.terrainOptions.countryside ?? 'farmland'];
   let ground = new Uint8Array(n);
   for (let q = 0; q < n; q++) {
     if (cls[q] === PATCH_WATER) continue;
     if (cls[q] === PATCH_FOREST) { ground[q] = GROUND_FOREST; continue; }
     const wet = Math.max(0, 1 - dist[q] / Math.max(1, G.farmReach)) + noise[q] * G.noise;
-    ground[q] = wet >= G.farmAt ? GROUND_FARMLAND : GROUND_DESERT;
+    ground[q] = wet >= farmAt ? GROUND_FARMLAND : GROUND_DESERT;
   }
   // Smooth: a dry patch with at least 5 of the 8 around it of one other type takes that type.
   const count = [0, 0, 0, 0];

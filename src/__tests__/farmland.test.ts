@@ -29,10 +29,10 @@ function farmWorld(): World {
   return w;
 }
 function road(w: World, x: number, y: number): void { expect(w.setRoad(x, y, ROAD_STREET)).toBe(true); }
-/** The west half of the map owned (plot 0), the east half not (plot 1). */
-function halfOwned(w: World): AnnexState {
+/** The west of the map owned (plot 0), the east not (plot 1): the border at tile x = `border` (a multiple of 4; the middle unless given). */
+function halfOwned(w: World, border = 32): AnnexState {
   const plotOf = new Int16Array(16 * 16);
-  for (let q = 0; q < plotOf.length; q++) plotOf[q] = q % 16 < 8 ? 0 : 1;
+  for (let q = 0; q < plotOf.length; q++) plotOf[q] = q % 16 < border / 4 ? 0 : 1;
   const a: AnnexState = { size: 4, cols: 16, rows: 16, plotOf, count: 2, owned: Uint8Array.of(1, 0), ground: new Uint8Array(16 * 16), farmsteads: [], version: 1 };
   w.annex = a;
   return a;
@@ -58,7 +58,7 @@ describe('a farmstead', () => {
 
   it('is alive with a street beside it, and then every field of it is', () => {
     const w = farmWorld();
-    expect(farmsteadAt(w, 16, 16)).toEqual({ fields: 899, alive: false, incomePerDay: 0 });
+    expect(farmsteadAt(w, 16, 16)).toEqual({ fields: 899, alive: false, incomePerDay: 0, outside: 0 });
     expect(farmIncome(w)).toBe(0);
     road(w, 17, 16);                                                // on a lane: no field lost
     const s = farmStatus(w);
@@ -196,21 +196,72 @@ describe('building over a field', () => {
 });
 
 describe('with land the city does not own', () => {
-  it('only owned land is field; the rest of the cells shows as countryside fields; no farmstead goes on land not owned', () => {
+  it('a farmstead works only the cells the city owns all of; no farmstead goes on land not owned', () => {
     const w = farmWorld();
     w.placeBuilding(30, 20, BUILDING_FARMSTEAD);                    // corner (32, 16): cells x 16–47, half of them east of the border at x = 32
     halfOwned(w);
     const s = farmStatus(w);
-    for (let i = 0; i < W * W; i++) {
-      if (s.state[i]) expect(i % W).toBeLessThan(32);
-      if (s.country[i]) expect(i % W).toBeGreaterThanOrEqual(32);
-    }
-    expect(s.country.reduce((n, v) => n + v, 0)).toBe(2 * 225);
+    for (let i = 0; i < W * W; i++) if (s.state[i]) expect(i % W).toBeLessThan(32);
+    expect(farmsteadAt(w, 30, 20)!.outside).toBe(2);                // its two eastern cells are not the city's
+    expect(farmsteadAt(w, 15, 15)!.outside).toBe(0);
+    expect(s.country.some((v) => v === 1)).toBe(false);             // and they are nobody's fields: no countryside farmstead works them
     expect(countryFields(w)).toBe(s.country);
     const far = new PlaceBuildingCommand(40, 10, BUILDING_FARMSTEAD);
     w.budget.money = 1e6;
     expect(far.execute(w)).toBe(false);
     expect(far.failReason).toBe('unowned');
+  });
+
+  it('no field is cut by the border: a cell the border crosses is worked by nobody, on either side', () => {
+    const w = farmWorld();                                          // the city's, at corner (16, 16): cells x, y 0–31
+    const a = halfOwned(w, 24);                                     // the border runs down x = 24, through the cells of x 16–31
+    a.farmsteads.push({ x: 47, y: 15 });                            // the countryside's, at corner (48, 16): cells x 32–63, y 0–31
+    a.farmsteads.push({ x: 31, y: 47 });                            // and at corner (32, 48): cells x 16–47, y 32–63, the western two crossed
+    const s = farmStatus(w);
+    expect(s.tiles).toBe(2 * 225 - 1);                              // the city's farmstead: its two western cells only (less a yard tile)
+    expect(farmsteadAt(w, 15, 15)!.outside).toBe(2);
+    let west = 0, east = 0;
+    for (let i = 0; i < W * W; i++) {
+      const x = i % W;
+      if (x >= 16 && x < 32) { expect(s.state[i]).toBe(0); expect(s.country[i]).toBe(0); }
+      if (s.state[i]) west++;
+      if (s.country[i]) east++;
+    }
+    expect(west).toBe(449);
+    expect(east).toBe(900 + 2 * 225);                               // four whole cells of the one, the two eastern cells of the other
+  });
+
+  it('crumbs are no fields: a tile needs two field tiles beside it, worked out until none is left', () => {
+    const w = farmWorld();
+    w.budget.money = 1e6;
+    const h = new CommandHistory(w);
+    // A wall of trees round a 1 × 3 strip at (5..7, 5): each end has one field beside it, then the middle has none.
+    const ring: number[] = [];
+    for (let y = 4; y <= 6; y++) for (let x = 4; x <= 8; x++) if (!(y === 5 && x >= 5 && x <= 7)) ring.push(y * W + x);
+    expect(h.run(new PlantTreesCommand(ring, 1))).toBe(true);
+    const s = farmStatus(w);
+    for (let x = 5; x <= 7; x++) expect(s.state[5 * W + x]).toBe(0);
+    expect(s.tiles).toBe(899 - 15);
+    expect(s.state[5 * W + 9]).toBe(1);                             // the open land beside the trees is field as before
+    expect(pcQuote(w, { type: 'road', tx: 6, ty: 5, roadClass: ROAD_STREET }).cost).toBe(0);   // paving a crumb costs nothing
+  });
+
+  it('a change in the city leaves the countryside\'s fields alone; buying land redoes them', () => {
+    const w = farmWorld();
+    const a = halfOwned(w);
+    a.farmsteads.push({ x: 47, y: 15 });
+    const s = farmStatus(w), mark = 5 * W + 40;
+    expect(s.country[mark]).toBe(1);
+    s.country[mark] = 7;                                            // a mark only a fresh run of the countryside would wipe
+    road(w, 5, 5);
+    const t = farmStatus(w);
+    expect(t).not.toBe(s);
+    expect(t.version).toBeGreaterThan(s.version);
+    expect(t.tiles).toBe(898);
+    expect(t.country[mark]).toBe(7);
+    a.version++;
+    expect(farmStatus(w).country[mark]).toBe(1);
+    expect(farmStatus(w).tiles).toBe(898);
   });
 
   it('a countryside farmstead shows its fields, and is the city\'s, with them, once its plot is bought', () => {

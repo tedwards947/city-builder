@@ -550,7 +550,7 @@ function watchCapstones(world: World): void {
 const newGameDialog = new NewGameDialog((opts) => {
   const world = opts.blank
     ? blankWorld(opts.width, opts.height, opts.seed)
-    : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType });
+    : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
   world.disasters = opts.disasters;   // Off unless picked (DISASTERS_DESIGN.md)
   if (!opts.blank) startAnnex(world);   // only with ?annex=1: one plot owned, the highway laid from the edge
   startGame(world);

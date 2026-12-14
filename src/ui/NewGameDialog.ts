@@ -1,4 +1,5 @@
-import type { WaterAmount, VegAmount } from '../sim/World';
+import type { WaterAmount, VegAmount, CountrysideKind } from '../sim/World';
+import { ANNEX } from '../debug';
 import type { MapType } from '../sim/terrainGen';
 import { DEBUG } from '../debug';
 import type { DisasterLevel } from '../sim/happenings';
@@ -10,6 +11,8 @@ export interface NewGameOptions {
   seed: number;
   waterAmount: WaterAmount;
   vegAmount:   VegAmount;
+  /** What the land round the city is mostly like (sim/countryside.ts). Only with ?annex=1; left out otherwise. */
+  countryside?: CountrysideKind;
   mapType:     MapType;
   /** Disasters (DISASTERS_DESIGN.md): Off unless the player picks otherwise. */
   disasters: DisasterLevel;
@@ -29,6 +32,7 @@ export class NewGameDialog {
   private selectedSize = 'medium';
   private selectedWater: WaterAmount = 'medium';
   private selectedVeg: VegAmount = 'low';
+  private selectedCountry: CountrysideKind = 'farmland';
   private selectedMap: MapType = 'random';
   private selectedDisasters: DisasterLevel = 'off';
 
@@ -89,6 +93,16 @@ export class NewGameDialog {
       });
     });
 
+    // Countryside: only in a game with land to buy (?annex=1).
+    if (!ANNEX) this.el.querySelector<HTMLElement>('[data-country]')?.closest<HTMLElement>('.field')?.style.setProperty('display', 'none');
+    this.el.querySelectorAll<HTMLButtonElement>('[data-country]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.selectedCountry = btn.dataset.country as CountrysideKind;
+        this.el.querySelectorAll('[data-country]').forEach(b =>
+          b.classList.toggle('active', b === btn));
+      });
+    });
+
     // Disasters: paused, so the choice shows only with ?debug=true and a new city is Off.
     if (!DEBUG) this.el.querySelector<HTMLElement>('[data-disasters]')?.closest<HTMLElement>('.field')?.style.setProperty('display', 'none');
     this.el.querySelectorAll<HTMLButtonElement>('[data-disasters]').forEach(btn => {
@@ -113,7 +127,7 @@ export class NewGameDialog {
       const seed = seedInput ? (parseInt(seedInput, 10) >>> 0) : (Math.random() * 0xFFFFFFFF) >>> 0;
       const { width, height } = SIZE_MAP[this.selectedSize];
       this.hide();
-      this.onStart({ width, height, seed, waterAmount: this.selectedWater, vegAmount: this.selectedVeg, mapType: this.selectedMap, disasters: this.selectedDisasters, ...(this.selectedSize === 'tutorial' ? { blank: true } : {}) });
+      this.onStart({ width, height, seed, waterAmount: this.selectedWater, vegAmount: this.selectedVeg, ...(ANNEX ? { countryside: this.selectedCountry } : {}), mapType: this.selectedMap, disasters: this.selectedDisasters, ...(this.selectedSize === 'tutorial' ? { blank: true } : {}) });
     });
   }
 }

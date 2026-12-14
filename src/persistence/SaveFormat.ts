@@ -50,6 +50,8 @@ export interface SaveMeta {
     width: number;
     height: number;
     waterAmount: 'low' | 'medium' | 'high';
+    /** The New City "Countryside" choice, in a game with land to buy. Added without a version bump: missing = not chosen. */
+    countryside?: 'farmland' | 'mixed' | 'dry';
   };
   /**
    * The camera when it was saved: the tile at the middle of the view and the zoom (persistence/savedView.ts).
