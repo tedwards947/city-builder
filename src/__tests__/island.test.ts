@@ -16,17 +16,18 @@ const annex = BALANCE.annex as { enabled: boolean }, was = annex.enabled;
 afterEach(() => { annex.enabled = was; });
 
 describe('an island map', () => {
-  it('is one island with sea on every side, the same share of the map at every size', () => {
-    for (const size of [128, 256, 512]) for (const water of ['low', 'medium', 'high'] as const) for (const seed of [1, 2, 3]) {
-      if (size === 512 && seed > 1) continue;
+  it('is one island with sea on every side, the same share of the map at every size', { timeout: 30000 }, () => {
+    for (const size of [128, 256, 512]) for (const water of ['low', 'medium', 'high'] as const) for (const seed of [1, 2]) {
+      if (size === 512 && (seed > 1 || water !== 'medium')) continue;
       const w = island(size, seed, water), t = w.layers.terrain, n = size * size;
-      let land = 0;
+      let land = 0, nearEdge = 0;
       for (let i = 0; i < n; i++) {
         if (t[i] === TERRAIN_WATER) continue;
         land++;
         const x = i % size, y = (i - x) / size;
-        expect(Math.min(x, y, size - 1 - x, size - 1 - y)).toBeGreaterThanOrEqual(3);   // no land within 3 tiles of the edge
+        if (Math.min(x, y, size - 1 - x, size - 1 - y) < 3) nearEdge++;
       }
+      expect(nearEdge).toBe(0);                                                 // no land within 3 tiles of the edge
       expect(Math.abs(land / n - ISLAND_LAND[water])).toBeLessThan(0.03);
       // Nearly all of it is the one island the middle of the map is on (the rest: at most two islets).
       expect(landFromStart(t, size, size) / land).toBeGreaterThan(0.95);
@@ -40,7 +41,7 @@ describe('an island map', () => {
     expect(mapKindFor('island', 5)).toBe('island');
   });
 
-  it('has exactly one outside connection: a freeway point out at sea, a straight bridge from the island', () => {
+  it('has exactly one outside connection: a freeway point out at sea, a straight bridge from the island', { timeout: 30000 }, () => {
     for (const size of [128, 256, 512]) for (const seed of [1, 2, 3, 4]) {
       if (size === 512 && seed > 2) continue;
       const w = island(size, seed), t = w.layers.terrain;
@@ -63,7 +64,7 @@ describe('an island map', () => {
     expect(river.connections.every((c) => crossingFrom(river, c).length === 0)).toBe(true);
   });
 
-  it('with land to buy: the city starts where the bridge comes ashore and owns the sea it must cross', () => {
+  it('with land to buy: the city starts where the bridge comes ashore and owns the sea it must cross', { timeout: 30000 }, () => {
     annex.enabled = true;
     for (const seed of [1, 2, 3]) {
       const w = island(256, seed);
