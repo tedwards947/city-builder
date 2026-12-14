@@ -1047,6 +1047,8 @@ const statPCRate = document.getElementById('stat-pc-rate')!;
 const statPCTrend = document.getElementById('stat-pc-trend')!;
 const pcTrendShown = new SteadyTrend();
 const pcBar     = document.getElementById('pc-bar')!;
+/** What the PC bar was last given (its width and colour): written only on a change. */
+const pcBarShown = { width: '100%', colour: '' };
 const statMoney = document.getElementById('stat-money')!;
 const statMoneyTrend = document.getElementById('stat-money-trend')!;
 if (DEBUG) {
@@ -1587,8 +1589,13 @@ function updatePanels(now: number): void {
   statPCRate.classList.toggle('draining', draining);
   statPC.classList.toggle('draining', draining);
   pcBar.classList.toggle('draining', draining);
-  (pcBar as HTMLElement).style.width = Math.max(0, Math.min(100, (pc / pcMax) * 100)).toFixed(1) + '%';
-  (pcBar as HTMLElement).style.background = pcOver ? '#c9fff1' : pc < pcMax * 0.2 ? '#e07070' : pc < pcMax * 0.5 ? '#e0b050' : '#7dd8c0';
+  // In whole percent, and written only when that changes: the bar's width has a 0.3 s transition, and PC creeps a
+  // little every tick, so a finer width started a layout-and-paint animation of the stats box twice a second at
+  // 1× (~24 layouts a second for a change under a pixel; ENGINEER 3, battery, 2026-12-14).
+  const pcWidth = Math.round(Math.max(0, Math.min(100, (pc / pcMax) * 100))) + '%';
+  if (pcBarShown.width !== pcWidth) { pcBarShown.width = pcWidth; (pcBar as HTMLElement).style.width = pcWidth; }
+  const pcColour = pcOver ? '#c9fff1' : pc < pcMax * 0.2 ? '#e07070' : pc < pcMax * 0.5 ? '#e0b050' : '#7dd8c0';
+  if (pcBarShown.colour !== pcColour) { pcBarShown.colour = pcColour; (pcBar as HTMLElement).style.background = pcColour; }
   setHud(statMoney, formatMoney(state.world.budget.money));
   statMoney.classList.toggle('negative', state.world.budget.money < 0);
   // Trend arrow: green up while earning, red down while spending; doubled when the gap is large.
