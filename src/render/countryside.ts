@@ -125,20 +125,9 @@ export function countryside(world: World): Countryside | null {
       for (const [x, y] of yard) tiles[y * W + x] = C_YARD;
     }
   }
-  // A field is not cut by a plot's border (owner, 2026-12-14): in a cell a farm works, every open tile is field,
-  // whichever side of the border it lies (zoned land, lanes and trees aside).
-  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-    let kind = 0;
-    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD) && !kind; ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) { const v = tiles[ty * W + tx]; if (v === C_FIELD || v === C_DULL) { kind = v; break; } }
-    if (!kind) continue;
-    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) {
-      const i = ty * W + tx;
-      if (!tiles[i] && open(tx, ty) && L.vegetation[i] === 0 && L.zone[i] === 0 && !lane(tx, ty)) tiles[i] = kind;
-    }
-  }
   // No confetti (owner, 2026-12-14: a farm in woodland was "way too gorey"): a field tile with fewer than two field
-  // tiles beside it is left as plain ground, a few times over, so only solid blocks of crop show. (It is still a
-  // field to the simulation; the picture just does not speckle.)
+  // tiles beside it is left as plain ground. The simulation now drops such crumbs itself and keeps fields to whole
+  // cells, never split by a plot border (sim/farmland.ts, #891), so this is a guard that finds little to do.
   for (let pass = 0; pass < 3; pass++) {
     const drop: number[] = [];
     for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
