@@ -52,8 +52,7 @@ export function pcActionForTool(tool: Tool, tx: number, ty: number, world?: Worl
   if (roadClass !== undefined) return { type: 'road', tx, ty, roadClass };
   const level = trackLevelForTool(tool);
   if (level !== undefined) return { type: 'track', tx, ty, level };
-  // (The farmstead is not in the Toolbar's kind table, so it is named here.)
-  const kind = tool === 'farmstead' ? BUILDING_FARMSTEAD : buildingKindForTool(tool);
+  const kind = buildingKindForTool(tool);
   // A building on several tiles is held by its middle; the engine wants its anchor.
   if (kind !== undefined) {
     if (world) { const p = placementFor(world, kind, tx, ty); return { type: 'building', tx: p.tx, ty: p.ty, kind, rot: p.rot }; }
@@ -143,7 +142,6 @@ export function hoverPcPreview(
   return { at: tile, building: action.type === 'building' ? { kind: action.kind, tx: action.tx, ty: action.ty, rot: action.rot } : undefined, rings, tints: nuisanceTints(q), label, ok: q.affordable,
     note: farm ? [farm.newFields > 0 ? t('ui.hud.farmNewFields', { n: farm.newFields.toLocaleString('en-US') }) : t('ui.hud.farmNoNewFields'), ...(farm.connected ? [] : [t('ui.hud.farmNoStreet')])].join(' · ')
       : quiet ? undefined : (offRoad && q.affordable ? t(action.type === 'building' && isUtilityKind(action.kind) ? 'ui.hud.noRoadUtility' : 'ui.hud.noRoad') : pcNote(q, world)),
-    ...(farm ? { money: '$' + (BALANCE.buildings[BUILDING_FARMSTEAD]?.cost ?? 0).toLocaleString('en-US') } : {}),   // (no Toolbar kind entry, so main.ts adds no price of its own)
     warning: farm ? farm.newFields === 0 || !farm.connected : offRoad && q.affordable,
   };
 }
