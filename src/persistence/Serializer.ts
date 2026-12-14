@@ -3,6 +3,7 @@
 
 import { adoptCountryRoads } from '../sim/countryRoads';
 import { packAnnex, unpackAnnex } from '../sim/annex';
+import { packFarmPlans, unpackFarmPlans } from '../sim/farmland';
 import { cleanDistricts, packDistrictPatches, unpackDistrictPatches } from '../sim/districts';
 import { cleanLots } from '../sim/lots';
 import { World, type TerrainOptions } from '../sim/World';
@@ -57,6 +58,7 @@ export function serialize(world: World): WorldSnapshot {
     ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
     ...(packDistrictPatches(world) ? { districtPatches: packDistrictPatches(world)! } : {}),
     ...(world.annex ? { annex: packAnnex(world)! } : {}),
+    ...(packFarmPlans(world).length > 0 ? { farms: packFarmPlans(world) } : {}),
     ...(world.nextHappeningId !== 1 ? { nextHappeningId: world.nextHappeningId } : {}),
     ...(world.disasters !== 'off' ? { disasters: world.disasters } : {}),
     ...(world.disasterNotBefore !== 0 ? { disasterNotBefore: world.disasterNotBefore } : {}),
@@ -148,6 +150,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.districts = cleanDistricts(snapshot.namedDistricts, snapshot.width * snapshot.height);
   world.districtOwn = unpackDistrictPatches(world, snapshot.districtPatches);
   world.annex = unpackAnnex(world, snapshot.annex);
+  world.farmPlans = unpackFarmPlans(world, snapshot.farms);
   adoptCountryRoads(world);   // a save from when country roads were real street tiles (sim/countryRoads.ts)
   world.nextHappeningId = Math.max(1, Math.floor(Number(snapshot.nextHappeningId) || 1), ...world.happenings.map((h) => h.id + 1));
   world.disasters = cleanLevel(snapshot.disasters);

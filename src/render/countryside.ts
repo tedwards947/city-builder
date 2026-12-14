@@ -119,6 +119,8 @@ export function countryside(world: World): Countryside | null {
   const tiles = new Uint8Array(W * H), steads: Countryside['steads'] = [];
   // The city's own fields, and the yards of its farmsteads (the building is drawn over its yard).
   if (fs.any) for (let i = 0; i < W * H; i++) if (fs.state[i]) tiles[i] = fs.state[i] === 2 ? C_FIELD : C_DULL;
+  // A farmstead's driveway (FarmStatus.drive): a dirt track, the engine's placeholder until graphics paints its own.
+  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.drive[i]) tiles[i] = C_LANE;
   for (const b of world.buildings) if (b.kind === BUILDING_FARMSTEAD) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (b.tx + dx < W && b.ty + dy < H) tiles[(b.ty + dy) * W + b.tx + dx] = C_YARD;
   if (a.farmsteads && a.farmsteads.length) {
     // The engine's countryside farmsteads and their would-be fields.

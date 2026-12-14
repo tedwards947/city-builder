@@ -8,6 +8,7 @@ import { ZONE_NONE, ROAD_NONE, RAIL_SURFACE, BUILDING_NONE } from '../sim/consta
 import { BALANCE } from '../data/balance';
 import { RemoveFreewayCommand } from './BuildFreewayCommand';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
+import { drivewayAt } from '../sim/farmland';
 
 export class BulldozeCommand extends Command {
   private readonly tx: number;
@@ -21,6 +22,8 @@ export class BulldozeCommand extends Command {
   private station: BuildingEntity | null = null;
   // The freeway removal this did, if the tile had only a freeway over it.
   private freeway: RemoveFreewayCommand | null = null;
+  // The farmstead driveway this took away, if that is all it did: the farmstead's anchor and the tiles it had.
+  private driveway: { anchor: number; drive: number[] } | null = null;
 
   constructor(tx: number, ty: number) {
     super();
@@ -48,10 +51,26 @@ export class BulldozeCommand extends Command {
     }
     this.station = null;
     this.freeway = null;
+    this.driveway = null;
     if (world.layers.zone[i] === ZONE_NONE &&
         world.layers.roadClass[i] === ROAD_NONE &&
         (world.layers.rail[i] & RAIL_SURFACE) === 0 &&   // a subway underneath is not the bulldozer's (RemoveSubwayCommand)
         world.layers.building[i] === BUILDING_NONE) {
+      // Nothing on the ground but a farmstead's driveway (sim/farmland.ts): the whole driveway goes, and the
+      // farmstead is cut off unless a road is beside it.
+      const farm = world.layers.freeway[i] === 0 ? drivewayAt(world, i) : -1;
+      if (farm >= 0) {
+        const plan = world.farmPlans.get(farm)!;
+        this.driveway = { anchor: farm, drive: plan.drive };
+        world.farmPlans.set(farm, { corner: plan.corner, drive: [] });
+        world.fieldVersion++;
+        this.snaps = null;
+        this.pcCharges = NO_PC_CHARGES;
+        this.cost = BALANCE.costs.bulldoze;
+        world.budget.money -= this.cost;
+        world.events.emit('tileCleared', { tx: this.tx, ty: this.ty, displacedPopulation: 0, pcCost: 0, pcReward: 0, hadBuilding: BUILDING_NONE, hadZone: ZONE_NONE, devLevel: 0 });
+        return true;
+      }
       // Nothing on the ground. A freeway overhead goes now (its whole pair or corner); while a road or
       // track is under it, the bulldozer takes that first and the freeway stays.
       const freeway = new RemoveFreewayCommand(this.tx, this.ty);
@@ -98,6 +117,11 @@ export class BulldozeCommand extends Command {
   undo(world: World): void {
     if (this.station) world.restoreOverheadStation(this.station);
     if (this.freeway) { this.freeway.undo(world); this.freeway = null; }
+    if (this.driveway) {
+      const plan = world.farmPlans.get(this.driveway.anchor);
+      if (plan) { world.farmPlans.set(this.driveway.anchor, { corner: plan.corner, drive: this.driveway.drive }); world.fieldVersion++; }
+      this.driveway = null;
+    }
     if (this.snaps) restoreTiles(world, this.snaps);
     world.budget.money += this.cost;
     // Reverses both costs and rewards.
