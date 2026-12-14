@@ -53,7 +53,10 @@ export class DebtUi {
       ofLimit: t('ui.debt.ofLimit'), overLimit: t('ui.debt.overLimit'), voteIn: t('ui.debt.voteIn'), voteIn1: t('ui.debt.voteIn1'),
     });
     // Rewrite the DOM only when something it shows has changed.
-    const sig = [hud.show, hud.tone, hud.countdown, hud.label, hud.fill.toFixed(3), s.daysLeft, s.gameOver, Math.round(s.limit)].join('|');
+    // With the meter hidden and no countdown nothing of it shows, so the limit moving (it follows the city's
+    // income: about 0.7 times a second in a 40k city) is no reason to write the same hidden row again.
+    const sig = !hud.show && s.daysLeft === null && !s.gameOver ? 'none'
+      : [hud.show, hud.tone, hud.countdown, hud.label, hud.fill.toFixed(3), s.daysLeft, s.gameOver, Math.round(s.limit)].join('|');
     if (sig !== this.sig) {
       this.sig = sig;
       this.meter.hidden = !hud.show;

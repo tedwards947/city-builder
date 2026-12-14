@@ -1229,8 +1229,12 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   // Also while the renderer has pictures left to make (hasWork): they are made a few a frame.
   const moving = keyPanning || camera.x !== drawn.x || camera.y !== drawn.y || camera.zoom !== drawn.zoom
     || ((titleUp || tourPreview) && tour.gliding(now)) || renderer.hasWork();   // the tour rests still for seconds at each spot: only its flights are live
+  // Chunks the simulation dirtied count only once no tick is in hand: a tick spread over several frames would
+  // otherwise draw the map 2–4 times a tick, each time partway through (ENGINEER 3's 1× audit, 2026-12-14: a
+  // 100k city went from 8.6 to 6.3 draws a second, CPU from 52 to 42%). Growth shows when its tick ends (w.tick
+  // moves then). What the player does draws at once whatever the tick: every command moves history.changes.
   const changed = w !== drawn.world || w.tick !== drawn.tick || state.history.changes !== drawn.changes || titleUp !== drawn.title
-    || w.grid.dirtyChunks.size > 0 || state.transit.settlingAfterEdit;
+    || (w.grid.dirtyChunks.size > 0 && !state.scheduler.inTick) || state.transit.settlingAfterEdit;
   // The rate the last draw's moving things need (render/frameReport.ts: 30 with cars in view, 10 with only
   // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay and the tutorial draw by the
   // clock outside that report: the full ambient rate for them. (The city behind the title is the renderer's.)
