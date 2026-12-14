@@ -257,7 +257,7 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
     ctx.save(); ctx.clip(path);
     if (role === ROLE_PASTURE) paintPasture(ctx, cx, cy, fx, fy, w, h, ts, farm, season, fade, detail, inField, X, Y);
     else if (role === ROLE_FEEDLOT) paintFeedlot(ctx, cx, cy, fx, fy, w, h, ts, fade, detail);
-    else if (role === ROLE_PENS) paintPens(ctx, cx, cy, ts, season, fade, detail, inField, X, Y);
+    else if (role === ROLE_PENS) paintPens(ctx, cx, cy, fx, fy, w, h, ts, season, fade, detail, inField, X, Y);
     else paintCrop(ctx, cx, cy, fx, fy, w, h, ts, season, fade, detail);
     if (dull && detail) { ctx.fillStyle = 'rgba(110,120,70,0.55)'; for (let q = 0; q < 90; q++) ctx.fillRect(fx + hash(cx, cy, 200 + q) * w, fy + hash(cy, cx, 300 + q) * h, ts * 0.12, ts * 0.12); }
     ctx.restore();
@@ -461,18 +461,76 @@ function paintFeedlot(ctx: CanvasRenderingContext2D, cx: number, cy: number, fx:
   }
 }
 
-/** Pig pens: 2 × 2-tile muddy pens, each with an A-frame hut, pigs about (huddled in their huts in winter). */
-function paintPens(ctx: CanvasRenderingContext2D, cx: number, cy: number, ts: number, season: string, fade: Fade, detail: boolean, inField: (tx: number, ty: number) => boolean, X: (tx: number) => number, Y: (ty: number) => number): void {
-  for (let ty = cy * FIELD; ty < cy * FIELD + FIELD; ty += 2) for (let tx = cx * FIELD; tx < cx * FIELD + FIELD; tx += 2) {
-    if (!inField(tx, ty)) continue;
-    const x = X(tx), y = Y(ty), w = X(tx + 2) - x, h = Y(ty + 2) - y;
-    ctx.fillStyle = rgb(fade(season === 'winter' ? [136, 116, 92] : (tx + ty) % 4 ? [138, 108, 78] : [150, 120, 86])); ctx.fillRect(x, y, w, h);
-    if (!detail) continue;
-    ctx.strokeStyle = rgb(fade([96, 72, 52])); ctx.lineWidth = Math.max(1, ts * 0.05); ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    const hx = x + w * 0.15, hy = y + h * 0.2, hw = ts * 0.5, hl = ts * 0.7;
-    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.fillRect(hx + ts * 0.1, hy + ts * 0.1, hw, hl);
-    ctx.fillStyle = rgb(fade([150, 154, 160])); ctx.fillRect(hx, hy, hw / 2, hl); ctx.fillStyle = rgb(fade([186, 190, 196])); ctx.fillRect(hx + hw / 2, hy, hw / 2, hl);
-    if (season !== 'winter' && ts >= 8) for (let q = 0; q < 3; q++) beast(ctx, x + w * (0.45 + 0.4 * hash(tx, ty, q)), y + h * (0.25 + 0.6 * hash(ty, tx, q + 5)), ts, 'pigs', tx * 7 + ty + q, fade);
+/**
+ * Free-range pigs (owner, 2026-12-15: the old rows of pens read as a factory farm): a grass paddock with a few blocky
+ * mud wallows, 5 to 7 A-frame huts dotted about, and a dozen or so pigs roaming (in their huts in winter, noses out).
+ * Everything sits at least two tiles in from the cell's edge, clear of the hedge and fence.
+ */
+function paintPens(ctx: CanvasRenderingContext2D, cx: number, cy: number, fx: number, fy: number, w: number, h: number, ts: number, season: string, fade: Fade, detail: boolean, inField: (tx: number, ty: number) => boolean, X: (tx: number) => number, Y: (ty: number) => number): void {
+  const winter = season === 'winter', g: RGB = winter ? [138, 146, 104] : [140, 170, 90];
+  ctx.fillStyle = rgb(fade(g)); ctx.fillRect(fx, fy, w, h);
+  if (!detail) return;
+  ctx.fillStyle = rgb(fade([g[0] * 0.95, g[1] * 0.95, g[2] * 0.95])); for (let y = fy; y < fy + h; y += ts * 4) ctx.fillRect(fx, y, w, ts * 2);
+  const ox = cx * FIELD, oy = cy * FIELD, inner = (tx: number, ty: number) => tx >= ox + 2 && ty >= oy + 2 && tx < ox + FIELD - 2 && ty < oy + FIELD - 2 && inField(tx, ty);
+  const TX = (t: number) => X(Math.floor(t)) + (t - Math.floor(t)) * ts, TY = (t: number) => Y(Math.floor(t)) + (t - Math.floor(t)) * ts;
+  // Wallows: 2 to 4 small ones, well apart, each a 2 or 3 × 2 block with a one-tile bite or nub so no two look alike.
+  const mud = new Set<number>(), wallows: [number, number][] = [];
+  const nw = 2 + Math.floor(hash(cx, cy, 80) * 3);
+  for (let i = 0; i < 12 && wallows.length < nw; i++) {
+    const wx = ox + 3 + Math.floor(hash(cx, cy, 81 + i) * (FIELD - 7)), wy = oy + 3 + Math.floor(hash(cy, cx, 95 + i) * (FIELD - 7));
+    if (wallows.some(([ax, ay]) => Math.max(Math.abs(ax - wx), Math.abs(ay - wy)) < 5)) continue;
+    const ww = 2 + Math.floor(hash(i, cx, 89) * 2), tiles: [number, number][] = [];
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < ww; dx++) tiles.push([wx + dx, wy + dy]);
+    const r = hash(cx, i, 91);
+    if (r < 0.35) tiles.splice(Math.floor(hash(cy, i, 92) * tiles.length), 1);   // a bite out of a corner or edge
+    else if (r < 0.75) tiles.push([wx + Math.floor(hash(i, cy, 93) * ww), hash(cx, cy, 94 + i) < 0.5 ? wy - 1 : wy + 2]);   // a nub on top or below
+    let any = false;
+    for (const [tx, ty] of tiles) if (inner(tx, ty)) { mud.add(ty * 4096 + tx); any = true; }
+    if (any) wallows.push([wx + 0.5 + Math.floor(ww / 2) * 0.5, wy + 1]);
+  }
+  ctx.fillStyle = rgb(fade(winter ? [130, 110, 86] : [146, 114, 80]));
+  for (const k of mud) { const tx = k % 4096, ty = Math.floor(k / 4096); ctx.fillRect(X(tx), Y(ty), X(tx + 1) - X(tx), Y(ty + 1) - Y(ty)); }
+  // A wet puddle in each wallow (one tile, darker).
+  ctx.fillStyle = rgb(fade(winter ? [114, 98, 82] : [118, 90, 64]));
+  for (const [wx, wy] of wallows) { const tx = Math.floor(wx), ty = Math.floor(wy); if (mud.has(ty * 4096 + tx)) ctx.fillRect(X(tx) + ts * 0.15, Y(ty) + ts * 0.2, ts * 0.7, ts * 0.6); }
+  // Huts: 5 to 7 corrugated A-frames, loosely spaced (at least 3 tiles apart), never on the mud, door facing a way of its own.
+  const huts: [number, number, boolean][] = [], want = 5 + Math.floor(hash(cx, cy, 100) * 3);
+  for (let q = 0; q < 40 && huts.length < want; q++) {
+    const hx = ox + 2 + hash(cx, cy, 101 + q) * (FIELD - 5), hy = oy + 2 + hash(cy, cx, 151 + q) * (FIELD - 5);
+    if (!inner(Math.floor(hx), Math.floor(hy)) || !inner(Math.floor(hx + 1), Math.floor(hy + 1)) || mud.has(Math.floor(hy) * 4096 + Math.floor(hx))) continue;
+    if (huts.some(([ax, ay]) => Math.max(Math.abs(ax - hx), Math.abs(ay - hy)) < 3)) continue;
+    huts.push([hx, hy, hash(Math.floor(hx * 7), Math.floor(hy * 5), 102) < 0.45]);
+  }
+  for (const [hx, hy, across] of huts) {
+    const x = TX(hx), y = TY(hy), hw = ts * (across ? 0.8 : 0.56), hl = ts * (across ? 0.56 : 0.8);
+    ctx.fillStyle = 'rgba(30,40,20,0.3)'; ctx.fillRect(x + ts * 0.12, y + ts * 0.12, hw, hl);
+    // Two roof slopes either side of the ridge, the shaded one on the right or below.
+    ctx.fillStyle = rgb(fade([188, 192, 196]));
+    if (across) ctx.fillRect(x, y, hw, hl / 2); else ctx.fillRect(x, y, hw / 2, hl);
+    ctx.fillStyle = rgb(fade([146, 150, 158]));
+    if (across) ctx.fillRect(x, y + hl / 2, hw, hl / 2); else ctx.fillRect(x + hw / 2, y, hw / 2, hl);
+    // The open end, dark, with straw on the ground before it.
+    const d = ts * 0.14;
+    ctx.fillStyle = rgb(fade([214, 190, 120]));
+    if (across) ctx.fillRect(x + hw, y + hl * 0.1, d * 1.6, hl * 0.8); else ctx.fillRect(x + hw * 0.1, y + hl, hw * 0.8, d * 1.6);
+    ctx.fillStyle = rgb(fade([70, 62, 56]));
+    if (across) ctx.fillRect(x + hw - d * 0.6, y + hl * 0.25, d * 0.6, hl * 0.5); else ctx.fillRect(x + hw * 0.25, y + hl - d * 0.6, hw * 0.5, d * 0.6);
+    // In winter the pigs are inside: a pink snout looks out of about half the doors.
+    if (winter && ts >= 8 && hash(Math.floor(hx), Math.floor(hy), 103) < 0.5) {
+      ctx.fillStyle = rgb(fade([236, 176, 170]));
+      if (across) ctx.fillRect(x + hw, y + hl * 0.35, d, hl * 0.3); else ctx.fillRect(x + hw * 0.35, y + hl, hw * 0.3, d);
+    }
+  }
+  if (winter || ts < 8) return;
+  // Pigs: 10 to 15 roaming, about a third of them lolling in a wallow (muddied).
+  const pigs = 10 + Math.floor(hash(cx, cy, 110) * 6), muddy: Fade = (q) => fade([q[0] * 0.6 + 50, q[1] * 0.55 + 40, q[2] * 0.5 + 30]);
+  for (let q = 0; q < pigs; q++) {
+    const inMud = q % 3 === 0 && wallows.length > 0;
+    const [wx, wy] = inMud ? wallows[q % wallows.length] : [0, 0];
+    const px = inMud ? wx + (hash(q, cx, 111) - 0.5) * 1.6 : ox + 2.5 + hash(cx, q, 112) * (FIELD - 5), py = inMud ? wy + (hash(cy, q, 113) - 0.5) * 1.4 : oy + 2.5 + hash(q, cy, 114) * (FIELD - 5);
+    if (!inner(Math.floor(px), Math.floor(py))) continue;
+    if (huts.some(([ax, ay]) => px > ax - 0.3 && px < ax + 1.2 && py > ay - 0.2 && py < ay + 1.1)) continue;
+    beast(ctx, TX(px), TY(py), ts, 'pigs', cx * 97 + cy * 13 + q, inMud && mud.has(Math.floor(py) * 4096 + Math.floor(px)) ? muddy : fade);
   }
 }
 
