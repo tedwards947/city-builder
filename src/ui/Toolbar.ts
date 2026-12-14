@@ -250,6 +250,7 @@ const BUILDING_KIND: Partial<Record<Tool, number>> = {
   police: BUILDING_POLICE, fire: BUILDING_FIRE, school: BUILDING_SCHOOL,
   hospital: BUILDING_HOSPITAL, park: BUILDING_PARK,
   freewayRamp: 34, freewayEnd: 35, freewayCloverleaf: 37,   // BUILDING_FREEWAY_RAMP, _END, _CLOVERLEAF (sim/constants.ts)
+  farmstead: 100,   // BUILDING_FARMSTEAD (sim/farmland.ts): its price and upkeep in the tooltip
 };
 /** Flat per-tile prices, read when asked so a change to BALANCE shows at once. */
 function flatCost(tool: Tool): number | undefined {
