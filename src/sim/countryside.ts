@@ -21,7 +21,9 @@
 //   What shows   groundAt: on land not owned, the ground as made. On land the city owns, desert and scrub keep
 //                their look (owner: "no lawn; lawns come with buildings"); farmland, grass and forest show nothing
 //                of their own (the city's fields are its farmsteads': sim/farmland.ts; its woods are its trees).
-//   Play         Nothing in the simulation reads the ground yet.
+//   The brush    The player may paint the ground of the city's own land Grass, Scrub or Desert, a patch at a time
+//                (groundQuote; commands/PaintGroundCommand.ts). Looks only.
+//   Play         Nothing in the simulation reads the ground: farms work on any of it (owner, 2026-12-15).
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
@@ -256,6 +258,40 @@ export function groundAt(world: World, i: number): Ground {
   const W = world.grid.width, x = i % W, q = Math.floor(((i - x) / W) / a.size) * a.cols + Math.floor(x / a.size);
   const g = a.ground[q] as Ground;
   return a.owned[a.plotOf[q]] !== 1 || g === GROUND_DESERT || g === GROUND_SCRUB ? g : GROUND_NONE;
+}
+
+/** What the Ground brush paints (commands/PaintGroundCommand.ts). */
+export type PaintGround = typeof GROUND_GRASS | typeof GROUND_SCRUB | typeof GROUND_DESERT;
+/** How green a ground type is, for the brush's price: desert 0, scrub 1, the rest 2. */
+const greenness = (g: number): number => g === GROUND_DESERT ? 0 : g === GROUND_SCRUB ? 1 : 2;
+
+/**
+ * What painting `tiles` (tile indices) with `ground` would do and cost: the patches of the ground's grid (4 × 4
+ * tiles) under them that are not all water and not that ground already, the dry tiles in those patches, and the
+ * price (BALANCE.annex.ground.paint: per dry tile; greener costs the target's price, drier or as green the cheap
+ * `drier`). Ownership is the command's business. Nothing in a game with no land to buy.
+ */
+export function groundQuote(world: World, tiles: readonly number[], ground: PaintGround): { patches: number[]; tiles: number; cost: number; affordable: boolean } {
+  const a = world.annex, out = { patches: [] as number[], tiles: 0, cost: 0, affordable: true };
+  if (!a) return out;
+  const P = BALANCE.annex.ground.paint, { width, height } = world.grid, n = width * height, seen = new Set<number>();
+  const price = ground === GROUND_GRASS ? P.grass : ground === GROUND_SCRUB ? P.scrub : P.desert;
+  for (const i of tiles) {
+    if (i < 0 || i >= n) continue;
+    const x = i % width, q = Math.floor(((i - x) / width) / a.size) * a.cols + Math.floor(x / a.size);
+    if (seen.has(q)) continue;
+    seen.add(q);
+    const now = a.ground[q];
+    if (now === GROUND_NONE || now === ground) continue;
+    let dry = 0;
+    const x0 = (q % a.cols) * a.size, y0 = Math.floor(q / a.cols) * a.size;
+    for (let y = y0; y < Math.min(height, y0 + a.size); y++) for (let tx = x0; tx < Math.min(width, x0 + a.size); tx++) if (world.layers.terrain[y * width + tx] !== TERRAIN_WATER) dry++;
+    out.patches.push(q);
+    out.tiles += dry;
+    out.cost += dry * (greenness(ground) > greenness(now) ? price : P.drier);
+  }
+  out.affordable = world.budget.money >= out.cost;
+  return out;
 }
 
 /** `ground` for a save: runs of (type, count) over the patches. */

@@ -1114,6 +1114,9 @@ export const BALANCE = {
       // (water is at most `narrow` of the tiles within `look` tiles: a river, not a lake's or the sea's shore),
       // each tile with this `chance`.
       riparian: { reach: 3, look: 9, narrow: 0.3, chance: 0.5 },
+      // The Ground brush (groundQuote; owner 2026-12-15: looks only, greening dearer). Money per dry tile painted:
+      // to a greener ground, that ground's price; to a drier one (or one as green), `drier`. PLACEHOLDERS.
+      paint: { grass: 40, scrub: 12, desert: 6, drier: 4 },
     },
     // Country roads and countryside farmsteads (sim/countryRoads.ts; docs/COUNTRYSIDE_ECOSYSTEM.md), made when the game starts.
     country: {
