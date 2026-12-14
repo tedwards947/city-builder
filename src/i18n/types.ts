@@ -413,7 +413,7 @@ export interface TranslationSchema {
       low: string;
       high: string;
       veg: string;
-      countryside: string; countryFarmland: string; countryMixed: string; countryDry: string;
+      countryside: string; countryFarmland: string; countryMixed: string; countryDry: string; countryVeryDry: string;
       disasters: string;
       disastersOff: string;
       disastersMild: string;

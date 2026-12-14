@@ -668,6 +668,7 @@
  "ui.newGame.countryFarmland": "Farmland",
  "ui.newGame.countryMixed": "Mixed",
  "ui.newGame.countryDry": "Dry",
+ "ui.newGame.countryVeryDry": "Very dry",
  "ui.newGame.disasters": "Disasters",
  "ui.newGame.disastersOff": "Off",
  "ui.newGame.disastersMild": "Mild",

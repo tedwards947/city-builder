@@ -25,7 +25,7 @@ const country = (w: World): number[] => { const r = w.annex!.roads; return r ? [
 const streetTiles = (w: World): number[] => [...w.layers.roadClass.keys()].filter((i) => w.layers.roadClass[i] === ROAD_STREET);
 
 describe('country roads', () => {
-  it('are on the section lines, on dry land the city does not own, all joined to the highway from the edge (or to the city\'s land, when the highway is all on it)', () => {
+  it('are on the section lines, on dry land the city does not own, all joined to the highway from the edge or to the city\'s land', () => {
     for (const seed of [5, 11, 23, 42]) {
       const w = game(seed), W = 256, mask = ownedMask(w)!, laid = country(w), roads = w.annex!.roads!;
       expect(laid.length).toBeGreaterThan(0);
@@ -40,13 +40,13 @@ describe('country roads', () => {
       expect(offLine).toBeLessThan(L);                              // at most the one spur to the highway
       // Every country road is reached from the highway over road tiles and country roads.
       const seen = new Uint8Array(W * W), queue: number[] = [];
-      const edgeStart = !w.layers.roadClass.some((r, i) => r === ROAD_HIGHWAY && mask[i] === 0);
-      for (let i = 0; i < W * W; i++) if (w.layers.roadClass[i] === ROAD_HIGHWAY || (edgeStart && mask[i] === 1)) { seen[i] = 1; queue.push(i); }
+      // (The roads also start from the edge of the city's own land, on every map: sim/countryRoads.ts.)
+      for (let i = 0; i < W * W; i++) if (w.layers.roadClass[i] === ROAD_HIGHWAY || mask[i] === 1) { seen[i] = 1; queue.push(i); }
       expect(queue.length).toBeGreaterThan(0);
       for (let h = 0; h < queue.length; h++) {
         const i = queue[h], x = i % W;
         for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
-          if (j >= 0 && j < W * W && !seen[j] && (roads[j] === 1 || (edgeStart && mask[j] === 1))) { seen[j] = 1; queue.push(j); }
+          if (j >= 0 && j < W * W && !seen[j] && roads[j] === 1) { seen[j] = 1; queue.push(j); }
         }
       }
       for (const i of laid) expect(seen[i]).toBe(1);

@@ -34,7 +34,7 @@ import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY, BUILDING_FARMSTEAD } from './con
 import { mulberry32 } from './rng';
 import { layCountryside, openCountryRoads } from './countryRoads';
 import { crossingFrom } from './connections';
-import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
+import { makeGround, fitTrees, patchGrid, packGround, unpackGround, GROUND_NONE, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
 
 export interface AnnexState {
   /** Patch size in tiles, and the patch grid. */
@@ -118,7 +118,7 @@ const DX8 = [-1, 1, 0, 0, -1, 1, -1, 1], DY8 = [0, 0, -1, 1, -1, -1, 1, 1];
  * Cut the map as it stands into plots (see the top of the file). From the map's seed and land alone, with a
  * generator of its own: `world.rng` is not touched, and the same map gives the same plots.
  */
-export function makePlots(world: World): Pick<AnnexState, 'size' | 'cols' | 'rows' | 'plotOf' | 'count'> {
+export function makePlots(world: World, ground?: Uint8Array): Pick<AnnexState, 'size' | 'cols' | 'rows' | 'plotOf' | 'count'> {
   const c = BALANCE.annex;
   const { width, height } = world.grid;
   const P = Math.max(1, Math.floor(BALANCE.districts.patchSize));
@@ -212,6 +212,31 @@ export function makePlots(world: World): Pick<AnnexState, 'size' | 'cols' | 'row
       if (bestN * 2 > around) next[q] = best;
     }
     plotOf.set(next);
+  }
+
+  // Farmland is sold by the field (owner 2026-12-15): where a field cell (16 × 16 tiles) is mostly farmland
+  // ground, the whole cell goes to the plot that has most of it. So a plot's border runs along the field grid
+  // there and cuts no field (a farmstead works whole cells only: sim/farmland.ts). Loose bits this leaves are
+  // tidied below with the rest.
+  if (ground && ground.length === n) {
+    const B = Math.max(1, Math.round(16 / P)), votes = new Map<number, number>();
+    for (let by = 0; by < rows; by += B) for (let bx = 0; bx < cols; bx += B) {
+      let farm = 0, land = 0, first = -1, split = false;
+      votes.clear();
+      for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) {
+        const q = y * cols + x;
+        // (The cell's water goes with its land: a farmstead works a cell only when every tile of it is in one plot.)
+        if (first < 0) first = plotOf[q]; else if (plotOf[q] !== first) split = true;
+        if (ground[q] === GROUND_NONE) continue;
+        land++;
+        if (ground[q] === GROUND_FARMLAND) farm++;
+        votes.set(plotOf[q], (votes.get(plotOf[q]) ?? 0) + 1);
+      }
+      if (!split || land === 0 || farm * 2 < land) continue;
+      let best = -1, bestN = 0;
+      for (const [k, v] of votes) if (v > bestN || (v === bestN && k < best)) { best = k; bestN = v; }
+      for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) plotOf[y * cols + x] = best;
+    }
   }
 
   // One piece each: a plot's loose bits (all but its largest piece) go to the plot they share the most edge with.
@@ -386,8 +411,11 @@ export function plots(world: World): PlotInfo[] {
  */
 export function startAnnex(world: World): void {
   if (!annexEnabled()) { world.annex = null; return; }
-  const made = makePlots(world);
-  const a: AnnexState = { ...made, owned: new Uint8Array(made.count), ground: makeGround(world, made), farmsteads: [], version: 1 };
+  // The ground first; then the trees are made to fit it; then the plots, whose borders follow the field grid in farmland.
+  const grid = patchGrid(world), ground = makeGround(world, grid);
+  fitTrees(world, { ...grid, ground });
+  const made = makePlots(world, ground);
+  const a: AnnexState = { ...made, owned: new Uint8Array(made.count), ground, farmsteads: [], version: 1 };
   world.annex = a;
   const info = plots(world), near = plotNeighbors(a);
   const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));

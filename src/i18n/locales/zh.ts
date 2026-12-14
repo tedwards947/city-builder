@@ -730,7 +730,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       low: "少",
       high: "多",
       veg: "植被",
-      countryside: "乡村", countryFarmland: "农田", countryMixed: "混合", countryDry: "干旱",
+      countryside: "乡村", countryFarmland: "农田", countryMixed: "混合", countryDry: "干旱", countryVeryDry: "极干旱",
       disasters: "灾害",
       disastersOff: "关闭",
       disastersMild: "轻度",

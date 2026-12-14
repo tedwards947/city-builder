@@ -1086,18 +1086,34 @@ export const BALANCE = {
     // What a plot costs (plotPrice). PLACEHOLDERS for the lab: money and political capital for the first plot
     // bought, each `growth` dearer per plot bought since; the money scaled by the plot's share of dry land, at least `minLandShare`.
     price: { money: 10000, pc: 20, growth: 0.5, minLandShare: 0.25 },
-    // Countryside (sim/countryside.ts): the ground type of land not yet owned. Scenery only. Forest is where the
-    // trees are; open land is farmland where its wetness reaches farmAt, else desert. PLACEHOLDERS.
+    // The countryside's ground (sim/countryside.ts; docs/COUNTRYSIDE_ECOSYSTEM.md; owner's answers 2026-12-15).
     ground: {
-      farmReach: 12,     // wetness from water: 1 beside it, falling to 0 this many patches away (12 = 48 tiles) [4–30]
-      noise: 0.7,        // …plus a slow noise (0–1) times this: pockets of farmland far from water, of desert nearer [0–1]
-      noiseCell: 8,      // the noise's grain, in patches [4–16]
-      // Farmland at this wetness or more (lower = more farmland) [0.05–0.9], by the New City "Countryside" choice
-      // (TerrainOptions.countryside; owner 2026-12-14: "too much desert", so Farmland is the default). Share of
-      // the open land that is farmland, 12 maps of three sizes, 2026-12-14: farmland 85–97%, mixed 34–69% (what
-      // every map was until then), dry 8–48%.
-      farmAt: { farmland: 0.2, mixed: 0.45, dry: 0.7 },
+      // Moisture, 0–1 for every patch = base + range × rain + waterWet × nearness to water. Rain is one slope
+      // across the map (`slope` of it) plus a slow noise (grain: `noiseSpan` of the map's side).
+      slope: 0.4,
+      noiseSpan: 0.3,
+      waterReach: 10,    // wetness from water: 1 beside it, falling to 0 this many patches away (10 = 40 tiles) [4–30]
+      // By the New City "Countryside" choice (TerrainOptions.countryside). `desert`: the least and the most of
+      // the land that may be desert before the rules below take their share (owner 2026-12-15: Dry at most
+      // about 60%; Very dry about 85–90%, "imagine a desert island": there the sea barely wets the shore).
+      rain: {
+        farmland: { base: 0.3, range: 0.5, waterWet: 0.5, desert: [0, 0] },
+        mixed: { base: -0.1, range: 1.0, waterWet: 0.5, desert: [0, 0.35] },
+        dry: { base: 0.0, range: 0.4, waterWet: 0.5, desert: [0.3, 0.6] },
+        verydry: { base: -0.1, range: 0.3, waterWet: 0.2, desert: [0.84, 0.88] },
+      } as Record<'farmland' | 'mixed' | 'dry' | 'verydry', { base: number; range: number; waterWet: number; desert: [number, number] }>,
+      // The bands, by moisture: desert < scrubAt ≤ scrub < grassAt ≤ grass < farmAt ≤ farmland. The map's woods
+      // are forest where moisture is at least forestAt. (All four move together when `desert` moves scrubAt.)
+      scrubAt: 0.25, grassAt: 0.33, farmAt: 0.38, forestAt: 0.38,
+      scrubRing: 2,      // scrub at least this many patches wide lies between desert and anything greener (2 = 8 tiles) [1–4]
+      buffer: 3,         // desert comes no nearer than this many patches to forest (3 = 12 tiles) [1–6]
+      // Regions smaller than this many patches (16 tiles each) are given to the type around them.
+      minForest: 12, minDesert: 60, minFarm: 48, minScrub: 12,
       smoothPasses: 2,   // passes that give a patch the type most of the patches around it have [0–4]
+      // Trees along rivers (fitTrees; owner 2026-12-15): on grass within `reach` tiles of water that is NARROW
+      // (water is at most `narrow` of the tiles within `look` tiles: a river, not a lake's or the sea's shore),
+      // each tile with this `chance`.
+      riparian: { reach: 3, look: 9, narrow: 0.3, chance: 0.5 },
     },
     // Country roads and countryside farmsteads (sim/countryRoads.ts), made when the game starts. PLACEHOLDERS.
     country: {
