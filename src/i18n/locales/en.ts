@@ -76,6 +76,7 @@ export const en: TranslationSchema = {
       crime: "Crime: {value} ({label})",
       education: "Education: {value} ({label})",
       sickness: "Sickness: {value} ({label})",
+      regionalCover: { full: "Small town: regional police and hospital cover you.", fading: "Growing town: regional police and hospital cover you less as you grow." },
       recentDeathOne: "Recent death (1 day ago)",
       recentDeathMany: "Recent death ({n} days ago)",
       fireRisk: "Fire Risk: {value} ({label})",

@@ -15,6 +15,7 @@ import { doorTile } from '../../sim/lots';
 import type { World } from '../../sim/World';
 import { ZONE_NONE, ZONE_R, BUILDING_NONE } from '../../sim/constants';
 import { CJK_SANS } from '../canvasFont';
+import { alertsQuiet } from '../../sim/regionalCover';
 
 export type ProblemKind = 'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road';
 export const PROBLEM_KINDS: readonly ProblemKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road'];
@@ -43,14 +44,14 @@ export interface ProblemCluster {
   count: number;
 }
 
-/** True if the lot at `i` has a crime problem / sick residents worth showing above `min`. */
+/** True if the lot at `i` has a crime problem / sick residents worth showing above `min`. Never in a town too small for these alerts (sim/regionalCover.ts). */
 export function crimeProblem(world: World, i: number, min = CRIME_MIN): boolean {
   const L = world.layers;
-  return L.crime[i] > min && L.zone[i] !== ZONE_NONE && L.devLevel[i] > 0;
+  return L.crime[i] > min && L.zone[i] !== ZONE_NONE && L.devLevel[i] > 0 && !alertsQuiet(world);
 }
 export function healthProblem(world: World, i: number, min = SICKNESS_MIN): boolean {
   const L = world.layers;
-  return L.sickness[i] > min && L.zone[i] === ZONE_R && L.devLevel[i] > 0 && L.abandoned[i] === 0;
+  return L.sickness[i] > min && L.zone[i] === ZONE_R && L.devLevel[i] > 0 && L.abandoned[i] === 0 && !alertsQuiet(world);
 }
 
 /** A zoned lot in use (not abandoned) that power / water does not reach. Empty lots count: they cannot grow. */

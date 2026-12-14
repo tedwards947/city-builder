@@ -1,6 +1,7 @@
 import type { World } from '../World';
 import { ZONE_R } from '../constants';
 import { BALANCE } from '../../data/balance';
+import { coverOf, alertsQuiet } from '../regionalCover';
 
 /**
  * HealthcareSystem manages citizen sickness and death events for residential zones.
@@ -27,6 +28,9 @@ export class HealthcareSystem {
     const recentDeath = world.layers.recentDeath;
     const abandoned = world.layers.abandoned;
     const b = BALANCE.healthcare;
+    // A small town is covered by the region's hospital (sim/regionalCover.ts): 0 with no cover.
+    const cover = coverOf(world);
+    const sicken = b.sicknessProbability * (1 - cover), ease = 1 - b.recoveryProbability * cover;
 
     const area = world.index.area(world);
     for (let y = area.y0; y <= area.y1; y++) {
@@ -48,10 +52,11 @@ export class HealthcareSystem {
           sickness[i]--;
         }
       } else {
-        // No hospital coverage: each tick has a chance to increase sickness by 1.
-        if (sickness[i] < 255 && world.rng() < b.sicknessProbability) {
-          sickness[i]++;
-        }
+        // No hospital coverage: each tick has a chance to increase sickness by 1. Under regional cover the chance
+        // is smaller, and there is a chance it eases by 1 instead (one roll either way, as with no cover).
+        const roll = sickness[i] < 255 || (cover > 0 && sickness[i] > 0) ? world.rng() : 1;
+        if (roll < sicken) { if (sickness[i] < 255) sickness[i]++; }
+        else if (cover > 0 && roll >= ease && sickness[i] > 0) sickness[i]--;
       }
 
       // Roll for a death event — chance scales with sickness level.
@@ -65,7 +70,7 @@ export class HealthcareSystem {
 
     // Emit healthcareCrisis when city-wide average sickness exceeds threshold (with cooldown).
     const cooldown = world.tick - this._lastCrisisAlertTick >= b.crisisCooldownTicks;
-    if (cooldown) {
+    if (cooldown && !alertsQuiet(world)) {
       let sicknessSum = 0;
       let sicknessCount = 0;
       let affectedTiles = 0;
