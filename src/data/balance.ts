@@ -1100,6 +1100,7 @@ export const BALANCE = {
       // The bands, by moisture: desert < scrubAt ≤ scrub < grassAt ≤ grass < farmAt ≤ farmland. The map's woods
       // are forest where moisture is at least forestAt.
       scrubAt: 0.25, grassAt: 0.33, farmAt: 0.38, forestAt: 0.38,
+      scrubRing: 2,      // scrub at least this many patches wide lies between desert and anything greener [1–4]
       buffer: 3,         // desert comes no nearer than this many patches to forest or water (3 = 12 tiles) [1–6]
       // Regions smaller than this many patches (16 tiles each) are given to the type around them.
       minForest: 12, minDesert: 60, minFarm: 48, minScrub: 12,

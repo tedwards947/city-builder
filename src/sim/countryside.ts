@@ -145,20 +145,10 @@ export function makeGround(world: World, a: Pick<AnnexState, 'size' | 'cols' | '
       if (to === GROUND_FARMLAND || g === GROUND_FARMLAND) ground[q] = to;
     }
   }
-  // The bands keep their order: desert touches only desert and scrub (a ring of scrub is put round it where it
-  // would touch anything greener), so it can never touch forest, farmland or water.
-  const ring: number[] = [];
-  for (let q = 0; q < n; q++) {
-    if (ground[q] !== GROUND_DESERT) continue;
-    const x = q % cols, y = (q - x) / cols;
-    for (let d = 0; d < 8; d++) {
-      const nx = x + DX8[d], ny = y + DY8[d];
-      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-      const g = ground[ny * cols + nx];
-      if (g !== GROUND_DESERT && g !== GROUND_SCRUB) { ring.push(q); break; }
-    }
-  }
-  for (const q of ring) ground[q] = GROUND_SCRUB;
+  // The bands keep their order: desert touches only desert and scrub (a ring of scrub `scrubRing` patches wide is
+  // put round it where it would come nearer anything greener), so it can never touch forest, farmland or water.
+  const green = steps(cols, rows, (q) => ground[q] !== GROUND_DESERT && ground[q] !== GROUND_SCRUB);
+  for (let q = 0; q < n; q++) if (ground[q] === GROUND_DESERT && green[q] <= G.scrubRing) ground[q] = GROUND_SCRUB;
   return ground;
 }
 
