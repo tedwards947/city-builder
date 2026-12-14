@@ -14,17 +14,20 @@
 //   - vehicles: the rate the vehicle layer needs (the road traffic, drawn on a canvas of its own over the map:
 //     CanvasRenderer.renderVehicles). A frame that only needs this repaints that layer alone, not the map; fps
 //     above counts only what moves on the map itself. 0 when no car shows (or the player asked for reduced motion).
+//   - others: fps without the road traffic drawn on the map (noteRoadCars). When something else already redraws the
+//     map at the cars' rate (a pulsing request outline, a seaport's cranes), the vehicle layer only adds copies to
+//     every draw, so the renderer leaves the cars on the map for the next frame (CanvasRenderer.render).
 
-export interface FrameReport { fps: number; settling: boolean; vehicles: number }
+export interface FrameReport { fps: number; settling: boolean; vehicles: number; others: number }
 
 /** The report being filled in for the frame in progress (and, once it is drawn, the last frame's). */
-export const frameReport: FrameReport = { fps: 0, settling: false, vehicles: 0 };
+export const frameReport: FrameReport = { fps: 0, settling: false, vehicles: 0, others: 0 };
 
 /** Images still loading (artImage): until they are all in, every frame may show something new. */
 let artPending = 0;
 
 /** Start a new frame's report (CanvasRenderer.render). */
-export function beginFrameReport(): void { frameReport.fps = 0; frameReport.settling = artPending > 0; }
+export function beginFrameReport(): void { frameReport.fps = 0; frameReport.others = 0; frameReport.settling = artPending > 0; }
 
 /**
  * A new Image for the renderer's art, counted while it loads: the report says `settling` until every one is in, so a
@@ -45,6 +48,12 @@ export function noteVehicles(fps: number): void { frameReport.vehicles = fps; }
 
 /** Something time-driven was drawn that needs `fps` frames a second to look right. */
 export function noteMotion(fps: number): void {
+  if (fps > frameReport.others) frameReport.others = fps;
+  noteRoadCars(fps);
+}
+
+/** Road traffic drawn on the map itself (not on the vehicle layer): like noteMotion, but not counted in `others`. */
+export function noteRoadCars(fps: number): void {
   if (fps > frameReport.fps) frameReport.fps = fps;
   // Debug (`window.__frameWhy = []`): where the motion came from, to find what keeps a still view from resting.
   const why = (globalThis as { __frameWhy?: string[] }).__frameWhy;

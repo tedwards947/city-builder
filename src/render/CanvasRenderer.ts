@@ -10,7 +10,7 @@
 
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { heatStrength, drawHeatHaze } from './heatHaze';
-import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
+import { beginFrameReport, frameReport, noteMotion, noteRoadCars, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
@@ -349,6 +349,8 @@ export class CanvasRenderer {
   private readonly _carCovers: number[] = [];
   /** A scratch canvas for a big building's part over the roads behind it (_coversBehind). */
   private _bigScratch: HTMLCanvasElement | null = null;
+  /** Road tiles with traffic in the last full draw (the vehicle layer is used only while there are some). */
+  private _traffic = 0;
   private readonly _neighbourhoods = new NeighbourhoodOverlay();
   private readonly _districtMap = new DistrictMap();
 
@@ -397,12 +399,17 @@ export class CanvasRenderer {
 
   /** Draws one frame. The passes run back to front. */
   render(world: World, camera: Camera, options: RenderOptions = {}): void {
+    // The last frame's map already moved at the cars' rate without them (frameReport.others): the map is redrawn that
+    // often anyway, and the layer would only add its copies to every draw. The cars go on the map until that stops.
+    // And with no traffic in view the layer has nothing to do: its canvases stay hidden.
+    const mapBusy = frameReport.others >= MOTION_FPS || this._traffic === 0;
+    this._traffic = 0;
     beginFrameReport();
     if (camera.zoom < 0.1) return;
     // The cars on their own layer: only where the standing layer is cached (the cars' covers come from it), in a view
     // drawn directly (not the smooth zoom's scaled copy), above ground.
     const ts = TILE_SIZE * camera.zoom;
-    const layer = options.vehicleLayer === true && !options.smooth && !options.underground && ts >= TRAFFIC_MIN_TILE && ts <= STRUCTURE_MAX_TILE
+    const layer = options.vehicleLayer === true && !mapBusy && !options.smooth && !options.underground && ts >= TRAFFIC_MIN_TILE && ts <= STRUCTURE_MAX_TILE
       && !(globalThis as { __liveStructures?: boolean }).__liveStructures && this._veh.attach(this.canvas);
     if (!layer) this._veh.off();
     if (options.smooth) {
@@ -808,6 +815,7 @@ export class CanvasRenderer {
           // Cars only a few pixels long are thinned by half: they cost as much to draw and say no more.
           const goods = volume > 0 ? traffic!.goods.volume[i] / volume : 0, density = ts < TRAFFIC_FULL_TILE ? 0.5 : 1;
           let count: number;
+          this._traffic++;
           if (over) {
             // On the vehicle layer: drawn there, after the map (render/vehicleLayer.ts). What is in front of this
             // tile is put on `over` below, whether it shows cars this frame or not (they come and go between draws).
@@ -818,7 +826,7 @@ export class CanvasRenderer {
             const still = roadCarsStill();
             count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load, goods, still ? 0 : now / 1000, cars, density);
             drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
-            if (count > 0 && !still) noteMotion(MOTION_FPS);
+            if (count > 0 && !still) noteRoadCars(MOTION_FPS);
           }
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).

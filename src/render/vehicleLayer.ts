@@ -6,13 +6,14 @@
 // tile that shows traffic, what its cars need; a car frame (CanvasRenderer.renderVehicles) then clears this layer
 // and draws only the cars, and the map canvas under it is left as it is until the map really changes.
 //
-// What stands in front of the cars still covers them. While the map is drawn, every pass after the lots (trains,
-// elevated track and freeway decks, smoke, badges, pins, the guides) goes to `over` (an off-screen canvas the size of
-// the map's) instead of the map, and `over` is then copied onto the map once, so the map looks as before. Then what
-// the lots' pass drew over its cars, and is on the map already, is added to `over` only, behind what it holds
-// (`destination-over`): the standing layer over each run of road tiles that has something in front, and the big
-// buildings over the road tiles behind them. Each car frame draws `over` on top of the cars with `source-atop`: only
-// where a car is. So what covers a car in the map's order covers it here, and nothing is put down twice.
+// What stands in front of the cars still covers them: three canvases, one over the other. While the map is drawn,
+// every pass after the lots (trains, elevated track and freeway decks, smoke, badges, pins, the guides) goes to `over`,
+// a canvas over the cars' own, instead of the map. Then what the lots' pass drew over its cars, and is on the map
+// already, is added to `over` too, behind what it holds (`destination-over`): the standing layer over each run of road
+// tiles that has something in front, and the big buildings over the road tiles behind them. The page shows map, cars,
+// `over`: what covers a car in the map's order covers it here. A car frame clears and redraws the cars' canvas alone.
+// (`over` was first an off-screen canvas copied onto the map each draw and over the cars each car frame: on a
+// software canvas that copy alone cost ~12 ms a draw on M-40k, four times the map draw itself.)
 //
 // The layer is used only while the standing layer is cached (zoomed out to STRUCTURE_MAX_TILE) and the view is
 // drawn directly; zoomed in further, in the smooth zoom (the title's tour), the underground view and under the
@@ -51,21 +52,27 @@ export class VehicleLayer {
   private ready = false;
   /** Something is on the layer (to clear it once when the cars go back to the map). */
   private shown = false;
+  private overShown = false;
 
   /** The canvas over `main` (made on first use, beside it in the page); false where there is no page (tests). */
   attach(main: HTMLCanvasElement): boolean {
     if (this.canvas) return this.overCtx !== null;
     if (typeof document === 'undefined' || !main.parentElement) return false;
-    const c = document.createElement('canvas');
-    c.id = 'vehicle-layer';
-    c.setAttribute('aria-hidden', 'true');
-    // Over the map, exactly on it, under everything else; never in the way of the pointer.
-    c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:transparent';
+    const make = (id: string): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      c.id = id;
+      c.setAttribute('aria-hidden', 'true');
+      // Over the map, exactly on it, under everything else; never in the way of the pointer.
+      c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;background:transparent';
+      return c;
+    };
+    const c = make('vehicle-layer'), o = make('vehicle-cover');
     main.insertAdjacentElement('afterend', c);
+    c.insertAdjacentElement('afterend', o);
     this.canvas = c;
     this.ctx = c.getContext('2d');
-    this.overCanvas = document.createElement('canvas');
-    this.overCtx = this.overCanvas.getContext('2d');
+    this.overCanvas = o;
+    this.overCtx = o.getContext('2d');
     return this.ctx !== null && this.overCtx !== null;
   }
 
@@ -77,14 +84,18 @@ export class VehicleLayer {
     const mc = main.canvas, oc = this.overCanvas!, o = this.overCtx!, v = this.canvas!;
     for (const c of [oc, v]) if (c.width !== mc.width || c.height !== mc.height) { c.width = mc.width; c.height = mc.height; }
     // Exactly over the map canvas, at its size on the page (main.ts sets that in CSS pixels).
-    const st = v.style, ms = (mc as HTMLCanvasElement).style, left = (mc as HTMLCanvasElement).offsetLeft + 'px', top = (mc as HTMLCanvasElement).offsetTop + 'px';
-    if (st.width !== ms.width) st.width = ms.width;
-    if (st.height !== ms.height) st.height = ms.height;
-    if (st.left !== left) st.left = left;
-    if (st.top !== top) st.top = top;
+    const ms = (mc as HTMLCanvasElement).style, left = (mc as HTMLCanvasElement).offsetLeft + 'px', top = (mc as HTMLCanvasElement).offsetTop + 'px';
+    for (const st of [v.style, oc.style]) {
+      if (st.display === 'none') st.display = '';
+      if (st.width !== ms.width) st.width = ms.width;
+      if (st.height !== ms.height) st.height = ms.height;
+      if (st.left !== left) st.left = left;
+      if (st.top !== top) st.top = top;
+    }
     o.setTransform(1, 0, 0, 1, 0, 0);
     o.clearRect(0, 0, oc.width, oc.height);
     o.setTransform(main.getTransform());
+    this.overShown = true;
     this.n = 0;
     this.tile = tile;
     this.ready = false;
@@ -106,15 +117,11 @@ export class VehicleLayer {
   }
 
   /**
-   * The map draw is done: put `over` onto the map (once); then `behind(over)` draws, with `destination-over`, what
-   * covers the cars but is already on the map (the standing layer in front of the roads, the big buildings), so it
-   * goes on `over` alone, under what is there. Remember the view, and draw the cars for `now`.
+   * The map draw is done: `behind(over)` draws, with `destination-over`, what covers the cars but is on the map
+   * already (the standing layer in front of the roads, the big buildings), under what `over` holds. Remember the
+   * view, and draw the cars for `now`.
    */
   finish(main: CanvasRenderingContext2D, camera: Camera, now: number, behind: (over: CanvasRenderingContext2D) => void): void {
-    main.save();
-    main.setTransform(1, 0, 0, 1, 0, 0);
-    main.drawImage(this.overCanvas!, 0, 0);
-    main.restore();
     const o = this.overCtx!;
     o.save();
     o.globalCompositeOperation = 'destination-over';
@@ -124,18 +131,25 @@ export class VehicleLayer {
     this.camX = camera.x; this.camY = camera.y; this.camZoom = camera.zoom; this.dpr = t.a;
     this.w = main.canvas.width; this.h = main.canvas.height;
     this.ready = true;
-    this.draw(now);
+    this.draw(now, true);
   }
 
-  /** The cars are on the map this frame: leave the layer clear. */
+  /** The cars are on the map this frame: leave both layers clear. */
   off(): void {
     this.ready = false;
     this.n = 0;
     noteVehicles(0);
+    // Hidden while unused: an empty full-screen canvas still costs the compositor a layer every frame.
+    for (const c of [this.canvas, this.overCanvas]) if (c && c.style.display !== 'none') c.style.display = 'none';
     if (this.shown && this.ctx && this.canvas) {
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       this.shown = false;
+    }
+    if (this.overShown && this.overCtx && this.overCanvas) {
+      this.overCtx.setTransform(1, 0, 0, 1, 0, 0);
+      this.overCtx.clearRect(0, 0, this.overCanvas.width, this.overCanvas.height);
+      this.overShown = false;
     }
   }
 
@@ -154,16 +168,24 @@ export class VehicleLayer {
       && main.canvas.width === this.w && main.canvas.height === this.h && main.getTransform().a === this.dpr;
   }
 
-  /** The cars at time `now` (ms), and what covers them. Reports the rate the layer needs (frameReport.vehicles). */
-  draw(now: number): void {
+  /** The cars at time `now` (ms) (`over`, above, covers them). Reports the rate the layer needs (frameReport.vehicles). */
+  draw(now: number, all = false): void {
     const c = this.ctx!, cv = this.canvas!;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, cv.width, cv.height);
+    // The cars stay within a tile or two of their road tiles: a car frame clears that box, not the whole canvas
+    // (a map draw clears it all, the road tiles may have changed).
+    const d = this.dpr, T = this.tile;
+    if (all || this.n === 0) c.clearRect(0, 0, cv.width, cv.height);
+    else {
+      const x0 = Math.max(0, Math.floor((this.bx0 - 2 * T) * d)), y0 = Math.max(0, Math.floor((this.by0 - 2 * T) * d));
+      const x1 = Math.min(cv.width, Math.ceil((this.bx1 + 3 * T) * d)), y1 = Math.min(cv.height, Math.ceil((this.by1 + 3 * T) * d));
+      if (x1 > x0 && y1 > y0) c.clearRect(x0, y0, x1 - x0, y1 - y0);
+    }
     this.shown = false;
     if (this.n === 0) { noteVehicles(0); return; }
-    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.setTransform(d, 0, 0, d, 0, 0);
     c.imageSmoothingEnabled = this.smoothing;
-    const T = this.tile, r = this.recs, cars = this.cars, time = carsStill ? 0 : now / 1000;
+    const r = this.recs, cars = this.cars, time = carsStill ? 0 : now / 1000;
     const around = [0, 0, 0, 0];
     beginTrafficFrame(T, now);
     let any = false;
@@ -175,17 +197,8 @@ export class VehicleLayer {
       drawTrafficCars(c, cars, count, r[k + 2], r[k + 3], T);
       any = true;
     }
-    if (!any) { noteVehicles(0); return; }
-    // What stands in front of the cars, over them only. Within the cars' box (a tile round the road tiles).
-    const d = this.dpr, x0 = Math.max(0, Math.floor((this.bx0 - T) * d)), y0 = Math.max(0, Math.floor((this.by0 - T) * d));
-    const x1 = Math.min(cv.width, Math.ceil((this.bx1 + 2 * T) * d)), y1 = Math.min(cv.height, Math.ceil((this.by1 + 2 * T) * d));
-    if (x1 > x0 && y1 > y0) {
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.globalCompositeOperation = 'source-atop';
-      c.drawImage(this.overCanvas!, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-      c.globalCompositeOperation = 'source-over';
-    }
-    this.shown = true;
+    this.shown = any;
+    // Cars come and go on these roads (none may show at this instant): the layer keeps its rate while any road in view has traffic.
     noteVehicles(carsStill ? 0 : MOTION_FPS);
   }
 }
