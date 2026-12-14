@@ -21,8 +21,8 @@ export class FestivalPanel {
     this.finishTick = finishTick;
     const panel = document.createElement('div');
     panel.id = 'debug-festival';
-    panel.style.cssText = 'flex:none;background:rgba(0,0,0,0.8);border:1px solid rgba(255,255,255,0.15);border-radius:8px;'
-      + 'padding:10px 12px;font-size:11px;color:#ccd;line-height:1.5;backdrop-filter:blur(8px);';
+    panel.style.cssText = 'flex:none;background:rgba(0,0,0,0.86);border:1px solid rgba(255,255,255,0.15);border-radius:8px;'
+      + 'padding:10px 12px;font-size:11px;color:#ccd;line-height:1.5;';
     for (const type of ['mousedown', 'pointerdown', 'wheel', 'click', 'touchstart', 'keydown']) {
       panel.addEventListener(type, (e) => e.stopPropagation());
     }
