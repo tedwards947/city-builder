@@ -117,6 +117,7 @@ import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
 import { BALANCE } from './data/balance';
 import { blankWorld } from './gen/tutorialMap';
+import { farmStatus } from './sim/farmland';
 import {
   BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK,
   ZONE_R, ZONE_C, ZONE_I,
@@ -696,6 +697,16 @@ function areaHighlights(now: number): AreaHighlight[] {
   // A bulldoze or highway drag that is cutting buildings off from their road: outline them in red before release.
   const pulse = 0.65 + 0.35 * Math.abs(Math.sin(now / 260));
   for (const b of state.history?.cuttingOff ?? []) out.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, tiles: b.tiles, alpha: pulse, warn: true });
+  // A farmstead with no road, beside it or by a driveway, earns nothing: keep it outlined until one arrives.
+  const farms = farmStatus(state.world);
+  if (farms.farms > 0 && farms.aliveFarms < farms.farms) {
+    const gw = state.world.grid.width;
+    for (const [id, f] of farms.byFarm) {
+      if (f.alive) continue;
+      const tx = (id - 1) % gw, ty = Math.floor((id - 1) / gw);
+      out.push({ x0: tx, y0: ty, x1: tx + 1, y1: ty + 1, alpha: pulse, warn: true });
+    }
+  }
   return out;
 }
 

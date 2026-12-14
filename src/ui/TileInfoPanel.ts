@@ -553,7 +553,8 @@ function farmsteadRows(world: World, tx: number, ty: number): string {
   if (!f) return "";
   const n = f.fields.toLocaleString("en-US");
   // Cells it cannot work because the city does not own all of them (a field is never cut by the border).
-  const out = f.outside === 0 ? "" : `<div class="ti-detail">${f.outside === 1 ? t("ui.tileInfo.farmCellOutOne") : t("ui.tileInfo.farmCellOutMany", {n: f.outside})}</div>`;
+  const shares = f.shares ? `<div class="ti-detail">${t("ui.tileInfo.farmShares")}</div>` : "";
+  const out = shares + (f.outside === 0 ? "" : `<div class="ti-detail">${f.outside === 1 ? t("ui.tileInfo.farmCellOutOne") : t("ui.tileInfo.farmCellOutMany", {n: f.outside})}</div>`);
   if (f.alive) return `<div class="ti-detail">${t("ui.tileInfo.farmFields", {n, amount: Math.round(f.incomePerDay).toLocaleString("en-US")})}</div>${out}`;
   return `<div class="ti-detail">${t("ui.tileInfo.farmIdle", {n})}</div>${out}<div class="ti-detail" style="color:#e55;font-weight:bold;margin-top:4px">${t("ui.tileInfo.attractionNoRoad")}</div>`;
 }

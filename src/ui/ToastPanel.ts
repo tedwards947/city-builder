@@ -5,6 +5,8 @@ import { t } from '../i18n';
 import { BUILDING_NAME } from './TileInfoPanel';
 import { pcAmount } from './pcFormat';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
+import { farmsteadAt } from '../sim/farmland';
+import { BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawsTourists, hasGateway } from '../sim/leisureTraffic';
 
 export type ToastType = 'info' | 'warning' | 'alert';
@@ -104,8 +106,16 @@ export class ToastPanel {
     }
   }
 
+  /** Whether the no-road farmstead toast has been shown (once a session). */
+  private farmWarned = false;
+
   private setupHandlers(): void {
     this.handlers['buildingPlaced'] = (p: { tx: number; ty: number; kind: number }) => {
+      // The first farmstead placed with no road (and none within a driveway's reach): it would earn nothing, silently.
+      if (this.world && p.kind === BUILDING_FARMSTEAD && !this.farmWarned && farmsteadAt(this.world, p.tx, p.ty)?.alive === false) {
+        this.farmWarned = true;
+        this.showToast(t('ui.toast.farmNoRoadTitle'), t('ui.toast.farmNoRoadMsg'), 'warning', tile(p.tx, p.ty));
+      }
       if (this.world && residentsOnlyWarning(this.world, p.kind)) {
         this.showToast(t('ui.toast.residentsOnlyTitle'), t('ui.toast.residentsOnlyMsg'), 'warning', tile(p.tx, p.ty));
       }
