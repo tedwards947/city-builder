@@ -274,6 +274,7 @@ export const en: TranslationSchema = {
       ordinances: "Ordinances",
       lostFares: "Lost fares (Free Transit)",
       visitorSpending: "Visitor spending",
+      farms: "Farms",
       satisfaction: "Satisfaction",
       growth: "Growth",
       polCapital: "Pol. capital",

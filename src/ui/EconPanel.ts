@@ -7,6 +7,7 @@ import { BALANCE } from '../data/balance';
 import { ordinanceMoneyPerTick } from '../sim/ordinances';
 import { lostFareIncome } from '../sim/rail';
 import { visitorSpendingIncome } from '../sim/connectionTraffic';
+import { farmIncome } from '../sim/farmland';
 import { taxLevelRange, setTaxLevel, taxEffect } from '../sim/tax';
 import { headcountCost } from '../sim/runningCost';
 import { pcCap } from '../sim/politics';
@@ -35,18 +36,20 @@ function demandColor(d: number): string {
 }
 
 /**
- * The budget lines per tick, which add up: tax + visitors + other − upkeep − running = net, and net is what the
+ * The budget lines per tick, which add up: tax + visitors + farms + other − upkeep − running = net, and net is what the
  * money does (budget.income − budget.expenses once the tax level is the one last collected at). `tax`
  * and `net` follow the tax `level` (default: the current one), so the slider previews the whole sum.
  */
-export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; visitors: number; other: number; upkeep: number; running: number; ordinances: number; net: number } {
+export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; visitors: number; farms: number; other: number; upkeep: number; running: number; ordinances: number; net: number } {
   const e = taxEffect(world, level);
   const ordinances = Math.min(ordinanceMoneyPerTick(world), world.budget.expenses);
   const running = Math.min(headcountCost(world).total, world.budget.expenses - ordinances);
   const upkeep = world.budget.expenses - ordinances - running;
   // Visitor spending is part of the income that is not tax, shown on its own line.
   const visitors = Math.min(visitorSpendingIncome(world), e.otherIncome);
-  return { tax: e.income, visitors, other: e.otherIncome - visitors, upkeep, running, ordinances, net: e.net };
+  // Farm income too (fields of farmsteads with a road, sim/farmland.ts).
+  const farms = Math.min(farmIncome(world), e.otherIncome - visitors);
+  return { tax: e.income, visitors, farms, other: e.otherIncome - visitors - farms, upkeep, running, ordinances, net: e.net };
 }
 
 export class EconPanel {
@@ -87,6 +90,8 @@ export class EconPanel {
     set('econ-tax-income', perDay(lines.tax));
     show('econ-visitors-line', lines.visitors > 0);
     set('econ-visitors', perDay(lines.visitors));
+    show('econ-farms-line', lines.farms > 0);
+    set('econ-farms', perDay(lines.farms));
     set('econ-other-income', perDay(lines.other));
     set('econ-upkeep', perDay(-lines.upkeep));
     set('econ-running', perDay(-lines.running));

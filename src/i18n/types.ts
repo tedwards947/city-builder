@@ -204,6 +204,7 @@ export interface TranslationSchema {
       ordinances: string;
       lostFares: string;
       visitorSpending: string;
+      farms: string;
       satisfaction: string;
       growth: string;
       polCapital: string;
