@@ -125,7 +125,71 @@ export function makeGround(world: World, a: Pick<AnnexState, 'size' | 'cols' | '
   // …which may have put desert back beside a wood: the buffer once more, and this time it stays scrub.
   for (let q = 0; q < n; q++) if (ground[q] === GROUND_DESERT && wall[q] <= G.buffer) ground[q] = GROUND_SCRUB;
   dropSmall(ground, cols, rows, GROUND_GRASS, G.minScrub, () => GROUND_FARMLAND);
+  // Farmland keeps to the field grid: a field cell (16 × 16 tiles) is farmland all over (but for its woods and
+  // water) when at least half its open land is, and none of it otherwise (that farmland is grass). So a farm
+  // belt's edge is square, and no field lies half on scrub.
+  const B = Math.max(1, Math.round(16 / a.size));
+  for (let by = 0; by < rows; by += B) for (let bx = 0; bx < cols; bx += B) {
+    let farm = 0, open = 0;
+    for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) {
+      const g = ground[y * cols + x];
+      if (g === GROUND_NONE || g === GROUND_FOREST) continue;
+      open++;
+      if (g === GROUND_FARMLAND) farm++;
+    }
+    if (farm === 0 || farm === open) continue;
+    const to = farm * 2 >= open ? GROUND_FARMLAND : GROUND_GRASS;
+    for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) {
+      const q = y * cols + x, g = ground[q];
+      if (g === GROUND_NONE || g === GROUND_FOREST) continue;
+      if (to === GROUND_FARMLAND || g === GROUND_FARMLAND) ground[q] = to;
+    }
+  }
+  // The bands keep their order: desert touches only desert and scrub (a ring of scrub is put round it where it
+  // would touch anything greener), so it can never touch forest, farmland or water.
+  const ring: number[] = [];
+  for (let q = 0; q < n; q++) {
+    if (ground[q] !== GROUND_DESERT) continue;
+    const x = q % cols, y = (q - x) / cols;
+    for (let d = 0; d < 8; d++) {
+      const nx = x + DX8[d], ny = y + DY8[d];
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+      const g = ground[ny * cols + nx];
+      if (g !== GROUND_DESERT && g !== GROUND_SCRUB) { ring.push(q); break; }
+    }
+  }
+  for (const q of ring) ground[q] = GROUND_SCRUB;
   return ground;
+}
+
+/**
+ * Farmland is sold by the field: where a field cell (16 × 16 tiles) is mostly farmland, the whole cell goes to
+ * the plot that has most of it, so a plot's border runs along the field grid there and cuts no field. PROTOTYPE:
+ * a real build does this inside makePlots, before it tidies loose pieces. Returns how many patches moved.
+ */
+export function squarePlots(a: Pick<AnnexState, 'size' | 'cols' | 'rows' | 'plotOf' | 'ground'>): number {
+  const { cols, rows, plotOf, ground } = a, B = Math.max(1, Math.round(16 / a.size));
+  let moved = 0;
+  const votes = new Map<number, number>();
+  for (let by = 0; by < rows; by += B) for (let bx = 0; bx < cols; bx += B) {
+    let farm = 0, land = 0;
+    votes.clear();
+    for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) {
+      const q = y * cols + x;
+      if (ground[q] === GROUND_NONE) continue;
+      land++;
+      if (ground[q] === GROUND_FARMLAND) farm++;
+      votes.set(plotOf[q], (votes.get(plotOf[q]) ?? 0) + 1);
+    }
+    if (votes.size < 2 || farm * 2 < land) continue;
+    let best = -1, bestN = 0;
+    for (const [k, v] of votes) if (v > bestN || (v === bestN && k < best)) { best = k; bestN = v; }
+    for (let y = by; y < Math.min(rows, by + B); y++) for (let x = bx; x < Math.min(cols, bx + B); x++) {
+      const q = y * cols + x;
+      if (plotOf[q] !== best) { plotOf[q] = best; moved++; }
+    }
+  }
+  return moved;
 }
 
 /**

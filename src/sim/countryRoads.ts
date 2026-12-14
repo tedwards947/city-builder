@@ -130,7 +130,7 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
   const cols = Math.ceil(width / FIELD_CELL), taken = new Set<number>(), farmsteads: { x: number; y: number }[] = [];
   const gates: number[] = [], worked = new Uint8Array(cols * Math.ceil(height / FIELD_CELL));
   const half = L / 2;
-  const tryCorner = (cx: number, cy: number): void => {
+  const tryCorner = (cx: number, cy: number, need: number = C.minCells): void => {
     if (cx + 2 >= width || cy + 2 >= height) return;
     const x = cx + 1, y = cy + 1;     // the yard's north-west tile: just off the lanes
     const yard = [y * width + x, y * width + x + 1, (y + 1) * width + x, (y + 1) * width + x + 1];
@@ -153,7 +153,7 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
       }
       if (all > 0 && ok >= C.farmShare * all) good.push(q);
     }
-    if (good.length < C.minCells) return;
+    if (good.length < need) return;
     for (const q of good) { taken.add(q); worked[q] = 1; }
     for (const i of yard) if (vegetation[i] !== VEG_NONE) { vegetation[i] = VEG_NONE; world.grid.markDirty(i % width, (i - (i % width)) / width); }
     farmsteads.push({ x, y });
@@ -162,6 +162,10 @@ export function layCountryside(world: World): { roads: number[]; farmsteads: { x
   for (let cx = L; cx < width; cx += L) for (let cy = half; cy < height; cy += L) tryCorner(cx, cy);
   for (let cy = L; cy < height; cy += L) for (let cx = half; cx < width; cx += L) tryCorner(cx, cy);
   for (let cy = L; cy < height; cy += L) for (let cx = L; cx < width; cx += L) tryCorner(cx, cy);
+  // …and a small farm on each single cell left beside a line.
+  for (let cx = L; cx < width; cx += L) for (let cy = half; cy < height; cy += L) tryCorner(cx, cy, 1);
+  for (let cy = L; cy < height; cy += L) for (let cx = half; cx < width; cx += L) tryCorner(cx, cy, 1);
+  for (let cy = L; cy < height; cy += L) for (let cx = L; cx < width; cx += L) tryCorner(cx, cy, 1);
   // Cells of farmland no farmstead could take stay plain: the renderer shows them as pasture.
   // A worked cell is fields: no trees (lanes too).
   for (const q of taken) {

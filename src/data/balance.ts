@@ -1096,10 +1096,10 @@ export const BALANCE = {
       waterReach: 10,    // wetness from water: 1 beside it, falling to 0 this many patches away (10 = 40 tiles) [4–30]
       waterWet: 0.5,
       // By the New City "Countryside" choice (TerrainOptions.countryside).
-      rain: { farmland: { base: 0.42, range: 0.5 }, mixed: { base: 0.0, range: 0.9 }, dry: { base: 0.0, range: 0.4 } },
+      rain: { farmland: { base: 0.3, range: 0.5 }, mixed: { base: -0.1, range: 1.0 }, dry: { base: 0.0, range: 0.4 } },
       // The bands, by moisture: desert < scrubAt ≤ scrub < grassAt ≤ grass < farmAt ≤ farmland. The map's woods
       // are forest where moisture is at least forestAt.
-      scrubAt: 0.25, grassAt: 0.36, farmAt: 0.44, forestAt: 0.44,
+      scrubAt: 0.25, grassAt: 0.33, farmAt: 0.38, forestAt: 0.38,
       buffer: 3,         // desert comes no nearer than this many patches to forest or water (3 = 12 tiles) [1–6]
       // Regions smaller than this many patches (16 tiles each) are given to the type around them.
       minForest: 12, minDesert: 60, minFarm: 48, minScrub: 12,
