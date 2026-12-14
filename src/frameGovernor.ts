@@ -15,6 +15,10 @@
 //            heartbeat that keeps time-driven bits of the HUD from sticking
 //   covered  a dialog covers the map: FRAME_RATES.covered
 //
+// The road traffic is drawn on a layer of its own (render/vehicleLayer.ts). When nothing but the cars moves, the map
+// is drawn at the rates above (at rest, its heartbeat) and the cars' layer alone at the rate it asks for
+// (`vehicleRate`, frameReport.vehicles): `vehiclesDue` says when.
+//
 // `?fps=60` turns it off (a draw on every call, as before), to compare.
 
 /** Draws a second in each state. ENGINEER 3 tunes these; `live` also caps a 120 Hz display, and `ambient` caps what the view asks for. */
@@ -48,6 +52,8 @@ export class FrameGovernor {
   private lastDraw = -Infinity;
   private lastHud = -Infinity;
   private wait = 0;   // how long after the last decision's draw the next is due, ms
+  private lastVehicles = -Infinity;
+  private vehicleFps = 0;
 
   /** The player did something: draw at the live rate for a while. */
   poke(now: number): void { this.liveUntil = now + LIVE_HOLD_MS; }
@@ -69,8 +75,26 @@ export class FrameGovernor {
       if (since < wait - EARLY_MS) return false;
     }
     this.lastDraw = now;
+    this.lastVehicles = now;   // a full draw draws the cars too
     return true;
   }
+
+  /** The rate the vehicle layer needs now (frameReport.vehicles; 0 for none, or while a dialog covers the map). Set before `draw`. */
+  vehicleRate(fps: number): void { this.vehicleFps = fps > 0 ? Math.min(fps, FRAME_RATES.ambient) : 0; }
+
+  /**
+   * When `draw` said no: whether to repaint the vehicle layer alone on this call. A true answer counts as done at `now`.
+   * Never with the governor off (every frame is a full draw then).
+   */
+  vehiclesDue(now: number): boolean {
+    if (!this.on || this.vehicleFps <= 0) return false;
+    if (now - this.lastVehicles < 1000 / this.vehicleFps - EARLY_MS) return false;
+    this.lastVehicles = now;
+    return true;
+  }
+
+  /** A full draw made although `draw` said no (the vehicle layer could not be drawn alone): counts as a draw at `now`. */
+  drew(now: number): void { this.lastDraw = now; this.lastVehicles = now; }
 
   /**
    * How long the loop may sleep before its next call, in ms, after `draw` has been asked at `now`: until the
@@ -81,7 +105,8 @@ export class FrameGovernor {
    */
   sleep(now: number, simIn: number): number {
     if (!this.on) return 0;
-    const wait = Math.min(this.lastDraw + this.wait - now, simIn, IDLE_POLL_MS);
+    const cars = this.vehicleFps > 0 ? this.lastVehicles + 1000 / this.vehicleFps - now : Infinity;
+    const wait = Math.min(this.lastDraw + this.wait - now, cars, simIn, IDLE_POLL_MS);
     return wait >= SLEEP_FROM_MS ? wait : 0;
   }
 

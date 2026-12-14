@@ -17,6 +17,7 @@
 // barriers and no lane paint (rebar too, on a run's end). A piece that a freeway reaches is finished road, any arm or
 // foot that meets nothing yet barriered off.
 
+import { roadCarsStill } from './vehicleLayer';
 import { noteMotion, MOTION_FPS } from './frameReport';
 import type { World } from '../sim/World';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceVolume, freewayPieceNumbers, freewayPieces, freewayPieceSeats } from '../sim/freewayPieces';
@@ -109,7 +110,7 @@ function laneCars(scr: (s: number) => [number, number], len: number, base: numbe
     if (sAt < 0 || sAt >= len || (skip && skip(sAt))) continue;
     const [x, y] = scr(sAt), [xa, ya] = scr(Math.max(0, sAt - 0.05)), [xb, yb] = scr(Math.min(len, sAt + 0.05));
     const ang = Math.atan2(yb - ya, xb - xa) + (dir < 0 ? Math.PI : 0);
-    noteMotion(MOTION_FPS);
+    if (f.time !== 0) noteMotion(MOTION_FPS);   // still under reduced motion (render/vehicleLayer.ts roadCarsStill)
     drawCar(f.ctx, x, y, ang, isLorry ? 2 : h < busy.goods * 0.45 && h >= busy.goods * 0.3 ? 1 : 0, Math.floor(hash3(k, key, 4) * CAR_COLOURS.length), braking, f.T);
   }
 }
@@ -184,7 +185,7 @@ export function drawFreeway(ctx: Ctx, world: World, sx: number, sy: number, T: n
   for (const u of units) u.draw('deck');
   // Cars, over every deck (a car on a bridge's lower road hides itself under the span).
   if (d && T >= TRAFFIC_MIN_TILE) {
-    flow = { ctx, T, time: now / 1000, density: T < TRAFFIC_FULL_TILE ? 0.5 : 1 };
+    flow = { ctx, T, time: roadCarsStill() ? 0 : now / 1000, density: T < TRAFFIC_FULL_TILE ? 0.5 : 1 };
     for (const u of units) u.cars?.();
     flow = null;
   }
@@ -227,7 +228,7 @@ export function drawFreewayStub(ctx: Ctx, world: World, edge: number, tx: number
     ctx.fillStyle = C.raw; ctx.globalAlpha = 0.82; ctx.fillRect(Math.floor(rx), Math.floor(ry), Math.ceil(rw), Math.ceil(rh)); ctx.globalAlpha = 1;
   }
   if (state === 'joined') {
-    if (T >= TRAFFIC_MIN_TILE && d) { flow = { ctx, T, time: now / 1000, density: T < TRAFFIC_FULL_TILE ? 0.5 : 1 }; for (const u of units) u.cars?.(); flow = null; }
+    if (T >= TRAFFIC_MIN_TILE && d) { flow = { ctx, T, time: roadCarsStill() ? 0 : now / 1000, density: T < TRAFFIC_FULL_TILE ? 0.5 : 1 }; for (const u of units) u.cars?.(); flow = null; }
   } else {
     // Closed at the map's edge: red-and-white barriers across both carriageways.
     const t = Math.max(2, T * 0.09);

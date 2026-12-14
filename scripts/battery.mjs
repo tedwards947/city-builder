@@ -19,6 +19,7 @@
 //   --trace FILE   a Chrome trace of the measured seconds (open in chrome://tracing or Perfetto)
 //   --prof FILE    a CPU profile of the page (.cpuprofile; DevTools > Performance > Load)
 //   --dist DIR     use this built bundle instead of building one
+//   --query 'a=b'  added to the game's address (e.g. 'vehicles=map': the cars drawn on the map, render/vehicleLayer.ts)
 //
 // Chrome is found as `npm run bench` finds it, or taken from $CHROME. Without a GPU (CI, WSL) Chrome composites
 // in software, in its GPU process: that process's CPU stands for the GPU's work. Compare runs on one machine.
@@ -30,7 +31,7 @@ import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 
 const argv = process.argv.slice(2);
-const VALUED = new Set(['secs', 'settle', 'dpr', 'css', 'js', 'trace', 'prof', 'dist', 'matrix', 'make-cities']);
+const VALUED = new Set(['secs', 'settle', 'dpr', 'css', 'js', 'trace', 'prof', 'dist', 'matrix', 'make-cities', 'query']);
 const opts = {}, files = [];
 for (let k = 0; k < argv.length; k++) {
   const a = argv[k];
@@ -164,7 +165,8 @@ async function measure(save) {
       window.setTimeout = (...a) => { __battery.timeouts++; return to(...a); };
     ` });
     await cdp('Performance.enable', { timeDomain: 'timeTicks' });
-    await cdp('Page.navigate', { url: `http://127.0.0.1:${port}/${DEBUG ? '?debug=true' : ''}` });
+    const query = [DEBUG ? 'debug=true' : '', opts.query ?? ''].filter(Boolean).join('&');
+    await cdp('Page.navigate', { url: `http://127.0.0.1:${port}/${query ? '?' + query : ''}` });
     for (let k = 0; k < 80; k++) { if (await ev(`!!document.getElementById('title-load') && !document.getElementById('title-buttons')?.hidden`)) break; await sleep(500); }
     const at = await ev(`(() => { const r = document.getElementById('title-load').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
     await click(at[0], at[1]);
@@ -182,6 +184,9 @@ async function measure(save) {
     if (opts.js) await ev(opts.js);
     if (DEBUG) await ev(`(() => { const R = __city.renderer, orig = R.render.bind(R); window.__draws = { n: 0, fps: {}, rest: 0, settling: 0 };
       R.render = (...a) => { const out = orig(...a), D = window.__draws, f = R.frameReport.fps; D.n++; D.fps[f] = (D.fps[f] || 0) + 1; if (R.canRest()) D.rest++; if (R.frameReport.settling) D.settling++; return out; };
+      // The road traffic's own layer (render/vehicleLayer.ts), where the build has it: its frames drawn alone.
+      window.__draws.cars = 0;
+      if (R.renderVehicles) { const cars = R.renderVehicles.bind(R); R.renderVehicles = (...a) => { const ok = cars(...a); if (ok) window.__draws.cars++; return ok; }; }
       return true; })()`);
     if (opts.why) await ev(`window.__frameWhy = []`);
 
@@ -216,7 +221,7 @@ async function measure(save) {
       cpu,
       main: { busyPct: +(d('TaskDuration') / wall * 100).toFixed(1), scriptPct: +(d('ScriptDuration') / wall * 100).toFixed(1), layoutsPerSec: perSec(d('LayoutCount')), styleRecalcsPerSec: perSec(d('RecalcStyleCount')) },
       wakes: { rafPerSec: perSec(b1.raf - b0.raf), timeoutsPerSec: perSec(b1.timeouts - b0.timeouts) },
-      sim: sim ? { speed: sim.speed, ticksPerSec: perSec(sim.tick - tick0), drawsPerSec: perSec(sim.draws.n), fpsAtDraw: sim.draws.fps, restShare: sim.draws.n ? +(sim.draws.rest / sim.draws.n).toFixed(2) : null, settlingDraws: sim.draws.settling } : null,
+      sim: sim ? { speed: sim.speed, ticksPerSec: perSec(sim.tick - tick0), drawsPerSec: perSec(sim.draws.n), carFramesPerSec: perSec(sim.draws.cars), fpsAtDraw: sim.draws.fps, restShare: sim.draws.n ? +(sim.draws.rest / sim.draws.n).toFixed(2) : null, settlingDraws: sim.draws.settling } : null,
       motionSources: why,
     };
   } finally {
@@ -230,7 +235,7 @@ async function measure(save) {
 const results = [];
 if (!opts.json) {
   console.log(`Battery: headless Chrome, prod bundle, 1600×900 at dpr ${DPR}, ${SECS} s after ${SETTLE} s${DEBUG ? ', ?debug=true' : ''}${opts.css ? ', + css' : ''}${opts.js ? ', + js' : ''}`);
-  console.log('city                         CPU%  GPU-proc%  main busy%  script%  layouts/s  rAF/s' + (DEBUG ? '  draws/s  ticks/s  view fps (draws)' : ''));
+  console.log('city                         CPU%  GPU-proc%  main busy%  script%  layouts/s  rAF/s' + (DEBUG ? '  draws/s  car frames/s  ticks/s  view fps (draws)' : ''));
 }
 for (const f of list) {
   try {
@@ -239,7 +244,7 @@ for (const f of list) {
     if (!opts.json) {
       const c = r.cpu, cell = (v, w) => String(v ?? '-').padStart(w);
       let line = `${r.city.replace('.citysave.json', '').padEnd(26)} ${cell(c?.total, 6)} ${cell(c?.byProcess['gpu-process'], 10)} ${cell(r.main.busyPct, 11)} ${cell(r.main.scriptPct, 8)} ${cell(r.main.layoutsPerSec, 10)} ${cell(r.wakes.rafPerSec, 6)}`;
-      if (r.sim) line += ` ${cell(r.sim.drawsPerSec, 8)} ${cell(r.sim.ticksPerSec, 8)}  ${JSON.stringify(r.sim.fpsAtDraw)}`;
+      if (r.sim) line += ` ${cell(r.sim.drawsPerSec, 8)} ${cell(r.sim.carFramesPerSec, 13)} ${cell(r.sim.ticksPerSec, 8)}  ${JSON.stringify(r.sim.fpsAtDraw)}`;
       console.log(line);
       if (r.motionSources) for (const [w, n] of r.motionSources) console.log(`    ${n}× ${w}`);
     }

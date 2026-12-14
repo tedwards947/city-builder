@@ -113,4 +113,39 @@ describe('the frame governor', () => {
     expect(g.hud(2010, false)).toBe(true);
     expect(g.hud(2020, false)).toBe(true);
   });
+
+  // The road traffic on its own layer (render/vehicleLayer.ts): with only cars moving, the map rests and the layer
+  // alone is drawn at the cars' rate.
+  it('draws the vehicle layer alone at its rate while the map rests, and wakes for it', () => {
+    const g = new FrameGovernor(), still: FrameState = { ...idle, fps: 0 };
+    let full = 0, cars = 0;
+    for (let k = 0; k < 120; k++) {
+      const t = k * 1000 / 60;
+      g.vehicleRate(20);
+      if (g.draw(t, still)) full++;
+      else if (g.vehiclesDue(t)) cars++;
+    }
+    expect(full).toBe(2 * FRAME_RATES.rest);   // the map's heartbeat, 2 s
+    expect(full + cars).toBe(40);              // the cars at 20 a second: a full draw draws them too
+    // Asleep between car frames, never past the next one.
+    const h = new FrameGovernor();
+    h.vehicleRate(20); h.draw(0, still);
+    expect(h.sleep(1, Infinity)).toBeLessThanOrEqual(50);
+    // No cars: no car frames, and the loop sleeps as long as at rest.
+    const n = new FrameGovernor();
+    n.vehicleRate(0); n.draw(0, still);
+    expect(n.vehiclesDue(500)).toBe(false);
+    expect(n.sleep(1, Infinity)).toBe(IDLE_POLL_MS);
+  });
+
+  it('draws no car frames under a dialog, or with the governor off', () => {
+    const g = new FrameGovernor();
+    g.vehicleRate(0);   // main.ts passes 0 while covered
+    g.draw(0, { ...idle, fps: 0, covered: true });
+    expect(g.vehiclesDue(100)).toBe(false);
+    const off = new FrameGovernor();
+    off.on = false;
+    off.vehicleRate(20);
+    expect(off.vehiclesDue(100)).toBe(false);
+  });
 });
