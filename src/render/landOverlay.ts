@@ -2,9 +2,9 @@
 // the whole map is owned (world.annex null).
 //
 //   Always       Land the city does not own is gently dimmed, and a soft cream line runs along the edge of what it
-//                owns. Plots are cut from square patches, so their true edges step; the line is the steps rounded
-//                off (Chaikin corner-cutting), so it reads as a border on a map, not a grid. Where the owned land
-//                meets the map's edge there is no line.
+//                owns, stepping with the plots' 4-tile patches: square like the rest of the game (owner, 2026-12-14:
+//                "the rest of the game is quite blocky"; it was rounded off before). Where the owned land meets the
+//                map's edge there is no line.
 //   Countryside  Land not owned shows its ground (render/countryside.ts: the scrub and fields are in the map's chunks;
 //                its farmsteads stand up, so they are drawn here, under the dim).
 //   Land view    Each plot for sale gets a faint outline; those next to the city's land (the ones that can be bought
@@ -116,7 +116,7 @@ export class LandOverlay {
     ctx.save();
     ctx.translate(camera.worldToScreenX(0), camera.worldToScreenY(0));
     ctx.scale(ts, ts);   // the shapes are in tiles
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
     // Not owned: dimmed (a little more in the Land view, so the plots' marks read).
     const dim = new Path2D();
     dim.rect(0, 0, s.width, s.height);
@@ -180,7 +180,7 @@ export class LandOverlay {
     const tile = ([x, y]: Pt): Pt => [Math.min(width, x * S), Math.min(height, y * S)];
     const path = (loops: Pt[][], into = new Path2D()) => {
       for (const loop of loops) {
-        const pts = smoothLoop(loop.map(tile));
+        const pts = smoothLoop(loop.map(tile), 0);
         into.moveTo(pts[0][0], pts[0][1]);
         for (let i = 1; i < pts.length; i++) into.lineTo(pts[i][0], pts[i][1]);
         into.closePath();
@@ -193,7 +193,7 @@ export class LandOverlay {
     const edge = new Path2D(), e = 0.01;
     const onEdge = (p: Pt, q: Pt) => (p[0] < e && q[0] < e) || (p[1] < e && q[1] < e) || (p[0] > width - e && q[0] > width - e) || (p[1] > height - e && q[1] > height - e);
     for (const loop of ownedLoops) {
-      const pts = smoothLoop(loop.map(tile));
+      const pts = smoothLoop(loop.map(tile), 0);
       let pen = false;
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i], q = pts[(i + 1) % pts.length];

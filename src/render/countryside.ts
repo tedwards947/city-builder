@@ -1,6 +1,7 @@
 // The countryside on land the city does not own (sim/countryside.ts; owner's picks 2026-12-13, review/countryside):
 //
-//   Desert     A · dry scrub: pale sand with soft mottling and sage bushes, its edge rounded like the land border.
+//   Desert     A · dry scrub: flat sand tile by tile, a shade off from tile to tile, scrub clumps and dry tufts.
+//   Roads      Country roads on land not owned (annex.roads: scenery until the plot is bought): packed gravel.
 //   Farmland   C · farmsteads: fields on one map-wide grid of 16 × 16-tile cells. A farmstead (barn, silo, house on a
 //              2 × 2 yard) sits at a grid corner and works the four cells round it; each cell's field is one crop in
 //              rows, and a dirt track runs down the one-tile lane on each worked cell's west and north edge (the
@@ -48,111 +49,97 @@ function ball(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c:
 
 // ── What the countryside holds ───────────────────────────────────────────────────────────────────────────────────
 
-/** Per tile: 0 nothing, 1 a field, 2 a farm lane (track), 3 a farmstead's yard, 4 a field cut off from the roads. */
-export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4;
+/**
+ * Per tile: 0 nothing, 1 a field, 2 a farm lane (track), 3 a farmstead's yard, 4 a field cut off from the roads,
+ * 5 desert sand, 6 a country road (scenery on land not owned: annex.roads).
+ */
+export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4, C_SAND = 5, C_ROAD = 6;
 
 export interface Countryside {
-  state: AnnexState; version: number; edits: number; buildings: number;
-  /** Per tile, what the farms make of it (C_…). */
-  farm: Uint8Array;
+  state: AnnexState; version: number; farms: number; layout: number; fields: number;
+  /** Per tile, what the countryside makes of it (C_…). */
+  tiles: Uint8Array;
   /** The countryside's farmsteads (land not owned), by their yard's north-west tile. */
   steads: { x: number; y: number }[];
-  /** The desert's outline in tiles (rounded), for an even-odd clip. */
-  desert: Path2D | null;
 }
 
 const memo = new WeakMap<World, Countryside>();
 const sameArray = (p: Uint8Array, q: Uint8Array) => p.length === q.length && p.every((v, k) => v === q[k]);
 
-/** The countryside of land not owned, worked out once per change of ownership. Null with no annexing. */
+/**
+ * What the countryside makes of each tile, worked out again only when ownership, the farms (farmStatus version), the
+ * layout or the fields' ground change. Null with no annexing.
+ */
 export function countryside(world: World): Countryside | null {
   const a = world.annex;
   if (!a) return null;
-  const hit = memo.get(world);
-  if (hit && hit.state === a && hit.version === a.version && hit.edits === world.grid.edits && hit.buildings === world.buildings.length) return hit;
+  const fs = farmStatus(world), hit = memo.get(world);
+  if (hit && hit.state === a && hit.version === a.version && hit.farms === fs.version && hit.layout === world.layoutVersion && hit.fields === world.fieldVersion) return hit;
   const { width: W, height: H } = world.grid, L = world.layers, S = a.size;
   const owned = (tx: number, ty: number) => a.owned[a.plotOf[Math.floor(ty / S) * a.cols + Math.floor(tx / S)]] === 1;
   const ground = (tx: number, ty: number) => a.ground[Math.floor(ty / S) * a.cols + Math.floor(tx / S)];
+  const roads = a.roads;
   const open = (tx: number, ty: number) => {
     const i = ty * W + tx;
-    // A stray tree stands in the field (it is drawn over it), rather than punching a hole in it.
-    return L.terrain[i] === TERRAIN_GRASS && L.roadClass[i] === 0 && L.building[i] === 0 && L.rail[i] === 0;
+    return L.terrain[i] === TERRAIN_GRASS && L.roadClass[i] === 0 && L.building[i] === 0 && L.rail[i] === 0 && !(roads && roads[i]);
   };
   const lane = (tx: number, ty: number) => tx % FIELD === 0 || ty % FIELD === 0;
   const farmable = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < W && ty < H && !owned(tx, ty) && ground(tx, ty) === GROUND_FARMLAND && open(tx, ty);
-  // How much of each cell is open farmland (lanes aside).
-  const cols = Math.ceil(W / FIELD), rows = Math.ceil(H / FIELD), share = new Float32Array(cols * rows);
-  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-    let n = 0;
-    for (let ty = cy * FIELD + 1; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD + 1; tx < Math.min(W, (cx + 1) * FIELD); tx++) if (farmable(tx, ty)) n++;
-    share[cy * cols + cx] = n / ((FIELD - 1) * (FIELD - 1));
-  }
-  const farm = new Uint8Array(W * H), steads: Countryside['steads'] = [];
-  const fs = farmStatus(world);
+  const cols = Math.ceil(W / FIELD), rows = Math.ceil(H / FIELD);
+  const tiles = new Uint8Array(W * H), steads: Countryside['steads'] = [];
   // The city's own fields, and the yards of its farmsteads (the building is drawn over its yard).
-  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.state[i]) farm[i] = fs.state[i] === 2 ? C_FIELD : C_DULL;
-  for (const b of world.buildings) if (b.kind === BUILDING_FARMSTEAD) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (b.tx + dx < W && b.ty + dy < H) farm[(b.ty + dy) * W + b.tx + dx] = C_YARD;
+  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.state[i]) tiles[i] = fs.state[i] === 2 ? C_FIELD : C_DULL;
+  for (const b of world.buildings) if (b.kind === BUILDING_FARMSTEAD) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (b.tx + dx < W && b.ty + dy < H) tiles[(b.ty + dy) * W + b.tx + dx] = C_YARD;
   if (a.farmsteads && a.farmsteads.length) {
     // The engine's countryside farmsteads and their would-be fields.
-    if (fs.any) for (let i = 0; i < W * H; i++) if (fs.country[i] && !farm[i]) farm[i] = C_FIELD;
+    if (fs.any) for (let i = 0; i < W * H; i++) if (fs.country[i] && !tiles[i]) tiles[i] = C_FIELD;
     for (const s of a.farmsteads) {
       steads.push({ x: s.x, y: s.y });
-      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) farm[(s.y + dy) * W + s.x + dx] = C_YARD;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) tiles[(s.y + dy) * W + s.x + dx] = C_YARD;
     }
   } else {
-    // Worked out here until the engine places them: corners where two or more of the four cells are mostly
-    // farmland, no cell worked twice.
+    // An older map with no countryside farmsteads: worked out here, at corners where two or more of the four cells
+    // are mostly farmland, no cell worked twice.
+    const share = new Float32Array(cols * rows);
+    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+      let n = 0;
+      for (let ty = cy * FIELD + 1; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD + 1; tx < Math.min(W, (cx + 1) * FIELD); tx++) if (farmable(tx, ty)) n++;
+      share[cy * cols + cx] = n / ((FIELD - 1) * (FIELD - 1));
+    }
     const worked = new Uint8Array(cols * rows);
     for (let gy = 1; gy < rows; gy++) for (let gx = 1; gx < cols; gx++) {
       const round = [[gx - 1, gy - 1], [gx, gy - 1], [gx - 1, gy], [gx, gy]];
       if (round.some(([x, y]) => worked[y * cols + x])) continue;
-      const yard = [[gx * FIELD - 1, gy * FIELD - 1], [gx * FIELD, gy * FIELD - 1], [gx * FIELD - 1, gy * FIELD], [gx * FIELD, gy * FIELD]];
+      const yard = [[gx * FIELD + 1, gy * FIELD + 1], [gx * FIELD + 2, gy * FIELD + 1], [gx * FIELD + 1, gy * FIELD + 2], [gx * FIELD + 2, gy * FIELD + 2]];
       if (!yard.every(([x, y]) => farmable(x, y))) continue;
       if (round.filter(([x, y]) => share[y * cols + x] > 0.5).length < 2) continue;
-      steads.push({ x: gx * FIELD - 1, y: gy * FIELD - 1 });
-      for (const [x, y] of yard) farm[y * W + x] = C_YARD;
+      steads.push({ x: gx * FIELD + 1, y: gy * FIELD + 1 });
       for (const [cx, cy] of round) {
         if (share[cy * cols + cx] <= 0.5) continue;
         worked[cy * cols + cx] = 1;
         for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) {
-          if (farm[ty * W + tx] || !farmable(tx, ty) || lane(tx, ty)) continue;
-          farm[ty * W + tx] = C_FIELD;
+          if (tiles[ty * W + tx] || !farmable(tx, ty) || lane(tx, ty)) continue;
+          tiles[ty * W + tx] = C_FIELD;
         }
       }
-    }
-  }
-  // A tree in a worked cell stands in its field (it is drawn over it) rather than punching a hole in it.
-  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-    let kind = 0, mine = false;
-    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD) && !kind; ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) { const v = farm[ty * W + tx]; if (v === C_FIELD || v === C_DULL) { kind = v; mine = owned(tx, ty); break; } }
-    if (!kind) continue;
-    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) {
-      const i = ty * W + tx;
-      if (!farm[i] && L.vegetation[i] !== 0 && open(tx, ty) && !lane(tx, ty) && owned(tx, ty) === mine) farm[i] = kind;
+      for (const [x, y] of yard) tiles[y * W + x] = C_YARD;
     }
   }
   // Tracks: the lanes (sim/farmland.ts isFarmTrack) that are open ground beside a field or a yard.
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-    if (farm[ty * W + tx] || !isFarmTrack(tx, ty) || !open(tx, ty)) continue;
-    const by = (x: number, y: number) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const v = farm[y * W + x]; return v === C_FIELD || v === C_DULL || v === C_YARD; };
-    if (by(tx - 1, ty) || by(tx + 1, ty) || by(tx, ty - 1) || by(tx, ty + 1)) farm[ty * W + tx] = C_LANE;
+    if (tiles[ty * W + tx] || !isFarmTrack(tx, ty) || !open(tx, ty)) continue;
+    const by = (x: number, y: number) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const v = tiles[y * W + x]; return v === C_FIELD || v === C_DULL || v === C_YARD; };
+    if (by(tx - 1, ty) || by(tx + 1, ty) || by(tx, ty - 1) || by(tx, ty + 1)) tiles[ty * W + tx] = C_LANE;
   }
-  // The desert: its patches on land not owned, rounded off.
-  let desert: Path2D | null = null;
-  const desertPatch = (x: number, y: number) => x >= 0 && y >= 0 && x < a.cols && y < a.rows && a.owned[a.plotOf[y * a.cols + x]] !== 1 && a.ground[y * a.cols + x] === GROUND_DESERT;
-  const loops = patchLoops(a.cols, a.rows, desertPatch);
-  if (loops.length) {
-    desert = new Path2D();
-    for (const loop of loops) {
-      const pts = smoothLoop(loop.map(([x, y]): [number, number] => [Math.min(W, x * S), Math.min(H, y * S)]));
-      desert.moveTo(pts[0][0], pts[0][1]);
-      for (let k = 1; k < pts.length; k++) desert.lineTo(pts[k][0], pts[k][1]);
-      desert.closePath();
-    }
+  // Country roads, and the desert: open ground in desert patches on land not owned, tile by tile.
+  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+    const i = ty * W + tx;
+    if (roads && roads[i] && !owned(tx, ty)) tiles[i] = C_ROAD;
+    else if (!tiles[i] && !owned(tx, ty) && ground(tx, ty) === GROUND_DESERT && open(tx, ty)) tiles[i] = C_SAND;
   }
-  const out: Countryside = { state: a, version: a.version, edits: world.grid.edits, buildings: world.buildings.length, farm, steads, desert };
-  // The fields changed: have the chunks look again (the change can reach 16 tiles from the edit that made it).
-  if (hit && !sameArray(hit.farm, farm)) world.grid.markAllDirty();
+  const out: Countryside = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, tiles, steads };
+  // It changed: have the chunks look again (a farm's change can reach 16 tiles from the edit that made it).
+  if (hit && !sameArray(hit.tiles, tiles)) world.grid.markAllDirty();
   memo.set(world, out);
   return out;
 }
@@ -166,81 +153,57 @@ const CROPS: readonly { base: RGB; row: RGB }[] = [
   { base: [204, 200, 140], row: [182, 176, 116] },   // fallow
   { base: [218, 204, 96], row: [194, 180, 74] },     // rapeseed
 ];
-const SAND: RGB = [218, 198, 150], SAND_LIGHT: RGB = [232, 216, 172], SAND_DARK: RGB = [196, 172, 124];
-const SAGE: RGB = [132, 150, 96], SAGE_DARK: RGB = [112, 128, 80], TRACK: RGB = [180, 154, 110];
+const SAND: RGB = [218, 198, 150], SAGE: RGB = [132, 150, 96], SAGE_DARK: RGB = [112, 128, 80], DRY: RGB = [182, 162, 112];
+const TRACK: RGB = [180, 154, 110], DIRT_ROAD: RGB = [166, 144, 106];
 
 /**
  * Paints the countryside ground of the chunk whose north-west tile is (x0, y0), `n` × `m` tiles at `ts` px a tile,
- * into `ctx` (the chunk's own canvas, its origin at that tile). Nothing on land the city owns.
+ * into `ctx` (the chunk's own canvas, its origin at that tile). Everything is square to the tiles, like the rest of
+ * the map (owner, 2026-12-14).
  */
 export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0: number, y0: number, n: number, m: number, ts: number): void {
   const c = countryside(world);
   if (!c) return;
-  const { width: W, height: H } = world.grid, L = world.layers;
-  const X = (tx: number) => (tx - x0) * ts, Y = (ty: number) => (ty - y0) * ts;
+  const { width: W, height: H } = world.grid, L = world.layers, t = c.tiles;
+  // The chunk's far edge is the canvas's edge (it is a pixel or two wider than n × ts): stopping short leaves a seam.
+  const X = (tx: number) => (tx >= x0 + n ? ctx.canvas.width : Math.floor((tx - x0) * ts)), Y = (ty: number) => (ty >= y0 + m ? ctx.canvas.height : Math.floor((ty - y0) * ts));
+  const at = (tx: number, ty: number) => (tx >= 0 && ty >= 0 && tx < W && ty < H ? t[ty * W + tx] : C_NONE);
   const detail = ts >= 6;
-  // Desert: inside its rounded outline, less any tile that is not open ground (the highway, water).
-  if (c.desert) {
-    ctx.save();
-    const inside = new Path2D();
-    inside.addPath(c.desert, new DOMMatrix([ts, 0, 0, ts, -x0 * ts, -y0 * ts]));
-    ctx.clip(inside);
-    // Less any tile that is not open ground: a second clip, the canvas with those tiles cut out (two clips intersect).
-    const open = new Path2D();
-    open.rect(-ts, -ts, ctx.canvas.width + 2 * ts, ctx.canvas.height + 2 * ts);
-    for (let ty = y0; ty < y0 + m; ty++) for (let tx = x0; tx < x0 + n; tx++) {
-      const i = ty * W + tx;
-      if (L.terrain[i] !== TERRAIN_GRASS || L.roadClass[i] !== 0 || L.rail[i] !== 0 || L.building[i] !== 0) open.rect(X(tx), Y(ty), ts, ts);
-    }
-    ctx.clip(open, 'evenodd');
-    // The whole canvas (it can be a pixel wider than n × ts): a strip left as grass shows as a seam between chunks.
-    ctx.fillStyle = rgb(SAND); ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    // Mottling: soft blotches 25–60 m across, from 4 × 4-tile spots near the chunk too, so they cross its edge.
-    for (let ty = Math.floor((y0 - 4) / 4) * 4; ty < y0 + m + 4; ty += 4) for (let tx = Math.floor((x0 - 4) / 4) * 4; tx < x0 + n + 4; tx += 4) {
-      const r = hash(tx, ty, 1), cx = X(tx + hash(tx, ty, 2) * 4), cy = Y(ty + hash(tx, ty, 3) * 4), rad = ts * (1.5 + r * 2);
-      const col = r < 0.5 ? SAND_LIGHT : SAND_DARK, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-      g.addColorStop(0, `rgba(${col.join(',')},0.55)`); g.addColorStop(1, `rgba(${col.join(',')},0)`);
-      ctx.fillStyle = g; ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
-    }
-    if (detail) for (let ty = y0 - 1; ty <= y0 + m; ty++) for (let tx = x0 - 1; tx <= x0 + n; tx++) {
-      for (let k = 0; k < 2; k++) if (hash(tx, ty, 70 + k) < 0.45) ball(ctx, X(tx + hash(tx, ty, 80 + k)), Y(ty + hash(ty, tx, 90 + k)), ts * (0.11 + 0.08 * hash(tx, ty, 95 + k)), hash(tx, ty, 99 + k) < 0.5 ? SAGE : SAGE_DARK);
-      if (hash(tx, ty, 130) < 0.06) ball(ctx, X(tx + hash(tx, ty, 131)), Y(ty + hash(tx, ty, 132)), ts * 0.1, [186, 180, 168], 0.3);
-    }
-    // A pale dry rim just inside the edge, so it fades into the grass.
-    ctx.strokeStyle = `rgba(${SAND_LIGHT.join(',')},0.5)`; ctx.lineWidth = ts * 0.7;
-    const rim = new Path2D(); rim.addPath(c.desert, new DOMMatrix([ts, 0, 0, ts, -x0 * ts, -y0 * ts])); ctx.stroke(rim);
-    ctx.restore();
+  // Desert, tile by tile: flat sand, each tile a shade off its neighbours, a scrub clump or dry tufts on some.
+  for (let ty = y0; ty < y0 + m; ty++) for (let tx = x0; tx < x0 + n; tx++) {
+    if (at(tx, ty) !== C_SAND) continue;
+    const x = X(tx), y = Y(ty), w = X(tx + 1) - x, h = Y(ty + 1) - y, f = 0.97 + 0.06 * hash(tx, ty, 1);
+    ctx.fillStyle = rgb(SAND, f); ctx.fillRect(x, y, w, h);
+    if (!detail) continue;
+    const r = hash(tx, ty, 2);
+    if (r < 0.3) {
+      // A clump of sagebrush, kept inside its tile.
+      const cx = x + w * (0.3 + 0.4 * hash(tx, ty, 3)), cy = y + h * (0.3 + 0.4 * hash(tx, ty, 4)), k = ts * 0.1;
+      ball(ctx, cx - k, cy + k * 0.3, k, SAGE_DARK); ball(ctx, cx + k * 0.6, cy + k * 0.5, k * 0.85, SAGE); ball(ctx, cx, cy - k * 0.4, k * 1.1, SAGE);
+    } else if (r < 0.55) {
+      ctx.strokeStyle = rgb(DRY); ctx.lineWidth = Math.max(1, ts * 0.04); ctx.beginPath();
+      for (let k = 0; k < 4; k++) { const gx = x + w * (0.2 + 0.6 * hash(tx, ty, 10 + k)), gy = y + h * (0.3 + 0.6 * hash(ty, tx, 20 + k)); ctx.moveTo(gx, gy); ctx.lineTo(gx + ts * 0.04, gy - ts * 0.12); }
+      ctx.stroke();
+    } else if (r > 0.96) ball(ctx, x + w * 0.5, y + h * 0.55, ts * 0.08, [186, 180, 168], 0.3);   // a rock
   }
-  // Farms: each cell's field, then the lanes' tracks, then the yards' dirt.
-  const f = c.farm;
-  const at = (tx: number, ty: number) => (tx >= 0 && ty >= 0 && tx < W && ty < H ? f[ty * W + tx] : C_NONE);
+  // Fields: each cell's field tiles as one square-cornered shape, one crop in rows.
   for (let cy = Math.floor(y0 / FIELD); cy * FIELD < y0 + m; cy++) for (let cx = Math.floor(x0 / FIELD); cx * FIELD < x0 + n; cx++) {
-    // The field: the cell's field tiles, rounded at the outline's corners (a whole cell is a square).
-    const path = new Path2D();
-    let any = false;
     // One farm works a cell, so its field is all alive or all cut off.
     let kind = C_NONE;
     for (let ty = cy * FIELD; ty < cy * FIELD + FIELD && !kind; ty++) for (let tx = cx * FIELD; tx < cx * FIELD + FIELD; tx++) { const v = at(tx, ty); if (v === C_FIELD || v === C_DULL) { kind = v; break; } }
     if (!kind) continue;
-    const dull = kind === C_DULL;
+    const path = new Path2D();
     for (const loop of patchLoops(FIELD, FIELD, (x, y) => x >= 0 && y >= 0 && x < FIELD && y < FIELD && at(cx * FIELD + x, cy * FIELD + y) === kind)) {
-      any = true;
-      const pts: [number, number][] = [];
-      for (let k = 0; k < loop.length; k++) {
-        const p = loop[(k + loop.length - 1) % loop.length], q = loop[k], r = loop[(k + 1) % loop.length];
-        if ((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]) !== 0) pts.push([X(cx * FIELD + q[0]), Y(cy * FIELD + q[1])]);
-      }
-      const mid = (k: number): [number, number] => [(pts[k][0] + pts[(k + 1) % pts.length][0]) / 2, (pts[k][1] + pts[(k + 1) % pts.length][1]) / 2];
-      path.moveTo(...mid(pts.length - 1));
-      for (let k = 0; k < pts.length; k++) { const q = pts[k], nx = mid(k); path.arcTo(q[0], q[1], nx[0], nx[1], Math.min(ts * 0.9, Math.hypot(nx[0] - q[0], nx[1] - q[1]))); }
+      const pts = smoothLoop(loop, 0);
+      path.moveTo(X(cx * FIELD + pts[0][0]), Y(cy * FIELD + pts[0][1]));
+      for (let k = 1; k < pts.length; k++) path.lineTo(X(cx * FIELD + pts[k][0]), Y(cy * FIELD + pts[k][1]));
       path.closePath();
     }
-    if (!any) continue;
-    const crop0 = CROPS[Math.floor(hash(cx, cy, 3) * CROPS.length)], across = hash(cx, cy, 5) < 0.5;
+    const dull = kind === C_DULL, crop0 = CROPS[Math.floor(hash(cx, cy, 3) * CROPS.length)], across = hash(cx, cy, 5) < 0.5;
     // Cut off from the roads: the same crop gone dull and weedy.
-    const fade = (c: RGB): RGB => [c[0] * 0.45 + 82, c[1] * 0.45 + 74, c[2] * 0.45 + 58];
+    const fade = (q: RGB): RGB => [q[0] * 0.45 + 82, q[1] * 0.45 + 74, q[2] * 0.45 + 58];
     const crop = dull ? { base: fade(crop0.base), row: fade(crop0.row) } : crop0;
-    const fx = X(cx * FIELD), fy = Y(cy * FIELD), w = FIELD * ts;
+    const fx = X(cx * FIELD), fy = Y(cy * FIELD), w = X((cx + 1) * FIELD) - fx;
     ctx.save(); ctx.clip(path);
     ctx.fillStyle = rgb(crop.base); ctx.fillRect(fx, fy, w, w);
     if (detail) {
@@ -252,31 +215,35 @@ export function paintCountryside(ctx: CanvasRenderingContext2D, world: World, x0
       ctx.stroke();
       if (dull) { ctx.fillStyle = 'rgba(110,120,70,0.55)'; for (let k = 0; k < 90; k++) ctx.fillRect(fx + hash(cx, cy, 200 + k) * w, fy + hash(cy, cx, 300 + k) * w, ts * 0.12, ts * 0.12); }
     }
-    // Clay light across the field: lighter top-left, darker bottom-right.
-    const g = ctx.createLinearGradient(fx, fy, fx + w, fy + w);
-    g.addColorStop(0, 'rgba(255,250,230,0.12)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,30,10,0.12)');
-    ctx.fillStyle = g; ctx.fillRect(fx, fy, w, w);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(60,50,30,0.3)'; ctx.lineWidth = 1; ctx.stroke(path);
+    ctx.strokeStyle = 'rgba(60,50,30,0.35)'; ctx.lineWidth = 1; ctx.stroke(path);
   }
-  // Tracks: a 7.5 m strip of dirt down each lane tile (both ways where lanes cross), ruts when close enough.
-  const tw = ts * 0.45;
+  // Lanes, yards and country roads: square strips joined to their neighbours, like the game's own roads.
   for (let ty = y0; ty < y0 + m; ty++) for (let tx = x0; tx < x0 + n; tx++) {
     const v = at(tx, ty);
-    if (v === C_YARD) { ctx.fillStyle = rgb([196, 172, 128]); ctx.fillRect(X(tx), Y(ty), ts + 0.5, ts + 0.5); continue; }
-    if (v !== C_LANE) continue;
-    const vert = tx % FIELD === 0, horiz = ty % FIELD === 0;
-    ctx.fillStyle = rgb(TRACK);
-    const cxm = X(tx) + ts / 2, cym = Y(ty) + ts / 2;
-    // Run the strip to the tile's edges where the lane carries on (or meets a yard), else stop at its middle.
-    const go = (dx: number, dy: number) => { const u = at(tx + dx, ty + dy); return u === C_LANE || u === C_YARD; };
-    if (vert) { const a0 = go(0, -1) ? Y(ty) : cym - tw / 2, a1 = go(0, 1) ? Y(ty + 1) : cym + tw / 2; ctx.fillRect(cxm - tw / 2, a0, tw, a1 - a0); }
-    if (horiz) { const a0 = go(-1, 0) ? X(tx) : cxm - tw / 2, a1 = go(1, 0) ? X(tx + 1) : cxm + tw / 2; ctx.fillRect(a0, cym - tw / 2, a1 - a0, tw); }
-    if (detail && ts >= 10) {
-      ctx.fillStyle = rgb(TRACK, 0.84);
-      const o = tw * 0.22, rw = Math.max(1, ts * 0.04);
-      if (vert && !horiz) { ctx.fillRect(cxm - o - rw / 2, Y(ty), rw, ts); ctx.fillRect(cxm + o - rw / 2, Y(ty), rw, ts); }
-      if (horiz && !vert) { ctx.fillRect(X(tx), cym - o - rw / 2, ts, rw); ctx.fillRect(X(tx), cym + o - rw / 2, ts, rw); }
+    const x = X(tx), y = Y(ty), w = X(tx + 1) - x, h = Y(ty + 1) - y;
+    if (v === C_YARD) { ctx.fillStyle = rgb([196, 172, 128]); ctx.fillRect(x, y, w, h); continue; }
+    if (v !== C_LANE && v !== C_ROAD) continue;
+    // A farm track is 7.5 m of dirt down its lane; a country road 8.5 m of packed gravel (a street's width).
+    const road = v === C_ROAD, sw = Math.round(ts * (road ? 0.5 : 0.42)), col = road ? DIRT_ROAD : TRACK;
+    const joins = (dx: number, dy: number) => {
+      const u = at(tx + dx, ty + dy);
+      if (road) return u === C_ROAD || (tx + dx >= 0 && ty + dy >= 0 && tx + dx < W && ty + dy < H && L.roadClass[(ty + dy) * W + tx + dx] !== 0);
+      return u === C_LANE || u === C_YARD || u === C_ROAD;
+    };
+    const ox = x + Math.round((w - sw) / 2), oy = y + Math.round((h - sw) / 2);
+    ctx.fillStyle = rgb(col);
+    ctx.fillRect(ox, oy, sw, sw);
+    if (joins(0, -1)) ctx.fillRect(ox, y, sw, oy - y);
+    if (joins(0, 1)) ctx.fillRect(ox, oy + sw, sw, y + h - oy - sw);
+    if (joins(-1, 0)) ctx.fillRect(x, oy, ox - x, sw);
+    if (joins(1, 0)) ctx.fillRect(ox + sw, oy, x + w - ox - sw, sw);
+    if (road && detail) {
+      // Darker edges, so it reads as a made road rather than a track.
+      ctx.fillStyle = rgb(col, 0.82);
+      const e = Math.max(1, Math.round(ts * 0.04)), ns = joins(0, -1) || joins(0, 1), ew = joins(-1, 0) || joins(1, 0);
+      if (ns && !ew) { ctx.fillRect(ox, y, e, h); ctx.fillRect(ox + sw - e, y, e, h); }
+      if (ew && !ns) { ctx.fillRect(x, oy, w, e); ctx.fillRect(x, oy + sw - e, w, e); }
     }
   }
 }
@@ -287,7 +254,7 @@ export function countrysideSignature(world: World, cx: number, cy: number, size:
   if (!c) return 0;
   const W = world.grid.width, H = world.grid.height;
   let h = (c.version * 2654435761 + 1) | 0;
-  for (let ty = cy * size; ty < Math.min(H, (cy + 1) * size); ty++) for (let tx = cx * size; tx < Math.min(W, (cx + 1) * size); tx++) h = (Math.imul(h, 31) + c.farm[ty * W + tx]) | 0;
+  for (let ty = cy * size; ty < Math.min(H, (cy + 1) * size); ty++) for (let tx = cx * size; tx < Math.min(W, (cx + 1) * size); tx++) h = (Math.imul(h, 31) + c.tiles[ty * W + tx]) | 0;
   return h;
 }
 
