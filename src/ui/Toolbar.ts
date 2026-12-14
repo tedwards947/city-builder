@@ -205,6 +205,10 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'trees', icon: 'tree', tool: 'trees', hotkey: 'k' },
     { key: 'addWater', icon: 'addWater', tool: 'addWater' },
     { key: 'removeWater', icon: 'removeWater', tool: 'removeWater' },
+    // The Ground brush (sim/countryside.ts groundQuote): repaint your own land's ground, in a game with land to buy.
+    { key: 'groundGrass', icon: 'groundGrass', tool: 'groundGrass', sepBefore: true, shown: landViewShown },
+    { key: 'groundScrub', icon: 'groundScrub', tool: 'groundScrub', shown: landViewShown },
+    { key: 'groundDesert', icon: 'groundDesert', tool: 'groundDesert', shown: landViewShown },
   ] },
   'sep',
   // Ways of looking at the city: the data maps, then the underground view.
