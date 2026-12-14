@@ -721,6 +721,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       mapCoastal: "沿海",
       mapLakes: "湖泊",
       mapBay: "海湾",
+      mapIsland: "岛屿",
       mapClassic: "经典",
       small: "小",
       medium: "中",

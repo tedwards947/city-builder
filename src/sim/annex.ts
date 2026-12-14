@@ -33,6 +33,7 @@ import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY, BUILDING_FARMSTEAD } from './constants';
 import { mulberry32 } from './rng';
 import { layCountryside, openCountryRoads } from './countryRoads';
+import { crossingFrom } from './connections';
 import { makeGround, packGround, unpackGround, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
 
 export interface AnnexState {
@@ -392,9 +393,14 @@ export function startAnnex(world: World): void {
   const want = Math.min(a.count, startPlotsFor(world.grid.width, world.grid.height));
   // The highway point's plot or one touching it (any plot, on a map with no highway point): the one with the most clear dry land.
   const highway = world.connections.findIndex((cn) => cn.kind === 'highway');
-  const home = info.find((p) => p.connections.includes(highway));
+  let home = info.find((p) => p.connections.includes(highway));
+  // An island (no highway point; one freeway point out at sea): the start is the plot where a straight bridge
+  // from that point comes ashore, and the sea it crosses is the city's too, so the bridge can be built.
+  const crossing = home ? [] : world.connections.map((cn) => crossingFrom(world, cn)).find((line) => line.length > 0) ?? [];
+  const landing = crossing.length > 0 ? info.find((p) => p.id === plotAt(world, crossing[crossing.length - 1])) : undefined;
   let pool = info;
-  if (home) {
+  if (landing) pool = [landing];
+  else if (home) {
     const hops = new Int32Array(a.count).fill(-1), queue = [home.id];
     hops[home.id] = 0;
     for (let h = 0; h < queue.length; h++) for (const k of near[queue[h]]) if (hops[k] < 0) { hops[k] = hops[queue[h]] + 1; queue.push(k); }
@@ -408,6 +414,11 @@ export function startAnnex(world: World): void {
     const edge = info.filter((p) => !a.owned[p.id] && p.neighbors.some((k) => a.owned[k])).sort(better);
     if (edge.length === 0) break;
     a.owned[edge[0].id] = 1;
+  }
+  if (landing) {
+    // Both columns of the crossing: the mouth is two tiles wide.
+    const along = crossing.length > 1 && Math.abs(crossing[1] - crossing[0]) === 1 ? world.grid.width : 1;
+    for (const i of crossing) for (const j of [i, i + along]) if (j < world.grid.width * world.grid.height) a.owned[plotAt(world, j)] = 1;
   }
   a.version++;
   layEdgeHighway(world);
