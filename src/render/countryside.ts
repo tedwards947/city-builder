@@ -15,8 +15,7 @@
 //
 // The fields come from the engine (sim/farmland.ts farmStatus): the city's own (`state`: 1 cut off from the roads, drawn
 // faded; 2 alive), worked by its farmstead buildings (BUILDING_FARMSTEAD), and the countryside's would-be fields
-// (`country`) round annex.farmsteads. Until the engine places those countryside farmsteads they are worked out here:
-// corners where at least two of the four cells round are mostly open farmland.
+// (`country`) round annex.farmsteads. Nothing is made up here: a map with no countryside farmsteads shows none.
 
 import type { World } from '../sim/World';
 import type { AnnexState } from '../sim/annex';
@@ -105,8 +104,6 @@ export function countryside(world: World): Countryside | null {
     const i = ty * W + tx;
     return L.terrain[i] === TERRAIN_GRASS && L.roadClass[i] === 0 && L.building[i] === 0 && L.rail[i] === 0 && !(roads && roads[i]);
   };
-  const lane = (tx: number, ty: number) => tx % FIELD === 0 || ty % FIELD === 0;
-  const farmable = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < W && ty < H && !owned(tx, ty) && ground(tx, ty) === GROUND_FARMLAND && open(tx, ty);
   const cols = Math.ceil(W / FIELD), rows = Math.ceil(H / FIELD);
   const tiles = new Uint8Array(W * H), steads: Countryside['steads'] = [];
   // The city's own fields, and the yards of its farmsteads (the building is drawn over its yard).
@@ -114,40 +111,12 @@ export function countryside(world: World): Countryside | null {
   // A farmstead's driveway (FarmStatus.drive): a dirt track from its yard to the street.
   if (fs.any) for (let i = 0; i < W * H; i++) if (fs.drive[i]) tiles[i] = C_DRIVE;
   for (const b of world.buildings) if (b.kind === BUILDING_FARMSTEAD) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (b.tx + dx < W && b.ty + dy < H) tiles[(b.ty + dy) * W + b.tx + dx] = C_YARD;
-  if (a.farmsteads && a.farmsteads.length) {
-    // The engine's countryside farmsteads and their would-be fields.
-    if (fs.any) for (let i = 0; i < W * H; i++) if (fs.country[i] && !tiles[i]) tiles[i] = C_FIELD;
-    for (const s of a.farmsteads) {
-      steads.push({ x: s.x, y: s.y });
-      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) tiles[(s.y + dy) * W + s.x + dx] = C_YARD;
-    }
-  } else {
-    // An older map with no countryside farmsteads: worked out here, at corners where two or more of the four cells
-    // are mostly farmland, no cell worked twice.
-    const share = new Float32Array(cols * rows);
-    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      let n = 0;
-      for (let ty = cy * FIELD + 1; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD + 1; tx < Math.min(W, (cx + 1) * FIELD); tx++) if (farmable(tx, ty)) n++;
-      share[cy * cols + cx] = n / ((FIELD - 1) * (FIELD - 1));
-    }
-    const worked = new Uint8Array(cols * rows);
-    for (let gy = 1; gy < rows; gy++) for (let gx = 1; gx < cols; gx++) {
-      const round = [[gx - 1, gy - 1], [gx, gy - 1], [gx - 1, gy], [gx, gy]];
-      if (round.some(([x, y]) => worked[y * cols + x])) continue;
-      const yard = [[gx * FIELD + 1, gy * FIELD + 1], [gx * FIELD + 2, gy * FIELD + 1], [gx * FIELD + 1, gy * FIELD + 2], [gx * FIELD + 2, gy * FIELD + 2]];
-      if (!yard.every(([x, y]) => farmable(x, y))) continue;
-      if (round.filter(([x, y]) => share[y * cols + x] > 0.5).length < 2) continue;
-      steads.push({ x: gx * FIELD + 1, y: gy * FIELD + 1 });
-      for (const [cx, cy] of round) {
-        if (share[cy * cols + cx] <= 0.5) continue;
-        worked[cy * cols + cx] = 1;
-        for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD); ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) {
-          if (tiles[ty * W + tx] || !farmable(tx, ty) || lane(tx, ty)) continue;
-          tiles[ty * W + tx] = C_FIELD;
-        }
-      }
-      for (const [x, y] of yard) tiles[y * W + x] = C_YARD;
-    }
+  // The countryside's farmsteads (annex.farmsteads) and their would-be fields: only those the engine placed. A map
+  // with none (Very dry, some Dry maps) has none drawn either, so annexing never promises farms that are not there.
+  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.country[i] && !tiles[i]) tiles[i] = C_FIELD;
+  for (const s of a.farmsteads ?? []) {
+    steads.push({ x: s.x, y: s.y });
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) tiles[(s.y + dy) * W + s.x + dx] = C_YARD;
   }
   // No confetti (owner, 2026-12-14: a farm in woodland was "way too gorey"): a field tile with fewer than two field
   // tiles beside it is left as plain ground. The simulation now drops such crumbs itself and keeps fields to whole
