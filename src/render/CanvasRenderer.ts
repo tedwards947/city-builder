@@ -24,8 +24,8 @@ import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
-import { farmsteadAt } from '../sim/farmland';
-import { countryside, drawFarmstead } from './countryside';
+import { farmsteadAt, planFarmstead } from '../sim/farmland';
+import { countryside, drawFarmstead, farmKindAt } from './countryside';
 import { drawTrains } from './clay/trains';
 import { buildingSeats, homeSeat } from '../sim/serviceCapacity';
 import { drawConnectionStubs, drawConnectionHints } from './clay/connectionStubs';
@@ -1023,7 +1023,7 @@ export class CanvasRenderer {
     if (isFreewayPieceKind(kind)) return;
     const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
     // A farmstead (render/countryside.ts): barn, silo and house; faded while it has no road (its fields are too).
-    if (kind === BUILDING_FARMSTEAD) { drawFarmstead(ctx, ax, ay, camera.zoom * TILE_SIZE, X, Y, farmsteadAt(world, ax, ay)?.alive === false); return; }
+    if (kind === BUILDING_FARMSTEAD) { drawFarmstead(ctx, ax, ay, camera.zoom * TILE_SIZE, X, Y, farmsteadAt(world, ax, ay)?.alive === false, farmKindAt(ax, ay)); return; }
     const box = shapeBox(kind, rot), n = box.maxX - box.minX + 1;
     // A ramp (clay/rail.ts): its picture, and the game's track up (or down) its strip.
     if (kind === BUILDING_RAMP_ELEVATED || kind === BUILDING_RAMP_SUBWAY) {
@@ -1680,6 +1680,15 @@ export class CanvasRenderer {
         ctx.globalAlpha = 0.55;
         drawClaySprite(ctx, ghost, X(a.tx + box.minX), Y(a.ty + box.minY), (box.maxX - box.minX + 1) * Math.ceil(ts));
         ctx.globalAlpha = 1;
+      }
+      // A farmstead: the dirt driveway it would lay to the street, under the ghost (sim/farmland.ts planFarmstead).
+      if (placing === BUILDING_FARMSTEAD) {
+        ctx.fillStyle = 'rgba(196,166,112,0.75)'; ctx.strokeStyle = 'rgba(255,240,200,0.9)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+        for (const i of planFarmstead(world, a.tx, a.ty).driveway) {
+          const px = i % world.grid.width, py = Math.floor(i / world.grid.width), x0 = X(px), y0 = Y(py), w = X(px + 1) - x0, h = Y(py + 1) - y0;
+          ctx.fillRect(x0 + w * 0.3, y0 + h * 0.3, w * 0.4, h * 0.4); ctx.strokeRect(x0 + w * 0.3 + 0.5, y0 + h * 0.3 + 0.5, w * 0.4 - 1, h * 0.4 - 1);
+        }
+        ctx.setLineDash([]);
       }
       // Each tile says whether it is the problem: water, a building, a road, or off the map.
       tiles.forEach((p, k) => {
