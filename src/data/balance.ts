@@ -580,7 +580,12 @@ export const BALANCE = {
   // hospital. Cover is 1 up to `full` people and fades in a straight line to 0 at `none`. It cuts each lot's crime
   // target by cover × `crimeStrength` (0.85: what a police station in reach does), slows sickness by (1 − cover)
   // and eases it at the hospital's rate × cover. Below `alertsFrom` people: no crime or sickness toasts or pins.
-  regionalCover: { enabled: true, full: 1000, none: 5000, crimeStrength: 0.85, alertsFrom: 1500 },
+  // `servicesShare`: in citizens' satisfaction (PoliticsSystem servicesCoverage) a home no service building covers
+  // counts as cover × this much of a covered home, so a tiny town with no services sits just above neutral
+  // satisfaction (0.75 against 0.7: at 0.3 the owner's 460-person town with its fire station taken away still lost
+  // 60 PC in 90 days to failed requests; at 0.4 it holds) and does not bleed political capital; one school or park over the homes still does far more.
+  // Residents' requests for a police station or a hospital are scaled by (1 − cover) (sim/requests.ts).
+  regionalCover: { enabled: true, full: 1000, none: 5000, crimeStrength: 0.85, alertsFrom: 1500, servicesShare: 0.4 },
   crime: {
     // Base crime added per tick per developed level.
     baseRateR: 0.7,

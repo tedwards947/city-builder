@@ -113,7 +113,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       crime: "犯罪：{value}（{label}）",
       education: "教育：{value}（{label}）",
       sickness: "疾病：{value}（{label}）",
-      regionalCover: { full: "小镇：周边地区的警察和医院为你提供保障。", fading: "成长中的城镇：随着城市壮大，周边地区提供的警察和医院保障会逐渐减少。" },
+      regionalCover: { full: "小镇：周边地区的警察和医院为你提供保障。", fading: "成长中的城镇：随着城市壮大，周边地区提供的警察和医院保障会逐渐减少。", state: "周边地区保障" },
       recentDeathOne: "近期有人死亡（1 天前）",
       recentDeathMany: "近期有人死亡（{n} 天前）",
       fireRisk: "火灾风险：{value}（{label}）",

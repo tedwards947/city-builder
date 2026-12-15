@@ -18,6 +18,7 @@
 import type { World } from './World';
 import { runSteps, type Steps } from './Scheduler';
 import { BALANCE } from '../data/balance';
+import { coverOf } from './regionalCover';
 import { ZONE_R, BUILDING_PARK, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_AIRPORT } from './constants';
 import { trafficVolume, roadCapacity } from './TrafficData';
 import { changePc } from './politics';
@@ -597,7 +598,8 @@ export function* pickRequestSteps(world: World, rng: () => number, all: () => Re
       needs[j] = askingNeed(world, k, areas[j]);
       if (j % AREAS_A_STEP === AREAS_A_STEP - 1) yield;
     }
-    const worst = Math.max(...needs);
+    // A small town asks less for a police station or a hospital, and not at all under full cover (sim/regionalCover.ts).
+    const worst = Math.max(...needs) * (k.id === 'police' || k.id === 'hospital' ? 1 - coverOf(world) : 1);
     if (worst <= n.askAt) continue;
     eligible.push({ k, needs, worst });
     total += worst;

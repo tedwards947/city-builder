@@ -14,6 +14,7 @@ import { BALANCE } from '../../data/balance';
 import { regenPc, regenPerTick, payMilestones, fadeOverCap } from '../politics';
 import { ordinanceModifier } from '../ordinances';
 import { withTaxSatisfaction, noteSatisfactionBeforeTaxLevel } from '../tax';
+import { coverOf } from '../regionalCover';
 
 // ── Satisfaction factor interface ─────────────────────────────────────────────
 
@@ -69,7 +70,10 @@ const servicesCoverageFactor: SatisfactionFactor = {
   compute(world) {
     const c = census(world);
     // No residents yet → neutral (1) so early game doesn't drag PC down.
-    return c.homes === 0 ? 1 : c.homesServed / c.homes;
+    if (c.homes === 0) return 1;
+    // A small town's homes with no service count in part: the region covers them (sim/regionalCover.ts). 0 with no cover.
+    const regional = coverOf(world) * BALANCE.regionalCover.servicesShare;
+    return (c.homesServed + regional * (c.homes - c.homesServed)) / c.homes;
   },
 };
 

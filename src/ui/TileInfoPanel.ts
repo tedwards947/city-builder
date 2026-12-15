@@ -1096,6 +1096,11 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
           total++;
           const state = homeSeatState(seat), key = state === "full" ? "fullState" : state;
           if (state === "has") { seated++; continue; }
+          // A small town with no police or hospital of its own: the region covers it (sim/regionalCover.ts).
+          if (state === "outOfReach" && (kind === BUILDING_POLICE || kind === BUILDING_HOSPITAL) && coverOf(world) > 0) {
+            html += `<div class="ti-detail">${t("ui.tileInfo.nameState", {name: t(BUILDING_NAME[kind]), state: `<span style="color:#9ab">${t("ui.tileInfo.regionalCover.state")}</span>`})}</div>`;
+            continue;
+          }
           const color = state === "full" ? "#e0b050" : "#e07070";
           html += `<div class="ti-detail">${t("ui.tileInfo.nameState", {name: t(BUILDING_NAME[kind]), state: `<span style="color:${color}">${t(seatWords(kind) + "." + key)}</span>`})}</div>`;
         }

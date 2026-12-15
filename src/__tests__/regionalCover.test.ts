@@ -9,6 +9,9 @@ import { regionalCover, coverOf, alertsQuiet } from '../sim/regionalCover';
 import { CrimeSystem } from '../sim/systems/CrimeSystem';
 import { HealthcareSystem } from '../sim/systems/HealthcareSystem';
 import { crimeProblem, healthProblem } from '../render/clay/problemPins';
+import { PoliticsSystem } from '../sim/systems/PoliticsSystem';
+import { pickRequestSteps } from '../sim/requests';
+import { runSteps } from '../sim/Scheduler';
 import { landWorld } from './pcTestWorld';
 
 const C = BALANCE.regionalCover;
@@ -99,5 +102,37 @@ describe('regional cover', () => {
       expect(count(w, 'crimeSpike', () => new CrimeSystem().update(w))).toBe(quiet ? 0 : 1);
       expect(count(w, 'healthcareCrisis', () => new HealthcareSystem().update(w))).toBe(quiet ? 0 : 1);
     }
+  });
+
+  it('counts an unserved home as part-served in satisfaction: a tiny town with no services sits just above neutral, a big one well below', () => {
+    const neutral = BALANCE.politicalCapital.neutralSatisfaction;
+    const sat = (pop: number, served = 0): number => {
+      const w = town(pop);
+      for (let y = 2; y < 8; y++) for (let x = 2; x < 8; x++) { const i = w.grid.idx(x, y); w.layers.power[i] = 1; w.layers.water[i] = 1; }
+      for (let x = 2; x < 2 + served; x++) for (let y = 3; y < 8; y++) w.layers.services[w.grid.idx(x, y)] = 1;
+      return new PoliticsSystem().satisfaction(w);
+    };
+    expect(sat(400)).toBeGreaterThan(neutral);
+    expect(sat(400)).toBeLessThan(neutral + 0.12);                 // modest: not an easy game
+    expect(sat(C.none + 1000)).toBeLessThan(neutral - 0.05);       // a big city with no services loses PC, as before
+    expect(sat(400, 6)).toBeCloseTo(sat(C.none + 1000, 6), 10);    // every home served: cover adds nothing
+    expect(sat(400, 6)).toBeGreaterThan(sat(400) + 0.2);           // and real services are worth far more
+    expect(sat(400, 3)).toBeGreaterThan(sat(400));
+  });
+
+  it('a covered town does not ask for a police station or a hospital; a big one does', () => {
+    const kinds = (pop: number): Set<string> => {
+      const w = town(pop), seen = new Set<string>();
+      for (let y = 2; y < 8; y++) for (let x = 2; x < 8; x++) { const i = w.grid.idx(x, y); w.layers.power[i] = 1; w.layers.water[i] = 1; }
+      let seed = 1;
+      const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let k = 0; k < 200; k++) { const pick = runSteps(pickRequestSteps(w, rng)); if (pick) seen.add(pick.kind); }
+      return seen;
+    };
+    const big = kinds(C.none + 1000), small = kinds(400);
+    // (A hospital request opens on some days' readings, which this bare town has none of; it is scaled on the same line.)
+    expect(big.has('police')).toBe(true);
+    expect(small.has('police') || small.has('hospital')).toBe(false);
+    expect(small.size).toBeGreaterThan(0);                         // it still asks for the other things
   });
 });
