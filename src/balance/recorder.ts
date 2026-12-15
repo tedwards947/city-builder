@@ -6,7 +6,12 @@ import type { CommandHistory } from '../commands/CommandHistory';
 import { BALANCE } from '../data/balance';
 import { pcCap } from '../sim/politics';
 
-export interface DaySample { day: number; pc: number; cap: number; pop: number; sat: number; money: number; regen: number; inc: number; exp: number }
+/**
+ * One game day. `regen` is the regeneration the city got, which stops at the cap; `freeRegen` / `freeTicks` count only the
+ * ticks the cap (or 0) did not stop it, ticks that started and ended below the cap, so `freeRegen ÷ freeTicks` is the
+ * regeneration rate (it does not depend on how full PC is).
+ */
+export interface DaySample { day: number; pc: number; cap: number; pop: number; sat: number; money: number; regen: number; freeRegen: number; freeTicks: number; inc: number; exp: number }
 
 export class Recorder {
   /** PC gained or lost per reason (pcChanged), plus passive regeneration as 'regen'. */
@@ -31,6 +36,11 @@ export class Recorder {
   /** Day the city hit game over for debt (engine's debt rule, #187; off while debtGraceDays is 0), or null. */
   gameOverDay: number | null = null;
   private regenToday = 0;
+  private freeRegenToday = 0;
+  private freeTicksToday = 0;
+  /** PC and cap at the end of the last tick (null before the first). */
+  private lastPc: number | null = null;
+  private lastCap = 0;
   private readonly world: World;
 
   constructor(world: World) {
@@ -52,10 +62,16 @@ export class Recorder {
 
   /** Call after every tick: adds the tick's regeneration. */
   afterTick() {
-    if (this.world.politics.regen) { this.add('regen', this.world.politics.regen); this.regenToday += this.world.politics.regen; }
+    const regen = this.world.politics.regen;
+    if (regen) { this.add('regen', regen); this.regenToday += regen; }
+    // A free tick: PC below the cap before and after it, so a gain was not cut at the cap, and not drained to 0.
+    const pc = this.world.budget.politicalCapital, cap = pcCap(this.world);
+    if (this.lastPc !== null && this.lastPc < this.lastCap && pc < cap && (pc > 0 || regen > 0)) { this.freeRegenToday += regen; this.freeTicksToday++; }
+    this.lastPc = pc; this.lastCap = cap;
     if (this.world.tick % BALANCE.ticksPerDay === 0) {
       const w = this.world;
-      this.days.push({ day: w.tick / BALANCE.ticksPerDay, pc: w.budget.politicalCapital, cap: pcCap(w), pop: w.stats.population, sat: w.stats.satisfaction, money: w.budget.money, regen: this.regenToday, inc: w.budget.income * BALANCE.ticksPerDay, exp: w.budget.expenses * BALANCE.ticksPerDay });
+      this.days.push({ day: w.tick / BALANCE.ticksPerDay, pc: w.budget.politicalCapital, cap: pcCap(w), pop: w.stats.population, sat: w.stats.satisfaction, money: w.budget.money, regen: this.regenToday, freeRegen: this.freeRegenToday, freeTicks: this.freeTicksToday, inc: w.budget.income * BALANCE.ticksPerDay, exp: w.budget.expenses * BALANCE.ticksPerDay });
+      this.freeRegenToday = 0; this.freeTicksToday = 0;
       if (this.allServicesDay === null && [4, 5, 6, 7].every(k => w.buildings.some(b => b.kind === k))) this.allServicesDay = this.days.length;
       this.regenToday = 0;
     }

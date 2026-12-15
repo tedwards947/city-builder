@@ -21,6 +21,7 @@ import { TAXDEBT_PRESETS, applyTaxDebtValues, taxDebtResult, type TaxDebtPreset,
 import { ordinancesEnabled } from '../sim/ordinances';
 import { loadCity, type CitySpec } from './world';
 import { PERSONAS, playPersona, type PersonaId, type PersonaRun } from './personas';
+import type { DaySample } from './recorder';
 import { staticProbes, refillProbe, type StaticProbes } from './probes';
 import { TARGETS, type Outcome, type Suite, type EvalCtx } from './targets';
 import { ECON_PRESETS } from '../ui/econPresets';
@@ -50,8 +51,16 @@ export interface RunSummary {
   skipped: number;
   skippedFailed: number;
   milestoneRatios: number[];
+  /**
+   * Regeneration rate a day, from the ticks the cap did not stop it (DaySample.freeRegen): at ~2k residents, and over the
+   * last 30 days. null when PC sat at the cap the whole time (no rate to read). Not what the city got: a city at the cap
+   * gets nothing, and how often it is there depends on what else it spends PC on (requests missed, #934).
+   */
   regenPerDayAt2k: number | null;
-  regenPerDayLate: number;
+  regenPerDayLate: number | null;
+  /** Share of the ticks behind regenPerDayAt2k / regenPerDayLate that were free (below the cap). */
+  freeShareAt2k: number | null;
+  freeShareLate: number | null;
   /** Ordinance upkeep scale (cap ÷ max, as the sim charges it) over the same days as regenPerDayAt2k / regenPerDayLate. */
   upkeepScaleAt2k: number | null;
   upkeepScaleLate: number;
@@ -194,6 +203,12 @@ export interface Report {
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const roundAll = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, r3(v)]));
 
+/** Regeneration a day over `ds`, from the free ticks only (DaySample.freeRegen); null if there were none. */
+function freeRate(ds: DaySample[]): number | null {
+  const ticks = ds.reduce((s, d) => s + d.freeTicks, 0);
+  return ticks ? r3(ds.reduce((s, d) => s + d.freeRegen, 0) / ticks * BALANCE.ticksPerDay) : null;
+}
+
 export function summarise(personaKey: string, run: PersonaRun): RunSummary {
   const { rec, world } = run;
   const ds = rec.days;
@@ -223,8 +238,10 @@ export function summarise(personaKey: string, run: PersonaRun): RunSummary {
     skipped: rec.skipped.size,
     skippedFailed: rec.skippedFailed,
     milestoneRatios: rec.milestoneRatios.map(r3),
-    regenPerDayAt2k: near2k.length ? r3(near2k.reduce((s, d) => s + d.regen, 0) / near2k.length) : null,
-    regenPerDayLate: late.length ? r3(late.reduce((s, d) => s + d.regen, 0) / late.length) : 0,
+    regenPerDayAt2k: freeRate(near2k),
+    regenPerDayLate: freeRate(late),
+    freeShareAt2k: near2k.length ? r3(near2k.reduce((s, d) => s + d.freeTicks, 0) / (near2k.length * BALANCE.ticksPerDay)) : null,
+    freeShareLate: late.length ? r3(late.reduce((s, d) => s + d.freeTicks, 0) / (late.length * BALANCE.ticksPerDay)) : null,
     upkeepScaleAt2k: near2k.length ? r3(near2k.reduce((s, d) => s + d.cap, 0) / near2k.length / BALANCE.politicalCapital.max) : null,
     upkeepScaleLate: late.length ? r3(late.reduce((s, d) => s + d.cap, 0) / late.length / BALANCE.politicalCapital.max) : 1,
     extra: JSON.parse(JSON.stringify(run.extra)),
