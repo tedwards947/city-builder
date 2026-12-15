@@ -650,6 +650,9 @@ for (const f of basesFirst(readdirSync(join(here, 'raw-pairs')))) {
 const LEISURE = [
   { src: 'museum-a3', id: 'museum', n: 2, untint: true },
   { src: 'stadium-a', id: 'stadium', n: 4 },
+  // The big stadium (owner, 2026-12-15: beside the Mega Mall "the scale looks off"; engine made it a 6×6 bowl, the old
+  // 4×4 kept for saved cities): the same painting cut at 6 plots wide, sharper than the 4×4 one scaled up.
+  { src: 'stadium-a', id: 'stadium-6', n: 6 },
   { src: 'bigpark-a', id: 'bigpark-a', n: 3 }, { src: 'bigpark-b', id: 'bigpark-b', n: 3 },
   { src: 'park2-a', id: 'midpark-a', n: 2 }, { src: 'park2-b', id: 'midpark-b', n: 2 },
   { src: 'monument-a', id: 'plaza-a', n: 2, untint: true }, { src: 'monument-b', id: 'plaza-b', n: 2 },

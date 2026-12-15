@@ -25,7 +25,7 @@ import { CJK_SANS } from '../canvasFont';
 
 const DESIGNS: Record<number, readonly string[]> = {
   [BUILDING_MUSEUM]: ['museum'],
-  [BUILDING_STADIUM]: ['stadium'],         // 6×6: today's painting scaled up until its re-cut (graphics)
+  [BUILDING_STADIUM]: ['stadium-6'],       // 6×6: the same painting cut at 6 plots wide (cutout.mjs)
   [BUILDING_STADIUM_SMALL]: ['stadium'],   // 4×4: cities saved before the stadium grew
   [BUILDING_BIG_PARK]: ['bigpark-a', 'bigpark-b'],
   // Pond park and formal garden, then the park variety round (2026-11-21): Japanese garden, adventure play park,
@@ -112,7 +112,7 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   }
   // The bowl is 6 tiles a side (4 for the small one of older saves). The plaza is the two tiles below its middle:
   // P is where the plaza and what stands on it are placed from, as L was on the 4-wide bowl. `big` scales the
-  // lights with the painting, which is the 4-tile one drawn larger until its re-cut.
+  // lights with the painting (the 6×6 has its own cut of it, 'stadium-6').
   const bowl = kind === BUILDING_STADIUM_SMALL ? 4 : 6, side = bowl * tile, X = (u: number) => L + u * side, Y = (v: number) => T + side - v * side;
   const P = L + (bowl - 4) / 2 * tile, big = tile * bowl / 4;
   drawEntrance(ctx, P + tile, T + side, tile);

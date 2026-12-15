@@ -1458,6 +1458,13 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 440,
     "bottom": 430
   },
+  "leisure/stadium-6": {
+    "w": 727,
+    "h": 727,
+    "left": 57,
+    "right": 662,
+    "bottom": 647
+  },
   "leisure/bigpark-a": {
     "w": 383,
     "h": 383,
