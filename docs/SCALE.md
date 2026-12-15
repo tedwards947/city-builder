@@ -61,6 +61,22 @@ The floor height was measured from the art the owner says looks right: the level
 
 Real towers come only from 2×2 lots (owner, 2026-11-19). A true-height 20-floor tower rises 2.4 tiles on screen above its front edge, so it hides the tiles behind it; hover-to-hide (also on mobile) is planned with TODO h.
 
+### Big buildings: the size order (owner, 2026-12-15)
+
+Big civic buildings are squeezed well below real life: a real airport is kilometres long, and a stadium about 13 × 11 tiles. Landmarks must stay under them, or one growing makes the next look small (the owner's "arms race"). The order, largest first:
+
+| Rank | Buildings | Footprint |
+|---|---|---|
+| 1 | Airport | 12×5 (runway and terminal) |
+| 2 | Stadium; University (capstone) | 6×6 bowl + 2-tile plaza; 8×8 campus |
+| 3 | The biggest landmarks (Research Park, Uniformal Studios) | 6×5, 6×4 |
+| 4 | Other landmarks (Mega Mall, Riverside Lofts 4×2, Grand Hotel 3×3, …) | up to 5×4 |
+| 5 | Everyday buildings | 1×1, towers 2×2 |
+
+- **New footprints:** propose a landmark's footprint against this table before sketching it. Nothing but the airport outgrows the stadium's bowl, apart from campuses (University, Innovation Campus), which are mostly open ground.
+- **Saves:** when a footprint changes, cities that already have the old one keep it (a second kind, as the 4×4 stadium did).
+- **History:** the Mega Mall was 6×5 and outsized the old 4×4 stadium. The stadium grew to 6×6 (#935), and the mall is shrinking to 5×4 (engine).
+
 ## Audit (2026-11-19)
 
 | Asset | Now | Target | Verdict | Fix |
