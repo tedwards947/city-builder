@@ -123,3 +123,9 @@ Done means: in ENG3's lab and in a CITY-ONCALL playtest, sprawl at 3–5k is sti
 - **ENG3:** M. Measure the three players, tune the target and cap, re-run the money curve.
 - **ENG2 + HAIKU1:** the Budget tooltip in en, zh and ja.
 - **CITY-ONCALL:** a playtest growing a sprawl town to 5k.
+
+## Decided (owner, 2026-12-15)
+- **Roads and a service reward.** Ship ENG3's road multiplier: `mult = clamp(1 + 4·(ratio/0.115 − 1), 1, 3)` on frontage road per resident, fading in from 2k to 5k people. Add a modest **land-value bonus for lots covered by real service buildings** (police, fire, school, hospital; regional cover doesn't count). Tax follows land value, so a well-run city earns its services back. This answers the lab finding that roads alone can't put a sprawler below a planner.
+- **The tooltip names density outright:** "Spread-out streets cost more to maintain per resident. Denser blocks cost less."
+- **Build:** engine (multiplier, frontage count, service bonus, Budget line); then ENG3 tunes, aiming for a planner that out-earns the sprawler per head at 3.6k–5k with no cliff, the early lows holding, and the chaser not running away; then a CITY-ONCALL playtest.
+- **Option B** (pipes) is folded into A; **C** isn't built; **D** stays a separate late-game item.
