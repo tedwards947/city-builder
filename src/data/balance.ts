@@ -586,6 +586,11 @@ export const BALANCE = {
   // 60 PC in 90 days to failed requests; at 0.4 it holds) and does not bleed political capital; one school or park over the homes still does far more.
   // Residents' requests for a police station or a hospital are scaled by (1 − cover) (sim/requests.ts).
   regionalCover: { enabled: true, full: 1000, none: 5000, crimeStrength: 0.85, alertsFrom: 1500, servicesShare: 0.4 },
+  // Sprawl costs money (sim/sprawl.ts, docs/SPRAWL_COST_DESIGN.md; owner 2026-12-15). Street, avenue and highway
+  // upkeep × clamp(1 + slope × (ratio / target − 1), 1, cap), where ratio = frontage road tiles (a road the city owns
+  // beside a zoned tile) per resident. Faded in from `fadeFrom` people (no change below) to `fadeTo` (in full).
+  // target 0.115 is a planned city at 3.6k; a utilities-only sprawl sits at 0.185 (×2.1 at 3.6k, ×3 at 5k). ENGINEER 3's lab.
+  sprawl: { enabled: true, target: 0.115, slope: 4, cap: 3, fadeFrom: 2000, fadeTo: 5000 },
   crime: {
     // Base crime added per tick per developed level.
     baseRateR: 0.7,
@@ -677,7 +682,11 @@ export const BALANCE = {
   },
   landValue: {
     base: 60,             // starting value before modifiers (0–255 scale)
-    serviceBonus: 35,     // if services[i] === 1
+    serviceBonus: 35,     // if services[i] === 1 (any one service building or park in reach)
+    // On top of that, a home or shop (R or C tile) gets this for EACH kind of service building that covers it
+    // (a real building with a seat for it: regional cover does not count). So a city with all four earns its
+    // services back in tax, which follows land value (owner 2026-12-15; a first pass, ENGINEER 3 tunes). 0 = off.
+    policeBonus: 4 as number, fireBonus: 4 as number, schoolBonus: 4 as number, hospitalBonus: 4 as number,
     powerBonus: 10,       // if power[i] === 1
     waterBonus: 10,       // if water[i] === 1
     pollutionPenalty: 0.85,  // multiplied by pollution byte value
