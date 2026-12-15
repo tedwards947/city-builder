@@ -5,6 +5,7 @@
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { pcCap } from '../sim/politics';
+import { isOrdinanceId, repealOrdinance } from '../sim/ordinances';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { PaintZoneCommand } from '../commands/PaintZoneCommand';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
@@ -207,9 +208,11 @@ export function staticProbes(world: World): StaticProbes {
 }
 
 /** Days for this city, untouched, to regenerate from 0 PC to 99% of the cap (null if it never does within maxDays).
- *  99%, not 100% (owner, 2026-11-18): a city left alone fails the odd request, which can hold it a point short of the cap for good. */
+ *  99%, not 100% (owner, 2026-11-18): a city left alone fails the odd request, which can hold it a point short of the cap for good.
+ *  With its ordinances repealed (owner, 2026-12-15): keeping ordinances is meant to slow the refill, so the target is the city's own pace. */
 export function refillProbe(world: World, maxDays = 300): { days: number | null; avgSatisfaction: number } {
   const sim = startSim(cloneWorld(world));
+  for (const id of [...sim.world.politics.ordinances.active]) if (isOrdinanceId(id)) repealOrdinance(sim.world, id);
   sim.tick(1);
   sim.world.budget.politicalCapital = 0;
   let sat = 0;
