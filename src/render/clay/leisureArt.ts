@@ -15,7 +15,7 @@
 
 import { noteMotion, MOTION_FPS, LABEL_FPS, artImage } from '../frameReport';
 import {
-  BUILDING_BIG_PARK, BUILDING_MID_PARK, BUILDING_MUSEUM, BUILDING_PLAZA, BUILDING_STADIUM, BUILDING_BEACH_PARK, BUILDING_LIDO,
+  BUILDING_BIG_PARK, BUILDING_MID_PARK, BUILDING_MUSEUM, BUILDING_PLAZA, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, isStadiumKind, BUILDING_BEACH_PARK, BUILDING_LIDO,
 } from '../../sim/constants';
 import type { EventStatus } from '../../sim/eventDays';
 import { t as tr } from '../../i18n';
@@ -25,7 +25,8 @@ import { CJK_SANS } from '../canvasFont';
 
 const DESIGNS: Record<number, readonly string[]> = {
   [BUILDING_MUSEUM]: ['museum'],
-  [BUILDING_STADIUM]: ['stadium'],
+  [BUILDING_STADIUM]: ['stadium'],         // 6×6: today's painting scaled up until its re-cut (graphics)
+  [BUILDING_STADIUM_SMALL]: ['stadium'],   // 4×4: cities saved before the stadium grew
   [BUILDING_BIG_PARK]: ['bigpark-a', 'bigpark-b'],
   // Pond park and formal garden, then the park variety round (2026-11-21): Japanese garden, adventure play park,
   // sunken concrete park, orchard and allotments, wetland.
@@ -59,7 +60,7 @@ function prop(ctx: CanvasRenderingContext2D, name: string, x: number, y: number,
   ctx.drawImage(img, x - m.footX * k, y - m.footY * k, m.w * k, m.h * k);
 }
 
-// ── The stadium's own points, as shares of its 4×4 plot ───────────────────────
+// ── The stadium's own points, as shares of its square plot (6×6, or 4×4 for the small one) ───────────────────────
 // u: 0 at the plot's left edge → 1 at its right; v: 0 at its front edge → 1 at its back (higher for things that rise).
 const FIELD = { u: 0.505, v: 0.497, hu: 0.181, hv: 0.084 };
 const MASTS: readonly [number, number][] = [[0.146, 0.975], [0.865, 0.975], [0.129, 0.435], [0.883, 0.435]];
@@ -104,13 +105,17 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
     drawClaySprite(ctx, sprite, L, T + (d - w) * tile, w * tile);
     return true;
   }
-  if (kind !== BUILDING_STADIUM) {
+  if (!isStadiumKind(kind)) {
     const n = kind === BUILDING_BIG_PARK ? 3 : 2;
     drawClaySprite(ctx, sprite, L, T, n * tile);
     return true;
   }
-  const side = 4 * tile, X = (u: number) => L + u * side, Y = (v: number) => T + side - v * side;
-  drawEntrance(ctx, L + tile, T + side, tile);
+  // The bowl is 6 tiles a side (4 for the small one of older saves). The plaza is the two tiles below its middle:
+  // P is where the plaza and what stands on it are placed from, as L was on the 4-wide bowl. `big` scales the
+  // lights with the painting, which is the 4-tile one drawn larger until its re-cut.
+  const bowl = kind === BUILDING_STADIUM_SMALL ? 4 : 6, side = bowl * tile, X = (u: number) => L + u * side, Y = (v: number) => T + side - v * side;
+  const P = L + (bowl - 4) / 2 * tile, big = tile * bowl / 4;
+  drawEntrance(ctx, P + tile, T + side, tile);
   drawClaySprite(ctx, sprite, L, T, side);
   if (!status) return true;
   const frac = tickFraction(tick, now), sec = now / 1000;
@@ -125,16 +130,16 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
     // Parked on the entrance plaza: the articulated truck on its left tile, the TV truck on its right.
     const fork = ease(Math.abs(((sec / 5) % 2) - 1));   // there and back every 10 s
     const cases = (phase - 0.15) / 0.5;
-    if (cases > 0) prop(ctx, 'cases', L + tile * 1.95, T + side + tile * 0.05, tile);
-    if (cases > 0.5) prop(ctx, 'cases', L + tile * 2.3, T + side + tile * 0.05, tile);
-    prop(ctx, 'truck-artic', L + tile * 1.5, T + side + tile * 0.92, tile);
-    prop(ctx, 'forklift', L + tile * (1.45 + 0.4 * fork), T + side + tile * (0.55 - 0.35 * fork), tile);
-    prop(ctx, 'truck-tv', L + tile * 2.62, T + side + tile * 0.62, tile);
+    if (cases > 0) prop(ctx, 'cases', P + tile * 1.95, T + side + tile * 0.05, tile);
+    if (cases > 0.5) prop(ctx, 'cases', P + tile * 2.3, T + side + tile * 0.05, tile);
+    prop(ctx, 'truck-artic', P + tile * 1.5, T + side + tile * 0.92, tile);
+    prop(ctx, 'forklift', P + tile * (1.45 + 0.4 * fork), T + side + tile * (0.55 - 0.35 * fork), tile);
+    prop(ctx, 'truck-tv', P + tile * 2.62, T + side + tile * 0.62, tile);
     // Just before kick-off the floodlights are tested: a flicker.
-    if (phase > 0.85 && Math.sin(sec * 23) > -0.2 && Math.sin(sec * 7) > -0.6) drawLights(ctx, X, Y, tile, sec, 0, false);
+    if (phase > 0.85 && Math.sin(sec * 23) > -0.2 && Math.sin(sec * 7) > -0.6) drawLights(ctx, X, Y, big, sec, 0, false);
   } else if (gameOn) {
-    prop(ctx, 'truck-tv', L + tile * 2.62, T + side + tile * 0.62, tile);
-    drawLights(ctx, X, Y, tile, sec, status.intensity, true);
+    prop(ctx, 'truck-tv', P + tile * 2.62, T + side + tile * 0.62, tile);
+    drawLights(ctx, X, Y, big, sec, status.intensity, true);
   }
   if (status.connected) {
     const progress = gameOn ? Math.min(1, status.phase + frac * (1 - status.phase) / Math.max(1, status.ticksLeft)) : -1;

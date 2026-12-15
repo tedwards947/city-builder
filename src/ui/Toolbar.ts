@@ -31,7 +31,7 @@ import { requestLogShown, requestLogState } from './RequestLog';
 import { landViewShown } from './LandPanel';
 import { t } from '../i18n';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
-import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
+import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL } from '../sim/constants';
 import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
@@ -84,7 +84,7 @@ export const capstoneLocks = { need: (_tool: Tool): number => 0 };
  */
 export function builtOnce(world: { buildings: readonly { kind: number }[] }, tool: Tool): boolean {
   const kind = BUILDING_KIND[tool];
-  return kind !== undefined && placementRules(kind).onePerCity === true && kindsBuilt(world.buildings).has(kind);
+  return kind !== undefined && placementRules(kind).onePerCity === true && (kindsBuilt(world.buildings).has(kind) || (kind === BUILDING_STADIUM && kindsBuilt(world.buildings).has(BUILDING_STADIUM_SMALL)));
 }
 /**
  * The kinds standing in a building list, worked out again only when the list changes length (a building added

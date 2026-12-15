@@ -153,7 +153,8 @@ export const BALANCE = {
     20: { cost: 8000,   maintenance: 47 },  // BUILDING_BEACH_PARK (3×2): 35 after ×0.75
     21: { cost: 4000,   maintenance: 15 },  // BUILDING_PLAZA (2×2)
     22: { cost: 250000, maintenance: 75 },  // BUILDING_MUSEUM (2×2, one per city)
-    23: { cost: 400000, maintenance: 74 },  // BUILDING_STADIUM (4×4 + plaza, one per city): stadium suite, tickets less upkeep about break-even to +400 a day
+    23: { cost: 400000, maintenance: 74 },  // BUILDING_STADIUM_SMALL (4×4 + plaza): the stadium of cities saved before it grew; the same numbers as 101
+    101: { cost: 400000, maintenance: 74 }, // BUILDING_STADIUM (6×6 + plaza, one per city): stadium suite, tickets less upkeep about break-even to +400 a day. Bigger for looks only (owner 2026-12-15): seats, tickets and events are unchanged
     100: { cost: 1500,  maintenance: 0 },   // BUILDING_FARMSTEAD (2×2; sim/farmland.ts). PLACEHOLDER: a farmstead with four full cells earns about 45 a day
     24: { cost: 2500,   maintenance: 19 },  // BUILDING_MID_PARK (2×2): 14 after ×0.75
     25: { cost: 8000,   maintenance: 47 },  // BUILDING_LIDO (3×2), as the beach park until tuned: 35 after ×0.75
@@ -419,6 +420,7 @@ export const BALANCE = {
       21: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 40, radius: 4 }, countsAsPark: false, capacity: 20,  appeal: 15, pull: 6,  ticket: 0, shopShare: 0.5 }, // plaza / monument: the biggest lift
       22: { category: 'unique', unlockPopulation: 2000,  pcCost: 100, landValue: { bonus: 15, radius: 4 }, countsAsPark: false, capacity: 60,  appeal: 50, pull: 20, ticket: 3.5, shopShare: 0 }, // museum
       23: { category: 'unique', unlockPopulation: 10000, pcCost: 200, landValue: { bonus: 5,  radius: 3 }, countsAsPark: false }, // stadium: only a little; it is a destination on event days only (part 4)
+      101: { category: 'unique', unlockPopulation: 10000, pcCost: 200, landValue: { bonus: 5,  radius: 3 }, countsAsPark: false }, // stadium, 6×6 (23 is the 4×4 one of older saves: the same row)
       24: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 4 }, countsAsPark: true,  capacity: 14,  appeal: 12, pull: 2,  ticket: 0, shopShare: 0.5 }, // 2×2 park
       25: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // lido (as the beach park until tuned)
     } as Record<number, LeisureRow>,
@@ -470,7 +472,7 @@ export const BALANCE = {
     //                      wanted to come (up to the seats) and the residents stuck are at most
     //                      `maxStuckShare` of the population earns `pcShare` of the PC cap (up to the cap).
     event: {
-      kind: 23, duration: 600, ramp: 120, drain: 120, gapMin: 1440, gapMax: 3600, firstGap: 600,
+      kind: 101, duration: 600, ramp: 120, drain: 120, gapMin: 1440, gapMax: 3600, firstGap: 600,
       seats: 500, fansPerLevel: 0.27, touristFans: 40, ticket: 1, reach: 120,
       jam: { load: 1, eventShare: 1 }, pcPerStuckResident: 0.01, stuckShare: 0.25, dropAfter: 0,
       smooth: { minFill: 0.75, maxStuckShare: 0.06, pcShare: 0.05 },

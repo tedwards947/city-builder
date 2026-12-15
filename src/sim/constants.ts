@@ -77,7 +77,12 @@ export const BUILDING_BIG_PARK   = 19;  // 3×3, repeatable
 export const BUILDING_BEACH_PARK = 20;  // 3×2 on land at the water's edge, repeatable
 export const BUILDING_PLAZA      = 21;  // 2×2 plaza with a monument, repeatable
 export const BUILDING_MUSEUM     = 22;  // 2×2, one per city
-export const BUILDING_STADIUM    = 23;  // 4×4 bowl plus a 2-tile entrance plaza, one per city
+// The stadium grew (owner 2026-12-15: 4×4 looked small beside the 6×5 Mega Mall). A new kind for the new size,
+// so a city saved with the old one keeps it as it stands: every footprint comes from the kind alone.
+export const BUILDING_STADIUM       = 101; // 6×6 bowl plus a 2-tile entrance plaza, one per city (either size)
+export const BUILDING_STADIUM_SMALL = 23;  // the stadium before that: 4×4 bowl plus the plaza. Loads, works and draws; cannot be placed any more.
+/** Whether `kind` is the stadium, of either size. */
+export function isStadiumKind(kind: number): boolean { return kind === BUILDING_STADIUM || kind === BUILDING_STADIUM_SMALL; }
 export const BUILDING_LIDO       = 25;  // 3×2 seaside lido at the water's edge, repeatable (owner 2026-11-20: a second beach park type)
 // Capstones (CAPSTONE_DESIGN.md; sizes, unlocks and numbers in BALANCE.capstones, rules in sim/capstones.ts):
 // one of each per city, numbered in the order they unlock.

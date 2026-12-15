@@ -47,7 +47,7 @@
 import { isAccessRoad } from './roadRules';
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
-import { ZONE_R } from './constants';
+import { ZONE_R, isStadiumKind } from './constants';
 import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { doorTile } from './lots';
@@ -119,7 +119,7 @@ const roadCache = new WeakMap<World, { edits: number; venue: BuildingEntity | nu
 export function eventVenue(world: World): { venue: BuildingEntity | null; roads: number[] } {
   let c = roadCache.get(world);
   if (!c || c.edits !== world.grid.edits) {
-    const venue = world.buildings.find((b) => b.kind === cfg().kind) ?? null;
+    const venue = world.buildings.find((b) => b.kind === cfg().kind || isStadiumKind(b.kind)) ?? null;   // the stadium, of either size
     c = { edits: world.grid.edits, venue, roads: venue ? world.buildingAccessRoads(venue.tx, venue.ty) : [] };
     roadCache.set(world, c);
   }

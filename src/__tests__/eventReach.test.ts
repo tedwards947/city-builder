@@ -7,7 +7,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { MARKET_DEFS, type MarketDef } from '../sim/TrafficData';
-import { BUILDING_STADIUM, ROAD_STREET, ZONE_R } from '../sim/constants';
+// These towns were laid out round the 4×4 stadium, so they build the small one (it is what older saves hold); the
+// events are the same for either size. The 6×6 one's placement and its events hookup are in stadiumSize.test.ts.
+import { BUILDING_STADIUM_SMALL as BUILDING_STADIUM, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { newEventClock } from '../sim/eventDays';
 import { levelWeight } from '../sim/lots';
