@@ -305,6 +305,21 @@ export function homeSeat(world: World, tx: number, ty: number, kind: number): Ho
   return { seatedAt: null, reason: s.seating.full.has(i) ? 'full' : 'outOfReach' };
 }
 
+/** The anchor tiles of every standing building seated with `kind` (a service capstone counts with its small kind). */
+export function serviceAnchors(world: World, kind: number): number[] {
+  return kindSeating(world, kind).reaches.map((r) => r.anchor);
+}
+
+/** The tiles reached by the buildings of `kind` whose anchor is not in `known` (the ones opened since `known` was taken). */
+export function reachOfOthers(world: World, kind: number, known: ReadonlySet<number>): Set<number> {
+  const out = new Set<number>();
+  for (const r of kindSeating(world, kind).reaches) {
+    if (known.has(r.anchor)) continue;
+    for (let k = 0; k < r.tiles.length; k++) out.add(r.tiles[k]);
+  }
+  return out;
+}
+
 // ── What-if: opening or closing one building ────────────────────────────────
 
 /** How the city's seats would change if one building of a kind opened or closed. */

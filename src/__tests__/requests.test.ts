@@ -4,7 +4,8 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_PARK, BUILDING_SCHOOL, TERRAIN_GRASS } from '../sim/constants';
 import { ServiceSystem } from '../sim/systems/ServiceSystem';
-import { REQUEST_KINDS, requestConfig, neighbourhoods, pickRequest, pickRequestSteps, isMet, openRequest, meetRequest, failRequest, neediestFor, requestProgress, planRequest, observeRequests } from '../sim/requests';
+import { REQUEST_KINDS, requestConfig, neighbourhoods, pickRequest, pickRequestSteps, isMet, openRequest, meetRequest, failRequest, neediestFor, requestProgress, planRequest, observeRequests, clusterFor } from '../sim/requests';
+import { serialize, deserialize } from '../persistence/Serializer';
 import { RequestSystem } from '../sim/systems/RequestSystem';
 
 const cfg = requestConfig();
@@ -303,27 +304,126 @@ describe('road-shaped clusters (coverage kinds)', () => {
     expect(requestProgress(w, req)).toMatchObject({ met: true, units: 8, homes: plan.homes, unmetFull: 0, unmetOutOfReach: 0, unmetReason: null });
   });
 
-  it('says whether the asking homes are out of reach or turned away by a full school', () => {
+  it('says whether the asking homes are out of reach or turned away by a full school; a new school that reaches them answers them', () => {
     const capacity = BALANCE.service.capacity as Record<number, number>;
     const shipped = capacity[BUILDING_SCHOOL];
     try {
       Object.assign(cfg.kinds.school, { days: 20 });
       const w = twoBranches();
-      const plan = planRequest(w, 'school', neighbourhoods(w)[0], w.rng)!;
-      const req = openRequest(w, 'school', plan.area, 20, plan.need, plan);
+      const first = planRequest(w, 'school', neighbourhoods(w)[0], w.rng)!;
+      const early = openRequest(w, 'school', first.area, 20, first.need, first);
       // No school anywhere: every asking home is out of reach.
-      expect(requestProgress(w, req)).toMatchObject({ unmetFull: 0, unmetOutOfReach: 8, unmetReason: 'outOfReach' });
+      expect(requestProgress(w, early)).toMatchObject({ unmetFull: 0, unmetOutOfReach: 8, unmetReason: 'outOfReach' });
+      expect(early.builtAtOpen).toEqual([]);
+      w.politics.requests.length = 0;
 
-      // A school on the seed's road with seats for three of the eight homes: the other five find it full.
-      const residents = BALANCE.growth.popPerLevel[w.layers.devLevel[plan.seed!] as 1 | 2 | 3];
+      // A school on that road with seats for three of the eight homes: the other five find it full, and ask.
+      const row = rowOf(first.seed!), sx = first.seed! % 24;
+      const residents = BALANCE.growth.popPerLevel[w.layers.devLevel[first.seed!] as 1 | 2 | 3];
       capacity[BUILDING_SCHOOL] = 3 * residents;
-      expect(w.placeBuilding(plan.seed! % 24, rowOf(plan.seed!) + 2, BUILDING_SCHOOL)).toBe(true);
+      expect(w.placeBuilding(sx, row + 2, BUILDING_SCHOOL)).toBe(true);
       new ServiceSystem().update(w);
-      const p = requestProgress(w, req);
-      expect(p).toMatchObject({ unmetFull: 5, unmetOutOfReach: 0, unmetReason: 'full' });
-      expect(p.covered).toBeCloseTo(3 / 8);
+      const seed = first.homes!.find((i) => !w.layers.school[i])!;
+      const homes = clusterFor(w, 'school', seed);
+      expect(homes.length).toBe(5);
+      const req = openRequest(w, 'school', { x0: 1, y0: row, x1: 8, y1: row }, 20, 1, { seed, homes });
+      expect(req.builtAtOpen!.length).toBe(1);
+      expect(requestProgress(w, req)).toMatchObject({ covered: 0, unmetFull: 5, unmetOutOfReach: 0, unmetReason: 'full' });
+
+      // A second school on the road seats three more. The last two still have no seat, but the new school
+      // reaches them: the player has answered, so every asking home counts.
+      expect(w.placeBuilding(sx <= 4 ? sx + 4 : sx - 4, row + 2, BUILDING_SCHOOL)).toBe(true);
+      new ServiceSystem().update(w);
+      expect(homes.filter((i) => !w.layers.school[i]).length).toBe(2);
+      expect(requestProgress(w, req)).toMatchObject({ covered: 1, unmetFull: 0, unmetOutOfReach: 0, unmetReason: null });
+      for (let d = 0; d < 3; d++) { w.tick += BALANCE.ticksPerDay; observeRequests(w); }
+      expect(isMet(w, req)).toBe(true);
+
+      // A request saved before this rule has no list of the schools standing when it opened: only a seat counts.
+      const loaded = deserialize(serialize(w));
+      expect(loaded.politics.requests[0].builtAtOpen).toEqual(req.builtAtOpen);
+      delete req.builtAtOpen;
+      const old = requestProgress(w, { ...req, samples: undefined });
+      expect(old).toMatchObject({ unmetFull: 2, unmetOutOfReach: 0, unmetReason: 'full' });
+      expect(old.covered).toBeCloseTo(3 / 5);
     } finally {
       capacity[BUILDING_SCHOOL] = shipped;
     }
+  });
+});
+
+describe('rest after a request closes (requests.cooldown)', () => {
+  const day = BALANCE.ticksPerDay;
+  /** Both blocks blighted (3 of 25 lots), parks standing; blight is the only kind switched on. */
+  function blighted(): World {
+    const w = city();
+    for (const x0 of [1, 13]) for (let x = x0; x < x0 + 3; x++) w.layers.abandoned[5 * 24 + x] = 1;
+    Object.assign(cfg.kinds.blight, { days: 10, penalty: 1, reward: 1 });
+    Object.assign(cfg, { cooldown: { kindAfterMiss: 20, cellAfterMiss: 60, cellAfterMet: 30 } });
+    return w;
+  }
+  const sides = (w: World, tries = 40): string => {
+    const seen = new Set<string>();
+    for (let k = 0; k < tries; k++) { const p = pickRequest(w, w.rng); seen.add(p ? (p.area.x0 < 12 ? 'left' : 'right') : 'none'); }
+    return [...seen].sort().join(',');
+  };
+
+  it('ships with a rest for the kind and the neighbourhood after a miss, and for the neighbourhood after it is met', () => {
+    expect(saved.cooldown).toEqual({ kindAfterMiss: 20, cellAfterMiss: 60, cellAfterMet: 30 });
+  });
+
+  it('after a miss the kind rests city-wide, then the neighbourhood that missed rests longer', () => {
+    const w = blighted();
+    expect(sides(w)).toBe('left,right');
+    const pick = pickRequest(w, w.rng)!;
+    const missed = pick.area.x0 < 12 ? 'left' : 'right', other = missed === 'left' ? 'right' : 'left';
+    failRequest(w, openRequest(w, 'blight', pick.area, 10, pick.need));
+    expect(sides(w)).toBe('none');
+    w.tick += 20 * day - 1;
+    expect(sides(w)).toBe('none');
+    w.tick += 1;
+    expect(sides(w)).toBe(other);
+    w.tick += 40 * day - 1;
+    expect(sides(w)).toBe(other);
+    w.tick += 1;
+    expect(sides(w)).toBe('left,right');
+    // The rest is saved with the city, and an entry that has run out is dropped at the next close.
+    const again = openRequest(w, 'blight', pick.area, 10, pick.need);
+    const keys = Object.keys(w.politics.requestNotBefore).filter((k) => k.includes('@'));
+    expect(keys.length).toBe(1);
+    failRequest(w, again);
+    expect(Object.keys(w.politics.requestNotBefore).filter((k) => k.includes('@'))).toEqual(keys);
+    expect(deserialize(serialize(w)).politics.requestNotBefore).toEqual(w.politics.requestNotBefore);
+  });
+
+  it('after it is met only the neighbourhood rests, for cellAfterMet days', () => {
+    const w = blighted();
+    const pick = pickRequest(w, w.rng)!;
+    const met = pick.area.x0 < 12 ? 'left' : 'right', other = met === 'left' ? 'right' : 'left';
+    meetRequest(w, openRequest(w, 'blight', pick.area, 10, pick.need));
+    expect(sides(w)).toBe(other);
+    w.tick += 30 * day;
+    expect(sides(w)).toBe('left,right');
+  });
+
+  it('no rest with the numbers at 0', () => {
+    const w = blighted();
+    Object.assign(cfg, { cooldown: { kindAfterMiss: 0, cellAfterMiss: 0, cellAfterMet: 0 } });
+    const pick = pickRequest(w, w.rng)!;
+    failRequest(w, openRequest(w, 'blight', pick.area, 10, pick.need));
+    expect(w.politics.requestNotBefore).toEqual({});
+    expect(sides(w)).toBe('left,right');
+  });
+});
+
+describe('blight is met at 2% abandoned', () => {
+  it('one abandoned lot in fifty meets it; at the old 0 it never would while one stood', () => {
+    expect(saved.kinds.blight.metAt).toBe(0.02);
+    const w = city();
+    w.layers.abandoned[5 * 24 + 2] = 1;
+    const req = openRequest(w, 'blight', { x0: 1, y0: 3, x1: 17, y1: 7 }, 10, 0.03);   // 1 of 50 lots; not halved
+    expect(isMet(w, req)).toBe(true);
+    Object.assign(cfg.kinds.blight, { metAt: 0 });
+    expect(isMet(w, req)).toBe(false);
   });
 });
