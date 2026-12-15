@@ -10,7 +10,7 @@ import { drawClaySprite, landmarkClaySprite } from './ClaySprites';
 const ART: Record<string, string> = {
   gardenTower: 'garden-tower', marketHall: 'market-hall', officeTower: 'signature-office', logisticsHub: 'logistics-hub',
   brewery: 'mudweiser',
-  riversideLofts: 'riverside-lofts', grandHotel: 'grand-hotel', researchPark: 'research-park', filmStudio: 'uniformal-studios',
+  riversideLofts: 'riverside-lofts', megaMall: 'mega-mall', grandHotel: 'grand-hotel', researchPark: 'research-park', filmStudio: 'uniformal-studios',
 };
 
 /**
