@@ -985,7 +985,7 @@ export const en: TranslationSchema = {
       plaza: "Place a plaza with a monument on 2×2 tiles. It raises land value round it more than anything else.",
       farmstead: "Place a farmstead on 2×2 tiles beside a road. Clear land in the four fields round it is farmed and earns a little each day.",
       museum: "Place the museum on 2×2 tiles (one per city). It costs political capital and needs a city of a certain size.",
-      stadium: "Place the football stadium (one per city): a 4×4 bowl with an entrance plaza. It costs political capital and needs a big city.",
+      stadium: "Place the football stadium (one per city): a 6×6 bowl with an entrance plaza. It costs political capital and needs a big city.",
       sewageWorks: "Place the Sewage Works (one per city): sewage treatment for the whole city. It needs a big city and costs more to run the more residents it serves.",
       waterworks: "Place the Waterworks (one per city) beside water: water for the whole city. It needs a big city and costs more to run the more residents it serves.",
       fireHq: "Place the Fire Headquarters (one per city), with its runway. It needs a big city.",

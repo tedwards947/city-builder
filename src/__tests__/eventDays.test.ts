@@ -7,7 +7,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_STADIUM, BUILDING_POLICE, ROAD_STREET, ROAD_AVENUE, ZONE_R } from '../sim/constants';
+// These towns were laid out round the 4×4 stadium, so they build the small one (it is what older saves hold); the
+// events are the same for either size. The 6×6 one's placement and its events hookup are in stadiumSize.test.ts.
+import { BUILDING_STADIUM_SMALL as BUILDING_STADIUM, BUILDING_POLICE, ROAD_STREET, ROAD_AVENUE, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import {
   eventOn, eventIntensity, intensityAt, eventStatus, eventTicketIncome, stuckInEventJam, eventVenue,
@@ -72,7 +74,7 @@ afterEach(() => { Object.assign(EV, JSON.parse(JSON.stringify(shipped.event))); 
 describe('stadium events', () => {
   it('ship about five minutes long with a ramp, a peak and a drain, 12 to 30 minutes apart', () => {
     const s = shipped.event;
-    expect(s.kind).toBe(BUILDING_STADIUM);
+    expect(s.kind).toBe(101);                                     // the 6×6 stadium; the small one of older saves holds the same events
     expect(s.duration).toBe(600);                              // 5 min at 500 ms a tick
     expect(s.ramp + s.drain).toBeLessThan(s.duration);
     expect([s.gapMin, s.gapMax]).toEqual([1440, 3600]);          // owner 2026-11-20: a bit more infrequent

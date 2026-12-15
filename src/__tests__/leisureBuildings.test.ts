@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import {
-  BUILDING_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM,
+  BUILDING_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL,
   BUILDING_POLICE, ROAD_STREET, TERRAIN_WATER, ZONE_R,
 } from '../sim/constants';
 import { buildingShape, footprintTiles, placementRules } from '../sim/buildingShapes';
@@ -39,7 +39,7 @@ function rich(size = 40, population = 0): World {
 describe('leisure kinds', () => {
   it('are in two groups: parks (repeatable) and unique (one per city)', () => {
     expect(leisureKinds('parks')).toEqual([BUILDING_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, 24, 25]);   // 24: the 2×2 park, 25: the lido
-    expect(leisureKinds('unique')).toEqual([BUILDING_MUSEUM, BUILDING_STADIUM]);
+    expect(leisureKinds('unique')).toEqual([BUILDING_MUSEUM, BUILDING_STADIUM_SMALL, BUILDING_STADIUM]);   // the small stadium: older saves only
     for (const k of leisureKinds('unique')) expect(placementRules(k).onePerCity).toBe(true);
     for (const k of leisureKinds('parks')) expect(placementRules(k).onePerCity).toBeFalsy();
     expect(isLeisureKind(BUILDING_POLICE)).toBe(false);
@@ -51,10 +51,10 @@ describe('leisure kinds', () => {
     expect(buildingShape(BUILDING_PLAZA).length).toBe(4);
     expect(buildingShape(BUILDING_MUSEUM).length).toBe(4);
     const stadium = buildingShape(BUILDING_STADIUM).map(([x, y]) => `${x},${y}`);
-    expect(stadium.length).toBe(18);
-    expect(stadium).toContain('1,4');
-    expect(stadium).toContain('2,4');
-    expect(stadium).not.toContain('0,4');
+    expect(stadium.length).toBe(38);                              // a 6×6 bowl and the 2-tile plaza below its middle
+    expect(stadium).toContain('2,6');
+    expect(stadium).toContain('3,6');
+    expect(stadium).not.toContain('1,6');
     // Only the beach park turns.
     expect(buildingShape(BUILDING_BEACH_PARK, 1)).not.toEqual(buildingShape(BUILDING_BEACH_PARK, 0));
     expect(buildingShape(BUILDING_STADIUM, 1)).toEqual(buildingShape(BUILDING_STADIUM, 0));
@@ -212,14 +212,14 @@ describe('leisure and land value', () => {
     expect(rows[BUILDING_PLAZA].landValue.bonus).toBeGreaterThan(rows[BUILDING_BIG_PARK].landValue.bonus);
     expect(rows[BUILDING_STADIUM].landValue.bonus).toBeLessThan(rows[BUILDING_MUSEUM].landValue.bonus);
     expect(rows[BUILDING_PARK].landValue.bonus).toBeLessThan(rows[BUILDING_BIG_PARK].landValue.bonus);   // 10 since 2026-12-13 (was 0)
-    const bare = settled(), stadium = settled(BUILDING_STADIUM);   // bowl 20–23, 20–23; plaza tiles (21, 24), (22, 24)
-    about(at(stadium, 24, 21) - at(bare, 24, 21), rows[BUILDING_STADIUM].landValue.bonus);
-    // Distance is to the nearest tile of an odd shape: (20, 25) touches the entrance plaza's corner, (19, 25) does not.
+    const bare = settled(), stadium = settled(BUILDING_STADIUM);   // bowl 20–25, 20–25; plaza tiles (22, 26), (23, 26)
+    about(at(stadium, 26, 21) - at(bare, 26, 21), rows[BUILDING_STADIUM].landValue.bonus);
+    // Distance is to the nearest tile of an odd shape: (21, 27) touches the entrance plaza's corner, (20, 27) does not.
     const acc = new Float64Array(48 * 48);
     addLeisureLandValue(stadium, acc, 0, 0, 47, 47);
-    expect(acc[25 * 48 + 20]).toBe(rows[BUILDING_STADIUM].landValue.bonus);
-    expect(acc[25 * 48 + 19]).toBeLessThan(rows[BUILDING_STADIUM].landValue.bonus);
-    expect(acc[24 * 48 + 21]).toBe(0);                             // its own tile
+    expect(acc[27 * 48 + 21]).toBe(rows[BUILDING_STADIUM].landValue.bonus);
+    expect(acc[27 * 48 + 20]).toBeLessThan(rows[BUILDING_STADIUM].landValue.bonus);
+    expect(acc[26 * 48 + 22]).toBe(0);                             // its own tile
   });
 
   it('with every bonus at 0, leisure buildings change no land value', () => {

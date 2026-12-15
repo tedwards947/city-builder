@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_FARMSTEAD, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_FARMSTEAD, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, isStadiumKind, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -228,8 +228,9 @@ setBuildingShape(BUILDING_LARGE_SEWAGE_PLANT, block(2, 2));
 }
 // Leisure (LEISURE_DESIGN.md). All blocks with the anchor at the top-left,
 // every tile 'body': a road beside any tile reaches the building, so the
-// player can spread a crowd over several sides. The stadium is a 4×4 bowl with
-// a two-tile entrance plaza below the middle of its south side.
+// player can spread a crowd over several sides. The stadium is a 6×6 bowl with
+// a two-tile entrance plaza below the middle of its south side (the small one,
+// from saves before 2026-12-15, a 4×4 bowl with the same plaza).
 setBuildingShape(BUILDING_BIG_PARK, block(3, 3));
 setBuildingShape(BUILDING_MID_PARK, block(2, 2));
 setBuildingShape(BUILDING_BEACH_PARK, block(3, 2));
@@ -237,7 +238,8 @@ setBuildingShape(BUILDING_LIDO, block(3, 2));
 setBuildingShape(BUILDING_PLAZA, block(2, 2));
 setBuildingShape(BUILDING_FARMSTEAD, block(2, 2));
 setBuildingShape(BUILDING_MUSEUM, block(2, 2));
-setBuildingShape(BUILDING_STADIUM, [...block(4, 4), [1, 4], [2, 4]]);
+setBuildingShape(BUILDING_STADIUM, [...block(6, 6), [2, 6], [3, 6]]);
+setBuildingShape(BUILDING_STADIUM_SMALL, [...block(4, 4), [1, 4], [2, 4]]);
 // Capstones (CAPSTONE_DESIGN.md): plain blocks of the size in BALANCE.capstones.kinds, read once here.
 // The Fire Headquarters (graphics, 2026-11-21): the row dy = 0 is its runway, the last four columns below it
 // the hangar and station, and the rest of the block tarmac. It is entered from any street or avenue beside it.
@@ -394,6 +396,16 @@ setPlacementRules(BUILDING_PLAZA, { noRotation: true });
 setPlacementRules(BUILDING_FARMSTEAD, { noRotation: true });
 setPlacementRules(BUILDING_MUSEUM, { noRotation: true, onePerCity: true });
 setPlacementRules(BUILDING_STADIUM, { noRotation: true, onePerCity: true });
+setPlacementRules(BUILDING_STADIUM_SMALL, { noRotation: true, onePerCity: true });
+
+/**
+ * Whether a city with these buildings already has its one `kind` (placementRules onePerCity). The stadium
+ * counts in either size: a city with the small one has its stadium.
+ */
+export function alreadyHasOne(buildings: readonly { kind: number }[], kind: number): boolean {
+  if (!placementRules(kind).onePerCity) return false;
+  return buildings.some((b) => b.kind === kind || (isStadiumKind(kind) && isStadiumKind(b.kind)));
+}
 // Capstones: one of each per city, each with one facing (their art has one, like the airport's); the Waterworks is a pump and stands beside water.
 for (const kind in BALANCE.capstones.kinds) {
   const row = BALANCE.capstones.kinds[kind];

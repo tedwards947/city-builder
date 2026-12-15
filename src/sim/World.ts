@@ -26,7 +26,7 @@ import {
 import { BALANCE } from '../data/balance';
 import type { TrafficData } from './TrafficData';
 import { WorldIndex } from './WorldIndex';
-import { CLOVERLEAF_SIZE, footprintTiles, footprintEdge, placementRules, shapeRoles, hasDocks, type PartRole, rampLevel, stationPlatform, overheadPlatform, platformSides, platformLevel } from './buildingShapes';
+import { CLOVERLEAF_SIZE, footprintTiles, footprintEdge, placementRules, alreadyHasOne, shapeRoles, hasDocks, type PartRole, rampLevel, stationPlatform, overheadPlatform, platformSides, platformLevel } from './buildingShapes';
 import { isLandmarkKind, landmarkRefusal, type LandmarkNeed } from './landmarks';
 import { openWater } from './openWater';
 import { trackBlocker, trackBlocksRoad, besideStationPlatform } from './rail';
@@ -887,7 +887,7 @@ export class World {
         if (this.layers.terrain[i] === TERRAIN_WATER) { noWater = false; break; }
       }
     }
-    if (placementRules(kind).onePerCity && this.buildings.some((b) => b.kind === kind)) {
+    if (alreadyHasOne(this.buildings, kind)) {
       return { ok: false, offMap: false, blocked, noWater, notOpenWater, alreadyBuilt: true };
     }
     // A landmark: how many the city may have, and what its site or the city must have (sim/landmarks.ts).
