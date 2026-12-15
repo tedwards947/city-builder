@@ -142,13 +142,14 @@ describe('service reward: land value per service kind', () => {
   beforeEach(() => { Object.assign(LV, Object.fromEntries(kinds.map((k) => [k, 4]))); });
   afterEach(() => { Object.assign(LV, shipped); });
 
-  it('is off as shipped: a covered home gets the first-service bonus only, and Inspect shows no kinds line', () => {
+  it('is off as shipped: a covered home gets the first-service bonus only, and Inspect counts the kinds with no points', () => {
     Object.assign(LV, shipped);
     for (const k of kinds) expect(LV[k]).toBe(0);
     const all = settle((w, i) => { w.layers.services[i] = 1; w.layers.fireStation[i] = 1; w.layers.police[i] = 1; w.layers.school[i] = 1; w.layers.hospital[i] = 1; });
     const park = settle((w, i) => { w.layers.services[i] = 1; });
     expect(all.home).toBe(park.home);
-    expect(landValueServices(all.w, 5, 5)).toBeNull();
+    expect(landValueServices(all.w, 5, 5)).toEqual({ n: 4, points: 0 });
+    expect(landValueServices(park.w, 5, 5)).toBeNull();
   });
 
   it('each kind covering a home or shop adds its bonus on top of the first-service bonus; industry gets none', () => {

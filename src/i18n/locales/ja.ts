@@ -68,6 +68,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       landValue: "地価：{value}（{label}）",
       landValueTax: "地価：{value}（{label}）、{mult}倍の税を納めます",
       landValueServices: "この区画をカバーする施設：{n}/4（地価 +{points}）",
+      servicesCovering: "この区画をカバーする施設：{n}/4",
       landValueIndustry: "地価：{value}（{label}）。工業は一定の税率で納めます。",
       landValueHeldBack: { traffic: "近くの交通渋滞で抑えられています", industry: "隣の工業で抑えられています", pollution: "汚染で抑えられています" },
       pollution: "汚染：{value}（{label}）",

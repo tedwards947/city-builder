@@ -35,6 +35,7 @@ export interface TranslationSchema {
       landValue: string;
       landValueTax: string;
       landValueServices: string;
+      servicesCovering: string;
       landValueIndustry: string;
       landValueHeldBack: Record<'traffic' | 'industry' | 'pollution', string>;
       pollution: string;
