@@ -93,6 +93,7 @@ export interface Target {
 const NA = (note: string): Outcome => ({ value: null, pass: null, note });
 const NEGLECT_SAVE = 'fresh cities only: on a finished save the Neglecter just leaves a working city alone';
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
+const pct = (v: number | null) => v === null ? '?' : `${Math.round(v * 100)}%`;
 
 /** Pass if lo ≤ v ≤ hi; miss is the relative distance outside. */
 export function range(v: number | null | undefined, lo: number, hi = Infinity): Outcome {
@@ -236,15 +237,19 @@ const PC_TARGETS: Omit<Target, 'suite'>[] = [
       if (!c.ordinancesOn) return NA('ordinances off');
       const r = c.runs.planner; if (!r) return NA('not run');
       // Upkeep is charged × cap ÷ max (upkeepScale in src/sim/ordinances.ts), so compare like with like.
+      // Regen is the rate, read while PC is below the cap (RunSummary.regenPerDayLate): what the city earns when it has
+      // room, not what it got. A Planner at the cap gets nothing, and how often it sits there follows its missed requests.
       if (c.cityKind === 'fresh') {
-        if (r.regenPerDayAt2k === null) return NA('never near 2k residents');
+        if (r.upkeepScaleAt2k === null) return NA('never near 2k residents');
+        if (r.regenPerDayAt2k === null) return NA('at the cap the whole time near 2k residents');
         const u = upkeeps().map(x => x * (r.upkeepScaleAt2k ?? 1));
-        return { ...range(u.reduce((a, b) => a + b, 0) / Math.max(r.regenPerDayAt2k, 1e-9), 1.000001), note: `regen/day at 2k ${r3(r.regenPerDayAt2k)}` };
+        return { ...range(u.reduce((a, b) => a + b, 0) / Math.max(r.regenPerDayAt2k, 1e-9), 1.000001), note: `regen/day at 2k ${r3(r.regenPerDayAt2k)} (below the cap ${pct(r.freeShareAt2k)} of the time)` };
       }
       const g = r.regenPerDayLate;
+      if (g === null) return NA('at the cap the whole of the last 30 days');
       const u = upkeeps().map(x => x * r.upkeepScaleLate);
       const three = u.slice(0, 3).reduce((a, b) => a + b, 0), five = u.slice(0, 5).reduce((a, b) => a + b, 0);
-      return all({ three: range(g / Math.max(three, 1e-9), 1), five: range(g / Math.max(five, 1e-9), -Infinity, 0.999999) });
+      return { ...all({ three: range(g / Math.max(three, 1e-9), 1), five: range(g / Math.max(five, 1e-9), -Infinity, 0.999999) }), note: `regen/day ${r3(g)} (below the cap ${pct(r.freeShareLate)} of the time)` };
     } },
   { id: 'pc.ord.eminent', metric: 'Eminent Domain\'s net PC (displacement saved − enact and upkeep − regen lost), from twin runs with and without it', target: '> 0 for the Demolisher; < 0 for the Planner', persona: 'demolisher, planner', cities: 'all', status: 'graded',
     why: 'Owner: it should pay off only for a player who demolishes a lot.',

@@ -476,7 +476,10 @@ npm run balance -- --suite econ # economy only;  --suite pc for PC only
 npm run balance -- --quick      # PC variant B + preset recommended, fresh city, 120 days: seconds
 npm run balance -- --summary-md out.md   # also a short markdown summary (CI job summaries)
 npm run balance -- --jobs 1      # one process (default: one child per suite × city, cores − 1 at a time, reports merged)
+npm run balance -- --suite pc --variants T   # PC at the shipped numbers: use this to grade PC and requests
 ```
+
+**Grade PC with `--variants T`.** The pc suite's default variant is `Off`, which is `PC_OFF`: every PC effect at 0, requests included (`spawnEveryDays` 0). No request opens, so every `pc.request.*` and `pc.earned.share` cell comes out blank or failing, and a change to requests looks like no change at all. `T` is the shipped numbers (see "The PC numbers are on" above); grade PC changes with it, before and after.
 
 Two suites. **pc**: every persona, for each PC variant (Off, A–D). **econ**: the Planner on the city's own money, for each economy preset (`src/ui/econPresets.ts`), with PC at the shipped numbers; the report's `econVerdict` says which preset gets closest and whether a money sink is needed at scale. Saved cities above 20k residents run only the econ suite (`--pc-max-pop`). Generate big cities first with `npm run gen-city -- --seed 1 --target 50000` (and 150000). The generator grows each city from the map's highway point, as a player's city grows (its centre is inward from the point, as far in as keeps the city on the map), so the connections suite's joined point meets a busy avenue; `fromMiddle` centres it on the map instead (the generated showcase uses it).
 
