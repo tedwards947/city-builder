@@ -56,16 +56,16 @@ describe('the Landmarks picker', () => {
     expect(landmarkEntries(w, true).find((e) => e.id === 'officeTower')!.state).toBe('built');
   });
 
-  it("a player's picker (no ?debug) lists only the released five: Big City's, the ones with art", () => {
+  it("a player's picker (no ?debug) lists only the released ones: those with art (Big City's five, four of Metropolis's)", () => {
     const w = landWorld(48);
     expect(landmarksShown(w, false)).toBe(false);
     const ids = landmarkEntries(w, false).map((e) => e.id);
-    expect(ids).toEqual(['gardenTower', 'marketHall', 'officeTower', 'brewery', 'logisticsHub']);
+    expect(ids).toEqual(['gardenTower', 'marketHall', 'officeTower', 'brewery', 'logisticsHub', 'riversideLofts', 'grandHotel', 'researchPark', 'filmStudio']);
     for (const k of landmarkKinds()) expect(landmarkReleased(k)).toBe(ids.includes(landmarkRow(k)!.id));
     for (const k of landmarkKinds().filter(landmarkReleased)) expect(landmarkArtUrl(k)).not.toBeNull();
-    w.politics.peakPopulation = 120_000;                 // a Metropolis: still only the five
+    w.politics.peakPopulation = 120_000;                 // a Metropolis: still only the released nine (no Mega Mall yet)
     expect(landmarksShown(w, false)).toBe(true);
-    expect(landmarkEntries(w, false).map((e) => e.state)).toEqual(Array(5).fill('available'));
+    expect(landmarkEntries(w, false).map((e) => e.state)).toEqual(Array(9).fill('available'));
   });
 
   it("a row's lines say what it holds and what it needs", () => {

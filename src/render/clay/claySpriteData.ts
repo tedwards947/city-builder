@@ -1675,6 +1675,34 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 557,
     "bottom": 558
   },
+  "landmarks/riverside-lofts": {
+    "w": 481,
+    "h": 481,
+    "left": 39,
+    "right": 441,
+    "bottom": 439
+  },
+  "landmarks/grand-hotel": {
+    "w": 489,
+    "h": 489,
+    "left": 93,
+    "right": 395,
+    "bottom": 471
+  },
+  "landmarks/research-park": {
+    "w": 725,
+    "h": 684,
+    "left": 57,
+    "right": 662,
+    "bottom": 569
+  },
+  "landmarks/uniformal-studios": {
+    "w": 729,
+    "h": 577,
+    "left": 58,
+    "right": 662,
+    "bottom": 489
+  },
   "leisure/beach-a-wide": {
     "w": 384,
     "h": 345,
