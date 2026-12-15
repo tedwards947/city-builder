@@ -60,10 +60,51 @@ Build **A**, framed in the Budget as "Roads", with these placeholder targets for
 
 | | Planner | Chaser | Sprawler |
 |---|---|---|---|
-| Frontage road tiles per resident at 3.6k | **[ENG3]** | **[ENG3]** | **[ENG3]** |
+| Frontage road tiles per resident at 3.6k | 0.115 | 0.109 | 0.185 |
 | Daily surplus at 3.6k, now → target | +$624 → about the same | +$1,211 → about the same | +$1,458 → **below the planner's** |
 | Bank at 5k, target | unchanged | unchanged | no longer the richest |
 | Lowest bank before 2k | $309 (must not drop) | $2.8k (must not drop) | — |
+
+### Lab result (ENG3, 2026-12-15)
+Measured on main 64da975 (after #925), with a local prototype in EconomySystem that was not committed. Runs are 128 map, seed 7, 400 days, real money. Frontage = a road tile the city owns with a zoned tile beside it (4-neighbour). The multiplier applies to street, avenue and highway upkeep only, not to rail or freeways.
+
+**Road per resident.** Frontage / all road tiles per resident:
+
+| | Planner | Chaser | Sprawler |
+|---|---|---|---|
+| at 2k | 0.128 / 0.178 | 0.129 / 0.179 | 0.197 / 0.257 |
+| at 3.6k | 0.115 / 0.151 | 0.109 / 0.143 | 0.185 / 0.235 |
+| at 5k | 0.105 / 0.136 | 0.100 / 0.131 | 0.185 / 0.231 |
+
+Denser cities get denser as they grow. The sprawler stays at about 0.185.
+
+**Baseline moved.** #925 (no police or hospital requests in a tiny town) made the chaser richer. It is now at +$2,159 a day and $160k at 3.6k, with a low before 2k of $10.3k (was $2.8k). The planner and sprawler are unchanged, within a few days.
+
+**The formula as written barely bites.** The sprawler's ratio is only about 1.6× the planner's, so `clamp(ratio / target, 1, cap)` reaches about 1.6 and the cap never matters: cap 2 and cap 3 give identical results. The base is also small. The sprawler's road upkeep at 3.6k is about $270 a day (848 tiles × $0.32).
+
+Adding a slope fixes that: `mult = clamp(1 + slope × (ratio / target − 1), 1, cap)`, faded in linearly from 2k to 5k.
+
+| Variant (target / cap / slope) | Sprawler surplus at 3.6k | Sprawler surplus at 5k | Sprawler bank at 5k | Planner bank at 5k | Chaser bank at 5k |
+|---|---|---|---|---|---|
+| none (today) | +$1,396 | +$1,750 | $243k | $40.0k | $241k |
+| 0.115 / 2 / 1 (as written) | +$1,307 (×1.33) | +$1,525 (×1.61) | $227k | $39.9k | $241k |
+| 0.115 / 3 / 1 | same as cap 2 | | | | |
+| **0.115 / 3 / 4 (pick)** | **+$1,104 (×2.08)** | **+$1,008 (×3.0)** | **$191k** | **$39.7k** | **$241k** |
+| 0.115 / 5 / 6 | +$860 (×2.98) | +$402 (×4.63) | $144k | $39.5k | $241k |
+
+In every variant the planner and chaser pay at most a few hundred dollars by 5k: the planner sits just above the target at 2–2.5k. Their daily surpluses at 3.6k and 5k don't change. Lows before 2k are unchanged, at $309 for the planner and $10.3k for the chaser, because the fade starts at 2k.
+
+**Pick: target 0.115 (the planner at 3.6k), cap 3, slope 4.**
+- The sprawler earns 21% less a day at 3.6k and 42% less at 5k.
+- It's no longer the richest at 5k ($191k against the chaser's $241k).
+- It's still clearly profitable.
+- Roads become a visible ×2–3 line in the Budget.
+
+**What A can't do: put the sprawler below the planner.** At 3.6k the two have about the same income ($3.9k against $4.0k a day). The gap is in expenses: the planner pays about $1k a day for the services the sprawler skips. Roads alone can't close that without a cliff: cap 5 and slope 6 still leave the sprawler at +$860, against the planner's +$624, and push it to +$402 at 5k. If "below the planner's" stays the goal, it needs a lever on going without services, not on roads.
+
+Caveats:
+- The scripted players don't react to money, so their growth is identical in every run. A real player would respond.
+- Farm towns with annexed country roads weren't in this run.
 
 Done means: in ENG3's lab and in a CITY-ONCALL playtest, sprawl at 3–5k is still playable and profitable, but earns less per head than a planner's denser city, and the Budget line says why.
 
