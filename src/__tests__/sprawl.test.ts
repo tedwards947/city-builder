@@ -1,6 +1,6 @@
 // Sprawl costs money (sim/sprawl.ts): road upkeep follows road per resident; each service kind lifts land value.
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { EconomySystem } from '../sim/systems/EconomySystem';
 import { LandValueSystem } from '../sim/systems/LandValueSystem';
@@ -28,18 +28,28 @@ describe('sprawl: the multiplier', () => {
     expect(sprawlMult(0, 10000)).toBe(1);
   });
 
-  it("matches the lab's sprawler: about ×2.1 at 3,600 people and the cap at 5,000", () => {
-    expect(sprawlMult(0.185 * 3600, 3600)).toBeCloseTo(2.07, 1);
+  it("matches the lab's sprawler: halfway at 2,800 people and the cap from 3,600", () => {
+    expect(sprawlMult(0.185 * 2800, 2800)).toBeCloseTo(1 + (S.cap - 1) / 2, 6);
+    expect(sprawlMult(0.185 * 3600, 3600)).toBe(S.cap);
     expect(sprawlMult(0.185 * 5000, 5000)).toBe(S.cap);
     expect(sprawlMult(5 * 9000, 9000)).toBe(S.cap);
   });
 
+  it("leaves the lab's planned cities alone at 3.6k and 5k", () => {
+    expect(sprawlMult(0.115 * 3600, 3600)).toBe(1);   // planner at 3.6k
+    expect(sprawlMult(0.105 * 5000, 5000)).toBe(1);   // planner at 5k
+    expect(sprawlMult(0.109 * 3600, 3600)).toBe(1);   // chaser at 3.6k
+  });
+
   it('rises smoothly with population and with road: no cliff', () => {
+    // Up to +0.25 a step of 100 people. For the lab's sprawler (0.185 road tiles a head at $0.32 a day each), one more
+    // resident adds at most about $0.71 a day of road upkeep (just under 3,600, the multiplier still rising), which is
+    // still less than the roughly $1.08 a day that resident pays in. So growing never costs money by itself.
     let last = 1;
     for (let pop = S.fadeFrom; pop <= S.fadeTo; pop += 100) {
       const m = sprawlMult(0.185 * pop, pop);
       expect(m).toBeGreaterThanOrEqual(last);
-      expect(m - last).toBeLessThan(0.1);
+      expect(m - last).toBeLessThan(0.25);
       last = m;
     }
   });
@@ -125,6 +135,21 @@ describe('service reward: land value per service kind', () => {
     return { home: w.layers.landValue[at.home], shop: w.layers.landValue[at.shop], factory: w.layers.landValue[at.factory], w };
   }
   const LV = BALANCE.landValue;
+
+  // Shipped at 0 (off: balance.ts says why). The mechanism is tested switched on, at the first pass's +4 a kind.
+  const kinds = ['policeBonus', 'fireBonus', 'schoolBonus', 'hospitalBonus'] as const;
+  const shipped = Object.fromEntries(kinds.map((k) => [k, LV[k]]));
+  beforeEach(() => { Object.assign(LV, Object.fromEntries(kinds.map((k) => [k, 4]))); });
+  afterEach(() => { Object.assign(LV, shipped); });
+
+  it('is off as shipped: a covered home gets the first-service bonus only, and Inspect shows no kinds line', () => {
+    Object.assign(LV, shipped);
+    for (const k of kinds) expect(LV[k]).toBe(0);
+    const all = settle((w, i) => { w.layers.services[i] = 1; w.layers.fireStation[i] = 1; w.layers.police[i] = 1; w.layers.school[i] = 1; w.layers.hospital[i] = 1; });
+    const park = settle((w, i) => { w.layers.services[i] = 1; });
+    expect(all.home).toBe(park.home);
+    expect(landValueServices(all.w, 5, 5)).toBeNull();
+  });
 
   it('each kind covering a home or shop adds its bonus on top of the first-service bonus; industry gets none', () => {
     const one = settle((w, i) => { w.layers.services[i] = 1; w.layers.fireStation[i] = 1; });

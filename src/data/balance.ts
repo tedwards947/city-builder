@@ -589,8 +589,12 @@ export const BALANCE = {
   // Sprawl costs money (sim/sprawl.ts, docs/SPRAWL_COST_DESIGN.md; owner 2026-12-15). Street, avenue and highway
   // upkeep × clamp(1 + slope × (ratio / target − 1), 1, cap), where ratio = frontage road tiles (a road the city owns
   // beside a zoned tile) per resident. Faded in from `fadeFrom` people (no change below) to `fadeTo` (in full).
-  // target 0.115 is a planned city at 3.6k; a utilities-only sprawl sits at 0.185 (×2.1 at 3.6k, ×3 at 5k). ENGINEER 3's lab.
-  sprawl: { enabled: true, target: 0.115, slope: 4, cap: 3, fadeFrom: 2000, fadeTo: 5000 },
+  // target 0.115 is a planned city at 3.6k; a utilities-only sprawl sits at 0.185, so it pays the cap (×4.5) from 3.6k.
+  // ENGINEER 3's lab, 2026-12-15 (seeds 7, 11 and 23): the sprawler then earns less a head than the planner across
+  // 3.6k–5k ($0.14 against $0.18 a day) yet stays in profit there, drifting to break-even by about 7k; planned cities
+  // (planner, chaser) stay under the target and pay nothing; nothing changes under 2k. At slope 4, cap 3 and a fade to
+  // 5k it still out-earned the planner by about 2 to 1.
+  sprawl: { enabled: true, target: 0.115, slope: 6, cap: 4.5, fadeFrom: 2000, fadeTo: 3600 },
   crime: {
     // Base crime added per tick per developed level.
     baseRateR: 0.7,
@@ -685,8 +689,12 @@ export const BALANCE = {
     serviceBonus: 35,     // if services[i] === 1 (any one service building or park in reach)
     // On top of that, a home or shop (R or C tile) gets this for EACH kind of service building that covers it
     // (a real building with a seat for it: regional cover does not count). So a city with all four earns its
-    // services back in tax, which follows land value (owner 2026-12-15; a first pass, ENGINEER 3 tunes). 0 = off.
-    policeBonus: 4 as number, fireBonus: 4 as number, schoolBonus: 4 as number, hospitalBonus: 4 as number,
+    // services back in tax, which follows land value (owner 2026-12-15). 0 = off.
+    // Off for now (ENGINEER 3's lab, 2026-12-15): at +4 the planner ended with 2.4× its bank and the chaser 1.4×, the
+    // opposite of making money matter. Even +1 or +2 (with serviceBonus cut to 33 or 31 to pay for it) left the planner
+    // 9–23% richer, and lowered the early lows, since a young town has only one or two kinds. The sprawl cost alone puts
+    // the planner ahead of the sprawler (see `sprawl`). See docs/SPRAWL_COST_DESIGN.md, "Lab result 2".
+    policeBonus: 0 as number, fireBonus: 0 as number, schoolBonus: 0 as number, hospitalBonus: 0 as number,
     powerBonus: 10,       // if power[i] === 1
     waterBonus: 10,       // if water[i] === 1
     pollutionPenalty: 0.85,  // multiplied by pollution byte value
