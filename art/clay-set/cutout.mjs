@@ -734,12 +734,14 @@ const LANDMARKS = [
   // The lofts, v2 (owner, 2026-12-15: v1 was "very very similar" to the garden tower, "hoping for something more grand"):
   // a terraced ziggurat (guide riverside-lofts-v2), cut at the boardwalk's front edge (its moored boats fall outside the plot).
   // v1 kept at review/lm-art/riverside-lofts-raw-v1.png.
-  // The mega mall is not here yet (owner, 2026-12-15: both paintings drew storeys about 2.5x too tall, and a composite of
-  // them shrunk to scale "looks ass, drawing board pls"); round 2 picked D, a terraced mall with a rooftop food court.
+  // The mega mall, round 2 (owner, 2026-12-15: the first, open-air streets, drew storeys about 2.5x too tall, and a
+  // composite shrunk to scale "looks ass, drawing board pls"): D, one big mall stepping up in three 2-storey terraces to
+  // a rooftop food court (guide mega-mall-d). A stray figure on the middle terrace was painted out (perf rawpatch).
   // The studio (owner: "needs a bit more to say movie studio"): a paid edit added a water tower and a fenced front with a gatehouse.
   // The hotel's tower came out about three quarters of its 28 floors: raised by hand (perf hoteltall: the picture at 0.8,
   // then everything above the forecourt stretched up by 1.33; its painting as it came is review/lm-art/grand-hotel-raw-v1.png).
   { src: 'riverside-lofts', w: 4, d: 2, cutBelow: 937, trimRight: true, unpurple: true },
+  { src: 'mega-mall', w: 6, d: 5, cutBelow: 913, trimRight: true, unpurple: true },
   { src: 'grand-hotel', w: 3, d: 3, trimRight: true, unpurple: true }, { src: 'research-park', w: 6, d: 5, cutBelow: 853, trimRight: true, unpurple: true },
   { src: 'uniformal-studios', w: 6, d: 4, cutBelow: 869, trimRight: true, unpurple: true },
 ];
