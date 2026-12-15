@@ -744,7 +744,8 @@ const LANDMARKS = [
   // The hotel's tower came out about three quarters of its 28 floors: raised by hand (perf hoteltall: the picture at 0.8,
   // then everything above the forecourt stretched up by 1.33; its painting as it came is review/lm-art/grand-hotel-raw-v1.png).
   { src: 'riverside-lofts', w: 4, d: 2, cutBelow: 937, trimRight: true, unpurple: true },
-  { src: 'mega-mall', w: 6, d: 5, cutBelow: 913, trimRight: true, unpurple: true },
+  // Re-cut at 5×4 when the mall shrank (owner, 2026-12-15, the size order in docs/SCALE.md; engine #938).
+  { src: 'mega-mall', w: 5, d: 4, cutBelow: 913, trimRight: true, unpurple: true },
   { src: 'grand-hotel', w: 3, d: 3, trimRight: true, unpurple: true }, { src: 'research-park', w: 6, d: 5, cutBelow: 853, trimRight: true, unpurple: true },
   { src: 'uniformal-studios', w: 6, d: 4, cutBelow: 869, trimRight: true, unpurple: true },
 ];
