@@ -23,10 +23,13 @@
 //       Still 13: the freeway diamond was removed (2026-12-05). Any save's diamonds become four ramps each on every
 //       load (persistence/freewayDiamond.ts); no number change, as a save without diamonds is as it was and an
 //       older build reads the ramps as ramps.
+//       Still 13: the Mega Mall shrank from 6×5 to 5×4 (2026-12-15). A mall saved at the old size is cut down
+//       inside its old plot on every load (persistence/mallResize.ts); the tiles it gives up become empty land.
 
 import { shrinkStations } from './stationResize';
 import { removeOldFreewayPieces } from './freewayReshape';
 import { convertFreewayDiamonds } from './freewayDiamond';
+import { shrinkMegaMalls } from './mallResize';
 
 export const SAVE_VERSION = 13;
 
@@ -272,7 +275,7 @@ export function migrate(raw: unknown): SaveRecord {
   if ((rec as { version: number }).version === 11) rec = { ...rec, version: 12 };   // nothing to change: its derived layers are used as saved
   if ((rec as { version: number }).version === 12) rec = { ...rec, version: 13, snapshot: removeOldFreewayPieces(rec.snapshot) };
   if ((rec as { version: number }).version === 13) {
-    const snapshot = convertFreewayDiamonds(rec.snapshot);       // the same object when the city has none
+    const snapshot = shrinkMegaMalls(convertFreewayDiamonds(rec.snapshot));   // each gives the same object back when the city has none
     return snapshot === rec.snapshot ? rec : { ...rec, snapshot };
   }
   if ((rec as { version: number }).version > SAVE_VERSION) throw new NewerSaveError((rec as { version: number }).version);
