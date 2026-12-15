@@ -129,3 +129,31 @@ Done means: in ENG3's lab and in a CITY-ONCALL playtest, sprawl at 3–5k is sti
 - **The tooltip names density outright:** "Spread-out streets cost more to maintain per resident. Denser blocks cost less."
 - **Build:** engine (multiplier, frontage count, service bonus, Budget line); then ENG3 tunes, aiming for a planner that out-earns the sprawler per head at 3.6k–5k with no cliff, the early lows holding, and the chaser not running away; then a CITY-ONCALL playtest.
 - **Option B** (pipes) is folded into A; **C** isn't built; **D** stays a separate late-game item.
+
+## Lab result 2: tuning #929 (ENG3, 2026-12-15)
+Measured on main dc32f79 (#929) with knobs overridden at run time. Runs are 128 map, 400 days, real money, **three seeds (11, 23, 7)**. One seed isn't enough: on seed 7 the planner's day-400 bank went from $157k to $173k at `serviceBonus` 34 and to $226k at 36, so a single run can't tell a real effect from noise.
+
+"$/head" is the daily surplus per resident, averaged over every day the city spends between 3.6k and 5k. The bank is at day 400. Both are means over the three seeds.
+
+| Setting | Planner bank | Planner $/head | Chaser bank | Chaser $/head | Sprawler bank | Sprawler $/head |
+|---|---|---|---|---|---|---|
+| Before #929 | $168k | 0.175 | $553k | 0.379 | $417k | **0.401** |
+| #929 as shipped (slope 4, cap 3, fade to 5k; +4 a kind) | **$397k** | 0.302 | **$754k** | 0.506 | $267k | 0.289 |
+| **Pick:** slope 6, cap 4.5, fade to 3.6k; per-kind bonus 0 | $168k | 0.175 | $553k | 0.379 | $116k | **0.136** |
+| Pick, plus +1 a kind and `serviceBonus` 33 | $184k | 0.188 | $559k | 0.391 | $116k | 0.136 |
+| Pick, plus +2 a kind and `serviceBonus` 31 | $207k | 0.195 | $557k | 0.406 | $116k | 0.136 |
+
+**Against the targets, with the pick:**
+1. **The planner out-earns the sprawler per head across 3.6k–5k on every seed.** The band averages, planner against sprawler, are 0.209 / 0.134, 0.176 / 0.143 and 0.141 / 0.131. At 3.6k it's 0.17–0.23 against 0.12–0.14, and at 5k 0.14–0.18 against 0.09–0.10.
+   - **No cliff:** the sprawler's daily surplus peaks at about $850 at 2k, eases to $400–600 across 3.6k–5k (never below $375), and drifts to about $0 by 6.8–7k, where its bank goes flat. That is "money matters again" for a city that never builds services, and it arrives gradually.
+   - **Each new resident still pays:** at the steepest point, one more resident adds at most about $0.71 a day of road upkeep, against about $1.08 a day of income.
+2. **No new money for the planner or the chaser.** Both match "before #929" to within about $1k at day 400. Their road ratio stays under the target, so they pay nothing.
+3. **Under 2k, nothing changes.** Lows before 2k are bit-identical to before #929: planner −$22 / $219 / $309 and chaser $9.6k / $10.9k / $10.3k. The seed-7 planner's $309 is one draw: seed 11's planner already dips $22 into debt on main today, before any of this, which is #924's early-game pressure.
+
+**Why the service reward is off.** #929's +4 a kind on top of `serviceBonus` 35 gave the planner 2.4× its bank and the chaser 1.4×, the opposite of making money matter. Paying for a smaller reward with a lower `serviceBonus` still leaves the planner 9–23% richer by day 400, and it lowers the early lows (+1 / 33 gives the planner's lows as $35 / $132 / $202). The reason is that a young town has only one or two service kinds: it loses on the flat bonus before it gains on the per-kind one.
+
+The sprawl cost alone already puts the planner ahead, so the per-kind bonuses ship at 0. The code, the Inspect line and a test that switches them on stay in place. If the owner wants a visible reward, it should fade in with population like the sprawl cost does (a small engine change), so small towns stay unchanged.
+
+**Worth knowing: roads laid ahead of growth pay too.** The golden test city starts at 6.4k people with 0.146 frontage tiles a head. While its homes fill in it pays ×2.6 (×2.1 with #929's knobs), about $880 a day, and that falls to ×1 by about 8k as the ratio drops below the target. A player who grids out a district before it fills will see the "Roads" line rise for a while. That's arguably the intent, but the CITY-ONCALL playtest should watch for it. If it reads as unfair, the fix is to use peak population, or to count only frontage beside built lots.
+
+Caveats: as before, the scripted players don't react to money, and farm towns with annexed country roads aren't covered here.
