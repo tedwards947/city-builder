@@ -107,6 +107,7 @@
  "ui.tileInfo.sickness": "Sickness: {value} ({label})",
  "ui.tileInfo.regionalCover.full": "Small town: regional police and hospital cover you.",
  "ui.tileInfo.regionalCover.fading": "Growing town: regional police and hospital cover you less as you grow.",
+ "ui.tileInfo.regionalCover.state": "regional cover",
  "ui.tileInfo.recentDeathOne": "Recent death (1 day ago)",
  "ui.tileInfo.recentDeathMany": "Recent death ({n} days ago)",
  "ui.tileInfo.fireRisk": "Fire Risk: {value} ({label})",

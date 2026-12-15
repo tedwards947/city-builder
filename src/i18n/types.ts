@@ -40,7 +40,7 @@ export interface TranslationSchema {
       crime: string;
       education: string;
       sickness: string;
-      regionalCover: { full: string; fading: string };
+      regionalCover: { full: string; fading: string; state: string };
       recentDeathOne: string;
       recentDeathMany: string;
       fireRisk: string;

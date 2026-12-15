@@ -5,6 +5,9 @@
 //              police station in reach does.
 //   SICKNESS   builds up more slowly in homes no hospital reaches, by (1 − cover), and at the same time eases at the
 //              hospital's rate × cover (HealthcareSystem). So a fully covered town gets well, if slowly.
+//   REQUESTS   residents ask for a police station or a hospital (1 − cover) as readily (sim/requests.ts).
+//   POLITICS   a home no service covers counts as cover × `servicesShare` of a covered one in satisfaction
+//              (PoliticsSystem), so a tiny town with no services does not bleed political capital.
 //   ALERTS     below `alertsFrom` people there are no crime wave or healthcare crisis toasts and no crime or
 //              sickness pins on the map (alertsQuiet).
 //
