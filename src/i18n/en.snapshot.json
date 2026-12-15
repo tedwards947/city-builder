@@ -98,6 +98,7 @@
  "ui.tileInfo.landValue": "Land value: {value} ({label})",
  "ui.tileInfo.landValueTax": "Land value: {value} ({label}), pays {mult}× tax",
  "ui.tileInfo.landValueServices": "Services covering this lot: {n} of 4 (+{points} land value)",
+ "ui.tileInfo.servicesCovering": "Services covering this lot: {n} of 4",
  "ui.tileInfo.landValueIndustry": "Land value: {value} ({label}). Industry pays a fixed rate",
  "ui.tileInfo.landValueHeldBack.traffic": "Held back by traffic jams nearby",
  "ui.tileInfo.landValueHeldBack.industry": "Held back by industry next door",

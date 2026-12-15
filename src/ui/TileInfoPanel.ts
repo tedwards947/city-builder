@@ -1075,7 +1075,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       else if (lvEffect) det += `<div class="ti-detail">${t("ui.tileInfo.landValueIndustry", lvParams)}</div>`;
       else det += `<div class="ti-detail">${t("ui.tileInfo.landValue", lvParams)}</div>`;
       const lvServices = landValueServices(world, tx, ty);
-      if (lvServices) det += `<div class="ti-detail">${t("ui.tileInfo.landValueServices", lvServices)}</div>`;
+      if (lvServices) det += `<div class="ti-detail">${t(lvServices.points > 0 ? "ui.tileInfo.landValueServices" : "ui.tileInfo.servicesCovering", lvServices)}</div>`;
       if (lvEffect?.drag) det += `<div class="ti-detail" style="color:#c9a">${t(`ui.tileInfo.landValueHeldBack.${lvEffect.drag}`)}</div>`;
       // What the roads and the water add to it (road hierarchy, waterfront).
       for (const row of roadFeelRows(world, tx, ty)) det += `<div class="ti-detail">${row}</div>`;

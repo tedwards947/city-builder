@@ -63,12 +63,13 @@ export function landValueEffect(world: World, tx: number, ty: number): { mult: n
 
 /**
  * The service kinds (police, fire, school, hospital) covering a home or shop, and the land value points they add
- * (BALANCE.landValue.policeBonus and the like, LandValueSystem). Null on any other tile or with none.
+ * (BALANCE.landValue.policeBonus and the like, LandValueSystem; 0 while the reward is off). Null on any other tile or
+ * with no kind covering it.
  */
 export function landValueServices(world: World, tx: number, ty: number): { n: number; points: number } | null {
   const i = ty * world.grid.width + tx, L = world.layers, LV = BALANCE.landValue;
   if (L.zone[i] !== ZONE_R && L.zone[i] !== ZONE_C) return null;
   const on = [L.police[i] ? LV.policeBonus : -1, L.fireStation[i] ? LV.fireBonus : -1, L.school[i] ? LV.schoolBonus : -1, L.hospital[i] ? LV.hospitalBonus : -1].filter((v) => v >= 0);
   const points = on.reduce((a, b) => a + b, 0);
-  return points > 0 ? { n: on.length, points } : null;
+  return on.length > 0 ? { n: on.length, points } : null;
 }

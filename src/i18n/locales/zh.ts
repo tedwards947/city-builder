@@ -108,6 +108,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       landValue: "土地价值：{value}（{label}）",
       landValueTax: "土地价值：{value}（{label}），按 {mult}× 税率纳税",
       landValueServices: "覆盖此地块的服务：{n}/4（+{points} 地价）",
+      servicesCovering: "覆盖此地块的服务：{n}/4",
       landValueIndustry: "土地价值：{value}（{label}）。工业按固定税率纳税。",
       landValueHeldBack: { traffic: "受附近交通拥堵压制", industry: "受隔壁工业压制", pollution: "受污染压制" },
       pollution: "污染：{value}（{label}）",
