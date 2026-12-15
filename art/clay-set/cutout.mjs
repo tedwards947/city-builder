@@ -726,15 +726,36 @@ const LANDMARKS = [
   // (review/lm-art/mudweiser-fix.html): raised to about 14 floors (owner: "taller"), concrete roofs, v2's brick
   // facade at about its own proportions, v2's weathered silos. Its plot stood on a soil plinth (y 941–985 of the raw): cut below the slab's edge.
   { src: 'mudweiser', w: 5, d: 4, cutBelow: 939 },
+  // The Metropolis five (owner's picks 2026-12-15, review/metropolis.html; guides review/lm-art/guides-metro.html). Each
+  // painting stood on a plinth (soil, or the lofts' dark base under the boardwalk): cut at the plot's front edge so
+  // it meets the ground. The research park's bike racks came out as a row of letter shapes: painted over with the
+  // paving below them (a free fix, rawpatch).
+  // Their soft shadows fell on the magenta to the lower right and came back purple: trimmed at the plot's right edge.
+  // The lofts, v2 (owner, 2026-12-15: v1 was "very very similar" to the garden tower, "hoping for something more grand"):
+  // a terraced ziggurat (guide riverside-lofts-v2), cut at the boardwalk's front edge (its moored boats fall outside the plot).
+  // v1 kept at review/lm-art/riverside-lofts-raw-v1.png.
+  // The mega mall is not here yet (owner, 2026-12-15: both paintings drew storeys about 2.5x too tall, and a composite of
+  // them shrunk to scale "looks ass, drawing board pls"); round 2 picked D, a terraced mall with a rooftop food court.
+  // The studio (owner: "needs a bit more to say movie studio"): a paid edit added a water tower and a fenced front with a gatehouse.
+  // The hotel's tower came out about three quarters of its 28 floors: raised by hand (perf hoteltall: the picture at 0.8,
+  // then everything above the forecourt stretched up by 1.33; its painting as it came is review/lm-art/grand-hotel-raw-v1.png).
+  { src: 'riverside-lofts', w: 4, d: 2, cutBelow: 937, trimRight: true, unpurple: true },
+  { src: 'grand-hotel', w: 3, d: 3, trimRight: true, unpurple: true }, { src: 'research-park', w: 6, d: 5, cutBelow: 853, trimRight: true, unpurple: true },
+  { src: 'uniformal-studios', w: 6, d: 4, cutBelow: 869, trimRight: true, unpurple: true },
 ];
 mkdirSync(join(GAME_OUT, 'landmarks'), { recursive: true });
-for (const { src, w, d, untint, trimRight, cutBelow, sides } of LANDMARKS) {
+for (const { src, w, d, untint, trimRight, cutBelow, sides, unpurple } of LANDMARKS) {
   execFileSync('sips', ['-s', 'format', 'bmp', join(here, 'raw-landmarks', src + '.png'), '--out', tmp], { stdio: 'ignore' });
   let cut = cutout(readBmp(tmp));
   if (untint) for (let i = 0; i < cut.w * cut.h; i++) {
     const q = i * 4, m = Math.min(cut.rgba[q], cut.rgba[q + 2]) - cut.rgba[q + 1];
     if (cut.rgba[q + 3] === 0 || m < 12) continue;
     cut.rgba[q] = Math.max(0, cut.rgba[q] - m * 0.95); cut.rgba[q + 2] = Math.max(0, cut.rgba[q + 2] - m * 0.55);
+  }
+  // A soft shadow cast on the magenta (a dark purple the key does not take): any pixel that is a darkened magenta goes.
+  if (unpurple) for (let i = 0; i < cut.w * cut.h; i++) {
+    const q = i * 4, r = cut.rgba[q], g = cut.rgba[q + 1], b = cut.rgba[q + 2], lo = Math.min(r, b);
+    if (cut.rgba[q + 3] !== 0 && lo > 50 && Math.abs(r - b) < 30 && g < lo * 0.55) cut.rgba[q + 3] = 0;
   }
   // A shadow cast on a background that came back pinker than the key (the office tower's): nothing of the building
   // reaches past its plot's right edge, so whatever is there goes.

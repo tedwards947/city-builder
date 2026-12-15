@@ -263,11 +263,11 @@ export const BALANCE = {
       42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 4000 }, ready: true, released: true },
       43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true, released: true },
       // Metropolis (100k), first pass.
-      44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 175, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 10000 }, needs: { water: true }, ready: true },
+      44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 175, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 10000 }, needs: { water: true }, ready: true, released: true },
       45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 8000, visitors: 3000 }, ready: true },   // 12,000 / 4,000 jammed its site at 100k (owner 2026-12-09)
-      46: { id: 'grandHotel', zone: 'C', rung: 'metropolis', size: [3, 3], max: 1, pcCost: 175, landValue: { bonus: 20, radius: 8 }, capacity: { jobs: 3000, visitors: 4000 }, ready: true },
-      47: { id: 'researchPark', zone: 'I', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 10, radius: 8 }, capacity: { jobs: 8000 }, needs: { services: true }, ready: true },
-      48: { id: 'filmStudio', zone: 'I', rung: 'metropolis', size: [6, 4], max: 1, pcCost: 175, landValue: { bonus: 8, radius: 8 }, capacity: { jobs: 6000, visitors: 2000 }, ready: true },
+      46: { id: 'grandHotel', zone: 'C', rung: 'metropolis', size: [3, 3], max: 1, pcCost: 175, landValue: { bonus: 20, radius: 8 }, capacity: { jobs: 3000, visitors: 4000 }, ready: true, released: true },
+      47: { id: 'researchPark', zone: 'I', rung: 'metropolis', size: [6, 5], max: 1, pcCost: 175, landValue: { bonus: 10, radius: 8 }, capacity: { jobs: 8000 }, needs: { services: true }, ready: true, released: true },
+      48: { id: 'filmStudio', zone: 'I', rung: 'metropolis', size: [6, 4], max: 1, pcCost: 175, landValue: { bonus: 8, radius: 8 }, capacity: { jobs: 6000, visitors: 2000 }, ready: true, released: true },
       // Megacity (250k), first pass. The data center's sparePower (units of stats.powerSupply): a 250k city keeps
       // ~11,000–19,000 spare as it grows, so 20,000 asks for a big new plant (owner 2026-12-09; 5,000 was always met).
       49: { id: 'megastructure', zone: 'R', rung: 'megacity', size: [5, 4], max: 1, pcCost: 400, landValue: { bonus: 10, radius: 8 }, capacity: { residents: 25000 }, ready: true },
