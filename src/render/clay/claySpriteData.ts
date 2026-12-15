@@ -1690,11 +1690,11 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "bottom": 439
   },
   "landmarks/mega-mall": {
-    "w": 701,
-    "h": 656,
-    "left": 48,
-    "right": 653,
-    "bottom": 584
+    "w": 584,
+    "h": 525,
+    "left": 40,
+    "right": 544,
+    "bottom": 467
   },
   "landmarks/grand-hotel": {
     "w": 489,
