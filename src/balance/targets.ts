@@ -110,7 +110,10 @@ function all(parts: Record<string, Outcome>): Outcome {
 const pcShare = (r: RunSummary) => r.pcShareMean;
 const earnedShare = (r: RunSummary) => {
   const one = ['serviceOpened', 'milestone', 'requestMet', 'blightCleared'].reduce((s, k) => s + Math.max(0, r.pcByReason[k] ?? 0), 0);
-  const total = one + Math.max(0, r.pcByReason.regen ?? 0);
+  // Regeneration the city got, less what only refilled ordinance upkeep (owner, 2026-12-15: keeping ordinances is the
+  // player's trade-off and must not count against this). Regen got, not the rate: at the rate, a fresh town's passive
+  // regeneration (about 3 a day for 300 days) would swamp every one-off. See pc.ord.all for the rate.
+  const total = one + Math.max(0, (r.pcByReason.regen ?? 0) + (r.pcByReason.ordinanceUpkeep ?? 0));
   return total > 0 ? one / total : null;
 };
 const metShare = (r: RunSummary) => { const m = sum(r.requests.met), f = sum(r.requests.failed); return m + f ? m / (m + f) : null; };
@@ -133,7 +136,7 @@ function eminentNet(withEd: RunSummary | undefined, without: RunSummary | undefi
 }
 
 const PC_TARGETS: Omit<Target, 'suite'>[] = [
-  { id: 'pc.refill', metric: 'Game days for the Planner\'s city, left alone, to regenerate from 0 PC to 99% of the cap', target: '60–90 days (4–6 min at 1×)', persona: 'planner', cities: 'all', status: 'graded',
+  { id: 'pc.refill', metric: 'Game days for the Planner\'s city, left alone with its ordinances repealed, to regenerate from 0 PC to 99% of the cap', target: '60–90 days (4–6 min at 1×)', persona: 'planner', cities: 'all', status: 'graded',
     why: 'Decision 2026-11-15: a happy city refills in about 5 minutes at 1×. Owner (2026-11-18): 99% counts as full, since failed requests can hold a city left alone a point short of the cap.',
     evaluate: c => c.refill ? { ...range(c.refill.days ?? Infinity, 60, 90), note: `avg satisfaction ${c.refill.avgSatisfaction}` } : NA('no Planner run') },
   { id: 'pc.tower', metric: 'PC to displace one level-3 home (20 residents) ÷ cap', target: '0.25–0.40', persona: 'probe', cities: 'all', status: 'graded',
@@ -163,7 +166,7 @@ const PC_TARGETS: Omit<Target, 'suite'>[] = [
       const pass = seq.every((e, k) => k === 0 || seq[k - 1][1] > e[1]);
       return { value: Object.fromEntries(seq.map(([p, v]) => [p, r3(v)])), pass, miss: pass ? 0 : 1 };
     } },
-  { id: 'pc.earned.share', metric: 'Share of PC earned from one-off bonuses (ribbon cuttings, milestones, requests, blight) vs passive regeneration', target: '≥ 50%', persona: 'planner, chaser', cities: 'fresh', status: 'graded',
+  { id: 'pc.earned.share', metric: 'Share of PC earned from one-off bonuses (ribbon cuttings, milestones, requests, blight) vs passive regeneration (less what refilled ordinance upkeep)', target: '≥ 50%', persona: 'planner, chaser', cities: 'fresh', status: 'graded',
     why: 'Rule 3: earned bonuses matter more than passive regeneration. Fresh cities only (owner, 2026-11-17): a mature city has no first ribbons or milestones left, so regeneration rightly dominates there.',
     evaluate: c => { if (c.cityKind === 'save') return NA('fresh cities only'); const p: Record<string, Outcome> = {}; for (const k of ['planner', 'chaser']) if (c.runs[k]) p[k] = range(earnedShare(c.runs[k]), 0.5); return all(p); } },
   { id: 'pc.ribbon.first', metric: 'First school / hospital / police opened near the middle of the homes (none of its kind left) ÷ cap', target: '0.05–0.15 each', persona: 'probe', cities: 'all', status: 'graded',
