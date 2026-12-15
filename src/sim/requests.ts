@@ -12,6 +12,14 @@
 // then the neediest cell for that kind. A request is met once that cell's
 // need for its kind is down to the kind's metAt.
 //
+// So that a fair effort resolves a request and a miss does not nag (owner 2026-12-15):
+//  - a kind with a capacity (police, fire, school, hospital) counts an asking home as answered once it has a
+//    seat OR a building of the kind opened since the request did reaches it. In a dense city one cluster
+//    holds more residents than one building seats, and a new building's seats go to the nearest homes, asking
+//    or not, so "half the asking homes seated" could take three buildings;
+//  - after a request closes its neighbourhood does not ask for the same kind again for a while, and after a
+//    miss the kind rests city-wide for a while (requests.cooldown; world.politics.requestNotBefore).
+//
 // Numbers live in BALANCE.politicalCapital.requests and are read live.
 // SWITCHED OFF: spawnEveryDays is 0, so no request ever opens.
 
@@ -23,7 +31,7 @@ import { ZONE_R, BUILDING_PARK, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL,
 import { trafficVolume, roadCapacity } from './TrafficData';
 import { changePc } from './politics';
 import { coveredBy, homesWithinReach, touchesAccessRoad } from './serviceValue';
-import { hasCapacity, homeSeat } from './serviceCapacity';
+import { hasCapacity, homeSeat, serviceAnchors, reachOfOthers } from './serviceCapacity';
 
 export interface Rect { x0: number; y0: number; x1: number; y1: number }
 
@@ -50,6 +58,12 @@ export interface OpenRequest extends Rect {
    */
   samples?: number[];
   heldDays?: number;
+  /**
+   * Kinds with a capacity only: the anchor tiles of the kind's buildings standing when the request opened.
+   * A building not in the list is a new one, and an asking home it reaches counts as answered even if it
+   * and every other in reach are full. Missing (a request from an older save): only a seat counts.
+   */
+  builtAtOpen?: number[];
 }
 
 export interface RequestKind {
@@ -75,6 +89,8 @@ interface RequestNumbers { days: number; reward: number; penalty: number; askAt:
 type RequestConfig = {
   spawnEveryDays: number; maxOpen: number; cellSize: number; minHomes: number;
   randomness: number; kinds: Record<string, RequestNumbers>;
+  /** Game days of rest after a request closes (0 or missing = none): see restAfter(). */
+  cooldown?: { kindAfterMiss?: number; cellAfterMiss?: number; cellAfterMet?: number };
 };
 export const requestConfig = (): RequestConfig => BALANCE.politicalCapital.requests as unknown as RequestConfig;
 
@@ -229,13 +245,28 @@ function boundsOf(world: World, tiles: readonly number[]): Rect {
   return { x0, y0, x1, y1 };
 }
 
-/** Share of a request's asking homes, still lived in, that lack the service; 0 if none are left. */
+// The tiles the buildings opened since a request did reach, remembered per request until the map changes.
+const newReach = new WeakMap<OpenRequest, { edits: number; tiles: Set<number> }>();
+
+/** Does asking home `i` of a cluster request still wait: it lacks the service, and no building opened since the request did reaches it. */
+function waits(world: World, req: OpenRequest, i: number): boolean {
+  if (!lacks(world, req.kind, i)) return false;
+  if (!req.builtAtOpen) return true;
+  let have = newReach.get(req);
+  if (!have || have.edits !== world.grid.edits) {
+    have = { edits: world.grid.edits, tiles: reachOfOthers(world, SERVICE_OF[req.kind], new Set(req.builtAtOpen)) };
+    newReach.set(req, have);
+  }
+  return !have.tiles.has(i);
+}
+
+/** Share of a request's asking homes, still lived in, that still wait for the service (see waits); 0 if none are left. */
 function clusterNeed(world: World, req: OpenRequest): number {
   let live = 0, missing = 0;
   for (const i of req.homes!) {
     if (!isHome(world, i)) continue;
     live++;
-    if (lacks(world, req.kind, i)) missing++;
+    if (waits(world, req, i)) missing++;
   }
   return live ? missing / live : 0;
 }
@@ -264,6 +295,39 @@ const histories = new WeakMap<World, Map<string, number[]>>();
 function cellKey(world: World, a: Rect): number {
   const { cellSize } = requestConfig();
   return Math.floor(a.y0 / cellSize) * Math.ceil(world.grid.width / cellSize) + Math.floor(a.x0 / cellSize);
+}
+
+/** The grid cells a request is about: every cell with one of its asking homes for a coverage kind (a cluster follows the roads over cell edges), else its area's. */
+function requestCells(world: World, r: OpenRequest): number[] {
+  if (!r.homes?.length) return [cellKey(world, r)];
+  const w = world.grid.width, cells = new Set<number>();
+  for (const i of r.homes) { const x = i % w, y = (i - x) / w; cells.add(cellKey(world, { x0: x, y0: y, x1: x, y1: y })); }
+  return [...cells];
+}
+
+/** The world.politics.requestNotBefore key for one kind in one neighbourhood (the plain kind id is the whole city's). */
+const cellRestKey = (kind: string, cell: number): string => `${kind}@${cell}`;
+
+/** Whether a neighbourhood is resting from asking for `kind` (a request of that kind closed there lately). */
+function cellRests(world: World, kind: string, area: Rect): boolean {
+  return world.tick < (world.politics.requestNotBefore[cellRestKey(kind, cellKey(world, area))] ?? 0);
+}
+
+/**
+ * The rest after a request closes (requests.cooldown, in game days): its neighbourhood (every one with an
+ * asking home, for a coverage kind) does not ask for the
+ * same kind for cellAfterMet / cellAfterMiss days, and after a miss no neighbourhood asks for the kind for
+ * kindAfterMiss days (a kind's own cooldownDays wins: the airport). Kept in world.politics.requestNotBefore,
+ * so it is saved; neighbourhood entries that have run out are dropped here.
+ */
+function restAfter(world: World, req: OpenRequest, missed: boolean): void {
+  const cfg = requestConfig(), c = cfg.cooldown ?? {}, n = cfg.kinds[req.kind];
+  const nb = world.politics.requestNotBefore, day = BALANCE.ticksPerDay;
+  for (const k of Object.keys(nb)) if (k.includes('@') && nb[k] <= world.tick) delete nb[k];
+  const cellDays = (missed ? c.cellAfterMiss : c.cellAfterMet) ?? 0;
+  if (cellDays > 0 && !requestKind(req.kind)?.cityWide) for (const cell of requestCells(world, req)) nb[cellRestKey(req.kind, cell)] = world.tick + cellDays * day;
+  const kindDays = missed ? n?.cooldownDays ?? c.kindAfterMiss ?? 0 : 0;
+  if (kindDays > 0) nb[req.kind] = Math.max(nb[req.kind] ?? 0, world.tick + kindDays * day);
 }
 
 /** The last daily readings of `kind` for a neighbourhood, oldest first (empty if none). */
@@ -442,7 +506,8 @@ export interface RequestProgress {
    * Coverage kinds only (else all 0 / null): the asking homes still without
    * the service, by why. `unmetFull`: a building reaches the home but it and
    * every other in reach are full (only kinds with a capacity: school,
-   * hospital); the remedy is more seats. `unmetOutOfReach`: no building
+   * hospital); the remedy is more seats (a home a new building reaches no
+   * longer counts, see waits). `unmetOutOfReach`: no building
    * reaches it; the remedy is one nearer. `unmetReason` is the commoner of the
    * two (out of reach on a tie), null when no asking home is without it.
    * Seats are re-dealt once a game day and on a map change, so for a tick or
@@ -463,7 +528,7 @@ function unmetByReason(world: World, req: OpenRequest): { full: number; outOfRea
   const w = world.grid.width;
   const seats = hasCapacity(service);
   for (const i of req.homes) {
-    if (!isHome(world, i) || !lacks(world, req.kind, i)) continue;
+    if (!isHome(world, i) || !waits(world, req, i)) continue;
     if (!seats) { out.outOfReach++; continue; }
     const reason = homeSeat(world, i % w, (i - (i % w)) / w, service)?.reason;
     if (reason === 'full') out.full++; else if (reason === 'outOfReach') out.outOfReach++;
@@ -556,7 +621,8 @@ export function neighbourhoods(world: World): Rect[] {
  * enough. Neighbourhoods that already have an open request are skipped
  * (a standing request does not count), and a city-wide kind is skipped while
  * one is open, while its own conditions (canAsk) do not hold, or before the
- * tick it may next be asked (world.politics.requestNotBefore).
+ * tick it may next be asked (world.politics.requestNotBefore). A neighbourhood resting from a kind (restAfter)
+ * counts as not needing it.
  *  1. Kinds with days > 0 (0 = switched off) that some free neighbourhood
  *     needs above the kind's askAt are
  *     eligible; one is drawn at random, weighted by its worst need, so every
@@ -595,7 +661,7 @@ export function* pickRequestSteps(world: World, rng: () => number, all: () => Re
     yield;
     const needs: number[] = new Array(areas.length);
     for (let j = 0; j < areas.length; j++) {
-      needs[j] = askingNeed(world, k, areas[j]);
+      needs[j] = cellRests(world, k.id, areas[j]) ? 0 : askingNeed(world, k, areas[j]);
       if (j % AREAS_A_STEP === AREAS_A_STEP - 1) yield;
     }
     // A small town asks less for a police station or a hospital, and not at all under full cover (sim/regionalCover.ts).
@@ -646,7 +712,11 @@ export function openRequest(
     deadlineTick: world.tick + days * BALANCE.ticksPerDay,
     needAtOpen,
   };
-  if (cluster?.homes) { req.seed = cluster.seed; req.homes = [...cluster.homes]; }
+  if (cluster?.homes) {
+    req.seed = cluster.seed; req.homes = [...cluster.homes];
+    const service = SERVICE_OF[kind];
+    if (service !== undefined && hasCapacity(service)) req.builtAtOpen = serviceAnchors(world, service);
+  }
   if (cluster?.samples) req.samples = [...cluster.samples];
   world.politics.requests.push(req);
   world.events.emit('requestOpened', payload(req));
@@ -666,6 +736,7 @@ export function meetRequest(world: World, req: OpenRequest): void {
   const n = requestConfig().kinds[req.kind];
   const reward = n?.reward ?? 0;
   if (reward > 0) changePc(world, reward, 'requestMet');
+  restAfter(world, req, false);
   if (n?.once) world.politics.requestNotBefore[req.kind] = Number.MAX_SAFE_INTEGER;   // once per city
   world.events.emit('requestMet', payload(req));
 }
@@ -677,7 +748,7 @@ export function failRequest(world: World, req: OpenRequest): void {
   const penalty = n?.penalty ?? 0;
   const take = Math.min(penalty, Math.max(0, world.budget.politicalCapital));
   if (take > 0) changePc(world, -take, 'requestFailed');
-  if (n?.cooldownDays && n.cooldownDays > 0) world.politics.requestNotBefore[req.kind] = world.tick + n.cooldownDays * BALANCE.ticksPerDay;
+  restAfter(world, req, true);
   world.events.emit('requestFailed', payload(req));
 }
 

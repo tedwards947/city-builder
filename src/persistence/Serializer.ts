@@ -44,7 +44,7 @@ export function serialize(world: World): WorldSnapshot {
         suspended: [...world.politics.ordinances.suspended],
       },
       requestNotBefore: { ...world.politics.requestNotBefore },
-      requests: world.politics.requests.map(r => ({ ...r, ...(r.homes ? { homes: [...r.homes] } : {}), ...(r.samples ? { samples: [...r.samples] } : {}) })),
+      requests: world.politics.requests.map(r => ({ ...r, ...(r.homes ? { homes: [...r.homes] } : {}), ...(r.samples ? { samples: [...r.samples] } : {}), ...(r.builtAtOpen ? { builtAtOpen: [...r.builtAtOpen] } : {}) })),
     },
     buildings: world.buildings.map(b => ({ ...b })),
     ...(world.markers.length > 0 ? { markers: world.markers.map(m => ({ ...m })) } : {}),
@@ -114,7 +114,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
     suspended: [...(ordinances?.suspended ?? [])],
   };
   // needAtOpen and the split kinds are filled in by upgradeLoadedRequests once the layers are loaded.
-  world.politics.requests = (requests ?? []).map(r => ({ ...r, needAtOpen: r.needAtOpen ?? NaN, ...(r.homes ? { homes: [...r.homes] } : {}), ...(r.samples ? { samples: [...r.samples] } : {}) }));
+  world.politics.requests = (requests ?? []).map(r => ({ ...r, needAtOpen: r.needAtOpen ?? NaN, ...(r.homes ? { homes: [...r.homes] } : {}), ...(r.samples ? { samples: [...r.samples] } : {}), ...(r.builtAtOpen ? { builtAtOpen: [...r.builtAtOpen] } : {}) }));
   world.politics.nextRequestId = nextRequestId ?? 1;
   world.politics.requestNotBefore = { ...(snapshot.politics.requestNotBefore ?? {}) };
 

@@ -1454,6 +1454,11 @@ export const BALANCE = {
       cellSize: 12,       // neighbourhoods are cells of this many tiles square…
       minHomes: 6,        // …with at least this many developed homes
       randomness: 0.3,    // 0 = always the neediest; 1 = need counts for little
+      // Rest after a request closes, in game days (owner 2026-12-15: a miss must not nag). The same
+      // neighbourhood (request cell) does not ask for the same kind for cellAfterMiss days after a miss and
+      // cellAfterMet days after it is met; after a miss no neighbourhood asks for that kind for kindAfterMiss
+      // days (a kind's own cooldownDays wins). 0 = no rest.
+      cooldown: { kindAfterMiss: 20, cellAfterMiss: 60, cellAfterMet: 30 },
       // Per kind: a neighbourhood asks only when its need is above askAt (so
       // a well-served city goes quiet), and the request is met once the need
       // is down to metAt. Need is 0–1, see requests.ts.
@@ -1473,7 +1478,9 @@ export const BALANCE = {
         hospital: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25, smoothDays: 3, holdDays: 3 },
         utilities: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0, smoothDays: 3, holdDays: 3 },
         trafficJam: { days: 20, reward: 5.91, penalty: 8, askAt: 0.1, metAt: 0.05, smoothDays: 3, holdDays: 3 },
-        blight: { days: 20, reward: 5.91, penalty: 8, askAt: 0.1, metAt: 0 },
+        // Blight is met once the abandoned share of the area's lots has halved or is down to 2% (it was 0: one
+        // new abandoned lot kept it from ever being met; owner 2026-12-15).
+        blight: { days: 20, reward: 5.91, penalty: 8, askAt: 0.1, metAt: 0.02 },
         // "Residents want an airport" (owner, 2026-11-18): asked once the
         // city can pay for one and has none; met by an airport with a road
         // to its terminal. A long deadline and no penalty: it is a big ask,
