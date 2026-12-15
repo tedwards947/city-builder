@@ -189,6 +189,9 @@ export class LandValueSystem {
     const parkKind = new Uint8Array(256);
     if (green !== 0) for (let k = 1; k < 256; k++) if (countsAsPark(k)) parkKind[k] = 1;
     const building = world.layers.building;
+    // Each kind of service building covering a home or shop adds a little (landValue.policeBonus and the like).
+    const typeBonus = LV.policeBonus !== 0 || LV.fireBonus !== 0 || LV.schoolBonus !== 0 || LV.hospitalBonus !== 0;
+    const police = world.layers.police, fire = world.layers.fireStation, school = world.layers.school, hospital = world.layers.hospital;
     const band = Math.max(1, Math.floor(LandValueSystem.tilesAStep / Math.max(1, region.x1 - region.x0 + 1)));
     for (let y = region.y0; y <= region.y1; y++) {
       if (y > region.y0 && (y - region.y0) % band === 0) yield;
@@ -197,6 +200,9 @@ export class LandValueSystem {
         const i = y * width + x;
         let target: number = LV.base;
         target += svc[i]   ? LV.serviceBonus : 0;
+        if (typeBonus && svc[i] !== 0 && (zone[i] === ZONE_R || zone[i] === ZONE_C)) {
+          target += (police[i] ? LV.policeBonus : 0) + (fire[i] ? LV.fireBonus : 0) + (school[i] ? LV.schoolBonus : 0) + (hospital[i] ? LV.hospitalBonus : 0);
+        }
         target += power[i] ? LV.powerBonus   : 0;
         target += water[i] ? LV.waterBonus   : 0;
         target -= poll[i] * LV.pollutionPenalty;

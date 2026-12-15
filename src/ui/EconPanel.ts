@@ -11,6 +11,7 @@ import { farmIncome } from '../sim/farmland';
 import { taxLevelRange, setTaxLevel, taxEffect } from '../sim/tax';
 import { headcountCost } from '../sim/runningCost';
 import { pcCap } from '../sim/politics';
+import { roadUpkeep } from '../sim/sprawl';
 
 const STEP = 0.1;
 const MIN_RATE = 0.1;
@@ -36,20 +37,22 @@ function demandColor(d: number): string {
 }
 
 /**
- * The budget lines per tick, which add up: tax + visitors + farms + other − upkeep − running = net, and net is what the
+ * The budget lines per tick, which add up: tax + visitors + farms + other − upkeep − sprawl − running = net, and net is what the
  * money does (budget.income − budget.expenses once the tax level is the one last collected at). `tax`
  * and `net` follow the tax `level` (default: the current one), so the slider previews the whole sum.
  */
-export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; visitors: number; farms: number; other: number; upkeep: number; running: number; ordinances: number; net: number } {
+export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; visitors: number; farms: number; other: number; upkeep: number; sprawl: number; running: number; ordinances: number; net: number } {
   const e = taxEffect(world, level);
   const ordinances = Math.min(ordinanceMoneyPerTick(world), world.budget.expenses);
   const running = Math.min(headcountCost(world).total, world.budget.expenses - ordinances);
-  const upkeep = world.budget.expenses - ordinances - running;
+  // What spread-out streets add to road upkeep (sim/sprawl.ts), shown on its own line: 0 unless the multiplier is over 1.
+  const sprawl = Math.max(0, Math.min(roadUpkeep(world).extra, world.budget.expenses - ordinances - running));
+  const upkeep = world.budget.expenses - ordinances - running - sprawl;
   // Visitor spending is part of the income that is not tax, shown on its own line.
   const visitors = Math.min(visitorSpendingIncome(world), e.otherIncome);
   // Farm income too (fields of farmsteads with a road, sim/farmland.ts).
   const farms = Math.min(farmIncome(world), e.otherIncome - visitors);
-  return { tax: e.income, visitors, farms, other: e.otherIncome - visitors - farms, upkeep, running, ordinances, net: e.net };
+  return { tax: e.income, visitors, farms, other: e.otherIncome - visitors - farms, upkeep, sprawl, running, ordinances, net: e.net };
 }
 
 export class EconPanel {
@@ -94,6 +97,13 @@ export class EconPanel {
     set('econ-farms', perDay(lines.farms));
     set('econ-other-income', perDay(lines.other));
     set('econ-upkeep', perDay(-lines.upkeep));
+    show('econ-sprawl-line', lines.sprawl > 0);
+    if (lines.sprawl > 0) {
+      set('econ-sprawl-label', t('ui.econ.sprawl', { mult: roadUpkeep(world).mult.toFixed(1) }));
+      const line = document.getElementById('econ-sprawl-line')!, tip = t('ui.econ.sprawlTip');
+      if (line.title !== tip) line.title = tip;
+    }
+    set('econ-sprawl', perDay(-lines.sprawl));
     set('econ-running', perDay(-lines.running));
     set('econ-ordinances', perDay(-lines.ordinances));
     // Display only: not part of the sum above, since the money was never collected.

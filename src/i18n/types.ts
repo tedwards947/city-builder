@@ -34,6 +34,7 @@ export interface TranslationSchema {
       distress: string;
       landValue: string;
       landValueTax: string;
+      landValueServices: string;
       landValueIndustry: string;
       landValueHeldBack: Record<'traffic' | 'industry' | 'pollution', string>;
       pollution: string;
@@ -204,6 +205,8 @@ export interface TranslationSchema {
       afterUpkeep: string;
       otherIncome: string;
       upkeep: string;
+      sprawl: string;
+      sprawlTip: string;
       runningCosts: string;
       ordinances: string;
       lostFares: string;

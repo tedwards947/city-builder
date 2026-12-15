@@ -77,7 +77,7 @@ import {districtAt, districtName} from "../sim/districts";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
-import {landValueEffect} from "./landValueInfo";
+import {landValueEffect, landValueServices} from "./landValueInfo";
 import {roadBusyText, roadFeelRows, roadFeelText, waterfrontRow, waterfrontText} from "./roadFeelInfo";
 import {studentsBuildingText, studentsHomeText, studentsLateRow} from "./studentInfo";
 
@@ -1074,6 +1074,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (lvEffect && lvEffect.mult !== null) det += `<div class="ti-detail">${t("ui.tileInfo.landValueTax", {...lvParams, mult: (Math.round(lvEffect.mult * 10) / 10).toFixed(1)})}</div>`;
       else if (lvEffect) det += `<div class="ti-detail">${t("ui.tileInfo.landValueIndustry", lvParams)}</div>`;
       else det += `<div class="ti-detail">${t("ui.tileInfo.landValue", lvParams)}</div>`;
+      const lvServices = landValueServices(world, tx, ty);
+      if (lvServices) det += `<div class="ti-detail">${t("ui.tileInfo.landValueServices", lvServices)}</div>`;
       if (lvEffect?.drag) det += `<div class="ti-detail" style="color:#c9a">${t(`ui.tileInfo.landValueHeldBack.${lvEffect.drag}`)}</div>`;
       // What the roads and the water add to it (road hierarchy, waterfront).
       for (const row of roadFeelRows(world, tx, ty)) det += `<div class="ti-detail">${row}</div>`;

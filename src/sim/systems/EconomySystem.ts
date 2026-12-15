@@ -19,6 +19,7 @@ import { leisureTicketIncome } from '../leisureTraffic';
 import { eventTicketIncome } from '../eventDays';
 import { headcountCost } from '../runningCost';
 import { farmIncome } from '../farmland';
+import { sprawlMult, noteRoadUpkeep } from '../sprawl';
 
 export class EconomySystem {
   private _inDebt = false;
@@ -43,7 +44,7 @@ export class EconomySystem {
     let income = 0;
     let population = 0;
     let roadMaintenance = 0;
-    const { zoned, zonedCount, roads, roadCount } = world.index;
+    const { zoned, zonedCount, roads, roadCount, frontageCount } = world.index;
     for (let k = 0; k < zonedCount; k++) {
       const i = zoned[k];
       if (zone[i] !== ZONE_NONE && dev[i] > 0) {
@@ -104,6 +105,10 @@ export class EconomySystem {
         roadMaintenance += BALANCE.roadClasses[roadClass[i]]?.maintenance ?? 0;
       }
     }
+    // Sprawl (sim/sprawl.ts): more road per resident than the target costs more a tile. Exactly ×1 for a small or dense city.
+    const sprawl = sprawlMult(frontageCount, population);
+    if (sprawl !== 1) { noteRoadUpkeep(world, sprawl, roadMaintenance * (sprawl - 1)); roadMaintenance *= sprawl; }
+    else noteRoadUpkeep(world, 1, 0);
     roadMaintenance += trackMaintenance(world);   // rail track is kept up with the roads
     roadMaintenance += freewayMaintenance(world); // and so are freeways (0 with none)
     // Service buildings (police, fire, school, hospital, park) scale by maintenance.serviceMult.

@@ -6,6 +6,7 @@
 //
 //   roads   every road tile
 //   zoned   every zoned tile (any level, abandoned or not)
+//   frontageCount  road tiles the city owns with a zoned tile beside them (4 neighbours): sim/sprawl.ts
 //   bounds  the rectangle containing every road, zone and building (a road on land
 //           the city does not own yet, sim/annex.ts, is listed in `roads` but
 //           not in the bounds: the country roads and the edge highway would
@@ -50,6 +51,8 @@ export class WorldIndex {
   roadCount = 0;
   zoned: Int32Array;
   zonedCount = 0;
+  /** Road tiles on the city's land with a zoned tile to the west, east, north or south. */
+  frontageCount = 0;
   // Inclusive bounds of everything built; x1 < x0 when the map is empty.
   x0 = 0; y0 = 0; x1 = -1; y1 = -1;
   // The same, as a running union over every rebuild (never shrinks).
@@ -101,6 +104,18 @@ export class WorldIndex {
 
     this.roadCount = roadCount;
     this.zonedCount = zonedCount;
+    // Frontage: one pass over the roads just listed (the index is built once a tick, or only on a change in the game).
+    let frontage = 0;
+    if (zonedCount > 0) {
+      for (let k = 0; k < roadCount; k++) {
+        const i = roads[k];
+        if (owned !== null && owned[i] === 0) continue;
+        const x = i % width;
+        if ((x > 0 && zone[i - 1] !== ZONE_NONE) || (x < width - 1 && zone[i + 1] !== ZONE_NONE)
+          || (i >= width && zone[i - width] !== ZONE_NONE) || (i + width < n && zone[i + width] !== ZONE_NONE)) frontage++;
+      }
+    }
+    this.frontageCount = frontage;
     if (x1 < 0) { this.x0 = 0; this.y0 = 0; this.x1 = -1; this.y1 = -1; }
     else {
       this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1;

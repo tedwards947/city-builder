@@ -1,6 +1,6 @@
 # Sprawl should cost money: design proposal
 
-*Status: proposal (PM, 2026-12-14) for the owner to react to. Numbers in **[ENG3]** are placeholders until ENGINEER 3 measures them. Comment inline on `main`.*
+*Status: option A built (owner's pick 2026-12-15: roads + a service reward, the tooltip names density) with ENG3's pick of target 0.115, slope 4, cap 3, plus +4 land value per service kind covering a home or shop; ENG3 tunes next. Code: `sim/sprawl.ts`, `BALANCE.sprawl`, `BALANCE.landValue.policeBonus` and the like. Originally a proposal (PM, 2026-12-14) for the owner to react to. Numbers in **[ENG3]** are placeholders until ENGINEER 3 measures them. Comment inline on `main`.*
 
 ## The problem
 Money stops mattering after the first couple of months, and the cheapest, richest way to play is to sprawl low-density homes with utilities only and no services. That's the "Overland Park simulator" the owner doesn't want.
