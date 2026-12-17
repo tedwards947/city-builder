@@ -24,7 +24,7 @@
 //                point is joined from day one. On unowned land it cannot be bulldozed and costs no upkeep.
 //
 // Saved as `annex` (persistence/SaveFormat.ts), no version bump: missing = null = all owned.
-//   Buying       Any plot touching owned land, for money and political capital, both growing with the plots
+//   Buying       Any plot touching owned land, for money and political capital, both compounding with the plots
 //                bought (plotPrice, buyPlot). No undo. The Land view (render/landOverlay.ts, ui/LandPanel.ts)
 //                is a placeholder for graphics to replace.
 
@@ -32,6 +32,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER, VEG_NONE, ROAD_HIGHWAY, BUILDING_FARMSTEAD } from './constants';
 import { mulberry32 } from './rng';
+import { pcCap } from './politics';
 import { layCountryside, openCountryRoads } from './countryRoads';
 import { crossingFrom } from './connections';
 import { makeGround, fitTrees, patchGrid, packGround, unpackGround, GROUND_NONE, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
@@ -551,15 +552,16 @@ export interface PlotPrice { money: number; pc: number }
 
 /**
  * The price of plot `id` now (BALANCE.annex.price, placeholders): a base in money and political capital, each
- * `growth` dearer for every plot the city has bought since it began, the money scaled by how much of the plot is
- * dry land (never under `minLandShare`: open sea is cheap, not free).
+ * multiplied by `factor` for every plot the city has bought since it began (compounding: owner 2026-12-17), the
+ * money scaled by how much of the plot is dry land (never under `minLandShare`: open sea is cheap, not free).
+ * The political capital is never over `pcCapShare` of the city's cap today, so a plot can always be saved up for.
  */
 export function plotPrice(world: World, id: number, info: readonly PlotInfo[] = plots(world)): PlotPrice {
   const c = BALANCE.annex.price, p = info[id];
   const bought = Math.max(0, ownedPlotCount(world) - startPlotsFor(world.grid.width, world.grid.height));
-  const grow = 1 + c.growth * bought;
+  const grow = Math.pow(c.factor, bought);
   const land = p && p.tiles > 0 ? Math.max(c.minLandShare, p.land / p.tiles) : 1;
-  return { money: Math.round(c.money * grow * land / 100) * 100, pc: Math.round(c.pc * grow) };
+  return { money: Math.round(c.money * grow * land / 100) * 100, pc: Math.round(Math.min(c.pc * grow, c.pcCapShare * pcCap(world))) };
 }
 
 /** Why plot `id` cannot be bought now, or null if it can. */

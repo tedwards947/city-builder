@@ -1,5 +1,6 @@
 // Annexing, part 1 (sim/annex.ts; EXPANSION_DESIGN.md): the map's plots, which the city owns, and the save field.
 
+import { pcCap } from '../sim/politics';
 import { describe, it, expect, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
@@ -233,9 +234,47 @@ describe('buying a plot', () => {
     expect(buyPlot(w, next.id)).toBe('owned');
     // The next one is dearer, in both.
     const third = plots(w).find((p) => !p.owned && p.neighbors.some((k) => a.owned[k]))!;
-    expect(plotPrice(w, third.id).pc).toBe(Math.round(BALANCE.annex.price.pc * (1 + BALANCE.annex.price.growth)));
+    expect(plotPrice(w, third.id).pc).toBe(Math.round(BALANCE.annex.price.pc * BALANCE.annex.price.factor));
     // What was far may now touch; and the purchase is in the save.
     expect(deserialize(serialize(w)).annex!.owned[next.id]).toBe(1);
+  });
+
+  it('the price compounds: ×1.5 for every plot bought; the political capital stops at half the cap', () => {
+    on();
+    const w = new World(256, 256, 3);
+    startAnnex(w);
+    const a = w.annex!, c = BALANCE.annex.price;
+    expect(c.factor).toBe(1.5);
+    expect(c.pcCapShare).toBe(0.5);
+    const start = ownedPlotCount(w), cap = pcCap(w);
+    const info = plots(w);
+    const dry = [...info].filter((p) => !p.owned).sort((x, y) => y.land / y.tiles - x.land / x.tiles)[0];
+    const landShare = Math.max(c.minLandShare, dry.land / dry.tiles);
+    const money: number[] = [], pc: number[] = [];
+    for (let bought = 0; bought < 8; bought++) {
+      // Mark `bought` more plots as owned: the price reads only how many.
+      a.owned.fill(0);
+      let n = 0;
+      for (let k = 0; k < a.count && n < start + bought; k++) if (k !== dry.id) { a.owned[k] = 1; n++; }
+      a.version++;
+      expect(ownedPlotCount(w)).toBe(start + bought);
+      const price = plotPrice(w, dry.id, info);
+      money.push(price.money); pc.push(price.pc);
+      expect(price.money).toBe(Math.round(c.money * Math.pow(1.5, bought) * landShare / 100) * 100);
+      expect(price.pc).toBe(Math.round(Math.min(c.pc * Math.pow(1.5, bought), 0.5 * cap)));
+      expect(price.pc).toBeLessThanOrEqual(cap / 2);
+    }
+    if (landShare === 1) expect(money.slice(0, 7)).toEqual([10000, 15000, 22500, 33800, 50600, 75900, 113900]);
+    expect(pc.slice(0, 3)).toEqual([20, 30, 45]);
+    // A cap small enough that the eighth price (20 × 1.5⁷ ≈ 342) is over half of it holds the price there.
+    const cfg = BALANCE.politicalCapital as { max: number; capPerResident: number };
+    const small = { max: cfg.max, capPerResident: cfg.capPerResident };
+    try {
+      cfg.max = 100; cfg.capPerResident = 0;
+      expect(plotPrice(w, dry.id, info).pc).toBe(50);
+      cfg.max = 10000;
+      expect(plotPrice(w, dry.id, info).pc).toBe(Math.round(c.pc * Math.pow(1.5, 7)));
+    } finally { Object.assign(cfg, small); }
   });
 
   it('a plot that is mostly water is cheaper, but never free', () => {
