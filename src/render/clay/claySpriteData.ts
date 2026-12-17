@@ -1640,6 +1640,13 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 442,
     "bottom": 677
   },
+  "capstones/nuclear-a-6": {
+    "w": 727,
+    "h": 1083,
+    "left": 57,
+    "right": 662,
+    "bottom": 1016
+  },
   "capstones/uni-b": {
     "w": 970,
     "h": 970,
