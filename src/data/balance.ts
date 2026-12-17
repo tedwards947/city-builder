@@ -26,6 +26,8 @@ export type CapstoneNeed = 'power' | 'water' | 'sewage' | 'police' | 'fire' | 's
 
 /** One capstone kind (BALANCE.capstones.kinds; sim/capstones.ts). */
 export interface CapstoneRow {
+  /** An old size of a capstone that grew: still works in a saved city, but is not offered, listed or placed (constants.ts currentKind). */
+  retired?: boolean;
   need: CapstoneNeed;
   /** Footprint at rotation 0: tiles wide, tiles deep. */
   size: [number, number];
@@ -115,7 +117,8 @@ export const BALANCE = {
     11: { cost: 5250,  maintenance: 35  }, // BUILDING_LARGE_SEWAGE_PLANT (2×2)
     // The seaport (a 4×3 yard plus a row of docks over open water). Placeholder
     // numbers until the lab tunes it: dear to build and dear to run.
-    12: { cost: 200000, maintenance: 30 }, // BUILDING_SEAPORT
+    12: { cost: 200000, maintenance: 30 }, // BUILDING_SEAPORT_SMALL (4×3 yard): ports saved before the yard grew; the same numbers as 103
+    103: { cost: 200000, maintenance: 30 }, // BUILDING_SEAPORT (6×4 yard). Bigger for looks only (owner 2026-12-15): trade is unchanged
     // The airport (12×5, one per city). Really expensive (owner, 2026-11-18;
     // Balance Lab): 10× the seaport, 220–320 days of a mature 10k city's
     // surplus; upkeep 1,200 a day. Its passengers pay it back in about 2 game
@@ -165,7 +168,8 @@ export const BALANCE = {
     28: { cost: 1250000, maintenance: 0 },  // BUILDING_FIRE_HQ
     29: { cost: 1500000, maintenance: 0 },  // BUILDING_POLICE_HQ
     30: { cost: 2000000, maintenance: 0 },  // BUILDING_GENERAL_HOSPITAL
-    31: { cost: 2500000, maintenance: 0 },  // BUILDING_NUCLEAR_PLANT
+    31: { cost: 2500000, maintenance: 0 },  // BUILDING_NUCLEAR_PLANT_SMALL (4×4): plants saved before it grew; the same numbers as 102
+    102: { cost: 2500000, maintenance: 0 }, // BUILDING_NUCLEAR_PLANT (6×6). Bigger for looks only (owner 2026-12-15)
     32: { cost: 3000000, maintenance: 0 },  // BUILDING_UNIVERSITY
     // Landmarks (sim/landmarks.ts; `landmarks.kinds` below). ENGINEER 3 (2026-12-09, owner-approved): prices and
     // upkeep kept as they were. A 50k landmark is about a month of a 50k city's surplus and its upkeep ~2% of its
@@ -211,9 +215,10 @@ export const BALANCE = {
       26: { need: 'sewage',   size: [4, 4], unlockPopulation: 10000, perResident: 0.155, output: 1000000 },  // Sewage Works
       27: { need: 'water',    size: [4, 4], unlockPopulation: 12500, perResident: 0.053, output: 1000000 },  // Waterworks (beside water)
       28: { need: 'fire',     size: [8, 5], unlockPopulation: 15000, perResident: 0.09 },                    // Fire Headquarters, with its runway
-      29: { need: 'police',   size: [4, 4], unlockPopulation: 20000, perResident: 0.11 },                    // Police Headquarters
+      29: { need: 'police',   size: [3, 3], unlockPopulation: 20000, perResident: 0.11 },                    // Police Headquarters (was 4×4: one saved at that size is cut down in place on load, persistence/mallResize.ts)
       30: { need: 'hospital', size: [6, 4], unlockPopulation: 25000, perResident: 0.07 },                    // General Hospital
-      31: { need: 'power',    size: [4, 4], unlockPopulation: 30000, perResident: 0.20,  output: 1000000 },  // Nuclear Power Station
+      31: { need: 'power',    size: [4, 4], unlockPopulation: 30000, perResident: 0.20,  output: 1000000, retired: true },  // Nuclear Power Station at its old size: saved cities only
+      102: { need: 'power',   size: [6, 6], unlockPopulation: 30000, perResident: 0.20,  output: 1000000 },  // Nuclear Power Station (6×6 since 2026-12-15; the same numbers)
       32: { need: 'school',   size: [8, 8], unlockPopulation: 40000, perResident: 0.07 },                    // University (0.06 → 0.07, ENGINEER 3 C3: the school's per-resident cost dilutes its premium; 1.11–1.27× → about 1.2–1.3×)
     } as Record<number, CapstoneRow>,
   },

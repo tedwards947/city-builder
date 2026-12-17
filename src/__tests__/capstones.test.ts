@@ -56,7 +56,10 @@ describe('the seven capstones', () => {
       const s = buildingShape(k);
       return [Math.max(...s.map(([dx]) => dx)) + 1, Math.max(...s.map(([, dy]) => dy)) + 1, s.length];
     };
-    for (const k of [BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_POLICE_HQ, BUILDING_NUCLEAR_PLANT]) expect(size(k)).toEqual([4, 4, 16]);
+    for (const k of [BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS]) expect(size(k)).toEqual([4, 4, 16]);
+    expect(size(BUILDING_POLICE_HQ)).toEqual([3, 3, 9]);          // was 4×4 (graphics' scale pass, 2026-12-15)
+    expect(size(BUILDING_NUCLEAR_PLANT)).toEqual([6, 6, 36]);     // was 4×4; one saved at that size is kind 31
+    expect(size(31)).toEqual([4, 4, 16]);
     expect(size(BUILDING_FIRE_HQ)).toEqual([8, 5, 40]);
     expect(size(BUILDING_GENERAL_HOSPITAL)).toEqual([6, 4, 24]);
     expect(size(BUILDING_UNIVERSITY)).toEqual([8, 8, 64]);
@@ -148,7 +151,7 @@ describe('the utility capstones', () => {
     expect(w.placeBuilding(4, ROW + 1, BUILDING_NUCLEAR_PLANT)).toBe(true);
     expect(w.placeBuilding(10, ROW + 1, BUILDING_SEWAGE_WORKS)).toBe(true);
     run();
-    expect(capstoneOutputs('power')).toEqual({ [BUILDING_NUCLEAR_PLANT]: 1_000_000 });
+    expect(capstoneOutputs('power')).toEqual({ [BUILDING_NUCLEAR_PLANT]: 1_000_000, 31: 1_000_000 });   // 31: the 4×4 plant of older saves
     expect(w.stats.powerSupply).toBe(1_000_000);
     expect(w.stats.sewageSupply).toBe(1_000_000);
     expect(w.stats.powerSupply).toBeGreaterThan(w.stats.powerDemand * 100);

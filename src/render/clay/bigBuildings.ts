@@ -10,7 +10,7 @@
 import { buildingShape, shapeRoles, type ShapeOffset } from '../../sim/buildingShapes';
 import {
   BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
-  BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT,
+  BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, isSeaportKind,
 } from '../../sim/constants';
 import { tileSetEdges, type TilePoint, type TileEdge } from './tileOutline';
 import { landmarkRow } from '../../sim/landmarks';
@@ -91,7 +91,7 @@ export function drawBigStandIn(
   water: TilePoint | null = null, work = -1,
 ): void {
   if (tiles.length === 0) return;
-  if (kind === BUILDING_SEAPORT) { drawPortStandIn(ctx, kind, tiles, X, Y, t, work); return; }
+  if (isSeaportKind(kind)) { drawPortStandIn(ctx, kind, tiles, X, Y, t, work); return; }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of tiles) { if (p.x < x0) x0 = p.x; if (p.y < y0) y0 = p.y; if (p.x > x1) x1 = p.x; if (p.y > y1) y1 = p.y; }
   const tile = X(x0 + 1) - X(x0);

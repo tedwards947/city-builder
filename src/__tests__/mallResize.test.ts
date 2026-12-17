@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { SAVE_VERSION, migrate, type SaveRecord, type WorldSnapshot } from '../persistence/SaveFormat';
 import { deserialize, serialize } from '../persistence/Serializer';
-import { shrinkMegaMalls } from '../persistence/mallResize';
+import { shrinkBuildings } from '../persistence/mallResize';
 import { buildingShape } from '../sim/buildingShapes';
 import { BALANCE } from '../data/balance';
 import { BUILDING_PARK, ROAD_STREET, ROAD_HIGHWAY } from '../sim/constants';
@@ -48,7 +48,7 @@ describe('the Mega Mall is 5×4', () => {
 
 describe('a mall saved at 6×5', () => {
   it('with no road beside it keeps its top-left corner; the last column and bottom row become empty land', () => {
-    const before = oldSave(), after = shrinkMegaMalls(before);
+    const before = oldSave(), after = shrinkBuildings(before);
     expect(mallTiles(after).sort()).toEqual(block(0, 0).sort());
     expect(after.buildings.find((b) => b.kind === MALL)).toMatchObject({ tx: AX, ty: AY });
     expect(after.layers.visualVariant[at(AX, AY)]).toBe(77);
@@ -73,7 +73,7 @@ describe('a mall saved at 6×5', () => {
       { name: 'east and south', roads: [...column(16), ...row(15)], ox: 1, oy: 1 },
     ];
     for (const c of cases) {
-      const after = shrinkMegaMalls(oldSave(c.roads));
+      const after = shrinkBuildings(oldSave(c.roads));
       expect(mallTiles(after).sort(), c.name).toEqual(block(c.ox, c.oy).sort());
       const w = deserialize(after);
       expect(w.buildingAccessRoads(AX + c.ox, AY + c.oy).length, c.name).toBeGreaterThan(0);
@@ -81,7 +81,7 @@ describe('a mall saved at 6×5', () => {
   });
 
   it('a highway is no way in, so it does not pull the mall over', () => {
-    const after = shrinkMegaMalls(oldSave(column(16).map(([x, y]) => [x, y, ROAD_HIGHWAY])));
+    const after = shrinkBuildings(oldSave(column(16).map(([x, y]) => [x, y, ROAD_HIGHWAY])));
     expect(mallTiles(after).sort()).toEqual(block(0, 0).sort());
   });
 
@@ -89,13 +89,13 @@ describe('a mall saved at 6×5', () => {
     const record = { version: SAVE_VERSION, snapshot: oldSave(column(16)) } as unknown as SaveRecord;
     const loaded = migrate(record).snapshot;
     expect(mallTiles(loaded).length).toBe(20);
-    expect(shrinkMegaMalls(loaded)).toBe(loaded);
+    expect(shrinkBuildings(loaded)).toBe(loaded);
     expect(migrate({ ...record, snapshot: loaded } as unknown as SaveRecord).snapshot).toBe(loaded);
     const none = serialize(landWorld(SIZE));
-    expect(shrinkMegaMalls(none)).toBe(none);
+    expect(shrinkBuildings(none)).toBe(none);
     // Saved again and loaded again, it is the same city.
     const again = serialize(deserialize(loaded));
     expect(mallTiles(again).sort()).toEqual(mallTiles(loaded).sort());
-    expect(shrinkMegaMalls(again)).toBe(again);
+    expect(shrinkBuildings(again)).toBe(again);
   });
 });

@@ -8,7 +8,7 @@ import { BALANCE } from '../data/balance';
 import { RAIL_SURFACE, BUILDING_NONE, ROAD_NONE, TERRAIN_GRASS, TERRAIN_SAND, TERRAIN_WATER, VEG_NONE, VEG_TREE_6, ZONE_NONE } from './constants';
 import { pcQuote } from './politics';
 import { openWater, openWaterOf } from './openWater';
-import { BUILDING_SEAPORT } from './constants';
+import { isSeaportKind } from './constants';
 import { footprintTiles, hasNeededWater, placementRules, shapeRoles } from './buildingShapes';
 
 /** Tree species run from 1 to this. */
@@ -131,18 +131,18 @@ function waterSideEffects(world: World, changed: readonly number[], add: boolean
   const portsCutOff: number[] = [], portsReconnected: number[] = [], pumpsDry: number[] = [];
   const { width, height } = world.grid;
   const affected = changed.length === 0 ? [] : world.buildings.filter((b) =>
-    (b.kind === BUILDING_SEAPORT || placementRules(b.kind).needsWaterEdge) && !demolished.has(b.ty * width + b.tx));
+    (isSeaportKind(b.kind) || placementRules(b.kind).needsWaterEdge) && !demolished.has(b.ty * width + b.tx));
   if (affected.length === 0) return { portsCutOff, portsReconnected, pumpsDry };
 
   // The map as the edit would leave it.
   const after = world.layers.terrain.slice();
   for (const i of changed) after[i] = add ? TERRAIN_WATER : TERRAIN_GRASS;
   let now: Uint8Array | null = null, then: Uint8Array | null = null;
-  const roles = shapeRoles(BUILDING_SEAPORT);
   for (const b of affected) {
     const anchor = b.ty * width + b.tx;
     const tiles = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [anchor];
-    if (b.kind === BUILDING_SEAPORT) {
+    if (isSeaportKind(b.kind)) {
+      const roles = shapeRoles(b.kind);
       now ??= openWater(world);
       then ??= openWaterOf(after, width, height);
       const docks = tiles.filter((_, k) => roles[k] === 'dock');

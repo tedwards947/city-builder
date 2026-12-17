@@ -2,6 +2,8 @@
 // industry boost. Everything ships switched off, so these tests set
 // BALANCE's numbers for their duration.
 
+// These maps were laid out round the 4×3 port, so they build the small one (it is what older saves hold); the
+// rules are the same for either size. The 6×4 port has its own tests in scalePass.test.ts.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
@@ -11,7 +13,7 @@ import { seaports, hasConnectedPort, portTradeAt, exportIncome, portIndustrialDe
 import { PollutionSystem } from '../sim/systems/PollutionSystem';
 import { pcQuote } from '../sim/politics';
 import { goodsShortage, goodsIncomeMult, goodsDemandMult } from '../sim/goods';
-import { BUILDING_SEAPORT, TERRAIN_WATER, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I } from '../sim/constants';
+import { BUILDING_SEAPORT_SMALL as BUILDING_SEAPORT, TERRAIN_WATER, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { landWorld, home } from './pcTestWorld';
 import { EditWaterCommand } from '../commands/EditWaterCommand';

@@ -8,35 +8,44 @@
 //   - The row and column it gives up become empty, unzoned land. Nothing else was stored on them: a building's
 //     tiles hold only its kind and its look.
 //
+// The Police Headquarters (capstone kind 29) shrank the same way, from 4×4 to 3×3 (graphics' scale pass, owner
+// 2026-12-15), and is cut down by the same rule.
+//
 // Works on the saved layers alone (no World), like the other upgrades.
 
 import type { WorldSnapshot } from './SaveFormat';
 
-const MALL = 45;
-const OLD = { w: 6, h: 5 }, NEW = { w: 5, h: 4 };
+/** Kind → its old and new block. Each is one per city, so a tile of the kind past the new block can only be that building's own. */
+const SHRUNK: Record<number, { old: { w: number; h: number }; now: { w: number; h: number } }> = {
+  45: { old: { w: 6, h: 5 }, now: { w: 5, h: 4 } },   // Mega Mall
+  29: { old: { w: 4, h: 4 }, now: { w: 3, h: 3 } },   // Police Headquarters
+};
 const isAccessRoad = (rc: number): boolean => rc === 1 || rc === 2;   // street or avenue (ROAD_STREET, ROAD_AVENUE)
 
-/** The snapshot with every 6×5 Mega Mall cut down to 5×4 inside its old plot. The input is not changed. */
-export function shrinkMegaMalls(snap: WorldSnapshot): WorldSnapshot {
+/** The snapshot with every building saved at an old, larger size (SHRUNK) cut down inside its old plot. The input is not changed. */
+export function shrinkBuildings(snap: WorldSnapshot): WorldSnapshot {
   const { width, height } = snap;
   const at = (x: number, y: number): number => (x >= 0 && y >= 0 && x < width && y < height ? y * width + x : -1);
-  /** Whether a mall anchored at (tx, ty) still holds a tile of the old shape's last column or bottom row. */
-  const isOld = (tx: number, ty: number): boolean => {
+  /** Whether the building still holds a tile of its old shape's last column or bottom row. */
+  const isOld = (b: { tx: number; ty: number; kind: number }): boolean => {
+    const plan = SHRUNK[b.kind];
+    if (!plan) return false;
+    const { old: OLD, now: NEW } = plan;
     for (let dy = 0; dy < OLD.h; dy++) for (let dx = 0; dx < OLD.w; dx++) {
       if (dx < NEW.w && dy < NEW.h) continue;
-      const i = at(tx + dx, ty + dy);
-      if (i >= 0 && snap.layers.building[i] === MALL) return true;
+      const i = at(b.tx + dx, b.ty + dy);
+      if (i >= 0 && snap.layers.building[i] === b.kind) return true;
     }
     return false;
   };
-  // One mall a city, so a mall tile past the new block can only be this mall's own.
-  if (!snap.buildings.some((b) => b.kind === MALL && isOld(b.tx, b.ty))) return snap;
+  if (!snap.buildings.some(isOld)) return snap;
 
   const building = new Uint8Array(snap.layers.building);
   const visualVariant = new Uint8Array(snap.layers.visualVariant);
   const roads = snap.layers.roadClass;
   const buildings = snap.buildings.map((b) => {
-    if (b.kind !== MALL || !isOld(b.tx, b.ty)) return b;
+    if (!isOld(b)) return b;
+    const { old: OLD, now: NEW } = SHRUNK[b.kind];
     let best = { ox: 0, oy: 0, n: -1 };
     for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
       const x0 = b.tx + ox, y0 = b.ty + oy;
@@ -49,7 +58,7 @@ export function shrinkMegaMalls(snap: WorldSnapshot): WorldSnapshot {
     const look = visualVariant[at(b.tx, b.ty)];
     for (let dy = 0; dy < OLD.h; dy++) for (let dx = 0; dx < OLD.w; dx++) {
       const i = at(b.tx + dx, b.ty + dy);
-      if (i < 0 || building[i] !== MALL) continue;
+      if (i < 0 || building[i] !== b.kind) continue;
       const kept = dx >= best.ox && dx < best.ox + NEW.w && dy >= best.oy && dy < best.oy + NEW.h;
       if (!kept) building[i] = 0;
       visualVariant[i] = 0;

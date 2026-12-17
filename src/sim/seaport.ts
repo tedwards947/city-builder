@@ -21,7 +21,7 @@
 
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
-import { BUILDING_SEAPORT } from './constants';
+import { isSeaportKind } from './constants';
 import { addDoorProvider, servedAtDoors as served } from './TrafficData';
 import { BUILDING_NONE, TERRAIN_WATER } from './constants';
 import { shapeRoles } from './buildingShapes';
@@ -29,12 +29,12 @@ import { openWater } from './openWater';
 
 /** Every seaport standing in the city. */
 export function seaports(world: World): BuildingEntity[] {
-  return world.buildings.filter((b) => b.kind === BUILDING_SEAPORT);
+  return world.buildings.filter((b) => isSeaportKind(b.kind));
 }
 
 /** The dock tiles of the port anchored at (tx, ty). */
 function dockTiles(world: World, tx: number, ty: number): number[] {
-  const roles = shapeRoles(BUILDING_SEAPORT);
+  const roles = shapeRoles(world.layers.building[world.grid.idx(tx, ty)]);   // either size of port
   return world.buildingTilesAt(tx, ty).filter((_, k) => roles[k] === 'dock');
 }
 
@@ -71,7 +71,7 @@ function tradeRoads(world: World, b: BuildingEntity): number[] {
 /** Whether the city has a seaport that a street or avenue reaches and that is not cut off from the sea. */
 export function hasConnectedPort(world: World): boolean {
   for (const b of world.buildings) {
-    if (b.kind === BUILDING_SEAPORT && tradeRoads(world, b).length > 0) return true;
+    if (isSeaportKind(b.kind) && tradeRoads(world, b).length > 0) return true;
   }
   return false;
 }
@@ -84,7 +84,7 @@ addDoorProvider((world, market, add) => {
   const capacity = market === 'exports' ? exportDoorCapacity() : market === 'goods' ? BALANCE.port.importCapacity : 0;
   if (!(capacity > 0)) return;
   for (const b of world.buildings) {
-    if (b.kind !== BUILDING_SEAPORT) continue;
+    if (!isSeaportKind(b.kind)) continue;
     const roads = tradeRoads(world, b);
     for (const ri of roads) add(ri, capacity / roads.length);
   }
@@ -111,7 +111,7 @@ export interface PortTrade {
 /** What the port at (tx, ty) (any of its tiles) is doing, or null if there is no seaport there. */
 export function portTradeAt(world: World, tx: number, ty: number): PortTrade | null {
   const b = world.buildingAt(tx, ty);
-  if (!b || b.kind !== BUILDING_SEAPORT) return null;
+  if (!b || !isSeaportKind(b.kind)) return null;
   const P = BALANCE.port;
   const roads = tradeRoads(world, b);
   const weight = P.truckWeight > 0 ? P.truckWeight : 1;
@@ -134,7 +134,7 @@ export function exportIncome(world: World): number {
   const weight = P.truckWeight > 0 ? P.truckWeight : 1;
   let trips = 0;
   for (const b of world.buildings) {
-    if (b.kind !== BUILDING_SEAPORT) continue;
+    if (!isSeaportKind(b.kind)) continue;
     trips += served(tradeRoads(world, b), field, exportDoorCapacity());
   }
   return trips / weight * P.exportIncomePerTrip;
@@ -195,9 +195,9 @@ export function shipRoute(world: World, anchor: number): number[] | null {
 function findShipRoute(world: World, anchor: number): number[] | null {
   const { width, height } = world.grid;
   const { terrain, building } = world.layers;
-  if (anchor < 0 || anchor >= terrain.length || building[anchor] !== BUILDING_SEAPORT || world.buildingAnchorAt(anchor) !== anchor) return null;
+  if (anchor < 0 || anchor >= terrain.length || !isSeaportKind(building[anchor]) || world.buildingAnchorAt(anchor) !== anchor) return null;
   const tiles = world.buildingTilesAt(anchor % width, (anchor - (anchor % width)) / width);
-  const roles = shapeRoles(BUILDING_SEAPORT);
+  const roles = shapeRoles(building[anchor]);
   const docks = tiles.filter((_, k) => roles[k] === 'dock');
 
   // Breadth-first over free water, from the water beside the docks, until the map's edge.

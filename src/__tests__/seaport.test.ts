@@ -1,10 +1,12 @@
 // Seaport, phase 1: its shape (a yard on land, docks on water), rotation, the
 // open-water rule, placing, clearing, undo and saving. No trade yet.
 
+// These maps were laid out round the 4×3 port, so they build the small one (it is what older saves hold); the
+// rules are the same for either size. The 6×4 port has its own tests in scalePass.test.ts.
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { World } from '../sim/World';
 import {
-  BUILDING_SEAPORT, BUILDING_NONE, BUILDING_POWER_PLANT, BUILDING_LARGE_POWER_PLANT,
+  BUILDING_SEAPORT_SMALL as BUILDING_SEAPORT, BUILDING_NONE, BUILDING_POWER_PLANT, BUILDING_LARGE_POWER_PLANT,
   TERRAIN_WATER, TERRAIN_GRASS, ROAD_STREET, ZONE_R,
 } from '../sim/constants';
 import { buildingShape, shapeRoles, hasDocks, footprintTiles, setBuildingShape } from '../sim/buildingShapes';
