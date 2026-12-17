@@ -54,7 +54,8 @@ export const BUILDING_PARK     = 8;
 export const BUILDING_LARGE_POWER_PLANT  = 9;   // 3×3
 export const BUILDING_LARGE_WATER_PLANT  = 10;  // 2×2
 export const BUILDING_LARGE_SEWAGE_PLANT = 11;  // 2×2
-export const BUILDING_SEAPORT            = 12;  // a 4×3 yard on land with a row of docks over open water
+export const BUILDING_SEAPORT            = 103; // a 6×4 yard on land with a row of docks over open water (bigger since 2026-12-15)
+export const BUILDING_SEAPORT_SMALL      = 12;  // the seaport before that: a 4×3 yard and four docks. Loads and works; cannot be placed any more.
 export const BUILDING_STATION            = 14;  // train station, straight: three platform tiles in a row (sim/buildingShapes.ts)
 export const BUILDING_STATION_L          = 15;  // train station, curved: 2×2, the platform round the corner, a house on the fourth tile
 export const BUILDING_RAMP_ELEVATED      = 16;  // 2×1 ramp: ground track at the anchor end, elevated at the other
@@ -81,6 +82,23 @@ export const BUILDING_MUSEUM     = 22;  // 2×2, one per city
 // so a city saved with the old one keeps it as it stands: every footprint comes from the kind alone.
 export const BUILDING_STADIUM       = 101; // 6×6 bowl plus a 2-tile entrance plaza, one per city (either size)
 export const BUILDING_STADIUM_SMALL = 23;  // the stadium before that: 4×4 bowl plus the plaza. Loads, works and draws; cannot be placed any more.
+/**
+ * Buildings that grew (graphics' scale pass, owner 2026-12-15) took a new kind for the new size, so that one
+ * saved at the old size keeps its tiles: every footprint comes from the kind alone. This maps an old-size
+ * kind to today's; any other kind to itself. Two kinds with the same answer are the same building to the
+ * rules (one per city, names, what it does).
+ */
+export function currentKind(kind: number): number {
+  return kind === BUILDING_STADIUM_SMALL ? BUILDING_STADIUM : kind === BUILDING_NUCLEAR_PLANT_SMALL ? BUILDING_NUCLEAR_PLANT : kind === BUILDING_SEAPORT_SMALL ? BUILDING_SEAPORT : kind;
+}
+/** The old-size kind of a building that grew (see currentKind), or -1 for a kind that never changed size. */
+export function oldSizeKind(kind: number): number {
+  return kind === BUILDING_STADIUM ? BUILDING_STADIUM_SMALL : kind === BUILDING_NUCLEAR_PLANT ? BUILDING_NUCLEAR_PLANT_SMALL : kind === BUILDING_SEAPORT ? BUILDING_SEAPORT_SMALL : -1;
+}
+/** Whether `kind` is a seaport, of either size. */
+export function isSeaportKind(kind: number): boolean { return kind === BUILDING_SEAPORT || kind === BUILDING_SEAPORT_SMALL; }
+/** Whether `kind` is the nuclear plant, of either size. */
+export function isNuclearKind(kind: number): boolean { return kind === BUILDING_NUCLEAR_PLANT || kind === BUILDING_NUCLEAR_PLANT_SMALL; }
 /** Whether `kind` is the stadium, of either size. */
 export function isStadiumKind(kind: number): boolean { return kind === BUILDING_STADIUM || kind === BUILDING_STADIUM_SMALL; }
 export const BUILDING_LIDO       = 25;  // 3×2 seaside lido at the water's edge, repeatable (owner 2026-11-20: a second beach park type)
@@ -91,7 +109,8 @@ export const BUILDING_WATERWORKS       = 27;  // a pump station: beside water
 export const BUILDING_FIRE_HQ          = 28;  // with a runway
 export const BUILDING_POLICE_HQ        = 29;
 export const BUILDING_GENERAL_HOSPITAL = 30;
-export const BUILDING_NUCLEAR_PLANT    = 31;
+export const BUILDING_NUCLEAR_PLANT       = 102; // 6×6 (bigger since 2026-12-15)
+export const BUILDING_NUCLEAR_PLANT_SMALL = 31;  // the nuclear plant before that: 4×4. Loads and works; cannot be placed any more.
 export const BUILDING_UNIVERSITY       = 32;
 // 39–59 are the landmarks (BALANCE.landmarks).
 export const BUILDING_FARMSTEAD  = 100; // 2×2 barn, silo and house: farms the field cells round it (sim/farmland.ts)

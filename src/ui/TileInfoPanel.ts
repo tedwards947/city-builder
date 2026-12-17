@@ -18,9 +18,9 @@ import { isFreewayPiece, freewayPieceJoined, freewayPieceLinks, freewayPieceLoad
 import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END } from '../sim/constants';
 import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
 import { seatWords, seatsView, homeSeatState } from './capacityFormat';
-import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
+import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_NUCLEAR_PLANT_SMALL, BUILDING_UNIVERSITY } from '../sim/constants';
 import { BUILDING_FARMSTEAD, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, isStadiumKind } from '../sim/constants';
-import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
+import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_SEAPORT_SMALL, isSeaportKind, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { headcountCost, perResidentCost, perUnitCost } from '../sim/runningCost';
 import type { BuildingEntity } from '../sim/World';
 import { overheadPlatform } from '../sim/buildingShapes';
@@ -201,12 +201,13 @@ const ZONE_NAME: Record<number, string> = {
 };
 
 // The seaport is listed here for its upkeep line and its road warning, like the large plants.
-const isLargeUtility = (b: number) => b === BUILDING_LARGE_POWER_PLANT || b === BUILDING_LARGE_WATER_PLANT || b === BUILDING_LARGE_SEWAGE_PLANT || b === BUILDING_SEAPORT;
+const isLargeUtility = (b: number) => b === BUILDING_LARGE_POWER_PLANT || b === BUILDING_LARGE_WATER_PLANT || b === BUILDING_LARGE_SEWAGE_PLANT || isSeaportKind(b);
 export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_POWER_PLANT]: "buildings.powerPlant",
   [BUILDING_WATER_TOWER]: "buildings.waterTower",
   [BUILDING_SEWAGE_PLANT]: "buildings.sewagePlant",
   [BUILDING_SEAPORT]: "buildings.seaport",
+  [BUILDING_SEAPORT_SMALL]: "buildings.seaport",
   [BUILDING_AIRPORT]: "buildings.airport",
   [BUILDING_MID_PARK]: "buildings.midPark",
   [BUILDING_BIG_PARK]: "buildings.bigPark",
@@ -223,6 +224,7 @@ export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_POLICE_HQ]: "buildings.policeHq",
   [BUILDING_GENERAL_HOSPITAL]: "buildings.generalHospital",
   [BUILDING_NUCLEAR_PLANT]: "buildings.nuclearPlant",
+  [BUILDING_NUCLEAR_PLANT_SMALL]: "buildings.nuclearPlant",
   [BUILDING_UNIVERSITY]: "buildings.university",
   [BUILDING_STATION]: "buildings.station",
   [BUILDING_STATION_L]: "buildings.station",

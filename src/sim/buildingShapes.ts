@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_FARMSTEAD, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, isStadiumKind, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_FARMSTEAD, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_SEAPORT_SMALL, currentKind, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_MID_PARK, BUILDING_LIDO, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -212,9 +212,10 @@ setBuildingShape(BUILDING_LARGE_WATER_PLANT, block(2, 2));
 setBuildingShape(BUILDING_LARGE_SEWAGE_PLANT, block(2, 2));
 // The seaport: a 4×3 yard on land (anchor at its top-left) and, at rotation 0,
 // a row of four docks along its north side, out over the water.
-{
-  const yard = block(4, 3), docks: ShapeOffset[] = [[0, -1], [1, -1], [2, -1], [3, -1]];
-  setBuildingShape(BUILDING_SEAPORT, [...yard, ...docks], [...yard.map(() => 'body' as const), ...docks.map(() => 'dock' as const)]);
+// (BUILDING_SEAPORT_SMALL is the port before 2026-12-15: a 4×3 yard and four docks, the same way round.)
+for (const [kind, w, h] of [[BUILDING_SEAPORT, 6, 4], [BUILDING_SEAPORT_SMALL, 4, 3]] as const) {
+  const yard = block(w, h), docks: ShapeOffset[] = Array.from({ length: w }, (_, k): ShapeOffset => [k, -1]);
+  setBuildingShape(kind, [...yard, ...docks], [...yard.map(() => 'body' as const), ...docks.map(() => 'dock' as const)]);
 }
 // The airport: a 12×4 block, anchor at its top-left, over a runway row that
 // runs 3 tiles past it at each end (18 tiles, the owner asked for a longer
@@ -399,12 +400,12 @@ setPlacementRules(BUILDING_STADIUM, { noRotation: true, onePerCity: true });
 setPlacementRules(BUILDING_STADIUM_SMALL, { noRotation: true, onePerCity: true });
 
 /**
- * Whether a city with these buildings already has its one `kind` (placementRules onePerCity). The stadium
- * counts in either size: a city with the small one has its stadium.
+ * Whether a city with these buildings already has its one `kind` (placementRules onePerCity). A building that
+ * grew counts in either size (constants.ts currentKind): a city with the small stadium has its stadium.
  */
 export function alreadyHasOne(buildings: readonly { kind: number }[], kind: number): boolean {
   if (!placementRules(kind).onePerCity) return false;
-  return buildings.some((b) => b.kind === kind || (isStadiumKind(kind) && isStadiumKind(b.kind)));
+  return buildings.some((b) => currentKind(b.kind) === currentKind(kind));
 }
 // Capstones: one of each per city, each with one facing (their art has one, like the airport's); the Waterworks is a pump and stands beside water.
 for (const kind in BALANCE.capstones.kinds) {

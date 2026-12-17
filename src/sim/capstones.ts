@@ -52,14 +52,14 @@ export function isCapstone(kind: number): boolean {
   return rows()[kind] !== undefined;
 }
 
-/** Every capstone kind, in the order they unlock. */
+/** Every capstone kind the player can build, in the order they unlock (a retired old size is left out). */
 export function capstoneKinds(): number[] {
-  return Object.keys(rows()).map(Number).sort((a, b) => rows()[a].unlockPopulation - rows()[b].unlockPopulation || a - b);
+  return Object.keys(rows()).map(Number).filter((k) => !rows()[k].retired).sort((a, b) => rows()[a].unlockPopulation - rows()[b].unlockPopulation || a - b);
 }
 
 /** The capstone kind that meets `need`, if the table has one. */
 export function capstoneFor(need: CapstoneNeed): number | undefined {
-  for (const k in rows()) if (rows()[k].need === need) return Number(k);
+  for (const k in rows()) if (rows()[k].need === need && !rows()[k].retired) return Number(k);
   return undefined;
 }
 

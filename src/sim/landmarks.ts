@@ -15,7 +15,7 @@
 
 import type { World } from './World';
 import { BALANCE, type LandmarkRow } from '../data/balance';
-import { BUILDING_SEAPORT, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, isFreewayPieceKind } from './constants';
+import { isSeaportKind, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, isFreewayPieceKind } from './constants';
 import { footprintTiles } from './buildingShapes';
 import { hasReachedRung } from './growthLadder';
 import { openFreeways, connectionTiles, connectionLocked } from './connections';
@@ -150,7 +150,7 @@ export function landmarkRefusal(world: World, kind: number, tiles: readonly numb
   if (landmarkCount(world, kind) >= Math.max(1, row.max)) return 'alreadyBuilt';
   const needs = row.needs;
   if (!needs) return null;
-  if (needs.harbor && !world.buildings.some((b) => b.kind === BUILDING_SEAPORT)) return 'needsHarbor';
+  if (needs.harbor && !world.buildings.some((b) => isSeaportKind(b.kind))) return 'needsHarbor';
   if (needs.sparePower !== undefined && world.stats.powerSupply - world.stats.powerDemand < needs.sparePower) return 'needsPower';
   if (needs.freewayAccessWithin !== undefined) {
     const lacks = freewayAccessLack(world, tiles, needs.freewayAccessWithin);
