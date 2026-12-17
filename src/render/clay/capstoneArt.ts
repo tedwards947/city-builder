@@ -50,7 +50,7 @@ const ART: Record<number, Art> = {
   [BUILDING_FIRE_HQ]: { name: 'fire-c', bx: 4, by: 1, bw: 4, bd: 4, trees: row([5, 13, 21, 29], 62) },
   [BUILDING_POLICE_HQ]: { name: 'police-b', bx: 0, by: 0, bw: 4, bd: 4, trees: row([10, 20, 48, 58], 53.5), pad: { x: 34, y: 24, z: 29.75, heli: 'heli-police' } },
   [BUILDING_GENERAL_HOSPITAL]: { name: 'hospital-6x4', bx: 0, by: 0, bw: 6, bd: 4, trees: [[33, 47], [70, 47], [33, 58], [70, 58]], pad: { x: 53, y: 15, z: 40.8, heli: 'heli-medevac' } },
-  [BUILDING_NUCLEAR_PLANT]: { name: 'nuclear-a', bx: 0, by: 0, bw: 4, bd: 4, trees: row([5, 13, 21, 47, 55, 63], 63) },         // 6×6: the 4-tile painting drawn larger until its re-cut
+  [BUILDING_NUCLEAR_PLANT]: { name: 'nuclear-a-6', bx: 0, by: 0, bw: 4, bd: 4, trees: row([5, 13, 21, 47, 55, 63], 63) },       // 6×6: its own 6-wide cut, laid out as the 4-tile painting and scaled ×1.5
   [BUILDING_NUCLEAR_PLANT_SMALL]: { name: 'nuclear-a', bx: 0, by: 0, bw: 4, bd: 4, trees: row([5, 13, 21, 47, 55, 63], 63) },   // 4×4: cities saved before it grew
   [BUILDING_UNIVERSITY]: { name: 'uni-b', bx: 0, by: 0, bw: 8, bd: 8, trees: [[107, 25], ...[119, 126, 133].flatMap((y) => row([48, 68], y)), ...row([6, 16, 26, 36, 80, 92, 104, 116, 128], 128)] },
 };
@@ -236,9 +236,19 @@ function steam(ctx: Ctx, x: number, y: number, T: number, sec: number): void {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
   }
 }
-function rimLights(ctx: Ctx, x: number, y: number, T: number, sec: number): void {
-  const rx = 0.5 * T, ry = 0.13 * T;
-  for (const a of [Math.PI, 0, Math.PI / 2]) blink(ctx, x + Math.cos(a) * rx, y + Math.sin(a) * ry, T * 0.6, sec, '255,60,40', 1.8);
+/**
+ * The red aircraft-warning lights painted round the cooling towers' rims (four a tower), in the 4-wide cut's pixels
+ * (capstones/nuclear-a: plot from x 38, 405 px wide, its front at y 677). Each blinks over its painted dot, so the
+ * lights stay on the rims (owner, 2026-12-17: some sat in the middle of the towers) in either cut.
+ */
+const RIM_LIGHTS: readonly Pt[] = [[85, 200.5], [139.6, 162.6], [193.8, 200.3], [139.2, 236.9], [286.7, 200.4], [341.3, 162.7], [395.3, 200.6], [340.8, 236.9]];
+const RIM_REF = { left: 38, plotW: 405, bottom: 677 };
+function rimLights(ctx: Ctx, m: { left: number; right: number; bottom: number }, L: number, top: number, side: number, T: number, sec: number): void {
+  const k = (m.right - m.left + 1) / RIM_REF.plotW;
+  for (const [qx, qy] of RIM_LIGHTS) {
+    const [x, y] = spritePx(m, L, top, side, m.left + (qx - RIM_REF.left) * k, m.bottom - (RIM_REF.bottom - qy) * k);
+    blink(ctx, x, y, T * 0.6, sec, '255,60,40', 1.8);
+  }
 }
 /** The sewage works' garden fountain: a few drops thrown up and falling back into the basin. */
 function fountain(ctx: Ctx, x: number, y: number, T: number, sec: number): void {
@@ -349,8 +359,8 @@ function padLights(ctx: Ctx, x: number, y: number, T: number, sec: number, red: 
 export function drawCapstone(ctx: Ctx, kind: number, sx: number, sy: number, w: number, d: number, T: number, water: { x: number; y: number } | null, now = 0, anchor = -1, grass = '#5d8a4a'): boolean {
   const a = ART[kind], sprite = a && capstoneClaySprite(a.name);
   if (!a || !sprite) return false;
-  // A footprint that is not the painting's size (the 6×6 nuclear plant and the 3×3 Police HQ, until their
-  // re-cuts): the whole drawing, with its trees, lights and steam, is scaled to the footprint's width.
+  // A footprint that is not the painting's layout size (the 6×6 nuclear plant, drawn from its own 6-wide cut; the
+  // 3×3 Police HQ): the whole drawing, with its trees, lights and steam, is scaled to the footprint's width.
   if (a.bx === 0 && a.by === 0 && w !== a.bw) T = T * w / a.bw;
   if (kind === BUILDING_FIRE_HQ) fireGround(ctx, sx, sy, w, T, a, grass);
   if (kind === BUILDING_WATERWORKS && water) intakePipes(ctx, sx, sy, w, d, T, water.x, water.y);
@@ -375,7 +385,10 @@ export function drawCapstone(ctx: Ctx, kind: number, sx: number, sy: number, w: 
     if (home) { const [px, py] = ground(20, 43, L, Tp, a.bd, T); drawAircraft(ctx, 'plane-bomber', px, py, 20, T, true); }
     if (T >= 8) { windsock(ctx, sx + (w - 0.35) * T, sy + 0.95 * T, T, sec); blink(ctx, L + 3.5 * T, Tp + 1.3 * T, T, sec, '255,170,40', 1.4); }
   }
-  if (isNuclearKind(kind) && T >= 6) for (const u of [0.96, 3.02]) { steam(ctx, L + u * T, Tp - 1.3 * T, T, sec + u * 2.3); if (T >= 10) rimLights(ctx, L + u * T, Tp - 1.3 * T, T, sec); }
+  if (isNuclearKind(kind) && T >= 6) {
+    for (const u of [0.96, 3.02]) steam(ctx, L + u * T, Tp - 1.3 * T, T, sec + u * 2.3);
+    if (T >= 10) rimLights(ctx, sprite.meta, L, top, a.bw * T, T, sec);
+  }
   if (kind === BUILDING_SEWAGE_WORKS && T >= 10) fountain(ctx, L + 2.01 * T, Tp + 3.26 * T, T, sec);
   void drawRotor;
   return true;

@@ -690,12 +690,15 @@ for (const { src, id: name, n, untint } of LEISURE) {
 // (clay/capstoneArt.ts). Game ids are `capstones/<id>`.
 const CAPSTONES = [
   { src: 'sewage-c', w: 4, d: 4 }, { src: 'sewage-d', w: 4, d: 4 }, { src: 'water-b', w: 4, d: 4 }, { src: 'fire-c', w: 4, d: 4 }, { src: 'police-b', w: 4, d: 4 },
-  { src: 'hospital-6x4', w: 6, d: 4 }, { src: 'nuclear-a', w: 4, d: 4 }, { src: 'uni-b', w: 8, d: 8 },
+  { src: 'hospital-6x4', w: 6, d: 4 }, { src: 'nuclear-a', w: 4, d: 4 },
+  // The 6×6 nuclear plant (owner's scale pass, 2026-12-15; engine #941): the same painting cut at 6 wide, so it is drawn
+  // sharp (capstoneArt draws it at the 4-wide painting's proportions, scaled to the footprint).
+  { src: 'nuclear-a', name: 'nuclear-a-6', w: 6, d: 6 }, { src: 'uni-b', w: 8, d: 8 },
 ];
 /** The anchors' plots are drawn this deep (front to back, per unit of width) for a square lot. */
 const ANCHOR_DEPTH = 723 / 852;
 mkdirSync(join(GAME_OUT, 'capstones'), { recursive: true });
-for (const { src, w, d } of CAPSTONES) {
+for (const { src, w, d, name } of CAPSTONES) {
   execFileSync('sips', ['-s', 'format', 'bmp', join(here, 'raw-capstones', src + '.png'), '--out', tmp], { stdio: 'ignore' });
   let cut = cutout(readBmp(tmp));
   const thinned = thinLip(cut, w);
@@ -705,7 +708,7 @@ for (const { src, w, d } of CAPSTONES) {
   const { grown } = extendSlab(cut, PLOT_ASPECT * d / w);
   const p = findPlot(cut), k = w * 101 / (p.right - p.left + 1);
   const game = resample(cut, Math.round(cut.w * k), Math.round(cut.h * k));
-  const id = 'capstones/' + src;
+  const id = 'capstones/' + (name ?? src);
   flushLip(game);
   writePalettePng(join(GAME_OUT, id + '.png'), game);
   const gp = findPlot(game);
