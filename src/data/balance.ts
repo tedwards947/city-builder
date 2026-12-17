@@ -1118,8 +1118,10 @@ export const BALANCE = {
     bridgeCost: 6,
     turnCost: 12,
     // What a plot costs (plotPrice). PLACEHOLDERS for the lab: money and political capital for the first plot
-    // bought, each `growth` dearer per plot bought since; the money scaled by the plot's share of dry land, at least `minLandShare`.
-    price: { money: 10000, pc: 20, growth: 0.5, minLandShare: 0.25 },
+    // bought, each times `factor` per plot bought since, compounding (owner 2026-12-17: $10k, $15k, $22.5k, $34k, $51k…);
+    // the money scaled by the plot's share of dry land, at least `minLandShare`; the political capital never over
+    // `pcCapShare` of the city's cap today (politics.pcCap), so a plot is always within reach.
+    price: { money: 10000, pc: 20, factor: 1.5, pcCapShare: 0.5, minLandShare: 0.25 },
     // The countryside's ground (sim/countryside.ts; docs/COUNTRYSIDE_ECOSYSTEM.md; owner's answers 2026-12-15).
     ground: {
       // Moisture, 0–1 for every patch = base + range × rain + waterWet × nearness to water. Rain is one slope
