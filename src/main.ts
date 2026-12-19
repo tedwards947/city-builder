@@ -52,7 +52,8 @@ import { loadRoadMode, saveRoadMode } from './ui/RoadModeMenu';
 import { Toolbar, toolbarItems } from './ui/Toolbar';
 import { LocalStore } from './persistence/LocalStore';
 import { SaveManager } from './persistence/SaveManager';
-import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
+import { writeLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
+import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
 import { applyView, leaveViewFor, rememberView, savedViewOf, viewOfCamera, writeLeaveView, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
@@ -1655,6 +1656,8 @@ function updatePanels(now: number): void {
 // camera view is also kept synchronously in localStorage for the autosave it goes with (savedView.ts).
 function saveOnLeave(): void {
   if (titleUp || autosaveHeld) return;
+  // First, the copy that cannot be lost: localStorage is synchronous, IndexedDB's write often is not done before the page is gone.
+  try { writeLeaveSave(titleStore, manager.exportGame(state.world, AUTOSAVE_NAME)); } catch (err) { console.warn('Could not keep the city on leaving:', err); }
   const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT);
   if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt);
   void autosave.saveNow();
@@ -1704,6 +1707,7 @@ async function loadShowcase(): Promise<{ world: World; text: string } | null> {
 async function boot(): Promise<void> {
   let saved: World | null = null;
   try {
+    await adoptLeaveSave(titleStore, manager, AUTOSAVE_SLOT);   // a refresh's save that IndexedDB did not get to
     saved = await manager.loadGame(AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT);
     // The view on leaving, if it was kept for this very autosave, is newer than the one inside it.
     const savedAt = saved ? manager.savedAtOf(saved, AUTOSAVE_SLOT) : null;

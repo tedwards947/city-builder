@@ -9,7 +9,7 @@
 // No other code changes needed. The store interface already carries userId
 // on every call, so LocalStore and a future RemoteStore both work the same way.
 
-import type { IStore, SlotInfo, SaveMeta } from './SaveFormat';
+import type { IStore, SlotInfo, SaveMeta, SaveRecord } from './SaveFormat';
 import { SAVE_VERSION, migrate } from './SaveFormat';
 import { serialize, deserialize, type VibeBootstrapper } from './Serializer';
 import type { World, TerrainOptions } from '../sim/World';
@@ -51,6 +51,17 @@ export class SaveManager {
     const meta = this._meta(world, name ?? `City ${slot}`);
     await this.store.save(this.userId, slot, meta, serialize(world));
     this._stamp(world, slot, meta.savedAt);
+  }
+
+  /** The savedAt of what `slot` holds now (not of a world in play); null if empty. For the save made on leaving (leaveSave.ts). */
+  async savedAtOfSlot(slot: number): Promise<number | null> {
+    const held = (await this.store.list(this.userId)).find((s) => s.slot === slot);
+    return held && typeof held.meta?.savedAt === 'number' ? held.meta.savedAt : null;
+  }
+
+  /** Write a save record, as read from a save file, into `slot`. */
+  async putRecord(slot: number, record: SaveRecord): Promise<void> {
+    await this.store.save(this.userId, slot, record.meta, record.snapshot);
   }
 
   /** The savedAt of the save in `slot` that `world` was last written to or loaded from; null if none. */
