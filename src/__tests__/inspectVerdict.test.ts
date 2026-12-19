@@ -1,6 +1,6 @@
 // Inspect pane redesign, step 1: a verdict line per tile type, only the exceptions shown, the rest folded into Details.
 import { describe, it, expect } from 'vitest';
-import { ROAD_STREET, BUILDING_POLICE, BUILDING_POWER_PLANT, BUILDING_STATION } from '../sim/constants';
+import { ROAD_STREET, BUILDING_POLICE, BUILDING_PARK, BUILDING_POWER_PLANT, BUILDING_STATION } from '../sim/constants';
 import { landWorld, home } from './pcTestWorld';
 import { tileInfoHtml, tileVerdict } from '../ui/TileInfoPanel';
 
@@ -13,6 +13,19 @@ function town() {
   home(w, 8, 9, 2);
   return w;
 }
+
+describe('a service with no road beside it (#923)', () => {
+  it('is not connected (a park only a warning), and fine once a street runs beside it', () => {
+    const w = landWorld(32);
+    expect(w.placeBuilding(10, 20, BUILDING_POLICE)).toBe(true);
+    expect(w.placeBuilding(20, 20, BUILDING_PARK)).toBe(true);
+    expect(tileVerdict(w, 10, 20)).toMatchObject({ key: 'notConnected', tone: 'bad' });
+    expect(tileVerdict(w, 20, 20)).toMatchObject({ key: 'notConnected', tone: 'warn' });
+    for (let x = 2; x < 28; x++) w.setRoad(x, 19, ROAD_STREET);
+    expect(tileVerdict(w, 10, 20)).toMatchObject({ key: 'ok', tone: 'ok' });
+    expect(tileVerdict(w, 20, 20)).toMatchObject({ key: 'ok', tone: 'ok' });
+  });
+});
 
 describe('verdict per type', () => {
   it('a home: stuck on its first missing need; growing once all are met; abandoned with no road', () => {
