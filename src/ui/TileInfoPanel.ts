@@ -24,7 +24,7 @@ import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_
 import { headcountCost, perResidentCost, perUnitCost } from '../sim/runningCost';
 import type { BuildingEntity } from '../sim/World';
 import { overheadPlatform } from '../sim/buildingShapes';
-import { capstoneRow, capstoneResidents, isServiceCapstone, isCapstone, serviceRange } from '../sim/capstones';
+import { capstoneRow, capstoneResidents, isServiceCapstone, serviceRange } from '../sim/capstones';
 import { eventStatus } from '../sim/eventDays';
 import { farmsteadAt } from '../sim/farmland';
 import { ownedMask, plotAt, plotPrice } from '../sim/annex';
@@ -763,7 +763,8 @@ export function tileVerdict(world: World, tx: number, ty: number): Verdict | nul
       const seats = hasCapacity(building) ? buildingSeats(world, tx, ty) : null;
       const sv = seats ? seatsView(seats) : null;
       if (sv && sv.leftOut > 0) return {key: "overloaded", params: {n: sv.leftOut.toLocaleString("en-US")}, tone: "bad"};
-      if (isCapstone(building) && world.buildingAccessRoads(tx, ty).length === 0) return {key: "notConnected", tone: "bad"};
+      // Coverage spreads along the roads from the building's own: with none beside it, it covers nobody (a park may be only for looks: a warning).
+      if (world.buildingAccessRoads(tx, ty).length === 0) return {key: "notConnected", tone: building === BUILDING_PARK ? "warn" : "bad"};
       return {key: "ok", tone: "ok"};
     }
     return null;
