@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { ServiceSystem, computeServiceCoverage } from '../sim/systems/ServiceSystem';
-import { serviceCapacity, hasCapacity, buildingReach, assignSeats, nothingIsFull, buildingSeats, homeSeat } from '../sim/serviceCapacity';
+import { serviceCapacity, hasCapacity, buildingReach, assignSeats, nothingIsFull, buildingSeats, homeSeat, coverageTiles, COVER_NONE, COVER_IN, COVER_HOME_OUT, COVER_HOME_FULL } from '../sim/serviceCapacity';
 import { ROAD_STREET, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_POLICE, BUILDING_FIRE, BUILDING_PARK } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { landWorld, home } from './pcTestWorld';
@@ -264,5 +264,25 @@ describe('police seats with shipped numbers', () => {
       expect(h?.seatedAt).not.toBeNull();
       expect(h?.reason).toBeNull();
     }
+  });
+});
+
+describe('coverageTiles (the coverage views, render/coverageView.ts)', () => {
+  it('marks what a school reaches, its homes with no seat (full) and those no school reaches; the same array until something changes', () => {
+    street([6, 8, 10, 12, 26]);
+    school(9);
+    const per = BALANCE.growth.popPerLevel[2];
+    capacity[BUILDING_SCHOOL] = per * 3;   // room for three of the four homes in reach
+    sys.update(w);
+    const t = coverageTiles(w, BUILDING_SCHOOL);
+    expect(t[idx(9, 10)]).toBe(COVER_IN);                 // the street beside the school
+    const near = [6, 8, 10, 12].map((x) => t[idx(x, 11)]);
+    expect(near.filter((v) => v === COVER_HOME_FULL)).toHaveLength(1);
+    expect(near.filter((v) => v === COVER_IN)).toHaveLength(3);
+    expect(t[idx(26, 11)]).toBe(COVER_HOME_OUT);           // beyond the 8-step reach
+    expect(t[idx(26, 20)]).toBe(COVER_NONE);
+    expect(coverageTiles(w, BUILDING_SCHOOL)).toBe(t);    // unchanged map: the same array
+    w.setRoad(2, 12, ROAD_STREET);
+    expect(coverageTiles(w, BUILDING_SCHOOL)).not.toBe(t);
   });
 });

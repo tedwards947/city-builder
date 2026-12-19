@@ -224,6 +224,8 @@ interface KindSeating {
   seating: Seating;
   /** Building anchor → its index in `reaches`. */
   indexOf: Map<number, number>;
+  /** coverageTiles' answer for this seating, made when first asked. */
+  tiles?: Uint8Array;
 }
 
 const cache = new WeakMap<World, Map<number, KindSeating>>();
@@ -303,6 +305,29 @@ export function homeSeat(world: World, tx: number, ty: number, kind: number): Ho
     return { seatedAt: { tx: a % w, ty: (a - (a % w)) / w }, reason: null };
   }
   return { seatedAt: null, reason: s.seating.full.has(i) ? 'full' : 'outOfReach' };
+}
+
+/** coverageTiles' values: a tile no building reaches, one in some building's reach, a home no building reaches, a home whose buildings are all full. */
+export const COVER_NONE = 0, COVER_IN = 1, COVER_HOME_OUT = 2, COVER_HOME_FULL = 3;
+
+/**
+ * For the coverage views (render/coverageView.ts): per map tile, COVER_IN where some building of `kind` reaches it,
+ * COVER_HOME_OUT on an occupied home no building reaches, COVER_HOME_FULL on one in reach whose every building is
+ * full (schools, hospitals), else COVER_NONE. The same array is returned until the answer may change (the map, the
+ * game day), so a caller can keep what it made from it.
+ */
+export function coverageTiles(world: World, kind: number): Uint8Array {
+  const s = kindSeating(world, kind);
+  if (s.tiles) return s.tiles;
+  const n = world.grid.width * world.grid.height, t = new Uint8Array(n);
+  for (const r of s.reaches) for (let k = 0; k < r.tiles.length; k++) t[r.tiles[k]] = COVER_IN;
+  for (let i = 0; i < n; i++) {
+    if (world.layers.zone[i] !== ZONE_R || homeResidents(world, i) === 0 || s.seating.seatOf.has(i)) continue;
+    if (s.seating.full.has(i)) t[i] = COVER_HOME_FULL;
+    else if (t[i] !== COVER_IN) t[i] = COVER_HOME_OUT;
+  }
+  s.tiles = t;
+  return t;
 }
 
 /** The anchor tiles of every standing building seated with `kind` (a service capstone counts with its small kind). */
