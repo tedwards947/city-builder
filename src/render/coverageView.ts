@@ -37,9 +37,10 @@ export class CoverageView {
   private src: Uint8Array | null = null;
   private overlay: CoverageOverlay | null = null;
   private canvas: HTMLCanvasElement | null = null;
-  private edge = new Path2D();
-  private out = new Path2D();
-  private full = new Path2D();
+  /** The covered area's edge and the homes' outlines, in tile units (made when baked: there is no Path2D outside a browser). */
+  private edge: Path2D | null = null;
+  private out: Path2D | null = null;
+  private full: Path2D | null = null;
   private homes = 0;
 
   /**
@@ -49,7 +50,7 @@ export class CoverageView {
   draw(ctx: CanvasRenderingContext2D, world: World, overlay: CoverageOverlay, ox: number, oy: number, ts: number, cw: number, ch: number): void {
     const tiles = coverageTiles(world, COVERAGE_VIEWS[overlay].kind);
     if (tiles !== this.src || overlay !== this.overlay || !this.canvas) this.bake(world, overlay, tiles);
-    if (!this.canvas) return;
+    if (!this.canvas || !this.edge || !this.out || !this.full) return;
     const W = world.grid.width, H = world.grid.height;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -74,7 +75,7 @@ export class CoverageView {
   private bake(world: World, overlay: CoverageOverlay, t: Uint8Array): void {
     this.src = t; this.overlay = overlay;
     const W = world.grid.width, H = world.grid.height;
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || typeof Path2D === 'undefined') return;
     const c = this.canvas ??= document.createElement('canvas');
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const g = c.getContext('2d');
