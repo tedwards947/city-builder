@@ -344,6 +344,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       stationNoRoad: "没有道路",
     },
     landValueLegend: { tax: "土地价值越高，住宅和商店缴纳的税越多。" },
+    coverageLegend: { covered: "已覆盖", outOfReach: "覆盖范围外的住宅", schoolFull: "学校已满", hospitalFull: "医院已满", stationFull: "站点已满" },
     neighbourhoodLegend: {
       full: "信任已满",
       half: "一半",

@@ -12,6 +12,7 @@ import { drawLandmarkArt } from './clay/landmarkArt';
 import { heatStrength, drawHeatHaze } from './heatHaze';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
+import { CoverageView, isCoverageOverlay, COVERAGE_VIEWS, COVER_OUT_COLOUR, COVER_FULL_COLOUR, type CoverageOverlay } from './coverageView';
 import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
 import { drawCapstoneFlights } from './clay/capstoneAnim';
@@ -228,11 +229,8 @@ const OVERLAY_LEGENDS: Record<Exclude<MapOverlay, 'none'>, readonly (readonly [s
   neighbourhoods: [],
   districts: [],   // the six leans' colours, from the localised trait names in _drawOverlayLegend
   landValue: [],   // built from the localised band names in _drawOverlayLegend
-  // The marks themselves are drawn by _drawSeatView (main.ts passes seatView for these four).
-  school: [['#7db8f0', 'Seats free'], ['#e0b050', 'School full / home without a seat']],
-  health: [['#7db8f0', 'Beds free'], ['#e0b050', 'Hospital full / home without a bed']],
-  police: [['#7db8f0', 'Room to cover'], ['#e0b050', 'Station full / home not covered']],
-  fireCover: [['#7db8f0', 'Room to cover'], ['#e0b050', 'Station full / home not covered']],
+  // The coverage views (render/coverageView.ts): built from the localised labels in _drawOverlayLegend.
+  school: [], health: [], police: [], fireCover: [],
 };
 
 // The vibe map. Each tile is tinted by its strongest axis: one colour for each end of each axis, fainter the
@@ -331,6 +329,9 @@ export class CanvasRenderer {
   private _lastBurnWorld: World | null = null;
   private readonly _smooth = new SmoothZoom();
   private readonly _neighbourhoods = new NeighbourhoodOverlay();
+  /** The fire, police, school and health views' coverage, baked on change (render/coverageView.ts); whether it is on this frame. */
+  private readonly _coverage = new CoverageView();
+  private _coverageOn = false;
   private readonly _districtMap = new DistrictMap();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -466,6 +467,9 @@ export class CanvasRenderer {
     if (overlay === 'neighbourhoods' && !bare) this._neighbourhoods.draw(ctx, world, camera, bounds, ts);
     // 2c'. The Districts view: the map dimmed, each district's wash and border (render/districtMap.ts).
     if (overlay === 'districts' && !bare && !underground) this._districtMap.drawView(ctx, world, camera, cw, ch);
+    // 2c'. Fire, police, school, health: what the buildings reach (render/coverageView.ts), under their pins.
+    this._coverageOn = isCoverageOverlay(overlay) && !bare && !underground;
+    if (this._coverageOn) this._coverage.draw(ctx, world, overlay as CoverageOverlay, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, camera.viewportW, camera.viewportH);
     // 2d. The buildings the view is about (render/viewHighlight.ts).
     if (overlay !== 'none' && !bare) {
       const X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
@@ -1231,6 +1235,9 @@ export class CanvasRenderer {
         ? (Object.keys(LEAN_RGB) as (keyof typeof LEAN_RGB)[]).map((k) => [`rgb(${LEAN_RGB[k]})`, tr(`ui.district.trait.${k}`)] as const)
       : overlay === 'landValue'
         ? LAND_VALUE_BANDS.map(([v, key, range]) => [_landValueColors[v].replace(/,0\.62\)$/, ',0.95)'), cap(tr(key)) + ' ' + range] as const)
+      : isCoverageOverlay(overlay)
+        ? [[`rgb(${COVERAGE_VIEWS[overlay].rgb.join(',')})`, tr('ui.coverageLegend.covered')], [COVER_OUT_COLOUR, tr('ui.coverageLegend.outOfReach')],
+          [COVER_FULL_COLOUR, tr(overlay === 'school' ? 'ui.coverageLegend.schoolFull' : overlay === 'health' ? 'ui.coverageLegend.hospitalFull' : 'ui.coverageLegend.stationFull')]] as const
         : OVERLAY_LEGENDS[overlay];
     // A dark backing, so the key reads over a bright city.
     let total = 0;
@@ -1276,8 +1283,9 @@ export class CanvasRenderer {
       ctx.fillStyle = 'rgba(125,216,125,0.45)'; ctx.fillRect(X(tx), Y(ty), T, T);
       if (T >= 8) { ctx.strokeStyle = '#9fe89f'; ctx.strokeRect(X(tx) + 0.5, Y(ty) + 0.5, T - 1, T - 1); }
     }
-    // An amber dot on each home in reach of a building that has no place: every one that reaches it is full.
-    if (T >= 8) {
+    // An amber dot on each home in reach of a building that has no place: every one that reaches it is full (in a
+    // coverage view those homes are amber tiles already: render/coverageView.ts).
+    if (T >= 8 && !this._coverageOn) {
       const r = Math.max(3, T * 0.17);
       for (let ty = bounds.y0; ty <= bounds.y1; ty++) for (let tx = bounds.x0; tx <= bounds.x1; tx++) {
         if (world.layers.zone[world.grid.idx(tx, ty)] !== ZONE_R) continue;
