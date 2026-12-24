@@ -1424,7 +1424,10 @@ export const BALANCE = {
     // Resident requests (src/sim/requests.ts, RequestSystem). spawnEveryDays 0
     // would switch them off, as would days 0 for one kind.
     requests: {
-      spawnEveryDays: 6,  // a new request every this many game days while under maxOpen (0 = never)
+      // A new request every this many game days while under maxOpen (0 = never). 6 → 12, and the eight ordinary kinds'
+      // days 20 → 40 (owner 2026-12-24, "calmer": one at most every 48 s at 1×, 2 min 40 s to answer). ENGINEER 3: PC at
+      // 60 min the same for a careful, a service-first and a neglectful player; a careful one reaches 10k ~1 min later.
+      spawnEveryDays: 12,
       maxOpen: 3,
       cellSize: 12,       // neighbourhoods are cells of this many tiles square…
       minHomes: 6,        // …with at least this many developed homes
@@ -1446,16 +1449,16 @@ export const BALANCE = {
       kinds: {
         // A park request asks when most of a neighbourhood lacks a park (askAt), and is met as soon as any
         // park reaches any of its asking homes: they all lack one when it opens, so need < 1 (owner 2026-11-20).
-        park: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.9999 },
-        police: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25 },
-        fire: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25 },
-        school: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25, smoothDays: 3, holdDays: 3 },
-        hospital: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25, smoothDays: 3, holdDays: 3 },
-        utilities: { days: 20, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0, smoothDays: 3, holdDays: 3 },
-        trafficJam: { days: 20, reward: 5.91, penalty: 8, askAt: 0.1, metAt: 0.05, smoothDays: 3, holdDays: 3 },
+        park: { days: 40, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.9999 },
+        police: { days: 40, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25 },
+        fire: { days: 40, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25 },
+        school: { days: 40, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25, smoothDays: 3, holdDays: 3 },
+        hospital: { days: 40, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0.25, smoothDays: 3, holdDays: 3 },
+        utilities: { days: 40, reward: 5.91, penalty: 8, askAt: 0.5, metAt: 0, smoothDays: 3, holdDays: 3 },
+        trafficJam: { days: 40, reward: 5.91, penalty: 8, askAt: 0.1, metAt: 0.05, smoothDays: 3, holdDays: 3 },
         // Blight is met once the abandoned share of the area's lots has halved or is down to 2% (it was 0: one
         // new abandoned lot kept it from ever being met; owner 2026-12-15).
-        blight: { days: 20, reward: 5.91, penalty: 8, askAt: 0.1, metAt: 0.02 },
+        blight: { days: 40, reward: 5.91, penalty: 8, askAt: 0.1, metAt: 0.02 },
         // "Residents want an airport" (owner, 2026-11-18): asked once the
         // city can pay for one and has none; met by an airport with a road
         // to its terminal. A long deadline and no penalty: it is a big ask,
