@@ -56,6 +56,25 @@ import { mulberry32 } from './rng';
 
 const cfg = () => BALANCE.leisure.event;
 
+/** LAB: the seats: `seats`, or more in a big city (seatsPerResident × population, up to seatsMax). */
+export function eventSeats(world: World): number {
+  const c = cfg();
+  const k = c.seatsPerResident ?? 0;
+  if (!(k > 0) || !(c.seats > 0)) return c.seats;
+  return Math.max(c.seats, Math.min(c.seatsMax || Infinity, k * world.stats.population));
+}
+
+/** LAB: money a tick from fans riding to the game: railFare for each fan boarding a train, paid even with Free Transit on. */
+export function eventRailIncome(world: World): number {
+  const f = cfg().railFare ?? 0;
+  if (!(f > 0) || !eventOn(world)) return 0;
+  // railNear: only the fans getting off at a station within walk.tiles of the stadium (its own stations) pay.
+  let fans = cfg().railNear ? world.traffic?.rail.eventOffNear ?? 0 : world.traffic?.rail.eventBoardings ?? 0;
+  // railAbove: only as many as the seats above the base `seats` (the seats a big city adds).
+  if (cfg().railAbove) fans = Math.min(fans, Math.max(0, eventSeats(world) - cfg().seats));
+  return fans * f;
+}
+
 /** What happened at an event. Trips are per tick. */
 export interface EventResult {
   /** The tick it ended on. */
@@ -158,7 +177,11 @@ export function eventIntensity(world: World): number {
 addDoorProvider((world, market, add) => {
   if (market !== 'event' || !eventOn(world)) return;
   const { roads } = eventVenue(world);
-  for (const ri of roads) add(ri, cfg().seats / roads.length);
+  const seats = eventSeats(world);
+  const gates = world.traffic?.rail.gateNodes ?? [];
+  const all = roads.length + gates.length;
+  for (const ri of roads) add(ri, seats / all);
+  for (const g of gates) add(g, seats / all);   // LAB: fans off the train at a platform beside the stadium walk in
 });
 
 // The fans homes send grow and drain with the event.
@@ -180,7 +203,17 @@ addTripProvider((world, market, add) => {
 /** Fans in the seats on the last traffic pass (0 between events). */
 function fansArrived(world: World): number {
   if (!world.traffic || !eventOn(world)) return 0;
-  return servedAtDoors(eventVenue(world).roads, world.traffic.event.field, cfg().seats);
+  const gates = world.traffic.rail.gateNodes ?? [];
+  return servedAtDoors(gates.length > 0 ? [...eventVenue(world).roads, ...gates] : eventVenue(world).roads, world.traffic.event.field, eventSeats(world));   // LAB: gates
+}
+
+/** LAB: fans who came in at the gates (off the train beside the stadium), this pass. */
+export function fansAtGates(world: World): number {
+  if (!world.traffic || !eventOn(world)) return 0;
+  const gates = world.traffic.rail.gateNodes ?? [];
+  if (gates.length === 0) return 0;
+  const all = eventVenue(world).roads.length + gates.length;
+  return servedAtDoors(gates, world.traffic.event.field, eventSeats(world) * gates.length / all);
 }
 
 /** Money per tick from event tickets: `ticket` for every fan in the seats. 0 between events. */
@@ -252,7 +285,7 @@ export function eventStatus(world: World): EventStatus | null {
     phase: t >= 0 ? t / c.duration : 0,
     intensity: on ? intensityAt(t) : 0,
     daysToEvent: Math.ceil(ticksToEvent / BALANCE.ticksPerDay),
-    fans: fansArrived(world), seats: c.seats,
+    fans: fansArrived(world), seats: eventSeats(world),
     stuckResidents: on && clock ? clock.stuckNow : 0,
     pc: t >= 0 && clock ? clock.pc : 0,
     connected: roads.length > 0,
@@ -363,13 +396,13 @@ export function endEvent(world: World): EventResult | null {
     // A smooth event (owner 2026-11-20): most of the fans who could be seated got in, and few
     // residents were stuck. It earns a share of the PC cap (up to the cap).
     const s = c.smooth;
-    const seatable = Math.min(clock.wanted, c.seats);
+    const seatable = Math.min(clock.wanted, eventSeats(world));
     const smooth = s.pcShare > 0 && seatable > 0 && clock.arrived >= s.minFill * seatable
       && stuckResidents <= s.maxStuckShare * world.stats.population;
     const reward = smooth ? changePc(world, s.pcShare * pcCap(world), 'eventSmooth', { tx: venue.tx, ty: venue.ty }) : 0;
     result = {
       tick: world.tick, tx: venue.tx, ty: venue.ty,
-      wanted: clock.wanted, arrived: clock.arrived, seats: c.seats,
+      wanted: clock.wanted, arrived: clock.arrived, seats: eventSeats(world),
       stuckResidents, pc: clock.pc, declined, smooth, reward,
     };
     world.lastEvent = result;

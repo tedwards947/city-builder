@@ -95,7 +95,7 @@ import { World } from '../World';
 import { runSteps, type Steps } from '../Scheduler';
 import { isEntryTile, openFreeways, freewayEntryLead, connectionLocked } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
-import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS } from '../constants';
+import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS, isStadiumKind } from '../constants';
 import { railLinks, rampOther, isLevelCrossing, LINK_N, LINK_E, LINK_S, LINK_W } from '../rail';
 import { hasPlatforms, platformLevel, rampLevel, shapeRoles, stationPlatform } from '../buildingShapes';
 import { BALANCE } from '../../data/balance';
@@ -292,6 +292,9 @@ export class TransitSystem {
   private _usePortals = false;      // … or through any portal at all: a station's (riders) or a freeway join (everyone)
   private _stationPortals = 0;      // how many of the portals are stations'
   private _xTime: number[] = [];    // a freeway join's time; a station's portal takes rail.boardTime instead
+  private _xWalk: number[] = [];    // LAB: ≥ 0 = a walk from a platform near the stadium to its gate (event fans only), its extra time
+  private _walkOn = false;
+  private _gateRoad = -1;   // LAB: a road gate of the stadium; the platform gates share its place (one pool of seats)          // LAB: the market under way is the stadium's fans
   private _xTransfers: number[] = [];   // the portals that are a cross station's change of line: their time is rail.crossStation.transferTime
   private _boardTime = 0;
   // ── Freeways ──
@@ -312,6 +315,8 @@ export class TransitSystem {
   private _railEasing = false;      // a track or crossing cost is still on its way to its new value
   private _curWeight = 1;           // road taken up per trip of the market being swept
   private _stBoard = new Float32Array(0);   // riders boarding per station, this iteration
+  private _boardEv = 0;   // LAB: stadium fans boarding, this iteration
+  private _stAlightEv = new Float32Array(0);   // LAB: stadium fans getting off per station, this iteration
   private readonly _candTo = new Int32Array(16);
   private readonly _candW = new Float32Array(16);
   private readonly _candSt = new Int32Array(16);
@@ -546,7 +551,7 @@ export class TransitSystem {
       this._railJam = new Float32Array(RAIL_SLOTS * n);
       this._railRamp = new Uint8Array(RAIL_SLOTS * n);
       this._xHead = new Int32Array(nn).fill(-1);
-      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xCount = 0;
+      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xCount = 0;
       this._stationPortals = 0; this._fwJoins = 0;
       this._crossings.length = 0;
       this._railCount = 0;
@@ -899,7 +904,7 @@ export class TransitSystem {
     const nb = this._nb, kind = this._railKind, cap = this._railCap;
     const data = this._data;
     if (this._xCount > 0 || this._railCount > 0) { this._xHead.fill(-1); kind.fill(0); cap.fill(0); this._railExtra.fill(0); this._railRamp.fill(0); }
-    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xCount = 0;
+    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xCount = 0;
     this._stationPortals = 0;
     this._xTransfers.length = 0;
     this._crossings.length = 0;
@@ -969,6 +974,7 @@ export class TransitSystem {
     if (count === 0) return;
     this._railEver = true;
 
+    const platforms: [number, number, number, number][] = [];   // LAB: station, its anchor x and y, a platform node
     for (const b of world.buildings) {
       // Riders get on and off at one track node: the middle platform tile of a train station
       // (the rest of the platform is track like any other), the tunnel under a subway station's entrance.
@@ -987,17 +993,50 @@ export class TransitSystem {
       const station = data.rail.stations.length;
       data.rail.stations.push({ anchor: b.ty * width + b.tx, roads, boardings: 0 });
       if (at < 0) continue;
+      platforms.push([station, b.tx, b.ty, at]);
       for (const r of roads) { this._addPortal(r, at, station); this._addPortal(at, r, station); }
       // A cross station: riders also board the north–south line (at its own node under the entrance), and
       // riders change between the two lines in rail.crossStation.transferTime.
       const own = n + b.ty * width + b.tx;
       if (b.kind === BUILDING_SUBWAY_CROSS && nb[own * 4 + 2] === at - width) {
+        platforms.push([station, b.tx, b.ty, own]);
         for (const r of roads) { this._addPortal(r, own, station); this._addPortal(own, r, station); }
         this._xTransfers.push(this._xCount, this._xCount + 1);
         this._addPortal(at, own, -1); this._addPortal(own, at, -1);
       }
     }
+    // LAB (ENG3, stadium walk-in): fans getting off at a station within walk.tiles of the stadium walk to
+    // its gates: a portal from the platform straight to each of the stadium's access roads, for the event
+    // market only, taking boardTime + walk.timePerTile × the distance. The streets between carry nobody.
+    const walk = BALANCE.leisure.event.walk;
+    const gateNodes: number[] = [];
+    data.rail.gateNodes = gateNodes;
+    const gateStations: number[] = [];
+    data.rail.gateStations = gateStations;
+    if (walk && walk.tiles > 0 && platforms.length > 0) {
+      const venue = world.buildings.find((q) => isStadiumKind(q.kind));
+      if (venue) {
+        const gates = world.buildingAccessRoads(venue.tx, venue.ty);
+        const tiles = world.buildingTilesAt(venue.tx, venue.ty);
+        for (const [station, sx, sy, node] of platforms) {
+          let d = Infinity;
+          for (const t of tiles) { const tx = t % width, ty = (t - tx) / width; d = Math.min(d, Math.abs(tx - sx) + Math.abs(ty - sy)); }
+          if (!(d <= walk.tiles)) continue;
+          if (!gateStations.includes(station)) gateStations.push(station);
+          if (walk.timePerTile === -2) continue;   // count only: these stations' fans pay the game-day fare
+          gateNodes.push(node);
+          if (walk.timePerTile < 0) continue;   // gates only, no walk to the road gates
+          for (const g of gates) {
+            const gx = g % width, gy = (g - gx) / width;
+            const time = walk.timePerTile * (Math.abs(gx - sx) + Math.abs(gy - sy));
+            this._addPortal(g, node, station); this._xWalk[this._xCount - 1] = time;
+            this._addPortal(node, g, station); this._xWalk[this._xCount - 1] = time;
+          }
+        }
+      }
+    }
     this._stBoard = new Float32Array(data.rail.stations.length);
+    this._stAlightEv = new Float32Array(data.rail.stations.length);
     this._stationPortals = this._xCount;
   }
 
@@ -1007,6 +1046,7 @@ export class TransitSystem {
     this._xTo[e] = to;
     this._xStation[e] = station;
     this._xTime[e] = time;
+    this._xWalk[e] = -1;
     this._xNext[e] = this._xHead[from];
     this._xHead[from] = e;
   }
@@ -1218,6 +1258,8 @@ export class TransitSystem {
     const markets = this._data.markets;
     const stBoard = this._stBoard;
     if (stBoard.length > 0) stBoard.fill(0);
+    if (this._stAlightEv.length > 0) this._stAlightEv.fill(0);
+    this._boardEv = 0;
     for (let k = 0; k < markets.length; k++) {
       const m = markets[k];
       const def = m.def;
@@ -1234,6 +1276,7 @@ export class TransitSystem {
       const field = m.field;   // read after _adopt, which replaces it
       // People take a train when it is faster; freight never does.
       this._ride(def.rides === true);
+      this._walkOn = def.key === 'event';
       this._curWeight = marketWeight(def);
       yield* this._floodSteps(world, def.dest, field, marketCapacity(def), def.key);
       // A pause between the pieces of a market's round (a round was 46–74 ms on a full Large map,
@@ -1242,7 +1285,7 @@ export class TransitSystem {
       // of traffic runs while it is paused (steps).
       yield;
       const wanted = this._inject(world, field, def.origin, rate, this._flow, marketReach(def), this._extraTripCount[k] > 0 ? def.key : undefined, scale, def.reachUncongested === true);
-      const limited = def.limited === true && def.dest === NO_ZONE;
+      const limited = (def.limited === true || (def.key === 'event' && BALANCE.leisure.event.limitedCrowd === true)) && def.dest === NO_ZONE;   // LAB: limitedCrowd
       // A limited market: each door's room's worth sets out; the rest wait in _retryFlow for a second try.
       const unlimitedDoor = limited && def.limitedAtEntriesOnly === true ? (ri: number) => !isEntryTile(world, ri) : undefined;
       this._unlimitedDoor = unlimitedDoor;
@@ -1260,7 +1303,9 @@ export class TransitSystem {
     if (stBoard.length > 0) {
       const stations = this._data.rail.stations;
       let total = 0;
-      for (let q = 0; q < stations.length; q++) { stations[q].boardings = stBoard[q]; total += stBoard[q]; }
+      for (let q = 0; q < stations.length; q++) { stations[q].boardings = stBoard[q]; total += stBoard[q]; stations[q].alightEvent = this._stAlightEv[q]; }
+      this._data.rail.eventBoardings = this._boardEv;
+      this._data.rail.eventOffNear = (this._data.rail.gateStations ?? []).reduce((a, q) => a + this._stAlightEv[q], 0);
       this._data.rail.boardings = total;
     }
 
@@ -1343,6 +1388,8 @@ export class TransitSystem {
       const bldCap = this._bldCap;
       for (let k = 0; k < roadCount; k++) bldCap[roads[k]] = 0;
       extraDoors(world, market, (ri, cap, handicap = 0) => {
+        // LAB (stadium gates): a door on a platform node near the stadium; fans who get off there walk in.
+        if (cap > 0 && ri >= this._n && ri < NODES_PER_TILE * this._n) { if (shut === undefined || shut[ri] === 0) doorCap[ri] += cap; return; }
         if (!(cap > 0) || ri < 0 || ri >= roadClass.length) return;
         // An open freeway point (connections.ts): its door is on the freeway's node over the pair's lead tile.
         if (roadClass[ri] === ROAD_NONE && fwEntry.length > 0 && fwEntry.includes(ri)) {
@@ -1385,6 +1432,16 @@ export class TransitSystem {
     for (let k = 0; k < fwEntry.length; k++) {
       const node = FREEWAY_SLOT * this._n + fwEntry[k];
       if (doorCap[node] === 0) continue;
+      dist[node] = 0;
+      parent[node] = -1;
+      this._qPush(node, 0);
+    }
+    // LAB: the stadium's gates on platforms beside it (leisure.event.walk).
+    const gateNodes = market === 'event' ? this._data.rail.gateNodes ?? [] : [];
+    this._gateRoad = -1;
+    if (gateNodes.length > 0) for (let k = 0; k < roadCount; k++) if (doorCap[roads[k]] > 0) { this._gateRoad = roads[k]; break; }
+    for (const node of gateNodes) {
+      if (doorCap[node] === 0 || dist[node] === 0) continue;
       dist[node] = 0;
       parent[node] = -1;
       this._qPush(node, 0);
@@ -1448,8 +1505,10 @@ export class TransitSystem {
         for (let e = xHead[cur]; e >= 0; e = xNext[e]) {
           const station = xStation[e] >= 0;
           if (station && !useRail) continue;
+          const walkT = this._xWalk[e];
+          if (walkT >= 0 && !this._walkOn) continue;
           const ni = xTo[e];
-          const nd = Math.fround(key + (station ? boardTime : xTime[e]) + (curCost + cost[ni]) * 0.5);
+          const nd = Math.fround(key + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (curCost + cost[ni]) * 0.5);
           if (nd < dist[ni]) {
             dist[ni] = nd;
             parent[ni] = cur;
@@ -1652,6 +1711,11 @@ export class TransitSystem {
         }
       }
     }
+    // LAB: the stadium's platform gates and its road gates are one place: one pool of seats.
+    if (this._walkOn && this._gateRoad >= 0 && doorOf[this._gateRoad] >= 0) {
+      const place = doorOf[this._gateRoad];
+      for (const g of this._data.rail.gateNodes ?? []) if (parent[g] < 0 && route.dist[g] < Infinity && g !== place) doorOf[g] = place;
+    }
     for (let k = 0; k < count; k++) {
       const i = order[k];
       if (parent[i] >= 0) continue;
@@ -1825,10 +1889,12 @@ export class TransitSystem {
     for (let e = this._xHead[ri]; e >= 0; e = xNext[e]) {
       const station = xStation[e] >= 0;
       if (station && !useRail) continue;   // a station's portal is for riders; a freeway join is for everyone
+      const walkT = this._xWalk[e];
+      if (walkT >= 0 && !this._walkOn) continue;
       const ni = xTo[e];
       if (ni === parent[ri]) parentStation = xStation[e];
       if (cnt >= to.length || !(dist[ni] < here)) continue;
-      const detour = dist[ni] + (station ? boardTime : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
+      const detour = dist[ni] + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
       const w = detour <= 0 ? 1 : Math.exp(-ROUTE_SPREAD * detour);
       to[cnt] = ni; wt[cnt] = w; st[cnt] = xStation[e]; cnt++; total += w;
     }
@@ -1836,14 +1902,16 @@ export class TransitSystem {
     const perTrip = 1 / this._curWeight;
     if (total <= 0) {
       flow[parent[ri]] += f;
-      if (boarding && parentStation >= 0) this._stBoard[parentStation] += f * perTrip;
+      if (boarding && parentStation >= 0) { this._stBoard[parentStation] += f * perTrip; if (this._walkOn) this._boardEv += f * perTrip; }
+      if (!boarding && parentStation >= 0 && this._walkOn) this._stAlightEv[parentStation] += f * perTrip;
       return;
     }
     const share = f / total;
     for (let k = 0; k < cnt; k++) {
       const amount = share * wt[k];
       flow[to[k]] += amount;
-      if (boarding && st[k] >= 0) this._stBoard[st[k]] += amount * perTrip;
+      if (boarding && st[k] >= 0) { this._stBoard[st[k]] += amount * perTrip; if (this._walkOn) this._boardEv += amount * perTrip; }
+      if (!boarding && st[k] >= 0 && this._walkOn) this._stAlightEv[st[k]] += amount * perTrip;
     }
   }
 

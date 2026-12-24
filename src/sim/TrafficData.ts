@@ -274,6 +274,8 @@ export interface StationTraffic {
   roads: number[];
   /** Riders boarding here on the last iteration (trips, all markets). */
   boardings: number;
+  /** LAB: stadium fans getting off here on the last iteration. */
+  alightEvent?: number;
 }
 
 /** Rail traffic: what the trains carry. */
@@ -287,6 +289,13 @@ export interface RailTraffic {
   stations: StationTraffic[];
   /** Riders boarding at all stations on the last iteration. */
   boardings: number;
+  /** LAB: stadium fans boarding on the last iteration. */
+  eventBoardings?: number;
+  /** LAB: platform nodes near the stadium that are its gates (leisure.event.walk). */
+  gateNodes?: number[];
+  /** LAB: stations within walk.tiles of the stadium, and the fans getting off at them on the last iteration. */
+  gateStations?: number[];
+  eventOffNear?: number;
 }
 
 export interface TrafficData {

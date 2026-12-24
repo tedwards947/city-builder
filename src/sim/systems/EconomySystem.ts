@@ -15,7 +15,7 @@ import { exportIncome } from '../seaport';
 import { connectionExportIncome, visitorSpendingIncome } from '../connectionTraffic';
 import { buildingTripIncome } from '../buildingTraffic';
 import { leisureTicketIncome } from '../leisureTraffic';
-import { eventTicketIncome } from '../eventDays';
+import { eventTicketIncome, eventRailIncome } from '../eventDays';
 import { headcountCost } from '../runningCost';
 import { farmIncome } from '../farmland';
 import { sprawlMult, noteRoadUpkeep } from '../sprawl';
@@ -91,6 +91,8 @@ export class EconomySystem {
     income += buildingTripIncome(world);
     income += leisureTicketIncome(world);
     income += eventTicketIncome(world);
+    const railFans = eventRailIncome(world);   // LAB: 0 unless leisure.event.railFare is set
+    if (railFans > 0) income += railFans;
     income += railFareIncome(world);
     income += visitorSpendingIncome(world);    // shoppers from outside: 0 with no open point
     const farms = farmIncome(world);               // the fields of farmsteads with a road (sim/farmland.ts)
