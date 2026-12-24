@@ -243,6 +243,7 @@
       /* One toast at a time (ui/ToastPanel.ts; the rest wait their turn), its message cut to two lines: about 64px of lane, which the panes leave free. */
       body.hud-touch:not(.tools-hidden) #toast-container { z-index: 54; }   /* under the open toolbar and its fly-out (#hud is 55), whose buttons it would cover */
       body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
+      body.hud-touch #toast-container .toast.go { padding-right: 28px; }   /* room for the arrow */
       body.hud-touch #toast-container .toast > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       body.hud-touch #toast-container .toast.toast-full > div:last-child { display: block; }   /* the first-plot hint: read whole */
       @media (orientation: landscape) { body.hud-touch #toast-container .toast.toast-full { max-width: 240px; } }   /* clear of the open toolbar */
