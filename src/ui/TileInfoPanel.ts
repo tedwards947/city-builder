@@ -73,6 +73,8 @@ import {lotProblems, PROBLEM_COLOUR} from "../render/clay/problemPins";
 import {lotTrips, tripGrade, TRIP_COLOUR} from "../render/clay/commuteRoute";
 import {pcQuote} from "../sim/politics";
 import {districtAt, districtName} from "../sim/districts";
+import {districtViewOn} from "../render/districtMap";
+import {districtPlainLine} from "./districtLine";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
@@ -902,6 +904,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         ? t(BUILDING_NAME[building])
         : `${t("buildings.building")} #${building}`;
       html += `<div class="ti-type">${name}</div>`;
+      if (districtViewOn()) html += districtPlainLine(world, tx, ty);
       html += verdictHtml(tileVerdict(world, tx, ty));
       // Show coverage radius for service buildings
       if (building >= BUILDING_POLICE && BALANCE.service.coverageRange[building] !== undefined) {
@@ -959,7 +962,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (fire > 0) {
         html += `<div class="ti-detail" style="color:#f60;font-weight:bold">${t("common.onFire")} ${daysText("common.daysLeftOne", "common.daysLeftMany", fire)}</div>`;
       }
-      html += districtRow(world, tx, ty);
+      if (!districtViewOn()) html += districtRow(world, tx, ty);
       html += pcRows(world, tx, ty);
 
       // ── Road tile ──────────────────────────────────────────────────────────────
@@ -1021,6 +1024,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const lot = lotSummary(world, i);
       const levelText = lot ? t(lot.shape === "square" ? "ui.tileInfo.bigLot" : "ui.tileInfo.bigLotPair") : t("ui.tileInfo.levelOf", {level: dev, max: BALANCE.growth.maxLevel});
       html += `<div class="ti-type">${zoneName} ${levelText}</div>`;
+      if (districtViewOn()) html += districtPlainLine(world, tx, ty);
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);
       html += verdictHtml(tileVerdict(world, tx, ty));
@@ -1035,7 +1039,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         det += `<div class="ti-detail">${t("ui.tileInfo.bigLotStreak", {days: Math.min(world.lotStreak[i], BALANCE.lots.streakDays), need: BALANCE.lots.streakDays})}</div>`;
       }
       det += establishedRow(world, i);
-      det += districtRow(world, tx, ty);
+      if (!districtViewOn()) det += districtRow(world, tx, ty);
       det += pcRows(world, tx, ty);
       if (debug) {
         // The raw numbers behind the player's road, waterfront and students lines below.

@@ -11,7 +11,6 @@
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
-import { legendPlace } from './legendPlace';
 import { drawRiskSpots, VIEW_RISK, RISK_COLOUR } from './riskSpots';
 import { CoverageView, isCoverageOverlay, COVER_IN_COLOUR, COVER_OUT_COLOUR, COVER_FULL_COLOUR, type CoverageOverlay } from './coverageView';
 import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
@@ -52,7 +51,9 @@ import { Projection, TILE_SIZE } from './Projection';
 import { resolvePalette, resolveTilePalette } from './CharacterPalette';
 import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
-import { DistrictMap, LEAN_RGB } from './districtMap';
+import { DistrictMap, districtViewOn, CHARACTERS, CHARACTER_RGB } from './districtMap';
+import { districts } from '../sim/districts';
+import { legendPlace, wrapText } from './legendPlace';
 import { VIBE_COLORS } from './vibeColors';
 import { ChunkCache } from './ChunkCache';
 import { makeStructurePainter, chunkEmitters, mergedLotVibe } from './structurePainter';
@@ -102,7 +103,7 @@ const LOT_FADED_ALPHA = 0.22;
 /** Zone and dezone tools: they act on a whole merged lot. */
 const isZoneTool = (tool: string): boolean => tool.startsWith('zone');
 
-export type MapOverlay = 'none' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue';
+export type MapOverlay = 'none' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'landValue';
 
 /** Everything about a frame besides the world and the camera. All optional. */
 export interface RenderOptions {
@@ -436,8 +437,9 @@ export class CanvasRenderer {
     // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
     drawLeisurePins(ctx);
 
-    // 2c'. The Districts view: the map dimmed, each district's wash and border (render/districtMap.ts).
-    if (overlay === 'districts' && !bare && !underground) this._districtMap.drawView(ctx, world, camera, cw, ch);
+    // 2c'. The Vibe view: the map dimmed, each district in the colour of its character (render/districtMap.ts).
+    const districtView = overlay === 'vibe' && districtViewOn() && !bare && !underground;
+    if (districtView) this._districtMap.drawView(ctx, world, camera, cw, ch);
     // 2c'. Fire, police, school, health: what the buildings reach (render/coverageView.ts), under their pins.
     this._coverageOn = isCoverageOverlay(overlay) && !bare && !underground;
     if (this._coverageOn) this._coverage.draw(ctx, world, overlay as CoverageOverlay, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, camera.viewportW, camera.viewportH);
@@ -452,14 +454,13 @@ export class CanvasRenderer {
       const X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
       drawViewHighlight(ctx, world, overlay, X, Y, ts, bounds.x0, bounds.y0, bounds.x1, bounds.y1);
     }
-    // 2e. District names, on the plain map and in the Districts view (not over the other views' data), under the badges.
-    if ((overlay === 'none' || overlay === 'districts') && !bare && !underground) this._districtMap.drawNames(ctx, world, camera, cw, ch, overlay === 'districts');
 
     // 3. Problem badges and district pins.
     if (bare) { this._badges.length = 0; this._requestBadges.length = 0; return; }
     this._drawBadges(ctx, world, camera, ts, now, cw, ch);
     this._drawRequests(ctx, world, camera, ts, options.requestOutcomes ?? [], now);
     for (const h of options.areaHighlights ?? []) { this._drawAreaHighlight(ctx, camera, ts, h); if (h.alpha > 0) noteMotion(MOTION_FPS); }   // it fades
+    if (districtView) this._districtMap.drawNames(ctx, world, camera, cw, ch);   // over the pins
 
     // 4. The inspected lot's trips to work and shops (or to homes), along the roads.
     if (tool === 'inspect' && hoverTile && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) {
@@ -474,7 +475,7 @@ export class CanvasRenderer {
     if (coveragePreview !== null && !reachInView) this._drawCoveragePreview(ctx, world, camera, bounds, ts, coveragePreview);
     if (options.seatView) this._drawSeatView(ctx, world, camera, bounds, ts, reachInView ? { kind: options.seatView.kind, gained: [] } : options.seatView);
     // The key and the price tag go over the washes, so both stay readable.
-    if (overlay !== 'none') this._drawOverlayLegend(ctx, overlay, camera.viewportW, camera.viewportH - legendPlace.lift);
+    if (overlay !== 'none') this._drawOverlayLegend(ctx, world, overlay, camera.viewportW, camera.viewportH - legendPlace.lift);
     if (pcPreview !== null) this._drawPcPreview(ctx, camera, ts, pcPreview);
     if (roadPreview !== null) this._drawRoadPreview(ctx, world, camera, ts, roadPreview);
     if (zonePreview !== null) this._drawZonePreview(ctx, camera, ts, zonePreview);
@@ -510,7 +511,7 @@ export class CanvasRenderer {
   private _drawLots(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, ts: number, overlay: MapOverlay, now: number): void {
     const p = resolvePalette(world.character, BALANCE.character.axisMax);
     const tsi = Math.ceil(ts) + 1;
-    const vibeOverlay = overlay === 'vibe', landValueOverlay = overlay === 'landValue';
+    const vibeOverlay = overlay === 'vibe' && !districtViewOn(), landValueOverlay = overlay === 'landValue';
     const hasOverlay = vibeOverlay || landValueOverlay;   // the coverage views tint no tiles here
     const clayTile = Math.ceil(ts);
     beginClayFrame(clayTile, now);
@@ -1186,18 +1187,19 @@ export class CanvasRenderer {
     ctx.fillText(note, x0, y0 + rows.length * rowH + 5);
   }
 
-  private _drawOverlayLegend(ctx: CanvasRenderingContext2D, overlay: Exclude<MapOverlay, 'none'>, viewportW: number, viewportH: number): void {
-    if (overlay === 'vibe') { this._drawVibeLegend(ctx, viewportH); return; }
+  private _drawOverlayLegend(ctx: CanvasRenderingContext2D, world: World, overlay: Exclude<MapOverlay, 'none'>, viewportW: number, viewportH: number): void {
+    const districtView = overlay === 'vibe' && districtViewOn();
+    if (overlay === 'vibe' && !districtView) { this._drawVibeLegend(ctx, viewportH); return; }
     // The land value key has a line under its bands saying what the value does (owner, 2026-12-06).
-    const note = overlay === 'landValue' ? tr('ui.landValueLegend.tax') : '';
+    const note = overlay === 'landValue' ? tr('ui.landValueLegend.tax') : districtView ? tr(districts(world).length ? 'ui.district.key.note' : 'ui.district.key.none') : '';
     const lx = 12;
     ctx.globalAlpha = 1.0;
     ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';   // the badges leave it centred
     const risk = isCoverageOverlay(overlay) ? VIEW_RISK[overlay] : undefined;
-    const entries: readonly (readonly [string, string])[] = overlay === 'districts'
-      ? (Object.keys(LEAN_RGB) as (keyof typeof LEAN_RGB)[]).map((k) => [`rgb(${LEAN_RGB[k]})`, tr(`ui.district.trait.${k}`)] as const)
+    const entries: readonly (readonly [string, string])[] = districtView
+      ? CHARACTERS.map((k) => [`rgb(${CHARACTER_RGB[k]})`, tr(`ui.district.key.${k}`)] as const)
       : overlay === 'landValue'
         ? LAND_VALUE_BANDS.map(([v, key, range]) => [_landValueColors[v].replace(/,0\.62\)$/, ',0.95)'), cap(tr(key)) + ' ' + range] as const)
         : [[COVER_IN_COLOUR, tr('ui.coverageLegend.covered')], [COVER_OUT_COLOUR, tr('ui.coverageLegend.outOfReach')],
@@ -1212,11 +1214,13 @@ export class CanvasRenderer {
       rows[rows.length - 1].push({ color, label, x });
       x += w; widest = Math.max(widest, x - lx);
     }
-    const rowsH = (rows.length - 1) * 16, ly = viewportH - 30 - (note ? 18 : 0) - rowsH;
+    const notes = note ? wrapText(note, viewportW - 36, (s) => ctx.measureText(s).width) : [];
+    const rowsH = (rows.length - 1) * 16, notesH = notes.length ? 18 + (notes.length - 1) * 15 : 0, ly = viewportH - 30 - notesH - rowsH;
     // A dark backing, so the key reads over a bright city.
     ctx.fillStyle = 'rgba(13,27,42,0.78)';
-    ctx.fillRect(lx - 6, ly - 6, Math.max(widest - 2, note ? ctx.measureText(note).width + 12 : 0), (note ? 40 : 22) + rowsH);
-    if (note) { ctx.fillStyle = '#ccc'; ctx.fillText(note, lx, ly + rowsH + 23); }
+    ctx.fillRect(lx - 6, ly - 6, Math.max(widest - 2, ...notes.map((s) => ctx.measureText(s).width + 12)), 22 + notesH + rowsH);
+    ctx.fillStyle = '#ccc';
+    notes.forEach((s, k) => ctx.fillText(s, lx, ly + rowsH + 23 + k * 15));
     rows.forEach((row, k) => {
       for (const { color, label, x } of row) {
         ctx.fillStyle = color;

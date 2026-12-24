@@ -8,7 +8,7 @@
 
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
-import { districtsEnabled } from '../sim/districts';
+import { districtViewOn } from '../render/districtMap';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { BRUSH_RADII, landscapeBrush, setLandscapeBrush, treeChoice, setTreeChoice } from '../input/landscape';
 import { TREE_SPECIES_MAX } from '../sim/landscaping';
@@ -36,7 +36,7 @@ import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
-export type ToolbarOverlay = 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
+export type ToolbarOverlay = 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'landValue' | 'land';
 export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
@@ -54,6 +54,8 @@ export interface ToolbarItem {
   hotkey?: string;
   /** A second key that does the same and is not shown (the old crime and fire cover views' keys). */
   altHotkey?: string;
+  /** Another ui.toolbarDesc string for now, if any (the Vibe view while it shows districts). */
+  descKey?: () => string | undefined;
   /** If given and it returns false, the item is left out (a feature not switched on yet). */
   shown?: () => boolean;
   /** If given and above 0, the item is locked until the city has this many residents (shown greyed out with the number). */
@@ -216,14 +218,12 @@ export const TOOLBAR: ToolbarEntry[] = [
   // Ways of looking at the city: the data maps, then the underground view.
   { family: 'views', icon: 'layers', items: [
     { key: 'traffic', icon: 'traffic', overlay: 'traffic', hotkey: 't' },
-    { key: 'vibe', icon: 'vibe', overlay: 'vibe', hotkey: 'v' },
+    { key: 'vibe', icon: 'vibe', overlay: 'vibe', hotkey: 'v', descKey: () => (districtViewOn() ? 'vibeDistricts' : undefined) },
     { key: 'landValueMap', icon: 'landValue', overlay: 'landValue', hotkey: 'm' },
     { key: 'schoolMap', icon: 'school', overlay: 'school', hotkey: 'g' },
     { key: 'healthMap', icon: 'hospital', overlay: 'health', hotkey: 'b' },
     { key: 'policeMap', icon: 'police', overlay: 'police', hotkey: 'p', altHotkey: 'c' },
     { key: 'fireMap', icon: 'fire', overlay: 'fireCover', hotkey: 'f', altHotkey: 'j' },
-    // Named districts (render/districtMap.ts), while sim/districts.ts is on (?debug=true for now).
-    { key: 'districtMap', icon: 'neighbourhoods', overlay: 'districts', hotkey: 'd', shown: () => districtsEnabled() },
     // U also switches it (main.ts); no hotkey here, so the key is not handled twice.
     { key: 'undergroundView', icon: 'underground', action: 'underground', sepBefore: true },
     { key: 'lowBuildings', icon: 'lowBuildings', action: 'lowBuildings' },
@@ -712,7 +712,7 @@ export class Toolbar {
         : earns ? labelled(PC_SYMBOL, t('ui.toolbar.pcEarns')) : undefined,
       pcNote: radius > 0 ? t('ui.toolbar.pcAvoid') : undefined,
       name: t('ui.toolbar.' + item.key),
-      desc: t('ui.toolbarDesc.' + item.key, item.tool !== undefined ? toolDescParams(item.tool) : undefined),
+      desc: t('ui.toolbarDesc.' + (item.descKey?.() ?? item.key), item.tool !== undefined ? toolDescParams(item.tool) : undefined),
       cost: price.cost,
       upkeep: price.upkeep ? labelled(t('ui.toolbar.upkeep'), price.upkeep) : undefined,
       hotkey: item.hotkey ? labelled(t('ui.toolbar.shortcut'), hotkeyLabel(item.hotkey, IS_MAC)) : undefined,

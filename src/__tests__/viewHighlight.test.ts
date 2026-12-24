@@ -28,7 +28,7 @@ describe('view highlight', () => {
     expect(is('health', BUILDING_HOSPITAL) && is('health', BUILDING_GENERAL_HOSPITAL)).toBe(true);
     expect(is('landValue', BUILDING_PARK) && is('landValue', BUILDING_BIG_PARK) && is('landValue', BUILDING_PLAZA)).toBe(true);
     expect(is('school', BUILDING_POLICE) || is('police', BUILDING_SCHOOL) || is('landValue', BUILDING_SCHOOL)).toBe(false);
-    for (const v of ['none', 'vibe', 'districts'] as const) expect(viewTarget(v)).toBeNull();
+    for (const v of ['none', 'vibe'] as const) expect(viewTarget(v)).toBeNull();
   });
 
   it('marks the buildings in view, and nothing in a view about none', () => {

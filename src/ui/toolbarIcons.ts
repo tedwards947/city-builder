@@ -65,7 +65,6 @@ const ICONS = {
   park: p('M4 5h16M4 9h16M6 5v8M18 5v8M2 13h20v3H2zM5 16v5M19 16v5'),
   layers: p('M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5'),
   traffic: p('M5 16v-3l2-5h10l2 5v3zM6 13h12M7 16v2M17 16v2'),
-  neighbourhoods: p('M3 3h18v18H3zM12 3v18M3 12h18M6.5 7.5h2M15.5 16.5h2'),
   // A farmstead: a barn with its gable and door, a silo beside it.
   farmstead: p('M2 21h20M3 21V11l5-4 5 4v10M3 11h10M6.5 21v-5h3v5M16 21V8a2 2 0 014 0v13M16 12h4'),
   // The Ground brush: grass blades, a scrub clump, a cactus.
