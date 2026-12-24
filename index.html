@@ -82,7 +82,7 @@
     #debt-countdown-ring { width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(#e07070 var(--a, 100%), rgba(255,255,255,0.15) 0); display: grid; place-items: center; flex: none; }
     #debt-countdown-days { width: 30px; height: 30px; border-radius: 50%; background: #1a1114; display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 13px; }
     body.debt-counting #toast-container { top: 138px; }
-    @media (max-width: 1140px) { #debt-countdown { top: 104px; } body.debt-counting #toast-container { top: 164px; } }
+    @media (max-width: 1140px) { #debt-countdown { top: 134px; } body.debt-counting #toast-container { top: 194px; } }
     /* Game over (the council removes the mayor): covers the game and takes all input; the load and new-city dialogs open above it */
     #game-over { position: fixed; inset: 0; z-index: 90; background: rgba(6,8,12,0.72); display: flex; align-items: center; justify-content: center; }
     #game-over.hidden { display: none; }
@@ -139,6 +139,8 @@
     /* ── Speed bar ── */
     #paused-chip { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 12px; background: rgba(230,170,40,0.92); color: #1a1200; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
     #paused-chip.hidden { display: none; }
+    /* A narrower window has the music panel there (to 98px): the label goes below it. (On a phone the panel is at the bottom.) */
+    @media (max-width: 1140px) and (min-width: 601px) and (min-height: 501px) { #paused-chip { top: 104px; } }
     #speedbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; pointer-events: none; }
     .speed { pointer-events: auto; background: rgba(0,0,0,0.76); color: #eee; border: 1px solid rgba(255,255,255,0.15); padding: 6px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; min-width: 36px; }
     .speed.active { background: #4a7a9a; border-color: #6ba0c0; }
@@ -587,7 +589,7 @@
     /* ── Toast system ── */
     /* Clear of the "Paused" label under the speed bar (it ends at 72px). Toasts start below the music panel: beside it on a wide window (the panel ends at 56px), under it on a narrow one, where the panel is centred beneath the speed bar. */
     #toast-container { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 1000; width: 280px; align-items: center; }
-    @media (max-width: 1140px) { #toast-container { top: 104px; } }
+    @media (max-width: 1140px) { #toast-container { top: 134px; } }
     .toast { background: rgba(10, 20, 30, 0.9); color: #eee; border: 1px solid rgba(255,255,255,0.2); padding: 8px 12px; border-radius: 6px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); animation: toast-in 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.2) forwards; width: 100%; text-align: center; line-height: 1.3; border-left-width: 4px; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
     .toast.toast-out { opacity: 0; transform: translateY(-20px); }
     .toast.alert   { border-left-color: #e07070; }

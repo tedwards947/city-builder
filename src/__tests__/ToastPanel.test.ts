@@ -159,5 +159,11 @@ describe('the line of toasts', () => {
     line.offer(one(at(1, ['noPower'])), 1); line.offer(one(at(2, ['fire'])), 1); line.offer(one(at(3, ['noPower', 'crime'])), 1);
     expect(line.waiting).toHaveLength(1);
     expect(line.waiting[0]).toMatchObject({ title: '3 buildings abandoned', message: 'What was wrong: no power, on fire, high crime.' });
+    line.gone(line.shown[0]);
+    expect(line.next(2)!.title).toBe('3 buildings abandoned');
+    expect(line.offer(one(at(4, ['fire'])), 2).show).toBe(false);   // one of a group at a time
+    expect(line.next(2)).toBeNull();
+    line.gone(line.shown[0]);
+    expect(line.next(2)!.title).toBe('Building abandoned');
   });
 });

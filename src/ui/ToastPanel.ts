@@ -69,7 +69,8 @@ const RANK: Record<ToastType, number> = { info: 0, warning: 1, alert: 2 };
  * Who shows and who waits. At most `max` toasts are up. When it is full a more serious one takes the place of the
  * oldest of the least serious, and a warning or an alert always gets its turn: one pushed out, or with no room,
  * waits in line (the most serious first). Plain info is news, not a problem: a newer one replaces it, one pushed out
- * is gone, and only the latest waits. `keep` makes an info wait its turn like a warning.
+ * is gone, and only the latest waits. `keep` makes an info wait its turn like a warning. Of a group (fires, abandoned
+ * buildings) only one is up at a time; what comes meanwhile waits as one.
  */
 export class ToastLine {
   shown: Toast[] = [];
@@ -79,6 +80,7 @@ export class ToastLine {
 
   /** Adds a toast. Returns what to take down now to make room, and whether to show it. */
   offer(m: Toast, max: number): { show: boolean; remove: Toast | null } {
+    if (this.isUp(m.opts.group)) { this.wait(m); return { show: false, remove: null }; }
     if (this.shown.length < max) { this.shown.push(m); return { show: true, remove: null }; }
     let out: Toast | null = null;
     for (const s of this.shown) if (!out || RANK[s.type] < RANK[out.type]) out = s;
@@ -98,13 +100,16 @@ export class ToastLine {
 
   /** The next to show if there is room now, or null. */
   next(max: number): Toast | null {
-    if (this.shown.length >= max || this.waiting.length === 0) return null;
-    let k = 0;
-    this.waiting.forEach((m, j) => { if (RANK[m.type] > RANK[this.waiting[k].type]) k = j; });
+    if (this.shown.length >= max) return null;
+    let k = -1;
+    this.waiting.forEach((m, j) => { if (!this.isUp(m.opts.group) && (k < 0 || RANK[m.type] > RANK[this.waiting[k].type])) k = j; });
+    if (k < 0) return null;
     const [m] = this.waiting.splice(k, 1);
     this.shown.push(m);
     return m;
   }
+
+  private isUp(g?: ToastGroup): boolean { return g !== undefined && this.shown.some((s) => s.opts.group?.key === g.key); }
 
   private wait(m: Toast): void {
     const g = m.opts.group, same = g && this.waiting.find((w) => w.opts.group?.key === g.key);
