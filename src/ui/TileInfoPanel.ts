@@ -71,6 +71,7 @@ import {doorTile, lotSummary} from "../sim/lots";
 import {DEBUG} from "../debug";
 import {trafficDebugHtml} from "./trafficDebug";
 import {lotProblems, PROBLEM_COLOUR} from "../render/clay/problemPins";
+import {RISK_BANDS} from "../render/riskSpots";
 import {lotTrips, tripGrade, TRIP_COLOUR} from "../render/clay/commuteRoute";
 import {pcQuote} from "../sim/politics";
 import {districtAt, districtName} from "../sim/districts";
@@ -1077,7 +1078,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
 
       const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
       if (pollution > 0) det += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: pollution, label: t(level3(pollution))})}</div>`;
-      if (crime > 0) det += `<div class="ti-detail" style="color:#e55">${t("ui.tileInfo.crime", {value: crime, label: t(level3(crime))})}</div>`;
+      if (crime > 0) det += `<div class="ti-detail" style="color:#e55">${t("ui.tileInfo.crime", {value: crime, label: t(crime < RISK_BANDS.crime.raised ? "common.low" : level3(crime))})}</div>`;
       // A small town is covered by the region's police and hospital (sim/regionalCover.ts): say so on homes and shops.
       const cover = zone === ZONE_R || zone === ZONE_C ? coverOf(world) : 0;
       if (cover > 0) det += `<div class="ti-detail" style="color:#7dd87d">${t(cover >= 1 ? "ui.tileInfo.regionalCover.full" : "ui.tileInfo.regionalCover.fading")}</div>`;

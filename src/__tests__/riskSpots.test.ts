@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../sim/World';
 import { ZONE_C, ZONE_I, ZONE_R } from '../sim/constants';
 import { RISK_BANDS, riskLevel, drawRiskSpots } from '../render/riskSpots';
+import { crimeProblem } from '../render/clay/problemPins';
 
 describe('risk squares in the police and fire views (render/riskSpots.ts)', () => {
   const world = (): World => {
@@ -16,6 +17,15 @@ describe('risk squares in the police and fire views (render/riskSpots.ts)', () =
       const { raised, high } = RISK_BANDS[risk];
       w.layers[risk][0] = raised - 1; w.layers[risk][1] = raised; w.layers[risk][2] = high; w.layers[risk][3] = 255;
       expect([0, 1, 2, 3].map((i) => riskLevel(w, risk, i))).toEqual([0, 1, 2, 0]);
+    }
+  });
+
+  it('leaves the crime of policed shops under Fast-Track Permits (43) unmarked, in the view and on the pins', () => {
+    const w = world();
+    w.stats.population = 100_000;
+    for (const [crime, marked] of [[43, false], [59, false], [60, true]] as const) {
+      w.layers.crime[1] = crime;
+      expect([riskLevel(w, 'crime', 1) > 0, crimeProblem(w, 1)]).toEqual([marked, marked]);
     }
   });
 

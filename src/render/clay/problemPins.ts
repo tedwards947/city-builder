@@ -16,14 +16,15 @@ import type { World } from '../../sim/World';
 import { ZONE_NONE, ZONE_R, BUILDING_NONE } from '../../sim/constants';
 import { CJK_SANS } from '../canvasFont';
 import { alertsQuiet } from '../../sim/regionalCover';
+import { RISK_BANDS } from '../riskSpots';
 
 export type ProblemKind = 'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road';
 export const PROBLEM_KINDS: readonly ProblemKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road'];
 /** What a badge can show: a problem, or a recent death. */
 export type BadgeKind = ProblemKind | 'death' | 'freeway';
 
-/** A lot counts toward a district above these (the levels the old per-lot markers used). */
-export const CRIME_MIN = 40;
+/** A lot counts toward a district above these. Crime: just under where the police view starts marking it (riskSpots.ts). */
+export const CRIME_MIN = RISK_BANDS.crime.raised - 1;
 export const SICKNESS_MIN = 80;
 /** A building gets its own badge, when zoomed in, above these. */
 export const CRIME_BADGE_MIN = 100;
