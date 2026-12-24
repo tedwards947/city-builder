@@ -1193,6 +1193,9 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown
   }, { capture: true, passive: true });
 }
 window.addEventListener('resize', () => { governor.poke(performance.now()); wakeLoop(); });
+// Coming back to the tab or the window: a paused game may be asleep (frameGovernor.ts), so look round at once.
+window.addEventListener('focus', () => { governor.poke(performance.now()); wakeLoop(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { governor.poke(performance.now()); wakeLoop(); } });
 // The loop's next call: the browser's next frame, or, when nothing needs one that soon (a city at rest between
 // ticks), a timer (frameGovernor.ts sleep). Anything the player does wakes it at once.
 let loopTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1237,7 +1240,10 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay and the tutorial draw by the
   // clock outside that report: the full ambient rate for them. (The city behind the title is the renderer's.)
   const fps = drawn.marks || overlay === 'traffic' || tutorial.active ? FRAME_RATES.ambient : renderer.frameReport.fps;
-  return { moving, changed, fps, covered };
+  // Stopped, and nothing else that goes by the clock: the governor lets the loop sleep (no heartbeat draws, a
+  // look round a second) once the view has rested a moment. An edit waiting for its autosave keeps it awake.
+  const still = state.scheduler.stopped && !titleUp && !tourPreview && !tutorial.active && !autosave.editPending;
+  return { moving, changed, fps, covered, still };
 }
 
 function noteDrawn(): void {

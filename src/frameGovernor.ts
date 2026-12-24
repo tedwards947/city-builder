@@ -14,6 +14,10 @@
 //   rest     the renderer says nothing in view can move and it has no work left: FRAME_RATES.rest, a
 //            heartbeat that keeps time-driven bits of the HUD from sticking
 //   covered  a dialog covers the map: FRAME_RATES.covered
+//   asleep   the clock is stopped (paused, game over) and the view has been at rest for STILL_AFTER_MS: no draws
+//            at all, and the loop wakes only every STILL_POLL_MS to look round. Anything the player does, an
+//            edit or a new city ends it at once. (ENGINEER 3, 2026-12-23: a paused, idle game woke 26 times a
+//            second and drew twice, about 7% of a throttled phone's main thread, for nothing.)
 //
 // `?fps=60` turns it off (a draw on every call, as before), to compare.
 
@@ -27,6 +31,10 @@ export const HUD_IDLE_MS = 250;
 export const HUD_PAN_MS = 250;
 /** The loop wakes at least this often when it has nothing to do, ms: for the few things that go by the clock alone (the title tour's next flight, autosave). */
 export const IDLE_POLL_MS = 100;
+/** A stopped game at rest keeps its heartbeat this long, then sleeps, ms: longer than anything in the HUD that settles by the clock (the PC arrow's hold, HUD_IDLE_MS). */
+export const STILL_AFTER_MS = 2000;
+/** Asleep, the loop still wakes this often, ms: a cheap look for anything that changed without an input (a city loaded from a file, say). No draw unless something did. */
+export const STILL_POLL_MS = 1000;
 /** A wait shorter than this is left to the browser's own frames; a longer one is slept through on a timer. */
 export const SLEEP_FROM_MS = 40;
 /** A frame this much early still counts as due, ms: the browser's frame times jitter, and a rate must not fall to the next slower one. */
@@ -41,6 +49,11 @@ export interface FrameState {
   fps: number;
   /** A dialog covers the map. */
   covered: boolean;
+  /**
+   * The clock is stopped and nothing else goes by the clock either (no title tour, tutorial or autosave waiting):
+   * once the view has rested a moment, the heartbeat can stop too.
+   */
+  still?: boolean;
 }
 
 export class FrameGovernor {
@@ -51,6 +64,8 @@ export class FrameGovernor {
   private lastDraw = -Infinity;
   private lastHud = -Infinity;
   private wait = 0;   // how long after the last decision's draw the next is due, ms
+  private busyAt = -Infinity;   // the last call on which anything was going on
+  private asleep = false;
 
   /** The player did something: draw at the live rate for a while. */
   poke(now: number): void { this.liveUntil = now + LIVE_HOLD_MS; }
@@ -64,6 +79,12 @@ export class FrameGovernor {
   /** Whether to draw on this call of frame(). Call once per call; a true answer counts as a draw at `now`. */
   draw(now: number, s: FrameState): boolean {
     if (this.on) {
+      // A stopped game with nothing moving, changed or covered, and the player's hands off: after a moment of
+      // that, no heartbeat either.
+      const resting = !!s.still && !s.moving && !s.changed && s.fps <= 0 && !s.covered && !this.live(now);
+      if (!resting || this.busyAt === -Infinity) this.busyAt = now;
+      this.asleep = resting && now - this.busyAt >= STILL_AFTER_MS;
+      if (this.asleep) { this.wait = Infinity; return false; }
       const since = now - this.lastDraw;
       const rate = s.covered ? FRAME_RATES.covered
         : s.moving || this.live(now) ? FRAME_RATES.live
@@ -80,14 +101,15 @@ export class FrameGovernor {
 
   /**
    * How long the loop may sleep before its next call, in ms, after `draw` has been asked at `now`: until the
-   * next draw is due or the sim has work (`simIn`, Scheduler.msToNextWork), and never more than IDLE_POLL_MS.
+   * next draw is due or the sim has work (`simIn`, Scheduler.msToNextWork), and never more than IDLE_POLL_MS
+   * (STILL_POLL_MS asleep).
    * 0 = take the browser's next frame (the usual case while anything moves or a tick is in hand). So a city at
    * rest costs a few wake-ups a second instead of one per display frame; an input wakes it at once (the
    * caller's job).
    */
   sleep(now: number, simIn: number): number {
     if (!this.on) return 0;
-    const wait = Math.min(this.lastDraw + this.wait - now, simIn, IDLE_POLL_MS);
+    const wait = Math.min(this.lastDraw + this.wait - now, simIn, this.asleep ? STILL_POLL_MS : IDLE_POLL_MS);
     return wait >= SLEEP_FROM_MS ? wait : 0;
   }
 
