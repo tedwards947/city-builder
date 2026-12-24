@@ -18,6 +18,9 @@ export interface LandHooks {
   onBuy: (plot: number) => void;
 }
 
+/** Touch: how long after Buy arms before a second tap counts. */
+const CONFIRM_AFTER_MS = 600;
+
 let annexLive = false;
 /** Whether the toolbar shows the Land button: the city has land still to buy. */
 export function landViewShown(): boolean { return annexLive; }
@@ -28,6 +31,7 @@ export class LandPanel {
   private plot = -1;
   /** Touch: Buy was tapped once for this plot; a second tap buys (the buy cannot be undone, and the button sits where a thumb rests). */
   private armed = -1;
+  private armedAt = 0;
   private shown = '';
   private info: { world: World; version: number; edits: number; list: PlotInfo[] } | null = null;
 
@@ -126,7 +130,8 @@ export class LandPanel {
     buy.disabled = why !== null;
     const id = p.id;
     buy.addEventListener('click', () => {
-      if (touch && this.armed !== id) { this.armed = id; this.update(); return; }
+      if (touch && this.armed !== id) { this.armed = id; this.armedAt = performance.now(); this.update(); return; }
+      if (touch && performance.now() - this.armedAt < CONFIRM_AFTER_MS) return;   // a double tap is one gesture, not two answers
       this.armed = -1;
       this.hooks.onBuy(id);
     });
