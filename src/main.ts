@@ -50,7 +50,9 @@ import { loadRoadMode, saveRoadMode } from './ui/RoadModeMenu';
 import { Toolbar, toolbarItems } from './ui/Toolbar';
 import { LocalStore } from './persistence/LocalStore';
 import { SaveManager } from './persistence/SaveManager';
-import { writeLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
+import { writeLeaveSave, adoptLeaveSave, clearLeaveSave } from './persistence/leaveSave';
+import { isPractice, slotFor, inPractice, setInPractice } from './persistence/practice';
+import { PRACTICE_SLOT } from './persistence/slots';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
 import { crossingFrom, freewayLockAt, lockedMouthBeside } from './sim/connections';
@@ -395,6 +397,10 @@ let titleUp = wantTitle({
   tooling: DEBUG || navigator.webdriver === true,
   due: titleDue(titleStore, new Date()),
 });
+/** The player's own city while the practice town is in play (null: they have none with anything in it). */
+let realCity: World | null = null;
+/** The new tutorial, until it plays from start to finish: ?tutorial=new. */
+const NEW_TUTORIAL = new URLSearchParams(location.search).get('tutorial') === 'new';
 /** The player's own city, loaded and held while the title shows (null: there is none). */
 let savedWorld: World | null = null;
 const tour = new CameraTour(camera, () => findTourSpots(state.world));
@@ -450,6 +456,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
   state.world     = world;
+  if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
   state.history   = new CommandHistory(world);
   // Systems carry per-game state, so every new or loaded world gets a fresh set.
@@ -597,6 +604,10 @@ async function startTutorial(): Promise<void> {
     world = new World(64, 64, 7, { vegAmount: 'low' });
   }
   if (!world.tutorial) beginTutorial(world);
+  if (NEW_TUTORIAL) {
+    world.tutorial!.v = 2;
+    if (!await keepRealCity()) return;
+  }
   // Open where the first street starts: on a phone the middle of the map has the highway off the screen.
   const path = streetPath(world)?.path;
   if (path && path.length > 1) {
@@ -606,6 +617,22 @@ async function startTutorial(): Promise<void> {
   }
   startGame(world);
   setSpeed(1);
+  if (isPractice(world)) void autosave.saveNow();   // so a reload this second still finds it
+}
+
+/** Before the practice town takes the screen: put the player's city away. False: it could not be saved, so stay. */
+async function keepRealCity(): Promise<boolean> {
+  if (!titleUp && isPractice(state.world)) return true;   // starting the practice again: already put away
+  const real = titleUp ? savedWorld : state.world;
+  realCity = real && !isPractice(real) && atRisk() ? real : null;
+  if (!realCity || titleUp || autosaveHeld) return true;
+  try { await manager.saveGame(realCity, AUTOSAVE_SLOT, AUTOSAVE_NAME); } catch (err) {
+    console.warn('Could not put the city away:', err);
+    toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert');
+    return false;
+  }
+  clearLeaveSave(titleStore);
+  return true;
 }
 
 /** Whether the player has built anything in `world` (a highway the map came with does not count). */
@@ -622,8 +649,9 @@ function hasBuilt(world: World): boolean {
 /** Cities made this session: until edited there is nothing of the player's to lose (their country roads aside). */
 const madeHere = new WeakSet<World>();
 function atRisk(): boolean {
+  if (!titleUp && isPractice(state.world)) return realCity !== null;   // the practice town itself is never at risk
   const world = titleUp ? savedWorld : state.world;   // behind the title the city at risk is the player's saved one
-  if (!world || !hasBuilt(world)) return false;
+  if (!world || isPractice(world) || !hasBuilt(world)) return false;
   return !(madeHere.has(world) && world === state.world && state.history.changes === 0);
 }
 const replaceModal = document.getElementById('tutorial-modal')!;
@@ -645,7 +673,11 @@ function confirmReplace(kind: keyof typeof REPLACE_TEXT, go: () => void): void {
   replaceModal.classList.remove('hidden');
   (document.getElementById('tutorial-cancel') as HTMLButtonElement).focus();
 }
-function askTutorial(): void { confirmReplace('tutorial', () => void startTutorial()); }
+// The practice town has its own save slot, so starting it replaces nothing.
+function askTutorial(): void {
+  if (NEW_TUTORIAL) void startTutorial();
+  else confirmReplace('tutorial', () => void startTutorial());
+}
 const closeReplace = (): void => { replaceWith = null; replaceModal.classList.add('hidden'); };
 document.getElementById('tutorial-cancel')!.addEventListener('click', closeReplace);
 document.getElementById('tutorial-start')!.addEventListener('click', () => { const go = replaceWith; closeReplace(); go?.(); });
@@ -673,7 +705,7 @@ function watchCapstones(world: World): void {
 }
 
 // From the tutorial's last card the city at risk is only the practice one, so no warning (owner 2026-12-24).
-const newGameDialog = new NewGameDialog((opts) => (tutorial.ending && !titleUp ? (go: () => void) => go() : (go: () => void) => confirmReplace('newCity', go))(() => {
+const newGameDialog = new NewGameDialog((opts) => (tutorial.ending && !titleUp && !isPractice(state.world) ? (go: () => void) => go() : (go: () => void) => confirmReplace('newCity', go))(() => {
   const world = opts.blank
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
@@ -1471,7 +1503,7 @@ function fatal(err: unknown): void {
   try { setSpeed(0); } catch { /* the screen matters more */ }
   crashScreen.show(reportText(err), true, crashSaveToFile);
   void keepCity({
-    canSave: !titleUp && !autosaveHeld,
+    canSave: !titleUp && !autosaveHeld && !isPractice(state.world),
     ranMs: performance.now() - cityStartedAt,
     held: async () => {
       const slots = (await manager.listSlots()).map((s) => s.slot);
@@ -1919,7 +1951,7 @@ function saveOnLeave(): void {
   if (titleUp || autosaveHeld || crashed) return;
   // First, the copy that cannot be lost: localStorage is synchronous, IndexedDB's write often is not done before the page is gone.
   try { writeLeaveSave(titleStore, manager.exportGame(state.world, AUTOSAVE_NAME)); } catch (err) { console.warn('Could not keep the city on leaving:', err); }
-  const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT);
+  const savedAt = manager.savedAtOf(state.world, slotFor(state.world));
   if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt);
   void autosave.saveNow();
 }
@@ -1927,7 +1959,7 @@ function saveOnLeave(): void {
 setLiveCitySave(async () => {
   if (titleUp || autosaveHeld || crashed) { return true; }   // nothing of the player's to keep, or it was kept at the crash
   const ok = await autosave.saveNow();
-  if (ok) { const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT); if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt); }
+  if (ok) { const savedAt = manager.savedAtOf(state.world, slotFor(state.world)); if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt); }
   return ok;
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
@@ -1984,10 +2016,19 @@ async function boot(): Promise<void> {
     // Under the title nothing else shows: the notice waits until the player starts or loads a city.
     if (titleUp) afterTitle.push(notice); else notice();
   }
+  // Left in the practice town: a reload goes back to it, the player's city held in its own slot.
+  let practice: World | null = null;
+  if (inPractice(titleStore)) {
+    try { practice = await manager.loadGame(PRACTICE_SLOT); } catch (err) { console.warn('Could not load the practice town:', err); }
+  }
   if (!titleUp) {
-    if (saved) startGame(saved, false, savedViewOf(saved));
+    if (practice) {
+      realCity = saved && hasBuilt(saved) ? saved : null;
+      startGame(practice, false, savedViewOf(practice));
+    } else if (saved) startGame(saved, false, savedViewOf(saved));
     return;
   }
+  if (practice && !(saved && hasBuilt(saved))) saved = practice;   // Continue: the player's city first
   savedWorld = saved;
   const shown = await loadShowcase();
   if (shown) {

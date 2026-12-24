@@ -54,6 +54,8 @@ export interface TutorialState {
   step: number;
   /** Set when the tutorial is finished and the city kept: the tick its rules end at (tutorial/rules.ts). No card then. */
   graceUntil?: number;
+  /** 2: the new tutorial's practice town, which has its own save slot (persistence/practice.ts). */
+  v?: number;
   /** The service the services step asks for (tutorial/steps.ts SERVICES id), fixed when the step is first reached. */
   service?: string;
   /** That service was chosen for the home the player had just inspected (the card then says "This home…"). */
