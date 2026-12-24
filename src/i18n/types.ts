@@ -347,6 +347,8 @@ export interface TranslationSchema {
       lockedBuilding: string;
       reservedHighway: string;
       reservedFreeway: string;
+      /** The same, while that point is still locked. {n}: the population it opens at. */
+      reservedFreewayLocked: string;
       reservedRail: string;
       unowned: string;
       firstPlotTitle: string;

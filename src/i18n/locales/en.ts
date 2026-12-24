@@ -467,6 +467,7 @@ export const en: TranslationSchema = {
       lockedBuilding: "Unlocks at {n} residents.",
       reservedHighway: "This tile is the highway's way into the map. Only a highway can go here.",
       reservedFreeway: "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
+      reservedFreewayLocked: "Only the Freeway tool can join this, and freeways unlock at {n} people. Your town grows fine without the link.",
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
       unowned: "Not city land yet. Grow your town, then annex it in Land.",
       firstPlotTitle: "Your first plot",

@@ -394,6 +394,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       stationsRebuiltTitle: "駅を再建しました",
       reservedHighway: "このマスはハイウェイがマップに入るための通路です。ここにはハイウェイしか置けません。",
       reservedFreeway: "このマスは高速道路がマップに入るための通路です。接続できるのは高速道路ツールだけです。",
+      reservedFreewayLocked: "ここは高速道路ツールでしか接続できません。高速道路は人口{n}人で解放されます。つながなくても町はちゃんと育ちます。",
       reservedRail: "このマスは鉄道がマップに入るための通路です。ここには線路しか置けません。",
       unowned: "まだ市の土地ではありません。町を育てて「土地」で編入を。",
       firstPlotTitle: "最初の区画",
