@@ -194,7 +194,8 @@ const state = {
 
 // Named districts (sim/districts.ts) are debug-only for now: a name is permanent once given.
 if (DEBUG) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
-// Annexing (sim/annex.ts) is behind ?annex=1 until the owner has played it. A city begun with it keeps its plots without the flag.
+// Annexing (sim/annex.ts): every new city starts on one plot (owner 2026-12-24). BALANCE.annex.enabled stays off for the lab, the tests
+// and the golden city; the game turns it on here. ?annex=off leaves it off (debugging). A city keeps the plots it has either way.
 if (ANNEX) Object.assign(BALANCE.annex, { enabled: true });
 
 // Developer tools, only with ?debug=true.
@@ -582,8 +583,11 @@ const newGameDialog = new NewGameDialog((opts) => {
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
   if (!opts.blank) world.startDay = BALANCE.calendar.newGameStartDay;   // spring; the tutorial keeps 1 Jan
-  if (!opts.blank) startAnnex(world);   // only with ?annex=1: one plot owned, the highway laid from the edge
+  if (!opts.blank) startAnnex(world);   // one plot owned (not with ?annex=off), the highway laid from the edge
   startGame(world);
+  // Once for each new city with land to buy: why the land round it is dimmed, and that its price is something to save toward
+  // (PM 2026-12-24). A click opens the Land view.
+  if (world.annex) toastPanel.showToast(t('ui.toast.firstPlotTitle'), t('ui.toast.firstPlot'), 'info', undefined, { ms: 25000, full: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
 });
 
 // Start with the default world so everything below has a world to point at.
@@ -592,6 +596,7 @@ const newGameDialog = new NewGameDialog((opts) => {
 // (`true`: if the title screen is up, it stays up.)
 const firstWorld = new World(256, 256, 42, { vegAmount: 'low' });
 firstWorld.startDay = BALANCE.calendar.newGameStartDay;
+startAnnex(firstWorld);   // a new city like any other, if the player ends up in it (no save, no title)
 startGame(firstWorld, true);
 
 // ── Input ─────────────────────────────────────────────────────────────────────

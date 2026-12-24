@@ -461,7 +461,9 @@ export const en: TranslationSchema = {
       reservedHighway: "This tile is the highway's way into the map. Only a highway can go here.",
       reservedFreeway: "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
-      unowned: "This land isn't part of the city yet. Annex it first.",
+      unowned: "Not city land yet. Grow your town, then annex it in Land.",
+      firstPlotTitle: "Your first plot",
+      firstPlot: "This land is enough to grow a town. The dimmed land around it can be annexed later, once you've saved up. Open Land to see prices.",
       plotBoughtTitle: "Land annexed",
       plotBought: "The plot is part of the city. You can build on it.",
       noPoliticalCapital:

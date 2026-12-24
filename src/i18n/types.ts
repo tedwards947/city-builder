@@ -343,6 +343,8 @@ export interface TranslationSchema {
       reservedFreeway: string;
       reservedRail: string;
       unowned: string;
+      firstPlotTitle: string;
+      firstPlot: string;
       plotBoughtTitle: string;
       plotBought: string;
       noPoliticalCapital: string;

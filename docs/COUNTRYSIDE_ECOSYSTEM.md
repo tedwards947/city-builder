@@ -2,7 +2,7 @@
 
 *Design by ENGINE (prototype on branch `engine-ecosystem`), copied to main by the PM on 2026-12-14 for the owner to answer section 11 inline. Nothing here is built on main yet.*
 
-Engine design note, 2026-12-14. **Status: a proposal with a working prototype (branch `engine-ecosystem`). Nothing here is in the game. The owner decides; the build follows.** Everything is behind `?annex=1`.
+Engine design note, 2026-12-14. **Status: a proposal with a working prototype (branch `engine-ecosystem`). Nothing here is in the game. The owner decides; the build follows.** Everything was behind `?annex=1` when this was written; annexing has been on for every new city since 2026-12-24 (`?annex=off` turns it off).
 
 ## Why
 
