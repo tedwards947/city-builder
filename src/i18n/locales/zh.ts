@@ -702,6 +702,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       needsPrimeLand: "需要黄金地段",
       needsServices: "这里需要完整的公共服务",
       needsDockSite: "陆地上建场地，开阔水域上建码头 · X 键旋转",
+      needsDockSiteTouch: "陆地上建场地，开阔水域上建码头",
       pcIntoDebt: "会使你陷入 {pc} 的政治债务",
       pcInDebt: "政治债务",
       pcDebt: "负债",

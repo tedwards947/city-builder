@@ -512,6 +512,7 @@ export const en: TranslationSchema = {
       needsPrimeLand: "needs prime land",
       needsServices: "needs full services here",
       needsDockSite: "yard on land, docks on open water · X turns it",
+      needsDockSiteTouch: "yard on land, docks on open water",
       pcIntoDebt: "leaves you {pc} in political debt",
       pcInDebt: "in political debt",
       pcDebt: "in debt",

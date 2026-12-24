@@ -656,6 +656,7 @@
  "ui.hud.needsPrimeLand": "needs prime land",
  "ui.hud.needsServices": "needs full services here",
  "ui.hud.needsDockSite": "yard on land, docks on open water · X turns it",
+ "ui.hud.needsDockSiteTouch": "yard on land, docks on open water",
  "ui.hud.pcIntoDebt": "leaves you {pc} in political debt",
  "ui.hud.pcInDebt": "in political debt",
  "ui.hud.pcDebt": "in debt",
