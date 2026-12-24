@@ -25,6 +25,9 @@ let annexLive = false;
 /** Whether the toolbar shows the Land button: the city has land still to buy. */
 export function landViewShown(): boolean { return annexLive; }
 
+/** The city has land still to buy. */
+export function landToBuy(world: World): boolean { return !!world.annex && world.annex.owned.includes(0); }
+
 export class LandPanel {
   private readonly card: HTMLDivElement;
   private on = false;
@@ -49,7 +52,7 @@ export class LandPanel {
   get chosen(): number { return this.on ? this.plot : -1; }
 
   setView(on: boolean): void {
-    if (on && !this.hooks.getWorld().annex) on = false;
+    if (on && !landToBuy(this.hooks.getWorld())) on = false;
     if (on === this.on) return;
     this.on = on;
     this.plot = -1;
@@ -90,8 +93,8 @@ export class LandPanel {
   /** Bring the card up to date (cheap when nothing changed). */
   update(): void {
     const w = this.hooks.getWorld(), a = w.annex;
-    annexLive = !!a;
-    if (!a) {
+    annexLive = landToBuy(w);
+    if (!a || !annexLive) {   // nothing to buy (any more): no button, no view
       if (this.on) { this.on = false; this.plot = -1; this.hooks.onView(false); }
       if (this.shown !== 'hidden') { this.card.className = 'hidden'; this.shown = 'hidden'; }
       return;
