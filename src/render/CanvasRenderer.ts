@@ -357,7 +357,7 @@ export class CanvasRenderer {
   /** Draws one frame. The passes run back to front. */
   render(world: World, camera: Camera, options: RenderOptions = {}): void {
     beginFrameReport();
-    if (camera.zoom < 0.1) return;
+    if (camera.zoom < 0.02) return;
     if (options.smooth) {
       const dpr = this.ctx.getTransform().a || 1;
       const view = this._smooth.frame(camera, dpr);
