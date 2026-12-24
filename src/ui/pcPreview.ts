@@ -14,7 +14,6 @@ import { t } from '../i18n';
 import { BALANCE } from '../data/balance';
 import { buildingKindForTool } from './Toolbar';
 import { PC_SYMBOL, pcAmount } from './pcFormat';
-import { localTrustEnabled, cityGateOn, lastLocalBlock } from '../sim/localTrust';
 import { isLandmarkKind } from '../sim/landmarks';
 import { planFarmstead } from '../sim/farmland';
 import { BUILDING_FARMSTEAD } from '../sim/constants';
@@ -68,8 +67,7 @@ export function pcActionForTool(tool: Tool, tx: number, ty: number, world?: Worl
  */
 export function pcLabel(q: PcQuote, showZero = false): string {
   const parts: string[] = [];
-  // Local trust prototype with the city gate off: costs come out of the neighbourhood, so say trust, not PC.
-  if (q.cost > 0) parts.push(localTrustEnabled() && !cityGateOn() ? t('ui.hud.trustCost', { n: pcAmount(q.cost) }) : PC_SYMBOL + ' ' + pcAmount(q.cost));
+  if (q.cost > 0) parts.push(PC_SYMBOL + ' ' + pcAmount(q.cost));
   if (q.reward > 0) parts.push('+' + PC_SYMBOL + ' ' + pcAmount(q.reward));
   if (parts.length === 0 && showZero) parts.push(PC_SYMBOL + ' 0');
   return parts.join(' ');
@@ -82,11 +80,6 @@ export function pcLabel(q: PcQuote, showZero = false): string {
  * reward is a ribbon cutting, or that the cost is for closing a service.
  */
 export function pcNote(q: PcQuote, world: World): string | undefined {
-  if (!q.affordable && q.localBlocked) {
-    // The prototype's neighbourhood refused it (the toast says the same): name it, not the city's PC.
-    const b = lastLocalBlock(world);
-    return t('ui.hud.trustShort', { have: Math.max(0, Math.floor(b?.have ?? 0)), need: Math.ceil(b?.need ?? 0) });
-  }
   if (!q.affordable) return t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort');
   // What the city will owe afterwards, counting any debt it is already in.
   if (q.shortfall > 0) return t('ui.hud.pcIntoDebt', { pc: PC_SYMBOL + ' ' + pcAmount(Math.max(q.shortfall, q.cost - world.budget.politicalCapital)) });
@@ -137,7 +130,7 @@ export function hoverPcPreview(
   if (q.cost === 0 && q.reward === 0 && rings.length === 0 && !offRoad && !farm) return null;
   const quiet = action.type === 'zone' && isQuietNuisance(q);
   // A landmark's price in words ("100 political capital"): a big, rare spend, and the ◆ is explained nowhere.
-  const words = action.type === 'building' && isLandmarkKind(action.kind) && q.cost > 0 && q.reward === 0 && !(localTrustEnabled() && !cityGateOn());
+  const words = action.type === 'building' && isLandmarkKind(action.kind) && q.cost > 0 && q.reward === 0;
   const label = quiet ? '' : words ? t('ui.landmarks.pcCost', { n: pcAmount(q.cost) }) : pcLabel(q, rings.length > 0);
   return { at: tile, building: action.type === 'building' ? { kind: action.kind, tx: action.tx, ty: action.ty, rot: action.rot } : undefined, rings, tints: nuisanceTints(q), label, ok: q.affordable,
     note: farm ? [farm.newFields > 0 ? t('ui.hud.farmNewFields', { n: farm.newFields.toLocaleString('en-US') }) : t('ui.hud.farmNoNewFields'), ...(farm.connected ? [] : [t('ui.hud.farmNoStreet')])].join(' · ')

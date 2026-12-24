@@ -51,7 +51,6 @@ import { Projection, TILE_SIZE } from './Projection';
 import { resolvePalette, resolveTilePalette } from './CharacterPalette';
 import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
-import { NeighbourhoodOverlay, trustColor } from './NeighbourhoodOverlay';
 import { DistrictMap, LEAN_RGB } from './districtMap';
 import { VIBE_COLORS } from './vibeColors';
 import { ChunkCache } from './ChunkCache';
@@ -102,7 +101,7 @@ const LOT_FADED_ALPHA = 0.22;
 /** Zone and dezone tools: they act on a whole merged lot. */
 const isZoneTool = (tool: string): boolean => tool.startsWith('zone');
 
-export type MapOverlay = 'none' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'districts' | 'landValue';
+export type MapOverlay = 'none' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue';
 
 /** Everything about a frame besides the world and the camera. All optional. */
 export interface RenderOptions {
@@ -225,8 +224,6 @@ const OVERLAY_LEGENDS: Record<Exclude<MapOverlay, 'none'>, readonly (readonly [s
   crime: [['rgba(255,0,0,0.1)', 'Low'], ['rgba(255,0,0,0.4)', 'Moderate'], ['rgba(255,0,0,0.8)', 'High']],
   fire:  [['#333', 'None'], ['rgba(255,64,0,0.4)', 'Moderate'], ['rgba(255,128,0,0.8)', 'High']],
   vibe:  [],   // its own key, _drawVibeLegend
-  // Debug-only (NeighbourhoodOverlay.ts): each neighbourhood's trust; its key is built from the localised strings in _drawOverlayLegend.
-  neighbourhoods: [],
   districts: [],   // the six leans' colours, from the localised trait names in _drawOverlayLegend
   landValue: [],   // built from the localised band names in _drawOverlayLegend
   // The coverage views (render/coverageView.ts): built from the localised labels in _drawOverlayLegend.
@@ -328,7 +325,6 @@ export class CanvasRenderer {
   private _lastBurn = new Map<number, number>();
   private _lastBurnWorld: World | null = null;
   private readonly _smooth = new SmoothZoom();
-  private readonly _neighbourhoods = new NeighbourhoodOverlay();
   /** The fire, police, school and health views' coverage, baked on change (render/coverageView.ts); whether it is on this frame. */
   private readonly _coverage = new CoverageView();
   private _coverageOn = false;
@@ -463,8 +459,6 @@ export class CanvasRenderer {
     // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
     drawLeisurePins(ctx);
 
-    // 2c. The Neighbourhoods view (debug-only): cell borders, trust tints, identity labels.
-    if (overlay === 'neighbourhoods' && !bare) this._neighbourhoods.draw(ctx, world, camera, bounds, ts);
     // 2c'. The Districts view: the map dimmed, each district's wash and border (render/districtMap.ts).
     if (overlay === 'districts' && !bare && !underground) this._districtMap.drawView(ctx, world, camera, cw, ch);
     // 2c'. Fire, police, school, health: what the buildings reach (render/coverageView.ts), under their pins.
@@ -1229,10 +1223,8 @@ export class CanvasRenderer {
     ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';   // the badges leave it centred
-    const entries = overlay === 'neighbourhoods'
-      ? [[trustColor(1, 0.8), tr('ui.neighbourhoodLegend.full')], [trustColor(0.5, 0.8), tr('ui.neighbourhoodLegend.half')], [trustColor(0, 0.8), tr('ui.neighbourhoodLegend.empty')], ['rgba(255,255,255,0.85)', tr('ui.neighbourhoodLegend.edges')]] as const
-      : overlay === 'districts'
-        ? (Object.keys(LEAN_RGB) as (keyof typeof LEAN_RGB)[]).map((k) => [`rgb(${LEAN_RGB[k]})`, tr(`ui.district.trait.${k}`)] as const)
+    const entries = overlay === 'districts'
+      ? (Object.keys(LEAN_RGB) as (keyof typeof LEAN_RGB)[]).map((k) => [`rgb(${LEAN_RGB[k]})`, tr(`ui.district.trait.${k}`)] as const)
       : overlay === 'landValue'
         ? LAND_VALUE_BANDS.map(([v, key, range]) => [_landValueColors[v].replace(/,0\.62\)$/, ',0.95)'), cap(tr(key)) + ' ' + range] as const)
       : isCoverageOverlay(overlay)

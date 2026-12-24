@@ -63,7 +63,6 @@ import { NewGameDialog } from './ui/NewGameDialog';
 import { SaveLoadPanel } from './ui/SaveLoadPanel';
 import { DebtUi } from './ui/DebtUi';
 import { debtPauseDue, newDebtWatch } from './sim/debtPause';
-import { localTrustEnabled, lastLocalBlock, cellMiddle } from './sim/localTrust';
 import { hasCapacity, seatsIfOpened } from './sim/serviceCapacity';
 import { seatWords } from './ui/capacityFormat';
 import { MusicPanel } from './ui/MusicPanel';
@@ -99,7 +98,7 @@ import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
 import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
-import { DEBUG, TRUST, ANNEX } from './debug';
+import { DEBUG, ANNEX } from './debug';
 import { startAnnex, plots as annexPlots, plotAt, buyPlot, ownedMask } from './sim/annex';
 import { shapeTiles } from './render/clay/bigBuildings';
 import { LandOverlay } from './render/landOverlay';
@@ -194,19 +193,12 @@ const state = {
   politics:  undefined as PoliticsSystem | undefined,
 };
 
-// ?trust=on plays the local trust prototype (PC_DESIGN.md redesign; sim/localTrust.ts, docs/PC_OUTCOMES.md,
-// play-feel tuning after the owner's playtest): trust per neighbourhood cell, no city gate; a neighbourhood lets
-// you clear about a quarter of its homes, refills in about 30 days, and a clearance spills 0.15 onto each
-// neighbour. Only demolition is refused; projects are charged but go ahead. Text only: a row in Inspect and the
-// refusal toast. Without ?trust=on shipped play is unchanged (?debug=true alone no longer turns it on).
 // Disasters are paused: without ?debug=true every city plays with them Off, whatever its save says (sim/happenings.ts).
 if (!DEBUG) Object.assign(BALANCE.disasters, { enabled: false });
 // Named districts (sim/districts.ts) are debug-only for now: a name is permanent once given.
 if (DEBUG) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts) is behind ?annex=1 until the owner has played it. A city begun with it keeps its plots without the flag.
 if (ANNEX) Object.assign(BALANCE.annex, { enabled: true });
-if (TRUST) Object.assign((BALANCE.politicalCapital as unknown as { localTrust: object }).localTrust,
-  { enabled: true, cityGate: false, homeShare: 0.25, refillDays: 30, spill: 0.15 });
 
 // Developer tools, only with ?debug=true.
 const trafficTuning = DEBUG
@@ -574,7 +566,7 @@ let hoverTile: { tx: number; ty: number } | null = null;
 /** The last tile the pointer was over on the map (it stays when the pointer leaves for a button). */
 let lastMapTile: { tx: number; ty: number } | null = null;
 // At most one overlay is shown at a time.
-type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'districts' | 'landValue' | 'land';
+type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
 let overlay: Overlay = 'none';
 
 // A refused click or drag says why, at most once every few seconds per reason
@@ -586,14 +578,6 @@ function notifyRejected(reason: FailReason): void {
   const now = performance.now();
   if (now - (lastRejectToast[reason] ?? -Infinity) < REJECT_TOAST_MS) return;
   lastRejectToast[reason] = now;
-  // The local trust prototype (?debug=true): say which neighbourhood refused, and why.
-  const block = reason === 'politicalCapital' && localTrustEnabled() ? lastLocalBlock(state.world) : null;
-  if (block && state.world.tick - block.tick <= 1) {
-    const at = cellMiddle(state.world, block.cell);
-    toastPanel.showToast(t('ui.toast.trustRefusedTitle'),
-      t('ui.toast.trustRefused', { x: at.tx, y: at.ty, have: Math.max(0, Math.round(block.have)), need: Math.round(block.need) }), 'warning');
-    return;
-  }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
     reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : 'ui.toast.noPoliticalCapital'),

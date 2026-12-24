@@ -74,7 +74,7 @@ index.html
 ---
 
 Detailed reference (World, layers, systems order, EventBus, commands, how to add X, constants, debug tools, Balance Lab): docs/ARCHITECTURE.md — read only the section you need.
-The neighborhood prototype (local trust, its refusal toasts and Inspect rows, the Neighborhoods view) is off in every play, `?debug=true` included, until it is useful: `?trust=on` turns it on (`TRUST` in `src/debug.ts`).
+The neighborhood trust prototype (`?trust=on`: local trust per request cell, its refusal toasts and Inspect rows, the Neighborhoods view, `sim/localTrust.ts`, the trust study) was removed for 1.0 and is shelved until after it; main commit `0994c583` is the last with the code. Political capital is city-wide only. Named districts (`sim/districts.ts`) and the vibe layers stay.
 
 ---
 
