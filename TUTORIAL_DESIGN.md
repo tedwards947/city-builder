@@ -1,6 +1,6 @@
 # Tutorial: Design (rewrite, 2026-12-24)
 
-*Status: a proposal for the owner. Nothing here is built. It replaces the 2026-11-19 plan; what is kept from it is listed in part 2.*
+*Status: approved by the owner on 2026-12-24, with all three recommended picks (the practice town never becomes a real city; one scripted, harmless fire; annexing is a mention and tips). Being built behind `?tutorial=new`; the old tutorial is what players get until the new one plays from start to finish. It replaces the 2026-11-19 plan; what is kept from it is listed in part 2.*
 
 ## 1. The two-minute page
 
@@ -35,10 +35,9 @@ English, desktop wording. On a phone "scroll" becomes "pinch", and card 2 adds "
 
 **Length:** about 6 minutes with a mouse, 8 to 9 on a phone (estimates, not measured). The old one was 13 cards and about 10 minutes.
 
-**Dimmed buttons** (owner, 2026-12-24): in the practice town, every toolbar button a card has not yet introduced is dimmed. A button brightens when its card arrives and stays bright. Dimmed buttons still work, so nothing is blocked.
+**Dimmed buttons** (owner, 2026-12-24): in the practice town, every toolbar button a card has not yet introduced is dimmed. A button brightens when its card arrives and stays bright. Dimmed buttons still work, so nothing is blocked. The first real city has no dimming.
 
 ### Then, in the real city
-- **Dimmed buttons** (owner, 2026-12-24): in the first real city, a toolbar button is dimmed until the player first uses it. All of them brighten when the checklist is finished or closed. Dimmed buttons still work.
 - **The checklist** (same card; one line on a phone, "Next: Homes ▸"): Street from the highway · Homes · Power, water and sewage · Shops and industry · Fire station. Lines tick themselves from the state of the city, in any order. When all five are ticked it says "You're set. Next: save up for more land (open Land)." and goes away for good.
 - **Tips, once each, when the thing happens:** first plot and "you can afford a plot" (both exist), first district (exists), first resident request, first political capital charge, first jammed street.
 
@@ -53,7 +52,7 @@ English, desktop wording. On a phone "scroll" becomes "pinch", and card 2 adds "
 | Saving | The game saves itself. | Found alone |
 | Bulldoze, views, districts, parks, rail, freeways, landmarks, ordinances | A player who has the habit finds these. | Found alone |
 
-### Decisions for the owner
+### Decisions for the owner (all three approved as recommended, 2026-12-24)
 1. **Does the practice town ever become a real city?** Recommended: no. "Keep practising" leaves it a sandbox with its safe rules on and a Start my city button always showing. Today it turns into a normal game, and ENG2 found it then fails by itself (fires, then a healthcare crisis around day 47).
 2. **A real fire in the tutorial?** Recommended: yes, one scripted fire that cannot destroy or spread. First fires come about 1 minute into a real city, so this is the drill for the first thing that will go wrong. The cheaper option shows only the red risk area in the Fire view.
 3. **Annexing: one tip, or a step?** Recommended: tips only, as above. Teaching it by doing costs one more M (plots on the practice map, a practice price, the Land panel inside the card layout) and about a minute.
@@ -126,7 +125,7 @@ All checks read the city, run a few times a second, and pass at once if already 
 
 **The fire (card 8).** On entering the step, one grown lot is set alight: industry if any has grown, else a shop, else a home. While the tutorial is running a burning tile is never damaged and never spreads. On a reload the step relights it if nothing is burning and no station covers it. Outside the tutorial nothing changes.
 
-**Dimmed buttons.** A dimmed button looks quieter but is never disabled: a tap picks the tool as usual. This keeps "nothing is ever blocked" true, and it differs from a locked button, which keeps its lock. In the practice town the bright set is the buttons the cards so far have pointed at (Street, Residential, Inspect, the three utilities, the speed buttons, Commercial, Industrial, Fire station), plus Undo, the Menu and the camera. In the first real city the bright set is whatever the player has used in that city; it is saved with the city, and the dimming ends for good with the checklist. On a phone the same applies to the items inside each toolbar menu, and a menu is bright if any item in it is.
+**Dimmed buttons.** A dimmed button looks quieter but is never disabled: a tap picks the tool as usual. This keeps "nothing is ever blocked" true, and it differs from a locked button, which keeps its lock. In the practice town the bright set is the buttons the cards so far have pointed at (Street, Residential, Inspect, the three utilities, the speed buttons, Commercial, Industrial, Fire station), plus Undo, the Menu and the camera. The first real city has no dimming (owner, 2026-12-24). On a phone the same applies to the items inside each toolbar menu, and a menu is bright if any item in it is.
 
 **Skip and leave.** Every card keeps Skip step. "Leave tutorial" becomes "Skip tutorial" and goes to the end card, so every way out offers Start my city.
 
@@ -158,7 +157,7 @@ The game already shows at most two messages at once.
 | Engine | New step list with its checks, lines and progress; the scripted fire and its no-damage rule; safe rules that outlast the last card; the checklist's step list; unit tests and the scripted run from first card to last. | M |
 | ENG2 | Card: a Next button, lines under the copy, the end card's two buttons leading to New city; "Skip tutorial"; the practice town's own save slot. | M |
 | ENG2 | The checklist card in the real city, with its one-line phone form and openable lines. | M |
-| ENG2, Graphics | Dimmed toolbar buttons: the look (graphics), and which are bright in the practice town and the first city (ENG2). | S |
+| ENG2, Graphics | Dimmed toolbar buttons: the look (graphics), and which are bright in the practice town (ENG2; the list comes from the step list). | S |
 | ENG2 | Three first-time tips. Check that Inspect on an empty lot names what is missing. | S |
 | Graphics | An arrow or pulse on the burning building; the checklist's look; check the empty-lot status can be seen at phone zoom. | S |
 | HAIKU1, then CITY-ONCALL | Chinese and Japanese for about 35 strings, with a check of the batch. | S |
