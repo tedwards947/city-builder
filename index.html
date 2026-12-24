@@ -412,6 +412,13 @@
     #land-card .lc-buy:disabled { background: #3a424c; border-color: #4a525c; color: #98a2ac; cursor: default; }
     #land-card .lc-note { margin-top: 6px; font-size: 11px; color: #8d98a3; }
     body.hud-touch #land-card { left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: min(420px, calc(100vw - 20px)); }
+    /* Toasts go up under the HUD while the card is open, so they don't cover it. */
+    body.hud-touch:has(#land-card:not(.hidden)) #toast-container { top: 130px !important; bottom: auto; }
+    /* A landscape phone: a narrow card down the left, the map beside it. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      body.hud-touch #land-card { left: calc(8px + env(safe-area-inset-left, 0px)); transform: none; width: min(250px, 40vw); max-height: calc(100dvh - 68px); overflow-y: auto; }
+      body.hud-touch:has(#land-card:not(.hidden)) #toast-container { left: auto !important; right: calc(8px + env(safe-area-inset-right, 0px)); }
+    }
     #landmark-panel .lp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
     #landmark-panel .lp-x { background: none; border: 0; color: #8aa; font-size: 17px; line-height: 1; cursor: pointer; padding: 0 2px; }
     body.hud-touch #landmark-panel .lp-x { display: none; }   /* touch screens get the 44 px pane × (ui/PaneClose.ts) */

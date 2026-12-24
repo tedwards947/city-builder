@@ -11,7 +11,9 @@ export class Camera {
   zoom = 1.5;
   viewportW: number;
   viewportH: number;
-  readonly minZoom = 0.25;
+  /** Set below the usual limit while the Land view shows more than it allows (main.ts frameLand). */
+  zoomFloor = 0.25;
+  get minZoom(): number { return Math.min(0.25, this.zoomFloor); }
   readonly maxZoom = 5;
 
   constructor(viewportW: number, viewportH: number) {
@@ -62,6 +64,19 @@ export class Camera {
     if (this.zoom > fit) this.zoom = Math.max(this.minZoom, fit);
     this.x = (a.x + b.x) / 2 - this.viewportW / (2 * this.zoom);
     this.y = (a.y + b.y) / 2 - this.viewportH / (2 * this.zoom);
+  }
+
+  /**
+   * Fit a rectangle of tiles (x1/y1 exclusive) into part of the screen, zooming out past the usual limit if
+   * need be (never in). The limit stays lowered until zoomFloor is put back.
+   */
+  fitInto(x0: number, y0: number, x1: number, y1: number, area: { left: number; top: number; right: number; bottom: number }): void {
+    const a = Projection.tileToWorld(x0, y0), b = Projection.tileToWorld(x1, y1);
+    const fit = Math.min((area.right - area.left) / (b.x - a.x), (area.bottom - area.top) / (b.y - a.y));
+    this.zoom = Math.min(this.zoom, fit);
+    this.zoomFloor = this.zoom;
+    this.x = (a.x + b.x) / 2 - (area.left + area.right) / (2 * this.zoom);
+    this.y = (a.y + b.y) / 2 - (area.top + area.bottom) / (2 * this.zoom);
   }
 
   panBy(dsx: number, dsy: number): void {

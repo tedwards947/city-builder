@@ -512,3 +512,5 @@ jj. **New commercial tower art** (owner, 2026-12-09; GRAPHICS, backlog). From th
    - **Focus markers are built** (debug only): the owner places them in the showcase city with `?debug=true` (the "Focus markers" panel), saves to file, and the title tour visits them in order. See AGENT.md, Markers.
    - **Title polish is built** (owner's notes, 2026-11-19): no wiggle while the tour zooms (smooth zoom), nothing but the title panes on screen (no HUD, toasts, badges, pins or grid), and the showcase cannot fail (funds frozen; restarts from its file if it shrinks). See AGENT.md, Title screen.
    - **Title theme** (owner, later): the music session writes a short title theme for this screen.
+
+- _Done_ (2026-12-24): Land view fits your land and its neighbors on phones; landscape card at the left.
