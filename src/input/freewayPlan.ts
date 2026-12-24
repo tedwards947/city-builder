@@ -25,7 +25,7 @@ import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { TERRAIN_WATER } from '../sim/constants';
 import {
-  freewayBlocker, freewayOpenEnd, freewayShapeTiles, freewayUnlocked, hasFreeway, isFreewayCorner, isFreewayLead,
+  freewayBlocker, freewayOpenEnd, freewayShapeTiles, freewayUnlocked, hasFreeway, isFreewayCorner, isFreewayLead, freewayRunTiles,
   type FreewayShape,
 } from '../sim/freeway';
 import type { Axis, TilePos } from './dragPath';
@@ -117,8 +117,25 @@ const neg = ([x, y]: Vec): Vec => [-x, -y];
  * turns. Without one, only a start that was moved onto a run's end from off
  * its line jogs (the run is carried on beside where the drag began).
  */
-export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Axis | null = null, otherSide = false, trail: readonly TilePos[] | null = null, reach = SNAP_TILES, closeGap = true): FreewayPlan {
+export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Axis | null = null, otherSide = false, trail: readonly TilePos[] | null = null, reach = SNAP_TILES, closeGap = true, upToEnd = true): FreewayPlan {
   const rawStart = start;
+  // A drag that ends ON another run (its free end's own tile, or a tile or two into it) is drawn up to that
+  // end, which is how many people draw a join (owner's play, 2026-12-24). Only if that plan can be laid.
+  if (upToEnd && world.grid.inBounds(end.tx, end.ty) && world.grid.inBounds(start.tx, start.ty) && hasFreeway(world, end.ty * world.grid.width + end.tx) && (end.tx !== start.tx || end.ty !== start.ty)) {
+    const dx = end.tx - start.tx, dy = end.ty - start.ty;
+    const steps: [number, number][] = Math.abs(dx) >= Math.abs(dy) ? [[Math.sign(dx), 0], [0, Math.sign(dy)]] : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+    for (const [sx, sy] of steps) {
+      if (sx === 0 && sy === 0) continue;
+      for (let back = 1; back <= 3; back++) {
+        const to = { tx: end.tx - sx * back, ty: end.ty - sy * back };
+        if (!world.grid.inBounds(to.tx, to.ty) || (to.tx === start.tx && to.ty === start.ty)) break;
+        if (hasFreeway(world, to.ty * world.grid.width + to.tx)) continue;
+        const short = planFreeway(world, start, to, axis, otherSide, trail, reach, closeGap, false);
+        if (short.ok) return short;
+        break;
+      }
+    }
+  }
   const plan: FreewayPlan = { units: [], tiles: [], blocked: [], cost: 0, ok: false, affordable: false };
   const { width } = world.grid;
   const inBounds = (x: number, y: number) => world.grid.inBounds(x, y);
@@ -329,7 +346,10 @@ export function planFreeway(world: World, start: TilePos, end: TilePos, axis: Ax
       const a = [lead[0] + dir[0], lead[1] + dir[1]], b = [partner[0] + dir[0], partner[1] + dir[1]];
       if (!inBounds(a[0], a[1]) || !inBounds(b[0], b[1])) return;
       const ai = a[1] * width + a[0], bi = b[1] * width + b[0];
-      if (isFreewayLead(world, ai) && freewayOpenEnd(world, ai, linkOf(neg(dir))) === bi) { joined.add(ai); joined.add(bi); }
+      if (freewayOpenEnd(world, ai, linkOf(neg(dir))) !== bi) return;
+      // In line with a free end. Its lead may be on the other side (it cannot be seen): the build swaps that
+      // run's lines to join it (sim/freeway.ts linkFreeway), unless it is the very run this one is carried on from.
+      if (isFreewayLead(world, ai) || !extending || !freewayRunTiles(world, ai).has(si)) { joined.add(ai); joined.add(bi); }
     };
     meets(farLead, farPartner, farDir);
     if (!extending) meets(firstAt(0, 0), firstAt(0, 1), neg(d));
