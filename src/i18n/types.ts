@@ -639,6 +639,8 @@ export interface TranslationSchema {
     };
     /** Asked before a new or loaded city replaces one the player has built in (with tutorial.askCancel). */
     replaceCity: { newTitle: string; newBody: string; newStart: string; loadTitle: string; loadBody: string; loadStart: string };
+    /** The crash screen (ui/CrashScreen.ts); saved / kept / failed say what became of the city. */
+    crash: { title: string; saving: string; saved: string; kept: string; failed: string; report: string; link: string; copy: string; copied: string; fileFailed: string; reload: string; toast: string; };
     tutorial: {
       label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; close: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
       service: { police: string; fire: string; school: string; hospital: string; park: string };
