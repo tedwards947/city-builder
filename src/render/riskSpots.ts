@@ -13,11 +13,11 @@ export type Risk = 'crime' | 'fireRisk';
 export const VIEW_RISK: Partial<Record<CoverageOverlay, Risk>> = { police: 'crime', fireCover: 'fireRisk' };
 
 /**
- * Raised from / high from (0–255). Lots a station reaches stay well under `raised` (crime 28, fire risk 10 at most in
- * six measured cities). Crime is high where shops and homes stop growing; fire risk just short of where it empties buildings.
+ * Raised from / high from (0–255). Lots a station reaches stay under `raised` (fire risk 10 at most in six measured
+ * cities; crime 28, or 43 with Fast-Track Permits, which is no trouble: owner, 2026-12-24). Crime is high where shops and homes stop growing; fire risk just short of where it empties buildings.
  */
 export const RISK_BANDS: Record<Risk, { raised: number; high: number }> = {
-  crime: { raised: 40, high: BALANCE.crime.growthThreshold },
+  crime: { raised: 60, high: BALANCE.crime.growthThreshold },
   fireRisk: { raised: 40, high: BALANCE.fire.abandonThreshold - 20 },
 };
 export const RISK_COLOUR = '#d61f8c';
