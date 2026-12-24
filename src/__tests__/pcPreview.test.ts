@@ -5,7 +5,7 @@ import { milestoneText } from '../ui/MilestoneBanner';
 import { landWorld, home, homes, displacementCost, TEST_NUISANCE, withoutActionCap } from './pcTestWorld';
 import { CommandHistory } from '../commands/CommandHistory';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
-import { ROAD_STREET, BUILDING_PARK } from '../sim/constants';
+import { ROAD_STREET, BUILDING_PARK, ZONE_C, ZONE_I } from '../sim/constants';
 import type { ServiceValueConfig } from '../sim/serviceValue';
 
 // These tests check the PC formulas' own prices: the one-action limit is tested in pcActionCap.test.ts.
@@ -196,5 +196,16 @@ describe('zoning over a home', () => {
     expect(p.label).not.toBe('');
     expect(hoverPcPreview(w, 'zoneC', { tx: 9, ty: 9 })?.note).toBeUndefined();
     expect(hoverPcPreview(w, 'zoneR', { tx: 5, ty: 5 })?.note).toBeUndefined();   // already homes: nothing changes
+  });
+
+  it('says a shop or a factory goes, with no price; a ruin and its own zone say nothing', () => {
+    const w = landWorld(), i = w.grid.idx(5, 5);
+    w.setZone(5, 5, ZONE_C); w.layers.devLevel[i] = 1;
+    expect(hoverPcPreview(w, 'zoneR', { tx: 5, ty: 5 })).toMatchObject({ note: 'Removes the shop here', label: '', ok: true, warning: true });
+    expect(hoverPcPreview(w, 'zoneC', { tx: 5, ty: 5 })).toBeNull();
+    w.layers.abandoned[i] = 1;
+    expect(hoverPcPreview(w, 'zoneR', { tx: 5, ty: 5 })?.note).toBeUndefined();
+    w.setZone(6, 6, ZONE_I); w.layers.devLevel[w.grid.idx(6, 6)] = 1;
+    expect(hoverPcPreview(w, 'zoneR', { tx: 6, ty: 6 })?.note).toBe('Removes the factory here');
   });
 });

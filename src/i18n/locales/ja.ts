@@ -519,6 +519,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       pcRibbon: "テープカット",
       pcClosing: "閉鎖のため",
       rezoneHome: "ここの住宅は取り壊されます（住民：{n}人）",
+      rezoneShop: "ここの店舗は取り壊されます",
+      rezoneFactory: "ここの工場は取り壊されます",
       inDebt: "負債あり · 建設できません",
       money: "資金",
       population: "人口",

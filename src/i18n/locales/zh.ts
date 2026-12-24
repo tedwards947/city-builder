@@ -697,6 +697,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       pcRibbon: "剪彩",
       pcClosing: "关闭它所需",
       rezoneHome: "会拆除这里的住宅（居民：{n}）",
+      rezoneShop: "会拆除这里的商铺",
+      rezoneFactory: "会拆除这里的工厂",
       inDebt: "负债中 · 建造已锁定",
       money: "资金",
       population: "人口",

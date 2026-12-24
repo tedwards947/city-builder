@@ -517,6 +517,8 @@ export const en: TranslationSchema = {
       pcRibbon: "ribbon cutting",
       pcClosing: "for closing it",
       rezoneHome: "Removes the home here (residents: {n})",
+      rezoneShop: "Removes the shop here",
+      rezoneFactory: "Removes the factory here",
       inDebt: "In debt · building blocked",
       money: "Money",
       population: "Population",
