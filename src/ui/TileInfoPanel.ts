@@ -441,7 +441,7 @@ const UTILITY_OF: Record<number, { u: 'power' | 'water' | 'sewage'; large: boole
 };
 
 /** A day's running cost of a service building (fixed upkeep plus covered residents) or a plant (fixed upkeep plus units supplied). */
-function runningCostRows(world: World, kind: number, covered: number): string {
+function runningCostRows(world: World, kind: number, covered: number, connected: boolean): string {
   const day = BALANCE.ticksPerDay, charged = headcountCost(world).charged;
   const fixed = buildingUpkeep(kind) * day;
   const money = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -456,7 +456,7 @@ function runningCostRows(world: World, kind: number, covered: number): string {
   const out = util.u === 'power' ? (util.large ? BALANCE.power.largePlantOutput : BALANCE.power.plantOutput)
     : util.u === 'water' ? (util.large ? BALANCE.water.largePlantOutput : BALANCE.water.towerOutput)
     : (util.large ? BALANCE.sewage.largePlantOutput : BALANCE.sewage.plantOutput);
-  const units = supply > 0 ? out * Math.min(1, demand / supply) : 0;
+  const units = connected && supply > 0 ? out * Math.min(1, demand / supply) : 0;   // off the road it supplies nothing, and costs its upkeep alone
   return `<div class="ti-detail">${t("ui.tileInfo.plantSupplies", {n: Math.round(units).toLocaleString("en-US"), amount: money(fixed + units * perUnitCost(util.u, util.large) * charged)})}</div>`;
 }
 
@@ -923,7 +923,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       }
       const students = studentsBuildingText(world, tx, ty);   // students arriving, on a school or the university
       if (students) html += `<div class="ti-detail">${students}</div>`;
-      if (seats || UTILITY_OF[building]) html += runningCostRows(world, building, seats?.seated ?? 0);
+      if (seats || UTILITY_OF[building]) html += runningCostRows(world, building, seats?.seated ?? 0, isBuildingConnected(world, tx, ty));
       if (building === BUILDING_POWER_PLANT) {
         html += `<div class="ti-detail">${t("ui.tileInfo.output", {amount: (BALANCE.power.plantOutput).toLocaleString("en-US")})}</div>`;
       }

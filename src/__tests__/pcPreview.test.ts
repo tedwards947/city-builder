@@ -185,3 +185,16 @@ describe('political capital preview at the pointer', () => {
     expect(pcLabel({ ...q, cost: 18, reward: 3 })).toBe('◆ 18 +◆ 3');
   });
 });
+
+describe('zoning over a home', () => {
+  it('says the home goes and how many live there; bare land and other zones say nothing', () => {
+    const w = landWorld();
+    home(w, 5, 5);
+    const p = hoverPcPreview(w, 'zoneC', { tx: 5, ty: 5 })!;
+    expect(p.note).toMatch(/^Removes the home here \(residents: [1-9]\d*\)$/);
+    expect([p.ok, p.warning]).toEqual([true, true]);
+    expect(p.label).not.toBe('');
+    expect(hoverPcPreview(w, 'zoneC', { tx: 9, ty: 9 })?.note).toBeUndefined();
+    expect(hoverPcPreview(w, 'zoneR', { tx: 5, ty: 5 })?.note).toBeUndefined();   // already homes: nothing changes
+  });
+});

@@ -509,6 +509,7 @@ export const en: TranslationSchema = {
       moneyTrend: "{amount} a day",
       pcRibbon: "ribbon cutting",
       pcClosing: "for closing it",
+      rezoneHome: "Removes the home here (residents: {n})",
       inDebt: "In debt · building blocked",
       money: "Money",
       population: "Population",

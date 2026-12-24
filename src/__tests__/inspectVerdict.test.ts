@@ -63,6 +63,15 @@ describe('verdict per type', () => {
     w.stats.powerSupply = 200;
     expect(tileVerdict(w, 15, 11)!.key).toBe('ok');
   });
+  it('a plant with no road beside it does not claim to supply anything', () => {
+    const w = landWorld(32);
+    expect(w.placeBuilding(15, 20, BUILDING_POWER_PLANT)).toBe(true);
+    w.stats.powerDemand = 400; w.stats.powerSupply = 350;   // from plants elsewhere
+    expect(tileVerdict(w, 15, 20)).toMatchObject({ key: 'notConnected' });
+    expect(tileInfoHtml(w, 15, 20)).toContain('Supplying 0 units');
+    for (let x = 2; x < 28; x++) w.setRoad(x, 19, ROAD_STREET);
+    expect(tileInfoHtml(w, 15, 20)).toContain('Supplying 350 units');
+  });
   it('a station with no road is flagged', () => {
     const w = landWorld(32);
     expect(w.placeBuilding(10, 10, BUILDING_STATION)).toBe(true);

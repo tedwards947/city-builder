@@ -667,6 +667,7 @@
  "ui.hud.moneyTrend": "{amount} a day",
  "ui.hud.pcRibbon": "ribbon cutting",
  "ui.hud.pcClosing": "for closing it",
+ "ui.hud.rezoneHome": "Removes the home here (residents: {n})",
  "ui.hud.inDebt": "In debt · building blocked",
  "ui.hud.money": "Money",
  "ui.hud.population": "Population",

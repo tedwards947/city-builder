@@ -388,6 +388,7 @@ export interface TranslationSchema {
       moneyTrend: string;
       pcRibbon: string;
       pcClosing: string;
+      rezoneHome: string;
       inDebt: string;
       money: string;
       population: string;
