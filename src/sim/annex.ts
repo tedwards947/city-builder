@@ -53,6 +53,8 @@ export interface AnnexState {
   roads?: Uint8Array;
   /** The share of the map's dry land a new game began with (plotPrice's starting point). Missing in older saves: plotPrice then takes the mean plot's share per starting plot. */
   startShare?: number;
+  /** The player has been told they can afford a plot (once a city; main.ts). Saved. */
+  toldAffordable?: boolean;
   /** Goes up whenever `owned`, `farmsteads` or `roads` changes: what caches of it are keyed on. */
   version: number;
 }
@@ -639,6 +641,15 @@ export function plotBlocker(world: World, id: number, info: readonly PlotInfo[] 
   return null;
 }
 
+/** The city can buy a plot with land on it now (money and political capital), and has not bought one yet. */
+export function firstPlotAffordable(world: World): boolean {
+  const a = world.annex;
+  if (!a) return false;
+  const info = plots(world);
+  if (a.startShare !== undefined && ownedLandShare(a, info) > a.startShare + 1e-9) return false;
+  return info.some((p) => p.land > 0 && plotBlocker(world, p.id, info) === null);
+}
+
 /**
  * Buy plot `id`: it must touch owned land, and the city must have the money and the political capital. Pays both
  * and owns it from now on. NOT a command: there is no undo (owner 2026-12-12). What stands on the plot (the
@@ -663,7 +674,7 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
 }
 
 /** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */
-export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[]; startShare?: number } | undefined {
+export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[]; startShare?: number; toldAffordable?: boolean } | undefined {
   const a = world.annex;
   if (!a) return undefined;
   const runs: number[] = [];
@@ -678,7 +689,8 @@ export function packAnnex(world: World): { size: number; cols: number; rows: num
   return { size: a.size, cols: a.cols, rows: a.rows, runs, owned, ...(a.ground.some((g) => g !== 0) ? { ground: packGround(a.ground) } : {}),
     ...(a.farmsteads.length > 0 ? { farmsteads: a.farmsteads.map((f) => f.y * world.grid.width + f.x) } : {}),
     ...(a.roads ? { roads: packBits(a.roads) } : {}),
-    ...(a.startShare !== undefined ? { startShare: a.startShare } : {}) };
+    ...(a.startShare !== undefined ? { startShare: a.startShare } : {}),
+    ...(a.toldAffordable ? { toldAffordable: true } : {}) };
 }
 
 /** A 0/1 tile layer for a save: run lengths, zeros first, alternating. */
@@ -710,7 +722,7 @@ function unpackBits(raw: unknown, n: number): Uint8Array | undefined {
 
 /** A saved `annex` read back. Null (the whole map owned) if it is missing or does not fit this map: a damaged save must never lock a city out of its land. */
 export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
-  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown; farmsteads?: unknown; roads?: unknown; startShare?: unknown } | null | undefined;
+  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown; farmsteads?: unknown; roads?: unknown; startShare?: unknown; toldAffordable?: unknown } | null | undefined;
   if (!r || typeof r !== 'object' || !Array.isArray(r.runs) || r.runs.length % 2 !== 0 || !Array.isArray(r.owned)) return null;
   const size = Number(r.size), cols = Number(r.cols), rows = Number(r.rows);
   if (!Number.isInteger(size) || size < 1) return null;
@@ -736,5 +748,5 @@ export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
   const farmsteads = (Array.isArray(r.farmsteads) ? r.farmsteads : []).filter((t): t is number => Number.isInteger(t) && t >= 0 && t < tiles).map((t) => ({ x: t % W, y: Math.floor(t / W) }));
   const roads = unpackBits(r.roads, tiles);
   const startShare = typeof r.startShare === 'number' && r.startShare > 0 && r.startShare <= 1 ? r.startShare : undefined;
-  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), farmsteads, ...(roads ? { roads } : {}), ...(startShare !== undefined ? { startShare } : {}), version: 1 };
+  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), farmsteads, ...(roads ? { roads } : {}), ...(startShare !== undefined ? { startShare } : {}), ...(r.toldAffordable === true ? { toldAffordable: true } : {}), version: 1 };
 }

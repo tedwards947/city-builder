@@ -263,11 +263,13 @@ describe('building from the plan', () => {
     expect(linksOk()).toBe(true);
   });
 
-  it('a run that would end against another run\'s end out of line is refused, not left touching', () => {
+  it('a run drawn towards another run\'s end on either of its two rows joins it; it is never left touching', () => {
     expect(build(T(20, 10), T(25, 10), 'x')).toBeNull();                     // rows 10–11, west end at x 20
-    // Drawn from the far west towards it one row low (rows 11–12): its end would touch the first run's end tile.
-    const low = planFreeway(w, T(10, 11), T(19, 11), 'x');
-    expect(low.reason).toBe('touching');
+    // One row low, the pointer is on the end's second row: the run is laid in line with it (rows 10–11) and joins,
+    // whichever side its lead is on (2026-12-24).
+    const second = planFreeway(w, T(10, 11), T(19, 11), 'x');
+    expect(second.ok).toBe(true);
+    expect(second.tiles.every((t) => t.ty === 10 || t.ty === 11)).toBe(true);
     expect(planFreeway(w, T(10, 10), T(19, 10), 'x').ok).toBe(true);         // in line: fine
   });
 

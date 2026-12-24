@@ -379,8 +379,14 @@ describe('the tutorial-only rules', () => {
     let fires = 0, opened = 0;
     w.events.on('fireIgnition', () => { fires++; });
     w.events.on('requestOpened', () => { opened++; });
-    const sim = startSim(w);
-    sim.tick(DAYS * BALANCE.ticksPerDay);
+    // This stub town is needy only for its first days (its fire risk settles), so a request is asked for on day 6
+    // here whatever spawnEveryDays ships with: the test is about the tutorial's rule, not the pacing.
+    const R = BALANCE.politicalCapital.requests as { spawnEveryDays: number }, every = R.spawnEveryDays;
+    R.spawnEveryDays = 6;
+    try {
+      const sim = startSim(w);
+      sim.tick(DAYS * BALANCE.ticksPerDay);
+    } finally { R.spawnEveryDays = every; }
     expect(opened).toBeGreaterThan(0);
     expect(fires).toBeGreaterThan(0);
   });

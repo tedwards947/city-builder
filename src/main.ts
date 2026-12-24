@@ -53,7 +53,7 @@ import { SaveManager } from './persistence/SaveManager';
 import { writeLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
-import { crossingFrom, freewayLockAt } from './sim/connections';
+import { crossingFrom, freewayLockAt, lockedMouthBeside } from './sim/connections';
 import { CrashScreen } from './ui/CrashScreen';
 import { crashDetails, notOurs } from './crash/report';
 import { keepCity } from './crash/keepCity';
@@ -106,7 +106,7 @@ import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
 import { DEBUG, ANNEX, DISTRICTS } from './debug';
-import { startAnnex, plots as annexPlots, plotAt, buyPlot, ownedMask } from './sim/annex';
+import { startAnnex, plots as annexPlots, plotAt, buyPlot, ownedMask, firstPlotAffordable } from './sim/annex';
 import { shapeTiles } from './render/clay/bigBuildings';
 import { LandOverlay } from './render/landOverlay';
 import { ToolView } from './ui/toolView';
@@ -1468,6 +1468,14 @@ function smallError(err: unknown, message: string, file = ''): void {
 }
 window.addEventListener('error', (e) => smallError(e.error, e.message, e.filename));
 window.addEventListener('unhandledrejection', (e) => smallError(e.reason, String((e.reason as Error | undefined)?.message ?? e.reason)));
+// Once a city: say when the first plot can be paid for, since only the Land view shows the prices.
+setInterval(() => {
+  const world = state.world, a = world.annex;
+  if (crashed || titleUp || tutorial.active || !a || a.toldAffordable || !firstPlotAffordable(world)) return;
+  a.toldAffordable = true;
+  if (landPanel.view) return;   // already looking
+  toastPanel.showToast(t('ui.toast.affordTitle'), t('ui.toast.afford'), 'info', undefined, { ms: 20000, full: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
+}, 3000);
 
 function frame(now: number): void {
   if (crashed) return;
@@ -1663,6 +1671,30 @@ function runFrame(now: number): void {
       else {
         pcPreview ??= { at: hoverTile, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost };
         Object.assign(pcPreview, { ok: false, note, good: false, warning: false });
+      }
+    }
+  }
+  // A street that would end at a freeway's way in looks joined and is not: while it is locked, say so before it is paid for.
+  if (hoverTile && roadClassForTool(currentTool) !== undefined && !allUnowned) {
+    const opens = (roadPreview?.tiles ?? [hoverTile]).map((p) => lockedMouthBeside(state.world, p.tx, p.ty)).find((n) => n > 0);
+    if (opens) {
+      const note = t('ui.toast.freewayLockedShort', { n: opens.toLocaleString('en-US') });
+      if (roadPreview) { if (!roadPreview.pc?.note) roadPreview.pc = { ...(roadPreview.pc ?? { text: '', ok: true }), note }; }
+      else if (!pcPreview?.note) {
+        pcPreview ??= { at: hoverTile, rings: [], tints: [], label: '', ok: true, money: toolPrice(currentTool).cost };
+        Object.assign(pcPreview, { note, warning: true });
+      }
+    }
+  }
+  // A street that would end at a freeway's way in looks joined and is not: while it is locked, say so before it is paid for.
+  if (hoverTile && roadClassForTool(currentTool) !== undefined && !allUnowned) {
+    const opens = (roadPreview?.tiles ?? [hoverTile]).map((p) => lockedMouthBeside(state.world, p.tx, p.ty)).find((n) => n > 0);
+    if (opens) {
+      const note = t('ui.toast.freewayLockedShort', { n: opens.toLocaleString('en-US') });
+      if (roadPreview) { if (!roadPreview.pc?.note) roadPreview.pc = { ...(roadPreview.pc ?? { text: '', ok: true }), note }; }
+      else if (!pcPreview?.note) {
+        pcPreview ??= { at: hoverTile, rings: [], tints: [], label: '', ok: true, money: toolPrice(currentTool).cost };
+        Object.assign(pcPreview, { note, warning: true });
       }
     }
   }

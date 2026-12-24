@@ -115,6 +115,18 @@ export function freewayLockAt(world: World, i: number | null): number {
   return locked.length ? Math.min(...locked) : 0;
 }
 
+/** The population the locked freeway mouth on or beside tile (tx, ty) opens at; 0 if there is none. */
+export function lockedMouthBeside(world: World, tx: number, ty: number): number {
+  const { width, height } = world.grid;
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = tx + dx, y = ty + dy;
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    const c = connectionOn(world, y * width + x);
+    if (c?.kind === 'freeway' && connectionLocked(world, c)) return c.unlockAt!;
+  }
+  return 0;
+}
+
 /** One step along an edge, to the second tile of a freeway point's mouth: the change in tile index. */
 function alongStep(width: number, edge: number): number {
   return edge === EDGE_N || edge === EDGE_S ? 1 : width;

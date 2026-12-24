@@ -265,7 +265,7 @@ export interface TranslationSchema {
       water: string;
     };
     paused: { chip: string; chipTouch: string; inspect: string; coverage: string };
-    land: { view: string; hint: string; hintTouch: string; buyConfirm: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string };
+    land: { view: string; hint: string; hintTouch: string; buyConfirm: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string; raises: string; allWater: string };
     toast: {
       eventStartedTitle: string;
       eventStartedMsg: string;
@@ -353,6 +353,10 @@ export interface TranslationSchema {
       reservedFreeway: string;
       /** The same, while that point is still locked. {n}: the population it opens at. */
       reservedFreewayLocked: string;
+      /** On the cost tag, for a street that would end at a locked freeway point. */
+      freewayLockedShort: string;
+      affordTitle: string;
+      afford: string;
       reservedRail: string;
       unowned: string;
       firstDistrictTitle: string;
