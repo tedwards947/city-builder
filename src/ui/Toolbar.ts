@@ -703,9 +703,14 @@ export class Toolbar {
     };
   }
 
-  /** Show a tooltip level with `el`, to the left of `beside` (the whole toolbar, or the open fly-out). */
+  /**
+   * Show a tooltip level with `el`, to the left of `beside` (the whole toolbar, or the open fly-out). Not for a finger,
+   * which cannot hover: a tap on a greyed-out row left its tooltip stuck off the screen's edge. It goes by the pointer that
+   * came, not by the screen, so a laptop with both a touchscreen and a mouse keeps its tooltips.
+   */
   private hover(el: HTMLElement, text: () => TipText | null, beside: HTMLElement = this.root): void {
-    el.addEventListener('mouseenter', () => {
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
       const tip = text();
       if (!tip) return;
       this.tip.textContent = '';
@@ -723,7 +728,7 @@ export class Toolbar {
       this.tip.style.top = Math.max(8, Math.min(r.top, window.innerHeight - this.tip.offsetHeight - 8)) + 'px';
       this.tip.classList.add('visible');
     });
-    el.addEventListener('mouseleave', () => this.hideTip());
+    el.addEventListener('pointerleave', () => this.hideTip());
   }
 
   private hideTip(): void { this.tip.classList.remove('visible'); }

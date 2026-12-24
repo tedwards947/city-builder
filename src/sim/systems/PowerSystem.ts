@@ -9,7 +9,6 @@ import { BUILDING_POWER_PLANT, BUILDING_LARGE_POWER_PLANT } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { capstoneOutputs } from '../capstones';
 import { spreadUtility, utilityDemand } from './utilityCoverage';
-import { heatDemandMult } from '../heatwave';
 import { landmarkUtilityLevels } from '../landmarkCapacity';
 
 export class PowerSystem {
@@ -22,12 +21,8 @@ export class PowerSystem {
       0, BALANCE.power.propagationRange,
     );
     // Demand from developed zones (abandoned tiles consume nothing).
-    // A heatwave raises it (sim/heatwave.ts): applied to the total here, after utilityDemand's cache, so one
-    // starting or ending needs no rebuild. Exactly 1 otherwise.
-    const heat = heatDemandMult(world);
     // Landmarks use it like zoned land of their capacity (sim/landmarkCapacity.ts): 0 with none standing.
-    const baseDemand = utilityDemand(world, 1, BALANCE.power.perDevLevel) + Math.round(landmarkUtilityLevels(world) * BALANCE.power.perDevLevel);
-    const totalDemand = heat === 1 ? baseDemand : Math.round(baseDemand * heat);
+    const totalDemand = utilityDemand(world, 1, BALANCE.power.perDevLevel) + Math.round(landmarkUtilityLevels(world) * BALANCE.power.perDevLevel);
     world.stats.powerSupply = totalSupply;
     world.stats.powerDemand = totalDemand;
 
