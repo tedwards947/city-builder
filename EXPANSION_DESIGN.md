@@ -23,6 +23,8 @@ PC finally has three uses that pull against each other: annexing, bulldozing for
 - **Edge connections come pre-built** through the countryside to the starting area and work from day one. The land around them stays unowned until bought.
 
 ## 1. Annexing (ENG3: L, with the cost included)
+
+**Status, 2026-12-24: shipped and on for every new city** (owner's OK after the playtest of the new prices). Saves from before it, the tutorial, the title city and blank maps keep their whole map. `?annex=off` turns it off for debugging. How it works is in AGENT.md.
 **Plots.** The map is cut into plots (blob-shaped, see the second round of decisions; the square options below are superseded). You may buy any plot touching land you own.
 
 | Map | Option A: map ÷ 8 (64 plots) | Option B: fixed 32×32 |

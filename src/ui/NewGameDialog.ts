@@ -10,7 +10,7 @@ export interface NewGameOptions {
   seed: number;
   waterAmount: WaterAmount;
   vegAmount:   VegAmount;
-  /** What the land round the city is mostly like (sim/countryside.ts). Only with ?annex=1; left out otherwise. */
+  /** What the land round the city is mostly like (sim/countryside.ts). Left out with ?annex=off. */
   countryside?: CountrysideKind;
   mapType:     MapType;
   /** Bare land: no water, no trees (the map for a hand-built tutorial city; ?debug=true only). */
@@ -91,7 +91,7 @@ export class NewGameDialog {
       });
     });
 
-    // Countryside: only in a game with land to buy (?annex=1).
+    // Countryside: only in a game with land to buy (not with ?annex=off).
     if (!ANNEX) this.el.querySelector<HTMLElement>('[data-country]')?.closest<HTMLElement>('.field')?.style.setProperty('display', 'none');
     this.el.querySelectorAll<HTMLButtonElement>('[data-country]').forEach(btn => {
       btn.addEventListener('click', () => {

@@ -4,7 +4,7 @@ import { pcCap } from '../sim/politics';
 import { describe, it, expect, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { TERRAIN_WATER, VEG_TREE_1 } from '../sim/constants';
+import { TERRAIN_WATER, VEG_TREE_1, ROAD_HIGHWAY } from '../sim/constants';
 import {
   annexEnabled, makePlots, startAnnex, plots, plotAt, plotNeighbors, tileOwned, ownedMask, ownedPlotCount, packAnnex, unpackAnnex, plotSideFor, startPlotsFor, plotPrice, plotBlocker, buyPlot,
 } from '../sim/annex';
@@ -416,5 +416,61 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
     const old = deserialize(snap);
     expect(old.annex!.startShare).toBeUndefined();
     for (const p of plots(old)) expect(Number.isFinite(plotPrice(old, p.id).money) && plotPrice(old, p.id).money > 0).toBe(true);
+  });
+});
+
+describe('a start a first town fits on (the sweep before annexing went on for everyone, 2026-12-24)', () => {
+  /** The size of each piece of owned dry land, per tile (0 elsewhere). */
+  function pieces(w: World): Int32Array {
+    const mask = ownedMask(w)!, W = w.grid.width, n = W * w.grid.height, T = w.layers.terrain, size = new Int32Array(n), seen = new Uint8Array(n);
+    for (let s = 0; s < n; s++) {
+      if (seen[s] || mask[s] !== 1 || T[s] === TERRAIN_WATER) continue;
+      const all = [s];
+      seen[s] = 1;
+      for (let h = 0; h < all.length; h++) {
+        const i = all[h], x = i % W;
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && !seen[j] && mask[j] === 1 && T[j] !== TERRAIN_WATER) { seen[j] = 1; all.push(j); }
+      }
+      for (const i of all) size[i] = all.length;
+    }
+    return size;
+  }
+
+  it('the highway from the edge ends on the biggest piece of the start, not on a sliver across the river', () => {
+    on();
+    // This map's highway used to stop on about 100 owned tiles cut off from the other 2,488.
+    const w = new World(128, 128, 39723, { mapType: 'river', waterAmount: 'high', countryside: 'farmland', vegAmount: 'high' });
+    startAnnex(w);
+    const size = pieces(w), biggest = Math.max(...size), mask = ownedMask(w)!;
+    let onBiggest = false;
+    for (let i = 0; i < size.length; i++) if (w.layers.roadClass[i] === ROAD_HIGHWAY && mask[i] === 1 && size[i] === biggest) onBiggest = true;
+    expect(biggest).toBeGreaterThan(2000);
+    expect(onBiggest).toBe(true);
+  });
+
+  it('an island start that is mostly sea takes a second plot, up to minStartLand of dry land', () => {
+    on();
+    const make = () => new World(128, 128, 15966, { mapType: 'island', waterAmount: 'low', countryside: 'verydry', vegAmount: 'high' });
+    const w = make();
+    startAnnex(w);
+    const dry = (x: World) => plots(x).reduce((sum, p) => sum + (p.owned ? p.land : 0), 0);
+    expect(dry(w)).toBeGreaterThanOrEqual(BALANCE.annex.minStartLand);
+    expect(w.annex!.startShare).toBeCloseTo(dry(w) / plots(w).reduce((sum, p) => sum + p.land, 0), 6);
+    // The first plot offered costs what a first plot costs: the climb starts from the land the game began with.
+    const offers = plots(w).filter((p) => !p.owned && p.neighbors.some((k) => plots(w)[k].owned)).map((p) => plotPrice(w, p.id).money);
+    expect(Math.min(...offers)).toBeLessThan(300_000);
+    Object.assign(BALANCE.annex, { minStartLand: 0 });
+    const bare = make();
+    startAnnex(bare);
+    expect(dry(bare)).toBeLessThan(600);   // what it was
+  });
+
+  it('an ordinary map still starts on one plot', () => {
+    on();
+    for (const [size, seed, mapType] of [[128, 11, 'river'], [256, 5, 'coastal'], [256, 9, 'lakes'], [256, 4, 'bay']] as const) {
+      const w = new World(size, size, seed, { mapType });
+      startAnnex(w);
+      expect(ownedPlotCount(w)).toBe(1);
+    }
   });
 });
