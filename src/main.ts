@@ -45,7 +45,7 @@ import { autoRoadPath, planAutoRoad } from './input/autoRoad';
 import { autoRailPathCached, planAutoRail } from './input/autoRail';
 import { planZoneFill } from './input/zoneFill';
 import type { ZoneMode } from './input/zoneFill';
-import { loadZoneMode, saveZoneMode } from './ui/zoneMode';
+import { loadZoneMode, saveZoneMode, zoneModeFor } from './ui/zoneMode';
 import { loadRoadMode, saveRoadMode } from './ui/RoadModeMenu';
 import { Toolbar, toolbarItems } from './ui/Toolbar';
 import { LocalStore } from './persistence/LocalStore';
@@ -603,7 +603,14 @@ const tips = new Tips(titleStore, (id) => toastPanel.showToast(t('ui.tips.title'
   { ms: 20000, full: true, keep: true, ...(id === 'jam' ? { onClick: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); } } : {}) }), () => !titleUp);
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
+// The city the zone setting was last chosen for. Checked each frame: the first city starts before the toolbar exists.
+let zoneWorld: World | null = null;
 function dimToolbar(): void {
+  if (state.world !== zoneWorld) {
+    zoneWorld = state.world;
+    zoneMode = zoneModeFor(isPractice(zoneWorld));
+    toolbar.setZoneMode(zoneMode);
+  }
   const bright = titleUp ? null : brightKeys(state.world);
   if (bright) for (const key of ALWAYS_BRIGHT) bright.add(key);
   toolbar.setBright(bright);
@@ -1039,7 +1046,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
   },
   onZoneMode: (mode) => {
     zoneMode = mode;
-    saveZoneMode(mode);
+    if (!isPractice(state.world)) saveZoneMode(mode);
   },
 });
 
