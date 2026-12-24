@@ -36,14 +36,23 @@ describe('verdict per type', () => {
     w.stats.powerSupply = w.stats.waterSupply = w.stats.sewageSupply = 10;
     expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'growing', tone: 'ok' });
     L.abandoned[i] = 1;
-    expect(tileVerdict(w, 8, 9)!.key).toMatch(/^abandoned/);
+    expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'abandoned' });          // the cause has passed: none is named
+    L.services[i] = 0; L.sewage[i] = 0;                                        // needs of the next level: never why
+    expect(tileVerdict(w, 8, 9)!.key).toBe('abandoned');
+    expect(tileInfoHtml(w, 8, 9)).toContain('Zone it again or bulldoze it');
+    L.power[i] = 0; L.water[i] = 0;
+    expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'abandonedWhy', params: { why: 'no power, no water' } });
+    L.power[i] = 1; L.water[i] = 1;
     L.fireRisk[i] = 200;
-    expect(tileVerdict(w, 8, 9)!.key).toBe('abandonedFire');
+    expect(tileVerdict(w, 8, 9)!.params).toEqual({ why: 'high fire risk' });
+    L.fire[i] = 5;
+    expect(tileVerdict(w, 8, 9)!.params).toEqual({ why: 'on fire' });
+    L.fire[i] = 0;
     L.fireRisk[i] = 0; L.crime[i] = 255;
-    expect(tileVerdict(w, 8, 9)!.key).toBe('abandonedCrime');
+    expect(tileVerdict(w, 8, 9)!.params).toEqual({ why: 'high crime' });
     const lone = landWorld(32); home(lone, 8, 9, 2);
     lone.layers.abandoned[lone.grid.idx(8, 9)] = 1;
-    expect(tileVerdict(lone, 8, 9)).toMatchObject({ key: 'abandonedNoRoad', tone: 'bad' });
+    expect(tileVerdict(lone, 8, 9)).toMatchObject({ key: 'abandonedWhy', params: { why: expect.stringMatching(/^no street or avenue/) }, tone: 'bad' });
   });
   it('a road: clear, busy, jammed by congestion', () => {
     const w = town(), i = w.grid.idx(5, 10);
@@ -62,6 +71,15 @@ describe('verdict per type', () => {
     expect(tileVerdict(w, 15, 11)).toMatchObject({ key: 'plantShort', params: { supply: '90', demand: '120' }, tone: 'bad' });
     w.stats.powerSupply = 200;
     expect(tileVerdict(w, 15, 11)!.key).toBe('ok');
+  });
+  it('a plant with no road beside it does not claim to supply anything', () => {
+    const w = landWorld(32);
+    expect(w.placeBuilding(15, 20, BUILDING_POWER_PLANT)).toBe(true);
+    w.stats.powerDemand = 400; w.stats.powerSupply = 350;   // from plants elsewhere
+    expect(tileVerdict(w, 15, 20)).toMatchObject({ key: 'notConnected' });
+    expect(tileInfoHtml(w, 15, 20)).toContain('Supplying 0 units');
+    for (let x = 2; x < 28; x++) w.setRoad(x, 19, ROAD_STREET);
+    expect(tileInfoHtml(w, 15, 20)).toContain('Supplying 350 units');
   });
   it('a station with no road is flagged', () => {
     const w = landWorld(32);

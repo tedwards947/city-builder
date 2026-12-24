@@ -76,7 +76,9 @@ export interface TranslationSchema {
         where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
-      verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedNoRoad' | 'abandonedFire' | 'abandonedCrime' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
+      cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
+      abandonedHint: string;
+      verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
       stationPlatform: string;
       maintenance: string;
       output: string;
@@ -394,6 +396,7 @@ export interface TranslationSchema {
       moneyTrend: string;
       pcRibbon: string;
       pcClosing: string;
+      rezoneHome: string;
       inDebt: string;
       money: string;
       population: string;

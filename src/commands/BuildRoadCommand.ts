@@ -119,7 +119,8 @@ export class BuildRoadCommand extends Command {
         world.events.emit('tileAbandoned', {
           tx: az.tx, ty: az.ty,
           zone: world.layers.zone[azi],
-          level: world.layers.devLevel[azi]
+          level: world.layers.devLevel[azi],
+          causes: ['noRoad'],
         });
       }
       world.events.emit('roadBuilt', { tx: this.tx, ty: this.ty, cost, displacedPopulation, pcCost: displacementCost });

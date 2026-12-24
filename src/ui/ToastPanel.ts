@@ -2,7 +2,7 @@ import { BALANCE } from '../data/balance';
 import { World } from '../sim/World';
 import type { CityEvents } from '../sim/EventBus';
 import { t } from '../i18n';
-import { BUILDING_NAME } from './TileInfoPanel';
+import { BUILDING_NAME, abandonWhy } from './TileInfoPanel';
 import { pcAmount } from './pcFormat';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { farmsteadAt } from '../sim/farmland';
@@ -193,7 +193,7 @@ export class ToastPanel {
     this.handlers['tileAbandoned'] = (p: CityEvents['tileAbandoned']) => {
       // Only notify for higher level buildings to avoid spam
       if (p.level >= 2) {
-        this.showToast(t('ui.toast.buildingAbandonedTitle'), t('ui.toast.buildingAbandonedMsg', { level: p.level, tx: p.tx, ty: p.ty }), 'warning', tile(p.tx, p.ty));
+        this.showToast(t('ui.toast.buildingAbandonedTitle'), t('ui.toast.buildingAbandonedMsg', { level: p.level, tx: p.tx, ty: p.ty, why: abandonWhy(p.causes, 2) }), 'warning', tile(p.tx, p.ty));
       }
     };
   }
