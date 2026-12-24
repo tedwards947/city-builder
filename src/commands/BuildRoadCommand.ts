@@ -9,7 +9,7 @@ import { ROAD_NONE, ROAD_STREET, ROAD_HIGHWAY, TERRAIN_WATER, ZONE_R } from '../
 import { BALANCE } from '../data/balance';
 import { trackBlocksRoad } from '../sim/rail';
 import { reservedAgainst } from '../sim/connections';
-import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, zonesCutOffByHighway, zonesCutOffByRoadLoss, changePc } from '../sim/politics';
+import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, zonesCutOffByHighway, zonesCutOffByRoadLoss, changePc, markCutOff, unmarkCutOff } from '../sim/politics';
 
 // Builds a new road OR upgrades an existing road to a higher class.
 //
@@ -57,6 +57,8 @@ export class BuildRoadCommand extends Command {
   private affectedZones: Array<{ tx: number; ty: number; snap: TileSnapshot }> = [];
   // The homes beside the tile when the road was built (tile -> level): undoing strands only those that came since.
   private homesBefore = new Map<number, number>();
+  // Shops and industry a highway here left with no road (politics.ts markCutOff).
+  private marked: number[] = [];
 
   constructor(tx: number, ty: number, targetClass = ROAD_STREET) {
     super();
@@ -107,6 +109,7 @@ export class BuildRoadCommand extends Command {
 
     const ok = world.setRoad(this.tx, this.ty, this.targetClass);
 
+    this.marked = ok ? markCutOff(world, this.affectedZones) : [];
     if (ok) {
       // Apply abandonment to affected zones
       for (const az of this.affectedZones) {
@@ -148,6 +151,11 @@ export class BuildRoadCommand extends Command {
   undo(world: World): void {
     const stranded = this.undoPcCost(world);
     if (stranded > 0) changePc(world, -stranded, 'displacement', { tx: this.tx, ty: this.ty });
+    // Taking a street back strands shops and industry as a bulldozer would: no blight reward for those ruins either.
+    const i = world.grid.idx(this.tx, this.ty);
+    const was = this.snaps?.find((s) => s.i === i)?.snap.road ?? ROAD_NONE;
+    if (isAccessRoad(world.layers.roadClass[i]) && !isAccessRoad(was)) markCutOff(world, zonesCutOffByRoadLoss(world, this.tx, this.ty));
+    unmarkCutOff(world, this.marked); this.marked = [];
     if (this.snaps) restoreTiles(world, this.snaps);
     for (const az of this.affectedZones) {
       restoreTile(world, az.tx, az.ty, az.snap);

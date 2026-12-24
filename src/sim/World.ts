@@ -270,6 +270,11 @@ export class World {
   eventClock: EventClock | null = null;
   /** The last event's result (sim/eventDays.ts), or null if there has been none. Saved. */
   lastEvent: EventResult | null = null;
+  /**
+   * Shop and industry tiles the player's own action left with no street or avenue (sim/politics.ts markCutOff):
+   * clearing their ruins pays no blight reward. Pruned once a game day. Saved.
+   */
+  cutOff: Set<number> = new Set();
   /** Named districts (sim/districts.ts): each one's anchor lot, name index and the day it formed. Saved. */
   districts: SavedDistrict[] = [];
   /** Which district each patch is in (sim/districts.ts): an index into `districts`, -1 for none; empty until first drawn. Saved. */
