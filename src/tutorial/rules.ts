@@ -29,16 +29,11 @@ export const TUTORIAL = {
   graceDays: 30,
 };
 
-/** Whether the page asks for the practice town of the 2026-12-24 design (`?tutorial=new`), while it is being built. */
-export function newTutorialAsked(): boolean {
-  try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('tutorial') === 'new'; } catch { return false; }
-}
-
 /** A step number past the end of any step list: the practice town once its tutorial is finished or left. */
 export const PRACTICE_OVER = 999;
 
-/** Make `world` the tutorial city, at the first step. `v` 2 = the practice town (by default, only when the page asks for it). */
-export function beginTutorial(world: World, v: number = newTutorialAsked() ? 2 : 1): void {
+/** Make `world` the tutorial city, at the first step. `v` 2 = the practice town; 1 = the first tutorial, which only old saves still run. */
+export function beginTutorial(world: World, v: number = 2): void {
   world.tutorial = v === 2 ? { step: 0, v: 2 } : { step: 0 };
   if (world.budget.money < TUTORIAL.startMoney) world.budget.money = TUTORIAL.startMoney;
   holdTutorial(world);

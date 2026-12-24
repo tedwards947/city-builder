@@ -81,7 +81,7 @@ describe('a rail point is open', () => {
 
   it('not in the tutorial city, and again once the tutorial ends', () => {
     station(); stub();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     expect(openRails(w)).toEqual([]);
     expect(isRailEntryTile(w, POINT)).toBe(false);
     endTutorial(w);

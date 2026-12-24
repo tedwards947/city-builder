@@ -332,7 +332,7 @@ describe('day-trippers', () => {
 describe('the tutorial city', () => {
   it('the connection is off during the tutorial and on from the moment it ends', () => {
     plaza(40); industry(60, 10);
-    beginTutorial(w);
+    beginTutorial(w, 1);
     expect(openHighways(w)).toEqual([]);
     expect(hasGateway(w)).toBe(false);
     expect(trafficVolume(traffic(), POINT)).toBe(0);

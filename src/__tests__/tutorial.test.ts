@@ -237,7 +237,7 @@ describe('the tutorial step list', () => {
     const w = stubWorld();
     street(w, 5, 16, 10);
     zone(w, ZONE_R, 5, 12, 9);
-    beginTutorial(w);
+    beginTutorial(w, 1);
     w.tutorial!.step = indexOf('services');
     return w;
   }
@@ -332,14 +332,14 @@ describe('the tutorial-only rules', () => {
   it('beginTutorial starts at the first step with generous money', () => {
     const w = stubWorld();
     w.budget.money = 300;
-    beginTutorial(w);
+    beginTutorial(w, 1);
     expect(w.tutorial).toEqual({ step: 0 });
     expect(w.budget.money).toBe(TUTORIAL.startMoney);
   });
 
   it('money has a floor, political capital stays full and no debt builds up', () => {
     const w = stubWorld();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     const sim = startSim(w);
     w.budget.money = -90_000;
     w.budget.politicalCapital = -20;
@@ -365,7 +365,7 @@ describe('the tutorial-only rules', () => {
 
   it('no request opens by itself and no fire starts, however long the tutorial takes', () => {
     const w = needyTown();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     let fires = 0;
     w.events.on('fireIgnition', () => { fires++; });
     const sim = startSim(w);
@@ -393,7 +393,7 @@ describe('the tutorial-only rules', () => {
 
   it('endTutorial ends every rule', () => {
     const w = needyTown();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     endTutorial(w);
     expect(w.tutorial).toBeUndefined();
     w.budget.money = 10;
@@ -403,7 +403,7 @@ describe('the tutorial-only rules', () => {
 
   it('a finished tutorial keeps the city safe a little longer, then ends every rule; a save keeps that', () => {
     const w = needyTown();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     let fires = 0, gone = 0;
     w.events.on('fireIgnition', () => { fires++; });
     w.events.on('tileAbandoned', () => { gone++; });
@@ -420,7 +420,7 @@ describe('the tutorial-only rules', () => {
 
   it('the step and the chosen service survive a save and a load', () => {
     const w = needyTown();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     w.tutorial!.step = indexOf('services');
     step('services').enter?.(w, ui({ inspectedTile: w.grid.idx(8, 9) }));
     const back = deserialize(serialize(w));
@@ -479,7 +479,7 @@ describe('the tutorial map', () => {
   it('can be played from the first step to the last with the ordinary commands', () => {
     const t0 = performance.now();
     const w = loadMap();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     const sim = startSim(w);
     const seen = newTutorialUi();
     const run = (cmd: BuildRoadCommand | PaintZoneCommand | PlaceBuildingCommand): void => { expect(sim.history.run(cmd)).toBe(true); };
