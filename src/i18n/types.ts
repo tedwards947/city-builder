@@ -257,22 +257,8 @@ export interface TranslationSchema {
       water: string;
     };
     paused: { chip: string; chipTouch: string; inspect: string; coverage: string };
-    festival: {
-      title: string;
-      daysLeft: string;
-      stadium: string;
-      parks: string;
-      smooth: string;
-      note: string;
-    };
     land: { view: string; hint: string; hintTouch: string; buyConfirm: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string };
     toast: {
-      festivalBidTitle: string;
-      festivalBidMsg: string;
-      festivalHeldTitle: string;
-      festivalHeldMsg: string;
-      festivalShortTitle: string;
-      festivalShortMsg: string;
       eventStartedTitle: string;
       eventStartedMsg: string;
       eventDayTitle: string;

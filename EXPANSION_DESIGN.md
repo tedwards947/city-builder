@@ -46,6 +46,9 @@ Unowned land isn't blank: it shows what you'd get.
 - What each type is worth (forest: land value and trees; water: waterfront; farmland: food; desert: cheap but plain) gives plots a reason to be chosen. This answers LATE_GAME_DESIGN.md §3 "Places worth building in".
 
 ## 3. Bid-for events (ENG3: L for the first, about M for each after)
+
+> **Shelved until after 1.0 (owner, 2026-12-24).** The festival prototype (`sim/festival.ts`, the debug Festival panel, its quest-log card and toasts) was removed from the game; the last main commit with the code is `0994c583`. Stadium event days are unchanged and still ship. Bid-for events, the county fair included (§4), are design for later.
+
 The festival prototype grows into events with **several venues**, e.g. Olympics: stadium, aquatics center, athletes' village.
 - **Bidding** costs PC and money. Winning sets targets with a deadline (as in LATE_GAME_DESIGN.md §2).
 - **Venues need room:** annex new plots or bulldoze old blocks (spending PC on displacement).
@@ -80,6 +83,9 @@ The festival prototype grows into events with **several venues**, e.g. Olympics:
   - A farmers market is a smaller, repeating version.
 
 ## 4. The county fair, in detail (PM, 2026-12-13; numbers are placeholders for ENGINEER 3)
+
+> **Shelved until after 1.0 (owner, 2026-12-24).** The festival prototype this builds on was removed; the last main commit with its code is `0994c583`.
+
 The first event most players see. Small, friendly, and a test of the event framework before the big ones. It reuses the festival prototype (docs/FESTIVAL_PROTOTYPE.md) and takes its lessons: a festival week, not one dice roll; judge on fans who arrive.
 
 **Unlock and bid.** At the 20k City rung, a quest-log card offers "Host the county fair". Bidding costs $25k and 10% of the PC cap. One fair at a time; after a fair, the next bid opens a game year later.

@@ -25,7 +25,6 @@ import { commuterWorkerLevels } from '../commuters';
 import { freewayNuisanceIfAny } from '../freewayNuisance';
 import { roadHierarchyOn, updateRoadFeel, roadLandValue, jamShares } from '../roadHierarchy';
 import { waterfrontOn, waterDistance, waterShare, waterfrontLandValue } from '../waterfront';
-import { festivalLift, liftAt } from '../festival';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach, countsAsPark } from '../leisure';
 import { landmarkLandValueReach } from '../landmarks';
@@ -184,8 +183,6 @@ export class LandValueSystem {
     // Waterfront (sim/waterfront.ts; prototype, off unless enabled): homes and shops near water.
     const shore = waterfrontOn() ? waterDistance(world) : null;
     const shoreShare = shore !== null ? waterShare(world) : null;   // once a pass: each fetch scans the map
-    // The festival's lift round the stadium (sim/festival.ts, debug prototype): null unless one was held.
-    const lift = festivalLift(world);
     // Green neighbours of a home (landValue.greenNeighborBonus): which building kinds are parks, once a pass.
     const green = (LV as { greenNeighborBonus?: number }).greenNeighborBonus ?? 0;
     const parkKind = new Uint8Array(256);
@@ -212,7 +209,6 @@ export class LandValueSystem {
         if (rowNear && x >= sx0 && x <= sx1) target -= cong[i] * LV.congestionPenalty * (feel !== null && zone[i] === ZONE_C ? shopJam : 1);
         if (feel !== null) target += roadLandValue(world, feel, i);
         if (shore !== null && shore[i] !== 0) target += waterfrontLandValue(world, shore, i, shoreShare!);
-        if (lift !== null) target += liftAt(lift, x, y);
         if (green !== 0 && zone[i] === ZONE_R) target += green * greenNeighbours(i, x, y, width, height, zone, roadClass, building, veg, parkKind);
         acc[i] = target;
       }

@@ -23,7 +23,7 @@ Population rungs, each with a title, a toast and a reward. The current unlocks s
 |---|---|---|
 | 1k / 5k / 10k | Village → Town | Today's early unlocks (unchanged) |
 | 20k–40k | City | Today's capstones, the first freeway points (unchanged) |
-| 80k / 120k | Big city | Freeway points 3–4 (exist). New: a festival event (§2) |
+| 80k / 120k | Big city | Freeway points 3–4 (exist). New: a festival event (§2; shelved until after 1.0) |
 | 250k | Metropolis | Expo bid (§2), a new transit tier (e.g. tram or monorail: TBD), more PC headroom |
 | 500k | Megacity | Olympics bid (§2), a top-tier landmark |
 | 1M | World city | A one-off title moment and a permanent landmark |
@@ -72,6 +72,9 @@ Once the city reaches a rung, it can **bid** for an event. Winning gives a few g
 **Why this first:** it reuses what exists (stadium events, visitor traffic, regional points, PC, the quest log, toasts), it gives the late game peaks, and it makes traffic management a goal.
 
 ### The festival, version 2 (owner, 2026-12-08)
+
+> **Shelved until after 1.0 (owner, 2026-12-24).** The festival prototype (`sim/festival.ts`, the debug Festival panel, its quest-log card and toasts) was removed from the game; the last main commit with the code is `0994c583`. Stadium event days are unchanged and still ship. This section and the festival rows elsewhere in this document are design for later.
+
 The prototype (#740, `?debug` only; ENGINEER 3's note in `docs/FESTIVAL_PROTOTYPE.md`) showed the shape works (a clear card, a countdown, a visible land value lift, "went badly" without game over) but has little going on *during* the festival and almost nothing *after*. The owner liked the plan below.
 
 **Fixes from the prototype:**

@@ -104,7 +104,6 @@ import { LandPanel } from './ui/LandPanel';
 import { setLiveCitySave } from './ui/LanguagePicker';
 import { mergeLot, mergeReport, nearestMergeable, type LotShape } from './sim/lots';
 import { MarkerPanel, markerZoomOf } from './ui/MarkerPanel';
-import { FestivalPanel } from './ui/FestivalPanel';
 import { drawMarkerPins } from './render/markerPins';
 import { TitleScreen } from './ui/TitleScreen';
 import { CameraTour } from './title/CameraTour';
@@ -598,8 +597,6 @@ const input = new InputController(
 );
 // Focus markers (sim/markers.ts), ?debug=true only: the Focus tool and the bulldozer edit them,
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
-/** ?debug=true only: the festival prototype (sim/festival.ts). */
-const festivalPanel = DEBUG ? new FestivalPanel(() => state.world, () => state.scheduler.finishTick()) : null;
 const markerPanel = DEBUG ? new MarkerPanel({
   getWorld: () => state.world,
   getHistory: () => { dropAim(); return state.history; },
@@ -1518,7 +1515,6 @@ function updatePinned(): void {
 function updatePanels(now: number): void {
   hudSeen.x = camera.x; hudSeen.y = camera.y;
   markerPanel?.update();
-  festivalPanel?.update();
   trafficTuning?.update();
   politicsTuning?.update();
   economyTuning?.update();
@@ -1542,7 +1538,6 @@ function updatePanels(now: number): void {
   }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.festival = state.world.festival?.phase === 'bid';
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();

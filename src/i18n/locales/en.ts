@@ -357,14 +357,6 @@ export const en: TranslationSchema = {
       inspect: "Game paused: numbers won't change",
       coverage: "Game paused: coverage updates when time runs",
     },
-    festival: {
-      title: "Festival",
-      daysLeft: "{n} days left",
-      stadium: "A stadium",
-      parks: "Park near the stadium: {n} of {need} tiles",
-      smooth: "Event days with no jam: {n} of {need}",
-      note: "Meet all three before the year is out.",
-    },
     land: {
       view: "Land",
       hint: "Click a plot to see what it costs to annex.",
@@ -380,12 +372,6 @@ export const en: TranslationSchema = {
       noUndo: "Annexing land cannot be undone.",
     },
     toast: {
-      festivalBidTitle: "Festival awarded",
-      festivalBidMsg: "The city won its bid. You have {days} days: a stadium, a park beside it, and event days without a jam. See the quest log.",
-      festivalHeldTitle: "Festival triumph",
-      festivalHeldMsg: "The festival was a hit. Visitors spend more for {days} days, and land near the stadium is worth more (+◆{pc}).",
-      festivalShortTitle: "Festival falls flat",
-      festivalShortMsg: "\"Half-built and gridlocked,\" say the papers. Visitors still came: a small boost for {days} days (+◆{pc}).",
       eventStartedTitle: "Kick-off",
       eventStartedMsg: "The stadium is filling up. Clear the roads around it while the game lasts.",
       eventDayTitle: "Full time",

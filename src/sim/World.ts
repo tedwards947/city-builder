@@ -6,7 +6,6 @@ import type { AnnexState } from './annex';
 import type { SavedDistrict } from './districts';
 import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
-import type { FestivalState } from './festival';
 import type { Marker } from './markers';
 import { generateConnections, reservedAgainst, type Connection } from './connections';
 import type { TutorialState } from '../tutorial/types';
@@ -271,8 +270,6 @@ export class World {
   eventClock: EventClock | null = null;
   /** The last event's result (sim/eventDays.ts), or null if there has been none. Saved. */
   lastEvent: EventResult | null = null;
-  /** The festival (sim/festival.ts; debug prototype): null unless the city bid. Not saved. */
-  festival: FestivalState | null = null;
   /** Named districts (sim/districts.ts): each one's anchor lot, name index and the day it formed. Saved. */
   districts: SavedDistrict[] = [];
   /** Which district each patch is in (sim/districts.ts): an index into `districts`, -1 for none; empty until first drawn. Saved. */

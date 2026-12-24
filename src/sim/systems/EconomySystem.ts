@@ -13,7 +13,6 @@ import { taxIncomeMult, noteIncomeBeforeTaxLevel, sampleTax } from '../tax';
 import { goodsIncomeMult } from '../goods';
 import { exportIncome } from '../seaport';
 import { connectionExportIncome, visitorSpendingIncome } from '../connectionTraffic';
-import { festivalSpendingMult } from '../festival';
 import { buildingTripIncome } from '../buildingTraffic';
 import { leisureTicketIncome } from '../leisureTraffic';
 import { eventTicketIncome } from '../eventDays';
@@ -93,7 +92,7 @@ export class EconomySystem {
     income += leisureTicketIncome(world);
     income += eventTicketIncome(world);
     income += railFareIncome(world);
-    income += visitorSpendingIncome(world) * festivalSpendingMult(world);    // shoppers from outside: 0 with no open point (× exactly 1 without a festival)
+    income += visitorSpendingIncome(world);    // shoppers from outside: 0 with no open point
     const farms = farmIncome(world);               // the fields of farmsteads with a road (sim/farmland.ts)
     if (farms > 0) income += farms;                // only in a city that has some: the sums of any other are untouched
     noteIncomeBeforeTaxLevel(world, taxBase, income - taxed);
