@@ -127,19 +127,6 @@ export class ToastPanel {
       const toast = eventDayToast(p);
       if (toast) this.showToast(toast.title, toast.text, toast.type, tile(p.tx, p.ty));
     };
-    // Big events and disasters (sim/happenings.ts): a forecast, its start, and how it ended.
-    this.handlers['happeningForecast'] = (p: CityEvents['happeningForecast']) => {
-      this.showToast(t(`ui.happenings.${p.kind}.forecastTitle`), t(`ui.happenings.${p.kind}.forecastMsg`, { days: p.days }), 'warning');
-    };
-    this.handlers['happeningStarted'] = (p: CityEvents['happeningStarted']) => {
-      this.showToast(t(`ui.happenings.${p.kind}.startedTitle`), t(`ui.happenings.${p.kind}.startedMsg`, { days: p.days }), 'alert');
-    };
-    this.handlers['happeningEnded'] = (p: CityEvents['happeningEnded']) => {
-      const key = `ui.happenings.${p.kind}.${p.success ? 'well' : 'badly'}`;
-      // In words: the ◆ sign is not explained to players anywhere (TODO copy item 15).
-      const pc = p.pc > 0 ? ' ' + t('ui.happenings.pcWon', { n: pcAmount(p.pc) }) : p.pc < 0 ? ' ' + t('ui.happenings.pcLost', { n: pcAmount(-p.pc) }) : '';
-      this.showToast(t(`${key}Title`), t(`${key}Msg`) + pc, p.success ? 'info' : 'warning');
-    };
     this.handlers['powerShortage'] = (p: CityEvents['powerShortage']) => {
       this.showToast(t('ui.toast.resourceShortage'), t('ui.toast.powerDemandExceeds', { deficit: p.deficit }), 'alert');
     };

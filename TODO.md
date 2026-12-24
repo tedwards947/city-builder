@@ -4,12 +4,10 @@ One section per area, each a ranked list (1 = do first). Each session owns its o
 
 DESIGN is the owner's list: things that need a design decision before anyone builds them. Sessions add to it only when the owner asks, and move an item into their own section once it is decided.
 
-## Owner's priorities (updated 2026-12-14)
+## Owner's priorities (updated 2026-12-24)
 Set by the owner; sessions work P0 first. The PM keeps this table current.
 
-**Next up, top of the list:** **Revisit districts with the owner** (owner + PM), as soon as annexing is settled with graphics. The owner doesn't love how named districts are presented yet (labels, Districts view, traits). Talk it through before going live or building destinations.
-
-**Current focus:** **annexing + countryside polish** (EXPANSION_DESIGN.md): annexing phase 1, countryside, farmsteads and country roads are in behind `?annex=1`. Graphics is drawing the picked countryside art (Farmland C farmsteads, Desert A scrub, Forest A) and the Farmstead button. ENG2 is doing a phone pass. The county fair is deferred until this is polished.
+**1.0 comes first (owner, 2026-12-24): see RELEASE.md.** It lists what must be settled for 1.0, who has it, and what waits until after. Where it and the table below disagree, RELEASE.md wins.
 
 | Pri | Item | Who | Status |
 |---|---|---|---|
@@ -18,19 +16,23 @@ Set by the owner; sessions work P0 first. The PM keeps this table current.
 | P0 | **Phone polish:** start zoom, toolbar + Budget overlap, a warning when a utility is off the road, no keyboard hints on touch. | ENG2; graphics (overlap) | In progress |
 | P1 | **Revisit traffic impacts** (owner, 2026-12-14). How crowds and jams feed land value, tax and PC. Stadium games currently lose money (about −$428k a game): crowd congestion lowers nearby home land value, and residential tax follows. ENG3's fix (branch `eng3/stadium-landvalue`: land value ignores the crowd except overflow ×0.25 → +$235k well-served, +$37k jammed) is **on hold** until this review. Also: jams never trigger the stuck/PC rule (eventShare 1). | PM + ENG3 → owner | On hold; analysis done (ENG3, 2026-12-14) |
 | P1 | **Early-game pressure** (CITY-ONCALL playtest #869, 2026-12-14): in a farm town to 3.6k, money never mattered ($25k → $418k); cheap sprawl was checked only by PC, fires and traffic. Owner: not an easy sprawl sim. | ENG3 lab check → PM → owner | Report only |
-| P1 | **Disasters** (grown from the heatwave idea): a family of crises (heatwave first). | PM design → owner | **Paused** (owner, 2026-12-09); hidden behind `?debug` (#863) |
 | P1 | **Make vibe matter, and explain it** (DESIGN a + y). The owner isn't sure where to head; needs design help. | PM options → owner | Design set (VIBE_DESIGN.md). **Named districts + identity strength built** (engine, 2026-12-10: `sim/districts.ts`, drawn by vibe with stable saved outlines, Historic, Inspect line; debug-only; map labels and outlines are graphics'; ENGINEER 3 tunes border stability). Next: destinations, mini-events, rare buildings, style sets. Engine next: retire `sim/identity.ts`, re-base the vibe layer's Affordable / Upscale on land value, Heritage Protection per historic district |
 | P1 | **Per-tick → per-day wording** (copy items 3 and 18). | ENG2 + HAIKU1 | Done |
 | P2 | **Event framework + festival v2** (LATE_GAME_DESIGN.md §2). | Engine (+ graphics) | Prototype #740 played; owner liked it |
 | P2 | **Marathon / parade day.** | Engine | After the framework |
 | P2 | **Company HQ moves in.** | Engine (+ art gates) | After the framework |
 | P2 | **Language switcher + Traditional Chinese** (gg). | ENG2 + HAIKU1, CITY-ONCALL QC | Switcher done (title screen); Traditional Chinese not started |
+| P2 | **Disasters** (heatwave first). | Owner to revisit | Removed for 1.0; revisit later (DISASTERS_DESIGN.md) |
 
 ## GRAPHICS
 
 Items marked [paid] need new nanobanana images (billed to the owner; ask before generating).
 
 ### Next (ranked)
+
+**1.0 touch fixes (2026-12-24):** hover tooltips go by the pointer (none for a finger, kept for a mouse on a touchscreen laptop), a greyed-out tool's reason wraps instead of running off its fly-out on a phone, the seaport's placement note has no X key on touch, and the Landmarks picker's bar to the next title shows only while a listed landmark is still locked. Next for 1.0: the 6×4 seaport's yard re-laid with the art we have (branch `gfx/seaport-relayout`; the owner picks from screenshots before a PR).
+
+**Panning refreshes the HUD less (2026-12-23, #947):** while the map pans the panels refresh at most every 250 ms, and what is pinned to the map (badge tooltip, aim buttons) still moves every frame. On a machine without a GPU most of the pan cost is Chrome copying the map layers.
 
 **Capstone art in (2026-11-21, the owner's picks over five review rounds):** Sewage Works C (Victorian pumping station), Waterworks (art deco pump house), Fire HQ C (modern, with air base), Police HQ B (brutalist), General Hospital A (teaching hospital, 6×4, no lecture drum), Nuclear A (twin towers), University B (Gothic great court, 8×8). Each one was painted from a true-scale massing guide and measured against it. Two are about 9 m over their guides, both OK'd: the hospital tower and the fire hangar roof. Trees are the game's own, placed in code (clay/capstoneArt.ts). The fire HQ's runway, tarmac and taxiway are code, so the runway follows the lot's width. The waterworks draws three intake pipes into the water beside it. Aircraft are parked for now. The Capstones toolbar shows to everyone, with locked items greyed out showing the residents needed. **Animations in** (clay/capstoneAnim.ts, look only): the police helicopter patrols the worst crime spots with its searchlight; the air ambulance flies to the sickest home (sickness, recentDeath) and lands on the street beside it; the water bomber, while anything burns, taxis out, takes off down the strip, makes a low pass with a white mist over the nearest fire, lands and taxis home. Light steam over the cooling towers and their red rim lights, the sewage works' fountain, the fire HQ's windsock and hose-tower beacon, and the roof pads' lights. All of it stops with reduced motion. The sewage tanks' bridges turn (drawn over the painted ones) and the sewage and university clocks show the player's own time of day.
 
@@ -155,6 +157,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 5. **+$10k cheat** (DESIGN d.7): _Done (#223)._
 6. **Click a toast to focus** (DESIGN d.5): _Done (#224)._
 7. **Inspect while paused** (DESIGN o): _Done (#441)._ While paused, Inspect on a zoned lot still missing power or water says "Game paused: coverage updates when time runs". Badges unchanged.
+8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
 
 ## ENGINEER 3
 

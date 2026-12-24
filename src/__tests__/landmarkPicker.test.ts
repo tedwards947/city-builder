@@ -4,8 +4,8 @@ import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
 import { landmarkKinds, landmarkRow, landmarkTool, landmarkToolKind, landmarkReleased } from '../sim/landmarks';
 import { landmarkArtUrl } from '../render/clay/landmarkArt';
-import { landmarkEntries, landmarkLines, landmarksShown, landmarkWorth, landmarkPcText, landmarkStartRung, landmarkHolds } from '../ui/LandmarkPanel';
-import { hasReachedRung } from '../sim/growthLadder';
+import { landmarkEntries, landmarkLines, landmarksShown, landmarkWorth, landmarkPcText, landmarkStartRung, landmarkHolds, landmarkNextRung } from '../ui/LandmarkPanel';
+import { hasReachedRung, nextRung } from '../sim/growthLadder';
 import { buildingKindForTool, toolPrice } from '../ui/Toolbar';
 import { buildingKindForPlacing } from '../input/InputController';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
@@ -66,6 +66,20 @@ describe('the Landmarks picker', () => {
     w.politics.peakPopulation = 120_000;                 // a Metropolis: the released ten
     expect(landmarksShown(w, false)).toBe(true);
     expect(landmarkEntries(w, false).map((e) => e.state)).toEqual(Array(10).fill('available'));
+  });
+
+  it('the bar to the next rung shows only while a listed landmark is still locked', () => {
+    const w = landWorld(48);
+    const bar = (all: boolean) => landmarkNextRung(landmarkEntries(w, all), nextRung(w))?.id;
+    w.politics.peakPopulation = 60_000;
+    expect(bar(false)).toBe('metropolis');               // Metropolis's five to come
+    w.politics.peakPopulation = 120_000;
+    expect(bar(false)).toBeUndefined();                  // all ten unlocked: no promise of more
+    expect(bar(true)).toBe('megacity');                  // ?debug lists all 21
+    w.politics.peakPopulation = 300_000;
+    expect(bar(false)).toBeUndefined();
+    w.politics.peakPopulation = 600_000;
+    expect(bar(true)).toBeUndefined();
   });
 
   it("a row's lines say what it holds and what it needs", () => {

@@ -152,6 +152,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
   return e;
 }
 
+/**
+ * The rung the picker's bar counts towards, or null for no bar: the next one, while any listed landmark is still locked.
+ * With every one unlocked the bar would promise a landmark that is not there (Megacity and World City have none released).
+ */
+export function landmarkNextRung(entries: readonly LandmarkEntry[], next: Rung | null): Rung | null {
+  return entries.some((e) => e.state === 'locked') ? next : null;
+}
+
 const rungRow = (id: string) => BALANCE.growthLadder.rungs.find((x) => x.id === id);
 const fmt = (v: number) => Math.round(v).toLocaleString('en-US');
 
@@ -220,7 +228,7 @@ export class LandmarkPanel {
     const world = this.getWorld();
     const entries = landmarkEntries(world, this.all);
     if (!this.rung) this.rung = landmarkStartRung(entries, (r) => hasReachedRung(world, r));
-    const most = mostResidents(world), next = nextRung(world);
+    const most = mostResidents(world), next = landmarkNextRung(entries, nextRung(world));
     const sig = entries.map((e) => e.kind + e.state).join(',') + '|' + this.rung + '|' + t('ui.landmarks.title') + '|' + (next ? Math.floor(most / Math.max(1, next.population / 200)) : '');
     if (sig === this.shown) return;
     this.shown = sig;

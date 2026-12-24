@@ -116,11 +116,8 @@ export interface WorldSnapshot {
   tutorial?: { step: number; service?: string; forHome?: boolean };
   /** world.connections (sim/connections.ts): the outside connection points. Added without a version bump: missing = worked out on load from the map (what already runs to the edge first). */
   connections?: { kind: string; tile: number; unlockAt?: number }[];
-  /**
-   * Happenings and the disasters setting (sim/happenings.ts). Added without a version bump, each written only
-   * when it is not the default: missing = no happening in progress, no results, disasters Off, no rest.
-   */
-  happenings?: { id: number; kind: string; phase: string; phaseStart: number; phaseEnd: number; activeTicks: number; level: string; data: Record<string, number> }[];
+  // Saves made before disasters were removed (DISASTERS_DESIGN.md) may also hold happenings, happeningResults,
+  // nextHappeningId, disasters and disasterNotBefore. They are no longer read or written.
   /**
    * world.districts (sim/districts.ts). Added without a version bump: missing = none yet; the next game day
    * forms and names them (while districts are on). The few hours of saves from #818 wrote these under
@@ -148,12 +145,8 @@ export interface WorldSnapshot {
   farms?: number[][];
   /** No longer read or written: painted farm tiles of ?annex=1 test saves from before farmsteads (2026-12-13). Fields now follow from the farmsteads (sim/farmland.ts). */
   farmland?: number[];
-  happeningResults?: { kind: string; endedTick: number; success: boolean; lines: { key: string; value: number; good: boolean }[]; pc: number }[];
-  nextHappeningId?: number;
-  disasters?: string;
   /** world.startDay: the calendar day the game began on (0–359). Added without a version bump: missing = 0 (1 Jan 1900), as every save before it. */
   startDay?: number;
-  disasterNotBefore?: number;
   /** world.eventClock (sim/eventDays.ts). Added without a version bump: missing = the first event is set from the load. */
   eventClock?: { start: number; n: number; judged: number; wanted: number; arrived: number; stuckNow: number; pc: number; pcOwed: number };
   /** The last event's result (sim/eventDays.ts). Added without a version bump: missing = none yet. */
