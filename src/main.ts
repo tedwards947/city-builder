@@ -1509,7 +1509,7 @@ function runFrame(now: number): void {
     if (econPanel.isOpen) budgetOpenAt ??= now;
     if (budgetOpenAt !== null && (!econPanel.isOpen || now - budgetOpenAt >= BUDGET_LOOK_MS)) { tutorial.ui.budgetOpened = true; budgetOpenAt = null; }
     if (overlay !== 'none' && !toolView.auto) tutorial.ui.overlayOn = true;   // one the player opened
-    tutorial.update(camera, now);
+    tutorial.update(camera, now, input.strokeOpen);
   }
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as

@@ -95,8 +95,11 @@ export class Tutorial {
     this.show();
   }
 
-  /** Call every frame. Notes camera moves at once; checks the step a few times a second. */
-  update(camera: Camera, now: number): void {
+  /**
+   * Call every frame. Notes camera moves at once; checks the step a few times a second. While `held` (a stroke
+   * not yet confirmed, ✗ can still take it back) the counts follow along but no step is passed.
+   */
+  update(camera: Camera, now: number, held = false): void {
     const world = this.world;
     if (!world || !this.cam0) return;
     if (Math.hypot(camera.x - this.cam0.x, camera.y - this.cam0.y) > PAN_PX) this.ui.panned = true;
@@ -106,7 +109,7 @@ export class Tutorial {
     const state = world.tutorial;
     if (!state) { this.stop(); return; }   // ended elsewhere
     let step = state.step;
-    while (step < this.steps.length && this.steps[step].done(world, this.ui)) step++;
+    while (!held && step < this.steps.length && this.steps[step].done(world, this.ui)) step++;
     if (step !== state.step) this.go(step);
     else {
       this.target = this.steps[step]?.target?.(world) ?? null;
