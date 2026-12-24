@@ -910,7 +910,7 @@ export const en: TranslationSchema = {
       },
       stepTouch: {
         look: "This is a practice town. Drag to look around, pinch to zoom.",
-        start: "A town starts with streets. Pick Street and drag a few blocks from the highway's end, along the marked tiles. Tap the ✓ after each street. With a tool picked, move the map with two fingers.",
+        start: "A town starts with streets. Pick Street and drag along the marked tiles, tapping ✓ after each. Two fingers move the map.",
         zone: "Pick Residential and paint zones along your street. People build the houses themselves.",
         why: "Nothing is being built. Pick Inspect and tap an empty lot to find out why.",
         utilities: "No power, no water. Build a power plant, a water tower and a sewage plant, each touching a road.",

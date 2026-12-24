@@ -7,7 +7,6 @@
 import type { World } from '../sim/World';
 import type { Camera } from '../render/Camera';
 import type { AreaHighlight } from '../render/CanvasRenderer';
-import { TILE_SIZE } from '../render/Projection';
 import { placeCard } from './cardPlacement';
 import { PRACTICE_STEPS, endDrill, newTutorialUi } from '../tutorial/steps';
 import { endTutorial } from '../tutorial/rules';
@@ -25,8 +24,8 @@ function markTutorialDone(): void {
 }
 
 const CHECK_MS = 250;
-/** How far the camera must move (world pixels) or zoom (factor) to count as looking around. */
-const PAN_PX = 3 * TILE_SIZE, ZOOM_BY = 1.15;
+/** How far the camera must move (screen pixels) or zoom (factor) to count as looking around. A drag only moves it past the input's own wobble threshold. */
+const PAN_PX = 8, ZOOM_BY = 1.15;
 
 export interface TutorialHooks {
   /** Pulse these toolbar keys (empty: none). */
@@ -128,7 +127,7 @@ export class Tutorial {
   update(camera: Camera, now: number, held = false): void {
     const world = this.world;
     if (!world || !this.cam0) return;
-    if (Math.hypot(camera.x - this.cam0.x, camera.y - this.cam0.y) > PAN_PX) this.ui.panned = true;
+    if (Math.hypot(camera.x - this.cam0.x, camera.y - this.cam0.y) * camera.zoom > PAN_PX) this.ui.panned = true;
     if (camera.zoom > this.cam0.zoom * ZOOM_BY || camera.zoom < this.cam0.zoom / ZOOM_BY) this.ui.zoomed = true;
     if (now - this.lastCheck < CHECK_MS) return;
     this.lastCheck = now;
