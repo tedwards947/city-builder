@@ -30,7 +30,9 @@ Items marked [paid] need new nanobanana images (billed to the owner; ask before 
 
 ### Next (ranked)
 
-**1.0 touch fixes (2026-12-24):** hover tooltips go by the pointer (none for a finger, kept for a mouse on a touchscreen laptop), a greyed-out tool's reason wraps instead of running off its fly-out on a phone, the seaport's placement note has no X key on touch, and the Landmarks picker's bar to the next title shows only while a listed landmark is still locked. Next for 1.0: the 6×4 seaport's yard re-laid with the art we have (branch `gfx/seaport-relayout`; the owner picks from screenshots before a PR).
+**Seaport yard re-laid (2026-12-24, owner OK'd):** the 6×4 yard has three cranes and six container blocks (4×3 yards keep their layout); the gatehouse and the office are at SCALE.md size in both (`PORT_PROPS` in `portArt.ts`).
+
+**1.0 touch fixes (2026-12-24):** hover tooltips go by the pointer (none for a finger, kept for a mouse on a touchscreen laptop), a greyed-out tool's reason wraps instead of running off its fly-out on a phone, the seaport's placement note has no X key on touch, and the Landmarks picker's bar to the next title shows only while a listed landmark is still locked.
 
 **Panning refreshes the HUD less (2026-12-23, #947):** while the map pans the panels refresh at most every 250 ms, and what is pinned to the map (badge tooltip, aim buttons) still moves every frame. On a machine without a GPU most of the pan cost is Chrome copying the map layers.
 
@@ -134,6 +136,7 @@ Standing rules (see AGENT.md): systems never loop over the whole map (`world.ind
 
 ### Done and merged
 - Festival prototype removed for 1.0 (2026-12-24): `sim/festival.ts`, the debug Festival panel, its quest-log card, toasts, strings and hooks are gone; stadium event days are unchanged. Shelved until after 1.0 (so is the P2 "Event framework + festival v2" row above); the last main commit with the code is `0994c583`.
+- Trust prototype removed for 1.0 (2026-12-24): `?trust=on`, `sim/localTrust.ts`, its toasts, Inspect rows, Neighborhoods view, balance values, strings and the trust study are gone; PC is city-wide only. Shelved until after 1.0; the last main commit with the code is `0994c583`. The trust entries under ENGINEER 3 below are history.
 - **Paused wake-ups (P0 battery, 2026-12-24):** a paused game at rest sleeps (no heartbeat draws, one wake a second instead of 26; `frameGovernor.ts` asleep state). Parked by the owner with the rest of perf tuning (1.0 focus): timed marks counted only while on screen, and one draw per finished tick (ENGINEER 3's A/B, docs/BATTERY.md). Noted, the owner's call: a paused city with cars, trains or animated buildings in view still draws 20–30 times a second, because ambient motion runs on the wall clock while paused.
 - **2×2 merged lots, phase 1 (BIG_LOTS_DESIGN.md, 2026-11-19):** the model (`sim/lots.ts`): four zone tiles at level 4 with a `lot` layer, 1.5× capacity through `popPerLevel[4]` and `levelWeight`, the whole building comes down together (bulldoze, rezone, road, building, gutting fire) with one undo and one displacement price, Inspect, a placeholder slab, the debug Merge 2×2 button. Save version 11 (no upgrade work). **Phase 2 (done):** it declines as one (abandonment, recovery, fire, highway cut-off by group; `lotsDecline.test.ts`). **Phase 3 (done):** the trigger (`LotMergeSystem`, `BALANCE.lots`, `lotsMerge.test.ts`), shipped at chance 0. **Prime-spot trigger (owner-approved 2026-11-19):** ENGINEER 3's rule and numbers are in (`primeSpot`, `jobsNearby`, spacing 4). **Switched on (owner, 2026-11-20):** `chancePerDay` 0.003 for homes and shops, `industryChancePerDay` 0.0006 for industry (ENGINEER 3). **Phase 4 (done):** audit of level readers; one way in (`doorTile`: a merged tile with no road of its own uses its building's, `lotsAccess.test.ts`); `lotCounts` for the lab. Engine work on 2×2 lots is complete.
 - **Merged pairs of shops (owner, 2026-11-20):** two top-level shops side by side merge like a 2×2 (`lot` 5/6 wide, 7/8 tall; `lotShape`, `isLotAnchor`, `canMergePair`). Homes and industry stay 2×2 only; a pair waits where a 2×2 of shops is possible. Golden unchanged. **Waiting:** pair art from graphics (the tiles keep their level-3 pictures until then).
@@ -158,6 +161,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 6. **Click a toast to focus** (DESIGN d.5): _Done (#224)._
 7. **Inspect while paused** (DESIGN o): _Done (#441)._ While paused, Inspect on a zoned lot still missing power or water says "Game paused: coverage updates when time runs". Badges unchanged.
 8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
+9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): PR 1, tooltip numbers from balance, done. PR 2, wording, next.
 
 ## ENGINEER 3
 
@@ -308,7 +312,7 @@ Player-facing text (`src/i18n/locales/en.ts`). From the 2026-11-21 copy pass: th
 ### Next (ranked)
 
 1. **Two buildings called "Park".** `toolbar.park` / `buildings.park` (3-tile range) and `toolbar.midPark` / `buildings.midPark` (2×2). Suggest renaming the service one (e.g. "Pocket park"). Also pick one group label: "Leisure" or "Parks and leisure".
-2. **Hand-typed numbers in tooltips.** `toolbarDesc.plant` (350 MW), `largePlant` (4,200 MW), `largeWater` (1,250), `largeSewage` (1,500) and the service ranges are typed in. `balance.ts` marks the large-plant outputs PLACEHOLDER. Build them from the balance values. Also drop "coal" from the plant tooltip unless the coal plant is real.
+2. **Hand-typed numbers in tooltips. Done** (ENG2, 2026-12-24): service ranges and utility outputs are filled from `balance.ts` (`toolDescParams`, `Toolbar.ts`). Four ranges had been wrong. The "coal" wording is in the copy cleanup.
 3. **One time unit for players. Done 2026-12-09 (ENG2) except the toolbar tooltips (Toolbar.ts adds "/tick" by hand: graphics, `ui.toolbar.perTick`/`perTilePerTick` with the number ×`ticksPerDay`).** Tile info says "/tick" for upkeep, output and capacity, and "/day" for running cost; the HUD and toasts use days. `Toolbar.ts` adds "/tick" by hand. "ticks" also appears in `ticksLeft`, `recentDeath` and `tileInfo.output`/`capacity`.
 4. **Demolition verb.** "Clear" (toolbar), "Demolish" (tooltips), "bulldoze" (trees tooltip, road requests), "Demolishing" (political capital text). Suggest "Bulldoze" throughout, since the tool's code name is `bulldoze`.
 5. **Spelling. Done (see 19; checked again 2026-12-09, no UK spellings left in en.ts).** Most strings are UK ("neighbourhood", "centre", "harbours"); `toolbarDesc.vibe` is US ("neighborhood"). Pick one.

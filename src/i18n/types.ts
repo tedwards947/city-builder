@@ -179,9 +179,6 @@ export interface TranslationSchema {
       pcCloseLast: string;
       pcDisplace: string;
       pcCutOff: string;
-      trustFull: string;
-      trustRefills: string;
-      trustStuck: string;
       district: string;
     };
     /** Named districts (sim/districts.ts): the six trait names, "Mixed" for none, and the name of one not yet named. */
@@ -195,7 +192,6 @@ export interface TranslationSchema {
     trafficOverlay: { stationRiders: string; stationNoRoad: string };
     landValueLegend: { tax: string };
     coverageLegend: { covered: string; outOfReach: string; schoolFull: string; hospitalFull: string; stationFull: string };
-    neighbourhoodLegend: { full: string; half: string; empty: string; edges: string; trustPct: string; fewHomes: string };
     vibeLegend: { green: string; greenUp: string; greenDown: string; egal: string; egalUp: string; egalDown: string; planned: string; plannedUp: string; plannedDown: string; strength: string; strong: string; mild: string; neutral: string; note: string };
     trafficLegend: { roads: string; track: string; commute: string; onHover: string; empty: string; free: string; busy: string; full: string; over2: string; over4: string; riders: string; overCapacity: string; short: string; long: string; cutOff: string; market: { shopping: string; jobs: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string } };
     freeway: { blocked: string; offMap: string; tooTight: string; notAnEnd: string; touching: string; halfMouth: string; upkeepPerDay: string; cloverReplaces: string; cloverReplacesHighway: string; cloverOffCenter: string; endOffEnd: string; locked: string; name: string; carries: string; notJoined: string; pieceNoFreeway: string; pieceNoRoad: string; pieceTraffic: string };
@@ -290,8 +286,6 @@ export interface TranslationSchema {
       autosaveFailedTitle: string;
       autosaveFailed: string;
       debtPausedTitle: string;
-      trustRefusedTitle: string;
-      trustRefused: string;
       debtPaused: string;
       resourceShortage: string;
       resourceRestored: string;
@@ -383,8 +377,6 @@ export interface TranslationSchema {
       pcInDebt: string;
       pcDebt: string;
       moneyTrend: string;
-      trustCost: string;
-      trustShort: string;
       pcRibbon: string;
       pcClosing: string;
       inDebt: string;
@@ -507,7 +499,6 @@ export interface TranslationSchema {
       healthMap: string;
       policeMap: string;
       fireMap: string;
-      neighbourhoodMap: string;
       districtMap: string;
       view: string;
       inspect: string;
@@ -676,7 +667,6 @@ export interface TranslationSchema {
       healthMap: string;
       policeMap: string;
       fireMap: string;
-      neighbourhoodMap: string;
       districtMap: string;
       view: string;
       inspect: string;

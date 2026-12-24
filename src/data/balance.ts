@@ -441,11 +441,11 @@ export const BALANCE = {
     event: {
       kind: 101, duration: 600, ramp: 120, drain: 120, gapMin: 1440, gapMax: 3600, firstGap: 600,
       seats: 500, fansPerLevel: 0.27, touristFans: 40, ticket: 1, reach: 120,
-      jam: { load: 1, eventShare: 1 }, pcPerStuckResident: 0.01, stuckShare: 0.25, dropAfter: 0,
+      jam: { load: 1, eventShare: 1, landValueOverflow: 0.25 }, pcPerStuckResident: 0.01, stuckShare: 0.25, dropAfter: 0,
       smooth: { minFill: 0.75, maxStuckShare: 0.06, pcShare: 0.05 },
     } as { kind: number; duration: number; ramp: number; drain: number; gapMin: number; gapMax: number; firstGap: number;
       seats: number; fansPerLevel: number; touristFans: number; ticket: number; reach: number;
-      jam: { load: number; eventShare: number }; pcPerStuckResident: number; stuckShare: number; dropAfter: number;
+      jam: { load: number; eventShare: number; landValueOverflow: number }; pcPerStuckResident: number; stuckShare: number; dropAfter: number;
       smooth: { minFill: number; maxStuckShare: number; pcShare: number } },
   },
   tax: {
@@ -1310,14 +1310,6 @@ export const BALANCE = {
     ] as { id: string; population: number }[],
   },
   politicalCapital: {
-    // Local trust, PROTOTYPE slice 1 (sim/localTrust.ts; PC_DESIGN.md redesign): each request-grid cell
-    // keeps its own trust beside the city's PC, charged where the residents live, and an action is refused
-    // when a cell can't cover its part. OFF: shipped play is unchanged. A cell holds its residents' share of
-    // the city's cap × shareMult, or `displacements` × what displacing its average home costs (at least
-    // minCap), and fills as fast as the city. cityGate false: only the cells refuse (slice 2). spill: the
-    // share of a cell's loss each of its 8 neighbours also loses (slice 3). regenMult: refill speed (1 = as the city).
-    // homeShare: a cell holds that share of what displacing all its homes costs; refillDays: a straight refill (play-feel).
-    localTrust: { enabled: false, minCap: 10, shareMult: 1, cityGate: true, displacements: 0, spill: 0, regenMult: 1, homeShare: 0, refillDays: 0 },
     // The cap at no population. Passive regeneration and the blight-clearing
     // reward stop at the cap; other one-off rewards may go over it.
     max: 150,

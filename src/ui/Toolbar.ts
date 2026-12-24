@@ -8,7 +8,6 @@
 
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
-import { TRUST } from '../debug';
 import { districtsEnabled } from '../sim/districts';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { BRUSH_RADII, landscapeBrush, setLandscapeBrush, treeChoice, setTreeChoice } from '../input/landscape';
@@ -36,7 +35,7 @@ import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
-export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'neighbourhoods' | 'districts' | 'landValue' | 'land';
+export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
 export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
@@ -222,8 +221,6 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'healthMap', icon: 'hospital', overlay: 'health', hotkey: 'b' },
     { key: 'policeMap', icon: 'police', overlay: 'police', hotkey: 'p' },
     { key: 'fireMap', icon: 'fire', overlay: 'fireCover', hotkey: 'j' },
-    // ?debug=true only: the trust and identity prototypes' neighbourhoods (render/NeighbourhoodOverlay.ts).
-    { key: 'neighbourhoodMap', icon: 'neighbourhoods', overlay: 'neighbourhoods', hotkey: 'n', shown: () => TRUST },
     // Named districts (render/districtMap.ts), while sim/districts.ts is on (?debug=true for now).
     { key: 'districtMap', icon: 'neighbourhoods', overlay: 'districts', hotkey: 'd', shown: () => districtsEnabled() },
     // U also switches it (main.ts); no hotkey here, so the key is not handled twice.
@@ -256,6 +253,20 @@ const BUILDING_KIND: Partial<Record<Tool, number>> = {
   freewayRamp: 34, freewayEnd: 35, freewayCloverleaf: 37,   // BUILDING_FREEWAY_RAMP, _END, _CLOVERLEAF (sim/constants.ts)
   farmstead: 100,   // BUILDING_FARMSTEAD (sim/farmland.ts): its price and upkeep in the tooltip
 };
+/** The numbers a tool's description states (its ui.toolbarDesc string's placeholders), read from BALANCE so they cannot go stale. */
+export function toolDescParams(tool: Tool): Record<string, string | number> | undefined {
+  const { power, water, sewage, service } = BALANCE;
+  const output: Partial<Record<Tool, number>> = {
+    power: power.plantOutput, largePower: power.largePlantOutput,
+    water: water.towerOutput, largeWater: water.largePlantOutput,
+    sewage: sewage.plantOutput, largeSewage: sewage.largePlantOutput,
+  };
+  const amount = output[tool];
+  if (amount !== undefined) return { amount: amount.toLocaleString('en-US') };
+  const range = service.coverageRange[BUILDING_KIND[tool] ?? -1];
+  return range === undefined ? undefined : { range };
+}
+
 /** Flat per-tile prices, read when asked so a change to BALANCE shows at once. */
 function flatCost(tool: Tool): number | undefined {
   const c = BALANCE.costs;
@@ -692,7 +703,7 @@ export class Toolbar {
         : earns ? labelled(PC_SYMBOL, t('ui.toolbar.pcEarns')) : undefined,
       pcNote: radius > 0 ? t('ui.toolbar.pcAvoid') : undefined,
       name: t('ui.toolbar.' + item.key),
-      desc: t('ui.toolbarDesc.' + item.key),
+      desc: t('ui.toolbarDesc.' + item.key, item.tool !== undefined ? toolDescParams(item.tool) : undefined),
       cost: price.cost,
       upkeep: price.upkeep ? labelled(t('ui.toolbar.upkeep'), price.upkeep) : undefined,
       hotkey: item.hotkey ? labelled(t('ui.toolbar.shortcut'), hotkeyLabel(item.hotkey, IS_MAC)) : undefined,

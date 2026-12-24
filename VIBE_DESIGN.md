@@ -5,7 +5,7 @@
 ## Today
 Each tile has three vibe values (egalitarian, green, planned), nudged by what the player builds (parks and trees, grid roads, even land values). Vibe tints buildings and feeds identity labels, but barely changes play. Owner, 2026-11-27: "if I wasn't the one designing this game, I wouldn't know what the heck vibe is and how it worked."
 
-Neighborhoods (cells with trust and identity labels) exist only as a debug prototype; since 2026-12-09 they're hidden behind `?trust=on` until this work makes them useful.
+Neighborhoods (cells with trust and identity labels) exist only as a debug prototype; they were removed for 1.0 on 2026-12-24 (shelved; last main commit with the code: `0994c583`).
 
 ## Decisions (owner, 2026-12-09)
 1. **Vibe is a neighborhood's personality.** It decides what a district grows into and what it wants: it unlocks local buildings and landmarks and shifts demand. The player reads it from the district's label.

@@ -1,6 +1,6 @@
 import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
-import { TOOLBAR, toolPrice, toolbarItems, hotkeyLabel, toolNuisanceRadius } from '../ui/Toolbar';
+import { TOOLBAR, toolPrice, toolbarItems, hotkeyLabel, toolNuisanceRadius, toolDescParams } from '../ui/Toolbar';
 import { TEST_NUISANCE } from './pcTestWorld';
 import type { ToolbarItem } from '../ui/Toolbar';
 import type { Tool } from '../input/InputController';
@@ -42,6 +42,15 @@ describe('toolbar list', () => {
       expect(t('ui.toolbarDesc.' + i.key)).not.toBe('ui.toolbarDesc.' + i.key);
     }
     for (const f of families) expect(t('ui.toolbar.' + f)).not.toBe('ui.toolbar.' + f);
+  });
+
+  it('fills every number a description states, from the balance values', () => {
+    for (const i of items) {
+      const desc = t('ui.toolbarDesc.' + i.key, i.tool !== undefined ? toolDescParams(i.tool) : undefined);
+      expect(desc, i.key).not.toContain('{');
+    }
+    expect(toolDescParams('school')).toEqual({ range: BALANCE.service.coverageRange[6] });
+    expect(toolDescParams('largePower')).toEqual({ amount: BALANCE.power.largePlantOutput.toLocaleString('en-US') });
   });
 
   it('gives every tool and overlay its own hotkey', () => {

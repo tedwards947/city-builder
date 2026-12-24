@@ -1,5 +1,7 @@
 # PC outcomes: do they move, and how often would a tier break?
 
+> The local trust prototype this study fed (and `scripts/trust-study.mjs`) was removed for 1.0 (2026-12-24); the last main commit with the code is `0994c583`.
+
 ENGINEER 3, 2026-11-22, for the PC redesign (PC_DESIGN.md, "Redesign in progress": tiers whose conditions are outcomes). Lab only; no game change.
 
 **Method.** Each request-grid cell (12 × 12 tiles) with at least 40 residents, sampled monthly while the planner plays on (it adds services as needed; on a saved city it builds no new blocks). The cities:

@@ -3,6 +3,8 @@
 *Status: design agreed with the game designer, ready for engine and graphics review. Implementation notes are suggestions, not a spec.*
 
 ## Redesign in progress: local trust (owner, 2026-11-22)
+
+> **Shelved until after 1.0 (owner, 2026-12-24).** The trust prototype (`?trust=on`, `sim/localTrust.ts`, the Neighborhoods view, `balance/trustStudy.ts`) was removed from the game; PC is city-wide only. The last main commit with the code is `0994c583`. Everything in this section about trust is design for later, not what ships.
 PC as built is a meter you pay from, and cities sit at the cap 85–100% of days (ENG3, docs/FLIGHT_BRIEF_2026-11-22.md). The owner: brake, currency and reward together "isn't enough to make the gameplay interesting". The missing piece is a dilemma: nobody disagrees with you. Being decided step by step:
 1. **Direction: D1, neighbourhood trust.** Each neighbourhood keeps its own goodwill instead of one city-wide number. Acting on Elm St (bulldozing, nuisance buildings, moves) spends Elm St's trust. Serving it (parks, transit, requests met) earns it. Neglected areas push back. It drops the old "one simple number" rule. Later it feeds Vibe (character per neighbourhood).
 2. **What a neighbourhood is: B,** areas bounded by avenues, highways, rail, water and the map edge, each with a generated name; trust carries over when one splits or merges. **Prototype first on A**, the existing request grid cells, to test whether local trust is fun before building borders.
