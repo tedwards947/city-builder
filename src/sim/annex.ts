@@ -441,9 +441,11 @@ export function startAnnex(world: World): void {
   const first = [...pool].sort(better)[0];
   a.owned[first.id] = 1;
   // Then, one at a time, the unowned plot touching the start with the most clear dry land.
-  for (let have = 1; have < want; have++) {
+  // …and more while the start has too little dry land for a first town (an island's landing plot can be mostly sea).
+  const dryOwned = (): number => info.reduce((sum, p) => sum + (a.owned[p.id] ? p.land : 0), 0);
+  for (let have = 1; have < want || dryOwned() < BALANCE.annex.minStartLand; have++) {
     const edge = info.filter((p) => !a.owned[p.id] && p.neighbors.some((k) => a.owned[k])).sort(better);
-    if (edge.length === 0) break;
+    if (edge.length === 0 || edge[0].clear === 0) break;
     a.owned[edge[0].id] = 1;
   }
   if (landing) {
@@ -463,7 +465,7 @@ export function startAnnex(world: World): void {
  * at once (sim/connections.ts isJoined). The tiles on land the city does not own cannot be bulldozed or built
  * on until their plot is bought (commands/owned.ts), and cost no upkeep (EconomySystem). The route is the
  * cheapest by: a step 1, over water `bridgeCost`, a turn `turnCost` (so it runs straight where it can); it ends
- * on the first dry tile of owned land, where the player takes it on. Returns the tiles laid, edge first; empty
+ * on the first dry tile of the biggest piece of owned dry land, where the player takes it on. Returns the tiles laid, edge first; empty
  * with no highway point, with the whole map owned, or if no route exists.
  */
 export function layEdgeHighway(world: World): number[] {
@@ -511,6 +513,23 @@ export function layEdgeHighway(world: World): number[] {
     }
     return [node, key];
   };
+  // The route ends on the BIGGEST piece of the city's dry land, not a sliver of it across a river from the rest.
+  const piece = new Int32Array(n);
+  let main = 0, mainSize = 0;
+  for (let s = 0, id = 0; s < n; s++) {
+    if (piece[s] !== 0 || mask[s] !== 1 || terrain[s] === TERRAIN_WATER) continue;
+    const stack = [s];
+    let size = 0;
+    piece[s] = ++id;
+    while (stack.length) {
+      const i = stack.pop()!, x = i % width;
+      size++;
+      for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) {
+        if (j >= 0 && j < n && piece[j] === 0 && mask[j] === 1 && terrain[j] !== TERRAIN_WATER) { piece[j] = id; stack.push(j); }
+      }
+    }
+    if (size > mainSize) { mainSize = size; main = id; }
+  }
   const start = point.tile * 4 + inward;
   best[start] = 0; push(start, 0);
   let end = -1;
@@ -518,7 +537,7 @@ export function layEdgeHighway(world: World): number[] {
     const [node, key] = pop();
     if (key > best[node]) continue;
     const i = node >> 2, d = node & 3;
-    if (mask[i] === 1 && terrain[i] !== TERRAIN_WATER && i !== point.tile) { end = node; break; }
+    if (piece[i] === main && main !== 0 && i !== point.tile) { end = node; break; }
     for (let nd = 0; nd < 4; nd++) {
       if (nd === ((d + 2) & 3)) continue;                           // no turning back
       if (i === point.tile && nd !== inward) continue;              // straight in from the edge
