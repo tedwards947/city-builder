@@ -78,7 +78,7 @@ export interface TranslationSchema {
       };
       cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
       abandonedHint: string;
-      verdict: Record<'growing' | 'full' | 'stuck' | 'abandoned' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
+      verdict: Record<'growing' | 'full' | 'stuck' | 'stuckPowerWater' | 'abandoned' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
       stationPlatform: string;
       maintenance: string;
       output: string;
@@ -662,7 +662,7 @@ export interface TranslationSchema {
     /** The crash screen (ui/CrashScreen.ts); saved / kept / failed say what became of the city. */
     crash: { title: string; saving: string; saved: string; kept: string; failed: string; report: string; link: string; copy: string; copied: string; fileFailed: string; reload: string; toast: string; };
     tutorial: {
-      label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; newCity: string; keep: string; back: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
+      label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; newCity: string; keep: string; back: string; next: string; skipAll: string; startCity: string; keepPractising: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
       service: { police: string; fire: string; school: string; hospital: string; park: string };
       note: { budgetRed: string; budgetBlack: string; budgetDebt: string; fireTip: string; undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string };
       progress: { streets: string; homes: string; lots: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };

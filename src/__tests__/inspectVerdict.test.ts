@@ -30,8 +30,10 @@ describe('a service with no road beside it (#923)', () => {
 describe('verdict per type', () => {
   it('a home: stuck on its first missing need; growing once all are met; abandoned with no road', () => {
     const w = town();
-    expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'stuck', tone: 'warn' });
     const i = w.grid.idx(8, 9), L = w.layers;
+    expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'stuckPowerWater', tone: 'warn' });   // both missing: both named
+    L.water[i] = 1;
+    expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'stuck', tone: 'warn' });             // one missing: that one
     L.power[i] = 1; L.water[i] = 1; L.sewage[i] = 1; L.services[i] = 1; L.education[i] = 255;
     w.stats.powerSupply = w.stats.waterSupply = w.stats.sewageSupply = 10;
     expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'growing', tone: 'ok' });

@@ -387,7 +387,7 @@ function startDrill(world: World): void {
 }
 
 /** The drill is over (a station covers the fire, or the step was skipped): every fire is out. */
-function endDrill(world: World): void {
+export function endDrill(world: World): void {
   if (world.tutorial) delete world.tutorial.fire;
   putOutFires(world);
 }
