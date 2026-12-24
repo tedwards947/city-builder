@@ -294,7 +294,7 @@ export function nextStep(world: World, ui: TutorialUi, from: number): number {
 // Ten cards and an ending, built round two failures on purpose: zoned lots
 // that stay empty until they have power and water, and one fire that does no
 // harm (sim/systems/FireSystem.ts). It is the step list of a city whose
-// `tutorial.v` is 2, which `?tutorial=new` starts while it is being built
+// `tutorial.v` is 2, which the Tutorial button starts
 // (tutorial/rules.ts). Its copy uses ids of its own, so the two lists share
 // the card's keys (ui.tutorial.step.<id>, .note.<key>, .progress.<key>).
 

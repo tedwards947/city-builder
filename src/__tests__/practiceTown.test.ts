@@ -63,7 +63,7 @@ describe('the practice town\'s step list', () => {
   });
 
   it('a city uses it only when its tutorial is version 2; the first tutorial is the default', () => {
-    const a = buildTutorialMap(); beginTutorial(a);
+    const a = buildTutorialMap(); beginTutorial(a, 1);
     expect(a.tutorial).toEqual({ step: 0 });
     expect(stepsOf(a)).toBe(TUTORIAL_STEPS);
     const b = buildTutorialMap(); beginTutorial(b, 2);
@@ -155,7 +155,7 @@ describe('the practice town\'s step list', () => {
   it('bright keys: what the cards so far have introduced; none outside the practice town or after its end', () => {
     const w = buildTutorialMap();
     expect(brightKeys(w)).toBeNull();
-    beginTutorial(w);
+    beginTutorial(w, 1);
     expect(brightKeys(w)).toBeNull();
     beginTutorial(w, 2);
     expect([...brightKeys(w)!]).toEqual(['view']);
@@ -296,7 +296,7 @@ describe('the practice town never becomes a real city', () => {
   });
 
   it('the first tutorial still ends as before', () => {
-    const w = buildTutorialMap(); beginTutorial(w);
+    const w = buildTutorialMap(); beginTutorial(w, 1);
     endTutorial(w);
     expect(w.tutorial).toBeUndefined();
   });

@@ -399,8 +399,6 @@ let titleUp = wantTitle({
 });
 /** The player's own city while the practice town is in play (null: they have none with anything in it). */
 let realCity: World | null = null;
-/** The new tutorial, until it plays from start to finish: ?tutorial=new. */
-const NEW_TUTORIAL = new URLSearchParams(location.search).get('tutorial') === 'new';
 /** The player's own city, loaded and held while the title shows (null: there is none). */
 let savedWorld: World | null = null;
 const tour = new CameraTour(camera, () => findTourSpots(state.world));
@@ -607,10 +605,7 @@ async function startTutorial(): Promise<void> {
     world = new World(64, 64, 7, { vegAmount: 'low' });
   }
   if (!world.tutorial) beginTutorial(world);
-  if (NEW_TUTORIAL) {
-    world.tutorial!.v = 2;
-    if (!await keepRealCity()) return;
-  }
+  if (isPractice(world) && !await keepRealCity()) return;
   // Open where the first street starts: on a phone the middle of the map has the highway off the screen.
   const path = streetPath(world)?.path;
   if (path && path.length > 1) {
@@ -670,7 +665,6 @@ function atRisk(): boolean {
 }
 const replaceModal = document.getElementById('tutorial-modal')!;
 const REPLACE_TEXT = {
-  tutorial: { title: 'ui.tutorial.askTitle', body: 'ui.tutorial.askBody', start: 'ui.tutorial.askStart' },
   newCity: { title: 'ui.replaceCity.newTitle', body: 'ui.replaceCity.newBody', start: 'ui.replaceCity.newStart' },
   load: { title: 'ui.replaceCity.loadTitle', body: 'ui.replaceCity.loadBody', start: 'ui.replaceCity.loadStart' },
 } as const;
@@ -688,10 +682,7 @@ function confirmReplace(kind: keyof typeof REPLACE_TEXT, go: () => void): void {
   (document.getElementById('tutorial-cancel') as HTMLButtonElement).focus();
 }
 // The practice town has its own save slot, so starting it replaces nothing.
-function askTutorial(): void {
-  if (NEW_TUTORIAL) void startTutorial();
-  else confirmReplace('tutorial', () => void startTutorial());
-}
+function askTutorial(): void { void startTutorial(); }
 const closeReplace = (): void => { replaceWith = null; replaceModal.classList.add('hidden'); };
 document.getElementById('tutorial-cancel')!.addEventListener('click', closeReplace);
 document.getElementById('tutorial-start')!.addEventListener('click', () => { const go = replaceWith; closeReplace(); go?.(); });
