@@ -392,6 +392,7 @@ export interface TranslationSchema {
       needsPrimeLand: string;
       needsServices: string;
       needsDockSite: string;
+      needsDockSiteTouch: string;
       pcIntoDebt: string;
       pcInDebt: string;
       pcDebt: string;
@@ -423,11 +424,6 @@ export interface TranslationSchema {
       high: string;
       veg: string;
       countryside: string; countryFarmland: string; countryMixed: string; countryDry: string; countryVeryDry: string;
-      disasters: string;
-      disastersOff: string;
-      disastersMild: string;
-      disastersNormal: string;
-      disastersHarsh: string;
       seed: string;
       seedPlaceholder: string;
       startGame: string;
@@ -476,27 +472,6 @@ export interface TranslationSchema {
     milestone: {
       title: string;
       body: string;
-    };
-    happenings: {
-      arrivesIn: string;
-      daysLeft: string;
-      wentWell: string;
-      wentBadly: string;
-      pcWon: string;
-      pcLost: string;
-      heatwave: {
-        name: string;
-        forecastTitle: string;
-        forecastMsg: string;
-        startedTitle: string;
-        startedMsg: string;
-        wellTitle: string;
-        wellMsg: string;
-        badlyTitle: string;
-        badlyMsg: string;
-        targets: { shortage: string; cool: string };
-        score: { shortage: string; cool: string };
-      };
     };
     landmarks: {
       freewayAccess: string;

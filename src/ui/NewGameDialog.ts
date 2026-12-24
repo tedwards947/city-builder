@@ -2,7 +2,6 @@ import type { WaterAmount, VegAmount, CountrysideKind } from '../sim/World';
 import { ANNEX } from '../debug';
 import type { MapType } from '../sim/terrainGen';
 import { DEBUG } from '../debug';
-import type { DisasterLevel } from '../sim/happenings';
 import { TUTORIAL_MAP_SIZE } from '../gen/tutorialMap';
 
 export interface NewGameOptions {
@@ -14,8 +13,6 @@ export interface NewGameOptions {
   /** What the land round the city is mostly like (sim/countryside.ts). Only with ?annex=1; left out otherwise. */
   countryside?: CountrysideKind;
   mapType:     MapType;
-  /** Disasters (DISASTERS_DESIGN.md): Off unless the player picks otherwise. */
-  disasters: DisasterLevel;
   /** Bare land: no water, no trees (the map for a hand-built tutorial city; ?debug=true only). */
   blank?: boolean;
 }
@@ -34,7 +31,6 @@ export class NewGameDialog {
   private selectedVeg: VegAmount = 'low';
   private selectedCountry: CountrysideKind = 'farmland';
   private selectedMap: MapType = 'random';
-  private selectedDisasters: DisasterLevel = 'off';
 
   private readonly onStart: (opts: NewGameOptions) => void;
 
@@ -105,16 +101,6 @@ export class NewGameDialog {
       });
     });
 
-    // Disasters: paused, so the choice shows only with ?debug=true and a new city is Off.
-    if (!DEBUG) this.el.querySelector<HTMLElement>('[data-disasters]')?.closest<HTMLElement>('.field')?.style.setProperty('display', 'none');
-    this.el.querySelectorAll<HTMLButtonElement>('[data-disasters]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        this.selectedDisasters = btn.dataset.disasters as DisasterLevel;
-        this.el.querySelectorAll('[data-disasters]').forEach(b =>
-          b.classList.toggle('active', b === btn));
-      });
-    });
-
     // Cancel
     this.el.querySelector('#ng-cancel')!.addEventListener('click', () => this.hide());
 
@@ -129,7 +115,7 @@ export class NewGameDialog {
       const seed = seedInput ? (parseInt(seedInput, 10) >>> 0) : (Math.random() * 0xFFFFFFFF) >>> 0;
       const { width, height } = SIZE_MAP[this.selectedSize];
       this.hide();
-      this.onStart({ width, height, seed, waterAmount: this.selectedWater, vegAmount: this.selectedVeg, ...(ANNEX ? { countryside: this.selectedCountry } : {}), mapType: this.selectedMap, disasters: this.selectedDisasters, ...(this.selectedSize === 'tutorial' ? { blank: true } : {}) });
+      this.onStart({ width, height, seed, waterAmount: this.selectedWater, vegAmount: this.selectedVeg, ...(ANNEX ? { countryside: this.selectedCountry } : {}), mapType: this.selectedMap, ...(this.selectedSize === 'tutorial' ? { blank: true } : {}) });
     });
   }
 }

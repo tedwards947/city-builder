@@ -9,7 +9,6 @@ import { BUILDING_WATER_TOWER, BUILDING_LARGE_WATER_PLANT } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { capstoneOutputs } from '../capstones';
 import { spreadUtility, utilityDemand } from './utilityCoverage';
-import { heatDemandMult } from '../heatwave';
 import { landmarkUtilityLevels } from '../landmarkCapacity';
 
 export class WaterSystem {
@@ -22,12 +21,8 @@ export class WaterSystem {
       0, BALANCE.water.propagationRange,
     );
     // Demand from developed zones (abandoned tiles consume nothing).
-    // A heatwave raises it (sim/heatwave.ts): applied to the total here, after utilityDemand's cache, so one
-    // starting or ending needs no rebuild. Exactly 1 otherwise.
-    const heat = heatDemandMult(world);
     // Landmarks use it like zoned land of their capacity (sim/landmarkCapacity.ts): 0 with none standing.
-    const baseDemand = utilityDemand(world, 1, BALANCE.water.perDevLevel) + Math.round(landmarkUtilityLevels(world) * BALANCE.water.perDevLevel);
-    const totalDemand = heat === 1 ? baseDemand : Math.round(baseDemand * heat);
+    const totalDemand = utilityDemand(world, 1, BALANCE.water.perDevLevel) + Math.round(landmarkUtilityLevels(world) * BALANCE.water.perDevLevel);
     world.stats.waterSupply = totalSupply;
     world.stats.waterDemand = totalDemand;
 
