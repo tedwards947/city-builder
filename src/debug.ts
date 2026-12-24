@@ -5,5 +5,9 @@
 export const ANNEX: boolean =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('annex') !== 'off';
 
+/** Named districts (sim/districts.ts; on for everyone since 1.0, owner 2026-12-24). ?districts=off turns them off: nothing forms or is named, the Vibe view is the old tint; a city's saved districts are kept. */
+export const DISTRICTS: boolean =
+  typeof location !== 'undefined' && new URLSearchParams(location.search).get('districts') !== 'off';
+
 export const DEBUG: boolean =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === 'true';
