@@ -657,6 +657,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       camera: "镜头",
       zoom: "缩放",
       polCapital: "政治资本",
+      polCapitalShort: "政治资本",
       pcFull: "已满",
       pcBonus: "加成",
       pcShort: "政治资本不足",

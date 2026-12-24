@@ -354,6 +354,7 @@ export interface TranslationSchema {
       camera: string;
       zoom: string;
       polCapital: string;
+      polCapitalShort: string;
       pcFull: string;
       pcBonus: string;
       pcShort: string;

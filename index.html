@@ -35,6 +35,19 @@
        figure in a box of its own width, and its rate beside the bar under it (not on the figure's line, so
        the rate never sets the pane's width), and a floor width the usual figures fit inside. */
     #citystats { text-align: right; min-width: 196px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+    /* The PC label, by the room beside the speed buttons: the full name; a short one (only English differs); or the ◆
+       alone. The full name stays in the page as the label read aloud. Widths measured with 1,234 / 1,500 and 100k+
+       residents, the speed bar at the left up to 600px and centred above that. */
+    #citystats .pc-short { display: none; }
+    @media (max-width: 429px), (min-width: 601px) and (max-width: 699px) {
+      #citystats { padding-left: 8px; padding-right: 8px; }
+      #citystats .pc-label { letter-spacing: 0; }
+      #citystats .pc-short { display: inline; }
+      #citystats .pc-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    }
+    @media (max-width: 374px), (min-width: 601px) and (max-width: 631px) {
+      #citystats .pc-short { display: none; }
+    }
     #pc-bar-row { display: flex; align-items: center; gap: 6px; height: 12px; margin-top: 1px; }
     #pc-bar-row #pc-bar-bg { flex: 1; min-width: 40px; margin-top: 0; }
     #stat-pc { display: inline-block; min-width: 8ch; }
@@ -170,6 +183,11 @@
       body.hud-touch .ep-btn { min-width: 34px; min-height: 34px; }
       body.hud-touch .speed { padding: 9px 8px; }
       body.hud-touch .mp-menu-item { padding: 10px 8px; }
+    }
+    /* The narrowest phones (320px): a little less speed bar, so the city pane clears it. */
+    @media (max-width: 340px) {
+      body.hud-touch #speedbar { gap: 2px; }
+      body.hud-touch .speed { min-width: 32px; padding-left: 4px; padding-right: 4px; }
     }
     /* A phone on its side: the toolbar goes four wide so Undo, Redo and Menu are not below the screen's edge. */
     @media (max-height: 500px) {
@@ -633,7 +651,7 @@
     <div id="citystats">
       <div id="stat-title" class="cs-title"></div>
       <div>
-        <span class="label" data-i18n="ui.hud.polCapital">Pol. Capital</span> <span class="value pc" id="stat-pc">100 / 100</span><span id="stat-pc-trend"></span>
+        <span class="label pc-label" data-i18n-title="ui.hud.polCapital" title="Political capital"><span aria-hidden="true">◆ </span><span class="pc-full" data-i18n="ui.hud.polCapital">Political capital</span><span class="pc-short" aria-hidden="true" data-i18n="ui.hud.polCapitalShort">Pol. Capital</span></span> <span class="value pc" id="stat-pc">100 / 100</span><span id="stat-pc-trend"></span>
         <div id="pc-bar-row"><div id="pc-bar-bg"><div id="pc-bar" style="width:100%"></div></div><span id="stat-pc-rate"></span></div>
       </div>
       <div><span class="label" data-i18n="ui.hud.money">Money</span> <span class="value money" id="stat-money">$0</span><span id="stat-money-trend"></span>

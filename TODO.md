@@ -164,7 +164,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 6. **Click a toast to focus** (DESIGN d.5): _Done (#224)._
 7. **Inspect while paused** (DESIGN o): _Done (#441)._ While paused, Inspect on a zoned lot still missing power or water says "Game paused: coverage updates when time runs". Badges unchanged.
 8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
-9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): _Done_ (#956, #961) but for the HUD label "◆ Political capital", which covers the speed buttons on phones.
+9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): _Done_ (#956, #961, and the HUD label "◆ Political capital", sized to the screen).
 
 ## ENGINEER 3
 
@@ -320,7 +320,7 @@ Player-facing text (`src/i18n/locales/en.ts`). From the 2026-11-21 copy pass: th
 4. **Demolition verb.** _Done (ENG2, 2026-12-24)._ "Clear" (toolbar), "Demolish" (tooltips), "bulldoze" (trees tooltip, road requests), "Demolishing" (political capital text). Suggest "Bulldoze" throughout, since the tool's code name is `bulldoze`.
 5. **Spelling. Done (see 19; checked again 2026-12-09, no UK spellings left in en.ts).** Most strings are UK ("neighbourhood", "centre", "harbours"); `toolbarDesc.vibe` is US ("neighborhood"). Pick one.
 6. **Warning caps.** _Done (ENG2, 2026-12-24)._ "✗ NO ROAD TO THE TERMINAL", "✗ NO ROAD TO THE STATION" and similar are all caps; "✗ NO ROAD: build…" is sentence case. Suggest caps only for state tags (ABANDONED, ON FIRE!).
-7. **Political capital label.** _Econ panel done (2026-12-24); the HUD label waits for room on phones._ "Pol. Capital" (HUD), "Pol. capital" (econ), "political capital" (tooltips, toasts). Pick one for players.
+7. **Political capital label.** _Done (ENG2, 2026-12-24)._ "Pol. Capital" (HUD), "Pol. capital" (econ), "political capital" (tooltips, toasts). Pick one for players.
 8. **"MegaDrug"** _Kept (owner, 2026-12-24)._ in `commercialBrands`. The other parody names are light ("Fruit", "Run", "StarCoffee"); this one is a drug joke. Owner's call.
 9. **Long descriptions.** `toolbarDesc.track` is about 60 words; `seaport`, `station`, `stationL`, `airport`, `trackElevated`, `trackSubway` are two or three sentences. Most descriptions are one line. Trim, and move the how-to into the tutorial or inspect text.
 
