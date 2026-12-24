@@ -276,9 +276,14 @@ function own(a: { owned: Uint8Array; count: number; version: number }, keep: num
 }
 
 /** The price rule written out again, unrounded: base × size × climb × ease (BALANCE.annex.price). */
-function expected(dryOf: number[], owned: boolean[], id: number, s0: number): number {
+/** The mean plot's dry land: of the plots at least landPlotShare dry (all of them if none is). */
+function meanLand(dryOf: number[], tilesOf: number[]): number {
+  const land = dryOf.filter((d, k) => tilesOf[k] > 0 && d >= BALANCE.annex.price.landPlotShare * tilesOf[k]);
+  return land.length ? land.reduce((x, y) => x + y, 0) / land.length : dryOf.reduce((x, y) => x + y, 0) / dryOf.length;
+}
+function expected(dryOf: number[], tilesOf: number[], owned: boolean[], id: number, s0: number): number {
   const c = BALANCE.annex.price;
-  const dry = dryOf.reduce((x, y) => x + y, 0), mean = 1 / dryOf.length, share = dryOf[id] / dry;
+  const dry = dryOf.reduce((x, y) => x + y, 0), mean = meanLand(dryOf, tilesOf) / dry, share = dryOf[id] / dry;
   const have = dryOf.reduce((x, y, k) => x + (owned[k] ? y : 0), 0) / dry;
   const s = have + share / 2 - mean / 2;
   return c.money * Math.max(c.minSize, share / mean) * Math.max(1, Math.exp(12 * (Math.min(s, 0.3) - s0))) * (1 + 3 * Math.max(0, s - 0.3));
@@ -305,11 +310,11 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
       expect(s0).toBeGreaterThan(0);
       let lastPerTile = 0;
       for (let step = 0; step < 14; step++) {
-        const info = plots(w), dryOf = info.map((p) => p.land), owned = info.map((p) => p.owned);
+        const info = plots(w), dryOf = info.map((p) => p.land), tilesOf = info.map((p) => p.tiles), owned = info.map((p) => p.owned);
         for (const p of info) {
           const price = plotPrice(w, p.id, info).money;
           expect(Number.isFinite(price) && price > 0, `${name} plot ${p.id}`).toBe(true);
-          expect(price, `${name} plot ${p.id} at step ${step}`).toBe(sig3(expected(dryOf, owned, p.id, s0)));
+          expect(price, `${name} plot ${p.id} at step ${step}`).toBe(sig3(expected(dryOf, tilesOf, owned, p.id, s0)));
           expect(price % 100).toBe(0);
           expect(shown(price), `${name} plot ${p.id}: shown is charged`).toBe(price);
           if (price >= 1_000_000) expect(price % 100_000).toBe(0);
@@ -317,7 +322,7 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
         // Buy the plot on the edge that is cheapest for its dry land: what a dry tile costs only goes up.
         const edge = info.filter((p) => !p.owned && p.land > 0 && p.neighbors.some((k) => a.owned[k]));
         if (edge.length === 0) break;
-        const perTile = (p: typeof edge[number]) => expected(dryOf, owned, p.id, s0) / Math.max(p.land, BALANCE.annex.price.minSize * dryOf.reduce((x, y) => x + y, 0) / dryOf.length);
+        const perTile = (p: typeof edge[number]) => expected(dryOf, tilesOf, owned, p.id, s0) / Math.max(p.land, BALANCE.annex.price.minSize * meanLand(dryOf, tilesOf));
         const pick = edge.sort((x, y) => perTile(x) - perTile(y))[0];
         expect(perTile(pick), `${name} step ${step}`).toBeGreaterThanOrEqual(lastPerTile);
         lastPerTile = perTile(pick);
@@ -382,6 +387,26 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
     const info = Array.from({ length: n }, (_, id) => ({ ...real[0], id, land: id === n - 1 ? 0 : 1000, tiles: 1000, owned: false }));
     a.owned = new Uint8Array(n); a.count = n; a.owned[0] = 1; a.startShare = 1000 / 9000;
     expect(plotPrice(w, n - 1, info).money).toBe(50000);
+  });
+
+  it('plots that are mostly sea are left out of the mean plot: a dry first plot off a coast costs the base', () => {
+    on();
+    const w = new World(256, 256, 3);
+    startAnnex(w);
+    const real = plots(w), a = w.annex!, n = 10;
+    // Six dry plots of 1,000 tiles and four of open sea with a few dry tiles (under landPlotShare of 1,000).
+    const few = Math.floor(BALANCE.annex.price.landPlotShare * 1000) - 1;
+    const info = Array.from({ length: n }, (_, id) => ({ ...real[0], id, land: id < 6 ? 1000 : few, tiles: 1000, owned: false }));
+    const dry = 6000 + 4 * few;
+    a.owned = new Uint8Array(n); a.count = n; a.owned[0] = 1; a.startShare = 1000 / dry;
+    // The mean is a dry plot: one costs the base, as on a map with no sea (counting the sea plots it was over twice that).
+    expect(plotPrice(w, 1, info).money).toBe(200000);
+    // A sea plot is priced by its own land against that mean, never under minSize.
+    expect(plotPrice(w, n - 1, info).money).toBe(sig3(200000 * BALANCE.annex.price.minSize));
+    // With every plot over the line the mean is every plot's, as before.
+    const allDry = info.map((p) => ({ ...p, land: 1000 }));
+    a.startShare = 0.1;
+    expect(plotPrice(w, 1, allDry).money).toBe(200000);
   });
 
   it('buying the big plots first gains little or nothing over buying the small ones first', () => {

@@ -594,7 +594,8 @@ function readable(n: number): number {
  *
  * Money goes by how much of the map's DRY land the city owns, not by how many plots it has bought:
  *   money = base × size × climb × ease
- *   size  = the plot's dry land ÷ the mean plot's (never under `minSize`: open sea is cheap, not free)
+ *   size  = the plot's dry land ÷ the mean plot's (never under `minSize`: open sea is cheap, not free); the mean
+ *           is of the plots at least `landPlotShare` dry, so the sea off a coast does not make every dry plot dear
  *   s     = the share owned halfway through this purchase, less half a mean plot's share: so buying big plots
  *           first is no cheaper than small ones first, and an average plot costs what it would by the share
  *           owned before it
@@ -611,8 +612,12 @@ export function plotPrice(world: World, id: number, info: readonly PlotInfo[] = 
   let dry = 0;
   for (const q of info) dry += q.land;
   if (!a || !p || info.length === 0 || dry <= 0) return { money: readable(c.money), pc };
-  const mean = 1 / info.length, share = p.land / dry;
-  const s0 = a.startShare ?? Math.min(1, starts * mean);
+  // The mean plot: of the plots with at least `landPlotShare` of their tiles dry (open sea would make it small, and every
+  // dry plot dear, on a coast); every plot if none has.
+  let landPlots = 0, landOnThem = 0;
+  for (const q of info) if (q.tiles > 0 && q.land >= c.landPlotShare * q.tiles) { landPlots++; landOnThem += q.land; }
+  const mean = landPlots > 0 ? landOnThem / landPlots / dry : 1 / info.length, share = p.land / dry;
+  const s0 = a.startShare ?? Math.min(1, starts / info.length);
   const s = ownedLandShare(a, info) + share / 2 - mean / 2;
   const climb = Math.max(1, Math.exp(c.climbRate * (Math.min(s, c.climbUntil) - s0)));
   const ease = 1 + c.easeRate * Math.max(0, s - c.climbUntil);
