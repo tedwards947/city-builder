@@ -29,9 +29,11 @@ describe('the Vibe view as districts', () => {
     expect(districtCharacters({ green: 0.05, planned: 1, affordable: 0 })).toEqual([]);
   });
 
-  it('places labels in the order given and leaves out one that would overlap', () => {
-    const l = (id: string, ...box: [number, number, number, number]) => ({ id, box });
-    expect(placeLabels([l('a', 50, 10, 100, 30), l('b', 0, 0, 100, 30), l('c', 300, 0, 80, 30)]).map((x) => x.id)).toEqual(['a', 'c']);
+  it('gives each label its first place that is free, in the order given, and leaves out one with none', () => {
+    type B = [number, number, number, number];
+    const l = (id: string, ...boxes: B[]) => ({ id, options: boxes.map((box) => ({ box })) });
+    const got = placeLabels([l('a', [50, 10, 100, 30]), l('b', [0, 0, 100, 30], [0, 60, 100, 30]), l('c', [60, 20, 80, 30])]);
+    expect(got.map((p) => [p.label.id, p.option.box[1]])).toEqual([['a', 10], ['b', 60]]);
   });
 
   it('wraps the key\'s note at spaces, or anywhere in text without them', () => {
