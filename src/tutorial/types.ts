@@ -18,6 +18,8 @@ export interface TutorialUi {
   toolPicked: boolean;
   /** The game is paused right now. The one flag that follows the game instead of only turning on. */
   paused: boolean;
+  /** The player has opened the Budget pane during the tutorial. */
+  budgetOpened: boolean;
 }
 
 export interface TutorialTarget {

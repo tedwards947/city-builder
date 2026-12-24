@@ -31,6 +31,7 @@ English, desktop wording. On a phone "scroll" becomes "pinch", and card 2 adds "
 | 8 | "A factory is on fire! Build a fire station near it, touching a road." | **The second failure, on purpose.** One building burns and cannot be destroyed. The station puts it out. | 0.8 |
 | 9 | "The fire is out: the color shows what the station covers. Police, schools and hospitals work the same way." | The Fire view is already open (it opens when a station is placed). Button: Next. | 0.2 |
 | 10 | "Everything you build costs money every day. Keep the daily total, up top, above zero." | The daily total pulses; it just dropped by the station's upkeep. Button: Next. | 0.2 |
+| 10b | "Open Budget to see what your town earns and what it spends. Taxes are set there too." (Owner 2026-12-24.) | Opens the Budget pane; the Budget button pulses. | 0.2 |
 | End | "That's how it works: connect, zone, watch, fix. Your own city starts on a small plot, and you annex more land as it grows." | The game is paused. Buttons: **Start my city** (main) and Keep practising. | 0.2 |
 
 **Length:** about 6 minutes with a mouse, 8 to 9 on a phone (estimates, not measured). The old one was 13 cards and about 10 minutes.

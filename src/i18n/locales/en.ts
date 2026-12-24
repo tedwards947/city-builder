@@ -905,6 +905,7 @@ export const en: TranslationSchema = {
         cover: "The fire is out: the color shows what the station covers. Police, schools and hospitals work the same way.",
         coverNone: "The color shows what a fire station covers. Police, schools and hospitals work the same way.",
         money: "Homes, shops and industry pay you taxes. Everything you build costs money every day. The arrow beside your money is red: this town is too small to pay its way. In your own city, grow until it turns green.",
+        budget: "Open Budget to see what your town earns and what it spends. Taxes are set there too.",
         end: "That's how it works: connect, zone, watch, fix. Your own city starts on a small plot, and you annex more land as it grows.",
       },
       stepTouch: {
@@ -920,6 +921,7 @@ export const en: TranslationSchema = {
         cover: "The fire is out: the color shows what the station covers. Police, schools and hospitals work the same way.",
         coverNone: "The color shows what a fire station covers. Police, schools and hospitals work the same way.",
         money: "Homes, shops and industry pay you taxes. Everything you build costs money every day. The arrow beside your money is red: this town is too small to pay its way. In your own city, grow until it turns green.",
+        budget: "Open Budget to see what your town earns and what it spends. Taxes are set there too.",
         end: "That's how it works: connect, zone, watch, fix. Your own city starts on a small plot, and you annex more land as it grows.",
       },
     },
