@@ -13,7 +13,6 @@
 // A city that is not a tutorial city is not touched and draws no random number
 // here, so the simulation is otherwise unchanged.
 
-import { BALANCE } from '../data/balance';
 import type { World } from '../sim/World';
 import { keepSolvent } from '../title/showcaseKeeper';
 
@@ -25,24 +24,18 @@ export const TUTORIAL = {
   startMoney: 100_000,
   /** Money is topped up to this whenever it falls below. */
   minMoney: 50_000,
-  /** How long the rules outlast a finished tutorial, in game days (a day is 4 s at 1×). */
+  /** How long the rules outlast the first tutorial in an old save of it, in game days (a day is 4 s at 1×). */
   graceDays: 30,
 };
 
 /** A step number past the end of any step list: the practice town once its tutorial is finished or left. */
 export const PRACTICE_OVER = 999;
 
-/** Make `world` the tutorial city, at the first step. `v` 2 = the practice town; 1 = the first tutorial, which only old saves still run. */
-export function beginTutorial(world: World, v: number = 2): void {
-  world.tutorial = v === 2 ? { step: 0, v: 2 } : { step: 0 };
+/** Make `world` the practice town, at the first step. */
+export function beginTutorial(world: World): void {
+  world.tutorial = { step: 0, v: 2 };
   if (world.budget.money < TUTORIAL.startMoney) world.budget.money = TUTORIAL.startMoney;
   holdTutorial(world);
-}
-
-/** The tutorial is finished and the player keeps the city: the rules hold a little longer, with no card. */
-export function finishTutorial(world: World): void {
-  if (world.tutorial?.v === 2) { endTutorial(world); return; }   // the practice town: its rules never end
-  if (world.tutorial) world.tutorial.graceUntil = world.tick + TUTORIAL.graceDays * BALANCE.ticksPerDay;
 }
 
 /**
