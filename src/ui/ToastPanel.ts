@@ -199,10 +199,14 @@ export class ToastPanel {
   }
 
   /** `place`: where the toast is about. Such a toast shows a chevron, and a click goes there instead of dismissing it. */
-  public showToast(title: string, message: string, type: ToastType = 'info', place?: ToastPlace): void {
+  /**
+   * `opts`: `ms` how long it stays (10 s if left out); `full` shows the whole message on a phone, where a toast is
+   * otherwise cut to two lines; `onClick` runs when it is clicked, before it goes.
+   */
+  public showToast(title: string, message: string, type: ToastType = 'info', place?: ToastPlace, opts: { ms?: number; full?: boolean; onClick?: () => void } = {}): void {
     if (this.quiet) return;
     const toast = document.createElement('div');
-    toast.className = `toast ${type}` + (place ? ' go' : '');
+    toast.className = `toast ${type}` + (place || opts.onClick ? ' go' : '') + (opts.full ? ' toast-full' : '');
     
     const titleEl = document.createElement('div');
     titleEl.className = 'toast-title';
@@ -229,7 +233,7 @@ export class ToastPanel {
           this.container.removeChild(toast);
         }
       }, 300); // Wait for fade out animation
-    }, 10000);
+    }, opts.ms ?? 10000);
 
     // A toast about a place: a click goes there, and the toast stays.
     if (place) {
@@ -239,6 +243,7 @@ export class ToastPanel {
 
     // Allow clicking to dismiss early
     toast.addEventListener('click', () => {
+      opts.onClick?.();
       toast.classList.add('toast-out');
       setTimeout(() => {
         if (toast.parentNode === this.container) {

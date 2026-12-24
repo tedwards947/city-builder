@@ -585,6 +585,9 @@ const newGameDialog = new NewGameDialog((opts) => {
   if (!opts.blank) world.startDay = BALANCE.calendar.newGameStartDay;   // spring; the tutorial keeps 1 Jan
   if (!opts.blank) startAnnex(world);   // one plot owned (not with ?annex=off), the highway laid from the edge
   startGame(world);
+  // Once for each new city with land to buy: why the land round it is dimmed, and that its price is something to save toward
+  // (PM 2026-12-24). A click opens the Land view.
+  if (world.annex) toastPanel.showToast(t('ui.toast.firstPlotTitle'), t('ui.toast.firstPlot'), 'info', undefined, { ms: 25000, full: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
 });
 
 // Start with the default world so everything below has a world to point at.
