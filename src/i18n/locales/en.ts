@@ -900,6 +900,10 @@ export const en: TranslationSchema = {
         jobs: "Shops and industry",
         fire: "Fire station",
         done: "You're set. Next: save up for more land (open Land).",
+        title: "Getting started",
+        next: "Next: {what}",
+        close: "Close the checklist",
+        fireHint: "Build a fire station near your buildings, touching a road. It costs money every day.",
       },
       step: {
         look: "This is a practice town. Drag to look around, scroll to zoom.",

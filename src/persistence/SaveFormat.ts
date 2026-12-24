@@ -114,6 +114,8 @@ export interface WorldSnapshot {
   buildings: { tx: number; ty: number; kind: number; rot?: number }[];
   /** Added without a version bump: written only when the city has markers (sim/markers.ts). */
   markers?: { x: number; y: number; kind: string; zoom?: number; label?: string }[];
+  /** Added without a version bump: the first real city's checklist, while it shows (tutorial/checklist.ts). */
+  checklist?: { done: string[]; streets0?: number };
   /** Added without a version bump: written only while the city is the tutorial city (tutorial/rules.ts). */
   tutorial?: { step: number; service?: string; forHome?: boolean; graceUntil?: number; v?: number; fire?: number; drilled?: boolean };
   /** world.connections (sim/connections.ts): the outside connection points. Added without a version bump: missing = worked out on load from the map (what already runs to the edge first). */

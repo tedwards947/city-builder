@@ -902,6 +902,10 @@ export const ja: DeepPartial<TranslationSchema> = {
         jobs: "店と工業",
         fire: "消防署",
         done: "準備完了です。次は、お金を貯めて土地を増やしましょう（「土地」を開く）。",
+        title: "はじめの一歩",
+        next: "次：{what}",
+        close: "チェックリストを閉じる",
+        fireHint: "建物の近くに、道路に接して消防署を建てましょう。毎日費用がかかります。",
       },
       step: {
         look: "ここは練習用の町です。ドラッグで見回し、スクロールでズームできます。",

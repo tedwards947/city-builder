@@ -293,6 +293,8 @@ export class World {
   connections: Connection[] = [];
   /** Set while this is the tutorial city (tutorial/rules.ts): the tutorial-only rules apply. Saved. */
   tutorial?: TutorialState;
+  /** The first real city's checklist, while it shows (tutorial/checklist.ts): the lines ticked so far. */
+  checklist?: { done: string[]; streets0?: number };
   /** What upgrading an old save changed that the player should be told once (persistence/SaveFormat.ts upgradeNotes). Not saved. */
   loadNotes: { stationsRebuilt?: number; freewayPiecesRemoved?: number; freewayPiecesRefund?: number; freewayDiamondsConverted?: number; freewayDiamondsRemoved?: number; freewayDiamondsRefund?: number } = {};
   /**

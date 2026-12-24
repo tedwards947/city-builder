@@ -1128,6 +1128,10 @@ export const zh: DeepPartial<TranslationSchema> = {
         jobs: "商店和工业",
         fire: "消防站",
         done: "一切就绪。下一步：攒钱买更多土地（打开“土地”）。",
+        title: "起步清单",
+        next: "下一步：{what}",
+        close: "关闭清单",
+        fireHint: "在建筑附近建一座消防站，要紧挨道路。它每天都要花钱。",
       },
       step: {
         look: "这是一座练习小镇。拖动可以环顾四周，滚动鼠标滚轮可以缩放。",
