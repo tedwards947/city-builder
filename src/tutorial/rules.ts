@@ -5,10 +5,15 @@
 //   - money never falls below a generous floor, political capital is held
 //     full and no debt builds up (tutorial/TutorialSystem.ts, every tick);
 //   - no fire starts (FireSystem) and residents make no requests
-//     (RequestSystem).
+//     (RequestSystem);
+//   - no building gathers distress toward abandonment and nobody gets sicker (holdTutorial): the steps lead
+//     to factories with no fire station and homes with no hospital.
+// When the tutorial is finished and the player keeps the city, the rules carry on for `graceDays`, so nothing
+// the tutorial had them build goes wrong in the first moments. Leaving early ends them at once.
 // A city that is not a tutorial city is not touched and draws no random number
 // here, so the simulation is otherwise unchanged.
 
+import { BALANCE } from '../data/balance';
 import type { World } from '../sim/World';
 import { keepSolvent } from '../title/showcaseKeeper';
 
@@ -20,6 +25,8 @@ export const TUTORIAL = {
   startMoney: 100_000,
   /** Money is topped up to this whenever it falls below. */
   minMoney: 50_000,
+  /** How long the rules outlast a finished tutorial, in game days (a day is 4 s at 1×). */
+  graceDays: 30,
 };
 
 /** Make `world` the tutorial city, at the first step. */
@@ -29,14 +36,23 @@ export function beginTutorial(world: World): void {
   holdTutorial(world);
 }
 
+/** The tutorial is finished and the player keeps the city: the rules hold a little longer, with no card. */
+export function finishTutorial(world: World): void {
+  if (world.tutorial) world.tutorial.graceUntil = world.tick + TUTORIAL.graceDays * BALANCE.ticksPerDay;
+}
+
 /** The tutorial is over (finished or left): the city carries on as a normal game. */
 export function endTutorial(world: World): void {
   delete world.tutorial;
 }
 
-/** The money floor and the full political capital. Does nothing outside the tutorial. */
+/** The money floor, the full political capital, and no distress or sickness. Does nothing outside the tutorial. */
 export function holdTutorial(world: World): void {
-  if (!world.tutorial) return;
+  const state = world.tutorial;
+  if (!state) return;
+  if (state.graceUntil !== undefined && world.tick >= state.graceUntil) { endTutorial(world); return; }
+  world.layers.distress.fill(0);
+  world.layers.sickness.fill(0);
   if (world.budget.money < TUTORIAL.minMoney) world.budget.money = TUTORIAL.minMoney;
   keepSolvent(world);
 }

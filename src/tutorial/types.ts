@@ -52,6 +52,8 @@ export interface TutorialStep {
 /** `world.tutorial` while a tutorial is running (absent otherwise). */
 export interface TutorialState {
   step: number;
+  /** Set when the tutorial is finished and the city kept: the tick its rules end at (tutorial/rules.ts). No card then. */
+  graceUntil?: number;
   /** The service the services step asks for (tutorial/steps.ts SERVICES id), fixed when the step is first reached. */
   service?: string;
   /** That service was chosen for the home the player had just inspected (the card then says "This home…"). */
