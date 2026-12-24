@@ -95,3 +95,125 @@ Each saving is an A/B on the same city on this box (20 s runs):
    - The debt row (`#stat-debt`) rewrites its hidden/class/title attributes about 0.7 times a second on the 40k city.
 
 Not measured here: a real GPU, dpr 2 (about twice the raster per draw, so 1 and 4 matter more there) and phones.
+
+## CPU by state at small sizes (2026-12-23)
+
+ENGINEER 3, on main cd5afaf, on the same WSL box (no GPU). This is for phone battery: it covers what a small city costs in each state the player leaves it in, not only 1×. The pan numbers come from before #947 (graphics' pan work), so rerun those against it.
+
+### Method
+
+These runs use a scratch copy of `scripts/battery.mjs` with three extra options. Everything else matches the shipped harness: the production bundle, `?debug=true&music=off`, `--mute-audio`, a 12 s settle, then 30 s measured (40 s for the A/B).
+
+- **`--profile`**:
+  - desktop is 1600×900 at dpr 1;
+  - mac is 1440×900 at dpr 2;
+  - phone is 390×844 at dpr 3, mobile, with touch emulation and `Emulation.setCPUThrottlingRate` 4, applied after the load.
+- **`--state`**:
+  - paused, 1× or 3×, set through the page's speed buttons before the settle;
+  - pan: a continuous drag round a circle, radius 120 px (80 px on the phone), one lap every 4 s, events at about 30 Hz. The drag runs on a spot of the canvas that the debug dock and HUD don't cover, and uses mouse events on desktop and touch events on the phone;
+  - hidden: a second tab brought to the front, with Chrome's background-throttling flags left on as a real browser has them.
+- **The cities.**
+  - The 256 maps are a new game, plus `gen-city` growths to 2.2k, 5.6k and 10.9k.
+  - The 128 map is the 10.8k city, the same as "S ~10k" above.
+  - "M ~10k" from the baseline (seed 1, 11.2k on 256) is rerun at the end.
+
+**Phone total CPU% is not usable.** With CPU throttling on, Chrome itself burns about 88% of a core, even with the tab hidden. For the phone, read main busy% only.
+
+### Desktop (1600×900, dpr 1): total CPU% / main busy% / draws a second
+
+| City | paused | 1× | 3× | pan | hidden |
+|---|---|---|---|---|---|
+| new (256) | 7.5 / 1.9 / 2 | 10.6 / 3.1 / 2 | 18 / 6.5 / 6 | 72 / 31 / 61 | |
+| 2.2k | 7.6 / 2.0 / 2 | 14.6 / 4.8 / 5 | 33 / 11 / 14 | 73 / 31 / 61 | |
+| 5.6k | 7.9 / 2.1 / 2 | 19 / 6.8 / 7.7 | 34 / 14 / 16 | 74 / 33 / 59 | |
+| 10.9k | 7.6 / 1.9 / 2 | 17 / 6.1 / 6.8 | 30 / 12 / 14 | 74 / 32 / 61 | 9.6 / 0.2 / 0 |
+| 10.8k on 128 (cars in view) | | 51 / 34 / 20.5 | | | |
+
+### Mac-sized (1440×900, dpr 2), 2.2k–10.9k: total / busy
+
+| State | Total / busy |
+|---|---|
+| paused | 13.5 / 4 |
+| 1× | 28–38 / 9–12.5 |
+| 3× | 64–73 / 21–24 |
+| pan | 165 / 52 |
+| hidden | 4.2 / 0.2 |
+
+At dpr 2 the GPU process does 97% of a core of software compositing while panning. A real Mac's GPU does that work, so don't read it as the Air's cost.
+
+### Phone (390×844, dpr 3, CPU 4× slower): main busy%
+
+| City | paused | 1× | 3× | pan | hidden |
+|---|---|---|---|---|---|
+| new (256) | 7 | 11 | 24 | 91 | |
+| 2.2k | 7 | 21 | 40 | 97 | |
+| 5.6k | 7 | 31 | 50 | 94 | |
+| 10.9k | 7 | 28 | 47 | 98 | 0.7 |
+
+Panning saturates the slowed main thread, and the draw rate falls to about 55 a second.
+
+### What it shows
+
+- **Hidden costs nothing.** rAF stops, so ticks and draws are 0.
+- **Paused still wakes about 26 times a second**:
+  - 14 rAF and 12 timeouts (`IDLE_POLL_MS`);
+  - 2 draws a second (the rest heartbeat).
+  - That's 2% busy on desktop and 7% on the phone. Engine has it.
+- **Pan is the dearest state everywhere.** Graphics has it (#947 is a first step).
+- **At 1× and 3×, cost climbs with population, and mostly through draws, not the sim.** A tagged build counted why each draw happened (5.6k at 1×, 40 s):
+
+  | Why the map was drawn | Draws |
+  |---|---|
+  | The tick (its start, and its end when it ran over frames) | 109 |
+  | Chunks dirtied at the end of a tick that had already drawn | 28 |
+  | **A request's outcome mark fading on the map** | **147** |
+
+  - **Request outcome marks.** A met or missed request fades for 2.6 s (`OUTCOME_MS`, `ui/RequestFeedback.ts`). While one does, `frameState` (`timedMarks`, `drawn.marks`) runs the ambient rate, 30 draws a second, whether or not the mark is in view. At 5.6k they are about half of all 1× draws, and at 3× they come about twice as often.
+  - **The tick draw at the start.** `Scheduler._begin` moves `world.tick` when a spread tick begins, so `w.tick !== drawn.tick` draws a frame at the start of a tick. The end of the tick draws again, through dirty chunks or the tick check.
+
+### A/B: throwaway patches to `main.ts` (not merged), 40 s runs, main busy%
+
+- **A**: a tick counts as a change only once it has finished (`w.tick !== drawn.tick && !scheduler.inTick`). Each tick is then drawn once, at its end.
+- **A+B**: A, plus the timed marks at 10 draws a second instead of 30.
+
+| Profile | City | State | base | A | A+B | draws/s base → A+B |
+|---|---|---|---|---|---|---|
+| desktop | 2.2k | 1× | 4.4 | 4.3 | 3.9 | 4.4 → 3.1 |
+| desktop | 2.2k | 3× | 10.4 | 9.9 | 8.7 | 13.9 → 7.9 |
+| desktop | 5.6k | 1× | 6.3 | 6.8 | 5.2 | 6.6 → 3.6 |
+| desktop | 5.6k | 3× | 13.5 | 13.2 | 11.6 | 15.3 → 8.3 |
+| phone | 2.2k | 1× | 19.5 | 18.2 | 16.3 | 4.9 → 3.0 |
+| phone | 2.2k | 3× | 38.5 | 37.8 | 31.3 | 13.6 → 7.6 |
+| phone | 5.6k | 1× | 27.4 | 24.2 | 24.0 | 7.3 → 3.6 |
+| phone | 5.6k | 3× | 51.1 | 51.2 | 42.2 | 13.8 → 7.8 |
+
+- **A alone** is worth 0–3 points, mostly within noise. Each tick's own draws are not the cost.
+- **A+B** saves 12–19% of main busy, and draws fall by 40–50%. The draws are cheap on these cities: about 0.25 busy points each on desktop and 1–1.5 on the phone. The rest of the main thread is the sim and the HUD, so halving the draws does not halve the CPU.
+- **For the real fix**, drawing marks only while one is in view may save more than a lower rate. It depends on how many outcomes land off screen, which was not measured. The rate is a look call.
+
+### Then and now: the 12-14 city (M ~10k), 1×, shipped harness, 3 runs
+
+| | CPU% | GPU-proc% | Main busy% | Draws/s |
+|---|---|---|---|---|
+| 12-14 (fdd4062) | 28.0 | 10.1 | 5.0 | 4.3 |
+| 12-23 (cd5afaf) | 23.5–25.2 | 3.0–3.5 | 6.1–7.4 | 6.6–6.8 |
+
+- **Same city, so this is a real change, not a different city.** Total CPU is down, because compositing is cheaper. Main busy is up 1–2 points and draws are up 50%.
+- **The extra draws are request outcome marks**: about 4 a second, from 119–123 of about 200 draws in 30 s.
+- **Probable cause.** Requests now resolve far more often. #934 (2026-12-15: a new building answers the homes it reaches, with a rest after a miss) is the likely source, but this hasn't been bisected.
+- **The 12-09 note's "4–5% on desktop"** was main busy%, not total CPU.
+
+### Noise
+
+- **Repeated runs.** Three runs of each 256 city on desktop at 1× agree within ±4% on total CPU, ±6% on busy and ±3% on draws.
+- **Request timing.** How many request outcomes land in a run moves its draw count, so a 2.2k run gave 2.6 or 5 draws a second depending on whether one resolved. Use 40 s runs, and repeat any cell you mean to compare.
+- **Small differences.** Treat under 1 busy point, or about 10%, as noise.
+
+### What headless Chrome cannot say about a phone
+
+- **No GPU.** Compositing is done in software, so the GPU-process numbers overstate a real device, most of all at dpr 2–3 while panning.
+- **The CPU model.** The 4× throttle slows the CPU evenly. It has none of a phone's big and little cores, clock scaling, heat throttling, or the energy each wake-up costs. On a real phone, wake-ups (fix 4 above) cost more than their CPU share suggests.
+- **Browser engine.** iPhones run WebKit, not Blink, and its timers and rAF behave differently.
+- **Refresh rate.** 120 Hz screens (ProMotion, most new Androids) can double rAF and pan draws compared with the 60 measured here.
+- **Not measured.** The screen, radio and audio, the OS freezing background tabs, and the cost of real touch gestures.
+- **A real-device check.** It needs Safari Web Inspector and the Xcode Energy Log on an iPhone, or Android Studio's power profiler.
