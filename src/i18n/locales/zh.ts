@@ -1069,6 +1069,12 @@ export const zh: DeepPartial<TranslationSchema> = {
       reload: "重新加载",
       toast: "游戏遇到了错误。点按或点击查看详情。",
     },
+    tips: {
+      title: "提示",
+      request: "有居民提出了请求。满足请求可以获得政治资本。",
+      charge: "这花费了政治资本（◆）：附近的居民反对。它会随时间恢复。",
+      jam: "有一条街道堵车了。“交通”视图会显示位置；大道的通行量是街道的四倍。",
+    },
     tutorial: {
       label: "教程",
       count: "{n} / {total}",
