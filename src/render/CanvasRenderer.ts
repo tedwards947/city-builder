@@ -118,6 +118,8 @@ export interface RenderOptions {
   underground?: boolean;
   /** Tile indices to highlight as the reach of the service building about to be placed. */
   coveragePreview?: Set<number> | null;
+  /** Tile indices the building clicked with Inspect covers. */
+  builtReach?: Set<number> | null;
   /**
    * Seats at the schools (or beds at the hospitals) on the map: a fill bar
    * under each building of `kind`, a dot on each home in reach that has no
@@ -446,6 +448,8 @@ export class CanvasRenderer {
     // Placing one of them: what it would reach and the homes it would take in, as part of the view, under the pins.
     const reachInView = this._coverageOn && coveragePreview !== null && options.seatView != null;
     if (reachInView) this._coverage.drawReach(ctx, world.grid.width, coveragePreview!, options.seatView!.gained, camera.worldToScreenX(0), camera.worldToScreenY(0), ts);
+    // The building clicked with Inspect: what it covers, over whatever view is open.
+    if (options.builtReach && !bare && !underground) this._coverage.drawReach(ctx, world.grid.width, options.builtReach, [], camera.worldToScreenX(0), camera.worldToScreenY(0), ts, !this._coverageOn);
     // Police and fire: the lots where crime or fire risk is bad, over the homes a new station would take in.
     const risk = this._coverageOn ? VIEW_RISK[overlay as CoverageOverlay] : undefined;
     if (risk) drawRiskSpots(ctx, world, risk, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, bounds);

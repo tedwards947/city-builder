@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { landWorld } from './pcTestWorld';
-import { reachPreviewAnchor } from '../input/reachPreview';
+import { reachPreviewAnchor, builtReachAt } from '../input/reachPreview';
 import { computeServiceCoverage, serviceCoverageTiles } from '../sim/systems/ServiceSystem';
 import { buildingShape } from '../sim/buildingShapes';
 import {
@@ -48,5 +48,22 @@ describe('reach preview while placing', () => {
     w.layers.building[a] = kind; w.buildingRot[a] = 1;                                           // a standing, turned one
     expect(own(computeServiceCoverage(w, 30, 30, kind))).toBe(true);
     expect(own(new Set(serviceCoverageTiles(w, 30, 30, kind)))).toBe(true);
+  });
+});
+
+describe('reach of a building clicked with Inspect', () => {
+  it('is found from any of its tiles, for the kinds that show it while placing', () => {
+    const w = landWorld(64);
+    expect(w.placeBuilding(30, 30, BUILDING_BIG_PARK)).toBeTruthy();
+    expect(w.placeBuilding(20, 20, BUILDING_POLICE)).toBeTruthy();
+    expect(builtReachAt(w, 32, 31)).toEqual({ kind: BUILDING_BIG_PARK, tx: 30, ty: 30, rot: 0 });
+    expect(builtReachAt(w, 20, 20)).toEqual({ kind: BUILDING_POLICE, tx: 20, ty: 20, rot: 0 });
+  });
+
+  it('is nothing on open land, off the map, or for a building with no reach or a city-wide one', () => {
+    const w = landWorld(64);
+    expect(w.placeBuilding(30, 30, BUILDING_FIRE_HQ)).toBeTruthy();
+    expect(w.placeBuilding(20, 20, BUILDING_PLAZA)).toBeTruthy();
+    for (const [x, y] of [[5, 5], [-1, 3], [30, 30], [20, 20]]) expect(builtReachAt(w, x, y), `${x},${y}`).toBeNull();
   });
 });
