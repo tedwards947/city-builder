@@ -48,6 +48,7 @@ export function serialize(world: World): WorldSnapshot {
     buildings: world.buildings.map(b => ({ ...b })),
     ...(world.markers.length > 0 ? { markers: world.markers.map(m => ({ ...m })) } : {}),
     ...(world.tutorial ? { tutorial: { ...world.tutorial } } : {}),
+    ...(world.checklist ? { checklist: { ...world.checklist, done: [...world.checklist.done] } } : {}),
     connections: world.connections.map((c) => ({ kind: c.kind, tile: c.tile, ...(c.unlockAt ? { unlockAt: c.unlockAt } : {}) })),
     ...(world.eventClock ? { eventClock: { ...world.eventClock } } : {}),
     ...(world.lastEvent ? { lastEvent: { ...world.lastEvent } } : {}),
@@ -114,6 +115,10 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
 
   world.buildings = snapshot.buildings.map(b => ({ ...b }));
   world.markers = cleanMarkers(snapshot.markers, snapshot.width, snapshot.height);
+  if (Array.isArray(snapshot.checklist?.done)) {
+    const { done, streets0 } = snapshot.checklist;
+    world.checklist = { done: done.filter((id) => typeof id === 'string'), ...(Number.isInteger(streets0) ? { streets0 } : {}) };
+  }
   const tut = snapshot.tutorial;
   if (tut && Number.isInteger(tut.step) && tut.step >= 0) {
     world.tutorial = { step: tut.step, ...(typeof tut.service === 'string' ? { service: tut.service } : {}), ...(tut.forHome === true ? { forHome: true } : {}), ...(Number.isInteger(tut.graceUntil) ? { graceUntil: tut.graceUntil } : {}), ...(tut.v === 2 ? { v: 2 } : {}), ...(Number.isInteger(tut.fire) && tut.fire! >= 0 && tut.fire! < snapshot.width * snapshot.height ? { fire: tut.fire } : {}), ...(tut.drilled === true ? { drilled: true } : {}) };

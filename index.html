@@ -304,6 +304,13 @@
     .tut-progress { margin-top: 6px; font-size: 13px; color: #9ff3dc; font-variant-numeric: tabular-nums; }
     .tut-progress[hidden] { display: none; }
     .tut-sandbox .tut-text { display: none; }
+    .tut-check { width: min(300px, calc(100vw - 32px)); }
+    .tut-check .tut-top { align-items: center; }
+    .tut-x { font: inherit; font-size: 18px; line-height: 1; padding: 2px 6px; margin: -4px -4px -2px 0; border: 0; background: none; color: #8aa; cursor: pointer; }
+    .tut-line { display: block; width: 100%; text-align: left; font: inherit; font-size: 13px; padding: 4px 0; border: 0; background: none; color: #fff; cursor: pointer; }
+    .tut-line.ticked { color: #9ff3dc; }
+    .tut-check .tut-note { margin: 0 0 4px 18px; }
+    @media (max-width: 600px) { .tut-card.tut-check { width: auto; } }
     .tut-sandbox .tut-actions { margin-top: 4px; }
     .tut-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; flex-wrap: wrap; }
     .tut-btn { font: inherit; font-size: 12px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.06); color: #cfdbe6; cursor: pointer; }

@@ -127,6 +127,8 @@ import { SHOWCASE_PATH, markTitleSeen, titleDue, wantTitle } from './title/launc
 import { Tutorial, tutorialDone } from './ui/TutorialCard';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
 import { brightKeys, streetPath } from './tutorial/steps';
+import { ChecklistCard } from './ui/ChecklistCard';
+import { giveChecklist } from './tutorial/checklist';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
 import { BALANCE } from './data/balance';
 import { blankWorld } from './gen/tutorialMap';
@@ -524,7 +526,7 @@ function showRoadEnd(world: World, end: number): void {
     const stats = box('citystats'), bar = box('toolbar');
     // Below the HUD (on a landscape phone it is off to one side), left of the open toolbar, above the toast and music.
     const toast = box('toast-container');   // the first-plot toast, shown by now: taller in some languages and widths
-    const card = box('tutorial-card');
+    const card = box('tutorial-card') ?? box('checklist-card');
     const under = toast && toast.height && toast.top > h / 3 ? Math.min(h - 150, toast.top) : h - 150;
     const floor = card && card.top > h / 3 ? Math.min(under, card.top) : under;
     clear = { left: 24, top: (w > h ? 56 : stats?.bottom ?? 120) + 24, right: (bar ? bar.left : w) - 24, bottom: floor - 24 };
@@ -593,6 +595,7 @@ const tutorial = new Tutorial({
   canGoBack: () => isPractice(state.world) && realCity !== null,
   onBack: () => void backToMyCity(),
 });
+const checklist = new ChecklistCard(titleStore);
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
 function dimToolbar(): void {
@@ -724,6 +727,7 @@ const newGameDialog = new NewGameDialog((opts) => (tutorial.ending && !titleUp &
   if (!opts.blank) world.startDay = BALANCE.calendar.newGameStartDay;   // spring; the tutorial keeps 1 Jan
   madeHere.add(world);
   if (!opts.blank) noteRoadEnd(world, startAnnex(world));   // one plot owned (not with ?annex=off), the highway laid from the edge
+  if (!opts.blank) giveChecklist(world, titleStore);
   startGame(world);
   // Once for each new city with land to buy: why the land round it is dimmed, and that its price is something to save toward
   // (PM 2026-12-24). A click opens the Land view.
@@ -1587,6 +1591,7 @@ function runFrame(now: number): void {
     tutorial.update(camera, now, input.strokeOpen);
   }
   dimToolbar();
+  checklist.update(titleUp ? null : state.world, now);
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as
   // often as what is on screen needs (frameGovernor.ts).
