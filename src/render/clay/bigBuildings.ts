@@ -10,7 +10,7 @@
 import { buildingShape, shapeRoles, type ShapeOffset } from '../../sim/buildingShapes';
 import {
   BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
-  BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, isSeaportKind,
+  BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, isSeaportKind,
 } from '../../sim/constants';
 import { tileSetEdges, type TilePoint, type TileEdge } from './tileOutline';
 import { landmarkRow } from '../../sim/landmarks';
@@ -255,7 +255,7 @@ export function drawPortStandIn(
   const at = (u: number, v: number): [number, number] => along
     ? [L + W * u, dy < 0 ? T + H * v : T + H * (1 - v)]
     : [dx < 0 ? L + W * v : L + W * (1 - v), T + H * u];
-  if (art) { drawPortArt(ctx, at, dx, dy, tile, work); return; }
+  if (art) { drawPortArt(ctx, at, dx, dy, tile, work, kind === BUILDING_SEAPORT); return; }
   // A shed along the back.
   {
     const [ax, ay] = at(0.08, 0.95), [bx, by] = at(0.5, 0.68);
