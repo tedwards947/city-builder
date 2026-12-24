@@ -10,6 +10,7 @@ import {
 import type { OrdinanceDef, OrdinanceId, OrdinanceState } from '../sim/ordinances';
 import { t } from '../i18n';
 import { PC_SYMBOL, pcAmount } from './pcFormat';
+import { pcGainChange, pcOutlook } from './ordinanceGain';
 
 /**
  * Whether ordinances are offered to the player at all: the engine's switch
@@ -45,11 +46,42 @@ export function ordinancePrice(world: World, o: OrdinanceDef): { enact: string; 
   };
 }
 
+/** A daily gain to one decimal: "+0.5", "−3.2", "0.0". */
+export function signedGain(n: number): string {
+  const text = Math.abs(n).toFixed(1);
+  return text === '0.0' ? text : (n < 0 ? '−' : '+') + text;
+}
+
+/** The line under the panel's title: what political capital gains a day after upkeep. */
+export function gainLine(world: World): { text: string; warn: boolean } {
+  const { now, resumed, full, level } = pcOutlook(world);
+  const text = t(full ? 'ui.ordinances.gainFull' : 'ui.ordinances.gain', { n: signedGain(now) });
+  return {
+    text: resumed === null ? text : text + ' · ' + t('ui.ordinances.gainResumed', { n: signedGain(resumed) }),
+    warn: level !== 'fine' && world.politics.ordinances.active.length > 0,
+  };
+}
+
+/** In the "are you sure?" box: the gain now and after the change, with a warning if enacting leaves little or none. */
+export function gainChangeText(world: World, id: OrdinanceId): { text: string; warning: string } {
+  const { from, to, level } = pcGainChange(world, id);
+  const enacting = !world.politics.ordinances.active.includes(id);
+  return {
+    text: t('ui.ordinances.gainChange', { from: signedGain(from), to: signedGain(to) }),
+    warning: !enacting || level === 'fine' ? '' : t(level === 'low' ? 'ui.ordinances.gainLow' : 'ui.ordinances.gainFalls'),
+  };
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   e.className = cls;
   if (text) e.textContent = text;
   return e;
+}
+
+/** Only when it changed: this runs every frame. */
+function setText(e: HTMLElement, text: string): void {
+  if (e.textContent !== text) e.textContent = text;
 }
 
 export class OrdinancePanel {
@@ -60,6 +92,8 @@ export class OrdinancePanel {
   private asking: OrdinanceId | null = null;
   /** What the panel last drew, so it is rebuilt only when something changed. */
   private drawn = '';
+  /** Rewrites the gain figures in place: they move as the city does, and a rebuild between press and release loses a click. */
+  private live: (() => void)[] = [];
 
   constructor(parent: HTMLElement, getWorld: () => World) {
     this.getWorld = getWorld;
@@ -93,9 +127,12 @@ export class OrdinancePanel {
     const world = this.getWorld();
     const states = ORDINANCES.map(o => ordinanceState(world, o.id));
     const sig = states.join(',') + '|' + this.asking + '|' + ORDINANCES.map(o => enactBlocker(world, o.id) ?? '-').join(',') + '|' + ordinanceUpkeep(world).toFixed(2);
-    if (sig === this.drawn) return;
-    this.drawn = sig;
-    this.render(world, states);
+    if (sig !== this.drawn) {
+      this.drawn = sig;
+      this.live = [];
+      this.render(world, states);
+    }
+    for (const write of this.live) write();
   }
 
   private render(world: World, states: OrdinanceState[]): void {
@@ -105,6 +142,13 @@ export class OrdinancePanel {
     const upkeep = ordinanceUpkeep(world);
     if (upkeep > 0) head.append(el('span', 'ord-upkeep', t('ui.ordinances.upkeepLine', { pc: PC_SYMBOL + ' ' + pcAmount(upkeep) })));
     this.root.append(head);
+    const gain = el('div', 'ord-gain');
+    this.root.append(gain);
+    this.live.push(() => {
+      const { text, warn } = gainLine(world);
+      setText(gain, text);
+      gain.classList.toggle('warn', warn);
+    });
 
     const list = el('div', 'ord-list');
     ORDINANCES.forEach((o, n) => {
@@ -152,6 +196,14 @@ export class OrdinancePanel {
     box.append(el('div', '', on
       ? t('ui.ordinances.nothingBack')
       : t('ui.ordinances.costsNow', { pc: price.enact }) + (price.keep ? ' ' + t('ui.ordinances.costsThen', { keep: price.keep }) : '')));
+    const change = el('div', 'ord-change'), warning = el('div', 'ord-warn');
+    box.append(change, warning);
+    this.live.push(() => {
+      const g = gainChangeText(world, o.id);
+      setText(change, g.text);
+      setText(warning, g.warning);
+      warning.hidden = !g.warning;
+    });
     if (!on) box.append(el('small', '', t('ui.ordinances.cantUndo')));
     const actions = el('div', 'ord-actions');
     const cancel = el('button', '', t('ui.ordinances.cancel'));

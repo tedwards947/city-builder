@@ -742,6 +742,12 @@ export const zh: DeepPartial<TranslationSchema> = {
     ordinances: {
       title: "法令",
       upkeepLine: "维护 {pc} /天",
+      gain: "政治资本：每天 {n}",
+      gainFull: "政治资本：已满（低于上限时每天 {n}）",
+      gainResumed: "法令恢复后每天 {n}",
+      gainChange: "政治资本：每天 {from} → {to}。",
+      gainLow: "政治资本将几乎不再增长。",
+      gainFalls: "政治资本将降至 0，法令会不断暂停。",
       keepPerDay: "{amounts} /天",
       thenLine: "之后 {keep}",
       suspended: "已暂停",

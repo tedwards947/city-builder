@@ -434,6 +434,12 @@ export interface TranslationSchema {
     ordinances: {
       title: string;
       upkeepLine: string;
+      gain: string;
+      gainFull: string;
+      gainResumed: string;
+      gainChange: string;
+      gainLow: string;
+      gainFalls: string;
       keepPerDay: string;
       thenLine: string;
       suspended: string;

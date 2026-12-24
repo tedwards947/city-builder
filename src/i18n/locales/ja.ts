@@ -564,6 +564,12 @@ export const ja: DeepPartial<TranslationSchema> = {
     ordinances: {
       title: "条例",
       upkeepLine: "維持費 {pc} ／日",
+      gain: "政治資本：1日 {n}",
+      gainFull: "政治資本：最大（上限未満なら1日 {n}）",
+      gainResumed: "条例の再開後は1日 {n}",
+      gainChange: "政治資本：1日 {from} → {to}。",
+      gainLow: "政治資本はほとんど増えなくなります。",
+      gainFalls: "政治資本は0まで減り、条例がたびたび停止します。",
       keepPerDay: "{amounts} ／日",
       thenLine: "その後 {keep}",
       suspended: "停止中",
