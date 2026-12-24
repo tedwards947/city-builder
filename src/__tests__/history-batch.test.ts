@@ -4,6 +4,7 @@ import { CommandHistory } from '../commands/CommandHistory';
 import { BatchCommand } from '../commands/BatchCommand';
 import { PaintZoneCommand } from '../commands/PaintZoneCommand';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
+import { landWorld, homes, displacementCost } from './pcTestWorld';
 import { ZONE_NONE, ZONE_R, ZONE_C, ROAD_NONE, ROAD_STREET, TERRAIN_WATER } from '../sim/constants';
 
 /** First horizontal run of `len` dry, empty tiles. */
@@ -208,5 +209,57 @@ describe('undo while a stroke is open, and after homes grew', () => {
     expect(h.undo()).toBeNull();
     expect(w.layers.zone[i]).toBe(ZONE_NONE);
     expect(w.budget.politicalCapital).toBeLessThan(pc);
+  });
+});
+
+// Audit 2026-12-24: redo re-runs a stroke against today's money and political capital, so part of it can fail.
+describe('a stroke that only partly comes back on redo', () => {
+  it('undo refunds only the streets the redo built', () => {
+    const w = landWorld(32);
+    const h = new CommandHistory(w);
+    const start = w.budget.money;
+    h.beginBatch();
+    for (let x = 4; x < 24; x++) h.run(new BuildRoadCommand(x, 10, ROAD_STREET));
+    h.endBatch();
+    const each = (start - w.budget.money) / 20;
+    h.undo();
+    expect(w.budget.money).toBe(start);
+
+    w.budget.money = each * 3 + 1;                                   // spent since (a plot, upkeep): three tiles' worth left
+    h.redo();
+    expect(w.index.roadCount).toBe(3);
+    expect(w.budget.money).toBe(1);
+    h.undo();
+    expect(w.index.roadCount).toBe(0);
+    expect(w.budget.money).toBe(each * 3 + 1);                       // not the whole street's price
+
+    w.budget.money = start;                                          // and the stroke is whole again once it can be paid
+    h.redo();
+    expect(w.index.roadCount).toBe(20);
+    h.undo();
+    expect(w.budget.money).toBe(start);
+    expect(w.index.roadCount).toBe(0);
+  });
+
+  it('undo gives back only the political capital the redo charged', () => {
+    const w = landWorld(48);
+    homes(w, 20, 22, 30, 22, 3);
+    w.budget.money = 1e5; w.budget.politicalCapital = 150;
+    const h = new CommandHistory(w);
+    h.beginBatch();
+    for (let x = 20; x <= 30; x++) h.run(new PaintZoneCommand(x, 22, ZONE_C));
+    h.endBatch();
+    expect(w.budget.politicalCapital).toBeLessThan(150);
+    h.undo();
+    expect(w.budget.politicalCapital).toBe(150);
+
+    const left = displacementCost(3) * 2.5;                          // spent since (an ordinance, a plot): enough for two homes
+    w.budget.politicalCapital = left;
+    h.redo();
+    expect(w.budget.politicalCapital).toBeLessThan(left);
+    expect(w.getZone(30, 22)).toBe(ZONE_R);                          // most of the stroke could not be paid for
+    h.undo();
+    expect(w.budget.politicalCapital).toBe(left);
+    for (let x = 20; x <= 30; x++) { expect(w.getZone(x, 22)).toBe(ZONE_R); expect(w.layers.devLevel[w.grid.idx(x, 22)]).toBe(3); }
   });
 });
