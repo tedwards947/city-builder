@@ -42,6 +42,7 @@
     @media (max-width: 429px), (min-width: 601px) and (max-width: 699px) {
       #citystats { padding-left: 8px; padding-right: 8px; }
       #citystats .pc-label { letter-spacing: 0; }
+      body.hud-touch #citystats::before { left: 1px; border-width: 3px; border-bottom-width: 0; }   /* the fold arrow, clear of the ◆ in the narrower padding */
       #citystats .pc-short { display: inline; }
       #citystats .pc-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     }
