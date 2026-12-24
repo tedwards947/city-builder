@@ -7,7 +7,7 @@
 2. **Two personality systems:** sim/identity.ts (five types per 12-tile cell, behind ?trust=on) vs district traits. Fix: retire identity.ts; fold any useful readings (density, wealth) into districts. S/M. → engine.
 3. **Affordable ↔ Upscale measured evenness, not wealth** (vibeTargets.ts:89-91). Engine's #821 fixed the district trait (homes ≥1.15× the city's home land value); the vibe layer and its legend ("Equality / Egalitarian / Laissez-faire", en.ts:246) still use the old meaning. Fix before destinations/rare buildings read the axis. M (golden check). → engine + ENG3.
 4. **The Neighborhoods view draws a different grid** (NeighbourhoodOverlay.ts, 12-tile cells). Fix: turn it into a Districts view (blob borders, names, traits, strength). M. → graphics, with the labels.
-5. **Local trust runs on request cells** (localTrust.ts). If trust returns, key it on district ids, with a fallback outside districts. M–L. Parked behind ?trust=on.
+5. **Local trust runs on request cells** (localTrust.ts). If trust returns, key it on district ids, with a fallback outside districts. M–L. Trust was removed for 1.0 (2026-12-24, last main commit with it: `0994c583`).
 
 ## Fold in or reuse
 6. **Resident requests** keep 12-tile cells internally (walking distance), but name the district in the UI ("Residents of Willow Park want a park" instead of compass words, en.ts:558/566). Optional cap: one open request per district. S (copy) / M (cap).
