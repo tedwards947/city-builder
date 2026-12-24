@@ -1,6 +1,8 @@
 // Converts a live World to a point-in-time WorldSnapshot and back.
 // All typed arrays are copied (not referenced) so the snapshot is immutable.
 
+import { BALANCE } from '../data/balance';
+import { PRACTICE_OVER, TUTORIAL } from '../tutorial/rules';
 import { adoptCountryRoads } from '../sim/countryRoads';
 import { packAnnex, unpackAnnex } from '../sim/annex';
 import { packFarmPlans, unpackFarmPlans } from '../sim/farmland';
@@ -121,7 +123,11 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   }
   const tut = snapshot.tutorial;
   if (tut && Number.isInteger(tut.step) && tut.step >= 0) {
-    world.tutorial = { step: tut.step, ...(typeof tut.service === 'string' ? { service: tut.service } : {}), ...(tut.forHome === true ? { forHome: true } : {}), ...(Number.isInteger(tut.graceUntil) ? { graceUntil: tut.graceUntil } : {}), ...(tut.v === 2 ? { v: 2 } : {}), ...(Number.isInteger(tut.fire) && tut.fire! >= 0 && tut.fire! < snapshot.width * snapshot.height ? { fire: tut.fire } : {}), ...(tut.drilled === true ? { drilled: true } : {}) };
+    // An old save of the first tutorial (no v): an ordinary city now, its safe rules on a little longer so
+    // nothing its steps had the player build fails at once.
+    world.tutorial = tut.v === 2
+      ? { step: tut.step, v: 2, ...(Number.isInteger(tut.fire) ? { fire: tut.fire } : {}), ...(tut.drilled === true ? { drilled: true } : {}) }
+      : { step: PRACTICE_OVER, graceUntil: Number.isInteger(tut.graceUntil) ? tut.graceUntil! : world.tick + TUTORIAL.graceDays * BALANCE.ticksPerDay };
   }
   world.loadNotes = { ...snapshot.upgradeNotes };
 

@@ -3,37 +3,22 @@
 // counts and a step the player has already met is passed at once. `done` is
 // cheap enough to ask a few times a second and changes nothing.
 //
-// The numbers are in GOALS. The spots a step points at come from the map: the
+// The numbers are in PRACTICE. The spots a step points at come from the map: the
 // end of the highway stub, and a Focus marker labelled "power" (placed with
 // ?debug=true; a map without it simply shows no spot).
 //
-// No step ever needs something knocked down: the services step asks for a
-// building "beside a road" anywhere, and a short new street always makes room.
+// No step ever needs something knocked down: a short new street always makes room.
 
 import { isAccessRoad } from '../sim/roadRules';
 import type { World } from '../sim/World';
 import {
   ROAD_NONE, ROAD_HIGHWAY, ZONE_R, ZONE_C, ZONE_I, TERRAIN_WATER, BUILDING_NONE,
-  BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK,
+  BUILDING_FIRE,
   BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
 } from '../sim/constants';
 import { coveredBy, touchesAccessRoad } from '../sim/serviceValue';
 import { lightDrillFire, putOutFires } from '../sim/systems/FireSystem';
-import { t } from '../i18n';
 import type { TutorialProgress, TutorialStep, TutorialTarget, TutorialUi } from './types';
-
-export const GOALS = {
-  /** Street tiles joined to the highway. */
-  streetTiles: 10,
-  /** The "more roads" step: the street network joined to the highway has grown to this many tiles. */
-  moreStreetTiles: 20,
-  /** Home tiles zoned beside a street; the same number must then have power, water and sewage. */
-  homeTiles: 12,
-  population: 40,
-  shopTiles: 8,
-  industryTiles: 8,
-};
-
 
 /**
  * Street and avenue tiles that can be reached by road from a highway. On a
@@ -147,69 +132,10 @@ export function streetPath(world: World): TutorialTarget | null {
     if (next.length !== 1) continue;
     const [dx, dy] = [-next[0][0], -next[0][1]];
     const path: [number, number][] = [];
-    for (let s = 1; s <= GOALS.streetTiles && free(x + dx * s, y + dy * s); s++) path.push([x + dx * s, y + dy * s]);
+    for (let s = 1; s <= PRACTICE.streetTiles && free(x + dx * s, y + dy * s); s++) path.push([x + dx * s, y + dy * s]);
     if (!best || path.length > best.length) best = path;
   }
   return best && best.length > 0 ? { path: best } : null;
-}
-
-/**
- * The services the services step can ask for, in the order it prefers them
- * when several are equally missing. `id` names the building in the card's
- * copy (ui.tutorial.service.<id>); `key` is its toolbar item.
- */
-export const SERVICES = [
-  { id: 'police', kind: BUILDING_POLICE, key: 'police' },
-  { id: 'fire', kind: BUILDING_FIRE, key: 'fireStation' },
-  { id: 'school', kind: BUILDING_SCHOOL, key: 'school' },
-  { id: 'hospital', kind: BUILDING_HOSPITAL, key: 'hospital' },
-  { id: 'park', kind: BUILDING_PARK, key: 'park' },
-] as const;
-type Service = typeof SERVICES[number];
-
-/** Home tiles (zoned, lived in or not) that a building of `kind` reaches. */
-function homesReached(world: World, kind: number): number {
-  const covered = coveredBy(world, kind);
-  if (covered.size === 0) return 0;
-  return countZone(world, ZONE_R, (i) => covered.has(i));
-}
-
-/**
- * The service to ask for. If the player has just inspected a home that lacks
- * something, it is one of the services THAT home lacks (`forHome`); otherwise
- * one the town's homes lack. Among those, the one the most homes are without,
- * the earlier in SERVICES on a tie. With nothing missing anywhere: police.
- */
-export function chooseService(world: World, inspectedTile: number): { service: Service; forHome: boolean } {
-  const homes = countZone(world, ZONE_R);
-  const missing = (s: Service): number => homes - homesReached(world, s.kind);
-  const pick = (from: readonly Service[]): Service | null => {
-    let best: Service | null = null, most = 0;
-    for (const s of from) { const n = missing(s); if (n > most) { most = n; best = s; } }
-    return best;
-  };
-  if (inspectedTile >= 0 && world.layers.zone[inspectedTile] === ZONE_R) {
-    const lacked = SERVICES.filter((s) => !coveredBy(world, s.kind).has(inspectedTile));
-    if (lacked.length > 0) return { service: pick(lacked) ?? lacked[0], forHome: true };
-  }
-  return { service: pick(SERVICES) ?? SERVICES[0], forHome: false };
-}
-
-/** The service the services step asks for: the one fixed when the step was reached, else what it would be now. */
-function askedService(world: World): { service: Service; forHome: boolean } {
-  const state = world.tutorial;
-  const fixed = SERVICES.find((s) => s.id === state?.service);
-  return fixed ? { service: fixed, forHome: state?.forHome === true } : chooseService(world, -1);
-}
-
-/** Whether the city spends more than it earns (the budget panel's daily total is negative). */
-export function budgetInTheRed(world: World): boolean {
-  return world.budget.income - world.budget.expenses < 0;
-}
-
-/** The services step: some police station, fire station, school, hospital or park reaches at least one home. Any of the five counts. */
-function servicesDone(world: World): boolean {
-  return SERVICES.some((s) => homesReached(world, s.kind) > 0);
 }
 
 /**
@@ -224,64 +150,15 @@ function counted(step: Omit<TutorialStep, 'done' | 'progress'>, goals: (world: W
   };
 }
 
-export const TUTORIAL_STEPS: readonly TutorialStep[] = [
-  { id: 'camera', done: (_w, ui) => ui.panned && ui.zoomed },
-  counted({ id: 'street', point: ['street'], target: streetPath },
-    (w) => [{ key: 'streets', n: roadTilesOffHighway(w), of: GOALS.streetTiles }]),
-  counted({ id: 'homes', point: ['res'] },
-    (w) => [{ key: 'homes', n: homesBesideRoad(w), of: GOALS.homeTiles }]),
-  // Nothing else says the town needs more road than its first street: ten more tiles of it.
-  counted({ id: 'roads', point: ['street'] },
-    (w) => [{ key: 'streets', n: roadTilesOffHighway(w), of: GOALS.moreStreetTiles }]),
-  counted({ id: 'power', point: ['plant'], target: (w) => markerArea(w, 'power') },
-    (w) => [{ key: 'powered', n: homesBesideRoad(w, w.layers.power), of: GOALS.homeTiles }]),
-  counted({ id: 'water', point: ['water', 'sewage'] }, (w) => [
-    { key: 'watered', n: homesBesideRoad(w, w.layers.water), of: GOALS.homeTiles },
-    { key: 'sewered', n: homesBesideRoad(w, w.layers.sewage), of: GOALS.homeTiles },
-  ]),
-  counted({ id: 'grow', point: ['speed', 'demand'] },
-    (w) => [{ key: 'residents', n: w.stats.population, of: GOALS.population }]),
-  counted({ id: 'jobs', point: ['com', 'ind'] }, (w) => [
-    { key: 'shops', n: countZone(w, ZONE_C), of: GOALS.shopTiles },
-    { key: 'industry', n: countZone(w, ZONE_I), of: GOALS.industryTiles },
-  ]),
-  { id: 'inspect', point: ['inspect'], done: (_w, ui) => ui.inspectedHome },
-  {
-    // Follows on from Inspect: the card names a service the inspected home is without.
-    id: 'services',
-    enter: (w, ui) => {
-      const state = w.tutorial;
-      if (!state || state.service !== undefined) return;
-      const { service, forHome } = chooseService(w, ui.inspectedTile);
-      state.service = service.id;
-      if (forHome) state.forHome = true;
-    },
-    copy: (w) => (askedService(w).forHome ? 'servicesHome' : 'services'),
-    vars: (w) => ({ service: t('ui.tutorial.service.' + askedService(w).service.id) }),
-    point: (w) => [askedService(w).service.key],
-    // Level-3 industry abandons without a fire station, and nothing else in the tutorial says so.
-    notes: (w) => (askedService(w).service.id === 'fire' ? [] : ['fireTip']),
-    done: servicesDone,
-  },
-  {
-    // A young town spends more than it earns, which looks alarming: the card says so, either way.
-    id: 'budget', point: ['econ'],
-    notes: (w) => [budgetInTheRed(w) ? 'budgetRed' : 'budgetBlack', 'budgetDebt'],
-    done: (_w, ui) => ui.budgetOpened,
-  },
-  { id: 'views', point: ['traffic'], done: (_w, ui) => ui.overlayOn },
-  { id: 'done', done: (_w, ui) => ui.cardClosed },
-];
-
 /** A fresh record of what the player has done in the UI: nothing yet. */
 export function newTutorialUi(): TutorialUi {
-  return { panned: false, zoomed: false, inspectedHome: false, inspectedTile: -1, budgetOpened: false, overlayOn: false, cardClosed: false, acked: new Set(), toolPicked: false, paused: false };
+  return { panned: false, zoomed: false, inspectedHome: false, cardClosed: false, acked: new Set(), toolPicked: false, paused: false };
 }
 
 /**
  * The step to show from `from` on: the first one not yet met (steps already
  * met are passed straight away). The last step is never passed here: it ends
- * when its card is closed. Returns TUTORIAL_STEPS.length once that is done.
+ * when its card is closed. Returns the list's length once that is done.
  */
 export function nextStep(world: World, ui: TutorialUi, from: number): number {
   const steps = stepsOf(world);
@@ -294,9 +171,7 @@ export function nextStep(world: World, ui: TutorialUi, from: number): number {
 // Ten cards and an ending, built round two failures on purpose: zoned lots
 // that stay empty until they have power and water, and one fire that does no
 // harm (sim/systems/FireSystem.ts). It is the step list of a city whose
-// `tutorial.v` is 2, which the Tutorial button starts
-// (tutorial/rules.ts). Its copy uses ids of its own, so the two lists share
-// the card's keys (ui.tutorial.step.<id>, .note.<key>, .progress.<key>).
+// `tutorial.v` is 2, which the Tutorial button starts (tutorial/rules.ts).
 
 export const PRACTICE = {
   streetTiles: 10,
@@ -466,9 +341,9 @@ export const PRACTICE_STEPS: readonly TutorialStep[] = [
   { id: 'end', end: true, done: (_w, ui) => ui.cardClosed },
 ];
 
-/** The step list `world` uses: the practice town's if it is one (tutorial.v 2), else the first tutorial's. */
-export function stepsOf(world: World): readonly TutorialStep[] {
-  return world.tutorial?.v === 2 ? PRACTICE_STEPS : TUTORIAL_STEPS;
+/** The step list `world` uses: there is one, the practice town's. */
+export function stepsOf(_world: World): readonly TutorialStep[] {
+  return PRACTICE_STEPS;
 }
 
 /** The index of the last card ("Skip tutorial" goes there). */
@@ -478,7 +353,7 @@ export function endIndex(world: World): number {
 
 /**
  * The toolbar items to show bright in the practice town: those the cards so far have introduced. Every other
- * toolbar item is dimmed (and still works). Null = no dimming: the first tutorial, a real city, and the practice
+ * toolbar item is dimmed (and still works). Null = no dimming: a real city, and the practice
  * town once its last card is closed.
  */
 export function brightKeys(world: World): Set<string> | null {

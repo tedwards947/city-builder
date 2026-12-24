@@ -7,7 +7,7 @@ import { SaveManager } from '../persistence/SaveManager';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME } from '../persistence/Autosave';
 import { PRACTICE_SLOT } from '../persistence/slots';
 import { adoptLeaveSave, writeLeaveSave } from '../persistence/leaveSave';
-import { beginTutorial, finishTutorial } from '../tutorial/rules';
+import { beginTutorial, endTutorial } from '../tutorial/rules';
 import type { IStore, SaveMeta, SaveRecord, SlotInfo, WorldSnapshot } from '../persistence/SaveFormat';
 import { SAVE_VERSION } from '../persistence/SaveFormat';
 
@@ -41,7 +41,7 @@ describe('the practice town', () => {
     current = practice;
     await autosave.saveNow();                                                    // started
     expect(store.records.get(PRACTICE_SLOT)?.snapshot.tutorial?.v).toBe(2);      // and a reload keeps the flag
-    finishTutorial(practice);
+    endTutorial(practice);
     await autosave.saveNow();                                                    // finished
     writeLeaveSave(disk, manager.exportGame(practice, AUTOSAVE_NAME));           // the page is left in it
     store.records.delete(PRACTICE_SLOT);

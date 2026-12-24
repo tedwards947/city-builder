@@ -663,15 +663,14 @@ export interface TranslationSchema {
     crash: { title: string; saving: string; saved: string; kept: string; failed: string; report: string; link: string; copy: string; copied: string; fileFailed: string; reload: string; toast: string; };
     tips: { title: string; request: string; charge: string; jam: string };
     tutorial: {
-      label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; newCity: string; keep: string; back: string; next: string; skipAll: string; startCity: string; keepPractising: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
-      service: { police: string; fire: string; school: string; hospital: string; park: string };
-      note: { budgetRed: string; budgetBlack: string; budgetDebt: string; fireTip: string; undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string };
-      progress: { streets: string; homes: string; lots: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };
+      label: string; count: string; skip: string; back: string; next: string; skipAll: string; startCity: string; keepPractising: string; askCancel: string;
+      note: { undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string };
+      progress: { streets: string; lots: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };
       /** The first real city's checklist (tutorial/steps.ts FIRST_CITY_STEPS). */
       check: { street: string; homes: string; utilities: string; jobs: string; fire: string; done: string; title: string; next: string; close: string; fireHint: string };
-      step: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string; camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
+      step: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string };
       /** The same steps worded for a touch screen. */
-      stepTouch: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string; camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
+      stepTouch: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string };
     };
     roadMode: {
       manual: string;

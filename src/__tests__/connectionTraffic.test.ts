@@ -11,7 +11,7 @@ import { EconomySystem } from '../sim/systems/EconomySystem';
 import { connectionOn, isEntryTile, openHighways, resetConnections } from '../sim/connections';
 import { connectionExportIncome, connectionTradeAt, dayTrippers, visitorSpendingIncome } from '../sim/connectionTraffic';
 import { budgetLines } from '../ui/EconPanel';
-import { beginTutorial, endTutorial } from '../tutorial/rules';
+import { beginTutorial } from '../tutorial/rules';
 import { cityPull, gatewayCapacity, gatewayRoads, hasGateway, touristsArriving } from '../sim/leisureTraffic';
 import { addDoorProvider, addTripProvider, trafficVolume } from '../sim/TrafficData';
 import { landWorld } from './pcTestWorld';
@@ -332,11 +332,11 @@ describe('day-trippers', () => {
 describe('the tutorial city', () => {
   it('the connection is off during the tutorial and on from the moment it ends', () => {
     plaza(40); industry(60, 10);
-    beginTutorial(w, 1);
+    beginTutorial(w);
     expect(openHighways(w)).toEqual([]);
     expect(hasGateway(w)).toBe(false);
     expect(trafficVolume(traffic(), POINT)).toBe(0);
-    endTutorial(w);
+    delete w.tutorial;
     expect(openHighways(w).map((c) => c.tile)).toEqual([POINT]);
     expect(hasGateway(w)).toBe(true);
     expect(trafficVolume(traffic(), POINT)).toBeGreaterThan(0);

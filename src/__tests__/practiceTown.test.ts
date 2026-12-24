@@ -15,8 +15,8 @@ import {
   BUILDING_FIRE, BUILDING_POWER_PLANT, BUILDING_SEWAGE_PLANT, BUILDING_WATER_TOWER, ROAD_STREET, ZONE_C, ZONE_I, ZONE_R,
 } from '../sim/constants';
 import type { World } from '../sim/World';
-import { FIRST_CITY_STEPS, PRACTICE, PRACTICE_STEPS, TUTORIAL_STEPS, brightKeys, endIndex, newTutorialUi, nextStep, stepsOf, streetPath } from '../tutorial/steps';
-import { PRACTICE_OVER, TUTORIAL, beginTutorial, endTutorial, finishTutorial } from '../tutorial/rules';
+import { FIRST_CITY_STEPS, PRACTICE, PRACTICE_STEPS, brightKeys, endIndex, newTutorialUi, nextStep, stepsOf, streetPath } from '../tutorial/steps';
+import { PRACTICE_OVER, TUTORIAL, beginTutorial, endTutorial } from '../tutorial/rules';
 import { toolbarItems } from '../ui/Toolbar';
 import { t } from '../i18n';
 
@@ -27,7 +27,7 @@ const burning = (w: World): number => w.layers.fire.reduce((n, f) => n + (f > 0 
 /** The practice town with a street, lots, a side street, and (if asked) plants, shops and industry. */
 function town(opts: { plants?: boolean; jobs?: boolean } = {}) {
   const w = buildTutorialMap();
-  beginTutorial(w, 2);
+  beginTutorial(w);
   const sim = startSim(w);
   const run = (cmd: BuildRoadCommand | PaintZoneCommand | PlaceBuildingCommand): boolean => sim.history.run(cmd);
   const path = streetPath(w)!.path!;
@@ -62,11 +62,8 @@ describe('the practice town\'s step list', () => {
     for (const s of FIRST_CITY_STEPS) expect(t('ui.tutorial.check.' + s.id)).not.toContain('ui.tutorial');
   });
 
-  it('a city uses it only when its tutorial is version 2; the first tutorial is the default', () => {
-    const a = buildTutorialMap(); beginTutorial(a, 1);
-    expect(a.tutorial).toEqual({ step: 0 });
-    expect(stepsOf(a)).toBe(TUTORIAL_STEPS);
-    const b = buildTutorialMap(); beginTutorial(b, 2);
+  it('a new tutorial is version 2, and the last card ends the list', () => {
+    const b = buildTutorialMap(); beginTutorial(b);
     expect(b.tutorial).toEqual({ step: 0, v: 2 });
     expect(stepsOf(b)).toBe(PRACTICE_STEPS);
     expect(endIndex(b)).toBe(PRACTICE_STEPS.length - 1);
@@ -74,7 +71,7 @@ describe('the practice town\'s step list', () => {
   });
 
   it('look: a pan, a zoom or picking a tool passes it', () => {
-    const w = buildTutorialMap(); beginTutorial(w, 2);
+    const w = buildTutorialMap(); beginTutorial(w);
     expect(step('look').done(w, newTutorialUi())).toBe(false);
     expect(step('look').done(w, { ...newTutorialUi(), panned: true })).toBe(true);
     expect(step('look').done(w, { ...newTutorialUi(), zoomed: true })).toBe(true);
@@ -82,7 +79,7 @@ describe('the practice town\'s step list', () => {
   });
 
   it('start: a street joined to nothing gets a line, and Undo is pointed at once something is built', () => {
-    const w = buildTutorialMap(); beginTutorial(w, 2);
+    const w = buildTutorialMap(); beginTutorial(w);
     const sim = startSim(w);
     const s = step('start');
     const point = (): string[] => (typeof s.point === 'function' ? s.point(w) : s.point ?? []);
@@ -155,9 +152,7 @@ describe('the practice town\'s step list', () => {
   it('bright keys: what the cards so far have introduced; none outside the practice town or after its end', () => {
     const w = buildTutorialMap();
     expect(brightKeys(w)).toBeNull();
-    beginTutorial(w, 1);
-    expect(brightKeys(w)).toBeNull();
-    beginTutorial(w, 2);
+    beginTutorial(w);
     expect([...brightKeys(w)!]).toEqual(['view']);
     w.tutorial!.step = PRACTICE_STEPS.findIndex((s) => s.id === 'utilities');
     expect([...brightKeys(w)!].sort()).toEqual(['inspect', 'plant', 'res', 'sewage', 'street', 'view', 'water']);
@@ -280,7 +275,7 @@ describe('the fire drill', () => {
 
 describe('the practice town never becomes a real city', () => {
   it('finishing or leaving keeps it a tutorial city with no step left, and its rules stay on', () => {
-    for (const over of [endTutorial, finishTutorial]) {
+    for (const over of [endTutorial]) {
       const { w, sim } = town({ plants: true, jobs: true });
       over(w);
       expect(w.tutorial).toEqual({ step: PRACTICE_OVER, v: 2 });
@@ -293,12 +288,6 @@ describe('the practice town never becomes a real city', () => {
       expect(burning(w)).toBe(0);
       expect(deserialize(serialize(w)).tutorial).toEqual({ step: PRACTICE_OVER, v: 2 });
     }
-  });
-
-  it('the first tutorial still ends as before', () => {
-    const w = buildTutorialMap(); beginTutorial(w, 1);
-    endTutorial(w);
-    expect(w.tutorial).toBeUndefined();
   });
 });
 
@@ -321,7 +310,7 @@ describe('the practice town, played', () => {
   it('from the first card to the last with the ordinary commands', () => {
     const t0 = performance.now();
     const w = buildTutorialMap();
-    beginTutorial(w, 2);
+    beginTutorial(w);
     const sim = startSim(w);
     const seen = newTutorialUi();
     const run = (cmd: BuildRoadCommand | PaintZoneCommand | PlaceBuildingCommand): void => { expect(sim.history.run(cmd)).toBe(true); };
@@ -385,7 +374,7 @@ describe('the practice town, played', () => {
     expect(advance()).toBe('end');
     seen.cardClosed = true;
     expect(advance()).toBeUndefined();
-    finishTutorial(w);
+    endTutorial(w);
     expect(w.tutorial).toEqual({ step: PRACTICE_OVER, v: 2, drilled: true });
     sim.tick(BALANCE.ticksPerDay);
     expect(w.politics.requests).toHaveLength(0);

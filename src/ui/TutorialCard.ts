@@ -1,6 +1,6 @@
 // The tutorial runner and its card (TUTORIAL_DESIGN.md). The card sits at the
 // bottom centre (full width on a phone) with one goal, a "3 / 12" count, Skip
-// step and Leave tutorial. The runner checks the current step a few times a
+// step and Skip tutorial. The runner checks the current step a few times a
 // second and passes every step that is already met; it never blocks a tool.
 // The steps themselves are tutorial/steps.ts; the rules are tutorial/rules.ts.
 
@@ -9,9 +9,9 @@ import type { Camera } from '../render/Camera';
 import type { AreaHighlight } from '../render/CanvasRenderer';
 import { TILE_SIZE } from '../render/Projection';
 import { placeCard } from './cardPlacement';
-import { TUTORIAL_STEPS, endDrill, newTutorialUi, stepsOf } from '../tutorial/steps';
-import { endTutorial, finishTutorial } from '../tutorial/rules';
-import type { TutorialStep, TutorialTarget, TutorialUi } from '../tutorial/types';
+import { PRACTICE_STEPS, endDrill, newTutorialUi } from '../tutorial/steps';
+import { endTutorial } from '../tutorial/rules';
+import type { TutorialTarget, TutorialUi } from '../tutorial/types';
 import { t } from '../i18n';
 
 /** Set once the player has finished or left a tutorial: only stops the title's first-launch highlight. */
@@ -33,9 +33,9 @@ export interface TutorialHooks {
   onPoint(keys: readonly string[]): void;
   /** The last card is up: the game holds still behind it. */
   onEnding(): void;
-  /** "Start a new city" on the last card: the card stays until a new city takes this one's place. */
+  /** "Start my city": the card stays until a new city takes this one's place. */
   onNewCity(): void;
-  /** "Keep playing" on the last card. */
+  /** "Keep practicing" on the last card. */
   onKeep(): void;
   /** In the practice town, with a city of the player's own to go back to. */
   canGoBack(): boolean;
@@ -53,9 +53,7 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text =
 export class Tutorial {
   readonly ui: TutorialUi = newTutorialUi();
   private world: World | null = null;
-  /** The step list given at construction (tests), else the one the city in play uses (tutorial/steps.ts stepsOf). */
-  private readonly fixedSteps: readonly TutorialStep[] | null;
-  private get steps(): readonly TutorialStep[] { return this.fixedSteps ?? (this.world ? stepsOf(this.world) : TUTORIAL_STEPS); }
+  private readonly steps = PRACTICE_STEPS;
   private readonly hooks: TutorialHooks;
   private readonly card: HTMLElement;
   private readonly count: HTMLElement;
@@ -69,7 +67,6 @@ export class Tutorial {
   private shown = -1;
   /** The keys last sent to onPoint, so nothing is sent until there is something to pulse. */
   private pointed = '';
-  private confirming = false;
   private lastCheck = -Infinity;
   /** A finger is on the card, or has just left it: the card holds still so the tap lands (the press itself can close
    *  the fly-out the card had moved away from). */
@@ -78,9 +75,8 @@ export class Tutorial {
   private target: TutorialTarget | null = null;
   private cam0: { x: number; y: number; zoom: number } | null = null;
 
-  constructor(hooks: TutorialHooks, steps: readonly TutorialStep[] | null = null) {
+  constructor(hooks: TutorialHooks) {
     this.hooks = hooks;
-    this.fixedSteps = steps;
     this.card = node('div', 'tut-card');
     this.card.id = 'tutorial-card';
     this.card.hidden = true;
@@ -104,29 +100,16 @@ export class Tutorial {
   get active(): boolean { return this.world !== null && !this.sandbox; }
 
   /** The practice town after "Keep practising": no steps left, only the way out. */
-  private get sandbox(): boolean { return this.world?.tutorial?.v === 2 && this.world.tutorial.step >= this.steps.length; }
-
-  /** The last card is up. */
-  get ending(): boolean { return this.world !== null && this.shown === this.steps.length - 1; }
-
-  /** Esc on "Leave tutorial?" means stay. Returns whether the question was up. */
-  stay(): boolean {
-    if (!this.world || !this.confirming) return false;
-    this.confirming = false;
-    this.show();
-    return true;
-  }
+  private get sandbox(): boolean { return this.world !== null && (this.world.tutorial?.step ?? 0) >= this.steps.length; }
 
   /** Call whenever the city in play changes: starts the runner at the saved step if the city has a tutorial, else stops it. */
   attach(world: World, camera: Camera): void {
-    const steps = this.fixedSteps ?? stepsOf(world);   // not this.steps: the city in play is not yet this one
-    // Finished: no card, except in the practice town, which always offers the way out.
-    const state = world.tutorial && (world.tutorial.step < steps.length || world.tutorial.v === 2) ? world.tutorial : undefined;
+    // The practice town always has a card: a step, or, played on freely, the way out.
+    const state = world.tutorial?.v === 2 ? world.tutorial : undefined;
     this.world = state ? world : null;
     Object.assign(this.ui, newTutorialUi());
     this.cam0 = { x: camera.x, y: camera.y, zoom: camera.zoom };
     this.shown = -1;
-    this.confirming = false;
     this.lastCheck = -Infinity;
     this.target = null;
     if (state) this.steps[state.step]?.enter?.(world, this.ui);   // once after a load
@@ -166,11 +149,11 @@ export class Tutorial {
   /** The current step's counts and notes, kept up to date between checks. A goal that is reached is ticked. */
   private showProgress(): void {
     const world = this.world;
-    const goals = world && !this.confirming ? this.steps[world.tutorial?.step ?? -1]?.progress?.(world) ?? [] : [];
+    const goals = world ? this.steps[world.tutorial?.step ?? -1]?.progress?.(world) ?? [] : [];
     const line = goals.map(g => `${t('ui.tutorial.progress.' + g.key)} ${g.n} / ${g.of}${g.n >= g.of ? ' ✓' : ''}`).join(' · ');
     if (this.progress.textContent !== line) this.progress.textContent = line;
     this.progress.hidden = line === '';
-    const notes = world && !this.confirming ? this.steps[world.tutorial?.step ?? -1]?.notes?.(world, this.ui) ?? [] : [];
+    const notes = world ? this.steps[world.tutorial?.step ?? -1]?.notes?.(world, this.ui) ?? [] : [];
     const said = notes.map(k => t('ui.tutorial.note.' + k)).join(' ');
     if (this.note.textContent !== said) this.note.textContent = said;
     this.note.hidden = said === '';
@@ -178,7 +161,7 @@ export class Tutorial {
 
   /** The current step's ghost on the map, softly pulsing. */
   highlights(now: number): AreaHighlight[] {
-    const tg = this.active && !this.confirming ? this.target : null;
+    const tg = this.active ? this.target : null;
     if (!tg) return [];
     const alpha = 0.55 + 0.45 * Math.sin(now / 420);
     const out: AreaHighlight[] = [];
@@ -192,17 +175,10 @@ export class Tutorial {
 
   private go(step: number): void {
     const world = this.world!;
-    if (step >= this.steps.length) { this.finish(); return; }
+    if (step >= this.steps.length) { endTutorial(world); markTutorialDone(); this.show(); return; }
     world.tutorial!.step = step;
     this.steps[step].enter?.(world, this.ui);
-    this.confirming = false;
     this.show();
-  }
-
-  private finish(): void {
-    if (this.world) endTutorial(this.world);
-    markTutorialDone();
-    this.stop();
   }
 
   private stop(): void {
@@ -233,25 +209,17 @@ export class Tutorial {
     this.actions.textContent = '';
     const last = step === this.steps.length - 1;
     this.showProgress();
-    if (this.confirming) {
-      this.text.textContent = t('ui.tutorial.leaveAsk');
-      this.button(t('ui.tutorial.leaveYes'), true, () => this.finish());
-      this.button(t('ui.tutorial.leaveNo'), false, () => { this.confirming = false; this.show(); });
-      return;
-    }
     // On a touch screen the steps speak of taps, fingers and the ✓ (mobile audit A9, P5).
     const touch = document.body.classList.contains('hud-touch');
     this.text.textContent = t('ui.tutorial.' + (touch ? 'stepTouch.' : 'step.') + (s.copy?.(world) ?? s.id), s.vars?.(world));
-    const practice = world.tutorial!.v === 2;
     if (last) {
       this.hooks.onEnding();
-      this.button(t(practice ? 'ui.tutorial.startCity' : 'ui.tutorial.newCity'), true, () => { markTutorialDone(); this.hooks.onNewCity(); });
-      this.button(t(practice ? 'ui.tutorial.keepPractising' : 'ui.tutorial.keep'), false, () => {
+      this.button(t('ui.tutorial.startCity'), true, () => { markTutorialDone(); this.hooks.onNewCity(); });
+      this.button(t('ui.tutorial.keepPractising'), false, () => {
         this.ui.cardClosed = true;
-        world.tutorial!.step = this.steps.length;
-        finishTutorial(world);
+        endTutorial(world);
         markTutorialDone();
-        if (practice) this.show(); else this.stop();
+        this.show();
         this.hooks.onKeep();
       });
       if (this.hooks.canGoBack()) this.button(t('ui.tutorial.back'), false, () => this.hooks.onBack());
@@ -260,8 +228,7 @@ export class Tutorial {
     if (s.next) this.button(t('ui.tutorial.next'), true, () => { this.ui.acked.add(s.id); this.lastCheck = -Infinity; this.go(step + 1); });
     this.button(t('ui.tutorial.skip'), false, () => this.go(step + 1));
     // The practice town is left through its last card, so every way out offers a city.
-    if (practice) this.button(t('ui.tutorial.skipAll'), false, () => { endDrill(world); this.go(this.steps.length - 1); });
-    else this.button(t('ui.tutorial.leave'), false, () => { this.confirming = true; this.show(); });
+    this.button(t('ui.tutorial.skipAll'), false, () => { endDrill(world); this.go(this.steps.length - 1); });
   }
 
   /** The practice town played freely: a small card with the way out. */

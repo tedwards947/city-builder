@@ -724,8 +724,7 @@ function watchCapstones(world: World): void {
   world.events.on('buildingPlaced', onCapstonePlaced as never);
 }
 
-// From the tutorial's last card the city at risk is only the practice one, so no warning (owner 2026-12-24).
-const newGameDialog = new NewGameDialog((opts) => (tutorial.ending && !titleUp && !isPractice(state.world) ? (go: () => void) => go() : (go: () => void) => confirmReplace('newCity', go))(() => {
+const newGameDialog = new NewGameDialog((opts) => confirmReplace('newCity', () => {
   const world = opts.blank
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
@@ -854,9 +853,6 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerleave', () => { pointer.inside = false; });
 // The tutorial's run-the-clock card: since when the game has been paused (null: running).
 let pausedSince: number | null = null;
-// The tutorial's budget step: when the budget panel was opened (null: not open since it last counted).
-let budgetOpenAt: number | null = null;
-const BUDGET_LOOK_MS = 6000;
 // The tutorial's "click a home" step: a click (not a drag) with Inspect on a home tile.
 let pressAt: { x: number; y: number } | null = null;
 canvas.addEventListener('pointerdown', (e) => { pressAt = { x: e.clientX, y: e.clientY }; });
@@ -865,7 +861,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 6) return;
   // From the tap itself: after a touch there is no hovered tile.
   const w = state.world, r = canvas.getBoundingClientRect(), { tx, ty } = camera.screenToTile(e.clientX - r.left, e.clientY - r.top);
-  if (w.grid.inBounds(tx, ty) && w.layers.zone[w.grid.idx(tx, ty)] === ZONE_R) { tutorial.ui.inspectedHome = true; tutorial.ui.inspectedTile = w.grid.idx(tx, ty); }
+  if (w.grid.inBounds(tx, ty) && w.layers.zone[w.grid.idx(tx, ty)] === ZONE_R) { tutorial.ui.inspectedHome = true; }
 });
 
 // A click (not a drag) with Inspect on a police or fire station, a school, a hospital or a park shows what it covers
@@ -1208,7 +1204,6 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') dialog.querySelector<HTMLButtonElement>('#ng-cancel, #sl-cancel, #tutorial-cancel, #capstone-clear-no, #crash-close')?.click();
     return;
   }
-  if (e.key === 'Escape' && !titleUp && tutorial.stay()) return;
   // Never steal keys from text fields (seed input, etc.).
   if (isTypingTarget(e.target, e.key)) return;
   // Game over: the card takes the pointer; hotkeys do nothing either.
@@ -1585,11 +1580,6 @@ function runFrame(now: number): void {
   if (titleUp || tourPreview) tour.update(now);
   if (titleUp && showcase) keepShowcase();
   if ((tutorial.active || isPractice(state.world)) && !titleUp) {
-    // The budget counts as looked at once it is closed again, or has been open a few seconds:
-    // the card's words about the daily total stay up while the player reads the panel.
-    if (econPanel.isOpen) budgetOpenAt ??= now;
-    if (budgetOpenAt !== null && (!econPanel.isOpen || now - budgetOpenAt >= BUDGET_LOOK_MS)) { tutorial.ui.budgetOpened = true; budgetOpenAt = null; }
-    if (overlay !== 'none' && !toolView.auto) tutorial.ui.overlayOn = true;   // one the player opened
     // "Press ▶" is for someone left paused a while, not for a pause to build.
     if (state.scheduler.speed !== 0) pausedSince = null; else pausedSince ??= now;
     tutorial.ui.paused = pausedSince !== null && now - pausedSince > 10_000;

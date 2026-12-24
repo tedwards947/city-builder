@@ -13,7 +13,7 @@ import { connectionTradeAt, dayTrippers } from '../sim/connectionTraffic';
 import { cityPull, gatewayCapacity, gatewayRoads, hasGateway, touristsArriving } from '../sim/leisureTraffic';
 import { railFareIncome } from '../sim/rail';
 import { addTripProvider, railNode, railVolume } from '../sim/TrafficData';
-import { beginTutorial, endTutorial } from '../tutorial/rules';
+import { beginTutorial } from '../tutorial/rules';
 import { landWorld } from './pcTestWorld';
 
 const FLOW = BALANCE.transit.flowInterval;
@@ -81,10 +81,10 @@ describe('a rail point is open', () => {
 
   it('not in the tutorial city, and again once the tutorial ends', () => {
     station(); stub();
-    beginTutorial(w, 1);
+    beginTutorial(w);
     expect(openRails(w)).toEqual([]);
     expect(isRailEntryTile(w, POINT)).toBe(false);
-    endTutorial(w);
+    delete w.tutorial;
     expect(openRails(w)).toHaveLength(1);
   });
 });
