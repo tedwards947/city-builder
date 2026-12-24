@@ -121,6 +121,11 @@ export class Tutorial {
     this.show();
   }
 
+  /** The game, not the player, moved the camera (the opening view): looking around counts from here. */
+  cameraPlaced(camera: Camera): void {
+    this.cam0 = { x: camera.x, y: camera.y, zoom: camera.zoom };
+  }
+
   /**
    * Call every frame. Notes camera moves at once; checks the step a few times a second. While `held` (a stroke
    * not yet confirmed, ✗ can still take it back) the counts follow along but no step is passed.

@@ -122,6 +122,7 @@ import { findTourSpots } from './title/tourSpots';
 import { SHOWCASE_PATH, markTitleSeen, titleDue, wantTitle } from './title/launch';
 import { Tutorial, tutorialDone } from './ui/TutorialCard';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
+import { streetPath } from './tutorial/steps';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
 import { BALANCE } from './data/balance';
 import { blankWorld } from './gen/tutorialMap';
@@ -502,13 +503,13 @@ function noteRoadEnd(world: World, highway: number[]): void {
   if (end !== undefined) roadEnds.set(world, end);
 }
 
-/** Open on the road's end, clear of the HUD, the toolbar and the first toast, with the owned land filling the screen. */
+/** Open on the road's end, clear of the HUD, the toolbar, the first toast and the tutorial card, with the owned land (the whole map if all of it is) filling the screen. */
 function showRoadEnd(world: World, end: number): void {
   const mask = ownedMask(world);
-  if (!mask) return;
   const width = world.grid.width, w = camera.viewportW, h = camera.viewportH;
   let sx = 0, sy = 0, n = 0;
-  for (let i = 0; i < mask.length; i++) if (mask[i]) { sx += i % width; sy += Math.floor(i / width); n++; }
+  if (mask) for (let i = 0; i < mask.length; i++) if (mask[i]) { sx += i % width; sy += Math.floor(i / width); n++; }
+  if (n === 0) { sx = width / 2; sy = world.grid.height / 2; n = 1; }
   // A desktop's panels are round the edges: the middle of the screen is clear.
   let clear = { left: w * 0.2, top: h * 0.25, right: w * 0.8, bottom: h * 0.75 };
   if (document.body.classList.contains('hud-touch')) {
@@ -516,7 +517,9 @@ function showRoadEnd(world: World, end: number): void {
     const stats = box('citystats'), bar = box('toolbar');
     // Below the HUD (on a landscape phone it is off to one side), left of the open toolbar, above the toast and music.
     const toast = box('toast-container');   // the first-plot toast, shown by now: taller in some languages and widths
-    const floor = toast && toast.height && toast.top > h / 3 ? Math.min(h - 150, toast.top) : h - 150;
+    const card = box('tutorial-card');
+    const under = toast && toast.height && toast.top > h / 3 ? Math.min(h - 150, toast.top) : h - 150;
+    const floor = card && card.top > h / 3 ? Math.min(under, card.top) : under;
     clear = { left: 24, top: (w > h ? 56 : stats?.bottom ?? 120) + 24, right: (bar ? bar.left : w) - 24, bottom: floor - 24 };
   }
   camera.zoom = Math.max(camera.zoom, 1);
@@ -524,6 +527,7 @@ function showRoadEnd(world: World, end: number): void {
   const c = startCentre(tile(end % width, Math.floor(end / width)), tile(sx / n, sy / n), { w, h }, clear, camera.zoom);
   camera.x = c.x - w / (2 * camera.zoom);
   camera.y = c.y - h / (2 * camera.zoom);
+  tutorial.cameraPlaced(camera);
 }
 
 /** Put the camera back where `world` was saved, if its save kept a view (Continue over the player's own city, toured behind the title). */
@@ -591,6 +595,13 @@ async function startTutorial(): Promise<void> {
     world = new World(64, 64, 7, { vegAmount: 'low' });
   }
   if (!world.tutorial) beginTutorial(world);
+  // Open where the first street starts: on a phone the middle of the map has the highway off the screen.
+  const path = streetPath(world)?.path;
+  if (path && path.length > 1) {
+    // A few tiles back down the highway from the first free one, so the road itself is in view.
+    const back = (i: 0 | 1): number => path[0][i] - 4 * (path[1][i] - path[0][i]);
+    roadEnds.set(world, back(1) * world.grid.width + back(0));
+  }
   startGame(world);
   setSpeed(1);
 }
