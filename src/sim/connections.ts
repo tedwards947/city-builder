@@ -104,6 +104,17 @@ export function connectionLocked(world: World, c: Connection): boolean {
   return need > 0 && Math.max(world.stats.population, world.politics.peakPopulation) < need;
 }
 
+/**
+ * The population a locked freeway point opens at, for the refusal to name: the point on tile `i` if there is one,
+ * else the soonest of the map's locked ones. 0 if that point is open, or none is locked.
+ */
+export function freewayLockAt(world: World, i: number | null): number {
+  const on = i === null ? null : connectionOn(world, i);
+  const points = on?.kind === 'freeway' ? [on] : world.connections.filter((c) => c.kind === 'freeway');
+  const locked = points.filter((c) => connectionLocked(world, c)).map((c) => c.unlockAt!);
+  return locked.length ? Math.min(...locked) : 0;
+}
+
 /** One step along an edge, to the second tile of a freeway point's mouth: the change in tile index. */
 function alongStep(width: number, edge: number): number {
   return edge === EDGE_N || edge === EDGE_S ? 1 : width;

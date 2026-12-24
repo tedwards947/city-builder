@@ -7,7 +7,7 @@ import type { World, BuildingEntity } from '../sim/World';
 import { ZONE_NONE, ROAD_NONE, RAIL_SURFACE, BUILDING_NONE } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { RemoveFreewayCommand } from './BuildFreewayCommand';
-import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
+import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, zonesCutOffByRoadLoss, markCutOff, unmarkCutOff } from '../sim/politics';
 import { drivewayAt } from '../sim/farmland';
 
 export class BulldozeCommand extends Command {
@@ -15,6 +15,8 @@ export class BulldozeCommand extends Command {
   private readonly ty: number;
   // Every tile this clears: the tile, or the whole building it is part of.
   private snaps: { i: number; snap: TileSnapshot }[] | null = null;
+  // Shops and industry this left with no road (politics.ts markCutOff).
+  private marked: number[] = [];
   private cost = 0;
   // Political capital changes applied at execute.
   private pcCharges: PcCharges = NO_PC_CHARGES;
@@ -101,7 +103,9 @@ export class BulldozeCommand extends Command {
     // The cap is enforced by PoliticsSystem on its next tick.
     this.pcCharges = chargeQuote(world, quote, this.tx, this.ty);
 
+    const cut = zonesCutOffByRoadLoss(world, this.tx, this.ty);
     const ok = world.clearTile(this.tx, this.ty);
+    this.marked = ok ? markCutOff(world, cut) : [];
     if (ok) world.events.emit('tileCleared', {
       tx: this.tx, ty: this.ty,
       displacedPopulation,
@@ -123,6 +127,7 @@ export class BulldozeCommand extends Command {
       this.driveway = null;
     }
     if (this.snaps) restoreTiles(world, this.snaps);
+    unmarkCutOff(world, this.marked); this.marked = [];
     world.budget.money += this.cost;
     // Reverses both costs and rewards.
     refundCharges(world, this.pcCharges, this.tx, this.ty);
