@@ -164,7 +164,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 6. **Click a toast to focus** (DESIGN d.5): _Done (#224)._
 7. **Inspect while paused** (DESIGN o): _Done (#441)._ While paused, Inspect on a zoned lot still missing power or water says "Game paused: coverage updates when time runs". Badges unchanged.
 8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
-9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): PR 1, tooltip numbers from balance, done. PR 2, wording, next.
+9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): _Done_ (#956, #961) but for the HUD label "◆ Political capital", which covers the speed buttons on phones.
 
 ## ENGINEER 3
 
@@ -314,27 +314,27 @@ Player-facing text (`src/i18n/locales/en.ts`). From the 2026-11-21 copy pass: th
 
 ### Next (ranked)
 
-1. **Two buildings called "Park".** `toolbar.park` / `buildings.park` (3-tile range) and `toolbar.midPark` / `buildings.midPark` (2×2). Suggest renaming the service one (e.g. "Pocket park"). Also pick one group label: "Leisure" or "Parks and leisure".
+1. **Two buildings called "Park".** _Done (ENG2, 2026-12-24)._ `toolbar.park` / `buildings.park` (3-tile range) and `toolbar.midPark` / `buildings.midPark` (2×2). Suggest renaming the service one (e.g. "Pocket park"). Also pick one group label: "Leisure" or "Parks and leisure".
 2. **Hand-typed numbers in tooltips. Done** (ENG2, 2026-12-24): service ranges and utility outputs are filled from `balance.ts` (`toolDescParams`, `Toolbar.ts`). Four ranges had been wrong. The "coal" wording is in the copy cleanup.
 3. **One time unit for players. Done 2026-12-09 (ENG2) except the toolbar tooltips (Toolbar.ts adds "/tick" by hand: graphics, `ui.toolbar.perTick`/`perTilePerTick` with the number ×`ticksPerDay`).** Tile info says "/tick" for upkeep, output and capacity, and "/day" for running cost; the HUD and toasts use days. `Toolbar.ts` adds "/tick" by hand. "ticks" also appears in `ticksLeft`, `recentDeath` and `tileInfo.output`/`capacity`.
-4. **Demolition verb.** "Clear" (toolbar), "Demolish" (tooltips), "bulldoze" (trees tooltip, road requests), "Demolishing" (political capital text). Suggest "Bulldoze" throughout, since the tool's code name is `bulldoze`.
+4. **Demolition verb.** _Done (ENG2, 2026-12-24)._ "Clear" (toolbar), "Demolish" (tooltips), "bulldoze" (trees tooltip, road requests), "Demolishing" (political capital text). Suggest "Bulldoze" throughout, since the tool's code name is `bulldoze`.
 5. **Spelling. Done (see 19; checked again 2026-12-09, no UK spellings left in en.ts).** Most strings are UK ("neighbourhood", "centre", "harbours"); `toolbarDesc.vibe` is US ("neighborhood"). Pick one.
-6. **Warning caps.** "✗ NO ROAD TO THE TERMINAL", "✗ NO ROAD TO THE STATION" and similar are all caps; "✗ NO ROAD: build…" is sentence case. Suggest caps only for state tags (ABANDONED, ON FIRE!).
-7. **Political capital label.** "Pol. Capital" (HUD), "Pol. capital" (econ), "political capital" (tooltips, toasts). Pick one for players.
-8. **"MegaDrug"** in `commercialBrands`. The other parody names are light ("Fruit", "Run", "StarCoffee"); this one is a drug joke. Owner's call.
+6. **Warning caps.** _Done (ENG2, 2026-12-24)._ "✗ NO ROAD TO THE TERMINAL", "✗ NO ROAD TO THE STATION" and similar are all caps; "✗ NO ROAD: build…" is sentence case. Suggest caps only for state tags (ABANDONED, ON FIRE!).
+7. **Political capital label.** _Econ panel done (2026-12-24); the HUD label waits for room on phones._ "Pol. Capital" (HUD), "Pol. capital" (econ), "political capital" (tooltips, toasts). Pick one for players.
+8. **"MegaDrug"** _Kept (owner, 2026-12-24)._ in `commercialBrands`. The other parody names are light ("Fruit", "Run", "StarCoffee"); this one is a drug joke. Owner's call.
 9. **Long descriptions.** `toolbarDesc.track` is about 60 words; `seaport`, `station`, `stationL`, `airport`, `trackElevated`, `trackSubway` are two or three sentences. Most descriptions are one line. Trim, and move the how-to into the tutorial or inspect text.
 
 ### Audit 2026-12-01: style guide and level-up copy
 
 The style guide is `docs/COPY_STYLE.md`. Applied in this pass: the level-up panel ("missing for level 2", "Level 2 of 3", "Chance to grow at each check"), the school line, the traffic-strain toast line, `toReachLevel` (dead key, now `levelOf`), and the hard-coded "Lv" header in `TileInfoPanel.ts`. Still open, not changed:
 
-10. **Growth panel marker.** The "✗" before "N of M missing" reads as a failure of the whole building. Owner's call: keep the ✗, or use a "Needs:" heading instead.
-11. **Two markers for one level.** The header shows both the ●○ dots and "Level 2 of 3". Drop one.
-12. **Warnings in ALL CAPS.** `tileInfo.notConnected` ("✗ NO STREET OR AVENUE BESIDE IT") and the airport and station no-road lines. The style guide allows caps only for state tags. Needs a visual check in game before changing.
+10. **Growth panel marker.** _Done (ENG2, 2026-12-24)._ The "✗" before "N of M missing" reads as a failure of the whole building. Owner's call: keep the ✗, or use a "Needs:" heading instead.
+11. **Two markers for one level.** _Done (ENG2, 2026-12-24)._ The header shows both the ●○ dots and "Level 2 of 3". Drop one.
+12. **Warnings in ALL CAPS.** _Done (ENG2, 2026-12-24)._ `tileInfo.notConnected` ("✗ NO STREET OR AVENUE BESIDE IT") and the airport and station no-road lines. The style guide allows caps only for state tags. Needs a visual check in game before changing.
 13. **Warning symbols.** `airport.noRoad` uses ⚠ and most other warnings use ✗. Pick per the style guide once item 12 is settled.
 14. **Leading space.** `toast.eventDayDeclined` starts with a space, and `residentsOnly.test.ts` depends on the join. Fix together with that test.
 15. **Undefined glyph.** "(−◆1.2)" in the full-time toast. The ◆ is never explained. Either name it in the copy ("−1.2 PC") or drop it.
-16. **Unlocked-building copy.** `lockedBuilding` ("not big enough for this yet") and the "needs a big city" tooltips give no population threshold. Show the number.
+16. **Unlocked-building copy.** _Done (ENG2, 2026-12-24)._ `lockedBuilding` ("not big enough for this yet") and the "needs a big city" tooltips give no population threshold. Show the number.
 17. **Two names for 2×2 lots.** `bigLot` ("2×2 building") and `bigLotPair` ("Double shop"). Name by what the player sees.
 18. **Per-tick rates in player copy. Done 2026-12-09:** earnings, arrivals and the HUD trend are per day (×`ticksPerDay`, `ui/perDay.ts`); fire and recent-death countdowns are in days; Output/Capacity of a plant read "units" with no time (they are a standing supply, not a flow). Toolbar tooltips left to graphics. (PM review 2026-12-01). `tileInfo.maintenance`, `output`, `capacity`, the attraction, airport, station, connection and commuter rows, `railRiders`, and the HUD's `moneyTrend` all say "a tick" or "/tick". Convert them to per day: ×`BALANCE.ticksPerDay` in the code that fills them, not in the strings, and update matching tests. Size S, a good ENG2 or HAIKU1 job.
 19. **Spelling: done.** The owner chose American spelling (2026-12-01). Player-facing strings and their test expectations now use it; code identifiers (for example `neighbourhoodMap`) keep their names.
