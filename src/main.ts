@@ -591,6 +591,8 @@ const tutorial = new Tutorial({
   },
   onNewCity: () => newGameDialog.show(),
   onKeep: () => setSpeed(1),
+  canGoBack: () => isPractice(state.world) && realCity !== null,
+  onBack: () => void backToMyCity(),
 });
 /** Start the tutorial city (its own map; a small default one until that map exists). */
 async function startTutorial(): Promise<void> {
@@ -633,6 +635,17 @@ async function keepRealCity(): Promise<boolean> {
   }
   clearLeaveSave(titleStore);
   return true;
+}
+
+/** Out of the practice town, into the player's city as they left it. The practice town stays in its own slot. */
+async function backToMyCity(): Promise<void> {
+  await autosave.saveNow();
+  let real: World | null = null;
+  try { real = await manager.loadGame(AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT); } catch (err) { console.warn('Could not load the city to go back to:', err); }
+  if (!real) { toastPanel.showToast(t('ui.toast.savedCityUnreadableTitle'), t('ui.toast.savedCityUnreadable'), 'alert'); return; }
+  startGame(real, false, savedViewOf(real));
+  setSpeed(1);
+  showLoadNotes(real);
 }
 
 /** Whether the player has built anything in `world` (a highway the map came with does not count). */

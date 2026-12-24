@@ -2,6 +2,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { World } from '../sim/World';
+import { serialize } from '../persistence/Serializer';
 import { SaveManager } from '../persistence/SaveManager';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME } from '../persistence/Autosave';
 import { PRACTICE_SLOT } from '../persistence/slots';
@@ -47,5 +48,24 @@ describe('the practice town', () => {
     await adoptLeaveSave(disk, manager, AUTOSAVE_SLOT);
     expect(store.records.has(PRACTICE_SLOT)).toBe(true);
     expect(JSON.stringify(store.records.get(AUTOSAVE_SLOT))).toBe(kept);
+  });
+
+  it('real city, practice town, back: the city comes back with nothing lost', async () => {
+    const manager = new SaveManager(new MemoryStore());
+    const real = new World(48, 48, 3);
+    for (let x = 10; x < 20; x++) { real.setRoad(x, 20, 1); real.setZone(x, 19, 1); }
+    let current = real;
+    const autosave = new Autosave(manager, () => current);
+    await autosave.saveNow();
+    const left = serialize(real);
+
+    const practice = new World(48, 48, 2);
+    beginTutorial(practice);
+    practice.tutorial!.v = 2;
+    current = practice;
+    practice.setRoad(5, 5, 1);
+    await autosave.saveNow();
+
+    expect(serialize((await manager.loadGame(AUTOSAVE_SLOT))!)).toEqual(left);
   });
 });

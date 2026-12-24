@@ -1078,6 +1078,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       leaveNo: "返回",
       newCity: "开始一座新城市",
       keep: "继续游玩",
+      back: "回到我的城市",
       askTitle: "开始教程？",
       askBody: "教程会新建一座城市。除非你已保存，否则当前城市将被替换。",
       askCancel: "保留此城市",

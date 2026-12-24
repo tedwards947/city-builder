@@ -853,6 +853,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       leaveNo: "戻る",
       newCity: "新しい街を始める",
       keep: "このまま遊ぶ",
+      back: "自分の街に戻る",
       askTitle: "チュートリアルを始めますか？",
       askBody: "チュートリアルは新しい市を始めます。保存していない場合、今の市は置き換えられます。",
       askCancel: "この市を残す",
