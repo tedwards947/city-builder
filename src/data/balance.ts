@@ -259,6 +259,11 @@ export const BALANCE = {
   //   visitorsPerTrip  A landmark's `visitors` capacity ÷ this = the visitor trips a tick it can take.
   //   visitorIncome    Money per visitor trip it takes, per tick (trade, not tax), as the airport's passengers pay.
   landmarks: {
+    // A landmark's jobs and shops PULL: a home goes to the landmark if it is at most this many street tiles further
+    // than its nearest ordinary shop or workplace, until the landmark's room is taken (sim/TrafficData.ts
+    // DoorProvider `pull`). 0 = off: a landmark then gets only the homes it is the nearest door for, which left the
+    // Research Park at 110 of 1,200 trips in a 123k city (owner 2026-12-24). TRIAL number, for ENGINEER 3 to measure. [0–120]
+    pull: 40,
     visitorsPerTrip: 10,
     visitorIncome: 2,
     kinds: {

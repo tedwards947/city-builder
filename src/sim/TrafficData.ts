@@ -41,6 +41,11 @@ export interface TrafficField {
    * door on the way to a better one is passed through (its `parent` is not -1).
    */
   handicapped: boolean;
+  /**
+   * What an ordinary door of this map starts at: 0, or the biggest head start of its PULLED doors (a landmark's:
+   * see DoorProvider's `pull`). A trip's real time is `dist` less its own door's start (tripTime).
+   */
+  base: number;
 }
 
 /**
@@ -151,8 +156,13 @@ export const MARKET_DEFS: readonly MarketDef[] = [
  * 0, so a door with a smaller handicap is preferred from further away (an
  * attraction's appeal is a head start: the best has handicap 0). Where two
  * buildings share a door tile the smaller handicap counts.
+ *
+ * `pull` (0 if left out) is a HEAD START over every ordinary door of the market, zones included, in street
+ * tiles: a home goes to this door if it is at most `pull` further than its nearest ordinary door (a landmark's
+ * jobs and shops: without it a door only gets the homes it is nearest to, however much room it has). A pulled
+ * door takes its room's worth and no more: the rest of its catchment goes where it would have gone without it.
  */
-export type DoorProvider = (world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number) => void) => void;
+export type DoorProvider = (world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number, pull?: number) => void) => void;
 
 const doorProviders: DoorProvider[] = [];
 
@@ -168,7 +178,7 @@ export function hasDoorProviders(): boolean {
 }
 
 /** Every extra door of `market`, from every provider. */
-export function extraDoors(world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number) => void): void {
+export function extraDoors(world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number, pull?: number) => void): void {
   for (const provider of doorProviders) provider(world, market, add);
 }
 
@@ -379,7 +389,7 @@ export function makeTrafficData(n: number): TrafficData {
 export function makeTrafficField(n: number): TrafficField {
   return {
     dist: new Float32Array(n), parent: new Int32Array(n), order: new Int32Array(n), count: 0,
-    doorCap: new Float32Array(n), doorLoad: new Float32Array(n), demandRatio: 0, demand: 0, stranded: 0, handicapped: false,
+    doorCap: new Float32Array(n), doorLoad: new Float32Array(n), demandRatio: 0, demand: 0, stranded: 0, handicapped: false, base: 0,
   };
 }
 
@@ -521,4 +531,16 @@ export function bestAccessRoad(world: World, zoneIdx: number, field: TrafficFiel
     if (field.dist[ri] < bestDist) { bestDist = field.dist[ri]; best = ri; }
   }
   return best;
+}
+
+/**
+ * The real travel time of the trip from node `i` on `field`: `dist` includes its door's start (a handicap, or
+ * the map's `base` when some doors are pulled), so that is taken off. Walks the way to the door.
+ */
+export function tripTime(field: TrafficField, i: number): number {
+  const d = field.dist[i];
+  if (!(d < Infinity) || !field.handicapped) return d;
+  let cur = i;
+  for (let guard = field.dist.length; guard > 0 && field.parent[cur] >= 0; guard--) cur = field.parent[cur];
+  return d - field.dist[cur];
 }

@@ -182,6 +182,7 @@ export class TransitSystem {
   private _wasOpen: boolean[] = [];  // per market: whether buildings gave it doors on the last pass (see MarketDef.occasional)
   private _bldCap!: Float32Array;   // the part of each door's capacity that buildings added, this market
   private _doorStart!: Float32Array; // the handicap of each building door, this market (see DoorProvider)
+  private _pullOf!: Float32Array;    // the head start of each pulled door in the flood last made (0 = an ordinary door)
   private _onward!: Float32Array;   // trips leaving full building doors for the zones (see _passOn)
   // Scratch for one market's round: the way to its zone doors only (_passOn), or a limited market's second
   // try (_retry). A market needs one or the other, never both, and each floods it afresh.
@@ -548,6 +549,7 @@ export class TransitSystem {
       this._room = new Float32Array(nn);
       this._bldCap = new Float32Array(n);
       this._doorStart = new Float32Array(n);
+      this._pullOf = new Float32Array(n);
       this._onward = new Float32Array(nn);
       this._route = null;
       this._spare = null;
@@ -629,11 +631,12 @@ export class TransitSystem {
     if (hasDoorProviders()) {
       for (let k = 0; k < data.markets.length; k++) {
         this._extraDoorCount[k] = 0;
-        extraDoors(world, data.markets[k].def.key, (ri, cap, handicap = 0) => {
+        extraDoors(world, data.markets[k].def.key, (ri, cap, handicap = 0, pull = 0) => {
           if (cap > 0) this._extraDoorCount[k]++;
           h = Math.imul(h ^ (ri * 4 + k), 0x9e3779b1);
           h = Math.imul(h ^ Math.round(cap * 1000), 0x85ebca6b);
           if (handicap > 0) h = Math.imul(h ^ Math.round(handicap * 1000), 0x9e3779b1);
+          if (pull > 0) h = Math.imul(h ^ Math.round(pull * 1000 + 7), 0x85ebca6b);
           h ^= h >>> 15;
         });
       }
@@ -1290,15 +1293,24 @@ export class TransitSystem {
       // of traffic runs while it is paused (steps).
       yield;
       const wanted = this._inject(world, field, def.origin, rate, this._flow, marketReach(def), this._extraTripCount[k] > 0 ? def.key : undefined, scale, def.reachUncongested === true);
-      const limited = def.limited === true && def.dest === NO_ZONE;
+      // A zone market with pulled doors (a landmark's jobs or shops) is limited AT THOSE DOORS ONLY: each takes
+      // its room's worth of the homes its head start reaches, and the rest go to the zones on a second try, as
+      // they would with no landmark (so nothing drives to a full landmark and on again).
+      const pulled = def.dest !== NO_ZONE && field.base > 0;
+      const limited = (def.limited === true && def.dest === NO_ZONE) || pulled;
       // A limited market: each door's room's worth sets out; the rest wait in _retryFlow for a second try.
-      const unlimitedDoor = limited && def.limitedAtEntriesOnly === true ? (ri: number) => !isEntryTile(world, ri) : undefined;
+      const unlimitedDoor = pulled ? (ri: number) => !(this._pullOf[ri] > 0)
+        : limited && def.limitedAtEntriesOnly === true ? (ri: number) => !isEntryTile(world, ri) : undefined;
       this._unlimitedDoor = unlimitedDoor;
       const demand = limited ? this._limitToRoom(field, this._flow, true) : wanted;
       this._openDoors(field, demand);
       this._sweep(field, this._flow, field.doorLoad, true);
       yield;
-      if (limited && wanted - demand > 1e-6) { this._retry(world, def, field, wanted - demand); yield; }
+      if (limited && wanted - demand > 1e-6) {
+        // The second try of a pulled zone market is for the zones only: no trip turned away by one landmark tries another.
+        if (pulled) { const shut = this._doorShut!, pullOf = this._pullOf; for (let q = 0; q < this._roadCount; q++) { const ri = this._roads[q]; if (pullOf[ri] > 0) shut[ri] = 1; } }
+        this._retry(world, def, field, wanted - demand, pulled); yield;
+      }
       if (def.dest !== NO_ZONE && this._extraDoorCount[k] > 0) { this._passOn(world, def.dest, marketCapacity(def), field); yield; }
       this._spill(world, field);
       moved = Math.max(moved, this._merge(world, m.volume, this._prev[k], this._unstable[k]));
@@ -1389,10 +1401,13 @@ export class TransitSystem {
     let handicapped = false;
     const doorStart = this._doorStart;
     const fwEntry = this._fwEntry;
+    // A pulled door (a landmark's: DoorProvider's `pull`) starts ahead of every ordinary door by its head start.
+    const pullOf = this._pullOf;
+    let maxPull = 0;
     if (market !== undefined && hasDoorProviders()) {
       const bldCap = this._bldCap;
-      for (let k = 0; k < roadCount; k++) bldCap[roads[k]] = 0;
-      extraDoors(world, market, (ri, cap, handicap = 0) => {
+      for (let k = 0; k < roadCount; k++) { bldCap[roads[k]] = 0; pullOf[roads[k]] = 0; }
+      extraDoors(world, market, (ri, cap, handicap = 0, pull = 0) => {
         if (!(cap > 0) || ri < 0 || ri >= roadClass.length) return;
         // An open freeway point (connections.ts): its door is on the freeway's node over the pair's lead tile.
         if (roadClass[ri] === ROAD_NONE && fwEntry.length > 0 && fwEntry.includes(ri)) {
@@ -1413,7 +1428,13 @@ export class TransitSystem {
           doorStart[ri] = doorCap[ri] > 0 ? Math.min(doorStart[ri], h) : h;
         }
         doorCap[ri] += cap; bldCap[ri] += cap;
+        if (pull > 0) { if (pull > pullOf[ri]) pullOf[ri] = pull; if (pull > maxPull) maxPull = pull; }
       });
+    }
+    if (maxPull > 0) {
+      // Every ordinary door starts `maxPull` behind; a pulled one by what its own head start falls short of that.
+      if (!handicapped) { handicapped = true; for (let k = 0; k < roadCount; k++) doorStart[roads[k]] = 0; }
+      for (let k = 0; k < roadCount; k++) { const ri = roads[k]; doorStart[ri] = pullOf[ri] > 0 ? maxPull - pullOf[ri] : doorStart[ri] + maxPull; }
     }
     if (sendersOf !== undefined) {
       extraTrips(world, sendersOf, (ri, trips, railLevel = 0) => {
@@ -1435,9 +1456,9 @@ export class TransitSystem {
     for (let k = 0; k < fwEntry.length; k++) {
       const node = FREEWAY_SLOT * this._n + fwEntry[k];
       if (doorCap[node] === 0) continue;
-      dist[node] = 0;
+      dist[node] = maxPull;
       parent[node] = -1;
-      this._qPush(node, 0);
+      this._qPush(node, maxPull);
     }
     let count = 0;
     for (;;) {
@@ -1452,6 +1473,7 @@ export class TransitSystem {
     }
     field.count = count;
     field.handicapped = handicapped;
+    field.base = maxPull;
   }
 
   /** The flood's main loop: take up to `limit` nodes off the heap. Returns the count of nodes in `order` so far. */
@@ -1742,11 +1764,13 @@ export class TransitSystem {
    * counted at those doors; what does not (no other door, none in reach, or no room there either)
    * stays home and is added to the field's `stranded`.
    */
-  private _retry(world: World, def: MarketDef, field: TrafficField, turnedAway: number): void {
+  private _retry(world: World, def: MarketDef, field: TrafficField, turnedAway: number, zonesOpen = false): void {
     const retry = this._retryFlow!, shut = this._doorShut!;
     const room = this._room;
     // Any door with room left? (After the first sweep a door's room is its capacity less what came.)
-    let any = false;
+    // `zonesOpen`: a pulled zone market, whose zone doors take every trip (and may not be doors of `field` at all: a
+    // zone door inside a landmark's head start is passed through there).
+    let any = zonesOpen;
     for (let k = 0; k < field.count && !any; k++) {
       const i = field.order[k];
       if (field.parent[i] < 0 && shut[i] === 0 && (room[i] > 1e-6 || (this._unlimitedDoor !== undefined && i < this._n && this._unlimitedDoor(i)))) any = true;
@@ -1936,7 +1960,7 @@ export class TransitSystem {
     let any = false;
     for (let k = 0; k < count; k++) {
       const door = order[k];
-      if (parent[door] >= 0) break;          // doors come first in `order` (travel time 0)
+      if (parent[door] >= 0) { if (field.handicapped) continue; break; }   // doors come first in `order` (travel time 0) unless some start later
       if (bldCap[door] > 0 && -room[door] > 1e-6) { any = true; break; }
     }
     if (!any) return;
@@ -1949,7 +1973,7 @@ export class TransitSystem {
     for (let k = 0; k < roadCount; k++) onward[roads[k]] = 0;
     for (let k = 0; k < count; k++) {
       const door = order[k];
-      if (parent[door] >= 0) break;
+      if (parent[door] >= 0) { if (field.handicapped) continue; break; }
       const excess = -room[door];
       if (!(bldCap[door] > 0) || !(excess > 1e-6)) continue;
       if (!(route.dist[door] < Infinity) || route.parent[door] < 0) continue;   // no zone door to go on to, or this is one
