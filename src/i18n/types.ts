@@ -253,6 +253,8 @@ export interface TranslationSchema {
       exportFile: string;
       exportNamePrompt: string;
       defaultCityName: string;
+      /** {n}: the slot number. */
+      defaultSlotName: string;
       importFile: string;
       importFailed: string;
       loadFailed: string;
@@ -633,6 +635,8 @@ export interface TranslationSchema {
       title: string; ask: string; yes: string; no: string; done: string; partial: string; refused: string; none: string;
       what: { police: { one: string; many: string }; fire: { one: string; many: string }; school: { one: string; many: string }; hospital: { one: string; many: string }; power: { one: string; many: string }; water: { one: string; many: string }; sewage: { one: string; many: string } };
     };
+    /** Asked before a new or loaded city replaces one the player has built in (with tutorial.askCancel). */
+    replaceCity: { newTitle: string; newBody: string; newStart: string; loadTitle: string; loadBody: string; loadStart: string };
     tutorial: {
       label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; close: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
       service: { police: string; fire: string; school: string; hospital: string; park: string };

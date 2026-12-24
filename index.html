@@ -606,7 +606,9 @@
       from { transform: translateY(-20px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
     }
-    </style>
+        #tutorial-modal .modal-actions { flex-wrap: wrap; }   /* long labels move to their own line, unbroken */
+    #tutorial-modal .modal-actions .btn { white-space: nowrap; }
+  </style>
 </head>
 <body>
 <div id="game">
