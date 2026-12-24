@@ -540,6 +540,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       exportFile: "导出为文件…",
       exportNamePrompt: "导出城市的名称：",
       defaultCityName: "我的城市",
+      defaultSlotName: "城市 {n}",
       importFile: "从文件导入…",
       importFailed: "无法读取该文件：{reason}",
       loadFailed: "无法读取该城市：{reason}",
@@ -1025,6 +1026,14 @@ export const zh: DeepPartial<TranslationSchema> = {
           many: "座污水处理厂",
         },
       },
+    },
+    replaceCity: {
+      newTitle: "开始新城市？",
+      newBody: "除非你已保存，否则当前城市将被替换。",
+      newStart: "开始新城市",
+      loadTitle: "加载这座城市？",
+      loadBody: "除非你已保存，否则正在游玩的城市将被替换。",
+      loadStart: "加载城市",
     },
     tutorial: {
       label: "教程",

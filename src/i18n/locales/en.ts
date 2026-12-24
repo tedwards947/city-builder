@@ -350,6 +350,7 @@ export const en: TranslationSchema = {
       exportFile: "Export to file…",
       exportNamePrompt: "Name for the exported city:",
       defaultCityName: "My City",
+      defaultSlotName: "City {n}",
       importFile: "Import from file…",
       importFailed: "Could not load that file: {reason}",
       loadFailed: "Could not load that city: {reason}",
@@ -795,6 +796,14 @@ export const en: TranslationSchema = {
         water: { one: "water tower or plant", many: "water towers and plants" },
         sewage: { one: "sewage plant", many: "sewage plants" },
       },
+    },
+    replaceCity: {
+      newTitle: "Start a new city?",
+      newBody: "This one will be replaced unless you've saved it.",
+      newStart: "Start new city",
+      loadTitle: "Load this city?",
+      loadBody: "The city you're playing will be replaced unless you've saved it.",
+      loadStart: "Load city",
     },
     tutorial: {
       label: "Tutorial",

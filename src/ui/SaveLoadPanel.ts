@@ -185,11 +185,15 @@ export class SaveLoadPanel {
       });
     } else {
       // Save mode: prompt for name (pre-fill existing name or default).
-      const defaultName = info?.meta.name ?? `City ${slot}`;
+      const defaultName = info?.meta.name ?? t('ui.saveLoad.defaultSlotName', { n: slot });
       const name = prompt(t('ui.saveLoad.saveNamePrompt'), defaultName);
       if (name === null) return; // cancelled
       this.save(this.getWorld(), slot, name || defaultName)
-        .then(() => this.hide());
+        .then(() => this.hide())
+        .catch((err) => {
+          console.warn('Save failed:', err);
+          alert(t('ui.toast.autosaveFailed'));   // the panel stays open, to try again or Save to file
+        });
     }
   }
 }

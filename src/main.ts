@@ -394,7 +394,7 @@ const titleScreen = new TitleScreen({
   },
   onNew: () => newGameDialog.show(),
   onLoad: () => saveLoadPanel.showLoad(),
-  onTutorial: () => void startTutorial(),
+  onTutorial: () => askTutorial(),
   onTouch: () => tour.stop(),
 });
 /** The showcase behind the title: its save file, and what keeps it from failing (title/showcaseKeeper.ts). */
@@ -542,7 +542,7 @@ function showLoadNotes(world: World): void {
 const saveLoadPanel = new SaveLoadPanel(
   manager,
   () => state.world,
-  (world) => startGame(world, false, savedViewOf(world)),
+  (world) => confirmReplace('load', () => startGame(world, false, savedViewOf(world))),
   // A Save also refreshes the autosave, so a refresh right after it reopens what was saved (owner, 2026-12-07).
   (world, slot, name) => saveToSlot(manager, world === state.world && !titleUp && !autosaveHeld ? autosave : null, world, slot, name),
 );
@@ -583,17 +583,39 @@ function hasBuilt(world: World): boolean {
   }
   return false;
 }
-// From the Menu, the tutorial replaces the city in play (and the autosave then
+// Starting a new city, the tutorial or a loaded one replaces the city in play (and the autosave then
 // saves over it), so ask first if the player has built anything.
-const tutorialModal = document.getElementById('tutorial-modal')!;
-function askTutorial(): void {
-  if (!hasBuilt(state.world)) { void startTutorial(); return; }
-  tutorialModal.classList.remove('hidden');
+/** Cities made this session: until edited there is nothing of the player's to lose (their country roads aside). */
+const madeHere = new WeakSet<World>();
+function atRisk(): boolean {
+  const world = titleUp ? savedWorld : state.world;   // behind the title the city at risk is the player's saved one
+  if (!world || !hasBuilt(world)) return false;
+  return !(madeHere.has(world) && world === state.world && state.history.changes === 0);
+}
+const replaceModal = document.getElementById('tutorial-modal')!;
+const REPLACE_TEXT = {
+  tutorial: { title: 'ui.tutorial.askTitle', body: 'ui.tutorial.askBody', start: 'ui.tutorial.askStart' },
+  newCity: { title: 'ui.replaceCity.newTitle', body: 'ui.replaceCity.newBody', start: 'ui.replaceCity.newStart' },
+  load: { title: 'ui.replaceCity.loadTitle', body: 'ui.replaceCity.loadBody', start: 'ui.replaceCity.loadStart' },
+} as const;
+let replaceWith: (() => void) | null = null;
+function confirmReplace(kind: keyof typeof REPLACE_TEXT, go: () => void): void {
+  if (!atRisk()) { go(); return; }
+  replaceWith = go;
+  const set = (selector: string, key: (typeof REPLACE_TEXT)[keyof typeof REPLACE_TEXT]['title' | 'body' | 'start']): void => {
+    const el = replaceModal.querySelector<HTMLElement>(selector)!;
+    el.dataset.i18n = key;   // so a change of language keeps the right words
+    el.textContent = t(key);
+  };
+  set('h2', REPLACE_TEXT[kind].title); set('.modal-text', REPLACE_TEXT[kind].body); set('#tutorial-start', REPLACE_TEXT[kind].start);
+  replaceModal.classList.remove('hidden');
   (document.getElementById('tutorial-cancel') as HTMLButtonElement).focus();
 }
-document.getElementById('tutorial-cancel')!.addEventListener('click', () => tutorialModal.classList.add('hidden'));
-document.getElementById('tutorial-start')!.addEventListener('click', () => { tutorialModal.classList.add('hidden'); void startTutorial(); });
-tutorialModal.addEventListener('click', (e) => { if (e.target === tutorialModal) tutorialModal.classList.add('hidden'); });
+function askTutorial(): void { confirmReplace('tutorial', () => void startTutorial()); }
+const closeReplace = (): void => { replaceWith = null; replaceModal.classList.add('hidden'); };
+document.getElementById('tutorial-cancel')!.addEventListener('click', closeReplace);
+document.getElementById('tutorial-start')!.addEventListener('click', () => { const go = replaceWith; closeReplace(); go?.(); });
+replaceModal.addEventListener('click', (e) => { if (e.target === replaceModal) closeReplace(); });
 
 // After the player places a capstone: offer to bulldoze the small buildings it replaces (TODO.md cc).
 // A redo places it again without asking; the bulldoze step is redone on its own.
@@ -616,17 +638,18 @@ function watchCapstones(world: World): void {
   world.events.on('buildingPlaced', onCapstonePlaced as never);
 }
 
-const newGameDialog = new NewGameDialog((opts) => {
+const newGameDialog = new NewGameDialog((opts) => confirmReplace('newCity', () => {
   const world = opts.blank
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
   if (!opts.blank) world.startDay = BALANCE.calendar.newGameStartDay;   // spring; the tutorial keeps 1 Jan
+  madeHere.add(world);
   if (!opts.blank) noteRoadEnd(world, startAnnex(world));   // one plot owned (not with ?annex=off), the highway laid from the edge
   startGame(world);
   // Once for each new city with land to buy: why the land round it is dimmed, and that its price is something to save toward
   // (PM 2026-12-24). A click opens the Land view.
   if (world.annex) toastPanel.showToast(t('ui.toast.firstPlotTitle'), t('ui.toast.firstPlot'), 'info', undefined, { ms: 25000, full: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
-});
+}));
 
 // Start with the default world so everything below has a world to point at.
 // If an autosave exists it replaces this as soon as it has loaded (see the
@@ -634,6 +657,7 @@ const newGameDialog = new NewGameDialog((opts) => {
 // (`true`: if the title screen is up, it stays up.)
 const firstWorld = new World(256, 256, 42, { vegAmount: 'low' });
 firstWorld.startDay = BALANCE.calendar.newGameStartDay;
+madeHere.add(firstWorld);
 noteRoadEnd(firstWorld, startAnnex(firstWorld));   // a new city like any other, if the player ends up in it (no save, no title)
 startGame(firstWorld, true);
 

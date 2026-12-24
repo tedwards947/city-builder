@@ -352,6 +352,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       exportFile: "ファイルに書き出す…",
       exportNamePrompt: "書き出す市の名前：",
       defaultCityName: "マイシティ",
+      defaultSlotName: "シティ {n}",
       importFile: "ファイルから読み込む…",
       importFailed: "そのファイルを読み込めませんでした：{reason}",
       loadFailed: "その市を読み込めませんでした：{reason}",
@@ -797,6 +798,14 @@ export const ja: DeepPartial<TranslationSchema> = {
         water: { one: "給水塔または浄水施設", many: "給水塔と浄水施設" },
         sewage: { one: "下水処理場", many: "下水処理場" },
       },
+    },
+    replaceCity: {
+      newTitle: "新しい市を始めますか？",
+      newBody: "保存していない場合、今の市は置き換えられます。",
+      newStart: "新しい市を始める",
+      loadTitle: "この市を読み込みますか？",
+      loadBody: "保存していない場合、プレイ中の市は置き換えられます。",
+      loadStart: "市を読み込む",
     },
     tutorial: {
       label: "チュートリアル",
