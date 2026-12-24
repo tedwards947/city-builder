@@ -4,12 +4,10 @@ One section per area, each a ranked list (1 = do first). Each session owns its o
 
 DESIGN is the owner's list: things that need a design decision before anyone builds them. Sessions add to it only when the owner asks, and move an item into their own section once it is decided.
 
-## Owner's priorities (updated 2026-12-14)
+## Owner's priorities (updated 2026-12-24)
 Set by the owner; sessions work P0 first. The PM keeps this table current.
 
-**Next up, top of the list:** **Revisit districts with the owner** (owner + PM), as soon as annexing is settled with graphics. The owner doesn't love how named districts are presented yet (labels, Districts view, traits). Talk it through before going live or building destinations.
-
-**Current focus:** **annexing + countryside polish** (EXPANSION_DESIGN.md): annexing phase 1, countryside, farmsteads and country roads are in behind `?annex=1`. Graphics is drawing the picked countryside art (Farmland C farmsteads, Desert A scrub, Forest A) and the Farmstead button. ENG2 is doing a phone pass. The county fair is deferred until this is polished.
+**1.0 comes first (owner, 2026-12-24): see RELEASE.md.** It lists what must be settled for 1.0, who has it, and what waits until after. Where it and the table below disagree, RELEASE.md wins.
 
 | Pri | Item | Who | Status |
 |---|---|---|---|
