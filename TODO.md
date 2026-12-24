@@ -30,7 +30,9 @@ Items marked [paid] need new nanobanana images (billed to the owner; ask before 
 
 ### Next (ranked)
 
-**1.0 touch fixes (2026-12-24):** hover tooltips go by the pointer (none for a finger, kept for a mouse on a touchscreen laptop), a greyed-out tool's reason wraps instead of running off its fly-out on a phone, the seaport's placement note has no X key on touch, and the Landmarks picker's bar to the next title shows only while a listed landmark is still locked. Next for 1.0: the 6×4 seaport's yard re-laid with the art we have (branch `gfx/seaport-relayout`; the owner picks from screenshots before a PR).
+**Seaport yard re-laid (2026-12-24, owner OK'd):** the 6×4 yard has three cranes and six container blocks (4×3 yards keep their layout); the gatehouse and the office are at SCALE.md size in both (`PORT_PROPS` in `portArt.ts`).
+
+**1.0 touch fixes (2026-12-24):** hover tooltips go by the pointer (none for a finger, kept for a mouse on a touchscreen laptop), a greyed-out tool's reason wraps instead of running off its fly-out on a phone, the seaport's placement note has no X key on touch, and the Landmarks picker's bar to the next title shows only while a listed landmark is still locked.
 
 **Panning refreshes the HUD less (2026-12-23, #947):** while the map pans the panels refresh at most every 250 ms, and what is pinned to the map (badge tooltip, aim buttons) still moves every frame. On a machine without a GPU most of the pan cost is Chrome copying the map layers.
 

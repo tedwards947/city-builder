@@ -53,6 +53,17 @@ export function craneMove(t: number): { x: number; d: number; carry: boolean } {
   return { x: 0, d: e(cl((c - 9.5) / 0.5)), carry: false };
 }
 
+/**
+ * Real size of the gate and the office (docs/SCALE.md), as shares of the size they were cut at, measured on the art's doors and
+ * floors (in image pixels; a tile is 128). At full size the gate's door was three floors tall and the office's two floors were four.
+ * The gate's booth (left of `boothW`) and its barrier post shrink together; the arm (right of `armFrom`) is also stretched along by
+ * `armLong`, or it would be too short to close a truck's lane.
+ */
+export const PORT_PROPS = {
+  gate: { scale: 0.25, armLong: 2, boothW: 65, armFrom: 80, armTo: 148, doorH: 48, wallH: 65 },
+  office: { scale: 0.65, doorH: 17, wallH: 67 },
+} as const;
+
 type At = (u: number, v: number) => [number, number];
 
 /**
@@ -102,8 +113,16 @@ export function drawPortArt(ctx: CanvasRenderingContext2D, at: At, dx: number, d
       sprite(name, sx, sy, false, undefined, 1 / 3);
     }
   }
-  { const [x, y] = at(...yard.office); sprite('office', x, y); }
-  { const [x, y] = at(...yard.gate); sprite('gate', x, y); }
+  { const [x, y] = at(...yard.office); sprite('office', x, y, false, undefined, PORT_PROPS.office.scale); }
+  {
+    // Docks to the east of a 4×3 yard: the arm points at the containers, so the booth stands at the yard's very edge.
+    const [x, y] = at(yard.gate[0], !big && dx > 0 ? 0.97 : yard.gate[1]), { img, m } = s.gate, { scale, armLong, boothW, armFrom } = PORT_PROPS.gate, q = k * scale;
+    const px = img.naturalWidth / m.w, x0 = x - boothW / 2 * q, y0 = y - m.footY * q, h = m.h * q;
+    items.push({ y, draw: () => {
+      ctx.drawImage(img, armFrom * px, 0, (m.w - armFrom) * px, img.naturalHeight, x0 + armFrom * q, y0, (m.w - armFrom) * q * armLong, h);
+      ctx.drawImage(img, 0, 0, armFrom * px, img.naturalHeight, x0, y0, armFrom * q, h);
+    } });
+  }
 
   // The cranes, each a little out of step with the other.
   (side ? yard.sideCranes : yard.cranes).forEach((u, ci) => {
