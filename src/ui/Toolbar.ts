@@ -256,6 +256,20 @@ const BUILDING_KIND: Partial<Record<Tool, number>> = {
   freewayRamp: 34, freewayEnd: 35, freewayCloverleaf: 37,   // BUILDING_FREEWAY_RAMP, _END, _CLOVERLEAF (sim/constants.ts)
   farmstead: 100,   // BUILDING_FARMSTEAD (sim/farmland.ts): its price and upkeep in the tooltip
 };
+/** The numbers a tool's description states (its ui.toolbarDesc string's placeholders), read from BALANCE so they cannot go stale. */
+export function toolDescParams(tool: Tool): Record<string, string | number> | undefined {
+  const { power, water, sewage, service } = BALANCE;
+  const output: Partial<Record<Tool, number>> = {
+    power: power.plantOutput, largePower: power.largePlantOutput,
+    water: water.towerOutput, largeWater: water.largePlantOutput,
+    sewage: sewage.plantOutput, largeSewage: sewage.largePlantOutput,
+  };
+  const amount = output[tool];
+  if (amount !== undefined) return { amount: amount.toLocaleString('en-US') };
+  const range = service.coverageRange[BUILDING_KIND[tool] ?? -1];
+  return range === undefined ? undefined : { range };
+}
+
 /** Flat per-tile prices, read when asked so a change to BALANCE shows at once. */
 function flatCost(tool: Tool): number | undefined {
   const c = BALANCE.costs;
@@ -692,7 +706,7 @@ export class Toolbar {
         : earns ? labelled(PC_SYMBOL, t('ui.toolbar.pcEarns')) : undefined,
       pcNote: radius > 0 ? t('ui.toolbar.pcAvoid') : undefined,
       name: t('ui.toolbar.' + item.key),
-      desc: t('ui.toolbarDesc.' + item.key),
+      desc: t('ui.toolbarDesc.' + item.key, item.tool !== undefined ? toolDescParams(item.tool) : undefined),
       cost: price.cost,
       upkeep: price.upkeep ? labelled(t('ui.toolbar.upkeep'), price.upkeep) : undefined,
       hotkey: item.hotkey ? labelled(t('ui.toolbar.shortcut'), hotkeyLabel(item.hotkey, IS_MAC)) : undefined,

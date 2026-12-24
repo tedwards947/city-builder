@@ -157,6 +157,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 6. **Click a toast to focus** (DESIGN d.5): _Done (#224)._
 7. **Inspect while paused** (DESIGN o): _Done (#441)._ While paused, Inspect on a zoned lot still missing power or water says "Game paused: coverage updates when time runs". Badges unchanged.
 8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
+9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): PR 1, tooltip numbers from balance, done. PR 2, wording, next.
 
 ## ENGINEER 3
 
@@ -307,7 +308,7 @@ Player-facing text (`src/i18n/locales/en.ts`). From the 2026-11-21 copy pass: th
 ### Next (ranked)
 
 1. **Two buildings called "Park".** `toolbar.park` / `buildings.park` (3-tile range) and `toolbar.midPark` / `buildings.midPark` (2×2). Suggest renaming the service one (e.g. "Pocket park"). Also pick one group label: "Leisure" or "Parks and leisure".
-2. **Hand-typed numbers in tooltips.** `toolbarDesc.plant` (350 MW), `largePlant` (4,200 MW), `largeWater` (1,250), `largeSewage` (1,500) and the service ranges are typed in. `balance.ts` marks the large-plant outputs PLACEHOLDER. Build them from the balance values. Also drop "coal" from the plant tooltip unless the coal plant is real.
+2. **Hand-typed numbers in tooltips. Done** (ENG2, 2026-12-24): service ranges and utility outputs are filled from `balance.ts` (`toolDescParams`, `Toolbar.ts`). Four ranges had been wrong. The "coal" wording is in the copy cleanup.
 3. **One time unit for players. Done 2026-12-09 (ENG2) except the toolbar tooltips (Toolbar.ts adds "/tick" by hand: graphics, `ui.toolbar.perTick`/`perTilePerTick` with the number ×`ticksPerDay`).** Tile info says "/tick" for upkeep, output and capacity, and "/day" for running cost; the HUD and toasts use days. `Toolbar.ts` adds "/tick" by hand. "ticks" also appears in `ticksLeft`, `recentDeath` and `tileInfo.output`/`capacity`.
 4. **Demolition verb.** "Clear" (toolbar), "Demolish" (tooltips), "bulldoze" (trees tooltip, road requests), "Demolishing" (political capital text). Suggest "Bulldoze" throughout, since the tool's code name is `bulldoze`.
 5. **Spelling. Done (see 19; checked again 2026-12-09, no UK spellings left in en.ts).** Most strings are UK ("neighbourhood", "centre", "harbours"); `toolbarDesc.vibe` is US ("neighborhood"). Pick one.
