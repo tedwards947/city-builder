@@ -9,6 +9,7 @@
 
 import type { SaveRecord } from './SaveFormat';
 import { decodeSaveFile } from './SaveFile';
+import { isPractice, slotFor } from './practice';
 
 export const LEAVE_SAVE_KEY = 'city-builder:leaveSave';
 
@@ -54,6 +55,8 @@ export async function adoptLeaveSave(storage: Storage | null, target: LeaveTarge
   const record = readLeaveSave(storage);
   if (!record) return false;
   try {
+    // A practice town left this way goes back to its own slot, never the player's.
+    if (isPractice(record.snapshot)) slot = slotFor(record.snapshot);
     const have = await target.savedAtOfSlot(slot);
     if (have !== null && have >= record.meta.savedAt) { clearLeaveSave(storage); return false; }
     await target.putRecord(slot, record);

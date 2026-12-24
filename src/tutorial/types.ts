@@ -64,7 +64,7 @@ export interface TutorialStep {
 /** `world.tutorial` while a tutorial is running (absent otherwise). */
 export interface TutorialState {
   step: number;
-  /** Which step list (steps.ts stepsOf): 2 = the practice town of the 2026-12-24 design. Missing = the first tutorial. */
+  /** Which step list (steps.ts stepsOf): 2 = the practice town of the 2026-12-24 design. Missing = the first tutorial. The practice town has its own save slot (persistence/practice.ts). */
   v?: number;
   /** The practice town's fire drill: the tile set alight, while the drill is on. A burning tile is held alight until a station covers it. */
   fire?: number;
