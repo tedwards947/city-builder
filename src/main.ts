@@ -74,11 +74,13 @@ import { MusicPanel } from './ui/MusicPanel';
 import { TileInfoPanel } from './ui/TileInfoPanel';
 import { BadgeTooltip } from './ui/BadgeTooltip';
 import { PcFloat } from './ui/PcFloat';
-import { pcOfCap, pcHudRate } from './ui/pcFormat';
+import { pcOfCap } from './ui/pcFormat';
+import { pcTooltip } from './ui/pcTooltip';
+import { gainLevel, pcOutlook } from './ui/ordinanceGain';
 import { moneyTrend, TREND_GLYPH } from './ui/moneyTrend';
 import { pcTrend, PC_TREND_GLYPH, SteadyTrend } from './ui/pcTrend';
 import { DOCK_CHANGED } from './ui/debugDock';
-import { pcCap, overCapFadePerDay, pcQuote, regenPerTick } from './sim/politics';
+import { pcCap, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
 import { HudCollapse } from './ui/hudCollapse';
@@ -1838,23 +1840,19 @@ function updatePanels(now: number): void {
   statPC.classList.toggle('low',      pc >= pcMax * 0.2 && pc < pcMax * 0.5);
   statPC.classList.toggle('over',     pcOver);
   pcBar.classList.toggle('over', pcOver);
-  // The city's passive rate per game day (what it gains below the cap, not this tick's clamped gain). An unhappy
-  // city drains: red arrow, striped bar. The tutorial holds PC full (tutorial/rules.ts), so a drain there means
-  // nothing: show a calm, full bar.
-  const pcPerDay = state.world.tutorial ? 0 : regenPerTick(state.world, state.world.stats.satisfaction) * BALANCE.ticksPerDay;
+  // What the city gains a game day after ordinance upkeep (below the cap, not this tick's clamped gain), the figure
+  // the Ordinances panel shows. A city that loses PC drains: red arrow, striped bar. The tutorial holds PC full
+  // (tutorial/rules.ts), so a drain there means nothing: show a calm, full bar.
+  const pcPerDay = state.world.tutorial ? 0 : pcOutlook(state.world).now;
   const draining = pcPerDay < -0.05;
   // Political debt (below 0, from closing services): everything that costs PC is refused until it is paid off.
   const inDebt = pc < 0;
-  // An arrow, not the exact rate (owner, 2026-12-07); the rate is in its tooltip. Over the cap the banked extra
-  // slowly fades: "−0.4/day" there.
-  const pcFull = Math.floor(pc) >= pcMax;
-  const rateText = pcFull && !pcOver ? t('ui.hud.pcFull')
-    : pcHudRate(pcPerDay, overCapFadePerDay(state.world), pcOver, pcFull, { bonus: t('ui.hud.pcBonus'), full: t('ui.hud.pcFull') });
-  const pcArrow = pcTrendShown.update(pcTrend(pcPerDay, pc, pcMax), now);
+  // An arrow, not the exact rate (owner, 2026-12-07); the rate is in its tooltip.
+  const pcArrow = pcTrendShown.update(pcTrend(pcPerDay, pc, pcMax, gainLevel(state.world, pcPerDay) !== 'fine'), now);
   setHud(statPCTrend, PC_TREND_GLYPH[pcArrow]);
   statPCTrend.classList.toggle('up', pcArrow === 'up');
   statPCTrend.classList.toggle('down', pcArrow === 'down');
-  const pcTip = inDebt ? (t('ui.hud.pcDebt') + ' ' + rateText).trim() : rateText;
+  const pcTip = pcTooltip(state.world);
   if (statPC.title !== pcTip) { statPC.title = pcTip; statPCTrend.title = pcTip; }
   setHud(statPCRate, inDebt ? t('ui.hud.pcDebt') : '');
   statPC.classList.toggle('debt', inDebt);

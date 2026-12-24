@@ -376,7 +376,8 @@ export interface TranslationSchema {
       polCapital: string;
       polCapitalShort: string;
       pcFull: string;
-      pcBonus: string;
+      pcSplit: string;
+      pcOver: string;
       pcShort: string;
       noRoad: string;
       noRoadUtility: string;

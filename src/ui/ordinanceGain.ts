@@ -1,5 +1,6 @@
 // What the city's ordinances do to its political capital, for the Ordinances panel (owner, 2026-12-24): PC gained a
-// game day after their upkeep, now and with one more or one fewer. Reads the world, changes nothing.
+// game day after their upkeep, now and with one more or one fewer. The stats box's arrow and tooltip (pcTrend.ts,
+// pcTooltip.ts) read the same figure. Reads the world, changes nothing.
 
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
@@ -37,6 +38,8 @@ export function gainLevel(world: World, gain: number): GainLevel {
 export interface PcOutlook {
   /** PC a game day now: suspended ordinances cost nothing. */
   now: number;
+  /** The ordinance upkeep already taken out of `now`. */
+  upkeep: number;
   /** PC a game day once suspended ordinances are back; null when none is suspended. */
   resumed: number | null;
   /** At or over the cap with a gain that has nowhere to go. */
@@ -48,10 +51,12 @@ export interface PcOutlook {
 export function pcOutlook(world: World): PcOutlook {
   const { active, suspended } = world.politics.ordinances;
   const ids = active as OrdinanceId[];
-  const now = pcGainWith(world, ids.filter((id) => !suspended.includes(id)));
+  const on = ids.filter((id) => !suspended.includes(id));
+  const now = pcGainWith(world, on);
+  const upkeep = on.reduce((sum, id) => sum + dailyUpkeepOf(world, id), 0);
   const resumed = suspended.length ? pcGainWith(world, ids) : null;
   const full = now >= 0 && world.budget.politicalCapital >= pcCap(world);
-  return { now, resumed, full, level: gainLevel(world, resumed ?? now) };
+  return { now, upkeep, resumed, full, level: gainLevel(world, resumed ?? now) };
 }
 
 /** The gain before and after enacting `id`, or repealing it if it is active (suspended ordinances count as back on). */
