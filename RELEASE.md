@@ -16,14 +16,16 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 | 6 | **Top ranks (250k, 500k):** ship with the 10 finished landmarks. The Landmarks picker no longer counts toward a rank with nothing new in it. | Graphics | Done (#954) |
 | 7 | **Seaport yard:** new free layout on the 6×4 lot, gatehouse and office to scale (owner OK'd). | Graphics | Done (#957) |
 | 8 | **Copy cleanup** in English, Chinese and Japanese, with the owner's picks. | ENG2, HAIKU1 | Done (#956, #961, #962) |
-| 9 | **Release basics:** a crash screen (pause, back up the last good save, reload, save to file, copy details) with reports going to the public GitHub issues page, and a version number on the title screen and in the menu (owner, 2026-12-24). Nothing is sent automatically. Then a full playthrough on a real phone. | ENG2; owner (phone) | In progress |
-| 10 | **Tutorial:** the real map and the copy. Last, so it teaches the final game. | Owner + PM | Not started |
+| 9 | **Release basics:** a crash screen (pause, back up the last good save, reload, save to file, copy details) with reports going to the public GitHub issues page, and a version number on the title screen and in the menu: done (#989). Nothing is sent automatically. On release day, change `VERSION` in `src/version.ts` from 1.0.0-beta. Left: a full playthrough on a real phone. | Owner (phone) | Phone session left |
+| 10 | **Tutorial:** ENG2 played it through (2026-12-24); it can be finished. Being fixed now: the phone layout, wrong or missing reasons on the cards, and a new ending (pause, "Keep playing" or "Start a new city", one line on annexing). The current map stays for now. **The owner also wants a tutorial designed from scratch:** engine does the design, no code, once it is compacted and the landmark work (row 17) is finished; the owner then decides whether it goes into 1.0. | ENG2 (fixes); Engine (design) → owner | In progress |
 | 11 | **Coverage views** (added by the owner, 2026-12-24): placing police, fire, school or hospital opens its view; crime and fire risk are merged into the Police and Fire views; all four share the school view's look. | Graphics | Done (#960, #963) |
 | 12 | **Clicking a built service** (added by the owner, 2026-12-24) highlights the area it covers. | Graphics | Done (#973) |
 | 13 | **Farm fields and political capital:** the PC charge for building on a field is gone (owner, 2026-12-24), because bulldozing the farmstead first avoided it. | Engine | Done (#982) |
-| 14 | **Polish audit** (owner, 2026-12-24): 13 findings, no crashes. Fixed: a warning before a city is replaced and a message when a save fails (#978), dialogs take the keyboard and Esc closes them (#979), brushes and the Land button (#981), free money from redo then undo (#977), zone and street undo (#984), zh/ja wording (#983), farm PC (#982). Left: PC from clearing shops ruined on purpose, and request rewards that survive undo. | Engine | Two left |
-| 15 | **First 15 minutes** (graphics' playtest, 2026-12-24; Small island and default Medium): clearer island link, land hint, rising plot prices, a message for the first affordable plot and the first district, stacked messages, reasons for abandoned buildings. | ENG2; Graphics | In progress |
-| 16 | **Calmer resident requests** (owner, 2026-12-24): ask half as often with twice the time, if PC stays about the same. The redesign still waits. | ENG3 | Measuring |
+| 14 | **Polish audit** (owner, 2026-12-24): 13 findings, no crashes, all dealt with (#977, #978, #979, #981, #982, #984, #986, #988; wording #983, #994). | Engine; ENG2; Graphics | Done |
+| 15 | **First 15 minutes** (graphics' playtest, 2026-12-24; Small island and default Medium): clearer island link, land hints, a message for the first affordable plot and the first district, at most two messages at once, true reasons for abandoned buildings. | ENG2; Graphics | Done (#987, #991, #993–#997) |
+| 16 | **Calmer resident requests** (owner, 2026-12-24): a new one at most every 12 days with 40 days to answer (was 6 and 20). The redesign still waits. | ENG3 | Done (#990) |
+| 17 | **Landmarks draw almost no trips** (found by the owner, 2026-12-24): homes go to the nearest door, so a landmark behind another one gets nobody. Trial on branch `engine-landmark-trips`: people travel somewhat further for a landmark, and neighboring landmarks share. ENG3 measures it (jams, nearby shops and industry); the owner sees the numbers before it ships. | Engine; ENG3 → owner | Trial |
+| 18 | **Freeway ends that line up now join** (found by the owner, 2026-12-24). | Engine | Done (#992) |
 
 ## Closed
 
@@ -36,5 +38,7 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 ## After 1.0
 
 **Resident requests feel like noise** (owner, 2026-12-24: "largely noise", but not worth holding 1.0 for). The playtest city had about 100 in 6,800 ticks, nearly two a minute at 1×. Start with how often they come (#934 made them resolve faster) before redesigning them.
+
+**Too much industry should show more clearly** (owner's question, 2026-12-24): demand falls when a city has far more jobs than commuters, but softly and never under 0.25, so the surplus keeps growing. ENG3 is measuring it. With it: commuters from outside the city filling landmark jobs.
 
 A tighter economy for skilled players; disasters; bid events, festival and county fair; district destinations, mini-events and rare buildings; the style-set art; the 11 landmarks without art; the wider traffic-impacts review; a Political Capital redesign; the move-building tool; Traditional Chinese.
