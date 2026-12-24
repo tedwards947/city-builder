@@ -86,11 +86,11 @@ All five together, on both cities, over 120 days:
   - **Now 20,000:** more than a 250k city keeps spare as it grows (about 11,000 left by day 120 in the lab), so it asks for a big new plant.
   - The nuclear station's 1,000,000 output meets it on its own.
   - The refusal now says the number: "Needs 20,000 spare power: add a big power plant."
-- **The Mega Mall jammed its site at 100k.** Its 12,000 shoppers and 4,000 visitors put about 1,600 trips a tick on one site. Road congestion round it went from 160 to 240 (out of 255), and the city average from 177 to 186.
+- **The Mega Mall jammed its site at 100k.** Its 12,000 shoppers and 4,000 visitors gave it ROOM for about 1,600 trips a tick on one site (worked out as (shoppers + visitors) ÷ 10; the trips it actually took were never counted, and on 2026-12-24 landmarks were found to take far fewer than their room). Road congestion round it went from 160 to 240 (out of 255), and the city average from 177 to 186.
   - **Now 8,000 shoppers and 3,000 visitors.**
   - The Grand Hotel's visitors go from 5,000 to 4,000.
 - **The Megacity row at 250k** (megastructure, financial tower, convention center, data center): +19,800 residents (about 7%), satisfaction unchanged, money +12%.
   - Average congestion 118 → 125; near the sites 183 → 236.
-  - The convention center alone (12,000 visitors = 1,200 trips a tick): congestion near it +21, city-wide +7. A magnet, not a city-wide jam: left as set.
+  - The convention center alone (12,000 visitors = room for 1,200 trips a tick; room, not counted trips): congestion near it +21, city-wide +7. A magnet, not a city-wide jam: left as set.
 - **Not yet tested:** the Riverside Lofts, Research Park and Shipyard, which need a site with water, full services or a harbor. The lab's site finder doesn't look for those yet.
 - **Picker lines** (with graphics and engine): a jobs or shops landmark should say what it stands for ("Counts as ~N lots"). The picker should show the PC cost of clearing the site before you commit.
