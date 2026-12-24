@@ -68,6 +68,8 @@ export interface TutorialState {
   v?: number;
   /** The practice town's fire drill: the tile set alight, while the drill is on. A burning tile is held alight until a station covers it. */
   fire?: number;
+  /** The drill lit a fire in this town (it may be out by now): the next card says "The fire is out" only then. */
+  drilled?: boolean;
   /** Set when the tutorial is finished and the city kept: the tick its rules end at (tutorial/rules.ts). No card then. */
   graceUntil?: number;
   /** The service the services step asks for (tutorial/steps.ts SERVICES id), fixed when the step is first reached. */

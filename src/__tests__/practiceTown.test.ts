@@ -243,11 +243,23 @@ describe('the fire drill', () => {
     expect(step('fire').target!(w)).toBeNull();
   });
 
+  it('the next card says the fire is out only if one was lit', () => {
+    const quiet = town().w;
+    step('fire').enter!(quiet, newTutorialUi());
+    step('cover').enter!(quiet, newTutorialUi());
+    expect(step('cover').copy!(quiet)).toBe('coverNone');
+    const { w } = drill();
+    step('cover').enter!(w, newTutorialUi());
+    expect(step('cover').copy!(w)).toBe('cover');
+    expect(step('cover').copy!(deserialize(serialize(w)))).toBe('cover');
+    for (const k of ['step', 'stepTouch']) expect(t(`ui.tutorial.${k}.coverNone`)).not.toContain('ui.tutorial');
+  });
+
   it('survives a save and a load: the same lot burns, and entering the step again changes nothing', () => {
     const { w } = drill();
     const at = w.tutorial!.fire!;
     const back = deserialize(serialize(w));
-    expect(back.tutorial).toEqual({ step: w.tutorial!.step, v: 2, fire: at });
+    expect(back.tutorial).toEqual({ step: w.tutorial!.step, v: 2, fire: at, drilled: true });
     back.setFire(at % back.grid.width, Math.floor(at / back.grid.width), 0);   // as if the fire had not been saved
     step('fire').enter!(back, newTutorialUi());
     expect(back.tutorial!.fire).toBe(at);
@@ -374,7 +386,7 @@ describe('the practice town, played', () => {
     seen.cardClosed = true;
     expect(advance()).toBeUndefined();
     finishTutorial(w);
-    expect(w.tutorial).toEqual({ step: PRACTICE_OVER, v: 2 });
+    expect(w.tutorial).toEqual({ step: PRACTICE_OVER, v: 2, drilled: true });
     sim.tick(BALANCE.ticksPerDay);
     expect(w.politics.requests).toHaveLength(0);
     expect(performance.now() - t0).toBeLessThan(10_000);
