@@ -2,7 +2,7 @@
 // motion, a heartbeat when nothing can move, and at once when the city changes.
 
 import { describe, it, expect } from 'vitest';
-import { FrameGovernor, FRAME_RATES, LIVE_HOLD_MS, HUD_IDLE_MS, IDLE_POLL_MS, SLEEP_FROM_MS, type FrameState } from '../frameGovernor';
+import { FrameGovernor, FRAME_RATES, LIVE_HOLD_MS, HUD_IDLE_MS, HUD_PAN_MS, IDLE_POLL_MS, SLEEP_FROM_MS, type FrameState } from '../frameGovernor';
 
 const idle: FrameState = { moving: false, changed: false, fps: 30, covered: false };
 
@@ -112,5 +112,33 @@ describe('the frame governor', () => {
     g.poke(2000);
     expect(g.hud(2010, false)).toBe(true);
     expect(g.hud(2020, false)).toBe(true);
+  });
+
+  it('in a pan, updates the HUD a few times a second, though the pointer keeps it live', () => {
+    const g = new FrameGovernor();
+    let n = 0;
+    for (let k = 0; k < 120; k++) { const t = 1000 + k * 1000 / 60; g.poke(t); if (g.hud(t, false, true)) n++; }   // two seconds of dragging
+    expect(n).toBeGreaterThanOrEqual(2000 / HUD_PAN_MS - 1);
+    expect(n).toBeLessThanOrEqual(2000 / HUD_PAN_MS + 1);
+    expect(g.hud(3001, false, false)).toBe(true);        // the camera held still: at once, not at the next quarter second
+  });
+
+  it('in a pan, still updates the HUD at once for a change or a press', () => {
+    const g = new FrameGovernor();
+    g.hud(1000, false, true);
+    expect(g.hud(1016, false, true)).toBe(false);
+    expect(g.hud(1033, true, true)).toBe(true);          // the money changed
+    expect(g.hud(1050, false, true)).toBe(false);
+    g.act(1060);                                         // a click or a key
+    expect(g.hud(1066, false, true)).toBe(true);
+    expect(g.hud(1083, false, true)).toBe(true);
+    expect(g.hud(1060 + LIVE_HOLD_MS, false, true)).toBe(true);   // a quarter second since the last one at 1083
+    expect(g.hud(1060 + LIVE_HOLD_MS + 16, false, true)).toBe(false);
+  });
+
+  it('with ?fps=60, updates the HUD on every frame, panning or not', () => {
+    const g = new FrameGovernor();
+    g.on = false;
+    expect(g.hud(1000, false, true) && g.hud(1001, false, true)).toBe(true);
   });
 });
