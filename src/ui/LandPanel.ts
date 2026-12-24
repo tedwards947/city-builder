@@ -122,6 +122,7 @@ export class LandPanel {
     el('div', 'lc-holds', t('ui.land.contents', { land: p.land.toLocaleString('en-US'), forest: p.forest.toLocaleString('en-US'), water: p.water.toLocaleString('en-US') }));
     if (!p.owned && p.farmland + p.desert > 0) el('div', 'lc-holds', t('ui.land.ground', { farmland: p.farmland.toLocaleString('en-US'), desert: p.desert.toLocaleString('en-US') }));
     if (mine) return;
+    if (p.land === 0) el('div', 'lc-short', t('ui.land.allWater'));
     el('div', 'lc-price', t('ui.land.price', { money: this.hooks.formatMoney(price.money), pc: price.pc }));
     if (why === 'notAdjacent') { el('div', 'lc-note', t('ui.land.notYet')); return; }
     if (why === 'funds') el('div', 'lc-short', t('ui.toast.noFunds'));
@@ -138,6 +139,7 @@ export class LandPanel {
       this.armed = -1;
       this.hooks.onBuy(id);
     });
+    el('div', 'lc-note', t('ui.land.raises'));
     el('div', 'lc-note', t('ui.land.noUndo'));
   }
 }
