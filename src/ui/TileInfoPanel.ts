@@ -767,6 +767,8 @@ const causes = abandonCauses(world, i);
       return causes.length > 0 ? {key: "abandonedWhy", params: {why: abandonWhy(causes)}, tone: "bad"} : {key: "abandoned", tone: "bad"};
     }
     if (L.devLevel[i] >= maxLevel) return {key: "full", tone: "ok"};
+    // Both utilities missing: the headline names both (power and water are the first two requirements).
+    if (unmet.length >= 2 && !L.power[i] && !L.water[i]) return {key: "stuckPowerWater", tone: "warn"};
     if (unmet.length > 0) return {key: "stuck", params: {what: unmet[0].label.toLowerCase()}, tone: "warn"};
     return {key: "growing", tone: "ok"};
   }

@@ -483,7 +483,10 @@ export class Toolbar {
    * fly-out of the first family that holds one, so the item is in view.
    */
   setPulse(keys: readonly string[]): void {
+    // More to point at on the same card (Undo, once a street is down): a fly-out the player closed stays closed.
+    const added = this.pulse.size > 0 && [...this.pulse].every(k => keys.includes(k));
     this.pulse = new Set(keys);
+    if (added) { this.render(); return; }
     const fam = TOOLBAR.find((e): e is ToolbarFamily => isFamily(e) && e.items.some(i => this.pulse.has(i.key)));
     if (fam) this.open = fam.family;
     else if (keys.length > 0) this.open = null;   // the last step's fly-out would hide this one's tile

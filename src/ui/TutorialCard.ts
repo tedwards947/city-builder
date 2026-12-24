@@ -9,7 +9,7 @@ import type { Camera } from '../render/Camera';
 import type { AreaHighlight } from '../render/CanvasRenderer';
 import { TILE_SIZE } from '../render/Projection';
 import { placeCard } from './cardPlacement';
-import { TUTORIAL_STEPS, newTutorialUi, stepsOf } from '../tutorial/steps';
+import { TUTORIAL_STEPS, endDrill, newTutorialUi, stepsOf } from '../tutorial/steps';
 import { endTutorial, finishTutorial } from '../tutorial/rules';
 import type { TutorialStep, TutorialTarget, TutorialUi } from '../tutorial/types';
 import { t } from '../i18n';
@@ -100,7 +100,11 @@ export class Tutorial {
     }, true);
   }
 
-  get active(): boolean { return this.world !== null; }
+  /** A step is up (not the sandbox's buttons-only card). */
+  get active(): boolean { return this.world !== null && !this.sandbox; }
+
+  /** The practice town after "Keep practising": no steps left, only the way out. */
+  private get sandbox(): boolean { return this.world?.tutorial?.v === 2 && this.world.tutorial.step >= this.steps.length; }
 
   /** The last card is up. */
   get ending(): boolean { return this.world !== null && this.shown === this.steps.length - 1; }
@@ -116,7 +120,8 @@ export class Tutorial {
   /** Call whenever the city in play changes: starts the runner at the saved step if the city has a tutorial, else stops it. */
   attach(world: World, camera: Camera): void {
     const steps = this.fixedSteps ?? stepsOf(world);   // not this.steps: the city in play is not yet this one
-    const state = world.tutorial && world.tutorial.step < steps.length ? world.tutorial : undefined;   // finished: no card
+    // Finished: no card, except in the practice town, which always offers the way out.
+    const state = world.tutorial && (world.tutorial.step < steps.length || world.tutorial.v === 2) ? world.tutorial : undefined;
     this.world = state ? world : null;
     Object.assign(this.ui, newTutorialUi());
     this.cam0 = { x: camera.x, y: camera.y, zoom: camera.zoom };
@@ -150,7 +155,9 @@ export class Tutorial {
     while (!held && step < this.steps.length && this.steps[step].done(world, this.ui)) step++;
     if (step !== state.step) this.go(step);
     else {
-      this.target = this.steps[step]?.target?.(world) ?? null;
+      const s = this.steps[step];
+      this.target = s?.target?.(world) ?? null;
+      if (s && typeof s.point === 'function') this.point(s.point(world));   // e.g. Undo joins once there is something to take back
       this.showProgress();
     }
     if (!this.pressed && performance.now() - this.releasedAt > 300) placeCard(this.card);
@@ -163,7 +170,7 @@ export class Tutorial {
     const line = goals.map(g => `${t('ui.tutorial.progress.' + g.key)} ${g.n} / ${g.of}${g.n >= g.of ? ' ✓' : ''}`).join(' · ');
     if (this.progress.textContent !== line) this.progress.textContent = line;
     this.progress.hidden = line === '';
-    const notes = world && !this.confirming ? this.steps[world.tutorial?.step ?? -1]?.notes?.(world) ?? [] : [];
+    const notes = world && !this.confirming ? this.steps[world.tutorial?.step ?? -1]?.notes?.(world, this.ui) ?? [] : [];
     const said = notes.map(k => t('ui.tutorial.note.' + k)).join(' ');
     if (this.note.textContent !== said) this.note.textContent = said;
     this.note.hidden = said === '';
@@ -209,6 +216,8 @@ export class Tutorial {
     const world = this.world;
     const step = world ? world.tutorial?.step ?? -1 : -1;
     const s = this.steps[step];
+    this.card.classList.toggle('tut-sandbox', !!world && this.sandbox);
+    if (world && this.sandbox) { this.showSandbox(); return; }
     if (!world || !s) {
       this.card.hidden = true;
       this.shown = -1;
@@ -233,22 +242,41 @@ export class Tutorial {
     // On a touch screen the steps speak of taps, fingers and the ✓ (mobile audit A9, P5).
     const touch = document.body.classList.contains('hud-touch');
     this.text.textContent = t('ui.tutorial.' + (touch ? 'stepTouch.' : 'step.') + (s.copy?.(world) ?? s.id), s.vars?.(world));
+    const practice = world.tutorial!.v === 2;
     if (last) {
       this.hooks.onEnding();
-      this.button(t('ui.tutorial.newCity'), true, () => { markTutorialDone(); this.hooks.onNewCity(); });
-      this.button(t('ui.tutorial.keep'), false, () => {
+      this.button(t(practice ? 'ui.tutorial.startCity' : 'ui.tutorial.newCity'), true, () => { markTutorialDone(); this.hooks.onNewCity(); });
+      this.button(t(practice ? 'ui.tutorial.keepPractising' : 'ui.tutorial.keep'), false, () => {
         this.ui.cardClosed = true;
         world.tutorial!.step = this.steps.length;
         finishTutorial(world);
         markTutorialDone();
-        this.stop();
+        if (practice) this.show(); else this.stop();
         this.hooks.onKeep();
       });
       if (this.hooks.canGoBack()) this.button(t('ui.tutorial.back'), false, () => this.hooks.onBack());
       return;
     }
+    if (s.next) this.button(t('ui.tutorial.next'), true, () => { this.ui.acked.add(s.id); this.lastCheck = -Infinity; this.go(step + 1); });
     this.button(t('ui.tutorial.skip'), false, () => this.go(step + 1));
-    this.button(t('ui.tutorial.leave'), false, () => { this.confirming = true; this.show(); });
+    // The practice town is left through its last card, so every way out offers a city.
+    if (practice) this.button(t('ui.tutorial.skipAll'), false, () => { endDrill(world); this.go(this.steps.length - 1); });
+    else this.button(t('ui.tutorial.leave'), false, () => { this.confirming = true; this.show(); });
+  }
+
+  /** The practice town played freely: a small card with the way out. */
+  private showSandbox(): void {
+    const world = this.world!;
+    this.shown = world.tutorial!.step;
+    this.target = null;
+    this.point([]);
+    this.card.hidden = false;
+    this.count.textContent = '';
+    this.text.textContent = '';
+    this.note.hidden = this.progress.hidden = true;
+    this.actions.textContent = '';
+    this.button(t('ui.tutorial.startCity'), true, () => this.hooks.onNewCity());
+    if (this.hooks.canGoBack()) this.button(t('ui.tutorial.back'), false, () => this.hooks.onBack());
   }
 
   private point(keys: readonly string[]): void {

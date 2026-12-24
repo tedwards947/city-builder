@@ -581,6 +581,7 @@ const tutorial = new Tutorial({
     hudCollapse.reveal(keys);
     document.querySelectorAll('#speedbar .speed[data-speed="2"], #speedbar .speed[data-speed="3"]').forEach(b => b.classList.toggle('tut-pulse', keys.includes('speed')));
     document.getElementById('demand-chart-wrap')?.classList.toggle('tut-pulse', keys.includes('demand'));
+    document.getElementById('stat-money')?.parentElement?.classList.toggle('tut-pulse', keys.includes('money'));
   },
   // Paused behind the last card, with the view the steps opened put away; 1× when the player carries on.
   onEnding: () => {
@@ -844,6 +845,8 @@ canvas.addEventListener('pointermove', (e) => {
   pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.inside = true;
 });
 canvas.addEventListener('pointerleave', () => { pointer.inside = false; });
+// The tutorial's run-the-clock card: since when the game has been paused (null: running).
+let pausedSince: number | null = null;
 // The tutorial's budget step: when the budget panel was opened (null: not open since it last counted).
 let budgetOpenAt: number | null = null;
 const BUDGET_LOOK_MS = 6000;
@@ -851,10 +854,11 @@ const BUDGET_LOOK_MS = 6000;
 let pressAt: { x: number; y: number } | null = null;
 canvas.addEventListener('pointerdown', (e) => { pressAt = { x: e.clientX, y: e.clientY }; });
 canvas.addEventListener('pointerup', (e) => {
-  if (!tutorial.active || !pressAt || currentTool !== 'inspect' || !hoverTile) return;
+  if (!tutorial.active || !pressAt || currentTool !== 'inspect' || !e.isPrimary) return;
   if (Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 6) return;
-  const w = state.world;
-  if (w.grid.inBounds(hoverTile.tx, hoverTile.ty) && w.layers.zone[w.grid.idx(hoverTile.tx, hoverTile.ty)] === ZONE_R) { tutorial.ui.inspectedHome = true; tutorial.ui.inspectedTile = w.grid.idx(hoverTile.tx, hoverTile.ty); }
+  // From the tap itself: after a touch there is no hovered tile.
+  const w = state.world, r = canvas.getBoundingClientRect(), { tx, ty } = camera.screenToTile(e.clientX - r.left, e.clientY - r.top);
+  if (w.grid.inBounds(tx, ty) && w.layers.zone[w.grid.idx(tx, ty)] === ZONE_R) { tutorial.ui.inspectedHome = true; tutorial.ui.inspectedTile = w.grid.idx(tx, ty); }
 });
 
 // A click (not a drag) with Inspect on a police or fire station, a school, a hospital or a park shows what it covers
@@ -1104,6 +1108,7 @@ function setTool(tool: Tool): void {
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
+  if (tool !== 'none' && tutorial.active) tutorial.ui.toolPicked = true;
   if (tool !== 'none') landPanel.setView(false);   // the Land view is for looking and buying: picking a tool leaves it
   currentTool = tool;
   // A service tool brings its coverage view, silently; any other puts back what was open.
@@ -1572,12 +1577,15 @@ function runFrame(now: number): void {
   }
   if (titleUp || tourPreview) tour.update(now);
   if (titleUp && showcase) keepShowcase();
-  if (tutorial.active && !titleUp) {
+  if ((tutorial.active || isPractice(state.world)) && !titleUp) {
     // The budget counts as looked at once it is closed again, or has been open a few seconds:
     // the card's words about the daily total stay up while the player reads the panel.
     if (econPanel.isOpen) budgetOpenAt ??= now;
     if (budgetOpenAt !== null && (!econPanel.isOpen || now - budgetOpenAt >= BUDGET_LOOK_MS)) { tutorial.ui.budgetOpened = true; budgetOpenAt = null; }
     if (overlay !== 'none' && !toolView.auto) tutorial.ui.overlayOn = true;   // one the player opened
+    // "Press ▶" is for someone left paused a while, not for a pause to build.
+    if (state.scheduler.speed !== 0) pausedSince = null; else pausedSince ??= now;
+    tutorial.ui.paused = pausedSince !== null && now - pausedSince > 10_000;
     tutorial.update(camera, now, input.strokeOpen);
   }
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
