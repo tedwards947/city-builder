@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ToastPanel, fireReportText } from '../ui/ToastPanel';
+import { ToastLine, ToastPanel, abandonedText, fireReportText } from '../ui/ToastPanel';
 import { World } from '../sim/World';
 
 describe('ToastPanel', () => {
@@ -74,7 +74,7 @@ describe('ToastPanel', () => {
     expect(showToastSpy).toHaveBeenCalledWith('Resource shortage', expect.stringContaining('100 MW'), 'alert');
   });
 
-  it('enforces max toasts limit', () => {
+  it('shows two at once and keeps the other warnings and alerts waiting', () => {
     const container = (toastPanel as any).container;
     
     // Emit 5 events
@@ -84,14 +84,15 @@ describe('ToastPanel', () => {
     world.events.emit('crimeSpike', { avgCrime: 80, threshold: 60, affectedTiles: 5 });
     world.events.emit('healthcareCrisis', { avgSickness: 100, threshold: 80, affectedTiles: 3 });
 
-    // Should only have 3 toasts
-    expect(container.children.length).toBe(3);
+    // The alerts come first: the crime warning is the last in line.
+    expect(container.children.length).toBe(2);
+    expect((toastPanel as any).line.waiting.map((m: any) => m.type)).toEqual(['alert', 'warning', 'alert']);
   });
 
   it('shows toast when building is abandoned', () => {
     const showToastSpy = vi.spyOn(toastPanel, 'showToast');
     world.events.emit('tileAbandoned', { tx: 1, ty: 1, zone: 1, level: 2, causes: ['noPower', 'noWater', 'crime'] });
-    expect(showToastSpy).toHaveBeenCalledWith('Building abandoned', 'A level 2 building was abandoned at 1, 1: no power, no water.', 'warning', { x0: 1, y0: 1, x1: 1, y1: 1 });
+    expect(showToastSpy).toHaveBeenCalledWith('Building abandoned', 'A level 2 building was abandoned at 1, 1: no power, no water.', 'warning', { x0: 1, y0: 1, x1: 1, y1: 1 }, expect.anything());
   });
 
   it('does NOT show toast when low-level building is abandoned', () => {
@@ -111,7 +112,7 @@ describe('ToastPanel', () => {
     const showToastSpy = vi.spyOn(toastPanel, 'showToast');
     world.events.emit('fireReport', { burning: 3, started: 3, damaged: 2, tx: 5, ty: 6 });
     expect(showToastSpy).toHaveBeenCalledTimes(1);
-    expect(showToastSpy).toHaveBeenCalledWith('Fire alert', '3 fires burning with no fire station in reach · 2 buildings damaged', 'alert', { x0: 5, y0: 6, x1: 5, y1: 6 });
+    expect(showToastSpy).toHaveBeenCalledWith('Fire alert', '3 fires burning with no fire station in reach · 2 buildings damaged', 'alert', { x0: 5, y0: 6, x1: 5, y1: 6 }, expect.anything());
   });
 
   it('words the fire report for one fire, no damage, and damage alone', () => {
@@ -120,5 +121,60 @@ describe('ToastPanel', () => {
     expect(fireReportText(0, 1)).toBe('Fire damaged a building with no fire station in reach');
     expect(fireReportText(0, 4)).toBe('Fire damaged 4 buildings with no fire station in reach');
     expect(fireReportText(0, 0)).toBe('');
+  });
+});
+
+describe('the line of toasts', () => {
+  const m = (title: string, type: 'info' | 'warning' | 'alert', opts = {}) => ({ title, message: '', type, opts });
+  const names = (l: { title: string }[]) => l.map((x) => x.title);
+
+  it('loses no warning or alert, and shows the most serious first', () => {
+    const line = new ToastLine();
+    for (const x of [m('w1', 'warning'), m('w2', 'warning'), m('a1', 'alert'), m('w3', 'warning'), m('a2', 'alert'), m('a3', 'alert'), m('i', 'info')]) line.offer(x, 2);
+    expect(names(line.shown)).toEqual(['a1', 'a2']);
+    const order: string[] = [];
+    while (line.shown.length) { line.gone(line.shown[0]); const n = line.next(2); if (n) order.push(n.title); }
+    expect(order[0]).toBe('a3');
+    expect([...order].sort()).toEqual(['a3', 'i', 'w1', 'w2', 'w3']);
+    expect(order[order.length - 1]).toBe('i');
+  });
+
+  it('lets a message through a steady run of alerts, and nothing pushes it out then', () => {
+    const line = new ToastLine(), fire = () => m('fire', 'alert', { group: { key: 'fire', items: [1], text: () => ({ title: 'fire', message: '' }) } });
+    line.offer(fire(), 1);
+    line.offer(m('hint', 'info', { keep: true }), 1);
+    let turns = 0;
+    while (line.shown[0].title !== 'hint' && turns < 20) { line.offer(fire(), 1); line.gone(line.shown[0]); line.next(1); turns++; }
+    expect(turns).toBeLessThanOrEqual(3);
+    expect(line.offer(fire(), 1).show).toBe(false);
+    expect(names(line.shown)).toEqual(['hint']);
+  });
+
+  it('lets a newer info replace an older one, but not one marked to keep', () => {
+    const line = new ToastLine();
+    line.offer(m('hint', 'info', { keep: true }), 1);
+    line.offer(m('i1', 'info'), 1); line.offer(m('i2', 'info'), 1);
+    expect([names(line.shown), names(line.waiting)]).toEqual([['hint'], ['i2']]);
+    line.offer(m('a', 'alert'), 1);
+    expect([names(line.shown), names(line.waiting)]).toEqual([['a'], ['hint', 'i2']]);
+    const plain = new ToastLine();
+    plain.offer(m('i1', 'info'), 1);
+    expect(plain.offer(m('i2', 'info'), 1)).toMatchObject({ show: true, remove: { title: 'i1' } });
+    expect(plain.waiting).toEqual([]);
+  });
+
+  it('tells buildings abandoned while waiting in one toast, with every cause among them', () => {
+    const line = new ToastLine(), at = (tx: number, causes: any[]) => ({ tx, ty: 1, zone: 1, level: 2, causes });
+    const one = (p: any) => ({ ...abandonedText([p]), type: 'warning' as const, opts: { group: { key: 'abandoned', items: [p], text: abandonedText } } });
+    line.offer(m('a1', 'alert'), 1);
+    line.offer(one(at(1, ['noPower'])), 1); line.offer(one(at(2, ['fire'])), 1); line.offer(one(at(3, ['noPower', 'crime'])), 1);
+    expect(line.waiting).toHaveLength(1);
+    expect(line.waiting[0]).toMatchObject({ title: '3 buildings abandoned', message: 'What was wrong: no power, on fire, high crime.' });
+    line.gone(line.shown[0]);
+    expect(line.next(2)!.title).toBe('3 buildings abandoned');
+    expect(line.offer(one(at(4, ['fire'])), 2).show).toBe(false);   // one of a group at a time
+    expect(line.next(2)).toBeNull();
+    line.gone(line.shown[0]);
+    expect(line.next(2)!.title).toBe('Building abandoned');
   });
 });

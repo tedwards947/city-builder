@@ -404,6 +404,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       afford: "「土地」を開いて選びましょう。",
       reservedRail: "このマスは鉄道がマップに入るための通路です。ここには線路しか置けません。",
       unowned: "まだ市の土地ではありません。町を育てて「土地」で編入を。",
+      firstDistrictTitle: "最初の地区：{name}",
+      firstDistrict: "似た区画が集まり、名前の付いた地区になりました。「雰囲気」表示を開くと確認できます。",
       firstPlotTitle: "最初の区画",
       firstPlot: "この土地だけで町を育てられます。周りの土地は、資金が貯まったら後で編入できます。「土地」を開くと価格が見られます。",
       plotBoughtTitle: "土地を編入しました",
@@ -453,6 +455,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       roadLostMsg: "機能が停止しました。隣に通りか大通りを建ててください（高速道路は対象外です）。",
       roadLostManyTitle: "{n} 棟の建物に道路がありません",
       roadLostManyMsg: "{names} は機能が停止しました。隣に通りか大通りを建ててください（高速道路は対象外です）。",
+      buildingsAbandonedTitle: "{n} 棟が廃墟になりました",
+      buildingsAbandonedMsg: "原因：{why}。",
       buildingAbandonedTitle: "建物が廃墟になりました",
       buildingAbandonedMsg:
         "{tx}, {ty} のレベル {level} の建物が廃墟になりました（{why}）。",

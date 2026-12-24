@@ -322,6 +322,8 @@ export interface TranslationSchema {
       roadLostManyMsg: string;
       buildingAbandonedTitle: string;
       buildingAbandonedMsg: string;
+      buildingsAbandonedTitle: string;
+      buildingsAbandonedMsg: string;
       lowFundsTitle: string;
       lowFundsMsg: string;
       debtHalfTitle: string;
@@ -357,6 +359,8 @@ export interface TranslationSchema {
       afford: string;
       reservedRail: string;
       unowned: string;
+      firstDistrictTitle: string;
+      firstDistrict: string;
       firstPlotTitle: string;
       firstPlot: string;
       plotBoughtTitle: string;

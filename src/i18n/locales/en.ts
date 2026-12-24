@@ -439,6 +439,8 @@ export const en: TranslationSchema = {
       roadLostMsg: "It has stopped working. Build a street or avenue beside it (a highway does not count).",
       roadLostManyTitle: "{n} buildings have no road",
       roadLostManyMsg: "{names} stopped working. Build a street or avenue beside them (a highway does not count).",
+      buildingsAbandonedTitle: "{n} buildings abandoned",
+      buildingsAbandonedMsg: "What was wrong: {why}.",
       buildingAbandonedTitle: "Building abandoned",
       buildingAbandonedMsg:
         "A level {level} building was abandoned at {tx}, {ty}: {why}.",
@@ -477,6 +479,8 @@ export const en: TranslationSchema = {
       afford: "Open Land to choose one.",
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
       unowned: "Not city land yet. Grow your town, then annex it in Land.",
+      firstDistrictTitle: "Your first district: {name}",
+      firstDistrict: "Similar lots standing together have become a district with a name of its own. Open the Vibe view to see it.",
       firstPlotTitle: "Your first plot",
       firstPlot: "This land is enough to grow a town. You can annex the land around it later, once you've saved up. Open Land to see prices.",
       plotBoughtTitle: "Land annexed",
