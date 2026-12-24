@@ -514,6 +514,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       needsPrimeLand: "最上級の土地が必要",
       needsServices: "範囲内に全施設が必要",
       needsDockSite: "陸に敷地、開けた水の上に桟橋 · X で回転",
+      needsDockSiteTouch: "陸に敷地、開けた水の上に桟橋",
       pcIntoDebt: "政治的負債 {pc} を抱えることになります",
       pcInDebt: "政治的負債",
       pcDebt: "負債",

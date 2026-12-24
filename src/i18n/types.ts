@@ -392,6 +392,7 @@ export interface TranslationSchema {
       needsPrimeLand: string;
       needsServices: string;
       needsDockSite: string;
+      needsDockSiteTouch: string;
       pcIntoDebt: string;
       pcInDebt: string;
       pcDebt: string;
