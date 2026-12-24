@@ -1072,8 +1072,12 @@ export const BALANCE = {
     // roughly 9k, 15k and 25k residents).
     startPlots: [[128, 1], [256, 1], [512, 1]] as [number, number][],
     // The least dry land a new game owns, in tiles: while the start has less, the best plot touching it is added (islands: the
-    // landing plot can be mostly sea; ENGINE 2026-12-24, a sweep found Small island starts of 550 tiles. PLACEHOLDER).
-    minStartLand: 1000,
+    // landing plot can be mostly sea; ENGINE 2026-12-24, a sweep found Small island starts of 550 tiles). ENGINEER 3,
+    // 2026-12-24: at 1,000, island starts of 1,085–2,013 tiles filled before the first plot could be paid for (a 3–17
+    // real-minute wait). At 1,500 the Small island starts of 1,085–1,460 take a second plot (2,500–3,000 tiles, 28–34%
+    // of the island) and do not wait. Medium island starts (1,700–2,000) are over the line, unchanged, and still wait
+    // 3–5 minutes; every other map type is unchanged. 2,000 would take them in too, but Small islands then start on 28–39%.
+    minStartLand: 1500,
     waterCost: 3,        // a plot spreads this many times slower over water, so its edge settles in a river or on a coast [1–6]
     natureCost: 2,       // …and pays this many patch-steps to cross a change of land (open, forest, water), so an edge follows a forest's [0–5]
     wander: 0.25,        // how much a slow noise bends the edges elsewhere (0 = straight lines between seeds) [0–0.5]
@@ -1089,7 +1093,11 @@ export const BALANCE = {
     // max(0, s − climbUntil), rounded so the HUD shows exactly what is charged ($1M and up: to the $100k). Medium, first five bought: about $200k, $330k, $800k, $1.8M, $5M.
     // Political capital: `pc` for the first plot bought, × `factor` per plot bought since, never over
     // `pcCapShare` of the city's cap today (politics.pcCap), so a plot is always within reach.
-    price: { money: 200000, climbRate: 12, climbUntil: 0.3, easeRate: 3, minSize: 0.25, pc: 20, factor: 1.5, pcCapShare: 0.5 },
+    // `landPlotShare`: the mean plot (for the size and for s) is of the plots with at least this share of their tiles
+    // dry (ENGINEER 3, 2026-12-24: counting open-sea plots made the mean small and every dry plot dear: on coastal
+    // high-water Medium maps the first plot offered went from $198–314k to $149–205k and two 14-minute waits went; ordinary
+    // Medium maps: two of four first plots $170k → $149k and $158k → $148k, the others and all times unchanged) [0–0.5].
+    price: { money: 200000, climbRate: 12, climbUntil: 0.3, easeRate: 3, minSize: 0.25, landPlotShare: 0.1, pc: 20, factor: 1.5, pcCapShare: 0.5 },
     // The countryside's ground (sim/countryside.ts; docs/COUNTRYSIDE_ECOSYSTEM.md; owner's answers 2026-12-15).
     ground: {
       // Moisture, 0–1 for every patch = base + range × rain + waterWet × nearness to water. Rain is one slope
