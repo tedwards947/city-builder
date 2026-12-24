@@ -102,7 +102,7 @@ describe('drawing districts', () => {
     const name = names(w)[0];
     clear(w, 4, 10, 18, 18); pass(w);                              // 84 lots left
     expect(names(w)).toEqual([name]);
-    clear(w, 4, 9, 18, 10); pass(w);                               // 70
+    clear(w, 4, 6, 18, 10); pass(w);                               // 28
     expect(districts(w)).toEqual([]);
     hood(w, 4, 4); pass(w);
     expect(names(w)).toEqual([name]);
@@ -248,7 +248,7 @@ describe('drawing districts', () => {
     const u = city();
     fill(u, 4, 4, 36, 20);
     pass(u);
-    fill(u, 24, 8, 32, 16, { green: 0, planned: 0 }, ZONE_I);      // a block of four patches, unlike it on two axes; 64 lots: under keepShare × minLots
+    fill(u, 24, 8, 32, 16, { green: 0, planned: 0 }, ZONE_I);      // a block of four patches, unlike it on two axes; 64 lots: under peelMinLots
     pass(u, 4);
     expect(D.peelMinLots).toBeGreaterThanOrEqual(D.keepShare * D.minLots);   // whatever peels is a district at once
     expect(districtStabilityProbe(u).evaluations.reduce((s, e) => s + e.patchesPeeled, 0)).toBe(0);

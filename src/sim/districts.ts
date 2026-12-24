@@ -1,9 +1,9 @@
 // Named districts (VIBE_DESIGN.md, owner 2026-12-09): parts of the city that share a vibe, each with a
 // character and a name it keeps. Numbers in BALANCE.districts.
 //
-// OFF unless BALANCE.districts.enabled (main.ts turns it on with ?debug=true, until the map labels, the
-// reviewed zh / ja names and the trait checks have been seen in play): a name is permanent once given, so
-// players' cities get none yet. While off nothing forms, nothing is named, and districts() is empty.
+// OFF unless BALANCE.districts.enabled: main.ts turns it on for every player (owner 2026-12-24) unless the
+// page has ?districts=off; the lab, the tests and the golden city run with it off. A name is permanent once
+// given. While off nothing forms, nothing is named, and districts() is empty; saved records are kept.
 //
 //   Patches      The map is cut into PATCHES of `patchSize` tiles square (4). A district is a set of patches,
 //                so its outline follows blocks, with no single-tile spurs. A patch is built-up with at least

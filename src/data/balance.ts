@@ -1137,8 +1137,8 @@ export const BALANCE = {
   // Named districts (sim/districts.ts; VIBE_DESIGN.md, owner 2026-12-09). The drawing numbers are for
   // ENGINEER 3's border-stability sweep (districtStabilityProbe); the ranges in brackets are sensible ones.
   districts: {
-    // Off for players until the labels, the reviewed names and the trait checks are in (a name is permanent
-    // once given): main.ts turns it on with ?debug=true. Off: nothing forms or is named, no Inspect row.
+    // Off here for the lab, the tests and the golden city; main.ts turns it on for every player unless the page
+    // has ?districts=off (owner 2026-12-24). Off: nothing forms or is named, no Inspect row; saved records are kept.
     enabled: false,
     // Drawing: a district is a set of patches that share a vibe.
     patchSize: 4,        // tiles a side of a patch, the unit an outline is made of [2–6]
@@ -1151,9 +1151,9 @@ export const BALANCE = {
     leaveDistance: 0.5,  // a patch farther than this from its district's vibe peels off it (joinDistance + hysteresis: it will not rejoin) [0.4–0.8]
     leaveHoldPasses: 2,  // …once it has been that far for this many passes running [1–4]…
     peelMinPatches: 4,   // …as part of a connected, like-vibed group of at least this many such patches [3–8]…
-    peelMinLots: 80,     // …and this many lots [75–150]: at least keepShare × minLots, so every group that peels is a district at once (ENGINEER 3's sweep on #845: at 30, small groups peeled off stable cities and were left with no district)
+    peelMinLots: 80,     // …and this many lots [40–150]: at least keepShare × minLots (37.5), so every group that peels is a district at once (ENGINEER 3's sweep on #845: at 30, small groups peeled off stable cities and were left with no district)
     peelFarShare: 0.3,   // …at least this share of the group's patches that far, that long, themselves (the rest: its milder rim) [0.2–0.6]
-    minLots: 150,        // developed lots a like-vibed group needs to form a district [80–250]
+    minLots: 75,         // developed lots a like-vibed group needs to form a district [60–250] (150 until 2026-12-24: ENGINEER 3's 100 runs at 75 lost and merged no district, borders moved as much as at 150; first name at about 4 real minutes at 1×)
     keepShare: 0.5,      // a district under this share of minLots is not listed (its name waits) [0.3–0.8]
     maxLots: 600,        // a district stops growing here; what is beyond forms its own [400–1200]
     historicShare: 0.5,  // Historic: at least this share of its lots are established (0 = never)
