@@ -83,6 +83,12 @@
     #debt-countdown-days { width: 30px; height: 30px; border-radius: 50%; background: #1a1114; display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 13px; }
     body.debt-counting #toast-container { top: 138px; }
     @media (max-width: 1140px) { #debt-countdown { top: 134px; } body.debt-counting #toast-container { top: 194px; } }
+    /* A phone: at the left under the "Paused" label, in the column the stats and the toolbar leave free. */
+    @media (max-width: 600px), (max-height: 500px) {
+      body.hud-touch #debt-countdown { top: 78px; left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; max-width: 172px; box-sizing: border-box; white-space: normal; padding: 8px 10px; gap: 8px; }
+      body.hud-touch #debt-countdown-ring { flex: none; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) { body.hud-touch #debt-countdown { max-width: 240px; } }
     /* Game over (the council removes the mayor): covers the game and takes all input; the load and new-city dialogs open above it */
     #game-over { position: fixed; inset: 0; z-index: 90; background: rgba(6,8,12,0.72); display: flex; align-items: center; justify-content: center; }
     #game-over.hidden { display: none; }

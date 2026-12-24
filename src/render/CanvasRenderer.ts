@@ -1518,7 +1518,7 @@ export class CanvasRenderer {
     const note = pc?.note ?? '';
     ctx.font = SMALL;
     const wNote = note ? ctx.measureText(note).width : 0;
-    const w = Math.max(wLabel + wPc + wUpkeep, wNote), h = note ? 34 : 20;
+    const w = Math.max(wLabel + wPc + wUpkeep, wNote), bare = !label && !pcText && !upkeep, h = note && !bare ? 34 : 20;   // bare: a note with no price, on one line
     // Kept on screen: near the right edge (a phone, a long tag) it slides left over the ghost rather than off the edge.
     if (x + w + 9 > camera.viewportW) x = Math.max(9, camera.viewportW - 9 - w);
     // On a touch screen the finger covers the tile: the tag sits just above it, centred, where it can be read.
@@ -1548,7 +1548,7 @@ export class CanvasRenderer {
     if (note) {
       ctx.font = SMALL;
       ctx.fillStyle = pc?.warn ? '#ffd166' : pc?.good ? '#9fe89f' : pc && !pc.ok ? '#ffb4a8' : '#9ab';   // a refusal reads in light red
-      ctx.fillText(note, x, y + 15);
+      ctx.fillText(note, x, y + (bare ? 0 : 15));
     }
   }
 
@@ -1595,7 +1595,7 @@ export class CanvasRenderer {
       ctx.stroke();
     });
     ctx.setLineDash([]);
-    if (preview.label || preview.money) {
+    if (preview.label || preview.money || preview.note) {
       this._drawPriceTag(ctx, camera, ts, at, preview.money ?? '', true, { text: preview.label, ok, note: preview.note, warn: preview.warning, good: preview.good, upkeep: preview.upkeep });
     }
   }

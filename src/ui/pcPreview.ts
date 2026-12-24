@@ -16,7 +16,7 @@ import { buildingKindForTool } from './Toolbar';
 import { PC_SYMBOL, pcAmount } from './pcFormat';
 import { isLandmarkKind } from '../sim/landmarks';
 import { planFarmstead } from '../sim/farmland';
-import { BUILDING_FARMSTEAD } from '../sim/constants';
+import { BUILDING_FARMSTEAD, ZONE_C, ZONE_NONE, ZONE_R } from '../sim/constants';
 
 export interface PcPreview {
   at: { tx: number; ty: number };
@@ -127,17 +127,20 @@ export function hoverPcPreview(
   // A farmstead says what it would farm and whether it would have a road (its own street or a driveway to one): placement stays allowed.
   const farm = action.type === 'building' && action.kind === BUILDING_FARMSTEAD && q.affordable && world.canPlaceBuilding(action.tx, action.ty, action.kind, action.rot ?? 0)
     ? planFarmstead(world, action.tx, action.ty) : null;
-  if (q.cost === 0 && q.reward === 0 && rings.length === 0 && !offRoad && !farm) return null;
+  // Zoning over a building knocks it down: say so, not only the price (a shop or a factory has none).
+  const i = world.grid.idx(tile.tx, tile.ty), L = world.layers;
+  const razes = action.type === 'zone' && L.devLevel[i] > 0 && L.abandoned[i] === 0 && L.zone[i] !== action.zone ? L.zone[i] : ZONE_NONE;
+  if (q.cost === 0 && q.reward === 0 && rings.length === 0 && !offRoad && !farm && razes === ZONE_NONE) return null;
   const quiet = action.type === 'zone' && isQuietNuisance(q);
-  // Zoning over a home knocks it down: say so, not only the price.
-  const razes = action.type === 'zone' && q.parts.some((p) => p.reason === 'displacement');
+  const razesNote = razes === ZONE_NONE ? undefined : razes === ZONE_R ? t('ui.hud.rezoneHome', { n: Math.round(q.displacedPopulation).toLocaleString('en-US') })
+    : t(razes === ZONE_C ? 'ui.hud.rezoneShop' : 'ui.hud.rezoneFactory');
   // A landmark's price in words ("100 political capital"): a big, rare spend, and the ◆ is explained nowhere.
   const words = action.type === 'building' && isLandmarkKind(action.kind) && q.cost > 0 && q.reward === 0;
-  const label = quiet ? '' : words ? t('ui.landmarks.pcCost', { n: pcAmount(q.cost) }) : pcLabel(q, rings.length > 0);
+  const label = quiet || (razesNote && q.cost === 0 && q.reward === 0) ? '' : words ? t('ui.landmarks.pcCost', { n: pcAmount(q.cost) }) : pcLabel(q, rings.length > 0);
   return { at: tile, building: action.type === 'building' ? { kind: action.kind, tx: action.tx, ty: action.ty, rot: action.rot } : undefined, rings, tints: nuisanceTints(q), label, ok: q.affordable,
     note: farm ? [farm.newFields > 0 ? t('ui.hud.farmNewFields', { n: farm.newFields.toLocaleString('en-US') }) : t('ui.hud.farmNoNewFields'), ...(farm.connected ? [] : [t('ui.hud.farmNoStreet')])].join(' · ')
-      : quiet ? undefined : (offRoad && q.affordable ? t(action.type === 'building' && isUtilityKind(action.kind) ? 'ui.hud.noRoadUtility' : 'ui.hud.noRoad')
-        : pcNote(q, world) ?? (razes ? t('ui.hud.rezoneHome', { n: Math.round(q.displacedPopulation).toLocaleString('en-US') }) : undefined)),
-    warning: farm ? farm.newFields === 0 || !farm.connected : (offRoad || razes) && q.affordable,
+      : quiet ? razesNote : (offRoad && q.affordable ? t(action.type === 'building' && isUtilityKind(action.kind) ? 'ui.hud.noRoadUtility' : 'ui.hud.noRoad')
+        : pcNote(q, world) ?? razesNote),
+    warning: farm ? farm.newFields === 0 || !farm.connected : (offRoad || razesNote !== undefined) && q.affordable,
   };
 }
