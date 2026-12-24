@@ -139,6 +139,17 @@ describe('the line of toasts', () => {
     expect(order[order.length - 1]).toBe('i');
   });
 
+  it('lets a message through a steady run of alerts, and nothing pushes it out then', () => {
+    const line = new ToastLine(), fire = () => m('fire', 'alert', { group: { key: 'fire', items: [1], text: () => ({ title: 'fire', message: '' }) } });
+    line.offer(fire(), 1);
+    line.offer(m('hint', 'info', { keep: true }), 1);
+    let turns = 0;
+    while (line.shown[0].title !== 'hint' && turns < 20) { line.offer(fire(), 1); line.gone(line.shown[0]); line.next(1); turns++; }
+    expect(turns).toBeLessThanOrEqual(3);
+    expect(line.offer(fire(), 1).show).toBe(false);
+    expect(names(line.shown)).toEqual(['hint']);
+  });
+
   it('lets a newer info replace an older one, but not one marked to keep', () => {
     const line = new ToastLine();
     line.offer(m('hint', 'info', { keep: true }), 1);

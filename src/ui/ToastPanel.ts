@@ -62,8 +62,10 @@ export function newlyFullBuildings(world: World): { tx: number; ty: number; kind
 /** Several events of one kind waiting to be shown are told in one toast: `text` puts everything in `items` into words. */
 export interface ToastGroup<T = any> { key: string; items: T[]; text: (items: T[]) => { title: string; message: string } }
 export interface ToastOptions { ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; group?: ToastGroup }
-interface Toast { title: string; message: string; type: ToastType; place?: ToastPlace; opts: ToastOptions; /** Had its time, or was dismissed: it is fading out and does not come back. */ done?: boolean }
+interface Toast { title: string; message: string; type: ToastType; place?: ToastPlace; opts: ToastOptions; /** Had its time, or was dismissed: it is fading out and does not come back. */ done?: boolean; /** Times another was shown from the line before it. */ passed?: number }
 const RANK: Record<ToastType, number> = { info: 0, warning: 1, alert: 2 };
+/** Being passed over makes a toast more serious: after two turns at most even an info goes next, and nothing pushes it out. */
+const rank = (m: Toast): number => Math.min(2, RANK[m.type] + (m.passed ?? 0));
 
 /**
  * Who shows and who waits. At most `max` toasts are up. When it is full a more serious one takes the place of the
@@ -83,8 +85,8 @@ export class ToastLine {
     if (this.isUp(m.opts.group)) { this.wait(m); return { show: false, remove: null }; }
     if (this.shown.length < max) { this.shown.push(m); return { show: true, remove: null }; }
     let out: Toast | null = null;
-    for (const s of this.shown) if (!out || RANK[s.type] < RANK[out.type]) out = s;
-    const gives = out !== null && (RANK[out.type] < RANK[m.type] || (m.type === 'info' && !ToastLine.lasting(out)));
+    for (const s of this.shown) if (!out || rank(s) < rank(out)) out = s;
+    const gives = out !== null && (rank(out) < rank(m) || (m.type === 'info' && !ToastLine.lasting(out)));
     if (!gives) { this.wait(m); return { show: false, remove: null }; }
     this.shown.splice(this.shown.indexOf(out!), 1);
     if (ToastLine.lasting(out!)) this.waiting.unshift(out!);
@@ -102,9 +104,10 @@ export class ToastLine {
   next(max: number): Toast | null {
     if (this.shown.length >= max) return null;
     let k = -1;
-    this.waiting.forEach((m, j) => { if (!this.isUp(m.opts.group) && (k < 0 || RANK[m.type] > RANK[this.waiting[k].type])) k = j; });
+    this.waiting.forEach((m, j) => { if (!this.isUp(m.opts.group) && (k < 0 || rank(m) > rank(this.waiting[k]))) k = j; });
     if (k < 0) return null;
     const [m] = this.waiting.splice(k, 1);
+    for (const w of this.waiting) w.passed = (w.passed ?? 0) + 1;
     this.shown.push(m);
     return m;
   }
