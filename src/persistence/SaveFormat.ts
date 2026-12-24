@@ -49,6 +49,8 @@ export interface SaveMeta {
   tick: number;
   population: number;
   money: number;
+  /** The version and commit that wrote it (src/version.ts). Added without a version bump: missing = older. */
+  build?: string;
   // Optional — informational only. Terrain is restored from saved bytes,
   // not regenerated, so these don't affect loading.
   mapSettings?: {
