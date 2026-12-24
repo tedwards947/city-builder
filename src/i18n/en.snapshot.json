@@ -607,7 +607,7 @@
  "ui.toast.reservedHighway": "This tile is the highway's way into the map. Only a highway can go here.",
  "ui.toast.reservedFreeway": "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
  "ui.toast.reservedRail": "This tile is the railway's way into the map. Only track can go here.",
- "ui.toast.unowned": "This land isn't part of the city yet. Grow your town, then annex it from Land.",
+ "ui.toast.unowned": "Not city land yet. Grow your town, then annex it in Land.",
  "ui.toast.firstPlotTitle": "Your first plot",
  "ui.toast.firstPlot": "This land is enough to grow a town. The dimmed land around it can be annexed later, once you've saved up. Open Land to see prices.",
  "ui.toast.plotBoughtTitle": "Land annexed",
