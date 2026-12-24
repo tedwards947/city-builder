@@ -30,7 +30,7 @@ describe('the view a service tool opens (ui/toolView.ts)', () => {
 
   it('stays off once turned off, until the tool is picked again', () => {
     const v = new ToolView();
-    v.toolPicked('school', 'crime');
+    v.toolPicked('school', 'vibe');
     v.viewPicked();   // turned off
     expect(v.toolPicked('none', 'none')).toBe('none');
     expect(v.toolPicked('school', 'none')).toBe('school');
@@ -39,8 +39,8 @@ describe('the view a service tool opens (ui/toolView.ts)', () => {
   it('leaves alone a view the player opens while placing, and other tools', () => {
     const v = new ToolView();
     v.toolPicked('hospital', 'none');
-    v.viewPicked();   // the crime view, say
-    expect(v.toolPicked('road', 'crime')).toBe('crime');
+    v.viewPicked();   // the vibe view, say
+    expect(v.toolPicked('road', 'vibe')).toBe('vibe');
     expect(v.toolPicked('park', 'landValue')).toBe('landValue');
     expect(v.auto).toBe(false);
   });

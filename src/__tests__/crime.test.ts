@@ -174,9 +174,9 @@ describe('Crime integration with other systems', () => {
     const canvas = { getContext: () => mockCtx, width: 800, height: 600 } as any;
     const renderer = new CanvasRenderer(canvas);
     
-    // Verify it doesn't throw when crimeOverlay is true
+    // Verify it doesn't throw in the police view
     expect(() => {
-      renderer.render(w, camera, { overlay: 'crime' });
+      renderer.render(w, camera, { overlay: 'police' });
     }).not.toThrow();
   });
 });

@@ -30,7 +30,7 @@ Items marked [paid] need new nanobanana images (billed to the owner; ask before 
 
 ### Next (ranked)
 
-**Services open their view (2026-12-24, owner asked):** picking police, fire, school or hospital (or its capstone) opens its coverage view and leaving the tool puts back what was open (`ui/toolView.ts`); in the view, the new building's reach is a white edge with the homes it takes in green. The views' keys stand above the music bar on phones. Next: crime and fire risk in the coverage views' look (mock-ups to the owner first).
+**Services open their view (2026-12-24, owner asked):** picking police, fire, school or hospital (or its capstone) opens its coverage view and leaving the tool puts back what was open (`ui/toolView.ts`); in the view, the new building's reach is a white edge with the homes it takes in green. The views' keys stand above the music bar on phones. **Merged views (owner picked B and blue):** the crime and fire risk views are gone; the police view marks crime and the fire view fire risk with pink squares (`render/riskSpots.ts`), all four coverage views share the school's blue, P and F open them (C and J still work). Optional next: make raised and high easier to tell apart (a screenshot to the PM first).
 
 **Seaport yard re-laid (2026-12-24, owner OK'd):** the 6×4 yard has three cranes and six container blocks (4×3 yards keep their layout); the gatehouse and the office are at SCALE.md size in both (`PORT_PROPS` in `portArt.ts`).
 

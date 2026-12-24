@@ -1,6 +1,6 @@
 // The buildings an info view is about, picked out on the map (TODO z; owner's pick 2026-12-08, the pins): in the
-// school view the schools (and the university), in the police and crime views the police stations (and the police
-// HQ), in the fire views the fire stations (and the fire HQ), in the health view the hospitals (and the general
+// school view the schools (and the university), in the police view the police stations (and the police
+// HQ), in the fire view the fire stations (and the fire HQ), in the health view the hospitals (and the general
 // hospital), in the land value view the parks and other leisure buildings. Each gets a thin outline in the view's
 // colour round its plot and a pin with the view's toolbar icon above it, a fixed size on screen so it shows at every
 // zoom. Nothing else is changed, so the view's own colours stay true. Drawn over the buildings and under the view's
@@ -25,8 +25,6 @@ const TARGETS: Partial<Record<MapOverlay, ViewTarget>> = {
   health: service(BUILDING_HOSPITAL, 'hospital', '#e0566b'),
   police: service(BUILDING_POLICE, 'police', '#4f6fd6'),
   fireCover: service(BUILDING_FIRE, 'fire', '#e0702e'),
-  crime: service(BUILDING_POLICE, 'police', '#4f6fd6'),
-  fire: service(BUILDING_FIRE, 'fire', '#e0702e'),
   landValue: { match: isLeisureKind, icon: 'park', colour: '#3f9a52' },
 };
 

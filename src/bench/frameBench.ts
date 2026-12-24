@@ -95,8 +95,7 @@ async function main(): Promise<unknown> {
   }
   const shot = (draw: () => void): string => { clock += 16; draw(); return picture(); };
   const extras = {
-    crime:    shot(() => renderer.render(world, camera, { overlay: 'crime', now: clock })),
-    fire:     shot(() => renderer.render(world, camera, { overlay: 'fire', now: clock })),
+    police:   shot(() => renderer.render(world, camera, { overlay: 'police', now: clock })),
     vibe:     shot(() => renderer.render(world, camera, { overlay: 'vibe', now: clock })),
     inspect:  shot(() => renderer.render(world, camera, { hoverTile: lot, tool: 'inspect', now: clock })),
     roadTool: shot(() => renderer.render(world, camera, { hoverTile: mid, tool: 'road', now: clock })),

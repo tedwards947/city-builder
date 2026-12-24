@@ -36,7 +36,7 @@ import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
-export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
+export type ToolbarOverlay = 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
 export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
@@ -52,6 +52,8 @@ export interface ToolbarItem {
    * hand and is listed here only so the tooltip can show it.
    */
   hotkey?: string;
+  /** A second key that does the same and is not shown (the old crime and fire cover views' keys). */
+  altHotkey?: string;
   /** If given and it returns false, the item is left out (a feature not switched on yet). */
   shown?: () => boolean;
   /** If given and above 0, the item is locked until the city has this many residents (shown greyed out with the number). */
@@ -214,14 +216,12 @@ export const TOOLBAR: ToolbarEntry[] = [
   // Ways of looking at the city: the data maps, then the underground view.
   { family: 'views', icon: 'layers', items: [
     { key: 'traffic', icon: 'traffic', overlay: 'traffic', hotkey: 't' },
-    { key: 'crime', icon: 'crime', overlay: 'crime', hotkey: 'c' },
-    { key: 'fire', icon: 'fire', overlay: 'fire', hotkey: 'f' },
     { key: 'vibe', icon: 'vibe', overlay: 'vibe', hotkey: 'v' },
     { key: 'landValueMap', icon: 'landValue', overlay: 'landValue', hotkey: 'm' },
     { key: 'schoolMap', icon: 'school', overlay: 'school', hotkey: 'g' },
     { key: 'healthMap', icon: 'hospital', overlay: 'health', hotkey: 'b' },
-    { key: 'policeMap', icon: 'police', overlay: 'police', hotkey: 'p' },
-    { key: 'fireMap', icon: 'fire', overlay: 'fireCover', hotkey: 'j' },
+    { key: 'policeMap', icon: 'police', overlay: 'police', hotkey: 'p', altHotkey: 'c' },
+    { key: 'fireMap', icon: 'fire', overlay: 'fireCover', hotkey: 'f', altHotkey: 'j' },
     // Named districts (render/districtMap.ts), while sim/districts.ts is on (?debug=true for now).
     { key: 'districtMap', icon: 'neighbourhoods', overlay: 'districts', hotkey: 'd', shown: () => districtsEnabled() },
     // U also switches it (main.ts); no hotkey here, so the key is not handled twice.
