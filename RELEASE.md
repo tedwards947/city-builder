@@ -8,8 +8,8 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 
 | # | Item | Who | Status |
 |---|---|---|---|
-| 1 | **Annexing:** on for every new city (#968, `?annex=off` turns it off); existing cities keep their whole map. New land prices are in (#959) and the owner likes them: about $130–390k for the first plot on Medium, climbing steeply until 30% of the dry land is owned, then slowly. Hints explain land to a new player, and ENG2 passed the phone version (emulated). Ordinance upkeep stays at ×2.5. Follow-ups: new cities open with the highway's end in view; tiny plots left out of the mean price and a bigger island start. | ENG2 (view); ENG3 (prices, islands) | Live; two follow-ups |
-| 2 | **Vibe and named districts become one view** (owner's pick, 2026-12-24: version A, filled). Each district has a name, a color for its character and one line in Inspect. No names on the normal map; Planned and Organic are left out of this view; minimum size 75 lots instead of 150, if ENG3's border check passes. Names are permanent once given, so it goes live only after that check and a look at the finished screens. One switch brings the old Vibe view back. Neighborhood trust is removed (#952). | Graphics; Engine; ENG3 (borders) | In progress |
+| 1 | **Annexing:** on for every new city (#968, `?annex=off` turns it off); existing cities keep their whole map. New land prices are in (#959) and the owner likes them: about $130–390k for the first plot on Medium, climbing steeply until 30% of the dry land is owned, then slowly. Hints explain land to a new player, and ENG2 passed the phone version (emulated). Ordinance upkeep stays at ×2.5. New cities open with the highway's end in view (#972). Follow-up: tiny plots left out of the mean price and a bigger island start. | ENG3 (prices, islands) | Live; one follow-up |
+| 2 | **Vibe and named districts are one view** (owner's pick, 2026-12-24: version A, filled). Each district has a name, a color for its character and one line in Inspect; no names on the normal map; Planned and Organic are left out; minimum 75 lots. In ENG3's border check no district vanished or merged. `?districts=off` brings the old view back. Known and accepted: a nearly empty 4×4 square on an edge can drop out and come back. Neighborhood trust is removed (#952). | Graphics; Engine; ENG3 | Live (#971, #974, #975); owner to play it |
 | 3 | **Disasters:** removed. | ENG2 | Done (#950) |
 | 4 | **Festival prototype:** removed. The county fair waits with it. | Engine | Done (#953) |
 | 5 | **Stadium games lose money:** land value now ignores the crowd except what overflows the roads. A normal game on the owner's 123k city went from −$455k to +$224k; a jammed one about breaks even. The wider traffic-impacts review waits. | ENG3 | Done (#955) |
@@ -19,7 +19,9 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 | 9 | **Release basics:** a version number, a way to learn about crashes, a full playthrough on a real phone. | PM → owner | Not started |
 | 10 | **Tutorial:** the real map and the copy. Last, so it teaches the final game. | Owner + PM | Not started |
 | 11 | **Coverage views** (added by the owner, 2026-12-24): placing police, fire, school or hospital opens its view; crime and fire risk are merged into the Police and Fire views; all four share the school view's look. | Graphics | Done (#960, #963) |
-| 12 | **Clicking a built service** (added by the owner, 2026-12-24) highlights the area it covers. Today only placing one does. | Graphics | In progress |
+| 12 | **Clicking a built service** (added by the owner, 2026-12-24) highlights the area it covers. | Graphics | Done (#973) |
+| 13 | **Farm fields and political capital** (found by the owner, 2026-12-24): building on a field costs PC, but bulldozing the farmstead is free and removes its fields. Either drop the charge or charge for the farmstead too. | ENG3 (estimate) → owner | Estimate running |
+| 14 | **Polish audit** (owner, 2026-12-24): a deep look for loopholes, edge cases and rough edges. The PM sorts what it finds into 1.0 and later. | PM → owner | Running |
 
 ## Closed
 
