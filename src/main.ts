@@ -624,7 +624,7 @@ if (DEBUG) {
 
 const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () => state.world);
 // The Landmarks picker (ui/LandmarkPanel.ts): the toolbar's Landmarks button calls openLandmarks().
-const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool), DEBUG);
+const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => { setTool(tool); hudCollapse.toolInUse(); }, DEBUG);
 landmarkPicker.open = () => togglePanel('landmarks');
 // The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
 // Only the released landmarks (BALANCE.landmarks.kinds `released`: Big City's five, owner 2026-12-12) are for every
@@ -791,9 +791,11 @@ freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
 // Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
 const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!);
+canvas.addEventListener('pointerdown', () => hudCollapse.toolInUse());   // a tool armed by opening its family, or the toolbar brought back and left
 hudCollapse.onToolsBack = () => { paneSheetUi.collapseOpen(); };   // tools brought back over a pane sheet: it folds out of their way
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
+  onToolChosen: () => hudCollapse.toolInUse(),
   onOverlay: (which) => toggleOverlay(which),
   onAction: (action) => {
     if (action !== 'undo' && action !== 'redo') sfx.menuClicked();
@@ -1512,7 +1514,7 @@ function updatePinned(): void {
     aimConfirm.update({
       x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
       y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
-    }, viewWidth, viewHeight, !aim || allUnowned);
+    }, viewWidth, viewHeight, !aim || allUnowned, renderer.priceTag);
   } else aimConfirm.update(null, viewWidth, viewHeight);
 }
 

@@ -360,6 +360,8 @@ export interface ToolbarHooks {
   onAction(action: ToolbarAction): void;
   onRoadMode(mode: RoadMode): void;
   onZoneMode(mode: ZoneMode): void;
+  /** The player chose a tool in the toolbar and is done there (not: opened a family, which arms its last tool). */
+  onToolChosen?(tool: Tool): void;
 }
 
 const isFamily = (e: ToolbarEntry): e is ToolbarFamily => e !== 'sep' && 'family' in e;
@@ -518,6 +520,8 @@ export class Toolbar {
     else if (item.action !== undefined) this.hooks.onAction(item.action);
   }
 
+  private chosen(item: ToolbarItem): void { if (item.tool !== undefined) this.hooks.onToolChosen?.(item.tool); }
+
   /** The member a family tile stands for: the one in use, else the last picked, else the first. */
   private face(f: ToolbarFamily): ToolbarItem | null {
     if (f.items.every(i => i.tool === undefined)) return f.items.find(i => this.isOn(i)) ?? null;
@@ -544,7 +548,7 @@ export class Toolbar {
           b.append(badge);
           this.countBadges.set(e, badge);
         }
-        b.addEventListener('click', () => { this.open = null; this.pick(e); this.render(); });
+        b.addEventListener('click', () => { this.open = null; this.pick(e); this.render(); this.chosen(e); });
         this.hover(b, () => this.itemTip(e));
         this.root.append(b);
         this.tiles.set(e, { el: b, face: null });
@@ -594,7 +598,7 @@ export class Toolbar {
       if (blocked) row.appendChild(node('span', 'tb-lock')).textContent = blocked;
       else if (amount) row.appendChild(node('span', 'tb-cost')).textContent = amount;
       if (blocked) row.setAttribute('aria-disabled', 'true');
-      row.addEventListener('click', () => { if (blockedLabel(item)) return; this.open = null; this.pick(item); this.render(); });
+      row.addEventListener('click', () => { if (blockedLabel(item)) return; this.open = null; this.pick(item); this.render(); this.chosen(item); });
       this.hover(row, () => this.itemTip(item), fly);
       fly.append(row);
     }

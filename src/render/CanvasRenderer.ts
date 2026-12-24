@@ -309,6 +309,8 @@ export class CanvasRenderer {
   /** The fire, police, school and health views' coverage, baked on change (render/coverageView.ts); whether it is on this frame. */
   private readonly _coverage = new CoverageView();
   private _coverageOn = false;
+  /** Where the last frame drew its price tag, on screen, if it did: the ✓ and ✗ keep clear of it (ui/AimConfirm.ts). */
+  priceTag: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private readonly _districtMap = new DistrictMap();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -371,6 +373,7 @@ export class CanvasRenderer {
   }
 
   private _renderFrame(ctx: CanvasRenderingContext2D, cw: number, ch: number, world: World, camera: Camera, options: RenderOptions): void {
+    this.priceTag = null;
     const { hoverTile = null, tool = 'none', overlay = 'none', coveragePreview = null, now = 0, roadPreview = null, zonePreview = null, pcPreview = null, landscape = null, underground = false, bare = false } = options;
     // Annexing: the land the city does not own, for the tool previews (red there; sim/annex.ts).
     const owned = ownedMask(world), W = world.grid.width;
@@ -1515,6 +1518,7 @@ export class CanvasRenderer {
       x = Math.max(9, Math.min(camera.viewportW - 9 - w, camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts / 2 - w / 2));
       y = Math.max(10, camera.worldToScreenY(Projection.tileToWorldY(at.ty)) - 36 - h + 10);
     }
+    this.priceTag = { x0: x - 5, y0: y - 10, x1: x + w + 5, y1: y - 10 + h };
     ctx.fillStyle = 'rgba(10,18,28,0.92)';
     ctx.fillRect(x - 5, y - 10, w + 10, h);
     if (pc && !pc.ok) {

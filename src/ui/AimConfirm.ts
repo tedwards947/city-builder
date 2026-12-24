@@ -41,9 +41,10 @@ export class AimConfirm {
    * Show the buttons beside the aim, or hide them with `null`. `plan` is the aimed spot or the dragged plan, as a screen
    * rectangle: they sit clear of it (above, else below, else to a side), inside the window, and clear of the controls
    * they could otherwise cover (the tools, a fly-out, the speed bar, the music box, a pane), taking the first free place.
+   * `tag` is the price tag drawn by the aim, which stays readable too.
    * `cancelOnly`: show ✗ alone (an Auto road's start, with no end aimed yet).
    */
-  update(plan: Box | null, width: number, height: number, cancelOnly = false): void {
+  update(plan: Box | null, width: number, height: number, cancelOnly = false, tag: Box | null = null): void {
     if (!plan) { this.root.style.display = 'none'; return; }
     this.root.style.display = 'flex';
     this.yes.style.display = cancelOnly ? 'none' : '';
@@ -54,8 +55,10 @@ export class AimConfirm {
     const candidates: [number, number][] = [
       [clampX(cx - w / 2), plan.y0 - h - m], [clampX(cx - w / 2), plan.y1 + m],
       [plan.x0 - w - m, clampY(cy - h / 2)], [plan.x1 + m, clampY(cy - h / 2)],
+      ...(tag ? [[clampX(cx - w / 2), tag.y0 - h - m] as [number, number]] : []),
     ];
     const obstacles = obstacleBoxes();
+    if (tag) obstacles.push(tag);
     const free = (x: number, y: number): boolean =>
       x >= 8 && y >= 8 && x + w <= width - 8 && y + h <= height - 8 && !obstacles.some((o) => x < o.x1 && x + w > o.x0 && y < o.y1 && y + h > o.y0);
     const spot = candidates.find(([x, y]) => free(x, y)) ?? [clampX(cx - w / 2), clampY(plan.y0 - h - m)];
