@@ -374,6 +374,11 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, html =
   return e;
 }
 
+/** Whether a button standing for `items` is drawn quieter: none of them is bright or in use. Never with no bright set. */
+export function isDimmed(items: readonly ToolbarItem[], bright: ReadonlySet<string> | null, on: (item: ToolbarItem) => boolean): boolean {
+  return bright !== null && !items.some(i => bright.has(i.key) || on(i));
+}
+
 export class Toolbar {
   private readonly root: HTMLElement;
   private readonly hooks: ToolbarHooks;
@@ -394,6 +399,8 @@ export class Toolbar {
   private readonly rows = new Map<ToolbarItem, HTMLElement>();
   /** Items the tutorial points at (its current step): they pulse softly. */
   private pulse = new Set<string>();
+  /** The practice town: the item keys its cards have introduced. Every other item is drawn quieter, and still works. Null: none is. */
+  private bright: ReadonlySet<string> | null = null;
 
   constructor(root: HTMLElement, roadMode: RoadMode, zoneMode: ZoneMode, hooks: ToolbarHooks) {
     this.root = root;
@@ -467,14 +474,17 @@ export class Toolbar {
         const face = this.face(e);
         tile.el.classList.toggle('on', face !== null && this.isOn(face));
         tile.el.classList.toggle('tb-pulse', e.items.some(i => this.pulses(i)));
+        tile.el.classList.toggle('tb-dim', this.isDim(...e.items));
       } else {
         tile.el.classList.toggle('on', this.isOn(e));
         tile.el.classList.toggle('tb-pulse', this.pulses(e));
+        tile.el.classList.toggle('tb-dim', this.isDim(e));
       }
     }
     for (const [item, row] of this.rows) {
       row.classList.toggle('on', this.isOn(item));
       row.classList.toggle('tb-pulse', this.pulses(item));
+      row.classList.toggle('tb-dim', this.isDim(item));
     }
   }
 
@@ -488,6 +498,21 @@ export class Toolbar {
     if (fam) this.open = fam.family;
     else if (keys.length > 0) this.open = null;   // the last step's fly-out would hide this one's tile
     this.render();
+  }
+
+  /**
+   * Draw every item but these quieter (the practice town, tutorial/steps.ts brightKeys), or none (null). A family is
+   * bright if any of its items is. Only the look changes: a dimmed button works as usual. Cheap to call often.
+   */
+  setBright(keys: ReadonlySet<string> | null): void {
+    const was = this.bright;
+    if (keys === was || (keys && was && keys.size === was.size && [...keys].every(k => was.has(k)))) return;
+    this.bright = keys && new Set(keys);
+    this.refreshOn();
+  }
+
+  private isDim(...items: readonly ToolbarItem[]): boolean {
+    return isDimmed(items, this.bright, i => this.isOn(i));
   }
 
   /** Close the open fly-out, if there is one. Returns whether there was. */
@@ -543,6 +568,7 @@ export class Toolbar {
         if (e.shown && !e.shown()) continue;
         const b = this.tile(e.icon, e.cls, this.isOn(e), false, t('ui.toolbar.' + e.key));
         if (this.pulses(e)) b.classList.add('tb-pulse');
+        if (this.isDim(e)) b.classList.add('tb-dim');
         if (e.count) {
           const n = e.count(), badge = node('span', 'tb-count', n > 0 ? String(n) : '');
           badge.hidden = n <= 0;
@@ -560,6 +586,7 @@ export class Toolbar {
         t('ui.toolbar.' + (face?.key ?? e.family)));
       b.setAttribute('aria-expanded', String(this.open === e.family));
       if (e.items.some(i => this.pulses(i))) b.classList.add('tb-pulse');
+      if (this.isDim(...e.items)) b.classList.add('tb-dim');
       b.addEventListener('click', () => {
         const opening = this.open !== e.family, face = this.face(e);
         this.open = opening ? e.family : null;
@@ -587,7 +614,7 @@ export class Toolbar {
       if (item.shown && !item.shown()) continue;   // e.g. a debug-only tool
       if (item.sepBefore) fly.append(node('div', 'tb-fly-sep'));
       const blocked = blockedLabel(item);
-      const row = node('button', 'tb-row' + (this.isOn(item) ? ' on' : '') + (this.pulses(item) ? ' tb-pulse' : '') + (blocked ? ' locked' : ''),
+      const row = node('button', 'tb-row' + (this.isOn(item) ? ' on' : '') + (this.pulses(item) ? ' tb-pulse' : '') + (this.isDim(item) ? ' tb-dim' : '') + (blocked ? ' locked' : ''),
         `<span class="tb-ico${item.cls ? ' ' + item.cls : ''}">${iconSvg(item.icon)}</span>`);
       row.type = 'button';
       this.rows.set(item, row);
