@@ -115,7 +115,7 @@ export interface WorldSnapshot {
   /** Added without a version bump: written only when the city has markers (sim/markers.ts). */
   markers?: { x: number; y: number; kind: string; zoom?: number; label?: string }[];
   /** Added without a version bump: written only while the city is the tutorial city (tutorial/rules.ts). */
-  tutorial?: { step: number; service?: string; forHome?: boolean; graceUntil?: number; v?: number; fire?: number };
+  tutorial?: { step: number; service?: string; forHome?: boolean; graceUntil?: number; v?: number; fire?: number; drilled?: boolean };
   /** world.connections (sim/connections.ts): the outside connection points. Added without a version bump: missing = worked out on load from the map (what already runs to the edge first). */
   connections?: { kind: string; tile: number; unlockAt?: number }[];
   // Saves made before disasters were removed (DISASTERS_DESIGN.md) may also hold happenings, happeningResults,

@@ -668,9 +668,9 @@ export interface TranslationSchema {
       progress: { streets: string; homes: string; lots: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };
       /** The first real city's checklist (tutorial/steps.ts FIRST_CITY_STEPS). */
       check: { street: string; homes: string; utilities: string; jobs: string; fire: string; done: string };
-      step: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; money: string; end: string; camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
+      step: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string; camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
       /** The same steps worded for a touch screen. */
-      stepTouch: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; money: string; end: string; camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
+      stepTouch: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string; camera: string; street: string; homes: string; roads: string; power: string; water: string; grow: string; jobs: string; inspect: string; services: string; servicesHome: string; budget: string; views: string; done: string };
     };
     roadMode: {
       manual: string;

@@ -382,6 +382,7 @@ function startDrill(world: World): void {
   if (at < 0 || world.layers.devLevel[at] === 0) at = drillTile(world);
   if (at < 0) { delete state.fire; return; }
   state.fire = at;
+  state.drilled = true;
   if (world.layers.fire[at] === 0) lightDrillFire(world, at);
 }
 
@@ -455,7 +456,12 @@ export const PRACTICE_STEPS: readonly TutorialStep[] = [
     notes: (w) => (w.tutorial?.fire !== undefined && !roomForStation(w, w.tutorial.fire) ? ['roomForStation'] : []),
     done: fireDone,
   },
-  { id: 'cover', next: true, bright: ['fireMap'], enter: endDrill, done: (_w, ui) => ui.acked.has('cover') },
+  {
+    id: 'cover', next: true, bright: ['fireMap'], enter: endDrill,
+    // No fire was lit (the step was skipped with nothing grown, or a station stood already): nothing went out.
+    copy: (w) => (w.tutorial?.drilled ? 'cover' : 'coverNone'),
+    done: (_w, ui) => ui.acked.has('cover'),
+  },
   { id: 'money', next: true, point: ['money'], done: (_w, ui) => ui.acked.has('money') },
   { id: 'end', end: true, done: (_w, ui) => ui.cardClosed },
 ];
