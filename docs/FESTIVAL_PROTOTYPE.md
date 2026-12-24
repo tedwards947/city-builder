@@ -1,5 +1,7 @@
 # Festival prototype: play-feel note
 
+> The prototype was removed for 1.0 (2026-12-24) and is shelved until after it; the last main commit with the code is `0994c583`.
+
 ENGINEER 3, 2026-12-08, for the owner (via the PM). The first big event with a deadline from [LATE_GAME_DESIGN.md](../LATE_GAME_DESIGN.md) §2, built as a prototype behind `?debug=true` only. Nothing changes for a player who never bids: the golden city is unchanged.
 
 ## How to try it

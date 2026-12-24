@@ -363,14 +363,6 @@ export const ja: DeepPartial<TranslationSchema> = {
       inspect: "ゲームは一時停止中です：数値は変わりません",
       coverage: "ゲームは一時停止中です：時間が進むと範囲が更新されます",
     },
-    festival: {
-      title: "お祭り",
-      daysLeft: "残り {n} 日",
-      stadium: "スタジアム",
-      parks: "スタジアム近くの公園：{need} マス中 {n} マス",
-      smooth: "渋滞のない試合日：{need} 日中 {n} 日",
-      note: "年内に三つすべてを達成してください。",
-    },
     land: {
       view: "土地",
       hint: "区画をクリックすると、編入費用が表示されます。",
@@ -386,12 +378,6 @@ export const ja: DeepPartial<TranslationSchema> = {
       noUndo: "土地の編入は取り消せません。",
     },
     toast: {
-      festivalBidTitle: "祭典の開催が決定",
-      festivalBidMsg: "市が開催権を獲得しました。{days} 日以内に、スタジアム、その横の公園、渋滞のない試合日を実現してください。詳細はクエストログへ。",
-      festivalHeldTitle: "祭典は大成功",
-      festivalHeldMsg: "祭典は大好評でした。{days} 日間、来訪者の消費が増え、スタジアム周辺の地価も上がります（+◆{pc}）。",
-      festivalShortTitle: "祭典は不発",
-      festivalShortMsg: "新聞は「建設途中で大渋滞」と報じました。それでも客は来ており、{days} 日間ささやかな効果があります（+◆{pc}）。",
       eventStartedTitle: "キックオフ",
       eventStartedMsg: "スタジアムに人が集まっています。試合中は周囲の道路を空けてください。",
       eventDayTitle: "試合終了",

@@ -4,11 +4,9 @@
 
 import type { World } from '../World';
 import { tickEvents } from '../eventDays';
-import { tickFestival } from '../festival';
 
 export class EventDaySystem {
   update(world: World): void {
     tickEvents(world);
-    if (world.festival) tickFestival(world);   // debug prototype: null unless the city bid
   }
 }

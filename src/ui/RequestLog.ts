@@ -12,7 +12,6 @@ import { pcDelta } from './pcFormat';
 import { daysLeft } from './RequestFeedback';
 import { progressView, areaName } from './requestInfo';
 import type { ProgressView } from './requestInfo';
-import { festivalTargets, type FestivalTargets } from '../sim/festival';
 import { happeningCards, recentResults, happeningDef, type HappeningCard, type HappeningResult } from '../sim/happenings';
 
 /** Line icons for the happenings' cards (24×24, stroked in the card's accent): the heatwave's sun; a disaster's warning; an event's star. */
@@ -28,11 +27,11 @@ function happeningIcon(kind: string): HTMLElement {
 }
 
 /** Kept up to date by main.ts each frame, so the toolbar can show the tile and its count. */
-export const requestLogState = { open: 0, festival: false };
+export const requestLogState = { open: 0 };
 
 /** The tile shows once requests can happen, or while any are open (the debug panel can open one by hand). */
 export function requestLogShown(): boolean {
-  return requestConfig().spawnEveryDays > 0 || requestLogState.open > 0 || requestLogState.festival;
+  return requestConfig().spawnEveryDays > 0 || requestLogState.open > 0;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -86,10 +85,9 @@ export class RequestLog {
     const rows = world.politics.requests.map(req => {
       return { req, days: daysLeft(req.deadlineTick, world.tick), view: progressView(world, req) };
     });
-    const fest = festivalTargets(world);
     // Big events and disasters (sim/happenings.ts): one card each in progress, and the scorecards of those just ended.
     const cards = happeningCards(world), results = recentResults(world);
-    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (fest ? `|f:${JSON.stringify(fest)}` : '')
+    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|')
       + (cards.length || results.length ? `|h:${JSON.stringify([cards.map((c) => [c.happening.id, c.happening.phase, c.daysLeft, c.targets]), results])}` : '');
     if (sig === this.drawn) return;
     this.drawn = sig;
@@ -98,7 +96,6 @@ export class RequestLog {
     const head = el('div', 'ord-head', t('ui.requests.title'));
     head.append(el('span', 'ord-upkeep', rows.length ? t('ui.requests.open', { n: rows.length }) : ''));
     this.root.append(head);
-    if (fest) this.root.append(this.festivalCard(fest));
     for (const c of cards) this.root.append(this.happeningCard(c));
     for (const r of results) this.root.append(this.resultCard(r));
     if (rows.length === 0 && (cards.length > 0 || results.length > 0)) return;
@@ -136,22 +133,6 @@ export class RequestLog {
     for (const l of r.lines) text.append(el('small', '', (l.good ? '✓ ' : '✗ ') + t(`${base}.score.${l.key}`, { value: l.value })));
     const right = el('div', 'rq-right');
     if (r.pc !== 0) right.append(el('small', '', pcDelta(r.pc)));
-    row.append(text, right);
-    return row;
-  }
-
-  /** The festival's card (sim/festival.ts, debug prototype): the days left and each target, ticked when met. */
-  private festivalCard(f: FestivalTargets): HTMLElement {
-    const row = el('div', 'rq-row');
-    const text = el('div', 'rq-text');
-    text.append(el('b', '', t('ui.festival.title')));
-    const line = (done: boolean, label: string) => el('small', '', (done ? '✓ ' : '○ ') + label);
-    text.append(line(f.stadium, t('ui.festival.stadium')));
-    text.append(line(f.parks >= f.parksNeeded, t('ui.festival.parks', { n: Math.min(f.parks, f.parksNeeded), need: f.parksNeeded })));
-    text.append(line(f.smooth >= f.smoothNeeded, t('ui.festival.smooth', { n: Math.min(f.smooth, f.smoothNeeded), need: f.smoothNeeded })));
-    text.append(el('small', '', t('ui.festival.note')));
-    const right = el('div', 'rq-right');
-    right.append(el('span', 'rq-days' + (f.daysLeft < 30 ? ' soon' : ''), t('ui.festival.daysLeft', { n: f.daysLeft })));
     row.append(text, right);
     return row;
   }

@@ -18,7 +18,6 @@
 // saved; DISASTERS_DESIGN.md "The slider"). HappeningSystem schedules them; while the setting is Off it draws
 // nothing from the rng and does nothing, so the simulation is exactly as before.
 //
-// (The festival prototype, sim/festival.ts, is older than this and not on it yet.)
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';

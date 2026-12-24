@@ -6,7 +6,6 @@ import type { AnnexState } from './annex';
 import type { SavedDistrict } from './districts';
 import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
-import type { FestivalState } from './festival';
 import type { Happening, HappeningResult, DisasterLevel } from './happenings';
 import type { Marker } from './markers';
 import { generateConnections, reservedAgainst, type Connection } from './connections';
@@ -272,8 +271,6 @@ export class World {
   eventClock: EventClock | null = null;
   /** The last event's result (sim/eventDays.ts), or null if there has been none. Saved. */
   lastEvent: EventResult | null = null;
-  /** The festival (sim/festival.ts; debug prototype): null unless the city bid. Not saved. */
-  festival: FestivalState | null = null;
   /** The city's big events and disasters in progress (sim/happenings.ts). Saved. */
   happenings: Happening[] = [];
   /** How the last few ended, for the quest log's scorecard (sim/happenings.ts). Saved. */
