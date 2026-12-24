@@ -19,7 +19,7 @@ import {
   BUILDING_NONE, BUILDING_STATION, BUILDING_STATION_ELEVATED, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL,
   RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, ROAD_AVENUE, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R,
 } from '../sim/constants';
-import { MARKET_DEFS, railLoad, roadCapacity, trafficVolume } from '../sim/TrafficData';
+import { MARKET_DEFS, railLoad, roadCapacity, trafficVolume, travelTime } from '../sim/TrafficData';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { platformEnds } from '../sim/buildingShapes';
 import { railLinks, stationGrowthMask, trackBlocker } from '../sim/rail';
@@ -618,7 +618,7 @@ function crossingTrip(road: number, rows: number, railLoad: number): { time: num
     const riders = trafficVolume(build(1e9, true).traffic!, n + cross);
     const w = railLoad > 0 && riders > 0 ? build(riders / railLoad, true) : build(1e9, false);
     const d = w.traffic!;
-    return { time: d.jobs.field.dist[home], road: trafficVolume(d, cross) / roadCapacity(road) };
+    return { time: travelTime(d.jobs.field, home), road: trafficVolume(d, cross) / roadCapacity(road) };
   } finally { RL.capacity = savedCap; T.buildings = savedRows; }
 }
 

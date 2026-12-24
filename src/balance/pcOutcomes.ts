@@ -11,7 +11,7 @@
 import { BALANCE } from '../data/balance';
 import type { World } from '../sim/World';
 import { BUILDING_STATION, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_GROUND, RAIL_SUBWAY, ROAD_HIGHWAY, ROAD_NONE, ZONE_R } from '../sim/constants';
-import { railLoad, roadCapacity, trafficVolume } from '../sim/TrafficData';
+import { railLoad, roadCapacity, trafficVolume, travelTime } from '../sim/TrafficData';
 import { requestConfig } from '../sim/requests';
 import { freshWorld, loadSaveText } from './world';
 import { playPersona, PERSONAS, type Persona } from './personas';
@@ -43,7 +43,7 @@ function sample(w: World, sim: { tick(n: number): void }): Record<number, CellSa
       if (v > (peak.get(i) ?? 0)) peak.set(i, v);
     }
   }
-  const dist = w.traffic?.jobs.field.dist;
+  const jobsField = w.traffic?.jobs.field, dist = jobsField?.dist;
   const pp = BALANCE.growth.popPerLevel as Record<number, number>;
   const acc = new Map<number, { pop: number; cw: number; cn: number; loads: number[]; pol: number; lv: number; cr: number }>();
   const get = (c: number) => { let a = acc.get(c); if (!a) acc.set(c, a = { pop: 0, cw: 0, cn: 0, loads: [], pol: 0, lv: 0, cr: 0 }); return a; };
@@ -57,7 +57,7 @@ function sample(w: World, sim: { tick(n: number): void }): Record<number, CellSa
     if (!dist) continue;
     const x = i % width;
     let best = Infinity;
-    for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) if (j >= 0 && j < width * height && L.roadClass[j] !== ROAD_NONE && dist[j] < best) best = dist[j];
+    for (const j of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) if (j >= 0 && j < width * height && L.roadClass[j] !== ROAD_NONE && travelTime(jobsField!, j) < best) best = travelTime(jobsField!, j);
     if (Number.isFinite(best)) { a.cw += best * n; a.cn += n; }
   }
   for (const [i, v] of peak) { const a = acc.get(cellOf(i)); if (a) a.loads.push(v); }

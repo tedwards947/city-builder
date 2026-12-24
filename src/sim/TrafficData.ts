@@ -393,9 +393,12 @@ export function makeTrafficField(n: number): TrafficField {
   };
 }
 
-/** Travel time from a road tile to the nearest destination on `field` (Infinity if none). */
+/**
+ * Travel time from a road tile to the nearest destination on `field` (Infinity if none). On a map with pulled
+ * doors (`base` above 0) `dist` holds each door's start too, so the real time of the trip is given (tripTime).
+ */
 export function travelTime(field: TrafficField, roadIdx: number): number {
-  return field.dist[roadIdx];
+  return field.base > 0 ? tripTime(field, roadIdx) : field.dist[roadIdx];
 }
 
 /** Total trips through a road tile. */
