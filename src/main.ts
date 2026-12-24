@@ -92,6 +92,8 @@ import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, l
 import { buildingUnlocked, unlockPopulation } from './sim/leisure';
 import { EconPanel } from './ui/EconPanel';
 import { ToastPanel } from './ui/ToastPanel';
+import { firstDistrictFormed } from './ui/firstDistrict';
+import { districtName } from './sim/districts';
 import { DemandChart } from './ui/DemandChart';
 import { TrafficOverlay } from './render/TrafficOverlay';
 import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
@@ -1757,6 +1759,15 @@ function updatePanels(now: number): void {
   if (statMoneyTrend.title !== trendTitle) statMoneyTrend.title = trendTitle;   // only when the text changes: an attribute write is a DOM change
   debtUi.update();
   toastPanel.checkFull(state.world);
+  const formed = toastPanel.quiet ? null : firstDistrictFormed(state.world);
+  if (formed) {
+    const world = state.world, { bounds } = formed;
+    toastPanel.showToast(t('ui.toast.firstDistrictTitle', { name: districtName(formed, getLocale()) ?? '' }), t('ui.toast.firstDistrict'), 'info', undefined, { ms: 25000, full: true, keep: true, onClick: () => {
+      if (state.world !== world) return;
+      if (overlay !== 'vibe') toggleOverlay('vibe');
+      focusArea(bounds);
+    } });
+  }
   setHud(statPop, state.world.stats.population.toLocaleString('en-US'));
   {
     const rung = cityRung(state.world);

@@ -473,6 +473,8 @@ export const en: TranslationSchema = {
       reservedFreeway: "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
       unowned: "Not city land yet. Grow your town, then annex it in Land.",
+      firstDistrictTitle: "Your first district: {name}",
+      firstDistrict: "Similar lots standing together have become a district with a name of its own. Open the Vibe view to see it.",
       firstPlotTitle: "Your first plot",
       firstPlot: "This land is enough to grow a town. The dimmed land around it can be annexed later, once you've saved up. Open Land to see prices.",
       plotBoughtTitle: "Land annexed",
