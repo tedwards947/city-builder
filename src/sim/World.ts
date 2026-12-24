@@ -7,7 +7,6 @@ import type { SavedDistrict } from './districts';
 import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
 import type { FestivalState } from './festival';
-import type { Happening, HappeningResult, DisasterLevel } from './happenings';
 import type { Marker } from './markers';
 import { generateConnections, reservedAgainst, type Connection } from './connections';
 import type { TutorialState } from '../tutorial/types';
@@ -274,27 +273,18 @@ export class World {
   lastEvent: EventResult | null = null;
   /** The festival (sim/festival.ts; debug prototype): null unless the city bid. Not saved. */
   festival: FestivalState | null = null;
-  /** The city's big events and disasters in progress (sim/happenings.ts). Saved. */
-  happenings: Happening[] = [];
-  /** How the last few ended, for the quest log's scorecard (sim/happenings.ts). Saved. */
-  happeningResults: HappeningResult[] = [];
   /** Named districts (sim/districts.ts): each one's anchor lot, name index and the day it formed. Saved. */
   districts: SavedDistrict[] = [];
   /** Which district each patch is in (sim/districts.ts): an index into `districts`, -1 for none; empty until first drawn. Saved. */
   districtOwn: Int16Array = new Int16Array(0);
   /** Annexing (sim/annex.ts): the map's plots and which the city owns. Null = the whole map is owned (every game until annexing is on, and every older save). */
   annex: AnnexState | null = null;
-  nextHappeningId = 1;
-  /** Disasters: Off (the default; no disasters), Mild, Normal or Harsh (DISASTERS_DESIGN.md). Chosen at New City. Saved. */
-  disasters: DisasterLevel = 'off';
   /**
    * The calendar day the game began on (sim/calendar.ts calendarDay): 0 = 1 Jan 1900, as every game was until
    * 2026-12-15. A new game begins on BALANCE.calendar.newGameStartDay (spring: the farms open with crops in).
    * Only the calendar reads it (the date shown, the farming season): time since the start is still world.tick. Saved.
    */
   startDay = 0;
-  /** No disaster is announced before this tick (sim/happenings.ts scheduleDisasters). Saved. */
-  disasterNotBefore = 0;
   /** Points on the map that are not part of the city (sim/markers.ts): the title tour's focus points. Saved. The sim never reads it. */
   markers: Marker[] = [];
   /** The fixed points on the map's edges where a highway or a rail line joins the region (sim/connections.ts). Saved. */
