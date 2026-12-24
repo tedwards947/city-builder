@@ -74,7 +74,7 @@ The festival prototype grows into events with **several venues**, e.g. Olympics:
 - **When you buy a plot:** forest stays until you build; country roads and small businesses join the city as they are; anything else clears by ordinary bulldozing.
 - **Farmland:**
   - Scenery that earns a **modest** income while left untouched (owner: "modest!").
-  - Paving it over costs a **small** amount of PC.
+  - ~~Paving it over costs a **small** amount of PC.~~ Dropped by the owner on 2026-12-24: building on a field costs no PC.
   - **Players can zone farmland.** A farm blob doesn't need every tile on a road: if one tile of a connected farm blob touches a road, the whole blob is alive.
   - No full food system for now.
 - **County fair:**

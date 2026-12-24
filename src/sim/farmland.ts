@@ -27,9 +27,8 @@
 //                in a cell two farmsteads work is alive if either is. Farms need no power, water or workers.
 //   Income       Each alive field tile pays BALANCE.farm.incomePerTileDay a game day (EconomySystem adds
 //                farmIncome each tick: nothing, and no change to the sums, in a city with no farmstead).
-//   Paving       Building over a field tile costs BALANCE.farm.pavePc of political capital (sim/politics.ts
-//                pcQuote, reason 'farmland': zones, roads, buildings, ground track). Undo refunds it, and the
-//                tile is a field again because the land is clear again.
+//   Paving       Building over a field tile costs no political capital (owner 2026-12-24; it cost 0.05 a tile
+//                before). Undo makes the tile a field again because the land is clear again.
 //   Countryside  world.annex.farmsteads are farmsteads on land not yet bought (scenery, saved with the annex
 //                data). `country` marks their would-be field tiles by the same rule, in each of their cells
 //                that lies wholly inside the farmstead's own plot (so it is the same field the day the plot

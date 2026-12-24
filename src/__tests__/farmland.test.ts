@@ -161,38 +161,30 @@ describe('a farmstead', () => {
 });
 
 describe('building over a field', () => {
-  const P = BALANCE.farm.pavePc;
-
-  it('costs a little political capital a tile, and undo gives back the capital and the field', () => {
+  it('costs no political capital (owner 2026-12-24), and undo gives back the field', () => {
     const w = farmWorld();
     w.budget.money = 1e6; w.budget.politicalCapital = 50;
     const h = new CommandHistory(w);
-    expect(pcQuote(w, { type: 'road', tx: 6, ty: 6, roadClass: ROAD_STREET }).cost).toBeCloseTo(P, 10);
-    expect(pcQuote(w, { type: 'zone', tx: 6, ty: 6, zone: ZONE_R }).cost).toBeCloseTo(P, 10);
-    expect(pcQuote(w, { type: 'road', tx: 40, ty: 40, roadClass: ROAD_STREET }).cost).toBe(0);   // not a field
-    expect(pcQuote(w, { type: 'road', tx: 16, ty: 6, roadClass: ROAD_STREET }).cost).toBeCloseTo(P, 10);    // a cell's edge is field too
+    expect(pcQuote(w, { type: 'road', tx: 6, ty: 6, roadClass: ROAD_STREET }).cost).toBe(0);
+    expect(pcQuote(w, { type: 'zone', tx: 6, ty: 6, zone: ZONE_R }).cost).toBe(0);
+    expect(pcQuote(w, { type: 'building', tx: 10, ty: 10, kind: BUILDING_PARK }).cost).toBe(0);
     expect(pcQuote(w, { type: 'bulldoze', tx: 6, ty: 6 }).cost).toBe(0);
 
     expect(h.run(new BuildRoadCommand(6, 6))).toBe(true);
-    expect(w.budget.politicalCapital).toBeCloseTo(50 - P, 10);
     expect(farmStatus(w).tiles).toBe(1019);
     expect(h.run(new PaintZoneCommand(8, 8, ZONE_R))).toBe(true);
     expect(h.run(new PlaceBuildingCommand(10, 10, BUILDING_PARK))).toBe(true);
-    expect(w.budget.politicalCapital).toBeCloseTo(50 - 3 * P, 10);
+    expect(w.budget.politicalCapital).toBe(50);
     expect(farmStatus(w).tiles).toBe(1017);
     expect(h.undo()).toBeNull(); expect(h.undo()).toBeNull(); expect(h.undo()).toBeNull();
-    expect(w.budget.politicalCapital).toBeCloseTo(50, 10);
+    expect(w.budget.politicalCapital).toBe(50);
     expect(farmStatus(w).tiles).toBe(1020);
   });
 
-  it('is refused with political capital below 0, and costs nothing in a city with no farmstead', () => {
+  it('is allowed with political capital below 0', () => {
     const w = farmWorld();
     w.budget.money = 1e6; w.budget.politicalCapital = -1;
-    const cmd = new BuildRoadCommand(6, 6);
-    expect(cmd.execute(w)).toBe(false);
-    expect(cmd.failReason).toBe('politicalCapital');
-    const plain = landWorld(W);
-    expect(pcQuote(plain, { type: 'road', tx: 6, ty: 6, roadClass: ROAD_STREET }).cost).toBe(0);
+    expect(new BuildRoadCommand(6, 6).execute(w)).toBe(true);
   });
 });
 
