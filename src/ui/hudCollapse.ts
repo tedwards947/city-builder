@@ -44,6 +44,7 @@ export class HudCollapse {
   private paneOpen = false;
   /** The player brought the toolbar back while a pane is open (not remembered: it folds again with the next pane). */
   private toolsForced = false;
+  private unfoldedStats = false;
   /** A tool was picked for the map: on a phone the toolbar is out of the way until its button is tapped (not remembered). */
   private folded = false;
   private phoneQuery: MediaQueryList | null | undefined;
@@ -97,9 +98,12 @@ export class HudCollapse {
 
   /** The tutorial points at a toolbar item or the demand chart: put it back on screen. */
   reveal(keys: readonly string[]): void {
-    if (!this.touch || keys.length === 0) return;
-    if (keys.includes('demand')) { if (this.statsCompact) this.setStatsCompact(false); }
-    else if (keys.some(k => k !== 'speed') && (this.toolsHidden || this.folded)) { this.folded = false; this.setToolsHidden(false); }
+    if (!this.touch) return;
+    // The stats unfolded for the demand bars fold again after: tall, they push the toolbar off a small screen.
+    if (keys.includes('demand')) { if (this.statsCompact) { this.setStatsCompact(false); this.unfoldedStats = true; } }
+    else if (this.unfoldedStats) { this.unfoldedStats = false; this.setStatsCompact(true); }
+    if (keys.length === 0 || keys.includes('demand')) return;
+    if (keys.some(k => k !== 'speed') && (this.toolsHidden || this.folded)) { this.folded = false; this.setToolsHidden(false); }
   }
 
   private setToolsHidden(on: boolean): void { this.toolsHidden = on; save(TOOLS_KEY, on); this.apply(); }

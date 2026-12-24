@@ -8,6 +8,7 @@ import type { World } from '../sim/World';
 import type { Camera } from '../render/Camera';
 import type { AreaHighlight } from '../render/CanvasRenderer';
 import { TILE_SIZE } from '../render/Projection';
+import { placeCard } from './cardPlacement';
 import { TUTORIAL_STEPS, newTutorialUi } from '../tutorial/steps';
 import { endTutorial } from '../tutorial/rules';
 import type { TutorialStep, TutorialTarget, TutorialUi } from '../tutorial/types';
@@ -58,6 +59,10 @@ export class Tutorial {
   private pointed = '';
   private confirming = false;
   private lastCheck = -Infinity;
+  /** A finger is on the card, or has just left it: the card holds still so the tap lands (the press itself can close
+   *  the fly-out the card had moved away from). */
+  private pressed = false;
+  private releasedAt = -Infinity;
   private target: TutorialTarget | null = null;
   private cam0: { x: number; y: number; zoom: number } | null = null;
 
@@ -77,6 +82,10 @@ export class Tutorial {
     this.progress = this.card.appendChild(node('div', 'tut-progress'));
     this.actions = this.card.appendChild(node('div', 'tut-actions'));
     document.body.append(this.card);
+    this.card.addEventListener('pointerdown', () => { this.pressed = true; });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => {
+      if (this.pressed) { this.pressed = false; this.releasedAt = performance.now(); }
+    }, true);
   }
 
   get active(): boolean { return this.world !== null; }
@@ -115,6 +124,7 @@ export class Tutorial {
       this.target = this.steps[step]?.target?.(world) ?? null;
       this.showProgress();
     }
+    if (!this.pressed && performance.now() - this.releasedAt > 300) placeCard(this.card);
   }
 
   /** The current step's counts and notes, kept up to date between checks. A goal that is reached is ticked. */
@@ -174,6 +184,7 @@ export class Tutorial {
       this.card.hidden = true;
       this.shown = -1;
       this.point([]);
+      placeCard(this.card);
       return;
     }
     if (this.shown !== step) this.point(typeof s.point === 'function' ? s.point(world) : s.point ?? []);
