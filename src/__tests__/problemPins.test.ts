@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { World } from '../sim/World';
-import { findProblemClusters, pinRadius, crimeProblem, healthProblem, lotProblems, CRIME_BADGE_MIN, LONG_COMMUTE_ACCESS } from '../render/clay/problemPins';
+import { emptyLotBadgeRadius, findProblemClusters, pinRadius, crimeProblem, healthProblem, lotProblems, CRIME_BADGE_MIN, LONG_COMMUTE_ACCESS } from '../render/clay/problemPins';
 import { ZONE_R, ZONE_C } from '../sim/constants';
 import { makeTrafficData } from '../sim/TrafficData';
 
@@ -58,6 +58,11 @@ describe('problem clusters', () => {
     expect(findProblemClusters(w)).toEqual([]);
     expect(crimeProblem(w, empty)).toBe(false);
     expect(healthProblem(w, abandoned)).toBe(false);
+  });
+
+  it('makes the marks on an empty lot readable at a phone\'s opening zoom, two to a lot at any zoom', () => {
+    expect(emptyLotBadgeRadius(30)).toBeGreaterThanOrEqual(7);
+    for (const ts of [30, 40, 60, 100]) expect(4 * emptyLotBadgeRadius(ts)).toBeLessThanOrEqual(ts);
   });
 
   it('uses a higher bar for per-building badges', () => {

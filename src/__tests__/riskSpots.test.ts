@@ -29,6 +29,12 @@ describe('risk squares in the police and fire views (render/riskSpots.ts)', () =
     }
   });
 
+  it('leaves a burning building unmarked in the fire view, so its flames show', () => {
+    const w = world();
+    w.layers.fireRisk[0] = w.layers.crime[0] = 255; w.layers.fire[0] = 10;
+    expect([riskLevel(w, 'fireRisk', 0), riskLevel(w, 'crime', 0)]).toEqual([0, 2]);
+  });
+
   it('draws a bigger square for high than for raised', () => {
     const w = world(), rects: number[][] = [];
     w.layers.crime[0] = RISK_BANDS.crime.raised; w.layers.crime[1] = 255;

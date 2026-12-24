@@ -22,9 +22,10 @@ export const RISK_BANDS: Record<Risk, { raised: number; high: number }> = {
 };
 export const RISK_COLOUR = '#d61f8c';
 
-/** 0 = fine (or nothing built), 1 = raised, 2 = high. */
+/** 0 = fine (or nothing built), 1 = raised, 2 = high. A building already on fire has no fire-risk mark: it would hide the flames. */
 export function riskLevel(world: World, risk: Risk, i: number): 0 | 1 | 2 {
   if (world.layers.zone[i] === ZONE_NONE || world.layers.devLevel[i] === 0) return 0;
+  if (risk === 'fireRisk' && world.layers.fire[i] > 0) return 0;
   const v = world.layers[risk][i], { raised, high } = RISK_BANDS[risk];
   return v >= high ? 2 : v >= raised ? 1 : 0;
 }
