@@ -17,6 +17,12 @@ export interface TutorialUi {
   overlayOn: boolean;
   /** The last card's button was pressed. */
   cardClosed: boolean;
+  /** The ids of the `next` steps whose Next button has been pressed. */
+  acked: Set<string>;
+  /** Any tool has been picked. */
+  toolPicked: boolean;
+  /** The game is paused right now. The one flag that follows the game instead of only turning on. */
+  paused: boolean;
 }
 
 export interface TutorialTarget {
@@ -43,19 +49,27 @@ export interface TutorialStep {
   /** Values for the copy's {placeholders}. */
   vars?(world: World): Record<string, string | number>;
   /** Extra lines under the copy that depend on the city (ui.tutorial.note.<key> each), kept up to date. */
-  notes?(world: World): string[];
+  notes?(world: World, ui?: TutorialUi): string[];
   /** How far along the step's counted goals are, if it has any. The card shows them and keeps them up to date. */
   progress?(world: World): TutorialProgress[];
   done(world: World, ui: TutorialUi): boolean;
+  /** The card shows a Next button, which adds the step's id to `ui.acked`: the step waits on that, not on the city. */
+  next?: boolean;
+  /** The last card: "Start my city" and "Keep practising". */
+  end?: boolean;
+  /** Toolbar item keys this step introduces: bright from this step on (steps.ts brightKeys). */
+  bright?: string[];
 }
 
 /** `world.tutorial` while a tutorial is running (absent otherwise). */
 export interface TutorialState {
   step: number;
+  /** Which step list (steps.ts stepsOf): 2 = the practice town of the 2026-12-24 design. Missing = the first tutorial. The practice town has its own save slot (persistence/practice.ts). */
+  v?: number;
+  /** The practice town's fire drill: the tile set alight, while the drill is on. A burning tile is held alight until a station covers it. */
+  fire?: number;
   /** Set when the tutorial is finished and the city kept: the tick its rules end at (tutorial/rules.ts). No card then. */
   graceUntil?: number;
-  /** 2: the new tutorial's practice town, which has its own save slot (persistence/practice.ts). */
-  v?: number;
   /** The service the services step asks for (tutorial/steps.ts SERVICES id), fixed when the step is first reached. */
   service?: string;
   /** That service was chosen for the home the player had just inspected (the card then says "This home…"). */

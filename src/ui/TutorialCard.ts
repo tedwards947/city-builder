@@ -9,7 +9,7 @@ import type { Camera } from '../render/Camera';
 import type { AreaHighlight } from '../render/CanvasRenderer';
 import { TILE_SIZE } from '../render/Projection';
 import { placeCard } from './cardPlacement';
-import { TUTORIAL_STEPS, newTutorialUi } from '../tutorial/steps';
+import { TUTORIAL_STEPS, newTutorialUi, stepsOf } from '../tutorial/steps';
 import { endTutorial, finishTutorial } from '../tutorial/rules';
 import type { TutorialStep, TutorialTarget, TutorialUi } from '../tutorial/types';
 import { t } from '../i18n';
@@ -53,7 +53,9 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text =
 export class Tutorial {
   readonly ui: TutorialUi = newTutorialUi();
   private world: World | null = null;
-  private readonly steps: readonly TutorialStep[];
+  /** The step list given at construction (tests), else the one the city in play uses (tutorial/steps.ts stepsOf). */
+  private readonly fixedSteps: readonly TutorialStep[] | null;
+  private get steps(): readonly TutorialStep[] { return this.fixedSteps ?? (this.world ? stepsOf(this.world) : TUTORIAL_STEPS); }
   private readonly hooks: TutorialHooks;
   private readonly card: HTMLElement;
   private readonly count: HTMLElement;
@@ -76,9 +78,9 @@ export class Tutorial {
   private target: TutorialTarget | null = null;
   private cam0: { x: number; y: number; zoom: number } | null = null;
 
-  constructor(hooks: TutorialHooks, steps: readonly TutorialStep[] = TUTORIAL_STEPS) {
+  constructor(hooks: TutorialHooks, steps: readonly TutorialStep[] | null = null) {
     this.hooks = hooks;
-    this.steps = steps;
+    this.fixedSteps = steps;
     this.card = node('div', 'tut-card');
     this.card.id = 'tutorial-card';
     this.card.hidden = true;
@@ -113,7 +115,8 @@ export class Tutorial {
 
   /** Call whenever the city in play changes: starts the runner at the saved step if the city has a tutorial, else stops it. */
   attach(world: World, camera: Camera): void {
-    const state = world.tutorial && world.tutorial.step < this.steps.length ? world.tutorial : undefined;   // finished: no card
+    const steps = this.fixedSteps ?? stepsOf(world);   // not this.steps: the city in play is not yet this one
+    const state = world.tutorial && world.tutorial.step < steps.length ? world.tutorial : undefined;   // finished: no card
     this.world = state ? world : null;
     Object.assign(this.ui, newTutorialUi());
     this.cam0 = { x: camera.x, y: camera.y, zoom: camera.zoom };

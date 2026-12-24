@@ -29,20 +29,34 @@ export const TUTORIAL = {
   graceDays: 30,
 };
 
-/** Make `world` the tutorial city, at the first step. */
-export function beginTutorial(world: World): void {
-  world.tutorial = { step: 0 };
+/** Whether the page asks for the practice town of the 2026-12-24 design (`?tutorial=new`), while it is being built. */
+export function newTutorialAsked(): boolean {
+  try { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('tutorial') === 'new'; } catch { return false; }
+}
+
+/** A step number past the end of any step list: the practice town once its tutorial is finished or left. */
+export const PRACTICE_OVER = 999;
+
+/** Make `world` the tutorial city, at the first step. `v` 2 = the practice town (by default, only when the page asks for it). */
+export function beginTutorial(world: World, v: number = newTutorialAsked() ? 2 : 1): void {
+  world.tutorial = v === 2 ? { step: 0, v: 2 } : { step: 0 };
   if (world.budget.money < TUTORIAL.startMoney) world.budget.money = TUTORIAL.startMoney;
   holdTutorial(world);
 }
 
 /** The tutorial is finished and the player keeps the city: the rules hold a little longer, with no card. */
 export function finishTutorial(world: World): void {
+  if (world.tutorial?.v === 2) { endTutorial(world); return; }   // the practice town: its rules never end
   if (world.tutorial) world.tutorial.graceUntil = world.tick + TUTORIAL.graceDays * BALANCE.ticksPerDay;
 }
 
-/** The tutorial is over (finished or left): the city carries on as a normal game. */
+/**
+ * The tutorial is over (finished or left): the city carries on as a normal game. Except the practice town (v 2,
+ * TUTORIAL_DESIGN.md), which never becomes a real city: it stays a tutorial city with no step left, so no card
+ * shows and the safe rules stay on for good. Any fire drill is over.
+ */
 export function endTutorial(world: World): void {
+  if (world.tutorial?.v === 2) { world.tutorial.step = PRACTICE_OVER; delete world.tutorial.fire; return; }
   delete world.tutorial;
 }
 

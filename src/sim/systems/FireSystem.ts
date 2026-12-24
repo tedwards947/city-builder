@@ -26,6 +26,22 @@ function ignite(world: World, i: number, duration: number): void {
   }
 }
 
+/**
+ * The practice town's fire drill (tutorial/steps.ts): set the building at tile `i` alight. In a tutorial city a
+ * fire does no damage and never spreads, and while the drill is on (`world.tutorial.fire`) it burns until a
+ * fire station covers it.
+ */
+export function lightDrillFire(world: World, i: number): void {
+  ignite(world, i, BALANCE.fire.burnDuration);
+}
+
+/** Put out every fire on the map at once, with no damage (the drill is over). */
+export function putOutFires(world: World): void {
+  const fire = world.layers.fire;
+  const { width } = world.grid;
+  for (let i = 0; i < fire.length; i++) if (fire[i] > 0) { world.setFire(i % width, (i / width) | 0, 0); world.grid.markDirty(i % width, (i / width) | 0); }
+}
+
 export class FireSystem {
   // Since the last fireReport: uncovered fires that started (ignitions and
   // spreads) and buildings that lost a level. Not saved: a loaded game simply
@@ -87,6 +103,15 @@ export class FireSystem {
       if (fire[i] > 0) {
         const tx = i % width;
         const ty = (i / width) | 0;
+
+        // The tutorial city (tutorial/rules.ts): a fire is the practice town's drill. It does no damage, never
+        // spreads and is not reported; while the drill is on it burns until a station covers it.
+        if (world.tutorial) {
+          if (fireStation[i] === 1) world.setFire(tx, ty, Math.max(0, fire[i] - 5));
+          else if (world.tutorial.fire === undefined) world.setFire(tx, ty, fire[i] - 1);
+          if (fire[i] === 0) world.grid.markDirty(tx, ty);
+          continue;
+        }
 
         // Fire station protection puts out fires faster
         if (fireStation[i] === 1) {

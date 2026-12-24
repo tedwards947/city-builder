@@ -26,7 +26,7 @@ English, desktop wording. On a phone "scroll" becomes "pinch", and card 2 adds "
 | 3 | "Pick Residential and paint zones along your street. People build the houses themselves." | Paints lots. Nothing gets built: **the first failure, on purpose.** | 0.5 |
 | 4 | "Nothing is being built. Pick Inspect and tap an empty lot to find out why." | The lot says no power and no water. | 0.4 |
 | 5 | "No power, no water. Build a power plant, a water tower and a sewage plant, each touching a road." | Three ticks on the card. Houses appear within seconds. | 1.2 |
-| 6 | "Press ▶▶ and watch people move in. You can pause at any time and still build." | Residents count up to 50. | 0.7 |
+| 6 | "Press ▶▶ and watch people move in. You can pause at any time and still build." | Residents count up to 30. | 0.7 |
 | 7 | "The bars show what the town wants: now, jobs. Zone Commercial near homes and Industrial far from them." | The demand bars move as the zones fill. | 1.0 |
 | 8 | "A factory is on fire! Build a fire station near it, touching a road." | **The second failure, on purpose.** One building burns and cannot be destroyed. The station puts it out. | 0.8 |
 | 9 | "The fire is out: the color shows what the station covers. Police, schools and hospitals work the same way." | The Fire view is already open (it opens when a station is placed). Button: Next. | 0.2 |
@@ -116,7 +116,7 @@ All checks read the city, run a few times a second, and pass at once if already 
 | 3 homes | 12 Residential tiles beside a road. | Zoned away from a road: line "Lots must be beside a road." |
 | 4 why | An empty Residential lot has been inspected. Also passes if power and water already reach the lots (the impatient player who built plants first). | – |
 | 5 utilities | 12 of those lots have power, water and sewage. The card ticks each of the three. | A plant with no road beside it: the line above, naming the plant. |
-| 6 grow | 50 residents. | Paused for more than 10 s on this card: line "Press ▶ to let time run." |
+| 6 grow | 30 residents. | Paused for more than 10 s on this card: line "Press ▶ to let time run." |
 | 7 jobs | 8 Commercial and 8 Industrial tiles, anywhere. | Industry within 4 tiles of a home: the pollution line. It does not block. |
 | 8 fire | A fire station covers the burning building. If nothing is burning, a station that covers any building. A station built earlier passes it at once and no fire is started. | No free tile beside a road near the fire: line "Draw a short street if you need room." Skip step puts the fire out. |
 | 9 cover | Next is pressed. | – |
@@ -161,7 +161,7 @@ The game already shows at most two messages at once.
 | ENG2 | Three first-time tips. Check that Inspect on an empty lot names what is missing. | S |
 | Graphics | An arrow or pulse on the burning building; the checklist's look; check the empty-lot status can be seen at phone zoom. | S |
 | HAIKU1, then CITY-ONCALL | Chinese and Japanese for about 35 strings, with a check of the batch. | S |
-| ENG3 | Confirm on the map: 50 residents within 45 s at 1× from 12 lots; the fire always has something to burn; the money floor is never reached in a normal run. | S |
+| ENG3 | Confirm on the map: the fire always has something to burn; the money floor is never reached in a normal run. | S |
 | Owner | The copy, the three decisions, and one run on a real phone. | – |
 
 Order: engine first (the cards can be played with the current card as soon as the step list lands), then ENG2's card work and the checklist side by side, then strings.
@@ -185,4 +185,6 @@ A scratch run on the practice map with the ordinary build commands (not kept in 
 - A town of 88 Residential tiles with shops and industry: 220 residents by day 5 (20 s at 1×), about 530 by day 60, money rising throughout, with the tutorial rules on.
 - Its busiest street tile near the highway: 103 of 255 congestion; 26 after an avenue replaced the street.
 
-Not checked: anything in a browser, on a phone, or in Chinese or Japanese; that 12 lots alone reach 50 residents (ENG3's row in the build plan); what Inspect shows on an empty lot.
+- Twelve lots alone: 28 residents by day 8, 36 by day 10 (40 s at 1×), but 50 only after day 30. So card 6 asks for 30, not the 50 first proposed; a test holds it under 45 s at 1×.
+
+Not checked: anything in a browser, on a phone, or in Chinese or Japanese; what Inspect shows on an empty lot.
