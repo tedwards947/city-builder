@@ -10,7 +10,6 @@ import { World, type TerrainOptions } from '../sim/World';
 import { upgradeLoadedRequests } from '../sim/requests';
 import { startCountingFromNow } from '../sim/established';
 import { cleanMarkers } from '../sim/markers';
-import { cleanHappenings, cleanResults, cleanLevel } from '../sim/happenings';
 import { cleanConnections, generateConnections } from '../sim/connections';
 import { DERIVED_LAYERS, type WorldSnapshot } from './SaveFormat';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
@@ -52,17 +51,11 @@ export function serialize(world: World): WorldSnapshot {
     connections: world.connections.map((c) => ({ kind: c.kind, tile: c.tile, ...(c.unlockAt ? { unlockAt: c.unlockAt } : {}) })),
     ...(world.eventClock ? { eventClock: { ...world.eventClock } } : {}),
     ...(world.lastEvent ? { lastEvent: { ...world.lastEvent } } : {}),
-    // Happenings and the disasters setting (sim/happenings.ts): each only when it is not the default.
-    ...(world.happenings.length > 0 ? { happenings: world.happenings.map((h) => ({ ...h, data: { ...h.data } })) } : {}),
-    ...(world.happeningResults.length > 0 ? { happeningResults: world.happeningResults.map((r) => ({ ...r, lines: r.lines.map((l) => ({ ...l })) })) } : {}),
     ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
     ...(packDistrictPatches(world) ? { districtPatches: packDistrictPatches(world)! } : {}),
     ...(world.annex ? { annex: packAnnex(world)! } : {}),
     ...(packFarmPlans(world).length > 0 ? { farms: packFarmPlans(world) } : {}),
-    ...(world.nextHappeningId !== 1 ? { nextHappeningId: world.nextHappeningId } : {}),
-    ...(world.disasters !== 'off' ? { disasters: world.disasters } : {}),
     ...(world.startDay !== 0 ? { startDay: world.startDay } : {}),
-    ...(world.disasterNotBefore !== 0 ? { disasterNotBefore: world.disasterNotBefore } : {}),
     // The derived layers (SaveFormat.DERIVED_LAYERS: coverage, road networks, congestion, accessibility) are
     // not saved: deserialize works them out again.
     layers: {
@@ -146,17 +139,12 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   // Outside connections: as saved, or (a save from before them) worked out from the loaded map.
   world.connections = snapshot.connections ? cleanConnections(snapshot.connections, snapshot.width, snapshot.height) : generateConnections(world);
   world.eventClock = snapshot.eventClock ? { ...snapshot.eventClock } : null;
-  world.happenings = cleanHappenings(snapshot.happenings);
-  world.happeningResults = cleanResults(snapshot.happeningResults);
   world.districts = cleanDistricts(snapshot.namedDistricts, snapshot.width * snapshot.height);
   world.districtOwn = unpackDistrictPatches(world, snapshot.districtPatches);
   world.annex = unpackAnnex(world, snapshot.annex);
   world.farmPlans = unpackFarmPlans(world, snapshot.farms);
   adoptCountryRoads(world);   // a save from when country roads were real street tiles (sim/countryRoads.ts)
-  world.nextHappeningId = Math.max(1, Math.floor(Number(snapshot.nextHappeningId) || 1), ...world.happenings.map((h) => h.id + 1));
-  world.disasters = cleanLevel(snapshot.disasters);
   world.startDay = Number.isInteger(snapshot.startDay) && snapshot.startDay! >= 0 && snapshot.startDay! < 360 ? snapshot.startDay! : 0;
-  world.disasterNotBefore = Math.max(0, Number(snapshot.disasterNotBefore) || 0);
   world.lastEvent = snapshot.lastEvent ? { smooth: false, reward: 0, ...snapshot.lastEvent } : null;   // saves before 2026-11-20 have no smooth / reward
   cleanLots(world);
   if (snapshot.layers.power) l.power.set(snapshot.layers.power);

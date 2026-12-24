@@ -34,8 +34,6 @@ import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import { landmarkNeedParams, landmarkToolKind, landmarkReleased, type LandmarkNeed } from './sim/landmarks';
 import { LandmarkPanel, landmarkPicker, openLandmarks, landmarksShown } from './ui/LandmarkPanel';
-import { startHappening, liveHappenings, type DisasterLevel } from './sim/happenings';
-import { HEATWAVE } from './sim/heatwave';
 import { Scheduler } from './sim/Scheduler';
 import { createSystems, refreshCoverage, type SimSystems } from './sim/createSystems';
 import { computeServiceCoverage } from './sim/systems/ServiceSystem';
@@ -199,8 +197,6 @@ const state = {
 // you clear about a quarter of its homes, refills in about 30 days, and a clearance spills 0.15 onto each
 // neighbour. Only demolition is refused; projects are charged but go ahead. Text only: a row in Inspect and the
 // refusal toast. Without ?trust=on shipped play is unchanged (?debug=true alone no longer turns it on).
-// Disasters are paused: without ?debug=true every city plays with them Off, whatever its save says (sim/happenings.ts).
-if (!DEBUG) Object.assign(BALANCE.disasters, { enabled: false });
 // Named districts (sim/districts.ts) are debug-only for now: a name is permanent once given.
 if (DEBUG) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts) is behind ?annex=1 until the owner has played it. A city begun with it keeps its plots without the flag.
@@ -222,8 +218,6 @@ if (DEBUG) {
   (window as unknown as { __city: unknown }).__city = {
     get world() { return state.world; },
     get scheduler() { return state.scheduler; },
-    /** Start a heatwave now (sim/heatwave.ts), or skip the forecast of the one announced. `level`: 'mild' | 'normal' | 'harsh'. */
-    heatwave: (level?: DisasterLevel) => debugHeatwave(level),
     /** Open the Landmarks picker (as the toolbar's button will). */
     openLandmarks,
     camera,
@@ -553,7 +547,6 @@ const newGameDialog = new NewGameDialog((opts) => {
   const world = opts.blank
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
-  world.disasters = opts.disasters;   // Off unless picked (DISASTERS_DESIGN.md)
   if (!opts.blank) world.startDay = BALANCE.calendar.newGameStartDay;   // spring; the tutorial keeps 1 Jan
   if (!opts.blank) startAnnex(world);   // only with ?annex=1: one plot owned, the highway laid from the edge
   startGame(world);
@@ -1081,14 +1074,6 @@ if (DEBUG) {
   ship.textContent = 'Send ship';
   ship.addEventListener('click', () => renderer.sendShips());
   more.after(ship);
-  // Disasters (sim/happenings.ts): a heatwave now, at the city's setting (Normal if it is Off). A second click
-  // skips its forecast; `__city.heatwave('harsh')` picks the setting.
-  const heat = document.createElement('button');
-  heat.id = 'debug-heat';
-  heat.type = 'button';
-  heat.textContent = 'Heatwave';
-  heat.addEventListener('click', () => debugHeatwave());
-  ship.after(heat);
   // 2×2 lots (sim/lots.ts): merge the zoned block nearest where the pointer last was on the map, whatever its level.
   const merge = document.createElement('button');
   merge.id = 'debug-merge';
@@ -1193,15 +1178,6 @@ function cachedCoveragePreview(world: World, tx: number, ty: number, kind: numbe
 
 /** Auto-pause when the city goes into debt (sim/debtPause.ts): not behind the title, not once the game is over. */
 const debtWatch = newDebtWatch();
-
-/** ?debug=true: announce a heatwave now; if one is already forecast, start it now. */
-function debugHeatwave(level?: DisasterLevel): void {
-  const w = state.world;
-  state.scheduler.finishTick();
-  const forecast = w.happenings.find((h) => h.kind === HEATWAVE && h.phase === 'forecast');
-  if (forecast) forecast.phaseEnd = w.tick;
-  else startHappening(w, HEATWAVE, level ?? (w.disasters === 'off' ? 'normal' : w.disasters));
-}
 
 // ── How often to draw (frameGovernor.ts) ─────────────────────────────────────
 const governor = new FrameGovernor();
@@ -1575,7 +1551,7 @@ function updatePanels(now: number): void {
     }
   }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
-  requestLogState.open = state.world.politics.requests.length + liveHappenings(state.world).length;   // a happening in progress counts on the tile's badge
+  requestLogState.open = state.world.politics.requests.length;
   requestLogState.festival = state.world.festival?.phase === 'bid';
   toolbar.syncShown();
   requestLog.update();

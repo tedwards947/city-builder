@@ -1,6 +1,12 @@
 # Disasters — Design
 
-*Status: owner decisions 2026-12-09 (P1). Not built. Details to settle before engine starts.*
+*Status: **shelved** (owner, 2026-12-24): removed from the game for 1.0, to revisit later.*
+
+**Where the code is.** The heatwave was built (the happenings framework, its scheduler, New City's setting, quest-log cards, toasts, heat haze and sound). The last `main` commit that still has it is `9afd3a33`. Unmerged work is on two branches, kept on purpose: `engine-storm` and `sound-heat-sketches`.
+
+**If it comes back:** saves made while it existed may hold `happenings`, `happeningResults`, `nextHappeningId`, `disasters` and `disasterNotBefore`. The game now ignores them, so don't reuse those names with a new meaning.
+
+*Below: the owner's decisions of 2026-12-09, as they stood.*
 
 ## Decisions (owner, 2026-12-09)
 - **Both kinds, on a difficulty slider:** pressure crises (stress your systems, with a forecast) *and* destructive disasters (damage you rebuild). Owner: "some men just want to watch the world burn".

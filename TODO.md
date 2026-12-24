@@ -18,13 +18,13 @@ Set by the owner; sessions work P0 first. The PM keeps this table current.
 | P0 | **Phone polish:** start zoom, toolbar + Budget overlap, a warning when a utility is off the road, no keyboard hints on touch. | ENG2; graphics (overlap) | In progress |
 | P1 | **Revisit traffic impacts** (owner, 2026-12-14). How crowds and jams feed land value, tax and PC. Stadium games currently lose money (about −$428k a game): crowd congestion lowers nearby home land value, and residential tax follows. ENG3's fix (branch `eng3/stadium-landvalue`: land value ignores the crowd except overflow ×0.25 → +$235k well-served, +$37k jammed) is **on hold** until this review. Also: jams never trigger the stuck/PC rule (eventShare 1). | PM + ENG3 → owner | On hold; analysis done (ENG3, 2026-12-14) |
 | P1 | **Early-game pressure** (CITY-ONCALL playtest #869, 2026-12-14): in a farm town to 3.6k, money never mattered ($25k → $418k); cheap sprawl was checked only by PC, fires and traffic. Owner: not an easy sprawl sim. | ENG3 lab check → PM → owner | Report only |
-| P1 | **Disasters** (grown from the heatwave idea): a family of crises (heatwave first). | PM design → owner | **Paused** (owner, 2026-12-09); hidden behind `?debug` (#863) |
 | P1 | **Make vibe matter, and explain it** (DESIGN a + y). The owner isn't sure where to head; needs design help. | PM options → owner | Design set (VIBE_DESIGN.md). **Named districts + identity strength built** (engine, 2026-12-10: `sim/districts.ts`, drawn by vibe with stable saved outlines, Historic, Inspect line; debug-only; map labels and outlines are graphics'; ENGINEER 3 tunes border stability). Next: destinations, mini-events, rare buildings, style sets. Engine next: retire `sim/identity.ts`, re-base the vibe layer's Affordable / Upscale on land value, Heritage Protection per historic district |
 | P1 | **Per-tick → per-day wording** (copy items 3 and 18). | ENG2 + HAIKU1 | Done |
 | P2 | **Event framework + festival v2** (LATE_GAME_DESIGN.md §2). | Engine (+ graphics) | Prototype #740 played; owner liked it |
 | P2 | **Marathon / parade day.** | Engine | After the framework |
 | P2 | **Company HQ moves in.** | Engine (+ art gates) | After the framework |
 | P2 | **Language switcher + Traditional Chinese** (gg). | ENG2 + HAIKU1, CITY-ONCALL QC | Switcher done (title screen); Traditional Chinese not started |
+| P2 | **Disasters** (heatwave first). | Owner to revisit | Removed for 1.0; revisit later (DISASTERS_DESIGN.md) |
 
 ## GRAPHICS
 
@@ -153,6 +153,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 5. **+$10k cheat** (DESIGN d.7): _Done (#223)._
 6. **Click a toast to focus** (DESIGN d.5): _Done (#224)._
 7. **Inspect while paused** (DESIGN o): _Done (#441)._ While paused, Inspect on a zoned lot still missing power or water says "Game paused: coverage updates when time runs". Badges unchanged.
+8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
 
 ## ENGINEER 3
 

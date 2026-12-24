@@ -9,7 +9,6 @@
 //   clay/*             sprites, trees, roads and cars, badges, routes
 
 import { drawLandmarkArt } from './clay/landmarkArt';
-import { heatStrength, drawHeatHaze } from './heatHaze';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { CoverageView, isCoverageOverlay, COVERAGE_VIEWS, COVER_OUT_COLOUR, COVER_FULL_COLOUR, type CoverageOverlay } from './coverageView';
@@ -18,7 +17,7 @@ import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
 import { drawCapstoneFlights } from './clay/capstoneAnim';
 import { isLeisureKind } from '../sim/leisure';
 import { eventStatus } from '../sim/eventDays';
-import { setBeachCrowd, beginBeachFrame, drawBeachTile } from './clay/beachProps';
+import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
 import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, isSeaportKind, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
@@ -431,10 +430,6 @@ export class CanvasRenderer {
     // 1b. Ships, on the water and under everything that stands (cranes reach over them).
     this._drawShips(ctx, world, camera, bounds, now);
 
-    // A heatwave fills the beaches; its light is drawn after the map (2b).
-    const heat = heatStrength(world);
-    setBeachCrowd(heat > 0);
-
     // 2. Trees, sprites, overlay tints, cars, then smoke and fire above them.
     this._lotHover = hoverTile; this._lowBuildings = options.lowBuildings === true;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
@@ -456,9 +451,6 @@ export class CanvasRenderer {
         drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_SUBWAY);
       }
     }
-
-    // 2b. A heatwave's warm, hazy light over the city, under the pins and markers (render/heatHaze.ts).
-    if (!underground) drawHeatHaze(ctx, cw, ch, heat);
 
     // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
     drawLeisurePins(ctx);
