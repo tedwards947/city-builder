@@ -1066,7 +1066,7 @@ export const BALANCE = {
   annex: {
     enabled: false,      // off: every map is fully owned, as before. main.ts turns it on with ?annex=1 until the owner has played it
     // Tiles in a plot, by map size (√ of its area; between sizes, a straight line). ENGINEER 3, 2026-12-12: a
-    // district is about 1,000 tiles on every size; these give about 8, 19 and 48 plots. The owner may still change them.
+    // district is about 1,000 tiles on every size; these give about 9, 16 and 49 plots (measured 2026-12-24; the first estimate was 8, 19 and 48). The owner may still change them.
     plotTiles: [[128, 2000], [256, 3500], [512, 5500]] as [number, number][],
     // Plots a new game owns, by map size (rounded, at least one). ONE on every size (ENGINEER 3: it holds
     // roughly 9k, 15k and 25k residents).
