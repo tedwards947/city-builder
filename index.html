@@ -76,12 +76,12 @@
     #stat-debt.amber #stat-debt-bar { background: #e0b050; } #stat-debt.red #stat-debt-bar { background: #e07070; }
     #stat-debt.countdown #stat-debt-bar { background: repeating-linear-gradient(-45deg, #e07070 0 4px, #8a3a3a 4px 8px); }
     /* The countdown banner: top centre for as long as the city is past its debt limit; toasts move down under it */
-    #debt-countdown { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 56; display: flex; gap: 12px; align-items: center; background: rgba(12,20,30,0.94); border-left: 3px solid #e07070; border-radius: 5px; padding: 6px 14px 6px 10px; font-size: 12px; color: #eee; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none; }
+    #debt-countdown { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); z-index: 56; display: flex; gap: 12px; align-items: center; background: rgba(12,20,30,0.94); border-left: 3px solid #e07070; border-radius: 5px; padding: 6px 14px 6px 10px; font-size: 12px; color: #eee; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none; }
     #debt-countdown[hidden] { display: none; }
     #debt-countdown b { display: block; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #e07070; }
     #debt-countdown-ring { width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(#e07070 var(--a, 100%), rgba(255,255,255,0.15) 0); display: grid; place-items: center; flex: none; }
     #debt-countdown-days { width: 30px; height: 30px; border-radius: 50%; background: #1a1114; display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 13px; }
-    body.debt-counting #toast-container { top: 122px; }
+    body.debt-counting #toast-container { top: 138px; }
     @media (max-width: 1140px) { #debt-countdown { top: 104px; } body.debt-counting #toast-container { top: 164px; } }
     /* Game over (the council removes the mayor): covers the game and takes all input; the load and new-city dialogs open above it */
     #game-over { position: fixed; inset: 0; z-index: 90; background: rgba(6,8,12,0.72); display: flex; align-items: center; justify-content: center; }
@@ -238,11 +238,7 @@
     .pane-close { display: none; position: fixed; z-index: 57; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 0 8px 0 8px; background: rgba(255,255,255,0.1); color: #eee; font-size: 26px; line-height: 1; cursor: pointer; pointer-events: auto; }
     @media (max-width: 600px), (max-height: 500px) {
       body.hud-touch #toast-container { top: auto !important; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)) !important; transform: none; width: min(320px, calc(100vw - 160px)); align-items: flex-start; }
-      /* One toast at a time, its message cut to two lines: about 64px of lane, which the panes leave free. A warning or
-         alert is never pushed out by a newer info toast: info shows only when nothing else is up, the newest of each. */
-      body.hud-touch #toast-container .toast.info:has(~ .toast) { display: none; }
-      body.hud-touch #toast-container .toast:not(.info):has(~ .toast:not(.info)) { display: none; }
-      body.hud-touch #toast-container:has(.toast:not(.info)) .toast.info { display: none; }
+      /* One toast at a time (ui/ToastPanel.ts; the rest wait their turn), its message cut to two lines: about 64px of lane, which the panes leave free. */
       body.hud-touch:not(.tools-hidden) #toast-container { z-index: 54; }   /* under the open toolbar and its fly-out (#hud is 55), whose buttons it would cover */
       body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
       body.hud-touch #toast-container .toast > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -589,8 +585,8 @@
     .mp-menu-item.current::after { content: '♪'; margin-left: 8px; color: #8cc8e8; }    .mp-menu-empty { color: #8aa; padding: 6px 8px; }
 
     /* ── Toast system ── */
-    /* Toasts start below the music panel: beside it on a wide window (the panel ends at 56px), under it on a narrow one, where the panel is centred beneath the speed bar. */
-    #toast-container { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 1000; width: 280px; align-items: center; }
+    /* Clear of the "Paused" label under the speed bar (it ends at 72px). Toasts start below the music panel: beside it on a wide window (the panel ends at 56px), under it on a narrow one, where the panel is centred beneath the speed bar. */
+    #toast-container { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 1000; width: 280px; align-items: center; }
     @media (max-width: 1140px) { #toast-container { top: 104px; } }
     .toast { background: rgba(10, 20, 30, 0.9); color: #eee; border: 1px solid rgba(255,255,255,0.2); padding: 8px 12px; border-radius: 6px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); animation: toast-in 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.2) forwards; width: 100%; text-align: center; line-height: 1.3; border-left-width: 4px; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
     .toast.toast-out { opacity: 0; transform: translateY(-20px); }

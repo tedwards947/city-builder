@@ -648,7 +648,7 @@ const newGameDialog = new NewGameDialog((opts) => confirmReplace('newCity', () =
   startGame(world);
   // Once for each new city with land to buy: why the land round it is dimmed, and that its price is something to save toward
   // (PM 2026-12-24). A click opens the Land view.
-  if (world.annex) toastPanel.showToast(t('ui.toast.firstPlotTitle'), t('ui.toast.firstPlot'), 'info', undefined, { ms: 25000, full: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
+  if (world.annex) toastPanel.showToast(t('ui.toast.firstPlotTitle'), t('ui.toast.firstPlot'), 'info', undefined, { ms: 25000, full: true, keep: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
 }));
 
 // Start with the default world so everything below has a world to point at.

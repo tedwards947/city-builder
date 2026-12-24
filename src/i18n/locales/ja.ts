@@ -447,6 +447,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       roadLostMsg: "機能が停止しました。隣に通りか大通りを建ててください（高速道路は対象外です）。",
       roadLostManyTitle: "{n} 棟の建物に道路がありません",
       roadLostManyMsg: "{names} は機能が停止しました。隣に通りか大通りを建ててください（高速道路は対象外です）。",
+      buildingsAbandonedTitle: "{n} 棟が廃墟になりました",
+      buildingsAbandonedMsg: "原因：{why}。",
       buildingAbandonedTitle: "建物が廃墟になりました",
       buildingAbandonedMsg:
         "{tx}, {ty} のレベル {level} の建物が廃墟になりました（{why}）。",

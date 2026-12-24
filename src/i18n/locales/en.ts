@@ -437,6 +437,8 @@ export const en: TranslationSchema = {
       roadLostMsg: "It has stopped working. Build a street or avenue beside it (a highway does not count).",
       roadLostManyTitle: "{n} buildings have no road",
       roadLostManyMsg: "{names} stopped working. Build a street or avenue beside them (a highway does not count).",
+      buildingsAbandonedTitle: "{n} buildings abandoned",
+      buildingsAbandonedMsg: "What was wrong: {why}.",
       buildingAbandonedTitle: "Building abandoned",
       buildingAbandonedMsg:
         "A level {level} building was abandoned at {tx}, {ty}: {why}.",

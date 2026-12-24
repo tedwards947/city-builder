@@ -604,6 +604,8 @@
  "ui.toast.roadLostMsg": "It has stopped working. Build a street or avenue beside it (a highway does not count).",
  "ui.toast.roadLostManyTitle": "{n} buildings have no road",
  "ui.toast.roadLostManyMsg": "{names} stopped working. Build a street or avenue beside them (a highway does not count).",
+ "ui.toast.buildingsAbandonedTitle": "{n} buildings abandoned",
+ "ui.toast.buildingsAbandonedMsg": "What was wrong: {why}.",
  "ui.toast.buildingAbandonedTitle": "Building abandoned",
  "ui.toast.buildingAbandonedMsg": "A level {level} building was abandoned at {tx}, {ty}: {why}.",
  "ui.toast.lowFundsTitle": "Funds running low",

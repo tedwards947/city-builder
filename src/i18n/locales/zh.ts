@@ -629,6 +629,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       roadLostMsg: "它已停止运作。请在旁边修建街道或大道（高速公路不算）。",
       roadLostManyTitle: "{n} 座建筑没有道路",
       roadLostManyMsg: "{names} 已停止运作。请在它们旁边修建街道或大道（高速公路不算）。",
+      buildingsAbandonedTitle: "{n} 座建筑被废弃",
+      buildingsAbandonedMsg: "原因：{why}。",
       buildingAbandonedTitle: "建筑被废弃",
       buildingAbandonedMsg: "{tx}, {ty} 处一座 {level} 级建筑被废弃了：{why}。",
       lowFundsTitle: "资金即将耗尽",

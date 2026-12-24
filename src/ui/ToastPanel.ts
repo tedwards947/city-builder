@@ -1,6 +1,7 @@
 import { BALANCE } from '../data/balance';
 import { World } from '../sim/World';
 import type { CityEvents } from '../sim/EventBus';
+import type { AbandonCause } from '../sim/abandonCauses';
 import { t } from '../i18n';
 import { BUILDING_NAME, abandonWhy } from './TileInfoPanel';
 import { pcAmount } from './pcFormat';
@@ -58,11 +59,84 @@ export function newlyFullBuildings(world: World): { tx: number; ty: number; kind
   return out;
 }
 
+/** Several events of one kind waiting to be shown are told in one toast: `text` puts everything in `items` into words. */
+export interface ToastGroup<T = any> { key: string; items: T[]; text: (items: T[]) => { title: string; message: string } }
+export interface ToastOptions { ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; group?: ToastGroup }
+interface Toast { title: string; message: string; type: ToastType; place?: ToastPlace; opts: ToastOptions; /** Had its time, or was dismissed: it is fading out and does not come back. */ done?: boolean }
+const RANK: Record<ToastType, number> = { info: 0, warning: 1, alert: 2 };
+
+/**
+ * Who shows and who waits. At most `max` toasts are up. When it is full a more serious one takes the place of the
+ * oldest of the least serious, and a warning or an alert always gets its turn: one pushed out, or with no room,
+ * waits in line (the most serious first). Plain info is news, not a problem: a newer one replaces it, one pushed out
+ * is gone, and only the latest waits. `keep` makes an info wait its turn like a warning.
+ */
+export class ToastLine {
+  shown: Toast[] = [];
+  waiting: Toast[] = [];
+
+  private static lasting = (m: Toast): boolean => !m.done && (m.type !== 'info' || m.opts.keep === true);
+
+  /** Adds a toast. Returns what to take down now to make room, and whether to show it. */
+  offer(m: Toast, max: number): { show: boolean; remove: Toast | null } {
+    if (this.shown.length < max) { this.shown.push(m); return { show: true, remove: null }; }
+    let out: Toast | null = null;
+    for (const s of this.shown) if (!out || RANK[s.type] < RANK[out.type]) out = s;
+    const gives = out !== null && (RANK[out.type] < RANK[m.type] || (m.type === 'info' && !ToastLine.lasting(out)));
+    if (!gives) { this.wait(m); return { show: false, remove: null }; }
+    this.shown.splice(this.shown.indexOf(out!), 1);
+    if (ToastLine.lasting(out!)) this.waiting.unshift(out!);
+    this.shown.push(m);
+    return { show: true, remove: out };
+  }
+
+  /** A toast's time is up, or it was dismissed. */
+  gone(m: Toast): void {
+    const k = this.shown.indexOf(m);
+    if (k >= 0) this.shown.splice(k, 1);
+  }
+
+  /** The next to show if there is room now, or null. */
+  next(max: number): Toast | null {
+    if (this.shown.length >= max || this.waiting.length === 0) return null;
+    let k = 0;
+    this.waiting.forEach((m, j) => { if (RANK[m.type] > RANK[this.waiting[k].type]) k = j; });
+    const [m] = this.waiting.splice(k, 1);
+    this.shown.push(m);
+    return m;
+  }
+
+  private wait(m: Toast): void {
+    const g = m.opts.group, same = g && this.waiting.find((w) => w.opts.group?.key === g.key);
+    if (g && same) {
+      const items = [...same.opts.group!.items, ...g.items];
+      Object.assign(same, g.text(items), { place: m.place, opts: { ...m.opts, group: { ...g, items } } });
+      return;
+    }
+    if (!ToastLine.lasting(m)) this.waiting = this.waiting.filter(ToastLine.lasting);
+    this.waiting.push(m);
+  }
+}
+
+/** The text for one abandoned building, or for several told together: every cause among them, the commonest first. */
+export function abandonedText(list: readonly CityEvents['tileAbandoned'][]): { title: string; message: string } {
+  if (list.length === 1) {
+    const [p] = list;
+    return { title: t('ui.toast.buildingAbandonedTitle'), message: t('ui.toast.buildingAbandonedMsg', { level: p.level, tx: p.tx, ty: p.ty, why: abandonWhy(p.causes, 2) }) };
+  }
+  const n = new Map<AbandonCause, number>();
+  for (const p of list) for (const c of p.causes) n.set(c, (n.get(c) ?? 0) + 1);
+  const causes = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)!);
+  return { title: t('ui.toast.buildingsAbandonedTitle', { n: list.length }), message: t('ui.toast.buildingsAbandonedMsg', { why: abandonWhy(causes) }) };
+}
+
 export class ToastPanel {
   private container: HTMLDivElement;
   private world: World | null = null;
   private readonly handlers: Record<string, (payload: any) => void> = {};
-  private readonly maxToasts: number = 3;
+  private readonly line = new ToastLine();
+  /** The element and the timer of each toast that is up. */
+  private readonly up = new Map<Toast, { el: HTMLDivElement; timer: ReturnType<typeof setTimeout> }>();
   /** Called when the player clicks a toast that is about a place. Set by main.ts (moves the camera). */
   public onGo: ((place: ToastPlace) => void) | null = null;
   /** While true no toast is shown, and what is asked for is dropped (the title screen: the city behind is not the player's). */
@@ -99,6 +173,7 @@ export class ToastPanel {
     }
 
     this.world = world;
+    this.line.waiting = [];   // they were about the city before
 
     // Subscribe to new world
     for (const [type, handler] of Object.entries(this.handlers)) {
@@ -153,7 +228,10 @@ export class ToastPanel {
     // ignition no longer toasts (a big city had one every half second).
     this.handlers['fireReport'] = (p: CityEvents['fireReport']) => {
       const text = fireReportText(p.burning, p.damaged);
-      if (text) this.showToast(t('ui.toast.fireAlertTitle'), text, 'alert', tile(p.tx, p.ty));
+      if (!text) return;
+      // Reports waiting together: what burns now is the latest one's, the damage is all of theirs.
+      const say = (list: CityEvents['fireReport'][]) => ({ title: t('ui.toast.fireAlertTitle'), message: fireReportText(list[list.length - 1].burning, list.reduce((n, q) => n + q.damaged, 0)) });
+      this.showToast(t('ui.toast.fireAlertTitle'), text, 'alert', tile(p.tx, p.ty), { group: { key: 'fire', items: [p], text: say } });
     };
     this.handlers['healthcareCrisis'] = (p: CityEvents['healthcareCrisis']) => {
       this.showToast(t('ui.toast.healthcareCrisisTitle'), t('ui.toast.healthcareCrisisMsg', { affectedTiles: p.affectedTiles }), 'alert', tile(p.tx, p.ty));
@@ -193,21 +271,59 @@ export class ToastPanel {
     this.handlers['tileAbandoned'] = (p: CityEvents['tileAbandoned']) => {
       // Only notify for higher level buildings to avoid spam
       if (p.level >= 2) {
-        this.showToast(t('ui.toast.buildingAbandonedTitle'), t('ui.toast.buildingAbandonedMsg', { level: p.level, tx: p.tx, ty: p.ty, why: abandonWhy(p.causes, 2) }), 'warning', tile(p.tx, p.ty));
+const { title, message } = abandonedText([p]);
+        this.showToast(title, message, 'warning', tile(p.tx, p.ty), { group: { key: 'abandoned', items: [p], text: abandonedText } });
       }
     };
   }
 
-  /** `place`: where the toast is about. Such a toast shows a chevron, and a click goes there instead of dismissing it. */
+  /** How many toasts may be up at once: two, or one on a phone, whose lane at the bottom left has room for no more. */
+  private max(): number {
+    return typeof matchMedia === 'function' && document.body.classList.contains('hud-touch') && matchMedia('(max-width: 600px), (max-height: 500px)').matches ? 1 : 2;
+  }
+
   /**
+   * `place`: where the toast is about. Such a toast shows a chevron, and a click goes there instead of dismissing it.
    * `opts`: `ms` how long it stays (10 s if left out); `full` shows the whole message on a phone, where a toast is
-   * otherwise cut to two lines; `onClick` runs when it is clicked, before it goes.
+   * otherwise cut to two lines; `onClick` runs when it is clicked, before it goes; `keep` and `group`: see ToastLine.
+   * With no room it waits its turn, and then stays its full time.
    */
-  public showToast(title: string, message: string, type: ToastType = 'info', place?: ToastPlace, opts: { ms?: number; full?: boolean; onClick?: () => void } = {}): void {
+  public showToast(title: string, message: string, type: ToastType = 'info', place?: ToastPlace, opts: ToastOptions = {}): void {
     if (this.quiet) return;
+    const m: Toast = { title, message, type, place, opts };
+    const { show, remove } = this.line.offer(m, this.max());
+    if (remove) this.takeDown(remove);
+    if (show) this.putUp(m);
+  }
+
+  private takeDown(m: Toast): void {
+    const u = this.up.get(m);
+    if (!u) return;
+    clearTimeout(u.timer);
+    this.up.delete(m);
+    if (u.el.parentNode === this.container) this.container.removeChild(u.el);
+  }
+
+  /** Fades a toast out, then lets the next in line have its place. */
+  private fade(m: Toast): void {
+    const u = this.up.get(m);
+    if (!u || m.done) return;
+    m.done = true;
+    clearTimeout(u.timer);
+    u.el.classList.add('toast-out');
+    u.timer = setTimeout(() => {
+      this.takeDown(m);
+      this.line.gone(m);
+      if (this.quiet) this.line.waiting = [];
+      for (let n = this.line.next(this.max()); n; n = this.line.next(this.max())) this.putUp(n);
+    }, 300); // the fade-out animation
+  }
+
+  private putUp(m: Toast): void {
+    const { title, message, type, place, opts } = m;
     const toast = document.createElement('div');
     toast.className = `toast ${type}` + (place || opts.onClick ? ' go' : '') + (opts.full ? ' toast-full' : '');
-    
+
     const titleEl = document.createElement('div');
     titleEl.className = 'toast-title';
     titleEl.textContent = title;
@@ -217,39 +333,14 @@ export class ToastPanel {
     messageEl.textContent = message;
     toast.appendChild(messageEl);
 
-    // Enforce max toasts limit
-    while (this.container.children.length >= this.maxToasts) {
-      const oldest = this.container.children[0];
-      this.container.removeChild(oldest);
-    }
-
     this.container.appendChild(toast);
+    this.up.set(m, { el: toast, timer: setTimeout(() => this.fade(m), opts.ms ?? 10000) });
 
-    // Auto-remove after 10 seconds
-    setTimeout(() => {
-      toast.classList.add('toast-out');
-      setTimeout(() => {
-        if (toast.parentNode === this.container) {
-          this.container.removeChild(toast);
-        }
-      }, 300); // Wait for fade out animation
-    }, opts.ms ?? 10000);
-
-    // A toast about a place: a click goes there, and the toast stays.
-    if (place) {
-      toast.addEventListener('click', () => this.onGo?.(place));
-      return;
-    }
-
-    // Allow clicking to dismiss early
+    // A toast about a place: a click goes there, and the toast stays. Any other: a click dismisses it.
     toast.addEventListener('click', () => {
+      if (place) { this.onGo?.(place); return; }
       opts.onClick?.();
-      toast.classList.add('toast-out');
-      setTimeout(() => {
-        if (toast.parentNode === this.container) {
-          this.container.removeChild(toast);
-        }
-      }, 300);
+      this.fade(m);
     });
   }
 }
