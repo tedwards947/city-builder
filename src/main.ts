@@ -126,7 +126,7 @@ import { findTourSpots } from './title/tourSpots';
 import { SHOWCASE_PATH, markTitleSeen, titleDue, wantTitle } from './title/launch';
 import { Tutorial, tutorialDone } from './ui/TutorialCard';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
-import { streetPath } from './tutorial/steps';
+import { brightKeys, streetPath } from './tutorial/steps';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
 import { BALANCE } from './data/balance';
 import { blankWorld } from './gen/tutorialMap';
@@ -593,6 +593,13 @@ const tutorial = new Tutorial({
   canGoBack: () => isPractice(state.world) && realCity !== null,
   onBack: () => void backToMyCity(),
 });
+/** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
+const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
+function dimToolbar(): void {
+  const bright = titleUp ? null : brightKeys(state.world);
+  if (bright) for (const key of ALWAYS_BRIGHT) bright.add(key);
+  toolbar.setBright(bright);
+}
 /** Start the tutorial city (its own map; a small default one until that map exists). */
 async function startTutorial(): Promise<void> {
   let world: World;
@@ -1579,6 +1586,7 @@ function runFrame(now: number): void {
     tutorial.ui.paused = pausedSince !== null && now - pausedSince > 10_000;
     tutorial.update(camera, now, input.strokeOpen);
   }
+  dimToolbar();
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as
   // often as what is on screen needs (frameGovernor.ts).
