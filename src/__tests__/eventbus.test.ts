@@ -323,7 +323,7 @@ describe('AbandonmentSystem events', () => {
     }
 
     expect(events.length).toBeGreaterThan(0);
-    expect(events[0]).toMatchObject({ tx: 4, ty: 4, zone: ZONE_R, level: 2 });
+    expect(events[0]).toMatchObject({ tx: 4, ty: 4, zone: ZONE_R, level: 2, causes: ['noRoad', 'noPower', 'noWater'] });
   });
 });
 

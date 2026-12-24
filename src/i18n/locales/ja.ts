@@ -117,9 +117,11 @@ export const ja: DeepPartial<TranslationSchema> = {
       country: { road: "田舎道", farmstead: "農家", farmland: "農地", forest: "森林", grass: "草地", scrub: "荒れ草地", desert: "砂漠", water: "水域", track: "農道" },
       farmKind: { crops: "農場：作物", dairy: "農場：乳牛", beef: "農場：肉牛", pigs: "農場：豚", sheep: "農場：羊" },
       notYours: "まだあなたのものではありません。ここに建てるには、この区画を編入してください。",
+      cause: { fire: "火災中", noRoad: "隣に通りか大通りがない", noPower: "電力がない", noWater: "水道がない", crime: "治安が悪い", fireRisk: "火災の危険が高い", sep: "、" },
+      abandonedHint: "もう一度区画を指定するか取り壊すと、廃墟を片付けられます。",
       verdict: {
         growing: "成長中 ✓", full: "発展済み ✓", stuck: "停止中：{what} が必要", abandoned: "廃墟",
-        abandonedNoRoad: "廃墟：道路がありません", abandonedFire: "廃墟：火災の危険が高い", abandonedCrime: "廃墟：治安が悪い", abandonedWhy: "廃墟：{why}",
+        abandonedWhy: "廃墟：{why}",
         ok: "正常 ✓", overloaded: "定員超過：{n} 人が利用できません", notConnected: "未接続",
         jammed: "渋滞", busy: "混雑", clear: "スムーズ",
         stationOver: "定員超過", stationRiders: "{n} 人の乗客", stationNoRoad: "道路がありません",
@@ -447,7 +449,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       roadLostManyMsg: "{names} は機能が停止しました。隣に通りか大通りを建ててください（高速道路は対象外です）。",
       buildingAbandonedTitle: "建物が廃墟になりました",
       buildingAbandonedMsg:
-        "{tx}, {ty} のレベル {level} の建物が廃墟になりました。",
+        "{tx}, {ty} のレベル {level} の建物が廃墟になりました（{why}）。",
       lowFundsTitle: "資金が残り少なくなっています",
       lowFundsMsg:
         "このペースだと、約 {days} 日で金庫が空になります。",

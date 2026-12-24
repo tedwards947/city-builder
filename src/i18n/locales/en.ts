@@ -116,9 +116,11 @@ export const en: TranslationSchema = {
         where: { jobs: "the industrial blocks", shopping: "the shops", goods: "the industrial blocks", exports: "the port or the edge of town", visitors: "the edge of town", leisure: "the attractions", event: "the stadium", students: "the school", campus: "the university" },
         dir: { n: "north", ne: "northeast", e: "east", se: "southeast", s: "south", sw: "southwest", w: "west", nw: "northwest", here: "nearby" },
       },
+      cause: { fire: "on fire", noRoad: "no street or avenue", noPower: "no power", noWater: "no water", crime: "high crime", fireRisk: "high fire risk", sep: ", " },
+      abandonedHint: "Zone it again or bulldoze it to clear the ruin.",
       verdict: {
         growing: "Growing ✓", full: "Fully developed ✓", stuck: "Stuck: needs {what}", abandoned: "Abandoned",
-        abandonedNoRoad: "Abandoned: no road", abandonedFire: "Abandoned: high fire risk", abandonedCrime: "Abandoned: high crime", abandonedWhy: "Abandoned: {why}",
+        abandonedWhy: "Abandoned: {why}",
         ok: "OK ✓", overloaded: "Overloaded: {n} residents without a seat", notConnected: "Not connected",
         jammed: "Jammed", busy: "Busy", clear: "Clear",
         stationOver: "Over capacity", stationRiders: "{n} riders", stationNoRoad: "No road",
@@ -437,7 +439,7 @@ export const en: TranslationSchema = {
       roadLostManyMsg: "{names} stopped working. Build a street or avenue beside them (a highway does not count).",
       buildingAbandonedTitle: "Building abandoned",
       buildingAbandonedMsg:
-        "A level {level} building was abandoned at {tx}, {ty}.",
+        "A level {level} building was abandoned at {tx}, {ty}: {why}.",
       lowFundsTitle: "Funds running low",
       lowFundsMsg:
         "At this rate the treasury is empty in about {days} days.",

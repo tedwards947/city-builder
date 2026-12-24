@@ -12,6 +12,7 @@
 // beside any of them is a road to the building); all four carry the same
 // distress and are abandoned together.
 
+import { abandonCauses } from '../abandonCauses';
 import { isAccessRoad } from '../roadRules';
 import { isLotAnchor } from '../lots';
 import { World } from '../World';
@@ -106,7 +107,7 @@ export class AbandonmentSystem {
         if (gone) { abandoned[i] = 1; world.grid.markDirty(i % width, y); }
       }
       // One building, one event (at the anchor for a merged lot).
-      if (gone) world.events.emit('tileAbandoned', { tx: i % width, ty: y, zone: zone[i], level: devLevel[i] });
+      if (gone) world.events.emit('tileAbandoned', { tx: i % width, ty: y, zone: zone[i], level: devLevel[i], causes: abandonCauses(world, i) });
     }
     }
   }

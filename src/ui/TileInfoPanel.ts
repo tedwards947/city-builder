@@ -2,6 +2,7 @@
 // Displays terrain, zone, development level, coverage status, and a clear
 // breakdown of what's blocking the next level of growth.
 
+import { abandonCauses, type AbandonCause } from "../sim/abandonCauses";
 import { landmarkKinds, landmarkRow, isLandmarkKind } from '../sim/landmarks';
 import { landmarkNeeds, type LandmarkNeedKey } from '../sim/landmarkCapacity';
 import { isAccessRoad } from '../sim/roadRules';
@@ -761,16 +762,19 @@ export function tileVerdict(world: World, tx: number, ty: number): Verdict | nul
   if (L.zone[i] !== ZONE_NONE && L.terrain[i] !== TERRAIN_WATER) {
     const {reqs, maxLevel} = analyzeZone(world, tx, ty), unmet = reqs.filter((r) => !r.met);
     if (L.abandoned[i] !== 0) {
-      return !hasRoadAccess(world, tx, ty) ? {key: "abandonedNoRoad", tone: "bad"}
-        : L.fireRisk[i] >= BALANCE.fire.abandonThreshold ? {key: "abandonedFire", tone: "bad"}
-        : L.crime[i] >= BALANCE.crime.abandonThreshold ? {key: "abandonedCrime", tone: "bad"}
-        : unmet.length > 0 ? {key: "abandonedWhy", params: {why: unmet[0].label.toLowerCase()}, tone: "bad"} : {key: "abandoned", tone: "bad"};
+const causes = abandonCauses(world, i);
+      return causes.length > 0 ? {key: "abandonedWhy", params: {why: abandonWhy(causes)}, tone: "bad"} : {key: "abandoned", tone: "bad"};
     }
     if (L.devLevel[i] >= maxLevel) return {key: "full", tone: "ok"};
     if (unmet.length > 0) return {key: "stuck", params: {what: unmet[0].label.toLowerCase()}, tone: "warn"};
     return {key: "growing", tone: "ok"};
   }
   return null;
+}
+
+/** "no power, no water": what is wrong with an abandoned lot, in words (`most`: only the first so many). */
+export function abandonWhy(causes: readonly AbandonCause[], most = causes.length): string {
+  return causes.slice(0, most).map((c) => t(`ui.tileInfo.cause.${c}`)).join(t("ui.tileInfo.cause.sep"));
 }
 
 /** The verdict as a line under the heading ('' for none). */
@@ -1028,6 +1032,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);
       html += verdictHtml(tileVerdict(world, tx, ty));
+      if (isAbandoned) html += `<div class="ti-detail">${t("ui.tileInfo.abandonedHint")}</div>`;
       if (lot && lot.residents > 0) html += `<div class="ti-detail">${t("ui.tileInfo.bigLotResidents", {count: lot.residents})}</div>`;
       html += problemChips(world, i);
       if (fire > 0) {

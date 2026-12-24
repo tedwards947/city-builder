@@ -36,14 +36,23 @@ describe('verdict per type', () => {
     w.stats.powerSupply = w.stats.waterSupply = w.stats.sewageSupply = 10;
     expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'growing', tone: 'ok' });
     L.abandoned[i] = 1;
-    expect(tileVerdict(w, 8, 9)!.key).toMatch(/^abandoned/);
+    expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'abandoned' });          // the cause has passed: none is named
+    L.services[i] = 0; L.sewage[i] = 0;                                        // needs of the next level: never why
+    expect(tileVerdict(w, 8, 9)!.key).toBe('abandoned');
+    expect(tileInfoHtml(w, 8, 9)).toContain('Zone it again or bulldoze it');
+    L.power[i] = 0; L.water[i] = 0;
+    expect(tileVerdict(w, 8, 9)).toMatchObject({ key: 'abandonedWhy', params: { why: 'no power, no water' } });
+    L.power[i] = 1; L.water[i] = 1;
     L.fireRisk[i] = 200;
-    expect(tileVerdict(w, 8, 9)!.key).toBe('abandonedFire');
+    expect(tileVerdict(w, 8, 9)!.params).toEqual({ why: 'high fire risk' });
+    L.fire[i] = 5;
+    expect(tileVerdict(w, 8, 9)!.params).toEqual({ why: 'on fire' });
+    L.fire[i] = 0;
     L.fireRisk[i] = 0; L.crime[i] = 255;
-    expect(tileVerdict(w, 8, 9)!.key).toBe('abandonedCrime');
+    expect(tileVerdict(w, 8, 9)!.params).toEqual({ why: 'high crime' });
     const lone = landWorld(32); home(lone, 8, 9, 2);
     lone.layers.abandoned[lone.grid.idx(8, 9)] = 1;
-    expect(tileVerdict(lone, 8, 9)).toMatchObject({ key: 'abandonedNoRoad', tone: 'bad' });
+    expect(tileVerdict(lone, 8, 9)).toMatchObject({ key: 'abandonedWhy', params: { why: expect.stringMatching(/^no street or avenue/) }, tone: 'bad' });
   });
   it('a road: clear, busy, jammed by congestion', () => {
     const w = town(), i = w.grid.idx(5, 10);

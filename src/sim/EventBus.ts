@@ -2,6 +2,8 @@
 // Future systems (political capital, city character, achievements) subscribe
 // without knowing about the publisher.
 
+import type { AbandonCause } from './abandonCauses';
+
 export type EventPayload = Record<string, unknown>;
 export type EventListener = (payload: EventPayload) => void;
 
@@ -44,7 +46,8 @@ export type CityEvents = {
   gameOver:         { reason: 'debt'; money: number; limit: number };          // once: the mayor is removed
   debtRevived:      { money: number };                                         // the debug cheat cleared a game over
   // Abandonment (emitted by AbandonmentSystem)
-  tileAbandoned:    { tx: number; ty: number; zone: number; level: number };
+  // `causes`: what was wrong with it at that moment (sim/systems/AbandonmentSystem.ts), never empty.
+  tileAbandoned:    { tx: number; ty: number; zone: number; level: number; causes: readonly AbandonCause[] };
   // Zone growth (emitted by ZoneGrowthSystem)
   tileDeveloped:    { tx: number; ty: number; zone: number; level: number };
   // Four top-level lots became one 2×2 building (sim/lots.ts); (tx, ty) is its NW tile.

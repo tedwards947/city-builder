@@ -90,13 +90,13 @@ describe('ToastPanel', () => {
 
   it('shows toast when building is abandoned', () => {
     const showToastSpy = vi.spyOn(toastPanel, 'showToast');
-    world.events.emit('tileAbandoned', { tx: 1, ty: 1, zone: 1, level: 2 });
-    expect(showToastSpy).toHaveBeenCalledWith('Building abandoned', expect.stringContaining('level 2'), 'warning', { x0: 1, y0: 1, x1: 1, y1: 1 });
+    world.events.emit('tileAbandoned', { tx: 1, ty: 1, zone: 1, level: 2, causes: ['noPower', 'noWater', 'crime'] });
+    expect(showToastSpy).toHaveBeenCalledWith('Building abandoned', 'A level 2 building was abandoned at 1, 1: no power, no water.', 'warning', { x0: 1, y0: 1, x1: 1, y1: 1 });
   });
 
   it('does NOT show toast when low-level building is abandoned', () => {
     const showToastSpy = vi.spyOn(toastPanel, 'showToast');
-    world.events.emit('tileAbandoned', { tx: 1, ty: 1, zone: 1, level: 1 });
+    world.events.emit('tileAbandoned', { tx: 1, ty: 1, zone: 1, level: 1, causes: ['fire'] });
     expect(showToastSpy).not.toHaveBeenCalled();
   });
 
