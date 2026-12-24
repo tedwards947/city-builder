@@ -2,6 +2,7 @@ import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
 import { ordinancePrice, ordinanceUpkeep, gainLine, gainChangeText } from '../ui/OrdinancePanel';
 import { pcGainWith, pcOutlook, pcGainChange } from '../ui/ordinanceGain';
+import { pcTooltip } from '../ui/pcTooltip';
 import { pcCap, regenPerTick } from '../sim/politics';
 import { BALANCE } from '../data/balance';
 import type { World } from '../sim/World';
@@ -88,6 +89,20 @@ describe('political capital gained after upkeep', () => {
     expect(gainLine(w).text).toBe('Political capital: full (+7.0 a day below the cap)');
     enactOrdinance(w, a.id);
     expect(gainLine(w).text).toBe('Political capital: −2.5 a day');
+  }));
+
+  it('gives the stats box the same figure, split into gain and upkeep', () => run((w) => {
+    expect(pcTooltip(w)).toBe(gainLine(w).text);
+    enactOrdinance(w, a.id);
+    expect(pcTooltip(w)).toBe('Political capital: +0.5 a day\n+10.0 before upkeep, −9.5 ordinance upkeep');
+    const P = BALANCE.politicalCapital as { overCapFadePerDay: number }, was = P.overCapFadePerDay;
+    P.overCapFadePerDay = 0.1;
+    try {
+      w.budget.politicalCapital = pcCap(w) + 10;
+      expect(pcTooltip(w).split('\n')).toEqual(['Political capital: full (+0.5 a day below the cap)', '+10.0 before upkeep, −9.5 ordinance upkeep', 'Above the cap: −10.5/day']);
+    } finally { P.overCapFadePerDay = was; }
+    w.budget.politicalCapital = -5;
+    expect(pcTooltip(w).split('\n')[0]).toBe('in debt');
   }));
 
   it('leaves suspended upkeep out of today and says what comes back', () => run((w) => {

@@ -19,27 +19,12 @@ export function pcDelta(delta: number): string {
 }
 
 /**
- * The passive rate beside the HUD figure, per game day: "+1.6/day", "−0.8/day".
+ * A daily rate, per game day: "+1.6/day", "−0.8/day".
  * Empty when PC is not moving (at the cap, or nothing to report).
  */
 export function pcRate(perDay: number): string {
   if (Math.abs(perDay) < 0.05) return '';
   return t('ui.econ.perDay', { amount: (perDay < 0 ? '−' : '+') + Math.abs(perDay).toFixed(1) });
-}
-
-/**
- * The small text beside the HUD figure. Normally the passive rate. Over the
- * cap the banked extra fades, so it reads "−0.4/day" ("bonus" when the fade
- * is off or too small to show; the two together overflow the HUD row); at the cap with nothing moving, "full".
- * `regenPerDay` and `fadePerDay` are per game day; the fade is a positive amount.
- */
-export function pcHudRate(
-  regenPerDay: number, fadePerDay: number, over: boolean, full: boolean,
-  labels: { bonus: string; full: string },
-): string {
-  const rate = pcRate(regenPerDay - (over ? fadePerDay : 0));
-  if (over) return rate || labels.bonus;
-  return rate || (full ? labels.full : '');
 }
 
 /**

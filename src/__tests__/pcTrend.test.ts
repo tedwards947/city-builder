@@ -14,6 +14,8 @@ describe('PC trend arrow', () => {
     expect(pcTrend(-1.2, 0, 150)).toBe('flat');      // drained to 0 and no further
     expect(pcTrend(0.01, 60, 150)).toBe('flat');
     expect(pcTrend(2.7, -20, 150)).toBe('up');       // paying off a debt
+    expect(pcTrend(0.5, 60, 150, true)).toBe('flat');   // ordinances leave almost nothing
+    expect(pcTrend(-1.2, 60, 150, true)).toBe('down');
     expect(PC_TREND_GLYPH.flat).toBe('');
   });
 
