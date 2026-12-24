@@ -562,6 +562,12 @@ export const en: TranslationSchema = {
     ordinances: {
       title: "Ordinances",
       upkeepLine: "upkeep {pc} / day",
+      gain: "Political capital: {n} a day",
+      gainFull: "Political capital: full ({n} a day below the cap)",
+      gainResumed: "{n} once your ordinances resume",
+      gainChange: "Political capital: {from} → {to} a day.",
+      gainLow: "Political capital would hardly grow.",
+      gainFalls: "Political capital would fall to 0, and your ordinances would keep pausing.",
       keepPerDay: "{amounts} / day",
       thenLine: "then {keep}",
       suspended: "suspended",
