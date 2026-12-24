@@ -79,19 +79,30 @@ export class ChecklistCard {
     if (sig !== this.drawn) {
       this.drawn = sig;
       this.card.textContent = '';
+      // Folded (a phone): the next line and the close button share one row, with no heading.
+      const folded = small && !this.unfolded && !complete;
+      this.card.classList.toggle('folded', folded);
       const top = this.card.appendChild(node('div', 'tut-top'));
-      top.appendChild(node('span', 'tut-label', t('ui.tutorial.check.title')));
+      if (folded) {
+        const step = FIRST_CITY_STEPS.find((s) => !done.includes(s.id))!;
+        const next = top.appendChild(this.line(false, t('ui.tutorial.check.next', { what: t('ui.tutorial.check.' + step.id) }), () => { this.unfolded = true; this.open = step.id; this.redraw(); }));
+        next.setAttribute('aria-expanded', 'false');
+      } else if (small && !complete) {
+        // The heading folds the list away again.
+        const fold = top.appendChild(this.button('tut-label tut-fold', t('ui.tutorial.check.title'), () => { this.unfolded = false; this.open = null; this.redraw(); }));
+        fold.setAttribute('aria-expanded', 'true');
+      } else {
+        top.appendChild(node('span', 'tut-label', t('ui.tutorial.check.title')));
+      }
+      top.appendChild(node('span', 'tut-count', `${done.length} / ${FIRST_CITY_STEPS.length}`));
       const x = top.appendChild(this.button('tut-x', '×', () => this.close()));
       x.setAttribute('aria-label', t('ui.tutorial.check.close'));
       if (complete) {
         this.card.appendChild(node('div', 'tut-text', t('ui.tutorial.check.done')));
-      } else if (small && !this.unfolded) {
-        const step = FIRST_CITY_STEPS.find((s) => !done.includes(s.id))!;
-        this.card.appendChild(this.button('tut-line', t('ui.tutorial.check.next', { what: t('ui.tutorial.check.' + step.id) }) + ' ▸', () => { this.unfolded = true; this.open = step.id; this.redraw(); }));
-      } else {
+      } else if (!folded) {
         for (const step of FIRST_CITY_STEPS) {
           const ticked = done.includes(step.id);
-          const line = this.card.appendChild(this.button('tut-line' + (ticked ? ' ticked' : ''), `${ticked ? '✓' : '○'} ${t('ui.tutorial.check.' + step.id)}`,
+          const line = this.card.appendChild(this.line(ticked, t('ui.tutorial.check.' + step.id),
             () => { this.open = this.open === step.id ? null : step.id; this.redraw(); }));
           line.setAttribute('aria-expanded', String(this.open === step.id));
           if (this.open === step.id) {
@@ -99,7 +110,6 @@ export class ChecklistCard {
             this.card.appendChild(node('div', 'tut-note', id ? t('ui.tutorial.' + (touch ? 'stepTouch.' : 'step.') + id) : t('ui.tutorial.check.fireHint')));
           }
         }
-        if (small) this.card.appendChild(this.button('tut-line', '▾', () => { this.unfolded = false; this.open = null; this.redraw(); }));
       }
     }
     this.card.hidden = false;
@@ -109,6 +119,13 @@ export class ChecklistCard {
   }
 
   private redraw(): void { this.drawn = ''; this.draw(); }
+
+  /** A line of the list: its box (ticked or not), its words, and the arrow index.html draws from aria-expanded. */
+  private line(ticked: boolean, what: string, act: () => void): HTMLButtonElement {
+    const b = this.button('tut-line' + (ticked ? ' ticked' : ''), '', act);
+    b.append(node('span', 'tut-box', ticked ? '✓' : ''), node('span', 'tut-what', what));
+    return b;
+  }
 
   private button(cls: string, label: string, act: () => void): HTMLButtonElement {
     const b = node('button', cls, label);
