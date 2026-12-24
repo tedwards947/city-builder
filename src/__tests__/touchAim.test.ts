@@ -92,6 +92,17 @@ describe('touch: tap to aim, then confirm', () => {
     expect(input.cancelAim()).toBe(false);
   });
 
+  it('a dragged plan counts as open until ✓ or ✗ (the tutorial waits on it)', () => {
+    for (const answer of [() => input.confirmAim(), () => { input.cancelAim(); }]) {
+      tool = 'zoneR';
+      dragAt([1, 1], [4, 1]);
+      expect(input.strokeOpen).toBe(true);
+      expect(zones()).toBeGreaterThan(0);
+      answer();
+      expect(input.strokeOpen).toBe(false);
+    }
+  });
+
   it('tapping elsewhere aims again', () => {
     tool = 'park';
     tapAt(2, 2);
