@@ -273,6 +273,19 @@ describe('the fire drill', () => {
   });
 });
 
+describe('the fire card with no fire lit', () => {
+  it('is passed by any station touching a road, even one that reaches nothing grown', () => {
+    const w = buildTutorialMap(); beginTutorial(w);
+    const fire = PRACTICE_STEPS.find((s) => s.id === 'fire')!;
+    fire.enter!(w, newTutorialUi());
+    expect(w.tutorial!.fire).toBeUndefined();   // nothing has grown
+    expect(fire.done(w, newTutorialUi())).toBe(false);
+    w.setRoad(20, 20, ROAD_STREET);
+    w.buildings.push({ kind: BUILDING_FIRE, tx: 21, ty: 20 } as (typeof w.buildings)[number]);
+    expect(fire.done(w, newTutorialUi())).toBe(true);
+  });
+});
+
 describe('the practice town never becomes a real city', () => {
   it('finishing or leaving keeps it a tutorial city with no step left, and its rules stay on', () => {
     for (const over of [endTutorial]) {
