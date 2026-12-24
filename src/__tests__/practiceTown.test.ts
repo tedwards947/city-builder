@@ -15,7 +15,7 @@ import {
   BUILDING_FIRE, BUILDING_POWER_PLANT, BUILDING_SEWAGE_PLANT, BUILDING_WATER_TOWER, ROAD_STREET, ZONE_C, ZONE_I, ZONE_R,
 } from '../sim/constants';
 import type { World } from '../sim/World';
-import { FIRST_CITY_STEPS, PRACTICE, PRACTICE_STEPS, brightKeys, endIndex, newTutorialUi, nextStep, stepsOf, streetPath } from '../tutorial/steps';
+import { FIRST_CITY_STEPS, PRACTICE, PRACTICE_STEPS, brightKeys, endIndex, newTutorialUi, nextStep, stepsOf, streetGrid, streetPath } from '../tutorial/steps';
 import { PRACTICE_OVER, TUTORIAL, beginTutorial, endTutorial } from '../tutorial/rules';
 import { toolbarItems } from '../ui/Toolbar';
 import { t } from '../i18n';
@@ -358,11 +358,17 @@ describe('the practice town, played', () => {
     expect(advance()).toBe('look');
     seen.panned = true;
     expect(advance()).toBe('start');
-    const path = streetPath(w)!.path!;
-    const [x0, y] = path[0];
-    for (const [x, py] of path) run(new BuildRoadCommand(x, py, ROAD_STREET));
+    const [x0, y] = streetPath(w)!.path![0];
+    // The whole marked grid: two blocks off the highway's end.
+    const grid = streetGrid(w)!.path!;
+    expect(grid.length).toBeGreaterThanOrEqual(PRACTICE.gridTiles);
+    for (const [x, py] of grid.slice(0, PRACTICE.gridTiles - 1)) run(new BuildRoadCommand(x, py, ROAD_STREET));
+    expect(advance()).toBe('start');
+    expect(streetGrid(w)!.path).toHaveLength(grid.length - PRACTICE.gridTiles + 1);
+    for (const [x, py] of grid.slice(PRACTICE.gridTiles - 1)) run(new BuildRoadCommand(x, py, ROAD_STREET));
+    expect(streetGrid(w)).toBeNull();
     expect(advance()).toBe('zone');
-    for (let x = x0; x < x0 + 6; x++) { run(new PaintZoneCommand(x, y - 1, ZONE_R)); run(new PaintZoneCommand(x, y + 1, ZONE_R)); }
+    for (let x = x0; x < x0 + 7; x++) { sim.history.run(new PaintZoneCommand(x, y - 1, ZONE_R)); sim.history.run(new PaintZoneCommand(x, y + 1, ZONE_R)); }
     expect(advance()).toBe('why');
 
     // The first failure: time runs and nothing is built.
@@ -385,9 +391,9 @@ describe('the practice town, played', () => {
     // Twelve lots alone reach the goal within 45 s at 1× (a day is 4 s).
     expect((w.tick - tick0) / D * 4).toBeLessThan(45);
 
-    for (let s = 1; s <= 12; s++) run(new BuildRoadCommand(x0 + 7, y + s, ROAD_STREET));
-    for (let s = 2; s <= 9; s++) run(new PaintZoneCommand(x0 + 6, y + s, ZONE_C));
-    for (let s = 5; s <= 12; s++) run(new PaintZoneCommand(x0 + 8, y + s, ZONE_I));
+    for (let s = 1; s <= 12; s++) sim.history.run(new BuildRoadCommand(x0 + 7, y + s, ROAD_STREET));   // some of it may be grid already
+    for (let s = 2; s <= 10; s++) sim.history.run(new PaintZoneCommand(x0 + 6, y + s, ZONE_C));
+    for (let s = 5; s <= 13; s++) sim.history.run(new PaintZoneCommand(x0 + 8, y + s, ZONE_I));
 
     // The second failure: a building burns until a station covers it.
     expect(advance()).toBe('fire');

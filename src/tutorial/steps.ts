@@ -140,6 +140,45 @@ export function streetPath(world: World): TutorialTarget | null {
 }
 
 /**
+ * The small grid the first card asks for: the first street carried on from the highway's end, with three side
+ * streets off one side of it joined by a street parallel to it. Two blocks, with road frontage to spare for the
+ * lots, plants, shops, industry and fire station of the later cards. Only the tiles still to draw are returned.
+ */
+export function streetGrid(world: World): TutorialTarget | null {
+  const { width, height } = world.grid;
+  const { roadClass: road, terrain, building } = world.layers;
+  const { roads, roadCount } = world.index;
+  const land = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < width && y < height && terrain[y * width + x] !== TERRAIN_WATER;
+  for (let k = 0; k < roadCount; k++) {
+    const i = roads[k];
+    if (road[i] !== ROAD_HIGHWAY) continue;
+    const x = i % width, y = (i - x) / width;
+    const next = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([ax, ay]) => {
+      const nx = x + ax, ny = y + ay;
+      return nx >= 0 && ny >= 0 && nx < width && ny < height && road[ny * width + nx] === ROAD_HIGHWAY;
+    });
+    if (next.length !== 1) continue;
+    const dx = -next[0][0], dy = -next[0][1];
+    if (!land(x + dx, y + dy)) continue;   // the end at the edge of the map
+    const { main, rungs, depth } = PRACTICE.grid;
+    const shape = (side: number): [number, number][] => {
+      const px = -dy * side, py = dx * side, out: [number, number][] = [];
+      const at = (s: number, d: number): void => { out.push([x + dx * s + px * d, y + dy * s + py * d]); };
+      for (let s = 1; s <= main; s++) at(s, 0);
+      for (const s of rungs) for (let d = 1; d <= depth; d++) at(s, d);
+      for (let s = rungs[0] + 1; s < rungs[rungs.length - 1]; s++) if (!rungs.includes(s)) at(s, depth);
+      return out;
+    };
+    // The side with more land to build on.
+    const a = shape(1), b = shape(-1);
+    const tiles = b.filter(([tx, ty]) => land(tx, ty)).length > a.filter(([tx, ty]) => land(tx, ty)).length ? b : a;
+    const todo = tiles.filter(([tx, ty]) => land(tx, ty) && road[ty * width + tx] === ROAD_NONE && building[ty * width + tx] === BUILDING_NONE);
+    return todo.length > 0 ? { path: todo } : null;
+  }
+  return null;
+}
+
+/**
  * A step with counted goals: it is done once every count has reached its
  * target, and the card shows the counts (each `n` is capped at its target).
  */
@@ -183,6 +222,10 @@ export const PRACTICE = {
   shopTiles: 8,
   industryTiles: 8,
   /** Industry this near a home (in tiles, city-block distance) brings the pollution line. */
+  /** The first card's goal: street tiles joined to the highway, a little short of the whole grid. */
+  gridTiles: 30,
+  /** The grid the first card shows (streetGrid): the main street's length, where the side streets leave it, and how far they run. */
+  grid: { main: 12, rungs: [4, 8, 12], depth: 5 },
   tooClose: 4,
   /** A free tile beside a road within this many tiles of the fire is room for a station. */
   stationRoom: 6,
@@ -304,10 +347,10 @@ function roomForStation(world: World, at: number): boolean {
 export const PRACTICE_STEPS: readonly TutorialStep[] = [
   { id: 'look', bright: ['view'], done: (_w, ui) => ui.panned || ui.zoomed || ui.toolPicked },
   {
-    ...counted({ id: 'start', bright: ['street'], target: streetPath,
+    ...counted({ id: 'start', bright: ['street'], target: streetGrid,
       // Undo pulses too once there is something to take back.
       point: (w) => (accessRoadTiles(w) > 0 ? ['street', 'undo'] : ['street']) },
-      (w) => [{ key: 'streets', n: roadTilesOffHighway(w), of: PRACTICE.streetTiles }]),
+      (w) => [{ key: 'streets', n: roadTilesOffHighway(w), of: PRACTICE.gridTiles }]),
     notes: (w) => (accessRoadTiles(w) > 0 && roadTilesOffHighway(w) === 0 ? ['joinHighway', 'undo'] : ['undo']),
   },
   {
