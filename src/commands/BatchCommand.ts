@@ -14,6 +14,7 @@ export class BatchCommand extends Command {
   }
 
   get size(): number { return this.commands.length; }
+  get members(): readonly Command[] { return this.commands; }
 
   /**
    * Re-runs every member in order (used for redo). True if any succeeded. A member can fail this time (money

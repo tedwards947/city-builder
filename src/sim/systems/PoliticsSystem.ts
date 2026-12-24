@@ -11,7 +11,7 @@
 import type { World } from '../World';
 import { ZONE_NONE, ZONE_R } from '../constants';
 import { BALANCE } from '../../data/balance';
-import { regenPc, regenPerTick, payMilestones, fadeOverCap } from '../politics';
+import { regenPc, regenPerTick, payMilestones, fadeOverCap, pruneCutOff } from '../politics';
 import { ordinanceModifier } from '../ordinances';
 import { withTaxSatisfaction, noteSatisfactionBeforeTaxLevel } from '../tax';
 import { coverOf } from '../regionalCover';
@@ -169,7 +169,7 @@ export class PoliticsSystem {
     regenPc(world, regen);
     world.politics.regen = world.budget.politicalCapital - before;
     // Once a game day, PC banked above the cap fades a little (off while the rate is 0).
-    if (world.tick % BALANCE.ticksPerDay === 0) fadeOverCap(world);
+    if (world.tick % BALANCE.ticksPerDay === 0) { fadeOverCap(world); pruneCutOff(world); }
     // Pay any population milestone newly reached, and remember the largest
     // population seen so none pays twice.
     payMilestones(world);

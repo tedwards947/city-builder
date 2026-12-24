@@ -6,6 +6,7 @@
 // click. Everything is built from TOOLBAR below: to add a tool, add an item to
 // a family; to add a family, add an entry.
 
+import { VERSION_LABEL } from '../version';
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
 import { districtViewOn } from '../render/districtMap';
@@ -605,6 +606,7 @@ export class Toolbar {
     if (f.family === 'roads' || f.family === 'rail') fly.append(this.roadModeSwitch());   // one setting for roads and track
     if (f.family === 'zones') fly.append(this.zoneModeSwitch());
     if (f.family === 'landscape') fly.append(this.landscapeOptions());
+    if (f.family === 'menu') fly.appendChild(node('div', 'tb-version')).textContent = VERSION_LABEL;
 
     // Line up with the tile, but stay on screen.
     requestAnimationFrame(() => {

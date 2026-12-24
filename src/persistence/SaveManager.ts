@@ -15,6 +15,7 @@ import { serialize, deserialize, type VibeBootstrapper } from './Serializer';
 import type { World, TerrainOptions } from '../sim/World';
 import { encodeSaveFile, decodeSaveFile } from './SaveFile';
 import { rememberView, type SavedView } from './savedView';
+import { VERSION_LABEL } from '../version';
 
 export const DEFAULT_USER_ID = 'local';
 
@@ -57,6 +58,11 @@ export class SaveManager {
   async savedAtOfSlot(slot: number): Promise<number | null> {
     const held = (await this.store.list(this.userId)).find((s) => s.slot === slot);
     return held && typeof held.meta?.savedAt === 'number' ? held.meta.savedAt : null;
+  }
+
+  /** Copy what `from` holds, as it is, to `to`. */
+  async copySlot(from: number, to: number): Promise<void> {
+    await this.store.copy(this.userId, from, to);
   }
 
   /** Write a save record, as read from a save file, into `slot`. */
@@ -105,6 +111,7 @@ export class SaveManager {
         ...(world.terrainOptions.countryside ? { countryside: world.terrainOptions.countryside } : {}),
       },
       ...(view ? { view } : {}),
+      build: VERSION_LABEL,
     };
   }
 
