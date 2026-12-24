@@ -128,6 +128,7 @@ import { Tutorial, tutorialDone } from './ui/TutorialCard';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
 import { brightKeys, streetPath } from './tutorial/steps';
 import { ChecklistCard } from './ui/ChecklistCard';
+import { Tips } from './ui/Tips';
 import { giveChecklist } from './tutorial/checklist';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
 import { BALANCE } from './data/balance';
@@ -482,6 +483,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   pcFloat.setWorld(world);
   milestoneBanner.setWorld(world);
   requestFeedback.setWorld(world);
+  tips.setWorld(world);
   watchCapstones(world);
   if (view) applyView(camera, view, world.grid.width, world.grid.height);
   else {
@@ -596,6 +598,9 @@ const tutorial = new Tutorial({
   onBack: () => void backToMyCity(),
 });
 const checklist = new ChecklistCard(titleStore);
+// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked.
+const tips = new Tips(titleStore, (id) => toastPanel.showToast(t('ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
+  { ms: 20000, full: true, keep: true, ...(id === 'jam' ? { onClick: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); } } : {}) }), () => !titleUp);
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
 function dimToolbar(): void {
@@ -1592,6 +1597,7 @@ function runFrame(now: number): void {
   }
   dimToolbar();
   checklist.update(titleUp ? null : state.world, now);
+  if (!titleUp) tips.update(now);
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
   // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as
   // often as what is on screen needs (frameGovernor.ts).

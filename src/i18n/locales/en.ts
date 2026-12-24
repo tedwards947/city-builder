@@ -841,6 +841,12 @@ export const en: TranslationSchema = {
       reload: "Reload",
       toast: "The game hit an error. Tap or click for details.",
     },
+    tips: {
+      title: "Tip",
+      request: "A resident is asking for something. Meeting a request earns political capital.",
+      charge: "That cost political capital (◆): people living nearby object. It refills over time.",
+      jam: "A street is jammed. The Traffic view shows where; an avenue carries four times as much.",
+    },
     tutorial: {
       label: "Tutorial",
       count: "{n} / {total}",
