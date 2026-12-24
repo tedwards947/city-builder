@@ -189,6 +189,25 @@ export function eventTicketIncome(world: World): number {
   return ticket > 0 ? fansArrived(world) * ticket : 0;
 }
 
+/**
+ * Road tile `i`'s congestion (0–255) as the land around it feels it: land value's jam penalty (LandValueSystem) and
+ * the road hierarchy's noise and passing trade (roadHierarchy.busyAt). The crowd of an event passes in an afternoon:
+ * a road it fills without overflowing feels as it would with no game on. Only the load over the road's capacity
+ * counts, times `jam.landValueOverflow`. Balance Lab, 2026-12-14 (owner's stadium save, 123k residents): with the
+ * crowd counted in full every game cost the city 2.5× its tickets in home and shop tax; at 0.25 a smooth game nets
+ * about its tickets and a jammed one about breaks even. The congestion layer as it is between events.
+ */
+export function lastingCongestion(world: World, i: number): number {
+  const c = world.layers.congestion[i];
+  const t = world.traffic;
+  if (c === 0 || !t || !world.eventClock || !eventOn(world)) return c;
+  const crowd = t.event.volume[i];
+  if (!(crowd > 0)) return c;
+  const cap = roadCapacity(world.layers.roadClass[i]), all = trafficVolume(t, i);
+  const left = Math.max(0, all - crowd) + cfg().jam.landValueOverflow * Math.max(0, all - cap);
+  return Math.min(255, Math.round(left / cap * 255));
+}
+
 /** For the venue's pin, its animation and Inspect. */
 export interface EventStatus {
   /** Sim ticks until the next event starts; 0 while one is on. */

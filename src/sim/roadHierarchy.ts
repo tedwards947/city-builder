@@ -23,6 +23,7 @@
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
+import { lastingCongestion } from './eventDays';
 import { ROAD_STREET, ROAD_AVENUE, ROAD_HIGHWAY, ZONE_R, ZONE_C } from './constants';
 
 const H = () => BALANCE.roads.hierarchy;
@@ -38,7 +39,7 @@ export function roadHierarchyOn(): boolean { return H().enabled === true; }
 export function busyAt(world: World, i: number): number {
   const rc = world.layers.roadClass[i];
   if (rc !== ROAD_AVENUE && rc !== ROAD_HIGHWAY) return 0;
-  const c = world.layers.congestion[i];
+  const c = lastingCongestion(world, i);   // a game's crowd only where it overflows the road (sim/eventDays.ts)
   if (c === 0) return 0;
   const h = H();
   const trips = (c / 255) * BALANCE.roadClasses[rc].capacity * (rc === ROAD_HIGHWAY ? h.highwayMult : 1);
