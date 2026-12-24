@@ -51,6 +51,8 @@ export interface AnnexState {
   farmsteads: { x: number; y: number }[];
   /** Country roads on land not yet bought, per tile (1 = road; sim/countryRoads.ts): scenery, not road tiles. buyPlot lays a plot's as streets. Missing = none. */
   roads?: Uint8Array;
+  /** The share of the map's dry land a new game began with (plotPrice's starting point). Missing in older saves: plotPrice then takes the mean plot's share per starting plot. */
+  startShare?: number;
   /** Goes up whenever `owned`, `farmsteads` or `roads` changes: what caches of it are keyed on. */
   version: number;
 }
@@ -449,6 +451,7 @@ export function startAnnex(world: World): void {
     const along = crossing.length > 1 && Math.abs(crossing[1] - crossing[0]) === 1 ? world.grid.width : 1;
     for (const i of crossing) for (const j of [i, i + along]) if (j < world.grid.width * world.grid.height) a.owned[plotAt(world, j)] = 1;
   }
+  a.startShare = ownedLandShare(a, info);
   a.version++;
   layEdgeHighway(world);
   layCountryside(world);   // country roads and farmsteads on the land still to buy (sim/countryRoads.ts)
@@ -550,18 +553,48 @@ export function ownedPlotCount(world: World): number {
 /** What a plot costs: money and political capital. */
 export interface PlotPrice { money: number; pc: number }
 
+/** The share of the map's dry land the city owns (0 on a map with no dry land). */
+function ownedLandShare(a: Pick<AnnexState, 'owned'>, info: readonly PlotInfo[]): number {
+  let all = 0, mine = 0;
+  for (const p of info) { all += p.land; if (a.owned[p.id]) mine += p.land; }
+  return all > 0 ? mine / all : 0;
+}
+
+/** To three significant digits (at least to the $100): $331,600 → $332,000, $4,987,000 → $4,990,000. */
+function readable(n: number): number {
+  if (!(n > 0) || !Number.isFinite(n)) return 0;
+  const step = Math.max(100, Math.pow(10, Math.floor(Math.log10(n)) - 2));
+  return Math.round(n / step) * step;
+}
+
 /**
- * The price of plot `id` now (BALANCE.annex.price, placeholders): a base in money and political capital, each
- * multiplied by `factor` for every plot the city has bought since it began (compounding: owner 2026-12-17), the
- * money scaled by how much of the plot is dry land (never under `minLandShare`: open sea is cheap, not free).
- * The political capital is never over `pcCapShare` of the city's cap today, so a plot can always be saved up for.
+ * The price of plot `id` now (BALANCE.annex.price; owner 2026-12-24, ENGINEER 3's option A).
+ *
+ * Money goes by how much of the map's DRY land the city owns, not by how many plots it has bought:
+ *   money = base × size × climb × ease
+ *   size  = the plot's dry land ÷ the mean plot's (never under `minSize`: open sea is cheap, not free)
+ *   s     = the share owned halfway through this purchase, less half a mean plot's share: so buying big plots
+ *           first is no cheaper than small ones first, and an average plot costs what it would by the share
+ *           owned before it
+ *   climb = e^(climbRate × (min(s, climbUntil) − s0)), never under 1; s0 = the share a new game began with
+ *   ease  = 1 + easeRate × max(0, s − climbUntil): past climbUntil the price rises in a straight line
+ * rounded to three significant digits. The political capital is `pc` × `factor` per plot bought since the start,
+ * never over `pcCapShare` of the city's cap today, so a plot can always be saved up for.
  */
 export function plotPrice(world: World, id: number, info: readonly PlotInfo[] = plots(world)): PlotPrice {
-  const c = BALANCE.annex.price, p = info[id];
-  const bought = Math.max(0, ownedPlotCount(world) - startPlotsFor(world.grid.width, world.grid.height));
-  const grow = Math.pow(c.factor, bought);
-  const land = p && p.tiles > 0 ? Math.max(c.minLandShare, p.land / p.tiles) : 1;
-  return { money: Math.round(c.money * grow * land / 100) * 100, pc: Math.round(Math.min(c.pc * grow, c.pcCapShare * pcCap(world))) };
+  const c = BALANCE.annex.price, p = info[id], a = world.annex;
+  const starts = startPlotsFor(world.grid.width, world.grid.height);
+  const bought = Math.max(0, ownedPlotCount(world) - starts);
+  const pc = Math.round(Math.min(c.pc * Math.pow(c.factor, bought), c.pcCapShare * pcCap(world)));
+  let dry = 0;
+  for (const q of info) dry += q.land;
+  if (!a || !p || info.length === 0 || dry <= 0) return { money: readable(c.money), pc };
+  const mean = 1 / info.length, share = p.land / dry;
+  const s0 = a.startShare ?? Math.min(1, starts * mean);
+  const s = ownedLandShare(a, info) + share / 2 - mean / 2;
+  const climb = Math.max(1, Math.exp(c.climbRate * (Math.min(s, c.climbUntil) - s0)));
+  const ease = 1 + c.easeRate * Math.max(0, s - c.climbUntil);
+  return { money: readable(c.money * Math.max(c.minSize, share / mean) * climb * ease), pc };
 }
 
 /** Why plot `id` cannot be bought now, or null if it can. */
@@ -601,7 +634,7 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
 }
 
 /** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */
-export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[] } | undefined {
+export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[]; startShare?: number } | undefined {
   const a = world.annex;
   if (!a) return undefined;
   const runs: number[] = [];
@@ -615,7 +648,8 @@ export function packAnnex(world: World): { size: number; cols: number; rows: num
   for (let p = 0; p < a.count; p++) if (a.owned[p]) owned.push(p);
   return { size: a.size, cols: a.cols, rows: a.rows, runs, owned, ...(a.ground.some((g) => g !== 0) ? { ground: packGround(a.ground) } : {}),
     ...(a.farmsteads.length > 0 ? { farmsteads: a.farmsteads.map((f) => f.y * world.grid.width + f.x) } : {}),
-    ...(a.roads ? { roads: packBits(a.roads) } : {}) };
+    ...(a.roads ? { roads: packBits(a.roads) } : {}),
+    ...(a.startShare !== undefined ? { startShare: a.startShare } : {}) };
 }
 
 /** A 0/1 tile layer for a save: run lengths, zeros first, alternating. */
@@ -647,7 +681,7 @@ function unpackBits(raw: unknown, n: number): Uint8Array | undefined {
 
 /** A saved `annex` read back. Null (the whole map owned) if it is missing or does not fit this map: a damaged save must never lock a city out of its land. */
 export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
-  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown; farmsteads?: unknown; roads?: unknown } | null | undefined;
+  const r = raw as { size?: unknown; cols?: unknown; rows?: unknown; runs?: unknown; owned?: unknown; ground?: unknown; farmsteads?: unknown; roads?: unknown; startShare?: unknown } | null | undefined;
   if (!r || typeof r !== 'object' || !Array.isArray(r.runs) || r.runs.length % 2 !== 0 || !Array.isArray(r.owned)) return null;
   const size = Number(r.size), cols = Number(r.cols), rows = Number(r.rows);
   if (!Number.isInteger(size) || size < 1) return null;
@@ -672,5 +706,6 @@ export function unpackAnnex(world: World, raw: unknown): AnnexState | null {
   const W = world.grid.width, tiles = W * world.grid.height;
   const farmsteads = (Array.isArray(r.farmsteads) ? r.farmsteads : []).filter((t): t is number => Number.isInteger(t) && t >= 0 && t < tiles).map((t) => ({ x: t % W, y: Math.floor(t / W) }));
   const roads = unpackBits(r.roads, tiles);
-  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), farmsteads, ...(roads ? { roads } : {}), version: 1 };
+  const startShare = typeof r.startShare === 'number' && r.startShare > 0 && r.startShare <= 1 ? r.startShare : undefined;
+  return { size, cols, rows, plotOf, count, owned, ground: unpackGround(r.ground, n), farmsteads, ...(roads ? { roads } : {}), ...(startShare !== undefined ? { startShare } : {}), version: 1 };
 }

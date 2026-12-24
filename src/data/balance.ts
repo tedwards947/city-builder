@@ -1079,11 +1079,14 @@ export const BALANCE = {
     // The highway laid from the edge to the start (layEdgeHighway): a tile over water counts as this many, a turn as this many.
     bridgeCost: 6,
     turnCost: 12,
-    // What a plot costs (plotPrice). PLACEHOLDERS for the lab: money and political capital for the first plot
-    // bought, each times `factor` per plot bought since, compounding (owner 2026-12-17: $10k, $15k, $22.5k, $34k, $51k…);
-    // the money scaled by the plot's share of dry land, at least `minLandShare`; the political capital never over
+    // What a plot costs (plotPrice; owner 2026-12-24, ENGINEER 3's option A). Money goes by the share of the
+    // map's DRY land the city owns: money = `money` × (the plot's dry land ÷ the mean plot's, at least `minSize`)
+    // × climb × ease, where s is the share owned halfway through the purchase, climb = e^(climbRate ×
+    // (min(s, climbUntil) − the share a new game starts with)), never under 1, and ease = 1 + easeRate ×
+    // max(0, s − climbUntil). Medium, first five bought: about $200k, $330k, $800k, $1.8M, $5M.
+    // Political capital: `pc` for the first plot bought, × `factor` per plot bought since, never over
     // `pcCapShare` of the city's cap today (politics.pcCap), so a plot is always within reach.
-    price: { money: 10000, pc: 20, factor: 1.5, pcCapShare: 0.5, minLandShare: 0.25 },
+    price: { money: 200000, climbRate: 12, climbUntil: 0.3, easeRate: 3, minSize: 0.25, pc: 20, factor: 1.5, pcCapShare: 0.5 },
     // The countryside's ground (sim/countryside.ts; docs/COUNTRYSIDE_ECOSYSTEM.md; owner's answers 2026-12-15).
     ground: {
       // Moisture, 0–1 for every patch = base + range × rain + waterWet × nearness to water. Rain is one slope
