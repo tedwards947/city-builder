@@ -37,6 +37,10 @@ export interface TutorialHooks {
   onNewCity(): void;
   /** "Keep playing" on the last card. */
   onKeep(): void;
+  /** In the practice town, with a city of the player's own to go back to. */
+  canGoBack(): boolean;
+  /** "Back to my city". */
+  onBack(): void;
 }
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -237,6 +241,7 @@ export class Tutorial {
         this.stop();
         this.hooks.onKeep();
       });
+      if (this.hooks.canGoBack()) this.button(t('ui.tutorial.back'), false, () => this.hooks.onBack());
       return;
     }
     this.button(t('ui.tutorial.skip'), false, () => this.go(step + 1));

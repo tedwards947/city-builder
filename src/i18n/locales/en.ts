@@ -851,6 +851,7 @@ export const en: TranslationSchema = {
       leaveNo: "Back",
       newCity: "Start a new city",
       keep: "Keep playing",
+      back: "Back to my city",
       askTitle: "Start the tutorial?",
       askBody: "The tutorial starts a new city. This one will be replaced unless you've saved it.",
       askCancel: "Keep this city",

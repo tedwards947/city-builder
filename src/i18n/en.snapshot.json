@@ -1023,6 +1023,7 @@
  "ui.tutorial.leaveNo": "Back",
  "ui.tutorial.newCity": "Start a new city",
  "ui.tutorial.keep": "Keep playing",
+ "ui.tutorial.back": "Back to my city",
  "ui.tutorial.askTitle": "Start the tutorial?",
  "ui.tutorial.askBody": "The tutorial starts a new city. This one will be replaced unless you've saved it.",
  "ui.tutorial.askCancel": "Keep this city",
