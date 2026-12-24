@@ -5,6 +5,8 @@ import type { World } from '../sim/World';
 
 export class BatchCommand extends Command {
   private readonly commands: Command[];
+  /** Which members succeeded in the latest execute(); null = all (a stroke holds only commands that ran). */
+  private done: boolean[] | null = null;
 
   constructor(commands: Command[]) {
     super();
@@ -13,25 +15,27 @@ export class BatchCommand extends Command {
 
   get size(): number { return this.commands.length; }
 
-  /** Re-runs every member in order (used for redo). True if any succeeded. */
+  /**
+   * Re-runs every member in order (used for redo). True if any succeeded. A member can fail this time (money
+   * or political capital spent since the undo); `done` remembers which ran, so undo reverses only those.
+   */
   execute(world: World): boolean {
-    let any = false;
-    for (const cmd of this.commands) {
-      if (cmd.execute(world)) any = true;
-    }
-    return any;
+    this.done = this.commands.map((cmd) => cmd.execute(world));
+    return this.done.includes(true);
   }
 
   undoPcCost(world: World): number {
     let sum = 0;
-    for (const cmd of this.commands) sum += cmd.undoPcCost(world);
+    for (let i = 0; i < this.commands.length; i++) if (this.ran(i)) sum += this.commands[i].undoPcCost(world);
     return sum;
   }
 
-  /** Undoes members in reverse order. */
+  /** Undoes, in reverse order, the members that ran in the latest execute (a member that failed spent nothing: a refund would be free money). */
   undo(world: World): void {
     for (let i = this.commands.length - 1; i >= 0; i--) {
-      this.commands[i].undo(world);
+      if (this.ran(i)) this.commands[i].undo(world);
     }
   }
+
+  private ran(i: number): boolean { return this.done === null || this.done[i]; }
 }
