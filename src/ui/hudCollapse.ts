@@ -2,7 +2,8 @@
 // on a touch screen the toolbar can be put away behind one button, and the city pane folds down to the
 // figures a player watches (political capital, money, population, date). Tap the pane to unfold it.
 // The tiles keep their size; only what is on screen changes. A mouse and keyboard see no change.
-// Both choices are remembered on the device.
+// Both choices are remembered on the device. On a phone the toolbar also folds by itself once a tool is picked, so
+// it does not cover the views' key and the price tag; that is not remembered.
 
 import { TOOLBAR, type ToolbarEntry, type ToolbarItem } from './Toolbar';
 import { iconSvg, type IconName } from './toolbarIcons';
@@ -43,6 +44,8 @@ export class HudCollapse {
   private paneOpen = false;
   /** The player brought the toolbar back while a pane is open (not remembered: it folds again with the next pane). */
   private toolsForced = false;
+  /** A tool was picked for the map: on a phone the toolbar is out of the way until its button is tapped (not remembered). */
+  private folded = false;
   private phoneQuery: MediaQueryList | null | undefined;
   /** Called when the player brings the toolbar back over an open pane (the pane folds out of its way). */
   onToolsBack: (() => void) | null = null;
@@ -54,7 +57,8 @@ export class HudCollapse {
     this.statsCompact = this.touch && load(STATS_KEY, true);
     document.body.classList.toggle('hud-touch', this.touch);
     toggle.addEventListener('click', () => {
-      if (this.paneFolds()) { this.toolsForced = !this.toolsForced; if (this.toolsForced) this.onToolsBack?.(); this.apply(); return; }
+      if (this.paneFolds()) { this.folded = false; this.toolsForced = !this.toolsForced; if (this.toolsForced) this.onToolsBack?.(); this.apply(); return; }
+      if (this.folded) { this.folded = false; if (this.toolsHidden) this.setToolsHidden(false); else this.apply(); return; }
       this.setToolsHidden(!this.toolsHidden);
     });
     stats.addEventListener('click', () => { if (this.touch) this.setStatsCompact(!this.statsCompact); });
@@ -71,19 +75,31 @@ export class HudCollapse {
 
   /** Whether an open pane folds the toolbar now: a phone-sized touch screen, the toolbar otherwise out. */
   private paneFolds(): boolean {
-    if (!(this.touch && this.paneOpen && !this.toolsHidden)) return false;
+    return this.paneOpen && !this.toolsHidden && this.phone();
+  }
+
+  /** A phone-sized touch screen. */
+  private phone(): boolean {
+    if (!this.touch) return false;
     this.phoneQuery ??= typeof matchMedia === 'function' ? matchMedia('(max-width: 600px), (max-height: 500px)') : null;
     return this.phoneQuery?.matches === true;
   }
 
   /** Call when the armed tool changes: the folded toolbar's button shows it. */
-  setTool(tool: Tool): void { this.tool = tool; this.apply(); }
+  setTool(tool: Tool): void { this.tool = tool; if (tool === 'none') this.folded = false; this.apply(); }
+
+  /** Call when the player has chosen a tool to use on the map, or touches the map with one: on a phone the toolbar folds. */
+  toolInUse(): void {
+    if (this.folded || this.tool === 'none' || !this.phone()) return;
+    this.folded = true;
+    this.apply();
+  }
 
   /** The tutorial points at a toolbar item or the demand chart: put it back on screen. */
   reveal(keys: readonly string[]): void {
     if (!this.touch || keys.length === 0) return;
     if (keys.includes('demand')) { if (this.statsCompact) this.setStatsCompact(false); }
-    else if (keys.some(k => k !== 'speed') && this.toolsHidden) this.setToolsHidden(false);
+    else if (keys.some(k => k !== 'speed') && (this.toolsHidden || this.folded)) { this.folded = false; this.setToolsHidden(false); }
   }
 
   private setToolsHidden(on: boolean): void { this.toolsHidden = on; save(TOOLS_KEY, on); this.apply(); }
@@ -91,12 +107,13 @@ export class HudCollapse {
 
   private apply(): void {
     const body = document.body.classList;
-    const hidden = this.toolsHidden || (this.paneFolds() && !this.toolsForced);
+    const hidden = this.toolsHidden || this.folded || (this.paneFolds() && !this.toolsForced);
     body.toggle('tools-hidden', hidden);
     body.toggle('stats-compact', this.statsCompact);
     const icon = hidden ? (toolIcon(this.tool) ?? 'menu') : null;
     this.toggle.innerHTML = icon ? iconSvg(icon) : CLOSE_SVG;
     this.toggle.classList.toggle('on', hidden && this.tool !== 'none');
+    this.toggle.classList.toggle('more', hidden);   // the corner mark: there is more behind it
     const label = t(hidden ? 'ui.hud.showTools' : 'ui.hud.hideTools');
     this.toggle.setAttribute('aria-label', label);
     this.toggle.title = label;
