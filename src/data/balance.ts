@@ -1066,7 +1066,7 @@ export const BALANCE = {
   annex: {
     enabled: false,      // off: every map is fully owned, as before. main.ts turns it on with ?annex=1 until the owner has played it
     // Tiles in a plot, by map size (√ of its area; between sizes, a straight line). ENGINEER 3, 2026-12-12: a
-    // district is about 1,000 tiles on every size; these give about 8, 19 and 48 plots. The owner may still change them.
+    // district is about 1,000 tiles on every size; these give about 9, 16 and 49 plots (measured 2026-12-24; the first estimate was 8, 19 and 48). The owner may still change them.
     plotTiles: [[128, 2000], [256, 3500], [512, 5500]] as [number, number][],
     // Plots a new game owns, by map size (rounded, at least one). ONE on every size (ENGINEER 3: it holds
     // roughly 9k, 15k and 25k residents).
@@ -1079,11 +1079,14 @@ export const BALANCE = {
     // The highway laid from the edge to the start (layEdgeHighway): a tile over water counts as this many, a turn as this many.
     bridgeCost: 6,
     turnCost: 12,
-    // What a plot costs (plotPrice). PLACEHOLDERS for the lab: money and political capital for the first plot
-    // bought, each times `factor` per plot bought since, compounding (owner 2026-12-17: $10k, $15k, $22.5k, $34k, $51k…);
-    // the money scaled by the plot's share of dry land, at least `minLandShare`; the political capital never over
+    // What a plot costs (plotPrice; owner 2026-12-24, ENGINEER 3's option A). Money goes by the share of the
+    // map's DRY land the city owns: money = `money` × (the plot's dry land ÷ the mean plot's, at least `minSize`)
+    // × climb × ease, where s is the share owned halfway through the purchase, climb = e^(climbRate ×
+    // (min(s, climbUntil) − the share a new game starts with)), never under 1, and ease = 1 + easeRate ×
+    // max(0, s − climbUntil), rounded so the HUD shows exactly what is charged ($1M and up: to the $100k). Medium, first five bought: about $200k, $330k, $800k, $1.8M, $5M.
+    // Political capital: `pc` for the first plot bought, × `factor` per plot bought since, never over
     // `pcCapShare` of the city's cap today (politics.pcCap), so a plot is always within reach.
-    price: { money: 10000, pc: 20, factor: 1.5, pcCapShare: 0.5, minLandShare: 0.25 },
+    price: { money: 200000, climbRate: 12, climbUntil: 0.3, easeRate: 3, minSize: 0.25, pc: 20, factor: 1.5, pcCapShare: 0.5 },
     // The countryside's ground (sim/countryside.ts; docs/COUNTRYSIDE_ECOSYSTEM.md; owner's answers 2026-12-15).
     ground: {
       // Moisture, 0–1 for every patch = base + range × rain + waterWet × nearness to water. Rain is one slope
