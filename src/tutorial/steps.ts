@@ -243,16 +243,17 @@ function stationCoversTown(world: World): boolean {
   return false;
 }
 
-/** The fire step: a station covers the burning building; with no drill fire, a station that covers any grown lot. */
+/** The fire step: a station covers the burning building; with no drill fire, any station touching a road. */
 function fireDone(world: World): boolean {
   const at = world.tutorial?.fire;
-  return at !== undefined ? coveredBy(world, BUILDING_FIRE).has(at) : stationCoversTown(world);
+  if (at !== undefined) return coveredBy(world, BUILDING_FIRE).has(at);
+  return world.buildings.some((b) => b.kind === BUILDING_FIRE && touchesAccessRoad(world, b.tx, b.ty));
 }
 
 /** Start the drill, or after a load take it up again: one grown lot burns. Nothing if the town has nothing grown. */
 function startDrill(world: World): void {
   const state = world.tutorial;
-  if (!state || fireDone(world)) return;
+  if (!state || (state.fire !== undefined ? fireDone(world) : stationCoversTown(world))) return;
   let at = state.fire ?? -1;
   if (at < 0 || world.layers.devLevel[at] === 0) at = drillTile(world);
   if (at < 0) { delete state.fire; return; }
@@ -370,7 +371,7 @@ export function brightKeys(world: World): Set<string> | null {
  */
 export const FIRST_CITY_STEPS: readonly TutorialStep[] = [
   { id: 'street', point: ['street'], done: (w) => roadTilesOffHighway(w) >= PRACTICE.streetTiles },
-  { id: 'homes', point: ['res'], done: (w) => countZone(w, ZONE_R) >= PRACTICE.lotTiles },
+  { id: 'homes', point: ['res'], done: (w) => homesBesideRoad(w) >= PRACTICE.lotTiles },
   { id: 'utilities', point: ['plant', 'water', 'sewage'], done: (w) => homesBesideRoad(w, w.layers.power, w.layers.water, w.layers.sewage) >= PRACTICE.lotTiles },
   { id: 'jobs', point: ['com', 'ind'], done: (w) => countZone(w, ZONE_C) >= PRACTICE.shopTiles && countZone(w, ZONE_I) >= PRACTICE.industryTiles },
   { id: 'fire', point: ['fireStation'], done: stationCoversTown },

@@ -25,9 +25,13 @@ describe('the first city checklist', () => {
     expect(country.checklist!.done).toEqual(['street']);
     expect(deserialize(serialize(country)).checklist).toEqual(country.checklist);
     expect(tickChecklist(w)).toBe(false);
-    for (let x = 4; x < 20; x++) w.setZone(x, 10, 1);
+    // Lots away from a road do not count; the same number beside a short street (both sides) does.
+    for (let x = 4; x < 20; x++) w.setZone(x, 20, 1);
+    expect(tickChecklist(w)).toBe(false);
+    for (let x = 4; x < 12; x++) { w.setRoad(x, 10, 1); w.setZone(x, 9, 1); w.setZone(x, 11, 1); }
     expect(tickChecklist(w)).toBe(true);
-    for (let x = 4; x < 20; x++) w.setZone(x, 10, 0);
+    for (let x = 4; x < 20; x++) w.setZone(x, 20, 0);
+    for (let x = 4; x < 12; x++) { w.setZone(x, 9, 0); w.setZone(x, 11, 0); }
     tickChecklist(w);
     expect(w.checklist!.done).toEqual(['homes']);
     expect(deserialize(serialize(w)).checklist).toEqual({ done: ['homes'], streets0: 0 });
