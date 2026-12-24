@@ -125,6 +125,8 @@ The festival prototype (`sim/festival.ts`, `FestivalPanel`, its quest-log card, 
 
 **`restoreTile` in Command.ts must be kept in sync** with every new building type — it keeps `world.buildings[]` consistent on undo. When adding a new building type: update `BUILDING_*` constant, add `placeBuilding` / `clearTile` handling in World, add `restoreTile` handling in Command.ts.
 
+**Undo is never a cheaper bulldozer** (audit 2026-12-24; tests in `undoPc.test.ts`, `history-batch.test.ts`): `Command.undoPcCost(world, seen)` is what undoing now would charge, and `CommandHistory.undo` refuses when the city can't pay. Zones: homes grown on the tile since; a merged lot over the tile is priced as one bulldozer action and `restoreTiles` brings it down whole before putting a tile back (never three quarters of a building). Streets and avenues: the homes that came to depend on the tile since it was built (`BuildRoadCommand.homesBefore`), as `chargeCutOff` would charge them; a road just laid, or one beside homes that were already there, is free to take back. A stroke asks its members in undo order with one shared `seen`, so a home is counted once. `BatchCommand` remembers which members ran in the latest redo and undoes only those.
+
 **`snapshotTile` / `restoreTile` must cover every player-visible persistent layer.** They currently include abandoned, distress, vegetation and visualVariant as well as zone/road/building/devLevel. A layer missing from the snapshot becomes an undo exploit (precedent: bulldoze + undo revived abandoned buildings for free).
 
 **Seeded deterministic RNG:** Use `mulberry32(seed)` only. Never call `Math.random()` in sim logic.

@@ -1,6 +1,6 @@
 // A group of commands that undo/redo as one step (e.g. one drag-paint stroke).
 
-import { Command } from './Command';
+import { Command, type UndoSeen } from './Command';
 import type { World } from '../sim/World';
 
 export class BatchCommand extends Command {
@@ -24,9 +24,10 @@ export class BatchCommand extends Command {
     return this.done.includes(true);
   }
 
-  undoPcCost(world: World): number {
+  /** Asked in undo order with one shared `seen`, so the sum is what undoing the members one after another charges. */
+  undoPcCost(world: World, seen: UndoSeen = { counted: new Set(), roadsGone: new Set() }): number {
     let sum = 0;
-    for (let i = 0; i < this.commands.length; i++) if (this.ran(i)) sum += this.commands[i].undoPcCost(world);
+    for (let i = this.commands.length - 1; i >= 0; i--) if (this.ran(i)) sum += this.commands[i].undoPcCost(world, seen);
     return sum;
   }
 

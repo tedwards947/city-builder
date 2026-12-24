@@ -26,8 +26,18 @@ export abstract class Command {
   /**
    * Political capital that undoing this now would charge: people who moved in since the command ran are displaced
    * as they would be by a bulldozer (0 for most commands). History refuses the undo if the city can't pay it.
+   * A stroke asks its members in the order they will be undone and hands each the same `seen`, so the sum is what
+   * undoing them one after another charges.
    */
-  undoPcCost(_world: World): number { return 0; }
+  undoPcCost(_world: World, _seen?: UndoSeen): number { return 0; }
+}
+
+/** What the members of a stroke already asked for their undo cost have accounted for (BatchCommand.undoPcCost). */
+export interface UndoSeen {
+  /** Tiles whose homes are already counted. */
+  counted: Set<number>;
+  /** Road tiles that will have lost their street or avenue by the time this member is undone. */
+  roadsGone: Set<number>;
 }
 
 export interface TileSnapshot {
@@ -104,9 +114,14 @@ export function snapshotTiles(world: World, tiles: readonly number[]): { i: numb
   return tiles.map(i => ({ i, snap: snapshotTile(world, i % width, (i - (i % width)) / width) }));
 }
 
-/** Put several tiles back as they were. A building of several tiles comes back whole, as one entity. */
+/**
+ * Put several tiles back as they were. A building of several tiles comes back whole, as one entity. A merged lot
+ * (sim/lots.ts) that has formed over one of the tiles since comes down whole first: it is one building, and putting
+ * back one quarter of it would leave the other three standing beside an empty tile.
+ */
 export function restoreTiles(world: World, snaps: readonly { i: number; snap: TileSnapshot }[]): void {
   const { width } = world.grid;
+  for (const { i } of snaps) if (world.layers.lot[i] !== 0) world.razeLot(i);
   for (const { i, snap } of snaps) restoreTile(world, i % width, (i - (i % width)) / width, snap);
 }
 

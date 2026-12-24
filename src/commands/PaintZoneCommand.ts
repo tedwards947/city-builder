@@ -1,6 +1,6 @@
 import { refuseUnowned } from './owned';
 import { Command } from './Command';
-import type { TileSnapshot } from './Command';
+import type { TileSnapshot, UndoSeen } from './Command';
 import { snapshotTiles, restoreTiles, tilesClearedWith, tileDisruption } from './Command';
 import type { PcCharges } from '../sim/politics';
 import type { World } from '../sim/World';
@@ -82,12 +82,23 @@ export class PaintZoneCommand extends Command {
   }
 
   // Homes that grew on the painted tiles since this ran: undoing wipes them, so it costs what a bulldozer would.
-  undoPcCost(world: World): number {
+  // A merged lot (sim/lots.ts) that formed over a painted tile comes down whole, so all of its homes count.
+  undoPcCost(world: World, seen?: UndoSeen): number {
     let cost = 0;
+    const { width } = world.grid;
+    const count = (i: number, was: number): void => {
+      if (seen?.counted.has(i)) return;
+      seen?.counted.add(i);
+      if (world.layers.zone[i] === ZONE_R && world.layers.devLevel[i] > was) cost += tileDisruption(world, i % width, (i - (i % width)) / width).pcCost;
+    };
     for (const { i, snap } of this.snaps ?? []) {
-      const was = snap.zone === ZONE_R && snap.abandoned === 0 ? snap.dev : 0;
-      const x = i % world.grid.width, y = (i - x) / world.grid.width;
-      if (world.layers.zone[i] === ZONE_R && world.layers.devLevel[i] > was) cost += tileDisruption(world, x, y).pcCost;
+      const lot = world.lotTilesAt(i);
+      if (lot.length > 0) {
+        // One building: priced as the bulldozer prices it (one action, under the per-action cap), once.
+        if (lot.some((t) => seen?.counted.has(t))) continue;
+        for (const t of lot) seen?.counted.add(t);
+        cost += pcQuote(world, { type: 'bulldoze', tx: i % width, ty: (i - (i % width)) / width }).cost;
+      } else count(i, snap.zone === ZONE_R && snap.abandoned === 0 ? snap.dev : 0);
     }
     return cost;
   }
@@ -95,7 +106,7 @@ export class PaintZoneCommand extends Command {
   undo(world: World): void {
     const growth = this.undoPcCost(world);
     if (growth > 0) changePc(world, -growth, 'displacement', { tx: this.tx, ty: this.ty });
-    if (this.snaps) restoreTiles(world, this.snaps);
+    if (this.snaps) restoreTiles(world, this.snaps);   // brings down a merged lot over the tile first
     world.budget.money += this.cost;
     // Reverses both costs and rewards.
     refundCharges(world, this.pcCharges, this.tx, this.ty);
