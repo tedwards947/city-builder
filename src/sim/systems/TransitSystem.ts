@@ -180,6 +180,8 @@ export class TransitSystem {
   private _bldCap!: Float32Array;   // the part of each door's capacity that buildings added, this market
   private _doorStart!: Float32Array; // the handicap of each building door, this market (see DoorProvider)
   private _pullOf!: Float32Array;    // the head start of each pulled door in the flood last made (0 = an ordinary door)
+  private _pulledDoors: number[] = []; // the pulled doors of the market's own map, this round (the floods after it overwrite _pullOf)
+  private _isPulled!: Uint8Array;
   private _onward!: Float32Array;   // trips leaving full building doors for the zones (see _passOn)
   // Scratch for one market's round: the way to its zone doors only (_passOn), or a limited market's second
   // try (_retry). A market needs one or the other, never both, and each floods it afresh.
@@ -534,6 +536,7 @@ export class TransitSystem {
       this._bldCap = new Float32Array(n);
       this._doorStart = new Float32Array(n);
       this._pullOf = new Float32Array(n);
+      this._isPulled = new Uint8Array(n);
       this._onward = new Float32Array(nn);
       this._route = null;
       this._spare = null;
@@ -1249,9 +1252,15 @@ export class TransitSystem {
       // its room's worth of the homes its head start reaches, and the rest go to the zones on a second try, as
       // they would with no landmark (so nothing drives to a full landmark and on again).
       const pulled = def.dest !== NO_ZONE && field.base > 0;
+      if (pulled) {
+        const list = this._pulledDoors, is = this._isPulled, pullOf = this._pullOf;
+        for (const ri of list) is[ri] = 0;
+        list.length = 0;
+        for (let q = 0; q < this._roadCount; q++) { const ri = this._roads[q]; if (pullOf[ri] > 0 && field.doorCap[ri] > 0) { is[ri] = 1; list.push(ri); } }
+      }
       const limited = (def.limited === true && def.dest === NO_ZONE) || pulled;
       // A limited market: each door's room's worth sets out; the rest wait in _retryFlow for a second try.
-      const unlimitedDoor = pulled ? (ri: number) => !(this._pullOf[ri] > 0)
+      const unlimitedDoor = pulled ? (ri: number) => this._isPulled[ri] === 0
         : limited && def.limitedAtEntriesOnly === true ? (ri: number) => !isEntryTile(world, ri) : undefined;
       this._unlimitedDoor = unlimitedDoor;
       const demand = limited ? this._limitToRoom(field, this._flow, true) : wanted;
@@ -1260,10 +1269,11 @@ export class TransitSystem {
       yield;
       if (limited && wanted - demand > 1e-6) {
         // The second try of a pulled zone market is for the zones only: no trip turned away by one landmark tries another.
-        if (pulled) { const shut = this._doorShut!, pullOf = this._pullOf; for (let q = 0; q < this._roadCount; q++) { const ri = this._roads[q]; if (pullOf[ri] > 0) shut[ri] = 1; } }
+        if (pulled) { const shut = this._doorShut!; for (const ri of this._pulledDoors) shut[ri] = 1; }
         this._retry(world, def, field, wanted - demand, pulled); yield;
       }
       if (def.dest !== NO_ZONE && this._extraDoorCount[k] > 0) { this._passOn(world, def.dest, marketCapacity(def), field); yield; }
+      if (pulled) this._sharePulled(field);
       this._spill(world, field);
       moved = Math.max(moved, this._merge(world, m.volume, this._prev[k], this._unstable[k]));
       yield;
@@ -1910,6 +1920,77 @@ export class TransitSystem {
       raw[door] = raw[door] > excess ? raw[door] - excess : 0;
     }
     this._sweep(route, onward, doorLoad, false);
+  }
+
+  /**
+   * Pulled doors near each other share what arrived in proportion to their room (owner's city, 2026-12-24: the
+   * Research Park stood at 0 trips behind the Studios, whose doors are two tiles nearer to every home, though
+   * neither was full). Doors within SPILL_RADIUS road tiles of one another, in a chain, are one group: a
+   * landmark's own doors, and its neighbours'. A door with more than its share passes the difference to the
+   * group's doors with less, nearest first, on the roads between (the same vehicles, driving on).
+   */
+  private _sharePulled(field: TrafficField): void {
+    const doors = this._pulledDoors;
+    if (doors.length < 2) return;
+    const nb = this._nb, n = this._n, is = this._isPulled;
+    const { doorLoad, doorCap } = field;
+    const room = this._room, raw = this._raw;
+    const queue = this._bfsQueue, from = this._bfsFrom, seen = this._bfsSeen, steps = this._bfsSteps;
+    const group = new Map<number, number>();           // door -> its group's first door
+    for (const first of doors) {
+      if (group.has(first)) continue;
+      const members = [first];
+      group.set(first, first);
+      for (let m = 0; m < members.length; m++) {
+        const run = ++this._bfsRun;
+        let head = 0, tail = 0;
+        seen[members[m]] = run; steps[members[m]] = 0; queue[tail++] = members[m];
+        while (head < tail) {
+          const cur = queue[head++];
+          if (is[cur] === 1 && !group.has(cur)) { group.set(cur, first); members.push(cur); }
+          if (steps[cur] >= SPILL_RADIUS) continue;
+          for (let d = 0; d < 4; d++) {
+            const ni = nb[cur * 4 + d];
+            if (ni < 0 || ni >= n || seen[ni] === run) continue;
+            seen[ni] = run; steps[ni] = steps[cur] + 1; queue[tail++] = ni;
+          }
+        }
+      }
+      if (members.length < 2) continue;
+      let load = 0, cap = 0;
+      for (const d of members) { load += doorLoad[d]; cap += doorCap[d]; }
+      if (!(load > 1e-6) || !(cap > 0)) continue;
+      const share = load / cap;
+      // What each door is over (+) or under (−) its share by.
+      const over = new Map<number, number>();
+      for (const d of members) over.set(d, doorLoad[d] - doorCap[d] * share);
+      for (const d of members) {
+        let excess = over.get(d)!;
+        if (excess <= 1e-6) continue;
+        const run = ++this._bfsRun;
+        let head = 0, tail = 0;
+        seen[d] = run; steps[d] = 0; from[d] = -1; queue[tail++] = d;
+        while (head < tail && excess > 1e-6) {
+          const cur = queue[head++];
+          const lacks = cur !== d && group.get(cur) === first ? -over.get(cur)! : 0;
+          if (lacks > 1e-6) {
+            const take = excess < lacks ? excess : lacks;
+            over.set(cur, over.get(cur)! + take);
+            doorLoad[cur] += take; room[cur] -= take;
+            doorLoad[d] -= take; room[d] += take;
+            excess -= take;
+            for (let t = cur; t !== d; t = from[t]) raw[t] += take;
+          }
+          if (steps[cur] >= SPILL_RADIUS * 3) continue;
+          for (let k = 0; k < 4; k++) {
+            const ni = nb[cur * 4 + k];
+            if (ni < 0 || ni >= n || seen[ni] === run) continue;
+            seen[ni] = run; steps[ni] = steps[cur] + 1; from[ni] = cur; queue[tail++] = ni;
+          }
+        }
+        over.set(d, excess);
+      }
+    }
   }
 
   /**
