@@ -51,6 +51,7 @@ export function serialize(world: World): WorldSnapshot {
     connections: world.connections.map((c) => ({ kind: c.kind, tile: c.tile, ...(c.unlockAt ? { unlockAt: c.unlockAt } : {}) })),
     ...(world.eventClock ? { eventClock: { ...world.eventClock } } : {}),
     ...(world.lastEvent ? { lastEvent: { ...world.lastEvent } } : {}),
+    ...(world.cutOff.size > 0 ? { cutOff: [...world.cutOff] } : {}),
     ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
     ...(packDistrictPatches(world) ? { districtPatches: packDistrictPatches(world)! } : {}),
     ...(world.annex ? { annex: packAnnex(world)! } : {}),
@@ -139,6 +140,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   // Outside connections: as saved, or (a save from before them) worked out from the loaded map.
   world.connections = snapshot.connections ? cleanConnections(snapshot.connections, snapshot.width, snapshot.height) : generateConnections(world);
   world.eventClock = snapshot.eventClock ? { ...snapshot.eventClock } : null;
+  world.cutOff = new Set(Array.isArray(snapshot.cutOff) ? snapshot.cutOff.filter((i) => Number.isInteger(i) && i >= 0 && i < snapshot.width * snapshot.height) : []);
   world.districts = cleanDistricts(snapshot.namedDistricts, snapshot.width * snapshot.height);
   world.districtOwn = unpackDistrictPatches(world, snapshot.districtPatches);
   world.annex = unpackAnnex(world, snapshot.annex);

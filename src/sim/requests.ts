@@ -738,7 +738,21 @@ export function meetRequest(world: World, req: OpenRequest): void {
   if (reward > 0) changePc(world, reward, 'requestMet');
   restAfter(world, req, false);
   if (n?.once) world.politics.requestNotBefore[req.kind] = Number.MAX_SAFE_INTEGER;   // once per city
-  world.events.emit('requestMet', payload(req));
+  world.events.emit('requestMet', { ...payload(req), reward, openedTick: req.openedTick });
+}
+
+/** The building a request of `kind` asks for, if it asks for one (CommandHistory: which step met it). */
+export function requestBuilding(kind: string): number | undefined {
+  return kind === 'airport' ? BUILDING_AIRPORT : SERVICE_OF[kind];
+}
+
+/**
+ * The step that met a request was undone: its reward goes back (audit 2026-12-24: build the airport, collect
+ * 250 PC, undo, keep the PC and get the money back). A once-per-city kind may be asked again.
+ */
+export function takeBackReward(world: World, kind: string, reward: number): void {
+  if (reward > 0) changePc(world, -reward, 'requestMet');
+  if (requestConfig().kinds[kind]?.once) delete world.politics.requestNotBefore[kind];
 }
 
 /** Close an open request as missed, charging its penalty (never into debt). */

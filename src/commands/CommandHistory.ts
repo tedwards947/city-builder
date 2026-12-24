@@ -2,6 +2,8 @@ import type { Command } from './Command';
 import type { World } from '../sim/World';
 import { NOT_PLAYER_ACTION } from '../sim/politics';
 import { BatchCommand } from './BatchCommand';
+import { PlaceBuildingCommand } from './PlaceBuildingCommand';
+import { requestBuilding, takeBackReward } from '../sim/requests';
 import { roadSnapshot, cutOffSince, type RoadSnapshot, type CutOffBuilding } from '../sim/roadCutoff';
 
 const MAX_STACK = 200;
@@ -31,6 +33,11 @@ export class CommandHistory {
   private roadBefore: RoadSnapshot | null = null;
   private cutCache: { edits: number; list: CutOffBuilding[] } | null = null;
 
+  // The tick each step on the stack was made at, and the request rewards a step earned: undoing the step that
+  // met a request takes the reward back (and is refused if the city no longer has it).
+  private readonly madeAt = new WeakMap<Command, number>();
+  private readonly earned = new Map<Command, { kind: string; reward: number }[]>();
+
   constructor(world: World) {
     this.world = world;
     world.events.on('pcChanged', p => {
@@ -40,6 +47,28 @@ export class CommandHistory {
       this.pcDelta += p.delta as number;
       if (p.tx !== undefined) { this.pcTx = p.tx as number; this.pcTy = p.ty as number; }
     });
+    world.events.on('requestMet', p => this._noteReward(p.kind as string, (p.reward as number | undefined) ?? 0, (p.openedTick as number | undefined) ?? 0));
+  }
+
+  /**
+   * A request was met: the reward belongs to the building placed since it was asked, the newest of the kind it
+   * asked for, else the newest of any kind. A request no building on the stack met (traffic, blight, a need that
+   * went away) is nobody's.
+   */
+  private _noteReward(kind: string, reward: number, openedTick: number): void {
+    if (reward <= 0) return;
+    const wanted = requestBuilding(kind);
+    let any: Command | null = null;
+    for (let k = this.stack.length - 1; k >= 0; k--) {
+      const step = this.stack[k];
+      if ((this.madeAt.get(step) ?? -1) < openedTick) break;
+      const placed = (step instanceof BatchCommand ? step.members : [step]).filter((c): c is PlaceBuildingCommand => c instanceof PlaceBuildingCommand);
+      if (placed.length === 0) continue;
+      any ??= step;
+      if (wanted !== undefined && placed.some((c) => c.buildingKind === wanted)) { any = step; break; }
+      if (wanted === undefined) break;
+    }
+    if (any) this.earned.set(any, [...(this.earned.get(any) ?? []), { kind, reward }]);
   }
 
   private _pcReset(): void {
@@ -125,11 +154,14 @@ export class CommandHistory {
     this.beforeChange?.();
     const cmd = this.stack[this.stack.length - 1];
     if (!cmd) return null;
-    const owed = cmd.undoPcCost(this.world);
+    const rewards = this.earned.get(cmd) ?? [];
+    const owed = cmd.undoPcCost(this.world) + rewards.reduce((s, r) => s + r.reward, 0);
     if (owed > 0 && owed > this.world.budget.politicalCapital) return 'politicalCapital';
     this.stack.pop();
     this._pcReset();
     cmd.undo(this.world);
+    for (const r of rewards) takeBackReward(this.world, r.kind, r.reward);
+    this.earned.delete(cmd);
     this.changes++;
     this._pcReport(true);
     this.redoStack.push(cmd);
@@ -149,7 +181,8 @@ export class CommandHistory {
       this.changes++;
       this._roadReport(before);
       this.stack.push(cmd);
-      if (this.stack.length > MAX_STACK) this.stack.shift();
+      this.madeAt.set(cmd, this.world.tick);
+      if (this.stack.length > MAX_STACK) this.earned.delete(this.stack.shift()!);
     }
     this._pcReport(false);
   }
@@ -173,7 +206,8 @@ export class CommandHistory {
 
   private _push(cmd: Command): void {
     this.stack.push(cmd);
-    if (this.stack.length > MAX_STACK) this.stack.shift();
+    this.madeAt.set(cmd, this.world.tick);
+    if (this.stack.length > MAX_STACK) this.earned.delete(this.stack.shift()!);
     this.redoStack.length = 0;
   }
 }

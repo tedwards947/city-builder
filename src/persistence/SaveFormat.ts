@@ -49,6 +49,8 @@ export interface SaveMeta {
   tick: number;
   population: number;
   money: number;
+  /** The version and commit that wrote it (src/version.ts). Added without a version bump: missing = older. */
+  build?: string;
   // Optional — informational only. Terrain is restored from saved bytes,
   // not regenerated, so these don't affect loading.
   mapSettings?: {
@@ -125,6 +127,8 @@ export interface WorldSnapshot {
    * those cities are named afresh once districts are on for them.
    */
   namedDistricts?: { tile: number; name: number; day: number; gone?: number }[];
+  /** world.cutOff (sim/politics.ts markCutOff): tile indices. Added without a version bump: missing = none. */
+  cutOff?: number[];
   /**
    * world.districtOwn (sim/districts.ts): the districts' outlines, as the patch size and runs of (owner, count)
    * over the patches, owner an index into namedDistricts or -1. Added without a version bump: missing (or made

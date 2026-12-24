@@ -53,7 +53,12 @@ import { SaveManager } from './persistence/SaveManager';
 import { writeLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
-import { crossingFrom } from './sim/connections';
+import { crossingFrom, freewayLockAt } from './sim/connections';
+import { CrashScreen } from './ui/CrashScreen';
+import { crashDetails, notOurs } from './crash/report';
+import { keepCity } from './crash/keepCity';
+import { downloadSave } from './persistence/download';
+import { VERSION_LABEL } from './version';
 import { startCentre } from './render/startView';
 import { applyView, leaveViewFor, rememberView, savedViewOf, viewOfCamera, writeLeaveView, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
@@ -376,6 +381,9 @@ const PLAY_ZOOM = camera.zoom;
  * screen) until the player starts or loads a city themselves.
  */
 let autosaveHeld = false;
+/** Set once the loop has died: nothing more is drawn, ticked or saved over the city. */
+let crashed = false;
+let cityStartedAt = performance.now();
 /** How loud the sound effects are while the title is up, as a share of the player's own FX level (owner, 2026-11-19). */
 const TITLE_FX = 0.4;
 /** Whether the title screen is up. */
@@ -387,6 +395,7 @@ let titleUp = wantTitle({
 /** The player's own city, loaded and held while the title shows (null: there is none). */
 let savedWorld: World | null = null;
 const tour = new CameraTour(camera, () => findTourSpots(state.world));
+document.getElementById('title-version')!.textContent = VERSION_LABEL;
 const titleScreen = new TitleScreen({
   onContinue: () => {
     if (!savedWorld) return;
@@ -438,6 +447,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
   state.world     = world;
+  cityStartedAt   = performance.now();
   state.history   = new CommandHistory(world);
   // Systems carry per-game state, so every new or loaded world gets a fresh set.
   const sim = createSystems();
@@ -684,6 +694,12 @@ function notifyRejected(reason: FailReason): void {
   const now = performance.now();
   if (now - (lastRejectToast[reason] ?? -Infinity) < REJECT_TOAST_MS) return;
   lastRejectToast[reason] = now;
+  // A freeway point still locked: say when it opens, and that the town does not need it (an island's only link).
+  const lockedUntil = reason === 'reservedFreeway' ? freewayLockAt(state.world, hoverTile ? state.world.grid.idx(hoverTile.tx, hoverTile.ty) : null) : 0;
+  if (lockedUntil) {
+    toastPanel.showToast(t('ui.toast.cantBuildTitle'), t('ui.toast.reservedFreewayLocked', { n: lockedUntil.toLocaleString('en-US') }), 'warning', undefined, { ms: 15000, full: true });
+    return;
+  }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
     reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
@@ -1109,7 +1125,7 @@ window.addEventListener('keydown', (e) => {
   // the title), and no key plays the city behind it.
   const dialog = openDialog();
   if (dialog) {
-    if (e.key === 'Escape') dialog.querySelector<HTMLButtonElement>('#ng-cancel, #sl-cancel, #tutorial-cancel, #capstone-clear-no')?.click();
+    if (e.key === 'Escape') dialog.querySelector<HTMLButtonElement>('#ng-cancel, #sl-cancel, #tutorial-cancel, #capstone-clear-no, #crash-close')?.click();
     return;
   }
   // Never steal keys from text fields (seed input, etc.).
@@ -1404,7 +1420,61 @@ function hudChanged(panning: boolean): boolean {
 const PAN_STILL_MS = 100;
 let pannedAt = -Infinity;
 let lastPanAt = 0;
+const crashScreen = new CrashScreen();
+const reportText = (err: unknown): string => crashDetails(err, {
+  userAgent: navigator.userAgent,
+  screen: `${screen.width}x${screen.height}, window ${window.innerWidth}x${window.innerHeight}, x${window.devicePixelRatio}`,
+  map: `${state.world.grid.width}x${state.world.grid.height}`,
+  language: document.documentElement.lang,
+});
+/** Save to file from the crash screen: the city as it is, or failing that the autosave as stored. */
+async function crashSaveToFile(): Promise<void> {
+  const name = t('ui.saveLoad.defaultCityName');
+  const world = titleUp && savedWorld ? savedWorld : state.world;
+  let text: string;
+  try { text = manager.exportGame(world, name); }
+  catch {
+    const stored = await manager.loadGame(AUTOSAVE_SLOT);
+    if (!stored) throw new Error('No autosave.');
+    text = manager.exportGame(stored, name);
+  }
+  downloadSave(text, name);
+}
+function fatal(err: unknown): void {
+  if (crashed) return;
+  crashed = true;
+  console.error(err);
+  try { setSpeed(0); } catch { /* the screen matters more */ }
+  crashScreen.show(reportText(err), true, crashSaveToFile);
+  void keepCity({
+    canSave: !titleUp && !autosaveHeld,
+    ranMs: performance.now() - cityStartedAt,
+    held: async () => {
+      const slots = (await manager.listSlots()).map((s) => s.slot);
+      return { autosave: slots.includes(AUTOSAVE_SLOT), backup: slots.includes(AUTOSAVE_BACKUP_SLOT) };
+    },
+    backUp: () => manager.copySlot(AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT),
+    check: () => { manager.importGame(manager.exportGame(state.world, AUTOSAVE_NAME)); },
+    save: () => manager.saveGame(state.world, AUTOSAVE_SLOT, AUTOSAVE_NAME),
+  }).then((kept) => crashScreen.kept(kept));
+}
+// An error elsewhere (a click or key handler, a promise): the game goes on; say so once per error, a few at most.
+const told = new Set<string>();
+function smallError(err: unknown, message: string, file = ''): void {
+  if (crashed || notOurs(err, message, file) || told.has(message) || told.size >= 3) return;
+  told.add(message);
+  const details = reportText(err ?? message);
+  toastPanel.showToast(t('ui.crash.title'), t('ui.crash.toast'), 'alert', undefined, { full: true, onClick: () => crashScreen.show(details, false, crashSaveToFile) });
+}
+window.addEventListener('error', (e) => smallError(e.error, e.message, e.filename));
+window.addEventListener('unhandledrejection', (e) => smallError(e.reason, String((e.reason as Error | undefined)?.message ?? e.reason)));
+
 function frame(now: number): void {
+  if (crashed) return;
+  try { runFrame(now); } catch (err) { fatal(err); }
+}
+/** One turn of the loop; it asks for the next at its end. */
+function runFrame(now: number): void {
   const pd = keyPan.direction(performance.now());
   if ((pd.x !== 0 || pd.y !== 0) && !panBlocked()) { const st = panStep(pd, Math.min(0.05, (now - lastPanAt) / 1000)); camera.panBy(-st.x, -st.y); }   // (the loop may have slept: one frame's step at most)
   lastPanAt = now;
@@ -1794,7 +1864,7 @@ function updatePanels(now: number): void {
 // That save does not land before a refresh or a closed tab is gone (IndexedDB is asynchronous), so the
 // camera view is also kept synchronously in localStorage for the autosave it goes with (savedView.ts).
 function saveOnLeave(): void {
-  if (titleUp || autosaveHeld) return;
+  if (titleUp || autosaveHeld || crashed) return;
   // First, the copy that cannot be lost: localStorage is synchronous, IndexedDB's write often is not done before the page is gone.
   try { writeLeaveSave(titleStore, manager.exportGame(state.world, AUTOSAVE_NAME)); } catch (err) { console.warn('Could not keep the city on leaving:', err); }
   const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT);
@@ -1803,7 +1873,7 @@ function saveOnLeave(): void {
 }
 // The language switcher saves a city in play and waits for it before it reloads (ui/LanguagePicker.ts).
 setLiveCitySave(async () => {
-  if (titleUp || autosaveHeld) { return true; }   // nothing of the player's to keep
+  if (titleUp || autosaveHeld || crashed) { return true; }   // nothing of the player's to keep, or it was kept at the crash
   const ok = await autosave.saveNow();
   if (ok) { const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT); if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt); }
   return ok;

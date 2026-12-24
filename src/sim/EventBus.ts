@@ -95,7 +95,8 @@ export type CityEvents = {
   // Resident requests (emitted by RequestSystem). The area is a tile rect;
   // `deadlineTick` is when it fails if not met.
   requestOpened: { id: number; kind: string; x0: number; y0: number; x1: number; y1: number; deadlineTick: number };
-  requestMet:    { id: number; kind: string; x0: number; y0: number; x1: number; y1: number; deadlineTick: number };
+  /** `reward`: the PC paid; `openedTick`: when it was asked (CommandHistory takes the reward back if the step that met it is undone). */
+  requestMet:    { id: number; kind: string; x0: number; y0: number; x1: number; y1: number; deadlineTick: number; reward?: number; openedTick?: number };
   requestFailed: { id: number; kind: string; x0: number; y0: number; x1: number; y1: number; deadlineTick: number };
   // Healthcare
   deathEvent:       { tx: number; ty: number };

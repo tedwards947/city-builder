@@ -243,6 +243,7 @@
       /* One toast at a time (ui/ToastPanel.ts; the rest wait their turn), its message cut to two lines: about 64px of lane, which the panes leave free. */
       body.hud-touch:not(.tools-hidden) #toast-container { z-index: 54; }   /* under the open toolbar and its fly-out (#hud is 55), whose buttons it would cover */
       body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
+      body.hud-touch #toast-container .toast.go { padding-right: 28px; }   /* room for the arrow */
       body.hud-touch #toast-container .toast > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       body.hud-touch #toast-container .toast.toast-full > div:last-child { display: block; }   /* the first-plot hint: read whole */
       @media (orientation: landscape) { body.hud-touch #toast-container .toast.toast-full { max-width: 240px; } }   /* clear of the open toolbar */
@@ -606,6 +607,15 @@
     }
         #tutorial-modal .modal-actions { flex-wrap: wrap; }   /* long labels move to their own line, unbroken */
     #tutorial-modal .modal-actions .btn { white-space: nowrap; }
+    #title-version { position: absolute; right: 8px; bottom: 6px; font-size: 10px; color: #8d98a3; pointer-events: none; }
+    .tb-version { padding: 4px 8px 0; font-size: 10px; color: #8d98a3; text-align: right; }
+    #crash-modal { z-index: 1100; }
+    #crash-modal .modal-text { margin-bottom: 10px; }
+    #crash-modal .modal-text:empty { display: none; }
+    #crash-modal .crash-link { display: inline-block; margin-bottom: 10px; color: #8cc4ff; font-size: 13px; }
+    #crash-modal .crash-details { display: block; width: 100%; box-sizing: border-box; margin-bottom: 12px; background: #0c141e; color: #9fb0bc; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px; font: 10px/1.4 ui-monospace, monospace; resize: none; }
+    #crash-modal .modal-actions { flex-wrap: wrap; }
+    #crash-modal .modal-actions .btn { white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -726,6 +736,7 @@
 </div>
 <!-- ── Title screen (first launch of the day) ── -->
 <div id="title-screen" class="hidden">
+  <div id="title-version"></div>
   <div id="title-head">
     <div id="title-name" data-i18n="ui.title.name">Concretta</div>
     <div id="title-tagline" data-i18n="ui.title.tagline"></div>

@@ -3,7 +3,8 @@ import type { SaveManager } from '../persistence/SaveManager';
 import type { World } from '../sim/World';
 import type { SlotInfo } from '../persistence/SaveFormat';
 import { localeTag, t } from '../i18n';
-import { SAVE_FILE_EXTENSION, saveFileName } from '../persistence/SaveFile';
+import { SAVE_FILE_EXTENSION } from '../persistence/SaveFile';
+import { downloadSave } from '../persistence/download';
 
 const TOTAL_SLOTS = 5;
 
@@ -89,14 +90,7 @@ export class SaveLoadPanel {
     const name = prompt(t('ui.saveLoad.exportNamePrompt'), t('ui.saveLoad.defaultCityName'));
     if (name === null) return; // cancelled
     const text = this.manager.exportGame(this.getWorld(), name || t('ui.saveLoad.defaultCityName'));
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = saveFileName(name || t('ui.saveLoad.defaultCityName'));
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadSave(text, name || t('ui.saveLoad.defaultCityName'));
     this.hide();
   }
 

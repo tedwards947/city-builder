@@ -283,7 +283,8 @@ export function tileDisruption(world: World, tx: number, ty: number): Disruption
   return {
     displacedPopulation,
     pcCost: displacedPopulation * displacementPerResident(world, i),
-    pcReward: isAbandoned && dev > 0 ? dev * costs.abandonedBuildingReward : 0,
+    // No reward for a ruin the player made by taking its road away (markCutOff).
+    pcReward: isAbandoned && dev > 0 && !world.cutOff.has(i) ? dev * costs.abandonedBuildingReward : 0,
   };
 }
 
@@ -347,6 +348,46 @@ function chargeCutOff(world: World, q: PcQuote, tx: number, ty: number): number 
     addPart(q, 'displacement', z.tx, z.ty, -(pop * displacementPerResident(world, zi)));
   }
   return residents;
+}
+
+/**
+ * Remember the shops and industry among `tiles` (as zonesCutOffByRoadLoss lists them) as cut off by the player:
+ * taking their road costs nothing, so clearing the ruins they become must pay nothing either (audit 2026-12-24:
+ * cut a street, wait, clear 55 ruins, +179 PC). Homes are left out: cutting them off is charged up front.
+ * Returns the tiles newly marked, for the command's undo (unmarkCutOff).
+ */
+export function markCutOff(world: World, tiles: readonly { tx: number; ty: number }[]): number[] {
+  const out: number[] = [];
+  for (const z of tiles) {
+    const i = world.grid.idx(z.tx, z.ty);
+    if (world.layers.zone[i] === ZONE_R || world.layers.zone[i] === ZONE_NONE || world.cutOff.has(i)) continue;
+    world.cutOff.add(i);
+    out.push(i);
+  }
+  return out;
+}
+
+export function unmarkCutOff(world: World, tiles: readonly number[]): void {
+  for (const i of tiles) world.cutOff.delete(i);
+}
+
+/**
+ * Once a game day: forget a marked tile that has been cleared, or that has a street or avenue again and is not a
+ * ruin (it recovered or never fell: blight there later is real blight). A ruin stays marked even with its road back.
+ */
+export function pruneCutOff(world: World): void {
+  if (world.cutOff.size === 0) return;
+  const { grid, layers } = world;
+  for (const i of world.cutOff) {
+    if (layers.zone[i] === ZONE_NONE || layers.devLevel[i] === 0) { world.cutOff.delete(i); continue; }
+    if (layers.abandoned[i] !== 0) continue;
+    const lot = world.lotTilesAt(i);
+    const served = (lot.length > 0 ? lot : [i]).some((t) => {
+      const x = t % grid.width, y = (t - x) / grid.width;
+      return N4.some(([dx, dy]) => grid.inBounds(x + dx, y + dy) && isAccessRoad(layers.roadClass[grid.idx(x + dx, y + dy)]));
+    });
+    if (served) world.cutOff.delete(i);
+  }
 }
 
 // ── Nuisance (unpopular things near homes) ───────────────────────────────────
