@@ -103,6 +103,9 @@ export function lotProblems(world: World, i: number): ProblemKind[] {
   return out;
 }
 
+/** The radius (px) of the marks on an empty lot, tiles `ts` px across: at least 7, and two side by side still fit the lot. */
+export const emptyLotBadgeRadius = (ts: number): number => Math.min(ts * 0.24, Math.max(7, ts * 0.18));
+
 /** Lots this far apart (in tiles, either axis) still belong to one district, so a road does not split it. */
 const REACH = 2;
 let marks = new Uint8Array(0);

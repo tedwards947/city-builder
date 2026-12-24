@@ -11,6 +11,7 @@
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
+import { drawFireArrow, drillFireTile, fireArrowAt } from './fireArrow';
 import { drawRiskSpots, VIEW_RISK, RISK_COLOUR } from './riskSpots';
 import { CoverageView, isCoverageOverlay, COVER_IN_COLOUR, COVER_OUT_COLOUR, COVER_FULL_COLOUR, type CoverageOverlay } from './coverageView';
 import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
@@ -65,7 +66,7 @@ import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, draw
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar } from './clay/roads';
 import { drawBigLot, beginBigLotFrame, planBigLot, bigLotRise, MAX_LOT_RISE, drawPairLot, pairSprite, planPair, pairRise } from './clay/bigLots';
 import { trafficVolume, shownRoadLoad } from '../sim/TrafficData';
-import { findProblemClusters, drawProblemBadge, pinRadius, crimeProblem, healthProblem, lotProblemMask, CRIME_BADGE_MIN, SICKNESS_BADGE_MIN, type ProblemCluster, type BadgeKind } from './clay/problemPins';
+import { emptyLotBadgeRadius, findProblemClusters, drawProblemBadge, pinRadius, crimeProblem, healthProblem, lotProblemMask, CRIME_BADGE_MIN, SICKNESS_BADGE_MIN, type ProblemCluster, type BadgeKind } from './clay/problemPins';
 import { drawCommuteRoutes } from './clay/commuteRoute';
 import { BALANCE } from '../data/balance';
 import { ZONE_NONE, ZONE_R, ROAD_NONE, ROAD_STREET, ROAD_AVENUE, VEG_NONE, BUILDING_NONE } from '../sim/constants';
@@ -248,6 +249,7 @@ const TRAFFIC_MIN_TILE = 12;
 const TRAFFIC_FULL_TILE = 20;
 /** Tile size (px) from which problems show as a badge per building; below it, one pin per district. */
 const PROBLEM_BADGE_MIN_TILE = 30;
+const REDUCED_MOTION = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 /** A near-miss freeway pin's pulse, one ring out every this many ms. */
 const FREEWAY_PULSE_MS = 1400;
 /** Below this tile size, districts of one or two lots get no pin. */
@@ -465,6 +467,13 @@ export class CanvasRenderer {
     this._drawRequests(ctx, world, camera, ts, options.requestOutcomes ?? [], now);
     for (const h of options.areaHighlights ?? []) { this._drawAreaHighlight(ctx, camera, ts, h); if (h.alpha > 0) noteMotion(MOTION_FPS); }   // it fades
     if (districtView) this._districtMap.drawNames(ctx, world, camera, cw, ch);   // over the pins
+    // The tutorial's fire drill: an arrow to the building that burns.
+    const drill = drillFireTile(world);
+    if (drill >= 0) {
+      const gw = world.grid.width, x = camera.worldToScreenX((drill % gw) * TILE_SIZE), y = camera.worldToScreenY(Math.floor(drill / gw) * TILE_SIZE);
+      drawFireArrow(ctx, fireArrowAt(x, y, ts, camera.viewportW, camera.viewportH), Math.max(34, Math.min(56, ts * 0.9)), now, REDUCED_MOTION?.matches === true);
+      noteMotion(MOTION_FPS);
+    }
 
     // 4. The inspected lot's trips to work and shops (or to homes), along the roads.
     if (tool === 'inspect' && hoverTile && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) {
@@ -1086,11 +1095,13 @@ export class CanvasRenderer {
         const i = utilityQueue[q], tiles = quarters(i), { w, h } = size(i), SX = ts * w, SY = ts * h, x = utilityQueue[q + 1], y = utilityQueue[q + 2];
         let m = 0;
         for (const k of tiles) m |= lotProblemMask(world, k);
-        if (m & 64) { badge(x + SX * 0.5, y + SY * 0.8, r, 'road', 1); continue; }
+        // An empty lot has no building to keep clear: its marks sit in the middle, big enough to read on a phone.
+        const empty = world.layers.devLevel[i] === 0, br = empty ? emptyLotBadgeRadius(ts) : r, by = y + SY * (empty ? 0.5 : 0.8);
+        if (m & 64) { badge(x + SX * 0.5, by, br, 'road', 1); continue; }
         // Side by side, as far apart as on a 1×1 lot.
         const power = (m & 4) !== 0, water = (m & 8) !== 0;
-        if (power) badge(x + SX * 0.5 - (water ? ts * 0.16 : 0), y + SY * 0.8, r, 'power', 1);
-        if (water) badge(x + SX * 0.5 + (power ? ts * 0.12 : 0), y + SY * 0.8, r, 'water', 1);
+        if (power) badge(x + SX * 0.5 - (water ? empty ? br : ts * 0.16 : 0), by, br, 'power', 1);
+        if (water) badge(x + SX * 0.5 + (power ? empty ? br : ts * 0.12 : 0), by, br, 'water', 1);
         if (m & 32) badge(x + SX * 0.85, y + SY * 0.5, r, 'cutoff', 1);
         else if (m & 16) badge(x + SX * 0.85, y + SY * 0.5, r, 'commute', 1);
       }
