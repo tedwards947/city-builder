@@ -53,6 +53,8 @@ import { SaveManager } from './persistence/SaveManager';
 import { writeLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
+import { crossingFrom } from './sim/connections';
+import { startCentre } from './render/startView';
 import { applyView, leaveViewFor, rememberView, savedViewOf, viewOfCamera, writeLeaveView, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
 import { SoundEffects } from './audio/SoundEffects';
@@ -466,6 +468,9 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
     const home = world.annex ? annexPlots(world).find((q) => q.owned) : undefined;
     if (home) camera.centerOnTile(home.tile % world.grid.width, Math.floor(home.tile / world.grid.width));
     else camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
+    // Once the HUD is laid out (and the title gone), a new city turns to the end of its highway.
+    const end = roadEnds.get(world);
+    if (end !== undefined) requestAnimationFrame(() => { if (state.world === world) showRoadEnd(world, end); });
   }
   landPanel.setView(false);
   tutorial.attach(world, camera);
@@ -474,6 +479,38 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
     showLoadNotes(world);
     for (const notice of afterTitle.splice(0)) notice();
   }
+}
+
+/** Each new city's highway end (the tile the player builds on from), for its opening view. */
+const roadEnds = new WeakMap<World, number>();
+function noteRoadEnd(world: World, highway: number[]): void {
+  // An island has no highway: it opens where the freeway's crossing comes ashore, for the player to bridge.
+  const end = highway.at(-1) ?? (world.annex ? world.connections.map((c) => crossingFrom(world, c)).find((line) => line.length > 0)?.at(-1) : undefined);
+  if (end !== undefined) roadEnds.set(world, end);
+}
+
+/** Open on the road's end, clear of the HUD, the toolbar and the first toast, with the owned land filling the screen. */
+function showRoadEnd(world: World, end: number): void {
+  const mask = ownedMask(world);
+  if (!mask) return;
+  const width = world.grid.width, w = camera.viewportW, h = camera.viewportH;
+  let sx = 0, sy = 0, n = 0;
+  for (let i = 0; i < mask.length; i++) if (mask[i]) { sx += i % width; sy += Math.floor(i / width); n++; }
+  // A desktop's panels are round the edges: the middle of the screen is clear.
+  let clear = { left: w * 0.2, top: h * 0.25, right: w * 0.8, bottom: h * 0.75 };
+  if (document.body.classList.contains('hud-touch')) {
+    const box = (id: string): DOMRect | null => { const r = document.getElementById(id)?.getBoundingClientRect(); return r && r.width ? r : null; };
+    const stats = box('citystats'), bar = box('toolbar');
+    // Below the HUD (on a landscape phone it is off to one side), left of the open toolbar, above the toast and music.
+    const toast = box('toast-container');   // the first-plot toast, shown by now: taller in some languages and widths
+    const floor = toast && toast.height && toast.top > h / 3 ? Math.min(h - 150, toast.top) : h - 150;
+    clear = { left: 24, top: (w > h ? 56 : stats?.bottom ?? 120) + 24, right: (bar ? bar.left : w) - 24, bottom: floor - 24 };
+  }
+  camera.zoom = Math.max(camera.zoom, 1);
+  const tile = (tx: number, ty: number) => Projection.tileToWorld(tx + 0.5, ty + 0.5);
+  const c = startCentre(tile(end % width, Math.floor(end / width)), tile(sx / n, sy / n), { w, h }, clear, camera.zoom);
+  camera.x = c.x - w / (2 * camera.zoom);
+  camera.y = c.y - h / (2 * camera.zoom);
 }
 
 /** Put the camera back where `world` was saved, if its save kept a view (Continue over the player's own city, toured behind the title). */
@@ -583,7 +620,7 @@ const newGameDialog = new NewGameDialog((opts) => {
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
   if (!opts.blank) world.startDay = BALANCE.calendar.newGameStartDay;   // spring; the tutorial keeps 1 Jan
-  if (!opts.blank) startAnnex(world);   // one plot owned (not with ?annex=off), the highway laid from the edge
+  if (!opts.blank) noteRoadEnd(world, startAnnex(world));   // one plot owned (not with ?annex=off), the highway laid from the edge
   startGame(world);
   // Once for each new city with land to buy: why the land round it is dimmed, and that its price is something to save toward
   // (PM 2026-12-24). A click opens the Land view.
@@ -596,7 +633,7 @@ const newGameDialog = new NewGameDialog((opts) => {
 // (`true`: if the title screen is up, it stays up.)
 const firstWorld = new World(256, 256, 42, { vegAmount: 'low' });
 firstWorld.startDay = BALANCE.calendar.newGameStartDay;
-startAnnex(firstWorld);   // a new city like any other, if the player ends up in it (no save, no title)
+noteRoadEnd(firstWorld, startAnnex(firstWorld));   // a new city like any other, if the player ends up in it (no save, no title)
 startGame(firstWorld, true);
 
 // ── Input ─────────────────────────────────────────────────────────────────────

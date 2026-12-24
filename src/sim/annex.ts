@@ -412,8 +412,9 @@ export function plots(world: World): PlotInfo[] {
  * just generated (the highway point decides where). Does nothing, and leaves the whole map owned, unless
  * annexing is on.
  */
-export function startAnnex(world: World): void {
-  if (!annexEnabled()) { world.annex = null; return; }
+/** Returns the highway tiles laid from the edge, edge first (layEdgeHighway). */
+export function startAnnex(world: World): number[] {
+  if (!annexEnabled()) { world.annex = null; return []; }
   // The ground first; then the trees are made to fit it; then the plots, whose borders follow the field grid in farmland.
   const grid = patchGrid(world), ground = makeGround(world, grid);
   fitTrees(world, { ...grid, ground });
@@ -455,8 +456,9 @@ export function startAnnex(world: World): void {
   }
   a.startShare = ownedLandShare(a, info);
   a.version++;
-  layEdgeHighway(world);
+  const laid = layEdgeHighway(world);
   layCountryside(world);   // country roads and farmsteads on the land still to buy (sim/countryRoads.ts)
+  return laid;
 }
 
 /**

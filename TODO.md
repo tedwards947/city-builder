@@ -167,6 +167,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
 9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): _Done_ (#956, #961, and the HUD label "◆ Political capital", sized to the screen).
 10. **Annexing on phones** (PM, 2026-12-24): _Checked_ at 320 / 375 / 430 px. Fixed: a double tap on Buy bought the plot; the HUD fold arrow overlapped the ◆. Reported to the PM: Land view price visibility on narrow screens, coverage legend and price label under the open toolbar.
+12. **New city's opening view** (PM, 2026-12-24): _Done:_ opens with the highway's end (an island's landing) clear of the HUD, toolbar and first toast.
 
 ## ENGINEER 3
 
