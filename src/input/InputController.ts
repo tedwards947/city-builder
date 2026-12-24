@@ -522,6 +522,12 @@ export class InputController {
     return null;
   }
 
+  /**
+   * A stroke is being painted or waits for ✓: its tiles are in the city but may yet be taken back, so whatever
+   * judges what has been built (the tutorial) should wait.
+   */
+  get strokeOpen(): boolean { return this.stroke !== null; }
+
   /** ✓: place what was aimed at, or lay the dragged plan (one undo step, as a mouse's would be). */
   confirmAim(): void {
     const a = this.aim;

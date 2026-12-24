@@ -292,6 +292,8 @@
     /* Tutorial (src/ui/TutorialCard.ts): the card, and the soft pulse on what the step points at. */
     .tut-card { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; width: min(520px, calc(100vw - 32px)); box-sizing: border-box; background: rgba(10,18,28,0.94); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; padding: 12px 14px 12px; color: #dfe7ee; box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
     .tut-card[hidden] { display: none; }
+    /* On a phone the messages sit above the tutorial card rather than under it (ui/cardPlacement.ts). */
+    @media (max-width: 600px), (max-height: 500px) { body.hud-touch.tut-lift #toast-container { top: auto !important; bottom: var(--tut-lift) !important; } }
     .tut-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
     .tut-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: #8aa; font-weight: 600; }
     .tut-count { font-size: 11px; color: #8aa; font-variant-numeric: tabular-nums; }
