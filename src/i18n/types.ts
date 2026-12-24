@@ -664,7 +664,7 @@ export interface TranslationSchema {
     tips: { title: string; request: string; charge: string; jam: string };
     tutorial: {
       label: string; count: string; skip: string; back: string; next: string; skipAll: string; startCity: string; keepPractising: string; askCancel: string;
-      note: { undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string };
+      note: { undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string; roomForPlants: string };
       progress: { streets: string; lots: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };
       /** The first real city's checklist (tutorial/steps.ts FIRST_CITY_STEPS). */
       check: { street: string; homes: string; utilities: string; jobs: string; fire: string; done: string; title: string; next: string; close: string; jobsHint: string; fireHint: string };

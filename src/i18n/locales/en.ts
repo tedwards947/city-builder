@@ -867,6 +867,7 @@ export const en: TranslationSchema = {
         pressPlay: "Press 1× to let time run.",
         tooClose: "Factories this close will pollute those homes. Undo, or see what happens.",
         roomForStation: "Draw a short street if you need room.",
+        roomForPlants: "No room left beside your street. Draw more street, then build the plants beside it.",
       },
       progress: {
         streets: "Street tiles",
@@ -875,8 +876,8 @@ export const en: TranslationSchema = {
         watered: "Homes with water",
         sewered: "Homes with sewage",
         residents: "Residents",
-        shops: "Shop tiles",
-        industry: "Industry tiles",
+        shops: "Commercial tiles",
+        industry: "Industrial tiles",
       },
       check: {
         street: "Street from the highway",

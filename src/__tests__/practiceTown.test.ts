@@ -114,6 +114,25 @@ describe('the practice town\'s step list', () => {
     expect(step('why').done(w, newTutorialUi())).toBe(true);
   });
 
+  it('utilities: lots along the whole street leave no room for a plant, and the card says to draw more street', () => {
+    const w = buildTutorialMap();
+    beginTutorial(w);
+    const sim = startSim(w);
+    const path = streetPath(w)!.path!;
+    for (const [x, y] of path) sim.history.run(new BuildRoadCommand(x, y, ROAD_STREET));
+    expect(step('utilities').notes!(w)).toEqual([]);
+    // Zone every free tile that touches the street.
+    for (const [x, y] of path) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) sim.history.run(new PaintZoneCommand(x + dx, y + dy, ZONE_R));
+    expect(step('utilities').notes!(w)).toEqual(['roomForPlants']);
+    expect((step('utilities').point as (w: World) => string[])(w)).toContain('street');
+    expect(t('ui.tutorial.note.roomForPlants')).toContain('Draw more street');
+    // More street past the lots makes room again.
+    const [lx, ly] = path[path.length - 1], [px, py] = path[path.length - 2];
+    for (let s = 2; s <= 5; s++) sim.history.run(new BuildRoadCommand(lx + (lx - px) * s, ly + (ly - py) * s, ROAD_STREET));
+    expect(step('utilities').notes!(w)).toEqual([]);
+    expect((step('utilities').point as (w: World) => string[])(w)).not.toContain('street');
+  });
+
   it('utilities: a plant that touches no road supplies nothing, and the card says which', () => {
     const { w, sim, run, x0, y } = town();
     expect(run(new PlaceBuildingCommand(x0 + 2, y - 6, BUILDING_POWER_PLANT))).toBe(true);

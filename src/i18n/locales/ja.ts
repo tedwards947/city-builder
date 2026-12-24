@@ -869,6 +869,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         pressPlay: "1× を押して時間を進めてください。",
         tooClose: "工場がこれほど近いと、その住宅が汚染されます。元に戻すか、どうなるか見てみましょう。",
         roomForStation: "場所がなければ、短い通りを引いてください。",
+        roomForPlants: "通り沿いに空きがありません。通りを延ばして、その横に施設を建ててください。",
       },
       progress: {
         lots: "住宅地のマス",
@@ -877,7 +878,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         watered: "水の通った住宅",
         sewered: "下水の通った住宅",
         residents: "住民",
-        shops: "店のマス",
+        shops: "商業地のマス",
         industry: "工業のマス",
       },
       check: {

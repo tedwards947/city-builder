@@ -1095,6 +1095,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         pressPlay: "按 1× 让时间流动。",
         tooClose: "工厂离得这么近，会污染那些住宅。可以撤销，或者看看会怎样。",
         roomForStation: "如果没有空地，就修一小段街道。",
+        roomForPlants: "街道两旁已经没有空地了。再修一段街道，然后把设施建在街道旁边。",
       },
       progress: {
         lots: "住宅区格数",
@@ -1103,7 +1104,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         watered: "通水的住宅",
         sewered: "接入污水处理的住宅",
         residents: "居民",
-        shops: "商店格",
+        shops: "商业区格",
         industry: "工业格",
       },
       check: {

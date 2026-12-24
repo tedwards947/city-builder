@@ -16,7 +16,8 @@ import {
   BUILDING_FIRE,
   BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
 } from '../sim/constants';
-import { coveredBy, touchesAccessRoad } from '../sim/serviceValue';
+import { coveredBy, shapeTouchesAccessRoad, touchesAccessRoad } from '../sim/serviceValue';
+import { footprintTiles } from '../sim/buildingShapes';
 import { lightDrillFire, putOutFires } from '../sim/systems/FireSystem';
 import type { TutorialProgress, TutorialStep, TutorialTarget, TutorialUi } from './types';
 
@@ -202,6 +203,25 @@ function offRoadNotes(world: World): string[] {
   return kinds.filter(([kind]) => world.buildings.some((b) => b.kind === kind && !touchesAccessRoad(world, b.tx, b.ty))).map(([, key]) => key);
 }
 
+const PLANT_KINDS = [BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT];
+
+/**
+ * Whether a plant the town still lacks has nowhere to go: no free, unzoned site that touches a street or avenue.
+ * (A player who zoned both sides of the whole street has left none, and must draw more street first.)
+ */
+export function noRoomForPlants(world: World): boolean {
+  const { grid, layers } = world;
+  return PLANT_KINDS.some((kind) => {
+    if (world.buildings.some((b) => b.kind === kind)) return false;
+    for (let y = 0; y < grid.height; y++) for (let x = 0; x < grid.width; x++) {
+      if (!world.canPlaceBuilding(x, y, kind)) continue;
+      const tiles = footprintTiles(grid.width, grid.height, x, y, kind) ?? [];
+      if (tiles.length > 0 && tiles.every((i) => layers.zone[i] === 0 && layers.roadClass[i] === ROAD_NONE) && shapeTouchesAccessRoad(world, tiles)) return false;
+    }
+    return true;
+  });
+}
+
 /** Whether some Industrial tile is within PRACTICE.tooClose tiles of a Residential one. */
 export function industryNearHomes(world: World): boolean {
   const z = world.layers.zone;
@@ -301,12 +321,13 @@ export const PRACTICE_STEPS: readonly TutorialStep[] = [
     done: (w, ui) => ui.inspectedHome || homesBesideRoad(w, w.layers.power, w.layers.water) > 0,
   },
   {
-    ...counted({ id: 'utilities', point: ['plant', 'water', 'sewage'], bright: ['plant', 'water', 'sewage'], target: (w) => markerArea(w, 'power') }, (w) => [
+    // A street with lots along all of it has no room for a plant: say so, and point at Street as well.
+    ...counted({ id: 'utilities', point: (w) => (noRoomForPlants(w) ? ['street', 'plant', 'water', 'sewage'] : ['plant', 'water', 'sewage']), bright: ['plant', 'water', 'sewage'], target: (w) => markerArea(w, 'power') }, (w) => [
       { key: 'powered', n: homesBesideRoad(w, w.layers.power), of: PRACTICE.lotTiles },
       { key: 'watered', n: homesBesideRoad(w, w.layers.water), of: PRACTICE.lotTiles },
       { key: 'sewered', n: homesBesideRoad(w, w.layers.sewage), of: PRACTICE.lotTiles },
     ]),
-    notes: offRoadNotes,
+    notes: (w) => (noRoomForPlants(w) ? ['roomForPlants', ...offRoadNotes(w)] : offRoadNotes(w)),
   },
   {
     ...counted({ id: 'move', point: ['speed'] },
