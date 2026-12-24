@@ -56,11 +56,14 @@ export function landscapePreview(world: World, tool: Tool, tiles: readonly numbe
     return { tool: tool as LandscapePreview['tool'], brush: tiles, change, species: [], blocked: [], demolished: [], rings: [], at, lines };
   }
   if (tool !== 'trees' && tool !== 'addWater' && tool !== 'removeWater') return null;
+  // Trees and water, like the ground brush and the commands, work only your land: the rest is not counted or priced.
+  const mask = ownedMask(world), mine = mask ? tiles.filter((i) => mask[i] === 1) : tiles;
+  const outside = (): void => { if (mine.length < tiles.length) lines.push({ text: t('ui.toast.unowned'), tone: 'bad' }); };
   if (tool === 'trees') {
     const choice = treeChoice();
     // Mixed: quote each species' share; the price per tree is the same, so this sums exactly.
     const groups = new Map<number, number[]>();
-    for (const i of tiles) { const s = choice > 0 ? choice : mixedSpecies(i); (groups.get(s) ?? groups.set(s, []).get(s)!).push(i); }
+    for (const i of mine) { const s = choice > 0 ? choice : mixedSpecies(i); (groups.get(s) ?? groups.set(s, []).get(s)!).push(i); }
     const change: number[] = [], species: number[] = [];
     let cost = 0, affordable = true;
     for (const [s, g] of groups) {
@@ -75,10 +78,11 @@ export function landscapePreview(world: World, tool: Tool, tiles: readonly numbe
       lines.push({ text: t('ui.landscape.trees', { n: change.length }) + ' · ' + dollars(cost), tone: affordable ? 'money' : 'bad' });
       if (!affordable) lines.push({ text: t('ui.landscape.debt'), tone: 'bad' });
     }
+    outside();
     return { tool, brush: tiles, change, species, blocked: [], demolished: [], rings: [], at, lines };
   }
 
-  const add = tool === 'addWater', q = waterQuote(world, tiles, add);
+  const add = tool === 'addWater', q = waterQuote(world, mine, add);
   lines.push({ text: t(add ? 'ui.toolbar.addWater' : 'ui.toolbar.removeWater'), tone: 'title' });
   if (q.tiles.length === 0 && q.blocked.length === 0) lines.push({ text: t('ui.landscape.nothing'), tone: 'dim' });
   if (q.tiles.length > 0) lines.push({ text: t('ui.landscape.tiles', { n: q.tiles.length }) + ' · ' + dollars(q.cost), tone: q.affordable ? 'money' : 'bad' });
@@ -96,6 +100,7 @@ export function landscapePreview(world: World, tool: Tool, tiles: readonly numbe
   if (q.pumpsDry.length > 0) lines.push({ text: t('ui.landscape.pumpDry') + times(q.pumpsDry.length), tone: 'warn' });
   if (q.portsReconnected.length > 0) lines.push({ text: t('ui.landscape.portReconnected') + times(q.portsReconnected.length), tone: 'good' });
   if (q.tiles.length > 0 && !q.affordable) lines.push({ text: t('ui.landscape.debt'), tone: 'bad' });
+  outside();
   const rings = [
     ...q.portsCutOff.map(anchor => ({ anchor, tone: 'warn' as const })),
     ...q.pumpsDry.map(anchor => ({ anchor, tone: 'warn' as const })),

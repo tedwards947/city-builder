@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import type { World } from '../sim/World';
+import { World } from '../sim/World';
 import { TERRAIN_SAND, TERRAIN_WATER, BUILDING_SEAPORT, BUILDING_LARGE_WATER_PLANT, ROAD_STREET } from '../sim/constants';
 import { EditWaterCommand } from '../commands/EditWaterCommand';
 import { landWorld } from './pcTestWorld';
 import { landscapePreview } from '../ui/landscapePreview';
+import { landToBuy } from '../ui/LandPanel';
+import { startAnnex, ownedMask } from '../sim/annex';
+import { BALANCE } from '../data/balance';
 import { brushTiles, mixedSpecies, speciesGroups, setTreeChoice, stepLandscapeBrush, setLandscapeBrush, landscapeBrush } from '../input/landscape';
 
 let w: World;
@@ -90,5 +93,26 @@ describe('the tag', () => {
     const dig = landscapePreview(w, 'addWater', [...canalUp, idx(12, 7)], at)!;
     expect(texts(dig)).toContain('Reconnects the seaport');
     expect(dig.rings).toEqual([{ anchor: idx(10, 10), tone: 'good' }]);
+  });
+});
+
+describe('land you do not own', () => {
+  it('trees and water count and price your tiles only, and say why', () => {
+    w = new World(128, 128, 5);
+    w.budget.money = 100_000;
+    const before = BALANCE.annex.enabled;
+    Object.assign(BALANCE.annex, { enabled: true });
+    try { startAnnex(w); } finally { Object.assign(BALANCE.annex, { enabled: before }); }
+    const mask = ownedMask(w)!, mine = mask.indexOf(1), theirs = mask.indexOf(0);
+    expect(theirs).toBeGreaterThanOrEqual(0);
+    for (const i of [mine, theirs]) { w.layers.terrain[i] = 0; w.layers.roadClass[i] = 0; w.layers.vegetation[i] = 0; w.layers.building[i] = 0; w.layers.zone[i] = 0; }
+    for (const tool of ['trees', 'addWater'] as const) {
+      const p = landscapePreview(w, tool, [mine, theirs], at)!;
+      expect(p.change).toEqual([mine]);
+      expect(texts(p)).toContain('Not city land yet');
+    }
+    expect(landToBuy(w)).toBe(true);
+    w.annex!.owned.fill(1);
+    expect(landToBuy(w)).toBe(false);
   });
 });
