@@ -2,7 +2,7 @@
 // motion, a heartbeat when nothing can move, and at once when the city changes.
 
 import { describe, it, expect } from 'vitest';
-import { FrameGovernor, FRAME_RATES, LIVE_HOLD_MS, HUD_IDLE_MS, HUD_PAN_MS, IDLE_POLL_MS, SLEEP_FROM_MS, type FrameState } from '../frameGovernor';
+import { FrameGovernor, FRAME_RATES, LIVE_HOLD_MS, HUD_IDLE_MS, HUD_PAN_MS, IDLE_POLL_MS, SLEEP_FROM_MS, STILL_AFTER_MS, STILL_POLL_MS, type FrameState } from '../frameGovernor';
 
 const idle: FrameState = { moving: false, changed: false, fps: 30, covered: false };
 
@@ -100,6 +100,34 @@ describe('the frame governor', () => {
     off.draw(0, rest);
     expect(off.sleep(0, Infinity)).toBe(0);
     expect(SLEEP_FROM_MS).toBeLessThan(IDLE_POLL_MS);
+  });
+
+  it('a stopped game at rest keeps its heartbeat a moment, then sleeps: no draws, a look round a second', () => {
+    const g = new FrameGovernor();
+    const still: FrameState = { moving: false, changed: false, fps: 0, covered: false, still: true };
+    expect(g.draw(0, still)).toBe(true);                             // the first frame is always drawn
+    expect(draws(g, 16, STILL_AFTER_MS - 32, 60, still)).toBe(Math.floor(STILL_AFTER_MS / 1000 * FRAME_RATES.rest) - 1);   // the heartbeat, for now
+    expect(g.sleep(STILL_AFTER_MS - 100, Infinity)).toBeLessThanOrEqual(IDLE_POLL_MS);
+    expect(draws(g, STILL_AFTER_MS, 10_000, 60, still)).toBe(0);     // asleep
+    expect(g.sleep(STILL_AFTER_MS + 10_000, Infinity)).toBe(STILL_POLL_MS);
+    // A change (an edit, a city loaded) is drawn on the first call that sees it, and the heartbeat is back for a while.
+    const t = STILL_AFTER_MS + 11_000;
+    expect(g.draw(t, { ...still, changed: true })).toBe(true);
+    expect(g.sleep(t, Infinity)).toBeLessThanOrEqual(IDLE_POLL_MS);
+    expect(draws(g, t + 16, STILL_AFTER_MS - 32, 60, still)).toBeGreaterThan(0);
+    expect(draws(g, t + STILL_AFTER_MS + 16, 5000, 60, still)).toBe(0);
+    // So does the player: a pointer move draws at once.
+    const u = t + 20_000;
+    g.poke(u);
+    expect(g.draw(u, still)).toBe(true);
+    // Never asleep while anything goes by the clock: the clock running, ambient motion, a dialog up.
+    expect(draws(new FrameGovernor(), 0, 10_000, 60, { ...still, still: false })).toBe(10 * FRAME_RATES.rest);
+    expect(draws(new FrameGovernor(), 0, 10_000, 60, { ...still, fps: 1 })).toBe(10);
+    expect(draws(new FrameGovernor(), 0, 10_000, 60, { ...still, covered: true })).toBe(10 * FRAME_RATES.covered);
+    // Off: every frame, as ever.
+    const off = new FrameGovernor();
+    off.on = false;
+    expect(draws(off, 0, 5000, 60, still)).toBe(300);
   });
 
   it('updates the HUD on a change, while the player does something, and otherwise a few times a second', () => {

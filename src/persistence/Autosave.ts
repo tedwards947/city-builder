@@ -67,6 +67,9 @@ export class Autosave {
 
   get isSaving(): boolean { return this.inFlight; }
 
+  /** An edit is waiting for its save (due AUTOSAVE_EDIT_DELAY_MS after it): `tick` must keep being called, paused or not. */
+  get editPending(): boolean { return this.editDueAt !== null; }
+
   /** Restart the interval (call when a game starts or is loaded). */
   reset(): void {
     this.elapsedMs = 0;
