@@ -26,6 +26,7 @@
 import type { World, BuildingEntity } from './World';
 import { BALANCE, type BuildingTrafficRow } from '../data/balance';
 import { landmarkTrafficRows, landmarkOccupancy } from './landmarkCapacity';
+import { isLandmarkKind } from './landmarks';
 import { MARKET_DEFS, addDoorProvider, addTripProvider, servedAtDoors, marketWeight, type MarketKey } from './TrafficData';
 
 // The landmarks' rows are worked out from their capacity (sim/landmarkCapacity.ts), not listed in the table.
@@ -44,7 +45,7 @@ function accessRoads(world: World, b: BuildingEntity): number[] {
 }
 
 /** Call `fn` for every building whose kind has a row, that a street or avenue reaches and that is running, with the share of its row it runs at (a landmark's occupancy; 1 for the rest). */
-function eachConnected(world: World, fn: (row: BuildingTrafficRow, roads: number[], scale: number) => void): void {
+function eachConnected(world: World, fn: (row: BuildingTrafficRow, roads: number[], scale: number, kind: number) => void): void {
   const rows = table();
   for (const b of world.buildings) {
     const row = rows[b.kind];
@@ -52,7 +53,7 @@ function eachConnected(world: World, fn: (row: BuildingTrafficRow, roads: number
     const roads = accessRoads(world, b);
     if (roads.length === 0) continue;
     const scale = landmarkOccupancy(world, b);
-    if (scale > 0) fn(row, roads, scale);
+    if (scale > 0) fn(row, roads, scale, b.kind);
   }
 }
 
@@ -70,10 +71,13 @@ function anyRow(part: 'takes' | 'sends' | 'incomePerTrip', market?: MarketKey): 
 
 addDoorProvider((world, market, add) => {
   if (!anyRow('takes', market)) return;
-  eachConnected(world, (row, roads, scale) => {
+  // A landmark's jobs and shops pull from further than a zone's (BALANCE.landmarks.pull, in street tiles; 0 = off).
+  const pull = market === 'jobs' || market === 'shopping' ? BALANCE.landmarks.pull : 0;
+  eachConnected(world, (row, roads, scale, kind) => {
     const capacity = row.takes?.[market];
     if (!(capacity! > 0)) return;
-    for (const ri of roads) add(ri, capacity! * scale / roads.length);
+    const head = pull > 0 && isLandmarkKind(kind) ? pull : 0;
+    for (const ri of roads) add(ri, capacity! * scale / roads.length, 0, head);
   });
 });
 
