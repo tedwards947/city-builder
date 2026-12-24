@@ -95,6 +95,11 @@ export class Tutorial {
     this.show();
   }
 
+  /** The game, not the player, moved the camera (the opening view): looking around counts from here. */
+  cameraPlaced(camera: Camera): void {
+    this.cam0 = { x: camera.x, y: camera.y, zoom: camera.zoom };
+  }
+
   /** Call every frame. Notes camera moves at once; checks the step a few times a second. */
   update(camera: Camera, now: number): void {
     const world = this.world;
