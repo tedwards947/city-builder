@@ -41,6 +41,8 @@ The owner rejected "numbers" effects (residents wanting different things, landma
 
 - **The Affordable ↔ Upscale layer reads home values** (engine, 2026-12-10; `sim/vibeTargets.ts`): a tile's target is the land value of the homes around it against the city's median home (30% cheaper or pricier is the full lean). Before, the layer measured how even home values were, which said nothing about high or low. The vibe view's legend says Affordable / Upscale. Golden re-recorded once (owner OK): only this layer moved.
 
+- **The Vibe view shows the districts** (graphics, 2026-12-24, owner's pick A of `review/vibe-districts`; `render/districtMap.ts`, `ui/districtLine.ts`): each named district filled with the colour of its character (Leafy, Industrial, Upscale, Affordable), its name over the pins, and one Inspect line saying what stands out and why, from the game's own counts. Planned / Organic is not shown (display only: it was the strongest lean nearly everywhere). No names on the plain map, and no separate Districts view. Players keep the old tint until `BALANCE.districts.enabled` is on (engine: `minLots` 75 if ENG3's border sweep passes). To back out: `VIBE_VIEW.districts = false`; the old tint, its key and the old Inspect row are removed in a later PR, once the owner has played with it. Open: a reason for Upscale / Affordable beyond "worth more / less" (with engine).
+
 ## Explaining it (TODO y)
 - District labels on the map at district zoom, named by personality ("Leafy Heights"?).
 - The vibe view's legend in plain words: what each end means and what pushes it.

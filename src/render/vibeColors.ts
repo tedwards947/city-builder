@@ -1,5 +1,5 @@
-// One palette for the vibe's six meanings, shared by the Vibe view (CanvasRenderer.ts vibeTint) and the Districts
-// view and its key (districtMap.ts), so "Affordable" is the same blue in both (PM, 2026-12-10).
+// One palette for vibe's meanings, shared by the districts' characters (districtMap.ts) and the older tint
+// (CanvasRenderer.ts vibeTint), so "Affordable" is the same blue in both (PM, 2026-12-10).
 
 type Rgb = readonly [number, number, number];
 

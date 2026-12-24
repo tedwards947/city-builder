@@ -182,7 +182,11 @@ export interface TranslationSchema {
       district: string;
     };
     /** Named districts (sim/districts.ts): the six trait names, "Mixed" for none, and the name of one not yet named. */
-    district: { trait: Record<'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale', string>; mixed: string; historic: string; unnamed: string };
+    district: { trait: Record<'green' | 'industrial' | 'planned' | 'organic' | 'affordable' | 'upscale', string>; mixed: string; historic: string; unnamed: string;
+      /** The Vibe view (render/districtMap.ts) and Inspect's line (ui/districtLine.ts): `line` takes {name}, {traits} (one character, or `both`) and {reason} (a `why`). */
+      character: Record<'leafy' | 'industrial' | 'upscale' | 'affordable', string>; both: string; line: string; plainLine: string;
+      why: Record<'parksAndTrees' | 'parks' | 'trees' | 'nearby' | 'industry' | 'pollution' | 'upscale' | 'affordable', string>;
+      key: Record<'leafy' | 'industrial' | 'upscale' | 'affordable' | 'note' | 'none', string> };
     /** Map badges: `name` is the chip / tooltip title, `tip` what it means and what to do. */
     badge: Record<'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road' | 'death' | 'freeway', { name: string; tip: string }> & { lots: string };
     /** Labels on the trip drawn when a lot is inspected. */
@@ -500,7 +504,6 @@ export interface TranslationSchema {
       healthMap: string;
       policeMap: string;
       fireMap: string;
-      districtMap: string;
       view: string;
       inspect: string;
       street: string;
@@ -666,7 +669,7 @@ export interface TranslationSchema {
       healthMap: string;
       policeMap: string;
       fireMap: string;
-      districtMap: string;
+      vibeDistricts: string;
       view: string;
       inspect: string;
       street: string;
