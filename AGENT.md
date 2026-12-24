@@ -129,6 +129,8 @@ The festival prototype (`sim/festival.ts`, `FestivalPanel`, its quest-log card, 
 
 **No blight reward for ruins the player made by cutting a road** (audit 2026-12-24; `pcBlightCut.test.ts`): taking the last street from shops or industry costs nothing (homes are charged, `chargeCutOff`), so `markCutOff` puts those tiles in `world.cutOff` (saved as `cutOff`, no version bump) when a bulldozer, a highway over the street or an undo of the street strands them, and `tileDisruption` pays no reward for a marked ruin. Undoing the cut unmarks. `pruneCutOff` (daily, `PoliticsSystem`) forgets a tile once it is cleared, or once it has a road again and is not a ruin. A new command that removes a street must mark too.
 
+**A request's reward goes back if the building that earned it is undone** (audit 2026-12-24; `requestUndo.test.ts`): `requestMet` carries `reward` and `openedTick`; `CommandHistory` gives the reward to the newest building placed since the request was asked (of the kind it asked for, `requestBuilding`, else any), and undoing that step charges it back (`takeBackReward`; refused if the city no longer has it; a once-per-city kind, the airport, may be asked again). Requests no placed building met (traffic, blight) are not tracked. Not saved: the undo stack is not either.
+
 **`snapshotTile` / `restoreTile` must cover every player-visible persistent layer.** They currently include abandoned, distress, vegetation and visualVariant as well as zone/road/building/devLevel. A layer missing from the snapshot becomes an undo exploit (precedent: bulldoze + undo revived abandoned buildings for free).
 
 **Seeded deterministic RNG:** Use `mulberry32(seed)` only. Never call `Math.random()` in sim logic.
