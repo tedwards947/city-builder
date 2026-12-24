@@ -1,6 +1,6 @@
 import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
-import { TOOLBAR, toolPrice, toolbarItems, hotkeyLabel, toolNuisanceRadius, toolDescParams } from '../ui/Toolbar';
+import { TOOLBAR, isDimmed, toolPrice, toolbarItems, hotkeyLabel, toolNuisanceRadius, toolDescParams } from '../ui/Toolbar';
 import { TEST_NUISANCE } from './pcTestWorld';
 import type { ToolbarItem } from '../ui/Toolbar';
 import type { Tool } from '../input/InputController';
@@ -13,6 +13,18 @@ const families = TOOLBAR.flatMap(e => e !== 'sep' && 'family' in e ? [e.family] 
 const LARGE: Tool[] = ['largePower', 'largeWater', 'largeSewage'];
 // Tools with no hotkey of their own.
 const NO_HOTKEY: Tool[] = [...LARGE, 'seaport', 'airport', 'rail', 'station', 'stationL', 'railElevated', 'rampElevated', 'stationElevated', 'railSubway', 'rampSubway', 'subwayStation', 'subwayCross', 'addWater', 'removeWater', 'midPark', 'bigPark', 'beachPark', 'lido', 'plaza', 'museum', 'stadium', 'sewageWorks', 'waterworks', 'fireHq', 'policeHq', 'generalHospital', 'nuclearPlant', 'university', 'freeway', 'freewayRamp', 'freewayEnd', 'freewayCloverleaf', 'groundGrass', 'groundScrub', 'groundDesert'];
+
+describe('dimmed buttons (the practice town)', () => {
+  const services = TOOLBAR.find(e => e !== 'sep' && 'family' in e && e.family === 'services') as { items: ToolbarItem[] };
+  const off = () => false;
+  it('dims nothing with no bright set', () => { expect(isDimmed(services.items, null, off)).toBe(false); });
+  it('a family is bright if any of its items is, or is in use', () => {
+    expect(isDimmed(services.items, new Set(['street']), off)).toBe(true);
+    expect(isDimmed(services.items, new Set(['fireStation']), off)).toBe(false);
+    expect(isDimmed(services.items, new Set(), i => i.key === 'school')).toBe(false);
+    expect(isDimmed(services.items.filter(i => i.key === 'school'), new Set(['fireStation']), off)).toBe(true);
+  });
+});
 
 describe('toolbar list', () => {
   it('offers the large plants in normal play', () => {

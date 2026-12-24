@@ -325,6 +325,13 @@
     .tb-ico.tb-cap { border: 1.5px solid #d6b25e; border-radius: 7px; padding: 2px; margin: -3.5px 0; color: #f3dc98; box-shadow: 0 0 6px rgba(214,178,94,0.35); }
     /* Capstones: a gold frame round their icons (and the toolbar tile while one is the face). */
     .tb-tile.tb-cap { border: 1.5px solid #d6b25e; color: #f3dc98; box-shadow: 0 0 6px rgba(214,178,94,0.35); }
+    /* The practice town: a button no card has introduced yet. Quieter (no frame or fill, softer lines, its own colour kept) but
+       whole, and it lights up under the pointer: not greyed out with a lock, which means it cannot be used. */
+    .tb-tile.tb-dim { background: none; border-color: transparent; box-shadow: none; }
+    .tb-tile.tb-dim > svg, .tb-row.tb-dim:not(.locked) > * { opacity: 0.5; }
+    .tb-tile.tb-dim.more::after { opacity: 0.3; }
+    .tb-tile.tb-dim:hover { background: rgba(255,255,255,0.14); }
+    .tb-tile.tb-dim:is(:hover, :active, [aria-expanded="true"]) > svg, .tb-row.tb-dim:not(.locked):is(:hover, :active) > * { opacity: 1; }
     .tb-lock { color: #c9b27a; margin-left: auto; padding-left: 16px; font-size: 12px; white-space: nowrap; }
     .tb-mode { margin-top: 6px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.12); }
     .tb-seg { display: flex; gap: 3px; }
