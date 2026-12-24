@@ -254,8 +254,16 @@ const landPanel: LandPanel = new LandPanel({
   getWorld: () => state.world,
   formatMoney: (n) => formatMoney(n),
   onView: (on) => {
-    if (on) { setTool('none'); frameLand(); }
-    else if (overlay === 'land') { overlay = 'none'; toolbar.setOverlay(overlay); }   // left by picking a tool, or nothing left to buy
+    if (on) {
+      beforeLand = { world: state.world, view: viewOfCamera(camera) };
+      setTool('none');
+      queueMicrotask(frameLand);   // once the card is up, to fit beside it
+    } else {
+      if (overlay === 'land') { overlay = 'none'; toolbar.setOverlay(overlay); }   // left by picking a tool, or nothing left to buy
+      camera.zoomFloor = 0.25;
+      if (beforeLand?.world === state.world) applyView(camera, beforeLand.view, state.world.grid.width, state.world.grid.height);
+      beforeLand = null;
+    }
     state.world.grid.markDirty(0, 0);
   },
   onBuy: (plot) => {
@@ -268,23 +276,56 @@ const landPanel: LandPanel = new LandPanel({
 /** Everything the tool would touch is land the city has not bought, so there is nothing for ✓ to confirm (touch). Set each frame. */
 let allUnowned = false;
 
+/** The tiles (x1/y1 exclusive) covered by some plots. */
+function plotExtent(wanted: Set<number>): { x0: number; y0: number; x1: number; y1: number } | null {
+  const a = state.world.annex!;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let c = 0; c < a.plotOf.length; c++) {
+    if (!wanted.has(a.plotOf[c])) continue;
+    const x = (c % a.cols) * a.size, y = Math.floor(c / a.cols) * a.size;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + a.size); y1 = Math.max(y1, y + a.size);
+  }
+  const { width, height } = state.world.grid;
+  return x0 < x1 ? { x0, y0, x1: Math.min(width, x1), y1: Math.min(height, y1) } : null;
+}
+/** The part of the screen the Land view's card leaves clear (on touch the HUD's top strip counts as taken too). */
+function landArea(): { left: number; top: number; right: number; bottom: number } {
+  const area = { left: 8, top: 8, right: camera.viewportW - 8, bottom: camera.viewportH - 8 };
+  if (!document.body.classList.contains('hud-touch')) return area;
+  const card = document.getElementById('land-card')!.getBoundingClientRect();
+  if (card.right < camera.viewportW * 0.6) area.left = card.right + 8;
+  else {
+    area.bottom = card.top - 8;
+    area.top = (document.getElementById('citystats')?.getBoundingClientRect().bottom ?? 0) + 8;
+  }
+  return area;
+}
+/** The camera as it was before the Land view, to put back on leaving (and what a save records meanwhile). */
+let beforeLand: { world: World; view: SavedView } | null = null;
+const playerView = (): SavedView => (beforeLand?.world === state.world ? beforeLand.view : viewOfCamera(camera));
 /**
- * Turning the Land view on: zoom out (if need be) to take in the land the player owns and the plots beside it,
+ * Turning the Land view on: zoom out (if need be) to take in the land the player owns and the plots touching it,
  * so the plots on sale and their prices are on screen. A phone opens a city close in, inside the one plot owned.
  */
 function frameLand(): void {
   const w = state.world;
-  if (!w.annex) return;
-  const list = annexPlots(w), width = w.grid.width;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const take = (id: number): void => {
-    const tile = list[id]?.tile ?? -1;
-    if (tile < 0) return;
-    const x = tile % width, y = (tile - x) / width;
-    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-  };
-  for (const p of list) if (p.owned) { take(p.id); for (const n of p.neighbors) take(n); }
-  if (x0 <= x1) camera.focusOn(x0, y0, x1, y1);
+  if (!w.annex || !landPanel.view) return;
+  const wanted = new Set<number>();
+  for (const p of annexPlots(w)) if (p.owned) { wanted.add(p.id); for (const n of p.neighbors) wanted.add(n); }
+  const r = plotExtent(wanted);
+  if (r) camera.fitInto(r.x0, r.y0, r.x1, r.y1, landArea());
+}
+/** A chosen plot mostly under the card: slide the map so it shows. */
+function revealPlot(plot: number): void {
+  const r = plot >= 0 ? plotExtent(new Set([plot])) : null;
+  if (!r) return;
+  const a = Projection.tileToWorld(r.x0, r.y0), b = Projection.tileToWorld(r.x1, r.y1);
+  const l = camera.worldToScreenX(a.x), t = camera.worldToScreenY(a.y), rt = camera.worldToScreenX(b.x), bt = camera.worldToScreenY(b.y);
+  const card = document.getElementById('land-card')!.getBoundingClientRect();
+  const hidden = Math.max(0, Math.min(rt, card.right) - Math.max(l, card.left)) * Math.max(0, Math.min(bt, card.bottom) - Math.max(t, card.top));
+  if (hidden < 0.4 * (rt - l) * (bt - t)) return;
+  const area = landArea();
+  camera.panBy((area.left + area.right) / 2 - (l + rt) / 2, (area.top + area.bottom) / 2 - (t + bt) / 2);
 }
 // Sound effects only listen (world events, toolbar and toast DOM); see src/audio/SoundEffects.ts.
 const sfx = new SoundEffects({ camera, getWorld: () => state.world, getSpeed: () => state.scheduler.speed });
@@ -301,7 +342,7 @@ const manager = new SaveManager(store, 'local', {
   bootstrapVibes: (world) => new VibeSystem().bootstrapVibes(world),
 });
 // Every save (slot, autosave, file) keeps the camera view, so a loaded city opens where it was left.
-manager.viewSource = (world) => (world === state.world ? viewOfCamera(camera) : null);
+manager.viewSource = (world) => (world === state.world ? playerView() : null);
 manager.beforeSave = (world) => { if (world === state.world) state.scheduler.finishTick(); };
 const autosave = new Autosave(manager, () => state.world, undefined, () =>
   toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert'));
@@ -562,7 +603,7 @@ let hoverTile: { tx: number; ty: number } | null = null;
 /** The last tile the pointer was over on the map (it stays when the pointer leaves for a button). */
 let lastMapTile: { tx: number; ty: number } | null = null;
 // At most one overlay is shown at a time.
-type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
+type Overlay = 'none' | 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
 let overlay: Overlay = 'none';
 /** Placing a service opens its coverage view (ui/toolView.ts). */
 const toolView = new ToolView();
@@ -626,7 +667,7 @@ if (DEBUG) {
 
 const ordinancePanel = new OrdinancePanel(document.getElementById('game')!, () => state.world);
 // The Landmarks picker (ui/LandmarkPanel.ts): the toolbar's Landmarks button calls openLandmarks().
-const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => setTool(tool), DEBUG);
+const landmarkPanel = new LandmarkPanel(document.getElementById('game')!, () => state.world, (tool) => { setTool(tool); hudCollapse.toolInUse(); }, DEBUG);
 landmarkPicker.open = () => togglePanel('landmarks');
 // The toolbar's Landmarks button (ui/Toolbar.ts landmarkButton): shown from the first rung with a landmark, opens the picker.
 // Only the released landmarks (BALANCE.landmarks.kinds `released`: Big City's five, owner 2026-12-12) are for every
@@ -793,9 +834,11 @@ freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
 // Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
 const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!);
+canvas.addEventListener('pointerdown', () => hudCollapse.toolInUse());   // a tool armed by opening its family, or the toolbar brought back and left
 hudCollapse.onToolsBack = () => { paneSheetUi.collapseOpen(); };   // tools brought back over a pane sheet: it folds out of their way
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
+  onToolChosen: () => hudCollapse.toolInUse(),
   onOverlay: (which) => toggleOverlay(which),
   onAction: (action) => {
     if (action !== 'undo' && action !== 'redo') sfx.menuClicked();
@@ -925,7 +968,9 @@ canvas.addEventListener('pointerup', (e) => {
   const r = canvas.getBoundingClientRect();
   const { tx, ty } = camera.screenToTile(e.clientX - r.left, e.clientY - r.top);
   const w = state.world;
-  landPanel.choose(w.grid.inBounds(tx, ty) ? plotAt(w, w.grid.idx(tx, ty)) : -1);
+  const plot = w.grid.inBounds(tx, ty) ? plotAt(w, w.grid.idx(tx, ty)) : -1;
+  landPanel.choose(plot);
+  revealPlot(plot);
   w.grid.markDirty(0, 0);
 });
 
@@ -1029,7 +1074,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (key === 'u') { setUnderground(!underground); return; }
   // Tool and overlay keys come from the toolbar list, so the tooltips cannot lie.
-  const item = toolbarItems().find(i => i.hotkey === key);
+  const item = toolbarItems().find(i => i.hotkey === key || i.altHotkey === key);
   if (item?.action === 'ordinances') { if (ordinancesShown()) togglePanel('ordinances'); }
   else if (item?.action === 'requests') { if (!item.shown || item.shown()) togglePanel('requests'); }
   else if (item?.tool !== undefined) setTool(item.tool);
@@ -1514,7 +1559,7 @@ function updatePinned(): void {
     aimConfirm.update({
       x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
       y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
-    }, viewWidth, viewHeight, !aim || allUnowned);
+    }, viewWidth, viewHeight, !aim || allUnowned, renderer.priceTag);
   } else aimConfirm.update(null, viewWidth, viewHeight);
 }
 
@@ -1650,14 +1695,14 @@ function saveOnLeave(): void {
   // First, the copy that cannot be lost: localStorage is synchronous, IndexedDB's write often is not done before the page is gone.
   try { writeLeaveSave(titleStore, manager.exportGame(state.world, AUTOSAVE_NAME)); } catch (err) { console.warn('Could not keep the city on leaving:', err); }
   const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT);
-  if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt);
+  if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt);
   void autosave.saveNow();
 }
 // The language switcher saves a city in play and waits for it before it reloads (ui/LanguagePicker.ts).
 setLiveCitySave(async () => {
   if (titleUp || autosaveHeld) { return true; }   // nothing of the player's to keep
   const ok = await autosave.saveNow();
-  if (ok) { const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT); if (savedAt !== null) writeLeaveView(titleStore, viewOfCamera(camera), savedAt); }
+  if (ok) { const savedAt = manager.savedAtOf(state.world, AUTOSAVE_SLOT); if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt); }
   return ok;
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });

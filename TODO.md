@@ -30,7 +30,7 @@ Items marked [paid] need new nanobanana images (billed to the owner; ask before 
 
 ### Next (ranked)
 
-**Services open their view (2026-12-24, owner asked):** picking police, fire, school or hospital (or its capstone) opens its coverage view and leaving the tool puts back what was open (`ui/toolView.ts`); in the view, the new building's reach is a white edge with the homes it takes in green. The views' keys stand above the music bar on phones. Next: crime and fire risk in the coverage views' look (mock-ups to the owner first).
+**Services open their view (2026-12-24, owner asked):** picking police, fire, school or hospital (or its capstone) opens its coverage view and leaving the tool puts back what was open (`ui/toolView.ts`); in the view, the new building's reach is a white edge with the homes it takes in green. The views' keys stand above the music bar on phones. **Merged views (owner picked B and blue):** the crime and fire risk views are gone; the police view marks crime and the fire view fire risk with pink squares (`render/riskSpots.ts`), all four coverage views share the school's blue, P and F open them (C and J still work). Optional next: make raised and high easier to tell apart (a screenshot to the PM first).
 
 **Seaport yard re-laid (2026-12-24, owner OK'd):** the 6×4 yard has three cranes and six container blocks (4×3 yards keep their layout); the gatehouse and the office are at SCALE.md size in both (`PORT_PROPS` in `portArt.ts`).
 
@@ -165,7 +165,8 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 6. **Click a toast to focus** (DESIGN d.5): _Done (#224)._
 7. **Inspect while paused** (DESIGN o): _Done (#441)._ While paused, Inspect on a zoned lot still missing power or water says "Game paused: coverage updates when time runs". Badges unchanged.
 8. **Remove disasters for 1.0** (owner, 2026-12-24): _Done._ Heatwave, happenings framework, setting, sound and haze removed; old saves load. Shelved in DISASTERS_DESIGN.md.
-9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): _Done_ (#956, #961) but for the HUD label "◆ Political capital", which covers the speed buttons on phones.
+9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): _Done_ (#956, #961, and the HUD label "◆ Political capital", sized to the screen).
+10. **Annexing on phones** (PM, 2026-12-24): _Checked_ at 320 / 375 / 430 px. Fixed: a double tap on Buy bought the plot; the HUD fold arrow overlapped the ◆. Reported to the PM: Land view price visibility on narrow screens, coverage legend and price label under the open toolbar.
 
 ## ENGINEER 3
 
@@ -212,7 +213,7 @@ Done and merged:
   - `viewport-fit=cover`.
 - Freeway numbers (2026-12-01, after phase 6; FREEWAY_DESIGN.md): pieces ramp 180, trumpet 400, diamond 260, cloverleaf 800 (the placeholders became the new jam); freeway 2,000 a tile to build, 0.4 upkeep (a ring's upkeep was 50–100% of a city's surplus). Over a jammed arterial at 20–30k: 1.1–1.25× capacity → 0.5×. Spur 11–16 days of a 20k city's surplus; ring 110–150 days at 25–40k. Open with the PM: PC is charged per pair, so the 50% cap never bounds a drag.
 - Phone layout (2026-12-01, owner's screenshot): on a narrow or short touch screen the speed bar moves top left, the music box bottom left (song list opens upward), and Budget, Ordinances and Requests open left of the HUD column (below the city pane in portrait, full width with the toolbar put away) and scroll; before, they ran off the left edge and the speed bar and music box covered the city pane.
-- Phone HUD (2026-12-01, owner: the toolbar and info pane took too much of the screen on a phone): on a touch screen a button above the toolbar puts it away (showing the armed tool's icon while folded) and brings it back; the city pane folds to PC, money, population and date, tap to unfold (folded by default on a phone); the Tile/Camera/Zoom pane is hidden. Both choices remembered per device; the tutorial unfolds what it points at. Mouse and keyboard unchanged. Next if wanted: aim-then-confirm placement, long-press tooltips, save on going to the background.
+- Phone HUD (2026-12-01, owner: the toolbar and info pane took too much of the screen on a phone): on a touch screen a button above the toolbar puts it away (showing the armed tool's icon while folded) and brings it back; the city pane folds to PC, money, population and date, tap to unfold (folded by default on a phone); the Tile/Camera/Zoom pane is hidden. Both choices remembered per device; the tutorial unfolds what it points at. Mouse and keyboard unchanged. **2026-12-24:** on a phone the toolbar also folds by itself once a tool is in use (not remembered; fly-outs, views and undo leave it open), the ✓/✗ keep clear of the price tag, and an alert goes under the open toolbar. Next if wanted: aim-then-confirm placement, long-press tooltips, save on going to the background.
 - Road-delete stutter (2026-12-01, owner): a road edit's traffic pass is spread over frames (`refreshInFrames`): on fullcity 10 quick deletes went from 110–200 ms frames to about 10–14 ms, traffic settling 0.2 s after the last one; the tick after an edit 33 → 15 ms.
 - Freeway phase 4 (2026-12-01): the `freewayNuisance` layer, noise in pollution, land value and the PC quote for laying a freeway beside homes (FREEWAY_DESIGN.md phase 4 row). Numbers are first picks: lab them once the tool (phase 5) makes freeways buildable.
 - Perf (2026-12-01, owner: "the game feels slower"): a service capstone's running cost (charged every tick) re-walked the whole city whenever any tile changed, most ticks in a growing city: 57% of fullcity's sim time. Coverage is now remembered until a road or building changes: fullcity 15 → 7 ms a tick on average, worst game day 210 → 100 ms; fresh 10k city unchanged (no capstone). No PR since #606 moved the tick by itself; #622's +2 ms was this cache missing more often (more growth). Road-delete stutter (about 110 ms a delete on fullcity, nearly all the forced 12-round traffic pass) is next.
@@ -321,7 +322,7 @@ Player-facing text (`src/i18n/locales/en.ts`). From the 2026-11-21 copy pass: th
 4. **Demolition verb.** _Done (ENG2, 2026-12-24)._ "Clear" (toolbar), "Demolish" (tooltips), "bulldoze" (trees tooltip, road requests), "Demolishing" (political capital text). Suggest "Bulldoze" throughout, since the tool's code name is `bulldoze`.
 5. **Spelling. Done (see 19; checked again 2026-12-09, no UK spellings left in en.ts).** Most strings are UK ("neighbourhood", "centre", "harbours"); `toolbarDesc.vibe` is US ("neighborhood"). Pick one.
 6. **Warning caps.** _Done (ENG2, 2026-12-24)._ "✗ NO ROAD TO THE TERMINAL", "✗ NO ROAD TO THE STATION" and similar are all caps; "✗ NO ROAD: build…" is sentence case. Suggest caps only for state tags (ABANDONED, ON FIRE!).
-7. **Political capital label.** _Econ panel done (2026-12-24); the HUD label waits for room on phones._ "Pol. Capital" (HUD), "Pol. capital" (econ), "political capital" (tooltips, toasts). Pick one for players.
+7. **Political capital label.** _Done (ENG2, 2026-12-24)._ "Pol. Capital" (HUD), "Pol. capital" (econ), "political capital" (tooltips, toasts). Pick one for players.
 8. **"MegaDrug"** _Kept (owner, 2026-12-24)._ in `commercialBrands`. The other parody names are light ("Fruit", "Run", "StarCoffee"); this one is a drug joke. Owner's call.
 9. **Long descriptions.** `toolbarDesc.track` is about 60 words; `seaport`, `station`, `stationL`, `airport`, `trackElevated`, `trackSubway` are two or three sentences. Most descriptions are one line. Trim, and move the how-to into the tutorial or inspect text.
 
@@ -512,3 +513,5 @@ jj. **New commercial tower art** (owner, 2026-12-09; GRAPHICS, backlog). From th
    - **Focus markers are built** (debug only): the owner places them in the showcase city with `?debug=true` (the "Focus markers" panel), saves to file, and the title tour visits them in order. See AGENT.md, Markers.
    - **Title polish is built** (owner's notes, 2026-11-19): no wiggle while the tour zooms (smooth zoom), nothing but the title panes on screen (no HUD, toasts, badges, pins or grid), and the showcase cannot fail (funds frozen; restarts from its file if it shrinks). See AGENT.md, Title screen.
    - **Title theme** (owner, later): the music session writes a short title theme for this screen.
+
+- _Done_ (2026-12-24): Land view fits your land and its neighbors on phones; landscape card at the left.

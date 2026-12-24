@@ -54,7 +54,7 @@ describe('toolbar list', () => {
   });
 
   it('gives every tool and overlay its own hotkey', () => {
-    const keys = items.flatMap(i => i.hotkey ? [i.hotkey] : []);
+    const keys = items.flatMap(i => [i.hotkey, i.altHotkey].filter((k) => k !== undefined));
     expect(new Set(keys).size).toBe(keys.length);
     // The large plants and the water tools have no hotkey of their own: they sit in fly-outs.
     for (const i of items) if ((i.tool !== undefined || i.overlay !== undefined) && !NO_HOTKEY.includes(i.tool as Tool)) expect(i.hotkey, i.key).toBeTruthy();

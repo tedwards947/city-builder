@@ -35,6 +35,20 @@
        figure in a box of its own width, and its rate beside the bar under it (not on the figure's line, so
        the rate never sets the pane's width), and a floor width the usual figures fit inside. */
     #citystats { text-align: right; min-width: 196px; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+    /* The PC label, by the room beside the speed buttons: the full name; a short one (only English differs); or the ◆
+       alone. The full name stays in the page as the label read aloud. Widths measured with 1,234 / 1,500 and 100k+
+       residents, the speed bar at the left up to 600px and centred above that. */
+    #citystats .pc-short { display: none; }
+    @media (max-width: 429px), (min-width: 601px) and (max-width: 699px) {
+      #citystats { padding-left: 8px; padding-right: 8px; }
+      #citystats .pc-label { letter-spacing: 0; }
+      body.hud-touch #citystats::before { left: 1px; border-width: 3px; border-bottom-width: 0; }   /* the fold arrow, clear of the ◆ in the narrower padding */
+      #citystats .pc-short { display: inline; }
+      #citystats .pc-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    }
+    @media (max-width: 374px), (min-width: 601px) and (max-width: 631px) {
+      #citystats .pc-short { display: none; }
+    }
     #pc-bar-row { display: flex; align-items: center; gap: 6px; height: 12px; margin-top: 1px; }
     #pc-bar-row #pc-bar-bg { flex: 1; min-width: 40px; margin-top: 0; }
     #stat-pc { display: inline-block; min-width: 8ch; }
@@ -171,6 +185,11 @@
       body.hud-touch .speed { padding: 9px 8px; }
       body.hud-touch .mp-menu-item { padding: 10px 8px; }
     }
+    /* The narrowest phones (320px): a little less speed bar, so the city pane clears it. */
+    @media (max-width: 340px) {
+      body.hud-touch #speedbar { gap: 2px; }
+      body.hud-touch .speed { min-width: 32px; padding-left: 4px; padding-right: 4px; }
+    }
     /* A phone on its side: the toolbar goes four wide so Undo, Redo and Menu are not below the screen's edge. */
     @media (max-height: 500px) {
       /* The Budget, Ordinances and Requests panes are a sheet down the left side, the whole height, under half the
@@ -224,6 +243,7 @@
       body.hud-touch #toast-container .toast.info:has(~ .toast) { display: none; }
       body.hud-touch #toast-container .toast:not(.info):has(~ .toast:not(.info)) { display: none; }
       body.hud-touch #toast-container:has(.toast:not(.info)) .toast.info { display: none; }
+      body.hud-touch:not(.tools-hidden) #toast-container { z-index: 54; }   /* under the open toolbar and its fly-out (#hud is 55), whose buttons it would cover */
       body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
       body.hud-touch #toast-container .toast > div:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     }
@@ -392,6 +412,13 @@
     #land-card .lc-buy:disabled { background: #3a424c; border-color: #4a525c; color: #98a2ac; cursor: default; }
     #land-card .lc-note { margin-top: 6px; font-size: 11px; color: #8d98a3; }
     body.hud-touch #land-card { left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: min(420px, calc(100vw - 20px)); }
+    /* Toasts go up under the HUD while the card is open, so they don't cover it. */
+    body.hud-touch:has(#land-card:not(.hidden)) #toast-container { top: 130px !important; bottom: auto; }
+    /* A landscape phone: a narrow card down the left, the map beside it. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      body.hud-touch #land-card { left: calc(8px + env(safe-area-inset-left, 0px)); transform: none; width: min(250px, 40vw); max-height: calc(100dvh - 68px); overflow-y: auto; }
+      body.hud-touch:has(#land-card:not(.hidden)) #toast-container { left: auto !important; right: calc(8px + env(safe-area-inset-right, 0px)); }
+    }
     #landmark-panel .lp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
     #landmark-panel .lp-x { background: none; border: 0; color: #8aa; font-size: 17px; line-height: 1; cursor: pointer; padding: 0 2px; }
     body.hud-touch #landmark-panel .lp-x { display: none; }   /* touch screens get the 44 px pane × (ui/PaneClose.ts) */
@@ -633,7 +660,7 @@
     <div id="citystats">
       <div id="stat-title" class="cs-title"></div>
       <div>
-        <span class="label" data-i18n="ui.hud.polCapital">Pol. Capital</span> <span class="value pc" id="stat-pc">100 / 100</span><span id="stat-pc-trend"></span>
+        <span class="label pc-label" data-i18n-title="ui.hud.polCapital" title="Political capital"><span aria-hidden="true">◆ </span><span class="pc-full" data-i18n="ui.hud.polCapital">Political capital</span><span class="pc-short" aria-hidden="true" data-i18n="ui.hud.polCapitalShort">Pol. Capital</span></span> <span class="value pc" id="stat-pc">100 / 100</span><span id="stat-pc-trend"></span>
         <div id="pc-bar-row"><div id="pc-bar-bg"><div id="pc-bar" style="width:100%"></div></div><span id="stat-pc-rate"></span></div>
       </div>
       <div><span class="label" data-i18n="ui.hud.money">Money</span> <span class="value money" id="stat-money">$0</span><span id="stat-money-trend"></span>

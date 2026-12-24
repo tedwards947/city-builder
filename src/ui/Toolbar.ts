@@ -36,7 +36,7 @@ import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
-export type ToolbarOverlay = 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
+export type ToolbarOverlay = 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
 export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
@@ -52,6 +52,8 @@ export interface ToolbarItem {
    * hand and is listed here only so the tooltip can show it.
    */
   hotkey?: string;
+  /** A second key that does the same and is not shown (the old crime and fire cover views' keys). */
+  altHotkey?: string;
   /** If given and it returns false, the item is left out (a feature not switched on yet). */
   shown?: () => boolean;
   /** If given and above 0, the item is locked until the city has this many residents (shown greyed out with the number). */
@@ -214,14 +216,12 @@ export const TOOLBAR: ToolbarEntry[] = [
   // Ways of looking at the city: the data maps, then the underground view.
   { family: 'views', icon: 'layers', items: [
     { key: 'traffic', icon: 'traffic', overlay: 'traffic', hotkey: 't' },
-    { key: 'crime', icon: 'crime', overlay: 'crime', hotkey: 'c' },
-    { key: 'fire', icon: 'fire', overlay: 'fire', hotkey: 'f' },
     { key: 'vibe', icon: 'vibe', overlay: 'vibe', hotkey: 'v' },
     { key: 'landValueMap', icon: 'landValue', overlay: 'landValue', hotkey: 'm' },
     { key: 'schoolMap', icon: 'school', overlay: 'school', hotkey: 'g' },
     { key: 'healthMap', icon: 'hospital', overlay: 'health', hotkey: 'b' },
-    { key: 'policeMap', icon: 'police', overlay: 'police', hotkey: 'p' },
-    { key: 'fireMap', icon: 'fire', overlay: 'fireCover', hotkey: 'j' },
+    { key: 'policeMap', icon: 'police', overlay: 'police', hotkey: 'p', altHotkey: 'c' },
+    { key: 'fireMap', icon: 'fire', overlay: 'fireCover', hotkey: 'f', altHotkey: 'j' },
     // Named districts (render/districtMap.ts), while sim/districts.ts is on (?debug=true for now).
     { key: 'districtMap', icon: 'neighbourhoods', overlay: 'districts', hotkey: 'd', shown: () => districtsEnabled() },
     // U also switches it (main.ts); no hotkey here, so the key is not handled twice.
@@ -360,6 +360,8 @@ export interface ToolbarHooks {
   onAction(action: ToolbarAction): void;
   onRoadMode(mode: RoadMode): void;
   onZoneMode(mode: ZoneMode): void;
+  /** The player chose a tool in the toolbar and is done there (not: opened a family, which arms its last tool). */
+  onToolChosen?(tool: Tool): void;
 }
 
 const isFamily = (e: ToolbarEntry): e is ToolbarFamily => e !== 'sep' && 'family' in e;
@@ -518,6 +520,8 @@ export class Toolbar {
     else if (item.action !== undefined) this.hooks.onAction(item.action);
   }
 
+  private chosen(item: ToolbarItem): void { if (item.tool !== undefined) this.hooks.onToolChosen?.(item.tool); }
+
   /** The member a family tile stands for: the one in use, else the last picked, else the first. */
   private face(f: ToolbarFamily): ToolbarItem | null {
     if (f.items.every(i => i.tool === undefined)) return f.items.find(i => this.isOn(i)) ?? null;
@@ -544,7 +548,7 @@ export class Toolbar {
           b.append(badge);
           this.countBadges.set(e, badge);
         }
-        b.addEventListener('click', () => { this.open = null; this.pick(e); this.render(); });
+        b.addEventListener('click', () => { this.open = null; this.pick(e); this.render(); this.chosen(e); });
         this.hover(b, () => this.itemTip(e));
         this.root.append(b);
         this.tiles.set(e, { el: b, face: null });
@@ -594,7 +598,7 @@ export class Toolbar {
       if (blocked) row.appendChild(node('span', 'tb-lock')).textContent = blocked;
       else if (amount) row.appendChild(node('span', 'tb-cost')).textContent = amount;
       if (blocked) row.setAttribute('aria-disabled', 'true');
-      row.addEventListener('click', () => { if (blockedLabel(item)) return; this.open = null; this.pick(item); this.render(); });
+      row.addEventListener('click', () => { if (blockedLabel(item)) return; this.open = null; this.pick(item); this.render(); this.chosen(item); });
       this.hover(row, () => this.itemTip(item), fly);
       fly.append(row);
     }

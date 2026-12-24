@@ -25,33 +25,71 @@ describe('folded toolbar button', () => {
 // Phone play (owner P0, 2026-12-09): while a Budget, Ordinances or Requests pane is open on a phone-sized touch
 // screen the toolbar folds away; its button brings it back (and folds the pane's sheet out of the way) without
 // changing the remembered choice. No DOM in the test run: the few parts used are faked.
-describe('toolbar folds while a pane is open on a phone', () => {
-  it('folds, comes back on the button, and folds again with the next pane', async () => {
+describe('toolbar folds on a phone', () => {
+  type Hud = import('../ui/hudCollapse').HudCollapse;
+  /** Runs `body` with a faked touch screen: phone-sized, or a tablet. */
+  const onTouch = async (phone: boolean, body: (h: Hud, tap: () => void, classes: Set<string>, stored: Map<string, string>) => void): Promise<void> => {
     const classes = new Set<string>();
     const listeners: (() => void)[] = [];
     const btn = { innerHTML: '', title: '', classList: { toggle: () => {} }, setAttribute: () => {}, addEventListener: (_t: string, f: () => void) => listeners.push(f) };
     const g = globalThis as Record<string, unknown>;
     const saved = { document: g.document, matchMedia: g.matchMedia, localStorage: g.localStorage };
     g.document = { body: { classList: { toggle: (c: string, on: boolean) => { if (on) classes.add(c); else classes.delete(c); }, contains: (c: string) => classes.has(c) } } };
-    g.matchMedia = () => ({ matches: true });   // a coarse pointer, phone-sized
-    g.localStorage = { getItem: () => null, setItem: () => {} };
+    g.matchMedia = (q: string) => ({ matches: q.includes('coarse') || phone });
+    const stored = new Map<string, string>();
+    g.localStorage = { getItem: () => null, setItem: (k: string, v: string) => { stored.set(k, v); } };
     try {
       const { HudCollapse } = await import('../ui/hudCollapse');
       const h = new HudCollapse(btn as unknown as HTMLButtonElement, { addEventListener: () => {} } as unknown as HTMLElement);
+      body(h, () => listeners[0](), classes, stored);
+    } finally {
+      Object.assign(g, saved);
+    }
+  };
+
+  it('while a pane is open; comes back on the button, and folds again with the next pane', async () => {
+    await onTouch(true, (h, tap, classes) => {
       let back = 0;
       h.onToolsBack = () => { back++; };
       expect(classes.has('tools-hidden')).toBe(false);
       h.setPaneOpen(true);
       expect(classes.has('tools-hidden')).toBe(true);
-      listeners[0]();                                   // the button: tools back, the pane folds
+      tap();                                            // the button: tools back, the pane folds
       expect(classes.has('tools-hidden')).toBe(false);
       expect(back).toBe(1);
       h.setPaneOpen(false);
       expect(classes.has('tools-hidden')).toBe(false);
       h.setPaneOpen(true);                              // the next pane folds them again
       expect(classes.has('tools-hidden')).toBe(true);
-    } finally {
-      Object.assign(g, saved);
-    }
+    });
+  });
+
+  it('once a tool is in use, until the button is tapped, without changing the remembered choice', async () => {
+    await onTouch(true, (h, tap, classes, stored) => {
+      h.toolInUse();                                    // View: nothing armed
+      expect(classes.has('tools-hidden')).toBe(false);
+      h.setTool('police');                              // armed by opening its family: still choosing
+      expect(classes.has('tools-hidden')).toBe(false);
+      h.toolInUse();
+      expect(classes.has('tools-hidden')).toBe(true);
+      tap();
+      expect(classes.has('tools-hidden')).toBe(false);
+      h.toolInUse();
+      h.reveal(['speed']);
+      expect(classes.has('tools-hidden')).toBe(true);
+      expect(stored.has('hud.toolsHidden')).toBe(false);
+      h.reveal(['street']);                             // the tutorial points at a tile
+      expect(classes.has('tools-hidden')).toBe(false);
+      h.toolInUse();
+      h.setTool('none');                                // the tool is put down
+      expect(classes.has('tools-hidden')).toBe(false);
+    });
+  });
+
+  it('not on a tablet', async () => {
+    await onTouch(false, (h, _tap, classes) => {
+      h.setTool('road'); h.toolInUse();
+      expect(classes.has('tools-hidden')).toBe(false);
+    });
   });
 });

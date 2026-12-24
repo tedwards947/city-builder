@@ -23,8 +23,8 @@ describe('view highlight', () => {
   it('each view marks its own buildings, capstones too', () => {
     const is = (view: Parameters<typeof viewTarget>[0], kind: number) => viewTarget(view)?.match(kind) ?? false;
     expect(is('school', BUILDING_SCHOOL) && is('school', BUILDING_UNIVERSITY)).toBe(true);
-    expect(is('police', BUILDING_POLICE) && is('police', BUILDING_POLICE_HQ) && is('crime', BUILDING_POLICE)).toBe(true);
-    expect(is('fireCover', BUILDING_FIRE) && is('fireCover', BUILDING_FIRE_HQ) && is('fire', BUILDING_FIRE)).toBe(true);
+    expect(is('police', BUILDING_POLICE) && is('police', BUILDING_POLICE_HQ)).toBe(true);
+    expect(is('fireCover', BUILDING_FIRE) && is('fireCover', BUILDING_FIRE_HQ)).toBe(true);
     expect(is('health', BUILDING_HOSPITAL) && is('health', BUILDING_GENERAL_HOSPITAL)).toBe(true);
     expect(is('landValue', BUILDING_PARK) && is('landValue', BUILDING_BIG_PARK) && is('landValue', BUILDING_PLAZA)).toBe(true);
     expect(is('school', BUILDING_POLICE) || is('police', BUILDING_SCHOOL) || is('landValue', BUILDING_SCHOOL)).toBe(false);
