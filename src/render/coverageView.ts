@@ -1,5 +1,5 @@
 // The coverage views: fire, police, school, health (owner's pick, 2026-12-17, review/coverage: option A, "love A for
-// all"). Everything any building of the kind reaches gets one wash of the view's colour with a firm line round its
+// all"). Everything any building of the kind reaches gets one blue wash with a firm line round its
 // edge; a home no building reaches is a red tile, and a home in reach whose school or hospital is full is amber. The
 // map behind is dimmed a little so the wash reads.
 //
@@ -14,17 +14,18 @@ import type { World } from '../sim/World';
 import { coverageTiles, COVER_NONE, COVER_IN, COVER_HOME_OUT, COVER_HOME_FULL } from '../sim/serviceCapacity';
 import { BUILDING_FIRE, BUILDING_POLICE, BUILDING_SCHOOL, BUILDING_HOSPITAL } from '../sim/constants';
 
-/** The four views, their service kind and colour (the colours of their pins, render/viewHighlight.ts). */
+/** The four views and their service kind. One blue for all (owner, 2026-12-24: the school view's); their pins keep their own colours (render/viewHighlight.ts). */
 export const COVERAGE_VIEWS = {
-  fireCover: { kind: BUILDING_FIRE, rgb: [224, 112, 46] },
-  police: { kind: BUILDING_POLICE, rgb: [79, 111, 214] },
-  school: { kind: BUILDING_SCHOOL, rgb: [91, 141, 239] },
-  health: { kind: BUILDING_HOSPITAL, rgb: [224, 86, 107] },
+  fireCover: { kind: BUILDING_FIRE },
+  police: { kind: BUILDING_POLICE },
+  school: { kind: BUILDING_SCHOOL },
+  health: { kind: BUILDING_HOSPITAL },
 } as const;
 export type CoverageOverlay = keyof typeof COVERAGE_VIEWS;
 export const isCoverageOverlay = (o: string): o is CoverageOverlay => o in COVERAGE_VIEWS;
 
-export const COVER_OUT_COLOUR = '#e8402f', COVER_FULL_COLOUR = '#e0b050';
+const COVER_RGB = [91, 141, 239] as const;
+export const COVER_IN_COLOUR = `rgb(${COVER_RGB.join(',')})`, COVER_OUT_COLOUR = '#e8402f', COVER_FULL_COLOUR = '#e0b050';
 const REACH_WASH = 'rgba(255,255,255,0.16)', GAIN_FILL = 'rgba(66,184,92,0.82)', GAIN_LINE = '#b6f2bd';
 const WASH_ALPHA = 0.32;
 /** The dim behind everything (baked into each tile's colour, so a frame fills the screen once). */
@@ -63,8 +64,7 @@ export class CoverageView {
     // Lines a fixed width on screen, drawn in tile units.
     ctx.translate(ox, oy); ctx.scale(ts, ts);
     ctx.lineJoin = 'miter'; ctx.lineCap = 'square';
-    const [r, g, b] = COVERAGE_VIEWS[overlay].rgb;
-    ctx.strokeStyle = `rgb(${r},${g},${b})`; ctx.lineWidth = Math.max(2, Math.min(3, ts * 0.12)) / ts; ctx.stroke(this.edge);
+    ctx.strokeStyle = COVER_IN_COLOUR; ctx.lineWidth = Math.max(2, Math.min(3, ts * 0.12)) / ts; ctx.stroke(this.edge);
     if (this.homes > 0 && ts >= 4) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 / ts; ctx.stroke(this.out); ctx.stroke(this.full);
       ctx.lineWidth = 2 / ts;
@@ -106,7 +106,7 @@ export class CoverageView {
     const g = c.getContext('2d');
     if (!g) return;
     const img = g.createImageData(W, H), p = img.data;
-    const none = overDim([0, 0, 0], 0), wash = overDim(COVERAGE_VIEWS[overlay].rgb, WASH_ALPHA), red = overDim([232, 64, 47], 0.55), amber = overDim([224, 176, 80], 0.6);
+    const none = overDim([0, 0, 0], 0), wash = overDim(COVER_RGB, WASH_ALPHA), red = overDim([232, 64, 47], 0.55), amber = overDim([224, 176, 80], 0.6);
     const edge = new Path2D(), out = new Path2D(), full = new Path2D();
     const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && (t[y * W + x] === COVER_IN || t[y * W + x] === COVER_HOME_FULL);
     let homes = 0;
