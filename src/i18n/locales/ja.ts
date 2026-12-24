@@ -476,6 +476,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       camera: "カメラ",
       zoom: "ズーム",
       polCapital: "政治資本",
+      polCapitalShort: "政治資本",
       pcFull: "最大",
       pcBonus: "ボーナス",
       pcShort: "政治資本が足りません",
