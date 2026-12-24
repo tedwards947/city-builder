@@ -11,6 +11,7 @@
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
+import { legendPlace } from './legendPlace';
 import { CoverageView, isCoverageOverlay, COVERAGE_VIEWS, COVER_OUT_COLOUR, COVER_FULL_COLOUR, type CoverageOverlay } from './coverageView';
 import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
@@ -456,6 +457,9 @@ export class CanvasRenderer {
     // 2c'. Fire, police, school, health: what the buildings reach (render/coverageView.ts), under their pins.
     this._coverageOn = isCoverageOverlay(overlay) && !bare && !underground;
     if (this._coverageOn) this._coverage.draw(ctx, world, overlay as CoverageOverlay, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, camera.viewportW, camera.viewportH);
+    // Placing one of them: what it would reach and the homes it would take in, as part of the view, under the pins.
+    const reachInView = this._coverageOn && coveragePreview !== null && options.seatView != null;
+    if (reachInView) this._coverage.drawReach(ctx, world.grid.width, coveragePreview!, options.seatView!.gained, camera.worldToScreenX(0), camera.worldToScreenY(0), ts);
     // 2d. The buildings the view is about (render/viewHighlight.ts).
     if (overlay !== 'none' && !bare) {
       const X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
@@ -480,10 +484,11 @@ export class CanvasRenderer {
 
     // 5. Guides: overlay key, coverage preview, hover outline, map edge (the tile grid is on the ground, 1a').
     options.underGuides?.(ctx);
-    if (overlay !== 'none') this._drawOverlayLegend(ctx, overlay, camera.viewportH);
+    if (coveragePreview !== null && !reachInView) this._drawCoveragePreview(ctx, world, camera, bounds, ts, coveragePreview);
+    if (options.seatView) this._drawSeatView(ctx, world, camera, bounds, ts, reachInView ? { kind: options.seatView.kind, gained: [] } : options.seatView);
+    // The key and the price tag go over the washes, so both stay readable.
+    if (overlay !== 'none') this._drawOverlayLegend(ctx, overlay, camera.viewportH - legendPlace.lift);
     if (pcPreview !== null) this._drawPcPreview(ctx, camera, ts, pcPreview);
-    if (coveragePreview !== null) this._drawCoveragePreview(ctx, world, camera, bounds, ts, coveragePreview);
-    if (options.seatView) this._drawSeatView(ctx, world, camera, bounds, ts, options.seatView);
     if (roadPreview !== null) this._drawRoadPreview(ctx, world, camera, ts, roadPreview);
     if (zonePreview !== null) this._drawZonePreview(ctx, camera, ts, zonePreview);
     if (landscape !== null) this._drawLandscapePreview(ctx, world, camera, ts, landscape);

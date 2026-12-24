@@ -9,6 +9,7 @@
 // outlines into paths in tile units (the dim baked into the same image). A frame then costs one drawImage of the
 // tiles on screen and three strokes.
 
+import { tileSetEdges } from './clay/tileOutline';
 import type { World } from '../sim/World';
 import { coverageTiles, COVER_NONE, COVER_IN, COVER_HOME_OUT, COVER_HOME_FULL } from '../sim/serviceCapacity';
 import { BUILDING_FIRE, BUILDING_POLICE, BUILDING_SCHOOL, BUILDING_HOSPITAL } from '../sim/constants';
@@ -24,6 +25,7 @@ export type CoverageOverlay = keyof typeof COVERAGE_VIEWS;
 export const isCoverageOverlay = (o: string): o is CoverageOverlay => o in COVERAGE_VIEWS;
 
 export const COVER_OUT_COLOUR = '#e8402f', COVER_FULL_COLOUR = '#e0b050';
+const REACH_WASH = 'rgba(255,255,255,0.16)', GAIN_FILL = 'rgba(66,184,92,0.82)', GAIN_LINE = '#b6f2bd';
 const WASH_ALPHA = 0.32;
 /** The dim behind everything (baked into each tile's colour, so a frame fills the screen once). */
 const DIM: readonly [number, number, number, number] = [10, 14, 20, 0.28];
@@ -69,6 +71,29 @@ export class CoverageView {
       ctx.strokeStyle = COVER_OUT_COLOUR; ctx.stroke(this.out);
       ctx.strokeStyle = COVER_FULL_COLOUR; ctx.stroke(this.full);
     }
+    ctx.restore();
+  }
+
+  private reach: { tiles: ReadonlySet<number>; edge: Path2D } | null = null;
+  /**
+   * What the building about to be placed would reach, over the view and under its pins: a pale wash with a white
+   * edge, so it stands apart from what is covered already, and the homes that would gain a place (`gained`) in green.
+   */
+  drawReach(ctx: CanvasRenderingContext2D, width: number, tiles: ReadonlySet<number>, gained: readonly number[], ox: number, oy: number, ts: number): void {
+    if (typeof Path2D === 'undefined') return;
+    if (this.reach?.tiles !== tiles) {
+      const edge = new Path2D();
+      for (const e of tileSetEdges([...tiles].map((i) => ({ x: i % width, y: Math.floor(i / width) })))) { edge.moveTo(e.x0, e.y0); edge.lineTo(e.x1, e.y1); }
+      this.reach = { tiles, edge };
+    }
+    const X = (tx: number) => Math.round(ox + tx * ts), Y = (ty: number) => Math.round(oy + ty * ts);
+    const fill = (i: number) => { const x = i % width, y = Math.floor(i / width); ctx.fillRect(X(x), Y(y), X(x + 1) - X(x), Y(y + 1) - Y(y)); };
+    ctx.save();
+    ctx.fillStyle = REACH_WASH; for (const i of tiles) fill(i);
+    ctx.fillStyle = GAIN_FILL; for (const i of gained) fill(i);
+    if (ts >= 8) { ctx.strokeStyle = GAIN_LINE; ctx.lineWidth = 1; for (const i of gained) ctx.strokeRect(X(i % width) + 1.5, Y(Math.floor(i / width)) + 1.5, Math.round(ts) - 3, Math.round(ts) - 3); }
+    ctx.translate(ox, oy); ctx.scale(ts, ts);
+    ctx.lineCap = 'square'; ctx.lineWidth = Math.max(2, Math.min(3, ts * 0.12)) / ts; ctx.strokeStyle = '#fff'; ctx.stroke(this.reach.edge);
     ctx.restore();
   }
 
