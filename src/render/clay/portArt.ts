@@ -35,8 +35,8 @@ export function portArtReady(): boolean {
 const SIDE = { legsX: 157, footY: 345, boomY: 122, runFrom: 110, runTo: 360 };
 /** The end-on crane's code boom: height and reach in tiles, measured from the quay edge. */
 const BOOM = { h: 1.375, thick: 0.125, from: 0.4, to: 2.4, half: 0.09 };
-/** The container yard: a grid of third-size stacks; w, row: column and row spacing as shares of the sprite's size; cells left empty (mod 11). */
-const BOXES = { cols: 3, rows: 4, w: 0.8, row: 0.5, gaps: [4, 9] };
+/** The container blocks: grids of third-size stacks; w, row: column and row spacing as shares of the sprite's size; cells left empty (mod 11). */
+const BOXES = { w: 0.8, row: 0.5, gaps: [4, 9] };
 const BOX = ['#c75b3c', '#3f74a8', '#d8a640', '#5a8f5a', '#8a8f96', '#e08a3c'];
 
 /**
@@ -53,18 +53,44 @@ export function craneMove(t: number): { x: number; d: number; carry: boolean } {
   return { x: 0, d: e(cl((c - 9.5) / 0.5)), carry: false };
 }
 
+/**
+ * Real size of the gate and the office (docs/SCALE.md), as shares of the size they were cut at, measured on the art's doors and
+ * floors (in image pixels; a tile is 128). At full size the gate's door was three floors tall and the office's two floors were four.
+ * The gate's booth (left of `boothW`) and its barrier post shrink together; the arm (right of `armFrom`) is also stretched along by
+ * `armLong`, or it would be too short to close a truck's lane.
+ */
+export const PORT_PROPS = {
+  gate: { scale: 0.25, armLong: 2, boothW: 65, armFrom: 80, armTo: 148, doorH: 48, wallH: 65 },
+  office: { scale: 0.65, doorH: 17, wallH: 67 },
+} as const;
+
 type At = (u: number, v: number) => [number, number];
+
+/**
+ * Where the props stand in the yard, as (u, v): cranes along the quay, the middles of the container blocks, the office and the gate.
+ * `grid`: a block's columns and rows of stacks, with the docks north or south, then east or west (the stacks are long side or end on).
+ * The 4×3 yard keeps the layout it was drawn for; the 6×4 one has a third crane and three blocks in two rows, evenly spaced
+ * with lanes between, and the gate and the office in the back corners.
+ */
+interface PortLayout { grid: { cols: number; rows: number }; sideGrid: { cols: number; rows: number }; cranes: readonly number[]; sideCranes: readonly number[]; blocks: readonly (readonly [number, number])[]; office: readonly [number, number]; gate: readonly [number, number] }
+const SMALL_YARD: PortLayout = { grid: { cols: 3, rows: 4 }, sideGrid: { cols: 3, rows: 4 }, cranes: [0.25, 0.65], sideCranes: [0.25, 0.65], blocks: [[0.275, 0.583], [0.725, 0.583]], office: [0.875, 0.867], gate: [0.15, 0.9] };
+const BIG_YARD: PortLayout = {
+  grid: { cols: 3, rows: 3 }, sideGrid: { cols: 2, rows: 4 },
+  cranes: [1 / 6, 1 / 2, 5 / 6], sideCranes: [0.24, 0.57, 0.9],   // side-on, a crane rises up the screen along the quay from its feet
+  blocks: [[1 / 6, 0.3], [1 / 2, 0.3], [5 / 6, 0.3], [1 / 6, 0.66], [1 / 2, 0.66], [5 / 6, 0.66]],
+  office: [0.9, 0.93], gate: [0.12, 0.93],
+};
 
 /**
  * Draws the props. `at(u, v)` maps yard coordinates (u 0–1 along the quay, v 0
  * at the quay to 1 at the back) to the screen; (dx, dy) is the unit step from
  * the yard towards the docks; `tile` is the tile size in pixels. `work` is
- * seconds since a ship tied up, or -1 when none is in (the cranes rest).
+ * seconds since a ship tied up, or -1 when none is in (the cranes rest). `big`: the 6×4 yard, not the 4×3.
  */
-export function drawPortArt(ctx: CanvasRenderingContext2D, at: At, dx: number, dy: number, tile: number, work: number): void {
+export function drawPortArt(ctx: CanvasRenderingContext2D, at: At, dx: number, dy: number, tile: number, work: number, big: boolean): void {
   const s = load();
   if (!s) return;
-  const k = tile / 128, side = dx !== 0;
+  const k = tile / 128, side = dx !== 0, yard = big ? BIG_YARD : SMALL_YARD, grid = side ? yard.sideGrid : yard.grid;
   type Item = { y: number; draw: () => void };
   const items: Item[] = [];
   const sprite = (name: string, x: number, y: number, flip = false, ax?: number, scale = 1) => {
@@ -78,20 +104,28 @@ export function drawPortArt(ctx: CanvasRenderingContext2D, at: At, dx: number, d
 
   // Containers: each block is a yard of small stacks, the painted stack at a third of its size
   // (the owner found full-size boxes too big for the game), rows overlapping back to front, a few gaps.
-  for (const [bi, u] of [0.275, 0.725].entries()) {
+  for (const [bi, [u, v]] of yard.blocks.entries()) {
     const name = side ? 'boxes-end' : 'boxes-long', m = PORT_SPRITES[name];
-    const [x, y] = at(u, 0.583), cw = m.w * BOXES.w * k / 3, rh = m.h * BOXES.row * k / 3;
-    for (let r = 0; r < BOXES.rows; r++) for (let c = 0; c < BOXES.cols; c++) {
-      if (BOXES.gaps.includes((bi * 7 + r * BOXES.cols + c) % 11)) continue;
-      const sx = x + (c - (BOXES.cols - 1) / 2) * cw, sy = y + (r - (BOXES.rows - 1) / 2) * rh;
+    const [x, y] = at(u, v), cw = m.w * BOXES.w * k / 3, rh = m.h * BOXES.row * k / 3;
+    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
+      if (BOXES.gaps.includes((bi * 7 + r * grid.cols + c) % 11)) continue;
+      const sx = x + (c - (grid.cols - 1) / 2) * cw, sy = y + (r - (grid.rows - 1) / 2) * rh;
       sprite(name, sx, sy, false, undefined, 1 / 3);
     }
   }
-  { const [x, y] = at(0.875, 0.867); sprite('office', x, y); }
-  { const [x, y] = at(0.15, 0.9); sprite('gate', x, y); }
+  { const [x, y] = at(...yard.office); sprite('office', x, y, false, undefined, PORT_PROPS.office.scale); }
+  {
+    // Docks to the east of a 4×3 yard: the arm points at the containers, so the booth stands at the yard's very edge.
+    const [x, y] = at(yard.gate[0], !big && dx > 0 ? 0.97 : yard.gate[1]), { img, m } = s.gate, { scale, armLong, boothW, armFrom } = PORT_PROPS.gate, q = k * scale;
+    const px = img.naturalWidth / m.w, x0 = x - boothW / 2 * q, y0 = y - m.footY * q, h = m.h * q;
+    items.push({ y, draw: () => {
+      ctx.drawImage(img, armFrom * px, 0, (m.w - armFrom) * px, img.naturalHeight, x0 + armFrom * q, y0, (m.w - armFrom) * q * armLong, h);
+      ctx.drawImage(img, 0, 0, armFrom * px, img.naturalHeight, x0, y0, armFrom * q, h);
+    } });
+  }
 
   // The cranes, each a little out of step with the other.
-  [0.25, 0.65].forEach((u, ci) => {
+  (side ? yard.sideCranes : yard.cranes).forEach((u, ci) => {
     const [x, y] = at(u, -0.083);
     const mv = work < 0 ? { x: 0.15, d: 0, carry: false } : craneMove(work + ci * 3.3);
     const col = BOX[(ci * 3 + Math.floor((work + ci * 3.3) / 10)) % BOX.length];
