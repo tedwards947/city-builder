@@ -283,7 +283,13 @@ function expected(dryOf: number[], owned: boolean[], id: number, s0: number): nu
   const s = have + share / 2 - mean / 2;
   return c.money * Math.max(c.minSize, share / mean) * Math.max(1, Math.exp(12 * (Math.min(s, 0.3) - s0))) * (1 + 3 * Math.max(0, s - 0.3));
 }
-const sig3 = (n: number): number => { const step = Math.max(100, Math.pow(10, Math.floor(Math.log10(n)) - 2)); return Math.round(n / step) * step; };
+const sig3 = (n: number): number => { const step = Math.max(n >= 999_500 ? 100_000 : 100, Math.pow(10, Math.floor(Math.log10(n)) - 2)); return Math.round(n / step) * step; };
+/** The HUD's money text (main.ts formatMoney), read back as a number: what the player is shown. */
+function shown(n: number): number {
+  if (n >= 1_000_000) return Math.round(Number((n / 1_000_000).toFixed(1)) * 1_000_000);
+  if (n >= 10_000) return Math.round(Number((n / 1_000).toFixed(1)) * 1_000);
+  return n;
+}
 
 describe('the money price of a plot: by the share of the map\'s dry land owned', () => {
   it('ships with a $200k base, a climb of 12 up to 30% owned, and an ease of 3 after it', () => {
@@ -305,7 +311,8 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
           expect(Number.isFinite(price) && price > 0, `${name} plot ${p.id}`).toBe(true);
           expect(price, `${name} plot ${p.id} at step ${step}`).toBe(sig3(expected(dryOf, owned, p.id, s0)));
           expect(price % 100).toBe(0);
-          expect(String(price).replace(/0+$/, '').length).toBeLessThanOrEqual(3);      // three significant digits
+          expect(shown(price), `${name} plot ${p.id}: shown is charged`).toBe(price);
+          if (price >= 1_000_000) expect(price % 100_000).toBe(0);
         }
         // Buy the plot on the edge that is cheapest for its dry land: what a dry tile costs only goes up.
         const edge = info.filter((p) => !p.owned && p.land > 0 && p.neighbors.some((k) => a.owned[k]));
@@ -320,7 +327,7 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
     });
   }
 
-  it('nineteen equal plots (a Medium map): $200k first, then $376k, $707k, $1.33M and $2.5M', () => {
+  it('nineteen equal plots (a Medium map): $200k first, then $376k, $707k, $1.3M and $2.5M', () => {
     on();
     const w = new World(256, 256, 3);
     startAnnex(w);
@@ -334,7 +341,7 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
       money.push(plotPrice(w, n - 1, info).money);
     }
     expect(money[0]).toBe(200000);
-    expect(money).toEqual([200000, 376000, 707000, 1330000, 2500000]);
+    expect(money).toEqual([200000, 376000, 707000, 1300000, 2500000]);
     // From 30% owned the climb stops and the price rises in a straight line.
     a.owned.fill(0); a.owned.fill(1, 0, 6);                       // 31.6% owned
     const at6 = plotPrice(w, n - 1, info).money;
@@ -342,7 +349,7 @@ describe('the money price of a plot: by the share of the map\'s dry land owned',
     const at7 = plotPrice(w, n - 1, info).money;
     a.owned.fill(1, 0, 8);
     const at8 = plotPrice(w, n - 1, info).money;
-    expect(Math.abs((at8 - at7) - (at7 - at6))).toBeLessThan(0.02 * at7);
+    expect(Math.abs((at8 - at7) - (at7 - at6))).toBeLessThanOrEqual(200_000);   // each is rounded to the $100k
     expect(at7).toBeGreaterThan(at6);
   });
 

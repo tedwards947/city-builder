@@ -560,10 +560,13 @@ function ownedLandShare(a: Pick<AnnexState, 'owned'>, info: readonly PlotInfo[])
   return all > 0 ? mine / all : 0;
 }
 
-/** To three significant digits (at least to the $100): $331,600 → $332,000, $4,987,000 → $4,990,000. */
+/**
+ * A price the HUD shows exactly (main.ts formatMoney writes "$332.0k" and "$5.5M"): three significant digits, to
+ * the $100 at least, and from $1M to the $100k. $331,640 → $332,000; $5,450,000 → $5,500,000.
+ */
 function readable(n: number): number {
   if (!(n > 0) || !Number.isFinite(n)) return 0;
-  const step = Math.max(100, Math.pow(10, Math.floor(Math.log10(n)) - 2));
+  const step = Math.max(n >= 999_500 ? 100_000 : 100, Math.pow(10, Math.floor(Math.log10(n)) - 2));
   return Math.round(n / step) * step;
 }
 
@@ -578,7 +581,7 @@ function readable(n: number): number {
  *           owned before it
  *   climb = e^(climbRate × (min(s, climbUntil) − s0)), never under 1; s0 = the share a new game began with
  *   ease  = 1 + easeRate × max(0, s − climbUntil): past climbUntil the price rises in a straight line
- * rounded to three significant digits. The political capital is `pc` × `factor` per plot bought since the start,
+ * rounded so the price charged is the price shown (`readable`). The political capital is `pc` × `factor` per plot bought since the start,
  * never over `pcCapShare` of the city's cap today, so a plot can always be saved up for.
  */
 export function plotPrice(world: World, id: number, info: readonly PlotInfo[] = plots(world)): PlotPrice {

@@ -1083,7 +1083,7 @@ export const BALANCE = {
     // map's DRY land the city owns: money = `money` × (the plot's dry land ÷ the mean plot's, at least `minSize`)
     // × climb × ease, where s is the share owned halfway through the purchase, climb = e^(climbRate ×
     // (min(s, climbUntil) − the share a new game starts with)), never under 1, and ease = 1 + easeRate ×
-    // max(0, s − climbUntil). Medium, first five bought: about $200k, $330k, $800k, $1.8M, $5M.
+    // max(0, s − climbUntil), rounded so the HUD shows exactly what is charged ($1M and up: to the $100k). Medium, first five bought: about $200k, $330k, $800k, $1.8M, $5M.
     // Political capital: `pc` for the first plot bought, × `factor` per plot bought since, never over
     // `pcCapShare` of the city's cap today (politics.pcCap), so a plot is always within reach.
     price: { money: 200000, climbRate: 12, climbUntil: 0.3, easeRate: 3, minSize: 0.25, pc: 20, factor: 1.5, pcCapShare: 0.5 },
