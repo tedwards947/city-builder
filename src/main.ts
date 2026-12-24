@@ -1099,7 +1099,17 @@ function setSpeed(speed: number): void {
   syncSpeedButtons();
 }
 
+/** The dialog on top, if one is open (later in the page is on top). */
+const openDialog = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>('.modal:not(.hidden)')].at(-1) ?? null;
+
 window.addEventListener('keydown', (e) => {
+  // An open dialog has the keyboard: Esc closes it (by its own cancel button; also from its text field, and over
+  // the title), and no key plays the city behind it.
+  const dialog = openDialog();
+  if (dialog) {
+    if (e.key === 'Escape') dialog.querySelector<HTMLButtonElement>('#ng-cancel, #sl-cancel, #tutorial-cancel, #capstone-clear-no')?.click();
+    return;
+  }
   // Never steal keys from text fields (seed input, etc.).
   if (isTypingTarget(e.target, e.key)) return;
   // Game over: the card takes the pointer; hotkeys do nothing either.
@@ -1114,9 +1124,8 @@ window.addEventListener('keydown', (e) => {
   // tool goes back to View.
   if (key === 'escape') {
     if (toolbar.closeFlyout()) return;
-    if (landmarkPanel.close()) return;
-    if (ordinancePanel.close()) return;
-    if (requestLog.close()) return;
+    if (closeOpenPane()) return;
+    if (landPanel.view) { landPanel.setView(false); return; }
     if (input.autoRoadStart) { input.cancelAutoRoad(); return; }
     setTool('none');
     return;
