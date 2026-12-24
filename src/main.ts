@@ -1208,7 +1208,13 @@ const governor = new FrameGovernor();
 governor.on = new URLSearchParams(location.search).get('fps') !== '60';   // `?fps=60`: a draw on every frame, as before
 // Anything the player does: draw at the live rate for a moment.
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend']) {
-  window.addEventListener(type, () => { governor.poke(performance.now()); wakeLoop(); }, { capture: true, passive: true });
+  const moves = type.endsWith('move');
+  window.addEventListener(type, (e) => {
+    const now = performance.now();
+    governor.poke(now);
+    if (!moves && !(e as KeyboardEvent).repeat) governor.act(now);   // a press, not a pan under way: the HUD answers at once
+    wakeLoop();
+  }, { capture: true, passive: true });
 }
 window.addEventListener('resize', () => { governor.poke(performance.now()); wakeLoop(); });
 // The loop's next call: the browser's next frame, or, when nothing needs one that soon (a city at rest between
@@ -1265,19 +1271,26 @@ function noteDrawn(): void {
   drawn.marks = false;   // set again by timedMarks during this draw
 }
 
-/** Whether anything the HUD and panels show has changed since they were last brought up to date. */
-function hudChanged(): boolean {
+/**
+ * Whether anything the HUD and panels show has changed since they were last brought up to date. While the map is
+ * being panned the camera's place does not count (governor.hud refreshes it a few times a second); it does as soon
+ * as the camera holds still.
+ */
+function hudChanged(panning: boolean): boolean {
   const w = state.world, h = hudSeen;
   const tx = hoverTile ? hoverTile.tx : -1, ty = hoverTile ? hoverTile.ty : -1;
   const same = h.world === w && h.tick === w.tick && h.changes === state.history.changes && h.money === w.budget.money
-    && h.pc === w.budget.politicalCapital && h.tx === tx && h.ty === ty && h.x === camera.x && h.y === camera.y
+    && h.pc === w.budget.politicalCapital && h.tx === tx && h.ty === ty && (panning || (h.x === camera.x && h.y === camera.y))
     && h.zoom === camera.zoom && h.tool === currentTool && h.overlay === overlay;
   if (same) return false;
   h.world = w; h.tick = w.tick; h.changes = state.history.changes; h.money = w.budget.money; h.pc = w.budget.politicalCapital;
-  h.tx = tx; h.ty = ty; h.x = camera.x; h.y = camera.y; h.zoom = camera.zoom; h.tool = currentTool; h.overlay = overlay;
+  h.tx = tx; h.ty = ty; h.zoom = camera.zoom; h.tool = currentTool; h.overlay = overlay;
   return true;
 }
 
+/** The camera must hold still this long before a pan counts as over, ms: a finger's moves do not come on every frame. Well inside the live window (LIVE_HOLD_MS), so a draw follows it and the Camera figures end up right. */
+const PAN_STILL_MS = 100;
+let pannedAt = -Infinity;
 let lastPanAt = 0;
 function frame(now: number): void {
   const pd = keyPan.direction(performance.now());
@@ -1312,6 +1325,8 @@ function frame(now: number): void {
   // Everything above runs on every call, so the sim keeps its timing. The draw, and the HUD after it, only as
   // often as what is on screen needs (frameGovernor.ts).
   if (!governor.draw(now, frameState(now, pd.x !== 0 || pd.y !== 0))) { nextFrame(now); return; }
+  if (camera.x !== drawn.x || camera.y !== drawn.y) pannedAt = now;
+  const panning = now - pannedAt < PAN_STILL_MS;
   noteDrawn();
   const serviceKind = SERVICE_TOOL_KIND[currentTool];
   // The reach of the building about to be placed (input/reachPreview.ts): the parks of every size too.
@@ -1509,8 +1524,25 @@ function frame(now: number): void {
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
   landPanel.update();
   if (DEBUG && !titleUp) drawMarkerPins(renderer.ctx, state.world, camera);
-  if (governor.hud(now, hudChanged())) updatePanels(now);
+  if (governor.hud(now, hudChanged(panning), panning)) updatePanels(now);
+  else if (panning) updatePinned();
   nextFrame(now);
+}
+
+/** What is pinned to a place on the map, so follows it on every frame of a pan: the badge tooltip and the ✓/✗ beside an aimed tile. */
+function updatePinned(): void {
+  badgeTooltip.update(currentTool === 'inspect');
+  const aim = input.aim;
+  // Touch, an Auto road started and no end aimed yet: ✗ alone beside the start, to drop it (audit A10).
+  const start = !aim && document.body.classList.contains('hud-touch') ? input.autoRoadStart : null;
+  const a = aim ?? (start ? { tile: start, from: start } : null);
+  if (a) {
+    const t0 = Math.min(a.tile.tx, a.from.tx), t1 = Math.max(a.tile.tx, a.from.tx) + 1, u0 = Math.min(a.tile.ty, a.from.ty), u1 = Math.max(a.tile.ty, a.from.ty) + 1;
+    aimConfirm.update({
+      x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
+      y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
+    }, viewWidth, viewHeight, !aim || allUnowned);
+  } else aimConfirm.update(null, viewWidth, viewHeight);
 }
 
 /**
@@ -1518,6 +1550,7 @@ function frame(now: number): void {
  * (hudChanged), while the player is doing something, and a few times a second otherwise (frameGovernor.ts).
  */
 function updatePanels(now: number): void {
+  hudSeen.x = camera.x; hudSeen.y = camera.y;
   markerPanel?.update();
   festivalPanel?.update();
   trafficTuning?.update();
@@ -1542,26 +1575,13 @@ function updatePanels(now: number): void {
     }
   }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
-  badgeTooltip.update(currentTool === 'inspect');
   requestLogState.open = state.world.politics.requests.length + liveHappenings(state.world).length;   // a happening in progress counts on the tile's badge
   requestLogState.festival = state.world.festival?.phase === 'bid';
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();
   paneClose.update();
-  {
-    const aim = input.aim;
-    // Touch, an Auto road started and no end aimed yet: ✗ alone beside the start, to drop it (audit A10).
-    const start = !aim && document.body.classList.contains('hud-touch') ? input.autoRoadStart : null;
-    const a = aim ?? (start ? { tile: start, from: start } : null);
-    if (a) {
-      const t0 = Math.min(a.tile.tx, a.from.tx), t1 = Math.max(a.tile.tx, a.from.tx) + 1, u0 = Math.min(a.tile.ty, a.from.ty), u1 = Math.max(a.tile.ty, a.from.ty) + 1;
-      aimConfirm.update({
-        x0: camera.worldToScreenX(Projection.tileToWorldX(t0)), x1: camera.worldToScreenX(Projection.tileToWorldX(t1)),
-        y0: camera.worldToScreenY(Projection.tileToWorldY(u0)), y1: camera.worldToScreenY(Projection.tileToWorldY(u1)),
-      }, viewWidth, viewHeight, !aim || allUnowned);
-    } else aimConfirm.update(null, viewWidth, viewHeight);
-  }
+  updatePinned();
   if (ordinancePanel.isOpen && !ordinancesShown()) ordinancePanel.close();   // switched off while open
   ordinancePanel.update();
   landmarkPanel.update();

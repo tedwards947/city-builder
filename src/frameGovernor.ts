@@ -23,6 +23,8 @@ export const FRAME_RATES = { live: 60, ambient: 30, rest: 2, covered: 2 };
 export const LIVE_HOLD_MS = 400;
 /** The HUD and panels are brought up to date at least this often when nothing they show is known to have changed, ms. */
 export const HUD_IDLE_MS = 250;
+/** While only the camera moves (a pan), the HUD is brought up to date this often, ms: just the Camera figures change (2026-12-23: a third or more of a pan frame's main-thread time on a phone with a GPU went on it). */
+export const HUD_PAN_MS = 250;
 /** The loop wakes at least this often when it has nothing to do, ms: for the few things that go by the clock alone (the title tour's next flight, autosave). */
 export const IDLE_POLL_MS = 100;
 /** A wait shorter than this is left to the browser's own frames; a longer one is slept through on a timer. */
@@ -45,12 +47,16 @@ export class FrameGovernor {
   /** Off: every frame is drawn. */
   on = true;
   private liveUntil = -Infinity;
+  private actedUntil = -Infinity;
   private lastDraw = -Infinity;
   private lastHud = -Infinity;
   private wait = 0;   // how long after the last decision's draw the next is due, ms
 
   /** The player did something: draw at the live rate for a while. */
   poke(now: number): void { this.liveUntil = now + LIVE_HOLD_MS; }
+
+  /** The player pressed, released or scrolled something (not just moved the pointer or held a key): the HUD follows on every drawn frame for a while, even in a pan. */
+  act(now: number): void { this.actedUntil = now + LIVE_HOLD_MS; }
 
   /** Within the live window after an input. */
   live(now: number): boolean { return now < this.liveUntil; }
@@ -88,10 +94,15 @@ export class FrameGovernor {
   /**
    * Whether to bring the HUD and panels up to date on this drawn frame: when something they show changed
    * (`changed`: the caller compares the tick, money, hover and so on), while the player is doing something,
-   * and otherwise every HUD_IDLE_MS.
+   * and otherwise every HUD_IDLE_MS. While the map is being panned (`panning`: the camera moved within the last
+   * moment) and nothing else changed, every HUD_PAN_MS; the caller counts the camera's new place as a change once it
+   * holds still, so the figures end up right.
    */
-  hud(now: number, changed: boolean): boolean {
-    if (this.on && !changed && !this.live(now) && now - this.lastHud < HUD_IDLE_MS) return false;
+  hud(now: number, changed: boolean, panning = false): boolean {
+    if (this.on && !changed) {
+      const since = now - this.lastHud;
+      if (panning ? now >= this.actedUntil && since < HUD_PAN_MS : !this.live(now) && since < HUD_IDLE_MS) return false;
+    }
     this.lastHud = now;
     return true;
   }
