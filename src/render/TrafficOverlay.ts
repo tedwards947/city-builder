@@ -18,6 +18,7 @@
 //
 // Reads world.traffic (TransitSystem's last pass) and never writes to the sim.
 
+import { legendPlace } from './legendPlace';
 import type { World } from '../sim/World';
 import type { Camera } from './Camera';
 import { Projection, TILE_SIZE } from './Projection';
@@ -551,7 +552,7 @@ export class TrafficOverlay {
     ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     const rowH = 16;
-    const x0 = 12, y0 = camera.viewportH - 30 - (rows.length - 1) * rowH;
+    const x0 = 12, y0 = camera.viewportH - legendPlace.lift - 30 - (rows.length - 1) * rowH;
 
     let maxW = 0;
     for (const [, stops] of rows) {

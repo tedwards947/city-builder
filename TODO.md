@@ -30,6 +30,8 @@ Items marked [paid] need new nanobanana images (billed to the owner; ask before 
 
 ### Next (ranked)
 
+**Services open their view (2026-12-24, owner asked):** picking police, fire, school or hospital (or its capstone) opens its coverage view and leaving the tool puts back what was open (`ui/toolView.ts`); in the view, the new building's reach is a white edge with the homes it takes in green. The views' keys stand above the music bar on phones. Next: crime and fire risk in the coverage views' look (mock-ups to the owner first).
+
 **Seaport yard re-laid (2026-12-24, owner OK'd):** the 6×4 yard has three cranes and six container blocks (4×3 yards keep their layout); the gatehouse and the office are at SCALE.md size in both (`PORT_PROPS` in `portArt.ts`).
 
 **1.0 touch fixes (2026-12-24):** hover tooltips go by the pointer (none for a finger, kept for a mouse on a touchscreen laptop), a greyed-out tool's reason wraps instead of running off its fly-out on a phone, the seaport's placement note has no X key on touch, and the Landmarks picker's bar to the next title shows only while a listed landmark is still locked.

@@ -100,6 +100,8 @@ import { DEBUG, ANNEX } from './debug';
 import { startAnnex, plots as annexPlots, plotAt, buyPlot, ownedMask } from './sim/annex';
 import { shapeTiles } from './render/clay/bigBuildings';
 import { LandOverlay } from './render/landOverlay';
+import { ToolView } from './ui/toolView';
+import { legendPlace } from './render/legendPlace';
 import { LandPanel } from './ui/LandPanel';
 import { setLiveCitySave } from './ui/LanguagePicker';
 import { mergeLot, mergeReport, nearestMergeable, type LotShape } from './sim/lots';
@@ -560,6 +562,8 @@ let lastMapTile: { tx: number; ty: number } | null = null;
 // At most one overlay is shown at a time.
 type Overlay = 'none' | 'traffic' | 'crime' | 'fire' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'districts' | 'landValue' | 'land';
 let overlay: Overlay = 'none';
+/** Placing a service opens its coverage view (ui/toolView.ts). */
+const toolView = new ToolView();
 
 // A refused click or drag says why, at most once every few seconds per reason
 // (a drag stroke can be refused on every tile it crosses).
@@ -863,6 +867,7 @@ function keepToastsClear(): void {
 
 /** Toggle one overlay; turning one on turns the others off. */
 function toggleOverlay(which: Exclude<Overlay, 'none'>): void {
+  toolView.viewPicked();
   overlay = overlay === which ? 'none' : which;
   // The Land view is an overlay too: on with it, off with any other (and never on with nothing to buy).
   landPanel.setView(overlay === 'land');
@@ -888,6 +893,9 @@ function setTool(tool: Tool): void {
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
   if (tool !== 'none') landPanel.setView(false);   // the Land view is for looking and buying: picking a tool leaves it
   currentTool = tool;
+  // A service tool brings its coverage view, silently; any other puts back what was open.
+  overlay = toolView.toolPicked(tool, overlay);
+  toolbar.setOverlay(overlay);
   sfx.toolPicked(tool);
   tileInfoPanel.setVisible(tool === 'inspect');
   toolbar.setTool(tool);
@@ -1281,7 +1289,7 @@ function frame(now: number): void {
     // the card's words about the daily total stay up while the player reads the panel.
     if (econPanel.isOpen) budgetOpenAt ??= now;
     if (budgetOpenAt !== null && (!econPanel.isOpen || now - budgetOpenAt >= BUDGET_LOOK_MS)) { tutorial.ui.budgetOpened = true; budgetOpenAt = null; }
-    if (overlay !== 'none') tutorial.ui.overlayOn = true;
+    if (overlay !== 'none' && !toolView.auto) tutorial.ui.overlayOn = true;   // one the player opened
     tutorial.update(camera, now);
   }
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
@@ -1450,7 +1458,7 @@ function frame(now: number): void {
   // Seats and beds on the map while placing a school or hospital, or looking at one.
   let seatView: { kind: number; gained: readonly number[] } | null = null;
   if (serviceKind !== undefined && hasCapacity(serviceKind)) {
-    const can = hoverTile !== null && state.world.isBuildable(hoverTile.tx, hoverTile.ty, false);
+    const can = hoverTile !== null && !allUnowned && state.world.isBuildable(hoverTile.tx, hoverTile.ty, false);
     const change = can ? seatsIfOpened(state.world, hoverTile!.tx, hoverTile!.ty, serviceKind) : null;
     seatView = { kind: serviceKind, gained: change ? change.gained : [] };
     // What the new building would do, under the price, unless the tag already has something to say.
@@ -1477,7 +1485,7 @@ function frame(now: number): void {
     pcPreview,
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
     areaHighlights: timedMarks(areaHighlights(performance.now())),
-    hoverTile, tool: currentTool, coveragePreview, now, roadPreview, zonePreview, landscape,
+    hoverTile, tool: currentTool, coveragePreview: allUnowned ? null : coveragePreview, now, roadPreview, zonePreview, landscape,
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
     underground,
     lowBuildings,
@@ -1728,6 +1736,18 @@ void boot().finally(() => requestAnimationFrame(frame));
 
 const musicManager = new MusicManager((name) => musicPanel.onTrackChange(name));
 const musicPanel = new MusicPanel(musicManager, sfx);
+{
+  // On a phone the music bar sits bottom left, where the views' keys are drawn: they go above it.
+  const bar = document.getElementById('music-panel');
+  const place = (): void => {
+    const r = bar?.getBoundingClientRect();
+    legendPlace.lift = r && r.height > 0 && document.body.classList.contains('hud-touch') && r.top > window.innerHeight / 2 ? Math.round(window.innerHeight - r.top) : 0;
+  };
+  if (bar && typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(bar);
+  new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // hud-touch, the title screen
+  window.addEventListener('resize', place);
+  place();
+}
 sfx.setMusic(musicManager);
 // The keyboard's play/pause key, headphone taps and the system's Now Playing controls pause all the game's sound
 const mediaKeys = new MediaKeys(musicManager, sfx);
