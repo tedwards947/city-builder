@@ -295,8 +295,9 @@ const N4 = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
  * or turned into a highway. Only a street or avenue there gives access now,
  * so a tile with no road (or a highway) cuts nobody off: a home that never
  * had a road is left alone (owner's rule). Reads the world, changes nothing.
+ * `gone`: road tiles to count as already without a road (the rest of a street being undone with this tile).
  */
-export function zonesCutOffByRoadLoss(world: World, tx: number, ty: number): { tx: number; ty: number }[] {
+export function zonesCutOffByRoadLoss(world: World, tx: number, ty: number, gone?: ReadonlySet<number>): { tx: number; ty: number }[] {
   const { grid, layers } = world;
   const out: { tx: number; ty: number }[] = [];
   const here = grid.inBounds(tx, ty) ? layers.roadClass[grid.idx(tx, ty)] : ROAD_NONE;
@@ -317,8 +318,8 @@ export function zonesCutOffByRoadLoss(world: World, tx: number, ty: number): { t
         const ax = lx + adx, ay = ly + ady;
         if (ax === tx && ay === ty) continue;            // the tile that loses its road
         if (!grid.inBounds(ax, ay)) continue;
-        const rc = layers.roadClass[grid.idx(ax, ay)];
-        if (isAccessRoad(rc)) { hasAccess = true; break; }
+        const ai = grid.idx(ax, ay);
+        if (isAccessRoad(layers.roadClass[ai]) && !gone?.has(ai)) { hasAccess = true; break; }
       }
       if (hasAccess) break;
     }
@@ -328,7 +329,7 @@ export function zonesCutOffByRoadLoss(world: World, tx: number, ty: number): { t
 }
 
 /** A street or avenue turned into a highway gives no access: the same tiles as bulldozing it. */
-export const zonesCutOffByHighway = zonesCutOffByRoadLoss;
+export const zonesCutOffByHighway = (world: World, tx: number, ty: number): { tx: number; ty: number }[] => zonesCutOffByRoadLoss(world, tx, ty);
 
 /**
  * Homes left with no street or avenue abandon, so cutting them off costs what

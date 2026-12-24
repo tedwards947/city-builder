@@ -1,15 +1,15 @@
 import { refuseUnowned } from './owned';
-import { isLimitedAccess } from '../sim/roadRules';
+import { isLimitedAccess, isAccessRoad } from '../sim/roadRules';
 import { Command } from './Command';
-import type { TileSnapshot } from './Command';
+import type { TileSnapshot, UndoSeen } from './Command';
 import { snapshotTile, snapshotTiles, restoreTile, restoreTiles, tilesClearedWith, tileDisruption } from './Command';
 import type { PcCharges } from '../sim/politics';
 import type { World } from '../sim/World';
-import { ROAD_NONE, ROAD_STREET, ROAD_HIGHWAY, TERRAIN_WATER } from '../sim/constants';
+import { ROAD_NONE, ROAD_STREET, ROAD_HIGHWAY, TERRAIN_WATER, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { trackBlocksRoad } from '../sim/rail';
 import { reservedAgainst } from '../sim/connections';
-import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, zonesCutOffByHighway } from '../sim/politics';
+import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, zonesCutOffByHighway, zonesCutOffByRoadLoss, changePc } from '../sim/politics';
 
 // Builds a new road OR upgrades an existing road to a higher class.
 //
@@ -55,6 +55,8 @@ export class BuildRoadCommand extends Command {
   // Political capital changes applied at execute.
   private pcCharges: PcCharges = NO_PC_CHARGES;
   private affectedZones: Array<{ tx: number; ty: number; snap: TileSnapshot }> = [];
+  // The homes beside the tile when the road was built (tile -> level): undoing strands only those that came since.
+  private homesBefore = new Map<number, number>();
 
   constructor(tx: number, ty: number, targetClass = ROAD_STREET) {
     super();
@@ -91,6 +93,15 @@ export class BuildRoadCommand extends Command {
       ? zonesCutOffByHighway(world, this.tx, this.ty).map(z => ({ ...z, snap: snapshotTile(world, z.tx, z.ty) }))
       : [];
 
+    this.homesBefore = new Map();
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      if (!world.grid.inBounds(this.tx + dx, this.ty + dy)) continue;
+      const ni = world.grid.idx(this.tx + dx, this.ty + dy), lot = world.lotTilesAt(ni);
+      for (const t of lot.length > 0 ? lot : [ni]) {
+        if (world.layers.zone[t] === ZONE_R && world.layers.abandoned[t] === 0 && world.layers.devLevel[t] > 0) this.homesBefore.set(t, world.layers.devLevel[t]);
+      }
+    }
+
     world.budget.money -= cost;
     this.pcCharges = chargeQuote(world, quote, this.tx, this.ty);
 
@@ -114,7 +125,29 @@ export class BuildRoadCommand extends Command {
     return ok;
   }
 
+  /**
+   * Undoing a street or avenue takes the road from the homes that have come to depend on it: they are charged as a
+   * bulldozer on this tile would charge them (politics.ts chargeCutOff). Homes that stood here before the road, or
+   * have not grown since, cost nothing, so taking back a road just laid is free.
+   */
+  undoPcCost(world: World, seen?: UndoSeen): number {
+    const i = world.grid.idx(this.tx, this.ty);
+    const was = this.snaps?.find((s) => s.i === i)?.snap.road ?? ROAD_NONE;
+    if (!isAccessRoad(world.layers.roadClass[i]) || isAccessRoad(was)) return 0;
+    let cost = 0;
+    for (const z of zonesCutOffByRoadLoss(world, this.tx, this.ty, seen?.roadsGone)) {
+      const zi = world.grid.idx(z.tx, z.ty);
+      if (world.layers.zone[zi] !== ZONE_R || world.layers.devLevel[zi] <= (this.homesBefore.get(zi) ?? 0) || seen?.counted.has(zi)) continue;
+      seen?.counted.add(zi);
+      cost += tileDisruption(world, z.tx, z.ty).pcCost;
+    }
+    seen?.roadsGone.add(i);
+    return cost;
+  }
+
   undo(world: World): void {
+    const stranded = this.undoPcCost(world);
+    if (stranded > 0) changePc(world, -stranded, 'displacement', { tx: this.tx, ty: this.ty });
     if (this.snaps) restoreTiles(world, this.snaps);
     for (const az of this.affectedZones) {
       restoreTile(world, az.tx, az.ty, az.snap);
