@@ -709,7 +709,7 @@ export class World {
   layFreeway(tx: number, ty: number, shape: FreewayShape): boolean { return layFreeway(this, tx, ty, shape); }
 
   /** Join the freeway unit of tile `i` to the one next to it towards `dir` (a LINK_ bit); false if they cannot join. */
-  linkFreeway(i: number, dir: number): boolean { return linkFreeway(this, i, dir); }
+  linkFreeway(i: number, dir: number, swapped?: number[]): boolean { return linkFreeway(this, i, dir, swapped); }
 
   /**
    * Take down the whole freeway unit over (tx, ty); false if there is none.

@@ -25,6 +25,13 @@
 // Units join only through an OPEN FACE: a pair's two ends, and the two sides of
 // a corner block that hold its inner tile. A join links both lines at once, and
 // only lead to lead and partner to partner, so a run never branches.
+//
+// Which of a run's two lines is the lead cannot be seen, and it depends on how the run was drawn (a run that has
+// turned a corner has its lead on the other side from a fresh run in the same columns). So two free ends that
+// face each other in line may have their leads crossed. The freeway tool joins them all the same: it SWAPS lead
+// and partner along the whole of one run first (linkFreeway's `swapped`). Everything that reads the lead (the
+// router, pieces, the map's edge points, the art) works it out from the layer, so a swap changes nothing a
+// player can see.
 
 import type { World } from './World';
 import {
@@ -155,24 +162,49 @@ function faceTile(world: World, i: number, dir: number): number {
  * `dir` (a LINK_ bit). Both must be open on that face, in line with each
  * other, lead facing lead and partner facing partner, and not yet joined.
  */
-export function canLinkFreeway(world: World, i: number, dir: number): boolean {
+export function canLinkFreeway(world: World, i: number, dir: number, crossed = false): boolean {
   const a = faceTile(world, i, dir);
   if (a < 0) return false;
   const back = opposite(dir);
   const b = towards(world, a, dir);
   const a2 = openFace(world, a, dir), b2 = openFace(world, b, back);
   if (a2 < 0 || b2 < 0 || towards(world, a2, dir) !== b2) return false;
-  if (isFreewayLead(world, a) !== isFreewayLead(world, b)) return false;
-  return (world.layers.freeway[a] & dir) === 0;
+  if ((world.layers.freeway[a] & dir) !== 0) return false;
+  if (isFreewayLead(world, a) === isFreewayLead(world, b)) return true;
+  // `crossed`: lead facing partner will do, if the other unit's run can have its lines swapped (it is another run).
+  return crossed && !freewayRunTiles(world, b).has(a);
+}
+
+/** Every tile, both lines, of the run the unit of tile `i` is part of: the units joined to it, end to end. */
+export function freewayRunTiles(world: World, i: number): Set<number> {
+  const out = new Set<number>(), todo = [i];
+  while (todo.length > 0) {
+    const t = todo.pop()!;
+    if (t < 0 || out.has(t)) continue;
+    for (const u of freewayUnit(world, t)) {
+      if (out.has(u)) continue;
+      out.add(u);
+      const links = world.layers.freeway[u] & FREEWAY_LINKS;
+      for (const d of DIRS) if (links & d) todo.push(towards(world, u, d));
+    }
+  }
+  return out;
 }
 
 /**
  * Join the unit of tile `i` to the unit next to it towards `dir`: both lines
  * are linked. False (and nothing changes) if they cannot be joined
- * (canLinkFreeway).
+ * (canLinkFreeway). With `swapped` given, two ends whose leads are crossed are
+ * joined too: lead and partner are first swapped along the whole run of the
+ * other unit, and its tiles are added to `swapped` (swapFreewayLines puts them back).
  */
-export function linkFreeway(world: World, i: number, dir: number): boolean {
-  if (!canLinkFreeway(world, i, dir)) return false;
+export function linkFreeway(world: World, i: number, dir: number, swapped?: number[]): boolean {
+  if (!canLinkFreeway(world, i, dir)) {
+    if (!swapped || !canLinkFreeway(world, i, dir, true)) return false;
+    const run = [...freewayRunTiles(world, towards(world, faceTile(world, i, dir), dir))];
+    swapFreewayLines(world, run);
+    swapped.push(...run);
+  }
   const a = faceTile(world, i, dir), back = opposite(dir);
   const b = towards(world, a, dir), a2 = openFace(world, a, dir), b2 = towards(world, a2, dir);
   const fw = world.layers.freeway;
@@ -244,6 +276,12 @@ export function freewayBuildCost(world: World, tx: number, ty: number, shape: Fr
     cost += BALANCE.freeway.costPerTile * (world.layers.terrain[i] === TERRAIN_WATER ? BALANCE.costs.bridgeMultiplier : 1);
   }
   return cost;
+}
+
+/** Swap lead and partner on `tiles`: all of a run (freewayRunTiles), or the lead line stops being one line. */
+export function swapFreewayLines(world: World, tiles: readonly number[]): void {
+  for (const t of tiles) if (hasFreeway(world, t)) { world.layers.freeway[t] ^= FREEWAY_LEAD; markDirty(world, t); }
+  world.freewayVersion++;
 }
 
 /**

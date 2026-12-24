@@ -3,7 +3,7 @@ import { refuseUnowned } from './owned';
 import { Command } from './Command';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { freewayBuildCost, freewayShapeTiles, freewayRemovalTiles, freewayUnlocked, hasFreeway, type FreewayShape } from '../sim/freeway';
+import { freewayBuildCost, freewayShapeTiles, freewayRemovalTiles, freewayUnlocked, hasFreeway, swapFreewayLines, type FreewayShape } from '../sim/freeway';
 import type { PcCharges } from '../sim/politics';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges } from '../sim/politics';
 
@@ -22,6 +22,8 @@ export class BuildFreewayCommand extends Command {
   private done = false;
   private cost = 0;
   private trees: { i: number; veg: number }[] = [];
+  // Tiles of a run it met with its lead on the other side, whose lead and partner were swapped to join it (sim/freeway.ts).
+  private swapped: number[] = [];
   private pcCharges: PcCharges = NO_PC_CHARGES;
 
   /**
@@ -51,11 +53,13 @@ export class BuildFreewayCommand extends Command {
     const tiles = freewayShapeTiles(world, this.tx, this.ty, this.shape)!;
     this.trees = tiles.map((i) => ({ i, veg: world.layers.vegetation[i] }));
     if (!world.layFreeway(this.tx, this.ty, this.shape)) return false;
+    this.swapped = [];
     for (let d = 1; d <= 8; d <<= 1) {
       if ((this.links & d) && !world.linkFreeway(tiles[0], d)) { this.takeBack(world); return false; }
     }
-    // Joins that are welcome but not needed: a run that happens to meet another run's free end.
-    for (let d = 1; d <= 8; d <<= 1) if (this.tryLinks & d) world.linkFreeway(tiles[0], d);
+    // Joins that are welcome but not needed: a run that happens to meet another run's free end. It is joined
+    // even if its lead is on the other side: that run's lines are swapped.
+    for (let d = 1; d <= 8; d <<= 1) if (this.tryLinks & d) world.linkFreeway(tiles[0], d, this.swapped);
     this.done = true;
     this.cost = cost;
     world.budget.money -= cost;
@@ -75,6 +79,7 @@ export class BuildFreewayCommand extends Command {
   /** Remove what execute laid (the joins it made go with it) and put the trees back. */
   private takeBack(world: World): void {
     world.removeFreeway(this.tx, this.ty);
+    if (this.swapped.length > 0) { swapFreewayLines(world, this.swapped); this.swapped = []; }
     for (const { i, veg } of this.trees) world.layers.vegetation[i] = veg;
     world.fieldVersion++;   // trees back: sim/farmland.ts
   }
