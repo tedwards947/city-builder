@@ -628,6 +628,7 @@
  "ui.toast.lockedBuilding": "Unlocks at {n} residents.",
  "ui.toast.reservedHighway": "This tile is the highway's way into the map. Only a highway can go here.",
  "ui.toast.reservedFreeway": "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
+ "ui.toast.reservedFreewayLocked": "Only the Freeway tool can join this, and freeways unlock at {n} people. Your town grows fine without the link.",
  "ui.toast.reservedRail": "This tile is the railway's way into the map. Only track can go here.",
  "ui.toast.unowned": "Not city land yet. Grow your town, then annex it in Land.",
  "ui.toast.firstPlotTitle": "Your first plot",

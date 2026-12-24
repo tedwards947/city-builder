@@ -53,7 +53,7 @@ import { SaveManager } from './persistence/SaveManager';
 import { writeLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
-import { crossingFrom } from './sim/connections';
+import { crossingFrom, freewayLockAt } from './sim/connections';
 import { startCentre } from './render/startView';
 import { applyView, leaveViewFor, rememberView, savedViewOf, viewOfCamera, writeLeaveView, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
@@ -682,6 +682,12 @@ function notifyRejected(reason: FailReason): void {
   const now = performance.now();
   if (now - (lastRejectToast[reason] ?? -Infinity) < REJECT_TOAST_MS) return;
   lastRejectToast[reason] = now;
+  // A freeway point still locked: say when it opens, and that the town does not need it (an island's only link).
+  const lockedUntil = reason === 'reservedFreeway' ? freewayLockAt(state.world, hoverTile ? state.world.grid.idx(hoverTile.tx, hoverTile.ty) : null) : 0;
+  if (lockedUntil) {
+    toastPanel.showToast(t('ui.toast.cantBuildTitle'), t('ui.toast.reservedFreewayLocked', { n: lockedUntil.toLocaleString('en-US') }), 'warning', undefined, { ms: 15000, full: true });
+    return;
+  }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
     reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),

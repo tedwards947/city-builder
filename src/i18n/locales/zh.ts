@@ -582,6 +582,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       stationsRebuiltTitle: "车站已重建",
       reservedHighway: "这一格是高速公路进入地图的通道。这里只能建高速公路。",
       reservedFreeway: "这一格是快速路进入地图的通道。只有快速路工具可以接入。",
+      reservedFreewayLocked: "这里只能用快速路工具接入，而快速路要到 {n} 人才解锁。没有这条连接，城镇也能正常发展。",
       reservedRail: "这一格是铁路进入地图的通道。这里只能铺设轨道。",
       unowned: "还不是城市的地。先发展小镇，再到“土地”纳入。",
       firstPlotTitle: "你的第一块地",
