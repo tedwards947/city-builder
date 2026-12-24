@@ -742,6 +742,9 @@ export function districtName(d: District, locale: string): string | null {
   return districtNameText(d.nameIndex, locale);
 }
 
+/** Worlds that have had a daily pass in this session (see updateDistricts). */
+const passed = new WeakSet<World>();
+
 /**
  * The daily pass (DistrictSystem): every evalEveryDays (and the first time) the outlines are edited; every day
  * a district without a name is given one if one is left, and the list is worked out again.
@@ -750,7 +753,13 @@ export function updateDistricts(world: World): void {
   if (!districtsEnabled()) return;
   const m = measure(world);
   const every = Math.max(1, Math.floor(cfg().evalEveryDays));
-  if (world.districtOwn.length !== m.n || dayOf(world) % every === 0) redrawDistricts(world, m);
+  // The first time: a world whose outlines were never drawn. Its array's length does not tell: a reader (the
+  // renderer's districtPatches, Inspect) sizes it, all -1, before the first pass, and a save from before
+  // districts then waited up to evalEveryDays for its first outlines (graphics, 2026-12-24). So: once per
+  // world in a session, if no patch has an owner.
+  const first = !passed.has(world) && (world.districtOwn.length !== m.n || !world.districtOwn.some((k) => k >= 0));
+  passed.add(world);
+  if (first || world.districtOwn.length !== m.n || dayOf(world) % every === 0) redrawDistricts(world, m);
   const aggs = totals(world, m, ownOf(world, m.n)), cityLv = cityHomeLandValue(m);
   nameDistricts(world, aggs, cityLv);
   build(world, m, aggs, cityLv);

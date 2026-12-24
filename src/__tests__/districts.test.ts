@@ -529,6 +529,17 @@ describe('district names', () => {
     expect(districtRow(w, 45, 29)).toContain('Old Town');
   });
 
+  it('a save from before districts gets its outlines on the first daily pass, even if the map was drawn first', () => {
+    const w = city();
+    hood(w, 44, 28);
+    w.tick = 7 * BALANCE.ticksPerDay;                              // not a monthly mark
+    expect(districtPatches(w).own.every((k) => k === -1)).toBe(true);   // the renderer asks first: this sizes the saved array
+    expect(w.districtOwn.length).toBeGreaterThan(0);
+    updateDistricts(w);
+    expect(districts(w).length).toBe(1);
+    expect(districtAt(w, 45, 29)).not.toBeNull();
+  });
+
   it('draw nothing from the city\'s random numbers and change no layer', () => {
     const a = city(), b = city();
     hood(a, 44, 28); hood(b, 44, 28);
