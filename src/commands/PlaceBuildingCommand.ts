@@ -43,6 +43,9 @@ export class PlaceBuildingCommand extends Command {
   private farmBefore: { corner: number; drive: number[] } | undefined | null = null;
 
   /** `rot`: quarter turns clockwise about the anchor (0–3), for kinds that can be turned (the seaport). */
+  /** The building this places. */
+  get buildingKind(): number { return this.kind; }
+
   constructor(tx: number, ty: number, kind: number, rot = 0) {
     super();
     this.tx = tx;
