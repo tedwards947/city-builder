@@ -2,14 +2,9 @@
 // Driven from the frame loop via tick(now); never throws into the caller.
 
 import type { World } from '../sim/World';
+import { slotFor } from './practice';
 
-export const AUTOSAVE_SLOT = 0;
-/**
- * Where the autosave is copied, as it was, when it is loaded from an older
- * save version (or cannot be read), before the next autosave overwrites it.
- * Shown in the Load panel.
- */
-export const AUTOSAVE_BACKUP_SLOT = -1;
+export { AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT } from './slots';
 export const AUTOSAVE_NAME = 'Autosave';
 export const AUTOSAVE_INTERVAL_MS = 60_000;
 // Longest gap between frames that counts as play time. Frames stop while the
@@ -113,7 +108,7 @@ export class Autosave {
     this.elapsedMs = 0;
     this.editDueAt = null;           // this save has every edit made so far (the city is copied at once, below)
     try {
-      await this.target.saveGame(world, AUTOSAVE_SLOT, AUTOSAVE_NAME);
+      await this.target.saveGame(world, slotFor(world), AUTOSAVE_NAME);
       this.failing = false;
       return true;
     } catch (err) {
