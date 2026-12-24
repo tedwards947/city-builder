@@ -842,7 +842,8 @@ export const en: TranslationSchema = {
       leaveAsk: "Keep playing this city without the tutorial?",
       leaveYes: "Keep playing",
       leaveNo: "Back",
-      close: "Close",
+      newCity: "Start a new city",
+      keep: "Keep playing",
       askTitle: "Start the tutorial?",
       askBody: "The tutorial starts a new city. This one will be replaced unless you've saved it.",
       askCancel: "Keep this city",
@@ -884,7 +885,7 @@ export const en: TranslationSchema = {
         servicesHome: "This home has no {service} nearby. Build one beside a road. Draw a short new street if you need room.",
         budget: "Services cost upkeep. Check your budget and taxes.",
         views: "Views show what's going on. Try the traffic view.",
-        done: "That's the basics. The city is yours now. Have fun!",
+        done: "You know how this works now. Time to build your own city: you start with one plot and buy more as you grow.",
       },
       stepTouch: {
         camera: "Welcome to Concretta! Drag with one finger to look around, and pinch to zoom. With a tool picked, use two fingers to move the map.",
@@ -900,7 +901,7 @@ export const en: TranslationSchema = {
         servicesHome: "This home has no {service} nearby. Tap beside a road to aim one, then tap the ✓ to build it. Draw a short new street if you need room.",
         budget: "Services cost upkeep. Check your budget and taxes.",
         views: "Views show what's going on. Try the traffic view.",
-        done: "That's the basics. The city is yours now. Have fun!",
+        done: "You know how this works now. Time to build your own city: you start with one plot and buy more as you grow.",
       },
     },
     roadMode: {

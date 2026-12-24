@@ -655,7 +655,7 @@ export interface TranslationSchema {
     /** The crash screen (ui/CrashScreen.ts); saved / kept / failed say what became of the city. */
     crash: { title: string; saving: string; saved: string; kept: string; failed: string; report: string; link: string; copy: string; copied: string; fileFailed: string; reload: string; toast: string; };
     tutorial: {
-      label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; close: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
+      label: string; count: string; skip: string; leave: string; leaveAsk: string; leaveYes: string; leaveNo: string; newCity: string; keep: string; askTitle: string; askBody: string; askCancel: string; askStart: string;
       service: { police: string; fire: string; school: string; hospital: string; park: string };
       note: { budgetRed: string; budgetBlack: string; budgetDebt: string; fireTip: string };
       progress: { streets: string; homes: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };

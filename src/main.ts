@@ -569,6 +569,15 @@ const tutorial = new Tutorial({
     document.querySelectorAll('#speedbar .speed[data-speed="2"], #speedbar .speed[data-speed="3"]').forEach(b => b.classList.toggle('tut-pulse', keys.includes('speed')));
     document.getElementById('demand-chart-wrap')?.classList.toggle('tut-pulse', keys.includes('demand'));
   },
+  // Paused behind the last card, with the view the steps opened put away; 1× when the player carries on.
+  onEnding: () => {
+    setSpeed(1);
+    setSpeed(0);
+    setTool('none');
+    if (overlay !== 'none') toggleOverlay(overlay);
+  },
+  onNewCity: () => newGameDialog.show(),
+  onKeep: () => setSpeed(1),
 });
 /** Start the tutorial city (its own map; a small default one until that map exists). */
 async function startTutorial(): Promise<void> {
@@ -650,7 +659,8 @@ function watchCapstones(world: World): void {
   world.events.on('buildingPlaced', onCapstonePlaced as never);
 }
 
-const newGameDialog = new NewGameDialog((opts) => confirmReplace('newCity', () => {
+// From the tutorial's last card the city at risk is only the practice one, so no warning (owner 2026-12-24).
+const newGameDialog = new NewGameDialog((opts) => (tutorial.ending && !titleUp ? (go: () => void) => go() : (go: () => void) => confirmReplace('newCity', go))(() => {
   const world = opts.blank
     ? blankWorld(opts.width, opts.height, opts.seed)
     : new World(opts.width, opts.height, opts.seed, { waterAmount: opts.waterAmount, vegAmount: opts.vegAmount, mapType: opts.mapType, ...(opts.countryside ? { countryside: opts.countryside } : {}) });
@@ -1128,6 +1138,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') dialog.querySelector<HTMLButtonElement>('#ng-cancel, #sl-cancel, #tutorial-cancel, #capstone-clear-no, #crash-close')?.click();
     return;
   }
+  if (e.key === 'Escape' && !titleUp && tutorial.stay()) return;
   // Never steal keys from text fields (seed input, etc.).
   if (isTypingTarget(e.target, e.key)) return;
   // Game over: the card takes the pointer; hotkeys do nothing either.

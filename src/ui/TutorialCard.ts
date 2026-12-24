@@ -10,7 +10,7 @@ import type { AreaHighlight } from '../render/CanvasRenderer';
 import { TILE_SIZE } from '../render/Projection';
 import { placeCard } from './cardPlacement';
 import { TUTORIAL_STEPS, newTutorialUi } from '../tutorial/steps';
-import { endTutorial } from '../tutorial/rules';
+import { endTutorial, finishTutorial } from '../tutorial/rules';
 import type { TutorialStep, TutorialTarget, TutorialUi } from '../tutorial/types';
 import { t } from '../i18n';
 
@@ -31,6 +31,12 @@ const PAN_PX = 3 * TILE_SIZE, ZOOM_BY = 1.15;
 export interface TutorialHooks {
   /** Pulse these toolbar keys (empty: none). */
   onPoint(keys: readonly string[]): void;
+  /** The last card is up: the game holds still behind it. */
+  onEnding(): void;
+  /** "Start a new city" on the last card: the card stays until a new city takes this one's place. */
+  onNewCity(): void;
+  /** "Keep playing" on the last card. */
+  onKeep(): void;
 }
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -90,9 +96,20 @@ export class Tutorial {
 
   get active(): boolean { return this.world !== null; }
 
+  /** The last card is up. */
+  get ending(): boolean { return this.world !== null && this.shown === this.steps.length - 1; }
+
+  /** Esc on "Leave tutorial?" means stay. Returns whether the question was up. */
+  stay(): boolean {
+    if (!this.world || !this.confirming) return false;
+    this.confirming = false;
+    this.show();
+    return true;
+  }
+
   /** Call whenever the city in play changes: starts the runner at the saved step if the city has a tutorial, else stops it. */
   attach(world: World, camera: Camera): void {
-    const state = world.tutorial;
+    const state = world.tutorial && world.tutorial.step < this.steps.length ? world.tutorial : undefined;   // finished: no card
     this.world = state ? world : null;
     Object.assign(this.ui, newTutorialUi());
     this.cam0 = { x: camera.x, y: camera.y, zoom: camera.zoom };
@@ -205,7 +222,16 @@ export class Tutorial {
     const touch = document.body.classList.contains('hud-touch');
     this.text.textContent = t('ui.tutorial.' + (touch ? 'stepTouch.' : 'step.') + (s.copy?.(world) ?? s.id), s.vars?.(world));
     if (last) {
-      this.button(t('ui.tutorial.close'), true, () => { this.ui.cardClosed = true; this.lastCheck = -Infinity; this.finish(); });
+      this.hooks.onEnding();
+      this.button(t('ui.tutorial.newCity'), true, () => { markTutorialDone(); this.hooks.onNewCity(); });
+      this.button(t('ui.tutorial.keep'), false, () => {
+        this.ui.cardClosed = true;
+        world.tutorial!.step = this.steps.length;
+        finishTutorial(world);
+        markTutorialDone();
+        this.stop();
+        this.hooks.onKeep();
+      });
       return;
     }
     this.button(t('ui.tutorial.skip'), false, () => this.go(step + 1));

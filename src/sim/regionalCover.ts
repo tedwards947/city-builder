@@ -32,7 +32,7 @@ export function regionalCover(pop: number): number {
  */
 export function coverOf(world: World): number {
   const pop = world.stats.population;
-  if (!BALANCE.regionalCover.enabled || world.tutorial || !(pop > 0)) return 0;
+  if (!BALANCE.regionalCover.enabled || (world.tutorial && world.tutorial.graceUntil === undefined) || !(pop > 0)) return 0;
   return regionalCover(pop);
 }
 

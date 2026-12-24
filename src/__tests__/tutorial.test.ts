@@ -21,7 +21,7 @@ import { PaintZoneCommand } from '../commands/PaintZoneCommand';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { CLEAR, blankWorld, buildTutorialMap } from '../gen/tutorialMap';
 import { GOALS, SERVICES, TUTORIAL_STEPS, budgetInTheRed, chooseService, homesBesideRoad, newTutorialUi, nextStep, roadTilesOffHighway, streetPath } from '../tutorial/steps';
-import { TUTORIAL, beginTutorial, endTutorial } from '../tutorial/rules';
+import { TUTORIAL, beginTutorial, endTutorial, finishTutorial } from '../tutorial/rules';
 import { toolbarItems } from '../ui/Toolbar';
 import { t } from '../i18n';
 import type { TutorialUi } from '../tutorial/types';
@@ -399,6 +399,23 @@ describe('the tutorial-only rules', () => {
     w.budget.money = 10;
     startSim(w).tick();
     expect(w.budget.money).toBeLessThan(TUTORIAL.minMoney);  // no floor any more
+  });
+
+  it('a finished tutorial keeps the city safe a little longer, then ends every rule; a save keeps that', () => {
+    const w = needyTown();
+    beginTutorial(w);
+    let fires = 0, gone = 0;
+    w.events.on('fireIgnition', () => { fires++; });
+    w.events.on('tileAbandoned', () => { gone++; });
+    const sim = startSim(w);
+    sim.tick(4);
+    finishTutorial(w);
+    expect(deserialize(serialize(w)).tutorial?.graceUntil).toBe(w.tutorial!.graceUntil);
+    sim.tick(TUTORIAL.graceDays * BALANCE.ticksPerDay - 1);
+    expect([fires, gone]).toEqual([0, 0]);
+    expect(w.tutorial).toBeDefined();
+    sim.tick(2);
+    expect(w.tutorial).toBeUndefined();
   });
 
   it('the step and the chosen service survive a save and a load', () => {

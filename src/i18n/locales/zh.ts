@@ -1069,7 +1069,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       leaveAsk: "不看教程，继续玩这座城市？",
       leaveYes: "继续游戏",
       leaveNo: "返回",
-      close: "关闭",
+      newCity: "开始一座新城市",
+      keep: "继续游玩",
       askTitle: "开始教程？",
       askBody: "教程会新建一座城市。除非你已保存，否则当前城市将被替换。",
       askCancel: "保留此城市",
@@ -1111,7 +1112,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         servicesHome: "这座住宅附近没有{service}。请在道路旁建一座。如果空间不够，可以修一条短街道。",
         budget: "公共服务需要维护费。请查看你的预算和税率。",
         views: "视图能显示城市的情况。试试交通视图。",
-        done: "这就是基础。城市现在属于你了。玩得开心！",
+        done: "现在你知道怎么玩了。去建造你自己的城市吧：开局只有一块地，发展壮大后再买更多。",
       },
       stepTouch: {
         camera: "欢迎来到 Concretta！单指拖动可以环顾四周，双指捏合可以缩放。选择工具后，用双指可以移动地图。",
@@ -1127,7 +1128,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         servicesHome: "这座住宅附近没有{service}。在道路旁点按瞄准，然后点按 ✓ 建造。如果空间不够，可以修一条短街道。",
         budget: "公共服务需要维护费。请查看你的预算和税率。",
         views: "视图能显示城市的情况。试试交通视图。",
-        done: "这就是基础。城市现在属于你了。玩得开心！",
+        done: "现在你知道怎么玩了。去建造你自己的城市吧：开局只有一块地，发展壮大后再买更多。",
       },
     },
     roadMode: {
