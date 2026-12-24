@@ -576,7 +576,7 @@ function notifyRejected(reason: FailReason): void {
   lastRejectToast[reason] = now;
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : 'ui.toast.noPoliticalCapital'),
+    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
     'warning',
   );
 }

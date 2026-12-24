@@ -18,6 +18,7 @@ import { roadClassForTool, zoneForTool, trackLevelForTool } from '../input/Input
 import type { ZoneMode } from '../input/zoneFill';
 import { BALANCE } from '../data/balance';
 import { buildingUpkeep } from '../sim/serviceValue';
+import { unlockPopulation } from '../sim/leisure';
 import {
   BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
   BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK,
@@ -181,8 +182,8 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'plaza', icon: 'monument', tool: 'plaza' },
   ] },
   { family: 'unique', icon: 'stadium', items: [
-    { key: 'museum', icon: 'museum', tool: 'museum' },
-    { key: 'stadium', icon: 'stadium', tool: 'stadium' },
+    { key: 'museum', icon: 'museum', tool: 'museum', lockedAt: () => capstoneLocks.need('museum') },
+    { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
   ] },
   // Capstones (CAPSTONE_DESIGN.md): whole-city buildings, one of each per city, in the order they unlock.
   // ?debug=true only until their art and whole-city coverage are in.
@@ -263,8 +264,12 @@ export function toolDescParams(tool: Tool): Record<string, string | number> | un
   };
   const amount = output[tool];
   if (amount !== undefined) return { amount: amount.toLocaleString('en-US') };
-  const range = service.coverageRange[BUILDING_KIND[tool] ?? -1];
-  return range === undefined ? undefined : { range };
+  const kind = BUILDING_KIND[tool];
+  if (kind === undefined) return undefined;
+  const range = service.coverageRange[kind];
+  if (range !== undefined) return { range };
+  const need = unlockPopulation(kind);
+  return need > 0 ? { n: need.toLocaleString('en-US') } : undefined;
 }
 
 /** Flat per-tile prices, read when asked so a change to BALANCE shows at once. */

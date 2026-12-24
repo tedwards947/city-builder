@@ -16,7 +16,7 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 | Concept | Use | Do not use |
 |---|---|---|
 | Building or zone level | **level** (prose), `level 2 of 3` (header) | `Lv`, `lvl`, `tier` |
-| Political capital | **PC** next to a number (the HUD, the cursor price, Inspect rows, toasts: "12 PC"); **political capital** in full in prose that explains it (tutorial, tooltips that define it) | "Pol. capital", "Pol. Capital" |
+| Political capital | **◆** next to a number ("◆ 12"); **political capital** in full in labels and prose (the HUD label is where the sign is explained: "◆ Political capital" once it fits on phones) | "PC", "Pol. capital", "Pol. Capital" |
 | Time | **day** (game time shown to players); **quarter** for 90 days (the felt-tax window, owner 2026-11-29). Use ticks only in developer views | "tick" in player copy, "/tick" |
 | Remove a building | **Bulldoze** (verb), **bulldozing** | Clear, Demolish, Demolition |
 | Spelling | **American** (neighborhood, center, harbor, color); owner decision 2026-12-01 | British forms ("neighbourhood", "centre"), mixed spellings in one file |
@@ -28,7 +28,7 @@ Drafted 2026-12-01 from an audit of the whole locale. Written to be applied; the
 - **Numbers:** plain digits with thousands separators (4,200), units after the number (4,200 MW, 1,250 units). Money: `$` before the amount ($2M).
 - **Rates:** per day only. Write `/day` in labels and number rows ("Upkeep: $120/day"), and "a day" in sentences ("Saves $2,400 a day"). Never per tick (TODO UI COPY 18).
 - **Warnings:** one line, starting with the problem: "No road beside it: build a street or avenue." Use ✗ for a blocker (the action can't happen) and ⚠ for a heads-up you can ignore. Do not mix the two for the same kind of message.
-- **ALL CAPS:** short tags for states the player can see on the map (ABANDONED, ON FIRE!, FULL), and blocking warnings that stop an action (NO ROAD BESIDE IT, NO POWER). Everything else is sentence case. Check blocking warnings in game for legibility at phone width.
+- **ALL CAPS:** only short tags for states the player can see on the map (ABANDONED, ON FIRE!, FULL). Warnings, including blocking ones, are sentence case.
 - **Lists of requirements:** a count first, then the list: "2 of 5 missing for level 2: Road access, Power coverage".
 - **Terminal punctuation:** full stop on a sentence; none on a label, a button or a single-line tag.
 - **No leading or trailing spaces** in a string. Join pieces in code, not with padding.

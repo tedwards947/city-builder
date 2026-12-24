@@ -1016,12 +1016,11 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       // ── Zone tile ──────────────────────────────────────────────────────────────
     } else if (zone !== ZONE_NONE) {
       const zoneName = ZONE_NAME[zone] ? t(ZONE_NAME[zone]) : t("zones.zone");
-      const dots = "●".repeat(dev) + "○".repeat(Math.max(0, BALANCE.growth.maxLevel - dev));
       const isAbandoned = world.layers.abandoned[i] !== 0;
       // A merged lot is one building: say so, with the residents of all its tiles.
       const lot = lotSummary(world, i);
       const levelText = lot ? t(lot.shape === "square" ? "ui.tileInfo.bigLot" : "ui.tileInfo.bigLotPair") : t("ui.tileInfo.levelOf", {level: dev, max: BALANCE.growth.maxLevel});
-      html += `<div class="ti-type">${zoneName} <span class="ti-dots">${dots}</span> ${levelText}</div>`;
+      html += `<div class="ti-type">${zoneName} ${levelText}</div>`;
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);
       html += verdictHtml(tileVerdict(world, tx, ty));
@@ -1122,7 +1121,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       // Growth: only what is still missing, with a count.
       if (!isAbandoned && dev < maxLevel) {
         if (unmet.length > 0) {
-          html += `<div class="ti-req"><span class="ti-no">${t("common.no")}</span> ${t("ui.tileInfo.unmetLeft", {n: unmet.length, total: reqs.length, level: dev + 1, list: unmet.map((r) => r.label).join(t("ui.tileInfo.listSeparator"))})}</div>`;
+          html += `<div class="ti-req">${t("ui.tileInfo.unmetLeft", {n: unmet.length, total: reqs.length, level: dev + 1, list: unmet.map((r) => r.label).join(t("ui.tileInfo.listSeparator"))})}</div>`;
           if (zone === ZONE_R && dev === 2 && world.layers.sewage[i] !== 0 && world.layers.services[i] !== 0
               && world.layers.education[i] < BALANCE.education.growthThreshold) {
             html += `<div class="ti-detail" style="color:#e8b030">${t("ui.tileInfo.needsSchool")}</div>`;
