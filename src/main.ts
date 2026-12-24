@@ -979,7 +979,7 @@ function togglePanel(which: 'budget' | 'ordinances' | 'requests' | 'landmarks'):
   if (which !== 'ordinances') ordinancePanel.close();
   if (which !== 'requests') requestLog.close();
   if (which !== 'landmarks') landmarkPanel.close();
-  if (which === 'budget') { document.getElementById('econ-panel')!.style.right = besideHud() + 'px'; econPanel.toggle(); }
+  if (which === 'budget') { document.getElementById('econ-panel')!.style.right = besideHud() + 'px'; econPanel.toggle(); if (econPanel.isOpen && tutorial.active) tutorial.ui.budgetOpened = true; }
   else if (which === 'ordinances') ordinancePanel.toggle(besideHud());
   else if (which === 'requests') requestLog.toggle(besideHud());
   else landmarkPanel.toggle(besideHud());

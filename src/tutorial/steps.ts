@@ -192,7 +192,7 @@ function counted(step: Omit<TutorialStep, 'done' | 'progress'>, goals: (world: W
 
 /** A fresh record of what the player has done in the UI: nothing yet. */
 export function newTutorialUi(): TutorialUi {
-  return { panned: false, zoomed: false, inspectedHome: false, cardClosed: false, acked: new Set(), toolPicked: false, paused: false };
+  return { panned: false, zoomed: false, inspectedHome: false, cardClosed: false, acked: new Set(), toolPicked: false, paused: false, budgetOpened: false };
 }
 
 /**
@@ -403,6 +403,8 @@ export const PRACTICE_STEPS: readonly TutorialStep[] = [
     done: (_w, ui) => ui.acked.has('cover'),
   },
   { id: 'money', next: true, point: ['money'], done: (_w, ui) => ui.acked.has('money') },
+  // Where the money comes from and goes: the player opens the Budget pane (owner 2026-12-24).
+  { id: 'budget', point: ['econ'], bright: ['econ'], done: (_w, ui) => ui.budgetOpened },
   { id: 'end', end: true, done: (_w, ui) => ui.cardClosed },
 ];
 

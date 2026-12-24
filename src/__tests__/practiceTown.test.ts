@@ -53,7 +53,7 @@ function town(opts: { plants?: boolean; jobs?: boolean } = {}) {
 
 describe('the practice town\'s step list', () => {
   it('has the ten cards and the ending of the design, in order, each with its English copy', () => {
-    expect(PRACTICE_STEPS.map((s) => s.id)).toEqual(['look', 'start', 'zone', 'why', 'utilities', 'move', 'work', 'fire', 'cover', 'money', 'end']);
+    expect(PRACTICE_STEPS.map((s) => s.id)).toEqual(['look', 'start', 'zone', 'why', 'utilities', 'move', 'work', 'fire', 'cover', 'money', 'budget', 'end']);
     for (const s of PRACTICE_STEPS) {
       expect(t('ui.tutorial.step.' + s.id)).not.toContain('ui.tutorial');
       expect(t('ui.tutorial.stepTouch.' + s.id)).not.toContain('ui.tutorial');
@@ -409,6 +409,8 @@ describe('the practice town, played', () => {
     seen.acked.add('cover');
     expect(advance()).toBe('money');
     seen.acked.add('money');
+    expect(advance()).toBe('budget');
+    seen.budgetOpened = true;
     expect(advance()).toBe('end');
     seen.cardClosed = true;
     expect(advance()).toBeUndefined();

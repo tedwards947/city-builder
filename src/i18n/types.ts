@@ -668,9 +668,9 @@ export interface TranslationSchema {
       progress: { streets: string; lots: string; powered: string; watered: string; sewered: string; residents: string; shops: string; industry: string };
       /** The first real city's checklist (tutorial/steps.ts FIRST_CITY_STEPS). */
       check: { street: string; homes: string; utilities: string; jobs: string; fire: string; done: string; title: string; next: string; close: string; jobsHint: string; fireHint: string };
-      step: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string };
+      step: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; budget: string; end: string };
       /** The same steps worded for a touch screen. */
-      stepTouch: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; end: string };
+      stepTouch: { look: string; start: string; zone: string; why: string; utilities: string; move: string; work: string; fire: string; fireNone: string; cover: string; coverNone: string; money: string; budget: string; end: string };
     };
     roadMode: {
       manual: string;
