@@ -27,7 +27,7 @@ export const isCoverageOverlay = (o: string): o is CoverageOverlay => o in COVER
 const COVER_RGB = [91, 141, 239] as const;
 export const COVER_IN_COLOUR = `rgb(${COVER_RGB.join(',')})`, COVER_OUT_COLOUR = '#e8402f', COVER_FULL_COLOUR = '#e0b050';
 const REACH_WASH = 'rgba(255,255,255,0.16)', GAIN_FILL = 'rgba(66,184,92,0.82)', GAIN_LINE = '#b6f2bd';
-const WASH_ALPHA = 0.32;
+const WASH_ALPHA = 0.32, COVER_WASH = `rgba(${COVER_RGB.join(',')},${WASH_ALPHA})`;
 /** The dim behind everything (baked into each tile's colour, so a frame fills the screen once). */
 const DIM: readonly [number, number, number, number] = [10, 14, 20, 0.28];
 /** `rgb` at `a` laid over the dim, as one colour and alpha (0–255). */
@@ -78,8 +78,9 @@ export class CoverageView {
   /**
    * What the building about to be placed would reach, over the view and under its pins: a pale wash with a white
    * edge, so it stands apart from what is covered already, and the homes that would gain a place (`gained`) in green.
+   * `blue`: with no coverage view under it (a building clicked with Inspect), the wash is the views' blue.
    */
-  drawReach(ctx: CanvasRenderingContext2D, width: number, tiles: ReadonlySet<number>, gained: readonly number[], ox: number, oy: number, ts: number): void {
+  drawReach(ctx: CanvasRenderingContext2D, width: number, tiles: ReadonlySet<number>, gained: readonly number[], ox: number, oy: number, ts: number, blue = false): void {
     if (typeof Path2D === 'undefined') return;
     if (this.reach?.tiles !== tiles) {
       const edge = new Path2D();
@@ -89,7 +90,7 @@ export class CoverageView {
     const X = (tx: number) => Math.round(ox + tx * ts), Y = (ty: number) => Math.round(oy + ty * ts);
     const fill = (i: number) => { const x = i % width, y = Math.floor(i / width); ctx.fillRect(X(x), Y(y), X(x + 1) - X(x), Y(y + 1) - Y(y)); };
     ctx.save();
-    ctx.fillStyle = REACH_WASH; for (const i of tiles) fill(i);
+    ctx.fillStyle = blue ? COVER_WASH : REACH_WASH; for (const i of tiles) fill(i);
     ctx.fillStyle = GAIN_FILL; for (const i of gained) fill(i);
     if (ts >= 8) { ctx.strokeStyle = GAIN_LINE; ctx.lineWidth = 1; for (const i of gained) ctx.strokeRect(X(i % width) + 1.5, Y(Math.floor(i / width)) + 1.5, Math.round(ts) - 3, Math.round(ts) - 3); }
     ctx.translate(ox, oy); ctx.scale(ts, ts);

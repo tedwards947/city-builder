@@ -17,7 +17,7 @@ import { AimConfirm } from './ui/AimConfirm';
 import { PageTouches } from './input/pageTouches';
 import { CapstoneClearDialog } from './ui/CapstoneClearDialog';
 import { isCapstone } from './sim/capstones';
-import { reachPreviewAnchor } from './input/reachPreview';
+import { reachPreviewAnchor, builtReachAt, type BuiltReach } from './input/reachPreview';
 import { calendarDay, weekday as weekdayOf } from './sim/calendar';
 import { Camera } from './render/Camera';
 import { CanvasRenderer } from './render/CanvasRenderer';
@@ -746,6 +746,23 @@ canvas.addEventListener('pointerup', (e) => {
   if (w.grid.inBounds(hoverTile.tx, hoverTile.ty) && w.layers.zone[w.grid.idx(hoverTile.tx, hoverTile.ty)] === ZONE_R) { tutorial.ui.inspectedHome = true; tutorial.ui.inspectedTile = w.grid.idx(hoverTile.tx, hoverTile.ty); }
 });
 
+// A click (not a drag) with Inspect on a police or fire station, a school, a hospital or a park shows what it covers
+// (owner, 2026-12-24), until the next click, another tool, or the card's ×. The pointer may move off to look.
+let inspected: (BuiltReach & { world: World }) | null = null;
+canvas.addEventListener('pointerup', (e) => {
+  if (currentTool !== 'inspect' || !pressAt || !e.isPrimary || Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 6) return;
+  const r = canvas.getBoundingClientRect(), at = camera.screenToTile(e.clientX - r.left, e.clientY - r.top);
+  const b = builtReachAt(state.world, at.tx, at.ty);
+  inspected = b && { ...b, world: state.world };
+});
+/** The tiles the clicked building covers now; null with none, or once it is gone (bulldozed, undone, another city). */
+function inspectedReach(): Set<number> | null {
+  if (!inspected) return null;
+  const now = inspected.world === state.world ? builtReachAt(state.world, inspected.tx, inspected.ty) : null;
+  if (now?.kind !== inspected.kind) { inspected = null; return null; }
+  return cachedCoveragePreview(state.world, now.tx, now.ty, now.kind, now.rot);
+}
+
 /** The areas to outline this frame: where the camera just jumped (three blinks), and the request under the pointer. */
 function areaHighlights(now: number): AreaHighlight[] {
   const out: AreaHighlight[] = [];
@@ -807,7 +824,7 @@ const paneClose = new PaneClose(document.body, [
   { el: () => document.getElementById('ordinance-panel'), close: () => { ordinancePanel.close(); } },
   { el: () => document.getElementById('request-log'), close: () => { requestLog.close(); } },
   { el: () => document.getElementById('landmark-panel'), close: () => { landmarkPanel.close(); } },
-  { el: () => tileInfoPanel.element, close: () => tileInfoPanel.dismiss() },
+  { el: () => tileInfoPanel.element, close: () => { tileInfoPanel.dismiss(); inspected = null; } },
 ], () => document.body.classList.contains('hud-touch'));
 /** On a phone the panes are sheets that fold to their title (ui/paneSheet.ts). */
 const paneSheetUi = new PaneSheets();
@@ -983,6 +1000,7 @@ function setTool(tool: Tool): void {
   toolbar.setOverlay(overlay);
   sfx.toolPicked(tool);
   tileInfoPanel.setVisible(tool === 'inspect');
+  if (tool !== 'inspect') inspected = null;
   toolbar.setTool(tool);
   hudCollapse.setTool(tool);
   document.getElementById('hint')?.classList.add('hidden');
@@ -1572,7 +1590,7 @@ function frame(now: number): void {
     pcPreview,
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
     areaHighlights: timedMarks(areaHighlights(performance.now())),
-    hoverTile, tool: currentTool, coveragePreview: allUnowned ? null : coveragePreview, now, roadPreview, zonePreview, landscape,
+    hoverTile, tool: currentTool, coveragePreview: allUnowned ? null : coveragePreview, builtReach: inspectedReach(), now, roadPreview, zonePreview, landscape,
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
     underground,
     lowBuildings,
