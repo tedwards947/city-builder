@@ -671,7 +671,7 @@
  "ui.hud.pcShort": "not enough political capital",
  "ui.hud.noRoad": "no road next to it: it will serve only this tile",
  "ui.hud.noRoadUtility": "Needs a street or avenue beside it, or it supplies nothing",
- "ui.hud.farmNewFields": "+{n} fields",
+ "ui.hud.farmNewFields": "+{n} field tiles",
  "ui.hud.farmNoNewFields": "No new fields here",
  "ui.hud.farmNoStreet": "No street within reach: it earns nothing",
  "ui.hud.needsWater": "must be next to water",

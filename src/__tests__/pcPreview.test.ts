@@ -28,13 +28,13 @@ describe('a farmstead preview', () => {
     const w = landWorld(64);
     const bare = hoverPcPreview(w, 'farmstead', { tx: 16, ty: 16 });
     expect(bare).not.toBeNull();
-    expect(bare!.note).toMatch(/^\+[\d,]+ fields/);
+    expect(bare!.note).toMatch(/^\+[\d,]+ field tiles/);
     expect(bare!.note).toContain('No street within reach');
     expect(bare!.warning).toBe(true);
     expect(bare!.ok).toBe(true);
     for (let x = 4; x <= 40; x++) w.setRoad(x, 19, ROAD_STREET);
     const ok = hoverPcPreview(w, 'farmstead', { tx: 16, ty: 16 });
-    expect(ok!.note).toMatch(/^\+[\d,]+ fields$/);
+    expect(ok!.note).toMatch(/^\+[\d,]+ field tiles$/);
     expect(ok!.warning).toBe(false);
   });
 });
