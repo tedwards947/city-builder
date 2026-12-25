@@ -86,7 +86,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 ## What it needs
 | Piece | Who | Size |
 |---|---|---|
-| **Landmark visitor fix:** people travel further for special places, and it stops losing visitors. The venues need this once they're leisure buildings | Engine, ENG3 | M |
+| **Landmark fix:** people travel further to work and shop at a landmark, up to what its roads can carry. Not needed by the events, but it comes first because it changes the same traffic code | Engine, ENG3 | M |
 | **Shared event system:** bid, card, targets, score, save, and crowds at more than one place at once (today only the stadium can have one) | Engine | L |
 | **County fair** on top of it | Engine; graphics (fairground) | M |
 | **Marathon:** suggested routes, closed roads, detours | Engine; graphics (runners, barriers) | M |
@@ -97,7 +97,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 **Art:** a fairground, an aquatics center, an arena, the village (before and after) and a monument. Placeholders first. The owner picks a mock-up, then approves the painted art in the game. **No paid images without the owner's OK for each batch.**
 
 ## Build order
-1. Landmark visitor fix, then the shared event system.
+1. Landmark fix, then the shared event system.
 2. **County fair. The owner plays it** before anything else is built on top.
 3. Marathon. The owner plays it.
 4. The Games, starting with placeholder venues. The owner plays it, then the art goes in.
