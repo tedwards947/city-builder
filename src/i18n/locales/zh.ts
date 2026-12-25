@@ -688,7 +688,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       pcShort: "政治资本不足",
       noRoad: "旁边没有道路：它只会服务这一格",
       noRoadUtility: "旁边需要有街道或大道，否则它不供应任何东西",
-      farmNewFields: "+{n} 块农田",
+      farmNewFields: "+{n} 格农田",
       farmNoNewFields: "这里没有新农田",
       farmNoStreet: "范围内没有街道：不产生收入",
       needsWater: "必须靠近水边",

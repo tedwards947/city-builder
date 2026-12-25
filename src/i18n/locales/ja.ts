@@ -509,7 +509,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       pcShort: "政治資本が足りません",
       noRoad: "隣に道路がありません。このマスにしか効果がありません",
       noRoadUtility: "隣に通りか大通りがないと、何も供給されません",
-      farmNewFields: "+{n} 農地",
+      farmNewFields: "+{n} マスの農地",
       farmNoNewFields: "ここに新しい農地はありません",
       farmNoStreet: "範囲内に通りがなく、収入はありません",
       needsWater: "水辺に建設する必要があります",

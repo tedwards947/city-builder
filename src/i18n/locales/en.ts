@@ -507,7 +507,7 @@ export const en: TranslationSchema = {
       pcShort: "not enough political capital",
       noRoad: "no road next to it: it will serve only this tile",
       noRoadUtility: "Needs a street or avenue beside it, or it supplies nothing",
-      farmNewFields: "+{n} fields",
+      farmNewFields: "+{n} field tiles",
       farmNoNewFields: "No new fields here",
       farmNoStreet: "No street within reach: it earns nothing",
       needsWater: "must be next to water",
