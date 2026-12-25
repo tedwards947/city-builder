@@ -430,9 +430,14 @@ function stadiumRows(world: World): string {
   if (!s.connected) html += `<div class="ti-detail" style="color:#e55;font-weight:bold">${t("ui.tileInfo.attractionNoRoad")}</div>`;
   if (s.eventToday) {
     html += `<div class="ti-detail">${t("ui.tileInfo.eventFans", {fans: Math.round(s.fans).toLocaleString("en-US"), seats: s.seats.toLocaleString("en-US")})}</div>`;
+    // Why stations help: fans who walk in from one load no street and pay a game-day fare.
+    if (s.byTrain >= 1) html += `<div class="ti-detail">${t("ui.tileInfo.eventTrain", {n: Math.round(s.byTrain).toLocaleString("en-US"), money: Math.round(s.fares).toLocaleString("en-US")})}</div>`;
+    else if (!s.stationNear) html += `<div class="ti-detail">${t("ui.tileInfo.eventTrainHint", {tiles: BALANCE.leisure.event.walk.tiles})}</div>`;
     if (s.stuckResidents > 0) html += `<div class="ti-detail" style="color:#f0b04c">${t("ui.tileInfo.eventStuckNow", {n: Math.round(s.stuckResidents).toLocaleString("en-US"), pc: pcAmount(s.pc)})}</div>`;
   }
   if (s.last) html += `<div class="ti-detail">${t("ui.tileInfo.eventLast", {arrived: Math.round(s.last.arrived), wanted: Math.round(s.last.wanted), stuck: Math.round(s.last.stuckResidents).toLocaleString("en-US")})}</div>`;
+  if (s.last && (s.last.byTrain ?? 0) >= 1) html += `<div class="ti-detail">${t("ui.tileInfo.eventLastTrain", {n: Math.round(s.last.byTrain!).toLocaleString("en-US"), money: Math.round(s.last.fares ?? 0).toLocaleString("en-US")})}</div>`;
+  else if (!s.eventToday && !s.stationNear) html += `<div class="ti-detail">${t("ui.tileInfo.eventTrainHint", {tiles: BALANCE.leisure.event.walk.tiles})}</div>`;
   return html;
 }
 
