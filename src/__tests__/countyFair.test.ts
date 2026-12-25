@@ -83,7 +83,7 @@ describe('county fair', () => {
     expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
     bidBigEvent(w, 'fair'); startBigEvent(w);
     run(COUNTY_FAIR.days * COUNTY_FAIR.dayTicks + (COUNTY_FAIR.days - 1) * COUNTY_FAIR.breakTicks + 2);
-    expect(w.bigEvent!.tallies.every((t) => t.jamPasses > t.judged / 2)).toBe(true);
+    expect(w.bigEvent!.tallies.every((t) => t.jamSum / t.judged > 0.35)).toBe(true);
     expect(w.bigEvent!.medal).toBe('bronze');
   });
 });

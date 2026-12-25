@@ -33,14 +33,14 @@ A venue that's missing at the start, or lost during the event, doesn't stop it. 
 As the plan now says: scored on residents stuck and jam time near the venue, with the fill only a minimum. After each traffic pass of a session three things are counted:
 - **Visitors in:** the most in the seats at once, over the most who could be seated (`min(wanted, seats)`).
 - **Stuck:** the residents of homes beside a street the crowd has jammed (the stadium's rule, `stuckInEventJam`), as a share of the population, averaged over the passes.
-- **Jam time:** the share of passes on which at least a quarter of the streets within 4 tiles of the venue are at capacity.
+- **Jam time:** the share of the streets within 4 tiles of the venue that the crowd jams (at capacity, with the crowd alone filling it), averaged over the passes. The city's everyday congestion doesn't count.
 
 Each session earns a medal:
 
-| Medal | Visitors in (minimum) | Residents stuck (mean) | Jam time |
+| Medal | Visitors in (minimum) | Residents stuck (mean) | Venue streets jammed (mean) |
 |---|---|---|---|
-| Gold | 75% | 0.5% or less | a quarter of the passes or less |
-| Silver | 50% | 2% or less | 60% or less |
+| Gold | 75% | 0.5% or less | 15% or less |
+| Silver | 50% | 2% or less | 35% or less |
 | Bronze | anything else (it always goes ahead) | | |
 
 **A full venue in a jammed city is bronze.** The result is the medal of the sessions' average (gold 3, silver 2, bronze 1; a half rounds up), so a bad first day can be made up.

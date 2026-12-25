@@ -603,7 +603,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       break: "休息：第 {n} 天还有 {s} 秒开始。快疏通交通！",
       waitingGame: "等待体育场比赛结束",
       dayMedal: "第 {n} 天：{medal}",
-      score: "入场 {fill} · 受堵 {stuck} · 拥堵时间 {jam}",
+      score: "入场 {fill} · 受堵 {stuck} · 拥堵道路 {jam}",
       medal: {
         gold: "金",
         silver: "银",

@@ -417,7 +417,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       break: "休憩中：{n} 日目まであと {s} 秒。渋滞を直そう！",
       waitingGame: "スタジアムの試合が終わるのを待っています",
       dayMedal: "{n} 日目：{medal}",
-      score: "来場 {fill}・足止め {stuck}・渋滞 {jam}",
+      score: "来場 {fill}・足止め {stuck}・渋滞した道路 {jam}",
       medal: {
         gold: "金",
         silver: "銀",

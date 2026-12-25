@@ -61,9 +61,8 @@ export const FAIR_DEF: BigEventDef = {
       { key: 'road', done: roads.length > 0 },
     ];
   },
-  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.25 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.6 } },
+  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.15 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.35 } },
   jamRing: 4,
-  jamShare: 0.25,
   rewards: {
     gold: { pcShare: 0.3, spending: 1.5, lift: 20 },
     silver: { pcShare: 0.2, spending: 1.25, lift: 12 },

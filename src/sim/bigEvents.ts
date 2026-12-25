@@ -71,13 +71,12 @@ export interface BigEventDef {
   /**
    * A session's medal (owner's plan, 2026-12-25: scored on residents stuck and jam time near the venue; the fill
    * is only a minimum). Gold or silver need at least `fill` of the seatable in, at most `stuck` of the population
-   * stuck (mean over the passes), and at most `jam` of the passes with the venue's streets jammed. Bronze is
+   * stuck and at most `jam` of the venue's streets jammed by the crowd (both means over the passes). Bronze is
    * anything else.
    */
   medals: { gold: { fill: number; stuck: number; jam: number }; silver: { fill: number; stuck: number; jam: number } };
-  /** The venue's streets: road tiles within `jamRing` tiles of it. A pass counts as jammed when `jamShare` of them are jammed by the crowd (at capacity, the crowd alone filling it). */
+  /** The venue's streets: road tiles within `jamRing` tiles of it. Jam time is the mean share of them the crowd jams (at capacity, the crowd alone filling it). */
   jamRing: number;
-  jamShare: number;
   rewards: Record<Medal, BigEventReward>;
   boostDays: number;
   liftRadius: number;
@@ -97,8 +96,8 @@ export interface SessionTally {
   stuckSum: number;
   /** The population when the session started (the stuck share's base). */
   pop: number;
-  /** Passes on which the venue's streets were jammed (jamShare of them at capacity or more). */
-  jamPasses: number;
+  /** The share of the venue's streets the crowd jammed, summed over the passes (÷ judged = the mean). */
+  jamSum: number;
   medal: Medal | null;
 }
 
@@ -239,7 +238,7 @@ export function readyToStart(world: World): boolean {
 // ── Running ──────────────────────────────────────────────────────────────────
 
 function newTally(): SessionTally {
-  return { start: -1, judged: 0, wanted: 0, arrived: 0, seats: 0, stuckNow: 0, stuckSum: 0, pop: 0, jamPasses: 0, medal: null };
+  return { start: -1, judged: 0, wanted: 0, arrived: 0, seats: 0, stuckNow: 0, stuckSum: 0, pop: 0, jamSum: 0, medal: null };
 }
 
 /** Start the sessions now (the player, once ready; or the deadline). With no venue it is called off. */
@@ -328,7 +327,7 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
       const cap = roadCapacity(rc[i]);
       if (trafficVolume(t, i) >= jam.load * cap && t.event.volume[i] >= jam.eventShare * cap) jammed++;
     }
-    if (jammed >= def.jamShare * ring.length) tally.jamPasses++;
+    tally.jamSum += jammed / ring.length;
   }
   tally.judged++;
   tally.stuckNow = stuck;
@@ -349,9 +348,9 @@ export function tallyStuck(t: SessionTally): number {
   return t.judged > 0 && t.pop > 0 ? t.stuckSum / t.judged / t.pop : 0;
 }
 
-/** The share of the passes judged so far with the venue's streets jammed. */
+/** The mean share of the venue's streets the crowd jammed, over the passes judged so far. */
 export function tallyJam(t: SessionTally): number {
-  return t.judged > 0 ? t.jamPasses / t.judged : 0;
+  return t.judged > 0 ? t.jamSum / t.judged : 0;
 }
 
 export function sessionMedal(def: BigEventDef, t: SessionTally): Medal {

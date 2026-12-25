@@ -584,7 +584,7 @@
  "ui.fair.break": "Break: day {n} starts in {s} s. Fix the jam!",
  "ui.fair.waitingGame": "Waiting for the stadium game to end",
  "ui.fair.dayMedal": "Day {n}: {medal}",
- "ui.fair.score": "In {fill} · stuck {stuck} · jammed {jam} of the time",
+ "ui.fair.score": "In {fill} · stuck {stuck} · streets jammed {jam}",
  "ui.fair.medal.gold": "gold",
  "ui.fair.medal.silver": "silver",
  "ui.fair.medal.bronze": "bronze",

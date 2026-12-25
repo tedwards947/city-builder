@@ -415,7 +415,7 @@ export const en: TranslationSchema = {
       break: "Break: day {n} starts in {s} s. Fix the jam!",
       waitingGame: "Waiting for the stadium game to end",
       dayMedal: "Day {n}: {medal}",
-      score: "In {fill} · stuck {stuck} · jammed {jam} of the time",
+      score: "In {fill} · stuck {stuck} · streets jammed {jam}",
       medal: {
         gold: "gold",
         silver: "silver",
