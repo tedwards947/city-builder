@@ -7,7 +7,7 @@
 | Event | Unlocks | The puzzle | Prepare | The event itself |
 |---|---|---|---|---|
 | **County fair** | 20k (City) | Bring one crowd to one place | 1 game year (24 min at 1×) | 3 busy days, about 7 min |
-| **Marathon** | 50k (Big City) | Keep the city moving with roads closed | 60 game days (4 min) | 1 race, about 2 min |
+| **Marathon** | 50k (Big City) | Keep the city moving with roads closed | 60 game days (4 min) | 2 waves, about 5 min |
 | **The Herculean Games** | 100k (Metropolis) | Build venues, then move huge crowds around the whole city | 2 game years (48 min) | 4 sessions, about 14 min |
 
 Times are at 1×; at 3× they take a third as long.
@@ -36,12 +36,14 @@ Times are at 1×; at 3× they take a third as long.
 - **Afterwards:** the fairground is a park. It can host again a year later for just the bid. Repeat fairs pay half the PC, so it isn't a PC farm.
 
 ## 2. Marathon (50k)
-*A new kind of puzzle: the obstacle is the event. It needs no new buildings.*
+*A new kind of puzzle: the obstacle is the event. It needs no new buildings. How it works in detail: docs/MARATHON_DESIGN.md (engine, #1045).*
 
-- **Start:** 10% of the PC cap, and the player picks one of **three routes** the game suggests: short, medium or long. A longer route is harder and pays more.
-- **Get ready:** 60 days with the route drawn on the map, to add a detour, a bridge or a rail link.
-- **Race day:** the route closes to cars for about 2 minutes. Runners fill it and spectators travel to it. Trains, freeways and roads that pass over or under stay open.
-- **Fair to residents:** buildings on the route keep their power, water and services, and none is abandoned because of the race. Fire engines may cross.
+- **Start:** 10% of the PC cap, and the player picks one of **three routes** the game suggests: short, medium or long. A route that carried more traffic before the race is harder and pays more. Routes should pass sights where they can (the stadium, landmarks, parks), and a thin loop up and down one street doesn't count.
+- **Get ready:** 60 days with the route drawn on the map, to add a way round: a bypass road, a freeway or a rail link.
+- **Race day:** two waves of about 2 minutes with a break of about a minute, so there's time to see a jam and fix it, even at 3×. Runners fill the route and spectators gather at the corners. Trains and freeways stay open.
+- **Marshals let cars across, slowly.** The route is never a wall: crossing it costs a car a long wait, so any short detour is better. A real wall would shut in up to 10,000 people in the cities tested.
+- **Fair to residents:** nothing loses power, water, cover or its road, and nothing is abandoned or loses growth because of the race.
+- **Scored on** how many residents' trips take far longer than before the race, and how many cars had to cross the route. Spectators are only a minimum.
 - **Reward:** PC and money in proportion to the bid, about like the fair's, and busy shops along the route for a while.
 - **Again:** once a game year.
 
