@@ -443,6 +443,7 @@ export const en: TranslationSchema = {
         gate: "Most visitors were held up on the streets by the gate. More roads into the fairground, or a station within 6 tiles, would help.",
         way: "Most visitors were held up on the way, away from the fairground. A bypass, wider streets or a station would help.",
         stuck: "Residents beside the crowd's routes couldn't get out. Keep the visitors off streets lined with homes.",
+        trains: "The trains were full. A second line to the fairground would carry more.",
       },
     },
     toast: {

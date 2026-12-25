@@ -104,6 +104,8 @@ export interface SessionTally {
   nearSum?: number;
   /** The share of the visitors setting out who walked in from a station, summed over the passes (÷ judged = the mean). */
   walkSum?: number;
+  /** The share of the crowd's rail travel on track over its capacity (trains full), summed likewise. */
+  trainFullSum?: number;
   /** The venue or its last road went while the session was on: the session is bronze (a missing fair can't do well). */
   lost?: boolean;
   medal: Medal | null;
@@ -141,7 +143,7 @@ export interface BigEventState {
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
-export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck';
+export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains';
 
 /** The last event of a kind the city held: when it ended and how it went. */
 export interface BigEventRecord { tick: number; medal: Medal | null; held: number }
@@ -402,26 +404,42 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   // road). For the result's line, the jammed travel by the venue against the city-wide jammed travel is kept too.
   const t = world.traffic, rc = world.layers.roadClass, load = BALANCE.leisure.event.jam.load, vol = t.event.volume;
   const ring = ringSet(world, def), gates = gateSet(world, def);
-  let crowdNear = 0, jammedNear = 0, jammedAll = 0;
+  let crowdNear = 0, jammedNear = 0, jammedAll = 0, gateCrowd = 0, gateOver = 0;
+  const tiles = t.tiles;
+  let crowdRail = 0, railOver = 0;
   for (let i = 0; i < vol.length; i++) {
     const v = vol[i];
     if (!(v > 0)) continue;
+    // Track nodes (after the tiles): the crowd's riders over the track's capacity (engine: 250 a tile; the trains fill up).
+    if (i >= tiles) {
+      const railCap = t.rail.capacity[i - tiles];
+      if (railCap > 0) { crowdRail += v; railOver += Math.min(v, Math.max(0, trafficVolume(t, i) - railCap)); }
+      continue;
+    }
     const cap = roadCapacity(rc[i]);
     if (!(cap > 0)) continue;
     // The crowd's cars over the road's capacity: all of the overflow if the crowd alone is more than that, else the
     // crowd's part of it. A road a little over capacity counts a little; widening it brings it down. Every road at
     // grade counts, highways too (engine on the owner's 235k city: its visitors came by highway, at 13× capacity).
-    // A gate may take a crowd at the door up to `gateSlack` × its capacity; only what is over that counts.
+    // A gate may take a crowd at the door up to GATE_SLACK × its capacity; only what is over that counts.
     const gate = gates.has(i);
     const over = Math.min(v, Math.max(0, trafficVolume(t, i) - load * cap * (gate ? GATE_SLACK : 1)));
     jammedAll += over;
-    if (gate || ring.has(i)) { crowdNear += v; jammedNear += over; }
+    if (gate) { gateCrowd += v; gateOver += over; }
+    else if (ring.has(i)) { crowdNear += v; jammedNear += over; }
   }
+  // The gates weigh as one road tile between them (engine on the owner's 235k city: a car passing three gate tiles
+  // was counted three times, and the gates were half the jam whatever the player built). Still counted, so a venue
+  // reached only through its gates can't read 0%; more road sides (more gates) share the crowd and lower it.
+  const nGates = Math.max(1, gates.size);
+  crowdNear += gateCrowd / nGates;
+  jammedNear += gateOver / nGates;
   // Visitors who walked in from a station were held up by no road: the jam is the drivers' (engine, #1051: at a site
   // where 86% walked in, the 14% still driving decided the medal on their own).
   const walked = Math.max(0, t.rail.eventWalkIn ?? 0), setOut = Math.max(walked, field.demand);
   const walkShare = setOut > 0 ? walked / setOut : 0;
   tally.walkSum = (tally.walkSum ?? 0) + walkShare;
+  tally.trainFullSum = (tally.trainFullSum ?? 0) + (crowdRail > 0 ? railOver / crowdRail : 0);
   if (crowdNear > 0) tally.jamSum += (jammedNear / crowdNear) * (1 - walkShare);
   tally.nearSum = (tally.nearSum ?? 0) + (jammedAll > 0 ? jammedNear / jammedAll : 0);
   // The crowd's scale, once per event: about wantShare × the places set out (fewer in a small city), so the people a
@@ -463,6 +481,11 @@ export function tallyWalk(t: SessionTally): number {
   return t.judged > 0 ? (t.walkSum ?? 0) / t.judged : 0;
 }
 
+/** The mean share of the crowd's rail travel on track over capacity: the trains to the venue were full. */
+export function tallyTrainsFull(t: SessionTally): number {
+  return t.judged > 0 ? (t.trainFullSum ?? 0) / t.judged : 0;
+}
+
 /** Of the jammed travel, the mean share by the gate (within jamRing tiles of the venue). */
 export function tallyNear(t: SessionTally): number {
   return t.judged > 0 ? (t.nearSum ?? 0) / t.judged : 0;
@@ -483,6 +506,8 @@ export function mainCause(def: BigEventDef, tallies: readonly SessionTally[], me
   const stuck = mean(tallyStuck) / Math.max(1e-9, def.medals.silver.stuck);
   const jam = mean(tallyJam) / Math.max(1e-9, def.medals.silver.jam);
   if (stuck > jam) return 'stuck';
+  // Many came by train and the trains were full: a second line, not another station (engine, #1056).
+  if (mean(tallyWalk) >= 0.25 && mean(tallyTrainsFull) >= 0.2) return 'trains';
   return mean(tallyNear) >= 0.5 ? 'gate' : 'way';
 }
 

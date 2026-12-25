@@ -607,6 +607,7 @@
  "ui.fair.cause.gate": "Most visitors were held up on the streets by the gate. More roads into the fairground, or a station within 6 tiles, would help.",
  "ui.fair.cause.way": "Most visitors were held up on the way, away from the fairground. A bypass, wider streets or a station would help.",
  "ui.fair.cause.stuck": "Residents beside the crowd's routes couldn't get out. Keep the visitors off streets lined with homes.",
+ "ui.fair.cause.trains": "The trains were full. A second line to the fairground would carry more.",
  "ui.toast.eventStartedTitle": "Kick-off",
  "ui.toast.eventStartedMsg": "The stadium is filling up. Clear the roads around it while the game lasts.",
  "ui.toast.eventDayTitle": "Full time",

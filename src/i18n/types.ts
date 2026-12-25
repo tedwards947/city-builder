@@ -327,6 +327,7 @@ export interface TranslationSchema {
         gate: string;
         way: string;
         stuck: string;
+        trains: string;
       };
     };
     toast: {
