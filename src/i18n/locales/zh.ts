@@ -876,7 +876,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       healthMap: "医院床位",
       policeMap: "警力与犯罪",
       fireMap: "消防与火灾风险",
-      view: "视图",
+      view: "移动",
       inspect: "检查",
       street: "街道",
       avenue: "大道",

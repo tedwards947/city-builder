@@ -674,7 +674,7 @@ export const en: TranslationSchema = {
       healthMap: "Hospital beds",
       policeMap: "Police and crime",
       fireMap: "Fire cover and risk",
-      view: "View",
+      view: "Move",
       inspect: "Inspect",
       street: "Street",
       avenue: "Avenue",
