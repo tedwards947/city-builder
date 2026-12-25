@@ -1,6 +1,6 @@
 # Events: the plan for 1.1
 
-*Status: proposal for the owner (PM, 2026-12-25). Nothing is built. The owner chose the three events and the 100k unlock for the Games on 2026-12-25. Every number is a placeholder for ENGINEER 3 to tune. This replaces LATE_GAME_DESIGN.md §2 and EXPANSION_DESIGN.md §3–4 for 1.1; their other events wait.*
+*Status: approved by the owner, 2026-12-25 ("love this"). Nothing is built yet. Every number is a placeholder for ENGINEER 3 to tune. This replaces LATE_GAME_DESIGN.md §2 and EXPANSION_DESIGN.md §3–4 for 1.1; their other events wait.*
 
 **Goal:** give a growing city something big to aim for, and make the traffic and transit the player already built matter on one exciting day.
 
@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | **County fair** | 20k (City) | Bring one crowd to one place | 1 game year (24 min at 1×) | 3 busy days, about 7 min |
 | **Marathon** | 50k (Big City) | Keep the city moving with roads closed | 60 game days (4 min) | 1 race, about 2 min |
-| **The Games** (Olympics) | 100k (Metropolis) | Build venues, then move huge crowds around the whole city | 2 game years (48 min) | 4 sessions, about 14 min |
+| **The Herculean Games** | 100k (Metropolis) | Build venues, then move huge crowds around the whole city | 2 game years (48 min) | 4 sessions, about 14 min |
 
 Times are at 1×; at 3× they take a third as long.
 
@@ -44,7 +44,7 @@ Times are at 1×; at 3× they take a third as long.
 - **Reward:** PC, money, and busy shops along the route for a while.
 - **Again:** once a game year.
 
-## 3. The Games (100k)
+## 3. The Herculean Games (100k)
 *The big one, and the reason to plan land and transit an hour ahead.*
 
 **The bid:** 30% of the PC cap, plus about $20 per resident ($2M at 100k, $3M at 150k).
@@ -73,11 +73,11 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 **Medals:** each session earns gold, silver or bronze, and they add up to the city's result.
 
 **Reward:**
-- A **permanent monument** only host cities can have, in the color of the result.
+- A **permanent monument** only host cities can have: a small domed temple like Rome's Pantheon, with a gold, silver or bronze dome to match the result.
 - A large PC payout, and a tourism boom for a game year.
 - A land value lift around each venue.
 - The village becomes a real neighborhood, and the pool and arena stay.
-- A line in the city's history: "Host of the 1919 Games".
+- A line in the city's history: "Host of the 1919 Herculean Games".
 
 **If it isn't ready:** a missing venue doesn't cancel the Games. Its sessions move to the main stadium, which gets more crowded, and the best possible result drops one medal per missing venue. With no stadium either, the Games are called off, and the bid isn't refunded.
 
@@ -87,10 +87,10 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 | Piece | Who | Size |
 |---|---|---|
 | **Landmark fix:** people travel further to work and shop at a landmark, up to what its roads can carry. Not needed by the events, but it comes first because it changes the same traffic code | Engine, ENG3 | M |
-| **Shared event system:** bid, card, targets, score, save, and crowds at more than one place at once (today only the stadium can have one) | Engine | L |
-| **County fair** on top of it | Engine; graphics (fairground) | M |
-| **Marathon:** suggested routes, closed roads, detours | Engine; graphics (runners, barriers) | M |
-| **The Games:** three new venues, sessions, medals, conversions, monument | Engine; graphics | L |
+| **Shared event system:** bid, card, targets, score, save, and crowds at more than one place at once (today only the stadium can have one) | ENG3; engine reviews | L |
+| **County fair** on top of it | ENG3; graphics (fairground) | M |
+| **Marathon:** suggested routes, closed roads, detours | ENG3; graphics (runners, barriers) | M |
+| **The Games:** three new venues, sessions, medals, conversions, monument | ENG3; engine; graphics | L |
 | Tuning, on cities of 20k to 270k | ENG3 | M |
 | Chinese and Japanese, phone checks | HAIKU, ENG2 | S each |
 
@@ -113,6 +113,8 @@ Now that other people play the live game, each event stays behind `?debug=true` 
 ## Not in 1.1
 The festival, World Expo, company HQ, farmers market, heatwave and other disasters, and "city fame". The shared system is built so they can be added later.
 
-## For the owner to decide
-1. **The name.** "Olympics", the rings and the torch are protected trademarks, and this is a public game. The plan says "the Games" for now. PM's pick: **the Grand Games**, in the spirit of Mudweiser and Uniformal Studios.
-2. **Marathon routes:** the game suggests three (PM's pick: easier on a phone, and always a workable route), or the player draws one.
+## Decided (owner, 2026-12-25)
+1. **The name is the Herculean Games**: in Greek myth, Hercules founded the original games at Olympia. "Olympics", the rings and the torch are protected trademarks and this is a public game, so never use them, or "Olympic", "Olympian" or "Olympiad", in the game or its code. In code it is `games`. No trademark search has been done on the new name.
+2. **The look is ancient Greece and Rome:** laurel wreaths for medals, marble columns at the venues, a bronze bowl lit at the opening ceremony (not a torch), and the domed monument.
+3. **Marathon routes:** the game suggests three (PM's pick; the owner approved the plan with it).
+4. **Who builds:** longer jobs go to ENGINEER 3, whose machine keeps running when the owner's laptop is closed.
