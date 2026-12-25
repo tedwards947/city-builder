@@ -18,21 +18,22 @@ Times are at 1×; at 3× they take a third as long.
 3. **One event at a time.** Ordinary stadium games pause while one is running.
 4. **A card in the request log** shows the time left, each target and its progress. During the event it shows a live score: visitors in, residents stuck.
 5. **Room to react.** Events have several busy days with breaks between them, so the player can see a jam, fix it and do better the next day.
-6. **Scored on the city:** the share of visitors who get there, and how many residents are stuck. Gold, silver or bronze. A full venue in a jammed city isn't gold.
+6. **Scored on the city, not the seats:** mostly on how many residents are stuck (as a share of the population) and how long the streets near the venue are jammed. Filling the venue is only a minimum, because venues fill however bad the traffic is: only visitors with a seat travel (#1029). Gold, silver or bronze, and bronze must be within a careless player's reach.
 7. **It always goes ahead, and it's never game over.** A bad event pays less and gets a cheeky headline. It never destroys anything.
 8. **Everything built stays useful** afterwards.
-9. **Costs grow with the city,** so they still matter to a rich one. PC is the main price.
+9. **Costs grow with the city,** so they still matter to a rich one. PC is the main price. **Event PC can go over the cap** (the usual fade above the cap applies), so a city with full PC still gets its reward.
 10. **Saved with the city,** in the middle of an event too. Nothing in the practice town.
 
 ## 1. County fair (20k)
 *Small and friendly. It teaches bidding, targets and crowds.*
 
-- **Bid:** $25k and 10% of the PC cap.
+- **Bid:** $25k or $1.50 per resident, whichever is more, and 10% of the PC cap.
 - **Build:** a fairground, 6×6, anywhere on a road. No power or water needed.
 - **Get ready:** connect it well. A station within 6 tiles lets visitors walk in, as at the stadium. A good avenue works too. (The older draft asked for bus stops and parking lots; the game has neither.)
+- **Start when ready:** the year is a deadline, not a wait. Once the fairground is built, the player can open the fair whenever they like.
 - **Fair days:** three busy days of about 100 seconds each, with 50-second breaks.
 - **Reward:** PC (gold 30% of the cap, bronze 10%), more visitor spending for 120 days, and higher land value nearby for the same time.
-- **Afterwards:** the fairground is a park. It can host again a year later for just the bid.
+- **Afterwards:** the fairground is a park. It can host again a year later for just the bid. Repeat fairs pay half the PC, so it isn't a PC farm.
 
 ## 2. Marathon (50k)
 *A new kind of puzzle: the obstacle is the event. It needs no new buildings.*
@@ -41,7 +42,7 @@ Times are at 1×; at 3× they take a third as long.
 - **Get ready:** 60 days with the route drawn on the map, to add a detour, a bridge or a rail link.
 - **Race day:** the route closes to cars for about 2 minutes. Runners fill it and spectators travel to it. Trains, freeways and roads that pass over or under stay open.
 - **Fair to residents:** buildings on the route keep their power, water and services, and none is abandoned because of the race. Fire engines may cross.
-- **Reward:** PC, money, and busy shops along the route for a while.
+- **Reward:** PC and money in proportion to the bid, about like the fair's, and busy shops along the route for a while.
 - **Again:** once a game year.
 
 ## 3. The Herculean Games (100k)
@@ -58,6 +59,10 @@ Times are at 1×; at 3× they take a third as long.
 | Arena | 4×4 | Gymnastics, basketball | A concert arena (leisure) |
 | Athletes' village | 8×6 | Athletes' homes; needs power, water and services | **A new neighborhood of about 5,000 residents** |
 
+The venues also cost money to build and run, and that is the real price of the Games: about 30–45 days of a city's gross income in all, as a first guess. (The bid alone is only 8–11 days.) ENG3 sets each one's cost and upkeep.
+
+The village's 5,000 residents are a set figure for a special building, like the Garden Tower's 5,000 on 3×3, not ordinary lots.
+
 The new venues need about 84 tiles of land. That means annexing a plot or clearing old blocks.
 
 **The choice that matters:** put the venues together and one line serves them all, but every crowd lands on the same streets. Spread them out and the crowds spread too, but each venue needs its own station.
@@ -66,7 +71,9 @@ The new venues need about 84 tiles of land. That means annexing a plot or cleari
 1. **Opening ceremony:** the main stadium.
 2. **Swimming and gymnastics:** two crowds in two places at once.
 3. **Finals:** the same two, bigger, with visitors arriving by freeway, rail and air.
-4. **Closing ceremony:** the main stadium, with the biggest crowd of all.
+4. **Closing ceremony:** the main stadium, at its busiest.
+
+The bigger sessions add visitors arriving from outside the city by rail, freeway and air. They don't add seats beyond what each venue has: at 1.5–2 times the stadium's seats, the old jam comes back.
 
 Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 
@@ -79,7 +86,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 - The village becomes a real neighborhood, and the pool and arena stay.
 - A line in the city's history: "Host of the 1919 Herculean Games".
 
-**If it isn't ready:** a missing venue doesn't cancel the Games. Its sessions move to the main stadium, which gets more crowded, and the best possible result drops one medal per missing venue. With no stadium either, the Games are called off, and the bid isn't refunded.
+**If it isn't ready:** a missing venue doesn't cancel the Games. Its sessions are skipped, and the best possible result drops one medal per missing venue. With no stadium either, the Games are called off, and the bid isn't refunded.
 
 **Again:** after 4 game years (about 1½ hours). The pool and arena can be reused; a new village is needed.
 
@@ -105,8 +112,9 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 Now that other people play the live game, each event stays behind `?debug=true` until the owner approves it. The fair can ship to everyone before the Games are ready.
 
 ## What to check early
-- **Three crowds at once on a big city:** the traffic work per tick must stay smooth on a MacBook Air.
-- **One busy station can fill a stadium** today (the owner decided against a limit on 2026-12-25). Spread venues should make several stations worthwhile without one; ENG3 checks.
+- **Several crowds at once:** use one shared event market with doors at every venue, not one market per venue. ENG3's estimate: 2–3 crowds then cost about the same as one (0.1 ms a tick), while a market each risks a stutter on a MacBook Air. Visitors then go to the nearest venue with room, which is fine.
+- **Rail fares:** only the stadium charges the $2.50 game-day fare, at its own football games. Event venues don't, or one cheap station beside each would pay for everything.
+- **Venues packed together** put every crowd on the same streets. That should be hard, but bronze must still be possible.
 - **Closed roads** must not break fire cover, deliveries or the abandonment rules.
 - **The practice:** can a player who did well at the fair guess what the Games will ask?
 
