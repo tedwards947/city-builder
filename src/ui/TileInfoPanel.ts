@@ -2,6 +2,7 @@
 // Displays terrain, zone, development level, coverage status, and a clear
 // breakdown of what's blocking the next level of growth.
 
+import { underBars } from './underBars';
 import { abandonCauses, type AbandonCause } from "../sim/abandonCauses";
 import { landmarkKinds, landmarkRow, isLandmarkKind } from '../sim/landmarks';
 import { landmarkNeeds, type LandmarkNeedKey } from '../sim/landmarkCapacity';
@@ -821,6 +822,13 @@ export class TileInfoPanel {
     // (Custom properties, so the rules in index.html keep their own caps and take the smaller.)
     this._prop("--ti-room-h", a !== null && !wide && room !== undefined ? Math.max(80, Math.floor(room)) + "px" : null);
     this._prop("--ti-room-w", a !== null && wide && room !== undefined ? Math.max(150, Math.floor(room)) + "px" : null);
+  }
+
+  /** Keep the pane below the bars at the top of the screen that share its columns (ui/underBars.ts). Touch layouts. */
+  clearBars(bars: readonly HTMLElement[]): void {
+    if (!this.visible || this.el.classList.contains("hidden")) return;
+    const under = underBars(this.el.getBoundingClientRect(), bars.map((b) => b.getBoundingClientRect()));
+    this._prop("--ti-under", under > 0 ? under + "px" : null);
   }
 
   private readonly props = new Map<string, string | null>();
