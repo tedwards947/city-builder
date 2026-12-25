@@ -95,7 +95,7 @@ import { World } from '../World';
 import { runSteps, type Steps } from '../Scheduler';
 import { isEntryTile, openFreeways, freewayEntryLead, connectionLocked } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
-import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS, isStadiumKind } from '../constants';
+import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS, BUILDING_FAIRGROUND, isStadiumKind } from '../constants';
 import { railLinks, rampOther, isLevelCrossing, LINK_N, LINK_E, LINK_S, LINK_W } from '../rail';
 import { hasPlatforms, platformLevel, rampLevel, shapeRoles, stationPlatform } from '../buildingShapes';
 import { BALANCE } from '../../data/balance';
@@ -1016,14 +1016,15 @@ export class TransitSystem {
         this._addPortal(at, own, -1); this._addPortal(own, at, -1);
       }
     }
-    // Walking in to the stadium: links from the platforms of the stations near it to its nearest road gates.
+    // Walking in to the stadium (and the fairground, sim/bigEvents.ts): links from the platforms of the stations
+    // near each to its nearest road gates. Only a pass's doors take walkers, so the fairground's gates matter on fair days only.
     const walk = BALANCE.leisure.event.walk;
     for (const node of this._walkNodes) this._walkNode[node] = 0;
     this._walkNodes.length = 0;
-    if (walk.tiles > 0 && platforms.length > 0) {
-      const venue = world.buildings.find((q) => isStadiumKind(q.kind));
-      const gates = venue ? world.buildingAccessRoads(venue.tx, venue.ty) : [];
-      if (venue && gates.length > 0) {
+    if (walk.tiles > 0 && platforms.length > 0) for (const venue of world.buildings) {
+      if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND) continue;
+      const gates = world.buildingAccessRoads(venue.tx, venue.ty);
+      if (gates.length > 0) {
         if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
         const tiles = world.buildingTilesAt(venue.tx, venue.ty);
         for (const [station, sx, sy, node] of platforms) {

@@ -92,6 +92,8 @@ import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
+import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
+import { bidBigEvent, startBigEvent } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
@@ -886,6 +888,15 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 }
 toastPanel.onGo = focusArea;
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
+// ?debug=true only, until the owner approves it: the county fair's card in the quest log (ui/FairCard.ts, sim/countyFair.ts).
+if (DEBUG) requestLog.extraCard = {
+  sig: (w) => fairCardSig(w),
+  card: (w) => fairCard(w, {
+    bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
+    place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
+    start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+  }),
+};
 
 // Where the pointer is over the map, for outlining the request whose badge it is on.
 const pointer = { x: 0, y: 0, inside: false };
@@ -1917,6 +1928,7 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
+  requestLogState.extra = DEBUG && fairCardShown(state.world);
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();
