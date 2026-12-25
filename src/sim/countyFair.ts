@@ -16,6 +16,7 @@ import { registerBigEvent, bigEventVenue, bigEventDef, type BigEventDef } from '
 import { BUILDING_FAIRGROUND, ZONE_R, TERRAIN_WATER } from './constants';
 import { ownedMask } from './annex';
 import { DAYS_PER_YEAR } from './established';
+import { BALANCE } from '../data/balance';
 import type { World } from './World';
 
 export const COUNTY_FAIR = {
@@ -150,3 +151,39 @@ export function fairSiteOpen(world: World): boolean {
   siteCache.set(world, { edits: world.grid.edits, free });
   return free;
 }
+
+const reachCache = new WeakMap<World, { edits: number; share: number }>();
+
+/**
+ * The share of residents who live within the crowd's reach of the fairground, roughly: by road distance (from their
+ * home to its nearest tile, in tiles) no more than the event market's reach at avenue speed. Visitors further than
+ * that set out but never arrive in time (the 250k lab city: 625 of 1,979 in). 1 with no fairground or no homes.
+ */
+export function fairReachShare(world: World): number {
+  const c = reachCache.get(world);
+  if (c && c.edits === world.grid.edits) return c.share;
+  const venue = world.buildings.find((b) => b.kind === BUILDING_FAIRGROUND);
+  let share = 1;
+  if (venue) {
+    const { width: W } = world.grid, L = world.layers, pop = BALANCE.growth.popPerLevel;
+    const tiles = world.buildingTilesAt(venue.tx, venue.ty);
+    let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+    for (const i of tiles) { const x = i % W, y = (i - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const reach = BALANCE.leisure.event.reach * (BALANCE.roadClasses[2]?.speedMult ?? 1);
+    let all = 0, near = 0;
+    const { zoned, zonedCount } = world.index;
+    for (let q = 0; q < zonedCount; q++) {
+      const i = zoned[q];
+      if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0) continue;
+      const x = i % W, y = (i - x) / W, p = pop[L.devLevel[i]] ?? 0;
+      all += p;
+      if (Math.max(x0 - x, 0, x - x1) + Math.max(y0 - y, 0, y - y1) <= reach) near += p;
+    }
+    if (all > 0) share = near / all;
+  }
+  reachCache.set(world, { edits: world.grid.edits, share });
+  return share;
+}
+
+/** Below this share of residents within reach, the card warns that the fairground is too far for most of the crowd. */
+export const FAIR_REACH_WARN = 0.6;

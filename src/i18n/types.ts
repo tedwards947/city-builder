@@ -291,6 +291,7 @@ export interface TranslationSchema {
       };
       walkHint: string;
       noSite: string;
+      tooFar: string;
       tomorrow: string;
       lastDay: string;
       byTrain: string;

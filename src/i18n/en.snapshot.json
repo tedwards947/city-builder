@@ -576,6 +576,7 @@
  "ui.fair.target.roadJoin": "Its road doesn't join the city's streets yet",
  "ui.fair.walkHint": "A station within {n} tiles lets visitors walk in.",
  "ui.fair.noSite": "No open 6×6 spot by a road: you'll need to clear one.",
+ "ui.fair.tooFar": "Only {pct} of residents live near enough to get here in time. A fairground nearer the homes, or a station, would draw more.",
  "ui.fair.tomorrow": "Tomorrow: about {n} visitors.",
  "ui.fair.lastDay": "The final day: about {n} visitors.",
  "ui.fair.byTrain": "{pct} of the visitors came by train and walked in.",

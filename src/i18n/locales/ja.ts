@@ -409,6 +409,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       },
       walkHint: "{n} マス以内に駅があれば、来場者は歩いて入れます。",
       noSite: "道路沿いに空いた 6×6 の土地がありません。整地が必要です。",
+      tooFar: "時間内に来られる距離に住んでいる住民は {pct} だけです。住宅地に近い会場か駅があれば、もっと集まります。",
       tomorrow: "明日：来場者は約 {n} 人。",
       lastDay: "最終日：来場者は約 {n} 人。",
       byTrain: "来場者の {pct} が電車で来て歩いて入場しました。",

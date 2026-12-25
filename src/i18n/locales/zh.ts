@@ -595,6 +595,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       },
       walkHint: "{n} 格内有车站，游客就能步行入场。",
       noSite: "路边没有空着的 6×6 地块：需要先清出一块。",
+      tooFar: "只有 {pct} 的居民住得够近，能及时赶到。把场地建得离住宅近些，或建个车站，能吸引更多人。",
       tomorrow: "明天：约 {n} 位游客。",
       lastDay: "最后一天：约 {n} 位游客。",
       byTrain: "{pct} 的游客坐火车来，步行入场。",

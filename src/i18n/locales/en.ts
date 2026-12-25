@@ -407,6 +407,7 @@ export const en: TranslationSchema = {
       },
       walkHint: "A station within {n} tiles lets visitors walk in.",
       noSite: "No open 6×6 spot by a road: you'll need to clear one.",
+      tooFar: "Only {pct} of residents live near enough to get here in time. A fairground nearer the homes, or a station, would draw more.",
       tomorrow: "Tomorrow: about {n} visitors.",
       lastDay: "The final day: about {n} visitors.",
       byTrain: "{pct} of the visitors came by train and walked in.",

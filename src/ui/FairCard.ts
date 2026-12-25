@@ -15,7 +15,7 @@ import { t } from '../i18n';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
-import { COUNTY_FAIR, fairSiteOpen } from '../sim/countyFair';
+import { COUNTY_FAIR, fairSiteOpen, fairReachShare, FAIR_REACH_WARN } from '../sim/countyFair';
 
 export interface FairActions {
   bid(): void;
@@ -85,6 +85,10 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     line(t('ui.fair.lastDay', { n: roundVisitors(biggestSessionSeats(world, def)) }));
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
     right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), t('ui.fair.daysLeft', { n: days })));
+    // A fairground too far for most of the crowd: they set out but don't arrive in time.
+    if (world.buildings.some((b) => def.venueKinds.includes(b.kind)) && fairReachShare(world) < FAIR_REACH_WARN) {
+      line('⚠ ' + t('ui.fair.tooFar', { pct: pct(fairReachShare(world)) }));
+    }
     if (!world.buildings.some((b) => def.venueKinds.includes(b.kind))) {
       if (!fairSiteOpen(world)) line('⚠ ' + t('ui.fair.noSite'));
       button(t('ui.fair.place'), act.place);
