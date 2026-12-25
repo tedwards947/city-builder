@@ -819,6 +819,19 @@ export const zh: DeepPartial<TranslationSchema> = {
       missed: "诉求未达成",
       missedBody: "居民等不下去了（{what}）。",
     },
+    unlocked: {
+      title: "已解锁：{name}",
+      what: {
+        sewageWorks: "为全城处理污水",
+        waterworks: "为全城供水，须建在水边",
+        fireHq: "消防覆盖全城，自带跑道",
+        policeHq: "警力覆盖全城",
+        generalHospital: "为全城提供医疗",
+        nuclearPlant: "为全城供电，不冒烟",
+        university: "为全城提供教育",
+        landmarks: "独特的建筑，每座城市每种限建一座",
+      },
+    },
     milestone: {
       title: "{n} 名居民",
       body: "城市正在不断壮大",

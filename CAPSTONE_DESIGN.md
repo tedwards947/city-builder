@@ -27,7 +27,7 @@ Owner, 2026-11-20: these are expensive, so they should be **big and ornate**, an
 | Sewage | Sewage Works. Art: **C, Victorian pumping station** | 4×4 |
 
 ## Proposed rules (PM defaults, open to change)
-- **One of each per city.** A separate **Capstones** toolbar category. Locked items show greyed out with the population needed.
+- **One of each per city.** A separate **Capstones** toolbar category. Only what the city has unlocked is listed, the category is hidden until the first, and a card announces each (owner, 2026-12-25; it was: locked items greyed out with the population needed).
 - **Old buildings keep working.** Nothing is removed. A small station that no longer adds coverage costs almost no PC to close (under the PC services rule, residents still covered lose very little), so the player tidies up at their own pace and gets the land back.
 - **A single point of failure.** If its road is cut or it's bulldozed, the whole city loses that need at once (all seven; see Engine plan). Keeping a few old buildings is insurance. That's a fun risk, not a bug.
 - **Affordability.** It costs about as much as the airport to build ($1–3M), and its upkeep is about **2× the upkeep of the small buildings it replaces** in a 20k city. So it's a luxury bought with convenience and land, not a saving. ENGINEER 3 tunes it so a 20k city with a healthy surplus can carry one or two, and only a strong city carries all seven.

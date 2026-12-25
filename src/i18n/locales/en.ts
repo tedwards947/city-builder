@@ -617,6 +617,19 @@ export const en: TranslationSchema = {
       missed: "Request missed",
       missedBody: "Residents gave up waiting ({what}).",
     },
+    unlocked: {
+      title: "Unlocked: {name}",
+      what: {
+        sewageWorks: "Sewage treatment for the whole city",
+        waterworks: "Water for the whole city, built beside water",
+        fireHq: "Fire cover for the whole city, with its own runway",
+        policeHq: "Police cover for the whole city",
+        generalHospital: "Hospital care for the whole city",
+        nuclearPlant: "Power for the whole city, with no smoke",
+        university: "Schooling for the whole city",
+        landmarks: "Unique buildings, one of each per city",
+      },
+    },
     milestone: {
       title: "{n} residents",
       body: "The city is growing up",

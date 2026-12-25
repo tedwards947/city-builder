@@ -88,6 +88,7 @@ import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscap
 import { HudCollapse } from './ui/hudCollapse';
 import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance } from './ui/pcPreview';
 import { MilestoneBanner } from './ui/MilestoneBanner';
+import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
@@ -349,7 +350,19 @@ function revealPlot(plot: number): void {
 const sfx = new SoundEffects({ camera, getWorld: () => state.world, getSpeed: () => state.scheduler.speed });
 const pcFloat = new PcFloat(document.getElementById('game')!, camera);
 const requestFeedback = new RequestFeedback((title, message, type, place) => toastPanel.showToast(title, message, type, place));
-const milestoneBanner = new MilestoneBanner(document.getElementById('game')!, (title, message) => toastPanel.showToast(title, message, 'info'));
+const unlockNews = new UnlockNews();
+const milestoneBanner = new MilestoneBanner(document.getElementById('game')!, (title, message, unlock) => { if (unlock) unlockCard(unlock, title, message); else toastPanel.showToast(title, message, 'info'); }, (population) => unlockNews.at(population));
+/** The card for what the city can now build (ui/unlockNews.ts). A click picks it, or opens the list it is in. */
+function unlockCard(unlock: Unlock, title: string, message: string): void {
+  const world = state.world;
+  toastPanel.showToast(title, message, 'info', undefined, { ms: 25000, full: true, keep: true, onClick: () => {
+    if (state.world !== world) return;
+    if (unlock.kind === 'landmarks') { if (!landmarkPanel.isOpen) openLandmarks(); return; }
+    if (unlock.tools.length === 1 && !builtOnce(world, unlock.tools[0])) { setTool(unlock.tools[0]); hudCollapse.toolInUse(); return; }
+    hudCollapse.reveal(['capstones']);
+    toolbar.openFamily('capstones');
+  } });
+}
 const demandChart = new DemandChart();
 
 const store   = new LocalStore();
@@ -482,6 +495,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   toastPanel.setWorld(world);
   pcFloat.setWorld(world);
   milestoneBanner.setWorld(world);
+  unlockNews.setWorld(world);
   requestFeedback.setWorld(world);
   tips.setWorld(world);
   watchCapstones(world);
@@ -1028,7 +1042,8 @@ window.addEventListener(DOCK_CHANGED, () => {
   toastsMovedFor = '';
 });
 
-// Capstones show greyed out with the residents they still need (read live, so a new city or a load is picked up).
+// The residents a capstone still needs (read live, so a new city or a load is picked up): until then it is not on the toolbar.
+capstoneLocks.showLocked = DEBUG;
 capstoneLocks.need = (tool) => {
   if (tool === 'freeway') return freewayUnlocked(state.world) ? 0 : freewayUnlockPopulation();   // the freeway tool unlocks by the same rule (sim/freeway.ts)
   const k = buildingKindForTool(tool); return k !== undefined && !buildingUnlocked(state.world, k) ? unlockPopulation(k) : 0;
@@ -1970,6 +1985,7 @@ function updatePanels(now: number): void {
   if (statMoneyTrend.title !== trendTitle) statMoneyTrend.title = trendTitle;   // only when the text changes: an attribute write is a DOM change
   debtUi.update();
   toastPanel.checkFull(state.world);
+  for (const u of unlockNews.check()) { const { title, what } = unlockText(u); unlockCard(u, title, what); }
   const formed = toastPanel.quiet ? null : firstDistrictFormed(state.world);
   if (formed) {
     const world = state.world, { bounds } = formed;

@@ -7,24 +7,28 @@ import type { CityEvents } from '../sim/EventBus';
 import { t } from '../i18n';
 import { pcDelta } from './pcFormat';
 import { BALANCE } from '../data/balance';
+import { unlockText, type Unlock } from './unlockNews';
 
 const SHOW_MS = 4500;
 
 export class MilestoneBanner {
   private readonly el: HTMLElement;
-  private readonly toast: (title: string, message: string) => void;
+  private readonly toast: (title: string, message: string, unlock?: Unlock) => void;
+  /** What the city can build from exactly this population on: the toast tells it with the news (ui/unlockNews.ts). */
+  private readonly unlockAt: (population: number) => Unlock | null;
   private world: World | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   // The event bus hands listeners an untyped payload (as ToastPanel's handlers take it).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private readonly onMilestone = (e: any) => this.show(e as CityEvents['populationMilestone']);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private readonly onRung = (e: any) => this.put(rungText(e as CityEvents['cityRung']));
+  private readonly onRung = (e: any) => this.put(rungText(e as CityEvents['cityRung']), e.population);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private readonly onBigger = (e: any) => { const { title, body } = biggerThanText(e as CityEvents['biggerThan']); this.toast(title, body); };
 
-  constructor(parent: HTMLElement, toast: (title: string, message: string) => void) {
+  constructor(parent: HTMLElement, toast: (title: string, message: string, unlock?: Unlock) => void, unlockAt: (population: number) => Unlock | null = () => null) {
     this.toast = toast;
+    this.unlockAt = unlockAt;
     this.el = document.createElement('div');
     this.el.id = 'milestone-banner';
     this.el.hidden = true;
@@ -46,10 +50,10 @@ export class MilestoneBanner {
   private show(e: CityEvents['populationMilestone']): void {
     // A rung of the growth ladder at the same population says it instead, with the reward (onRung).
     if (BALANCE.growthLadder.rungs.some((r) => r.population === e.population)) return;
-    this.put(milestoneText(e.population, e.reward));
+    this.put(milestoneText(e.population, e.reward), e.population, e.reward > 0 ? pcDelta(e.reward) : '');
   }
 
-  private put({ title, body }: { title: string; body: string }): void {
+  private put({ title, body }: { title: string; body: string }, population: number, short = body): void {
     this.el.textContent = '';
     this.el.append(title);
     const small = document.createElement('small');
@@ -62,7 +66,10 @@ export class MilestoneBanner {
     this.el.style.animation = '';
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => { this.el.hidden = true; this.timer = null; }, SHOW_MS);
-    this.toast(title, body);
+    const unlock = this.unlockAt(population);
+    if (!unlock) { this.toast(title, body); return; }
+    const { title: name, what } = unlockText(unlock);
+    this.toast(name, [what, title, short].filter(Boolean).join(' · '), unlock);
   }
 }
 

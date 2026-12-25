@@ -619,6 +619,19 @@ export const ja: DeepPartial<TranslationSchema> = {
       missed: "要望が未達成です",
       missedBody: "住民は待ちきれなくなりました（{what}）。",
     },
+    unlocked: {
+      title: "解禁：{name}",
+      what: {
+        sewageWorks: "市全体の下水を処理します",
+        waterworks: "市全体に水を供給します。水辺に建てます",
+        fireHq: "市全体を消防でカバーします。滑走路付き",
+        policeHq: "市全体を警察でカバーします",
+        generalHospital: "市全体に医療を提供します",
+        nuclearPlant: "煙を出さずに市全体へ電力を供給します",
+        university: "市全体に教育を提供します",
+        landmarks: "特別な建物。それぞれ市に 1 つだけ建てられます",
+      },
+    },
     milestone: {
       title: "{n} 人の住民",
       body: "市が成長しています",
