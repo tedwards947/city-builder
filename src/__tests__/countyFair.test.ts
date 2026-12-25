@@ -12,6 +12,8 @@ import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { footprintTiles } from '../sim/buildingShapes';
 import { countsAsPark } from '../sim/leisure';
 import { jamLine } from '../ui/jamInfo';
+import { fairStats } from '../ui/fairStats';
+import { tileInfoHtml } from '../ui/TileInfoPanel';
 import { landWorld } from './pcTestWorld';
 import { pcCap } from '../sim/politics';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
@@ -80,6 +82,28 @@ describe('county fair', () => {
     expect(line).toContain('fairgoers');
     expect(line).toContain('the fairground');
     expect(line).not.toMatch(/fans|stadium/);
+  });
+
+  it('the fairground tells the fair\'s numbers, on its pin and in Inspect, without the quest log', () => {
+    town(3);
+    expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
+    nets();
+    expect(fairStats(w)).toBeNull();                                      // a park between fairs: no pin
+    bidBigEvent(w, 'fair');
+    expect(fairStats(w)!.head).toBe('30 days to open it');
+    expect(startBigEvent(w)).toBe(true);
+    run(COUNTY_FAIR.dayTicks >> 1);
+    const s = fairStats(w)!;
+    expect(s.head).toMatch(/^Fair day 1 of 3 · \d+ s left$/);
+    expect(s.visitors).toMatch(/^\d+ of 300 visitors in$/);
+    expect(s.progress).toBeGreaterThan(0.4);
+    expect(tileInfoHtml(w, 41, 25, false, false)).toContain(s.visitors!);
+    for (let k = 0; k < COUNTY_FAIR.dayTicks && bigSessionOn(w); k++) run(1);
+    run(1);
+    expect(fairStats(w)!.head).toContain('Break: day 2 starts in');
+    expect(fairStats(w)!.medals!.won).toHaveLength(1);
+    expect(tileInfoHtml(w, 41, 25, false, false)).toContain('medal-word');
+    expect(fairStats(w)!.progress).toBeUndefined();
   });
 
   it('a whole fair in a quiet town: three days with breaks, then gold and its rewards', () => {

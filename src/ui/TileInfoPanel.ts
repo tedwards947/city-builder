@@ -32,6 +32,8 @@ import { farmsteadAt } from '../sim/farmland';
 import { ownedMask, plotAt, plotPrice } from '../sim/annex';
 import { groundAt, GROUND_FARMLAND, GROUND_FOREST, GROUND_DESERT, GROUND_GRASS, GROUND_SCRUB } from '../sim/countryside';
 import { countryside, C_ROAD, C_YARD, C_FIELD, C_DULL, C_PASTURE, C_SAND, C_SCRUB, C_LANE, C_DRIVE, FARM_KINDS, FIELD } from '../render/countryside';
+import { fairStats } from './fairStats';
+import { medalParts } from './medalText';
 import { attractionAt, hasGateway, lacksLeisure, leisureReachAt } from '../sim/leisureTraffic';
 import { buildingTripsAt } from '../sim/buildingTraffic';
 import type {World} from "../sim/World";
@@ -413,6 +415,18 @@ function landmarkRows(world: World, tx: number, ty: number): string {
   const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
   if (n.pollution > 0) html += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: n.pollution, label: t(level3(n.pollution))})}</div>`;
   html += `<div class="ti-detail" style="color:${n.fire ? "#7dd87d" : "#e0b050"}">${t(n.fire ? "ui.tileInfo.landmarkNeed.fireYes" : "ui.tileInfo.landmarkNeed.fireNo")}</div>`;
+  return html;
+}
+
+/** The county fair on its fairground: the day, the crowd, the score so far and the medals won. */
+function fairRows(world: World): string {
+  const s = fairStats(world);
+  if (!s) return "";
+  let html = `<div class="ti-detail" style="color:#e8b030;font-weight:bold">${s.head}</div>`;
+  if (s.visitors) html += `<div class="ti-detail">${s.visitors}</div>`;
+  if (s.stuck) html += `<div class="ti-detail" style="color:#f0b04c">${s.stuck}</div>`;
+  if (s.score) html += `<div class="ti-detail">${s.score}</div>`;
+  if (s.medals) html += `<div class="ti-detail">${medalParts(s.medals.text, s.medals.won, (m) => t("ui.fair.medal." + m)).map((p) => p.medal ? `<span class="medal-word medal-${p.medal}">${p.text}</span>` : p.text).join("")}</div>`;
   return html;
 }
 
@@ -965,6 +979,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       html += attractionRows(world, tx, ty, building);
       if (isLandmarkKind(building)) html += landmarkRows(world, tx, ty);
       if (isStadiumKind(building)) html += stadiumRows(world);
+      if (building === BUILDING_FAIRGROUND) html += fairRows(world);
       if (building === BUILDING_FARMSTEAD) html += farmsteadRows(world, tx, ty);
       if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 
