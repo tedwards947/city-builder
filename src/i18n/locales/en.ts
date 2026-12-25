@@ -172,7 +172,7 @@ export const en: TranslationSchema = {
       eventOn: "Game on: {stage}, {left} left",
       eventStageRamp: "the crowd is arriving",
       eventStagePeak: "full house",
-      eventStageOn: "the game is under way",
+      eventStageOn: "in play",
       eventStageDrain: "the crowd is leaving",
       eventStuckNow: "Stuck in the traffic now: {n} residents (−◆{pc} so far)",
       eventFans: "Fans: {fans} of {seats}",

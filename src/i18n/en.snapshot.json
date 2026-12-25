@@ -243,7 +243,7 @@
  "ui.tileInfo.eventOn": "Game on: {stage}, {left} left",
  "ui.tileInfo.eventStageRamp": "the crowd is arriving",
  "ui.tileInfo.eventStagePeak": "full house",
- "ui.tileInfo.eventStageOn": "the game is under way",
+ "ui.tileInfo.eventStageOn": "in play",
  "ui.tileInfo.eventStageDrain": "the crowd is leaving",
  "ui.tileInfo.eventStuckNow": "Stuck in the traffic now: {n} residents (−◆{pc} so far)",
  "ui.tileInfo.eventFans": "Fans: {fans} of {seats}",
