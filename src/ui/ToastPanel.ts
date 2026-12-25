@@ -5,6 +5,7 @@ import type { AbandonCause } from '../sim/abandonCauses';
 import { t } from '../i18n';
 import { BUILDING_NAME, abandonWhy } from './TileInfoPanel';
 import { pcAmount } from './pcFormat';
+import { tallyShare, tallyStuck } from '../sim/bigEvents';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { farmsteadAt } from '../sim/farmland';
 import { BUILDING_FARMSTEAD } from '../sim/constants';
@@ -209,6 +210,31 @@ export class ToastPanel {
     this.handlers['eventDayEnded'] = (p: CityEvents['eventDayEnded']) => {
       const toast = eventDayToast(p);
       if (toast) this.showToast(toast.title, toast.text, toast.type, tile(p.tx, p.ty));
+    };
+    // The county fair (sim/countyFair.ts on sim/bigEvents.ts; only a ?debug=true bid starts one for now).
+    this.handlers['bigEventBid'] = (p: CityEvents['bigEventBid']) => {
+      if (p.kind !== 'fair') return;
+      const days = this.world ? Math.max(0, Math.round((p.deadlineTick - this.world.tick) / BALANCE.ticksPerDay)) : 0;
+      this.showToast(t('ui.toast.fairBidTitle'), t('ui.toast.fairBidMsg', { days }), 'info');
+    };
+    this.handlers['bigEventStarted'] = (p: CityEvents['bigEventStarted']) => {
+      if (p.kind === 'fair') this.showToast(t('ui.toast.fairStartTitle'), t('ui.toast.fairStartMsg'), 'info', tile(p.tx, p.ty));
+    };
+    this.handlers['bigEventSession'] = (p: CityEvents['bigEventSession']) => {
+      if (p.kind !== 'fair' || p.start || !p.medal || p.session + 1 >= p.of) return;   // the last day's medal comes with the result
+      const tal = this.world?.bigEvent?.tallies[p.session];
+      const fill = tal ? Math.round(100 * tallyShare(tal)) + '%' : '';
+      const stuck = tal ? (100 * tallyStuck(tal)).toFixed(1) + '%' : '';
+      this.showToast(t('ui.toast.fairDayTitle', { n: p.session + 1, medal: t('ui.fair.medal.' + p.medal) }), t('ui.toast.fairDayMsg', { fill, stuck }), p.medal === 'bronze' ? 'warning' : 'info', tile(p.tx, p.ty));
+    };
+    this.handlers['bigEventEnded'] = (p: CityEvents['bigEventEnded']) => {
+      if (p.kind !== 'fair') return;
+      const where = p.tx >= 0 ? tile(p.tx, p.ty) : undefined;
+      if (p.medal === null) { this.showToast(t('ui.toast.fairOffTitle'), t('ui.toast.fairOffMsg'), 'warning', where); return; }
+      const key = p.medal === 'gold' ? 'Gold' : p.medal === 'silver' ? 'Silver' : 'Bronze';
+      const cause = this.world?.bigEvent?.cause;   // what cost the most, so the player knows what to fix next time
+      const msg = t(`ui.toast.fair${key}Msg`, { pc: pcAmount(p.pc), days: p.boostDays }) + (cause && cause !== 'coped' ? ' ' + t('ui.fair.cause.' + cause) : '');
+      this.showToast(t(`ui.toast.fair${key}Title`), msg, p.medal === 'bronze' ? 'warning' : 'info', where);
     };
     this.handlers['powerShortage'] = (p: CityEvents['powerShortage']) => {
       this.showToast(t('ui.toast.resourceShortage'), t('ui.toast.powerDemandExceeds', { deficit: p.deficit }), 'alert');

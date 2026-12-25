@@ -486,7 +486,7 @@ export class CanvasRenderer {
     if (coveragePreview !== null && !reachInView) this._drawCoveragePreview(ctx, world, camera, bounds, ts, coveragePreview);
     if (options.seatView) this._drawSeatView(ctx, world, camera, bounds, ts, reachInView ? { kind: options.seatView.kind, gained: [] } : options.seatView);
     // The key and the price tag go over the washes, so both stay readable.
-    if (overlay !== 'none') this._drawOverlayLegend(ctx, world, overlay, camera.viewportW, camera.viewportH - legendPlace.lift);
+    if (overlay !== 'none') this._drawOverlayLegend(ctx, world, overlay, camera.viewportW - legendPlace.clear, camera.viewportH - legendPlace.lift);
     if (pcPreview !== null) this._drawPcPreview(ctx, camera, ts, pcPreview);
     if (roadPreview !== null) this._drawRoadPreview(ctx, world, camera, ts, roadPreview);
     if (zonePreview !== null) this._drawZonePreview(ctx, camera, ts, zonePreview);

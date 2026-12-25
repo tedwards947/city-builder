@@ -123,6 +123,45 @@ describe('walking in from a station by the stadium', () => {
     expect(s.byTrain).toBeLessThanOrEqual(20.01);
   });
 
+  it('a stadium built after its station and line gets the walking links at once, with no road edit', () => {
+    town(20);
+    const first = Math.round(peak().rail.eventWalkIn ?? 0);
+    expect(first).toBeGreaterThan(0);
+    // The same town in the other order: road, homes, stations and track, a pass, and only then the stadium.
+    w = landWorld(96);
+    for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
+    for (let k = 0; k < 20; k++) { w.layers.zone[idx(4 + k, ROW + 1)] = ZONE_R; w.layers.devLevel[idx(4 + k, ROW + 1)] = 3; }
+    expect(w.placeBuilding(12, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+    expect(w.placeBuilding(57, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+    for (let x = 14; x <= 55; x++) w.layTrack(x, 29, RAIL_SUBWAY);
+    w.stats.population = 0;
+    transit = new TransitSystem();
+    at(8); at(16);
+    expect(w.placeBuilding(60, 25, BUILDING_STADIUM)).toBe(true);
+    w.eventClock = newEventClock(START);
+    expect(Math.round(peak().rail.eventWalkIn ?? 0)).toBe(first);
+  });
+
+  it('a stadium bulldozed and built again elsewhere moves the walking links with it', () => {
+    town(20);
+    const first = Math.round(peak().rail.eventWalkIn ?? 0);
+    expect(first).toBeGreaterThan(0);
+    expect(w.clearTile(60, 25)).toBe(true);
+    expect(w.buildings.some((b) => b.kind === BUILDING_STADIUM)).toBe(false);
+    expect(w.placeBuilding(80, 25, BUILDING_STADIUM)).toBe(true);        // 20 tiles on: too far from the station to walk
+    w.setRoad(2, 40, ROAD_STREET);                                        // a road edit far away: the links are rebuilt for the new place
+    w.eventClock = newEventClock(START);
+    let t = peak();
+    expect(t.event.field.demand).toBeGreaterThan(0);
+    expect(t.rail.eventWalkIn ?? 0).toBe(0);
+    // And back beside the station, with no road edit in between: the links come back.
+    expect(w.clearTile(80, 25)).toBe(true);
+    expect(w.placeBuilding(60, 25, BUILDING_STADIUM)).toBe(true);
+    w.eventClock = newEventClock(START);
+    t = peak();
+    expect(Math.round(t.rail.eventWalkIn ?? 0)).toBe(first);
+  });
+
   it('a station too far from the stadium is an ordinary station: its riders drive on', () => {
     EV.seats = 40;
     town(40, 45);   // (45, 29) is 15 tiles from the bowl

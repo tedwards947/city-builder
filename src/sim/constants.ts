@@ -101,6 +101,7 @@ export function isSeaportKind(kind: number): boolean { return kind === BUILDING_
 export function isNuclearKind(kind: number): boolean { return kind === BUILDING_NUCLEAR_PLANT || kind === BUILDING_NUCLEAR_PLANT_SMALL; }
 /** Whether `kind` is the stadium, of either size. */
 export function isStadiumKind(kind: number): boolean { return kind === BUILDING_STADIUM || kind === BUILDING_STADIUM_SMALL; }
+export const BUILDING_FAIRGROUND = 104; // 6×6, one per city: the county fair's venue (sim/countyFair.ts; debug only for now), a park between fairs
 export const BUILDING_LIDO       = 25;  // 3×2 seaside lido at the water's edge, repeatable (owner 2026-11-20: a second beach park type)
 // Capstones (CAPSTONE_DESIGN.md; sizes, unlocks and numbers in BALANCE.capstones, rules in sim/capstones.ts):
 // one of each per city, numbered in the order they unlock.

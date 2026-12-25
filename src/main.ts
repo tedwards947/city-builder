@@ -92,6 +92,8 @@ import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
+import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
+import { bidBigEvent, startBigEvent, cleanLoadedBigEvent } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
@@ -126,6 +128,7 @@ import { CameraTour } from './title/CameraTour';
 import { findTourSpots } from './title/tourSpots';
 import { SHOWCASE_PATH, markTitleSeen, titleDue, wantTitle } from './title/launch';
 import { Tutorial, tutorialDone } from './ui/TutorialCard';
+import { ToolHint } from './ui/ToolHint';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
 import { brightKeys, streetPath, streetGrid, PRACTICE_STEPS } from './tutorial/steps';
 import { ChecklistCard } from './ui/ChecklistCard';
@@ -469,6 +472,9 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
+  // A big event (the county fair: debug only until the owner approves it) saved in a debug session and loaded without
+  // ?debug is dropped quietly: no toasts, rewards or boost, the fairground stays as a park. With ?debug it carries on.
+  if (world.bigEvent) { if (DEBUG) cleanLoadedBigEvent(world); else world.bigEvent = null; }
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
@@ -820,7 +826,7 @@ function notifyRejected(reason: FailReason): void {
   }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
+    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? 'ui.toast.eventOn' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
     'warning',
   );
 }
@@ -886,6 +892,15 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 }
 toastPanel.onGo = focusArea;
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
+// ?debug=true only, until the owner approves it: the county fair's card in the quest log (ui/FairCard.ts, sim/countyFair.ts).
+if (DEBUG) requestLog.extraCard = {
+  sig: (w) => fairCardSig(w),
+  card: (w) => fairCard(w, {
+    bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
+    place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
+    start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+  }),
+};
 
 // Where the pointer is over the map, for outlining the request whose badge it is on.
 const pointer = { x: 0, y: 0, inside: false };
@@ -1056,9 +1071,16 @@ const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as H
 hudCollapse.onPan = () => setTool('none');   // the Move button beside the folded toolbar: put the tool down, drag pans
 canvas.addEventListener('pointerdown', () => hudCollapse.toolInUse());   // a tool armed by opening its family, or the toolbar brought back and left
 hudCollapse.onToolsBack = () => { paneSheetUi.collapseOpen(); };   // tools brought back over a pane sheet: it folds out of their way
+const toolHint = new ToolHint<Tool>(() => document.getElementById('toast-container'));
+canvas.addEventListener('pointerdown', () => toolHint.hide(), true);
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
-  onToolChosen: () => hudCollapse.toolInUse(),
+  onToolChosen: (tool) => {
+    hudCollapse.toolInUse();
+    // A finger cannot hover for the tooltip. The tutorial's cards explain their own tools.
+    const hint = document.body.classList.contains('hud-touch') && !tutorial.active ? toolbar.hintFor(tool) : null;
+    if (hint) toolHint.show(tool, hint.title, hint.text);
+  },
   onOverlay: (which) => toggleOverlay(which),
   onAction: (action) => {
     if (action !== 'undo' && action !== 'redo') sfx.menuClicked();
@@ -1159,6 +1181,7 @@ function setTool(tool: Tool): void {
   if (tool !== 'none' && tutorial.active) tutorial.ui.toolPicked = true;
   if (tool !== 'none') landPanel.setView(false);   // the Land view is for looking and buying: picking a tool leaves it
   currentTool = tool;
+  toolHint.toolIs(tool);
   // A service tool brings its coverage view, silently; any other puts back what was open.
   overlay = toolView.toolPicked(tool, overlay);
   toolbar.setOverlay(overlay);
@@ -1917,6 +1940,7 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
+  requestLogState.extra = DEBUG && fairCardShown(state.world);
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();

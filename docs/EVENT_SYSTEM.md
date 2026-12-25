@@ -33,17 +33,17 @@ A venue that's missing at the start, or lost during the event, doesn't stop it. 
 As the plan now says: scored on residents stuck and jam time near the venue, with the fill only a minimum. After each traffic pass of a session three things are counted:
 - **Visitors in:** the most in the seats at once, over the most who could be seated (`min(wanted, seats)`).
 - **Stuck:** the residents of homes beside a street the crowd has jammed (the stadium's rule, `stuckInEventJam`), as a share of the population, averaged over the passes.
-- **Jam time:** the share of passes on which at least a quarter of the streets within 4 tiles of the venue are at capacity.
+- **Jam:** the crowd's cars over capacity as a share of the crowd, on the roads within 8 tiles of the venue, with its gates left out (a crowd at the door is expected). Each road's overflow is counted up to the crowd's own cars on it. It is the same for a site with 4 roads near it or 34, and each fix brings it down: a wider street, more ways in, or a station (walkers put nothing on the roads). Averaged over the passes. (Engine's review of #1049.)
 
 Each session earns a medal:
 
-| Medal | Visitors in (minimum) | Residents stuck (mean) | Jam time |
+| Medal | Visitors in (minimum) | Residents stuck (mean) | Crowd over capacity (mean) |
 |---|---|---|---|
-| Gold | 75% | 0.5% or less | a quarter of the passes or less |
-| Silver | 50% | 2% or less | 60% or less |
+| Gold | 75% | 0.5% or less | 15% or less |
+| Silver | 50% | 2% or less | 40% or less |
 | Bronze | anything else (it always goes ahead) | | |
 
-**A full venue in a jammed city is bronze.** The result is the medal of the sessions' average (gold 3, silver 2, bronze 1; a half rounds up), so a bad first day can be made up.
+A day with no judged pass, or whose venue or road went, is bronze. **A full venue in a jammed city is bronze.** The result is the medal of the sessions' average (gold 3, silver 2, bronze 1; a half rounds up), so a bad first day can be made up.
 
 ## The card (rule 4)
 The fair's card lives in the request log (`ui/RequestLog.ts`), the same place the festival prototype had one.
@@ -68,3 +68,85 @@ What the prototype taught, and what changes:
 - **Silver:** 20% of the cap. The plan gave only gold (30%) and bronze (10%).
 - **No fare at event venues:** only the stadium charges its game-day fare (settled with the PM).
 - **Event PC can go over the cap** and fade like a milestone's (settled with the PM).
+
+## County fair: first tuning (Balance Lab, 2026-12-25)
+Setup: each city played one fair right after a bid, opened at once: three days of 200 ticks with 100-tick breaks, **6.7 real minutes at 1×** (2.2 at 3×). Two players:
+- **Careless** puts the fairground on the free 6×6 site nearest the city's middle, clearing what stands there.
+- **Careful** picks the best-connected site (most road sides, an avenue, a station within walk range, few homes near), and widens the streets round it to avenues.
+
+| City | Player | Visitors in / wanted | Residents stuck (mean) | Venue streets jammed | Medal |
+|---|---|---|---|---|---|
+| 19k (no rail) | careless | 400 / 792 | 0 | 20% | silver |
+| 19k | careful | 400 / 792 | 0 | 9% | gold |
+| 35k | careless | 694 / 1,524 | 0 | 0% | gold |
+| 35k | careful | 694 / 1,524 | 0 | 37% | bronze |
+| 49k (station beside it) | either | 971 / 2,106 | 0 | 4% | gold |
+| 56k lab city | either | about 1,130 / 3,490 | 3.3–3.6% | 38–40% | bronze |
+
+Every fair fills its places: only visitors with a place set out, and about twice as many want to come. So the medal is about the streets, which is what the plan asks.
+
+What decides it:
+- **A station within 6 tiles** (the 49k city) takes most visitors off the streets: gold.
+- **A site away from dense housing**, with several road sides, also works.
+- **Avenues alone don't help.** The 35k city's "careful" site had more road sides and a station a little too far off, and did worse than its careless one.
+- A crowded 56k city with no station strands 3.5% of its residents: bronze, and room to improve.
+
+Tuning changes:
+- **Places:** 2% of residents, at least 400 (was 3% and 600). At 3%, the 56k city stuck 8–9% of its residents, and the 19k and 35k cities got silver at best.
+- **The venue's gates are left out of jam time:** a crowd at the door is expected, and counting the gates made every fair look jammed.
+- **Jam time counts only the crowd's own jam,** not the city's everyday congestion: these cities are already at 57–127 mean congestion.
+
+Cost: no measurable change per tick (the fair is the stadium's market, with different doors).
+
+## County fair: second tuning (engine's review of #1049)
+Fixes from the review:
+- The fairground and its gate roads can't be bulldozed while a fair runs. A day nobody could judge is bronze. There's no land value lift without a venue.
+- The jam score is the crowd's cars over capacity near the venue, not a share of the tiles.
+- **The crowd is capped at 600 places**: 2% of residents, at least 400, at most 600. The number who set out is about 1.1× the places, so people a full fairground would turn away stay home.
+- A fairground whose road doesn't join the streets that serve most homes doesn't tick its road target. The card says why.
+- The result names what cost the most: the gate, the way there, or residents stuck.
+- A fair saved with `?debug` and loaded without it is dropped quietly.
+- A fairground now gets its stations' walking links when it's placed. Before, it waited for the next road edit.
+
+Setup: one fair per player per city, from a bid on a real save.
+- **A, careless:** the free site nearest the middle.
+- **B, sensible:** a site with several road sides, few homes and little to clear, within about 60 tiles of the middle.
+- **C:** B, with every street within 4 tiles widened to an avenue.
+- **D:** B, with new streets on all four sides of the fairground.
+- **E:** B, with a station within 6 tiles.
+- **F:** E plus avenues.
+- **G:** B plus new streets plus avenues.
+
+| City | A careless | B sensible | C +avenues | D +access | E station | F station+avenues | G access+avenues |
+|---|---|---|---|---|---|---|---|
+| 19k | bronze | bronze | bronze | silver | bronze | bronze | silver |
+| 35k | gold | bronze | bronze | silver | bronze | bronze | gold |
+| 49k | gold | gold | gold | gold | bronze | silver | gold |
+| 101k lab | bronze | bronze | bronze | bronze | bronze | bronze | bronze |
+| Owner's 126k | gold | silver | gold | silver | silver | gold | gold |
+
+What it shows:
+- **More ways in is the fix that works:** new streets on the fairground's sides take the crowd over capacity down by a third to a half, as in the 35k city (51% → 25%). Avenues alone take off only a few points. The two together reach gold in three of the five cities.
+- **The careless player can be lucky.** In the dense 35k, 49k and 126k cities there are only 5 to 24 free 6×6 sites. The one "nearest the middle" is out at the edge, by a station, or among few homes, so it does well. A real careless player would clear a block in the middle.
+- **Station sites mostly don't help:** the station within 6 tiles is often on a line that carries few fair-goers. That's an open question for engine.
+- **The 101k lab city stays at bronze:** its free sites are all about 65 tiles out, and about 55% of the crowd is over capacity whatever is built there.
+
+### Walkers count (engine, #1051)
+Visitors who walk in from a station were held up by no road. Each pass's jam is now multiplied by the drivers' share (1 − walked in ÷ set out). Before, the few still driving decided the medal on their own. The card shows the share who came by train.
+
+Rerun with the same players and thresholds (gold 15% or less of the crowd over capacity, silver 40% or less):
+
+| City | A careless | B sensible | C +avenues | D +more ways in | E station near | F station+avenues | G ways in+avenues | Walked in (E) |
+|---|---|---|---|---|---|---|---|---|
+| 19k (no rail) | bronze | bronze | bronze | silver | bronze | bronze | silver | — |
+| 35k | silver | silver | silver | gold | silver | silver | gold | 43% (D: 80%) |
+| 49k | gold | gold | gold | gold | silver | gold | gold | 72% |
+| 101k lab | bronze | bronze | bronze | bronze | bronze | bronze | bronze | — |
+| Owner's 126k | gold | silver | silver | silver | silver | silver | gold | — |
+
+- **Where the station sits matters:** within 6 tiles, 43–80% of visitors walk in (35k, 49k), and those sites now score well.
+- **Where "station near" equals "sensible":** in the 19k city there's no rail at all. In the 101k and 126k cities no free 6×6 site is within 6 tiles of a station. So E is the same site as B: the station isn't the cause, the site choice is.
+- **Lucky careless sites:**
+  - 49k: the careless site happens to be beside a station (65% walk in, gold), and the careful E site scores 15% (just over gold), so silver. A lucky spot.
+  - 126k: the careless site scores 14% against the sensible sites' 16%. That's within run-to-run noise.
+- **The 101k lab city still can't do better than bronze** (55% over capacity, no station near any free site).

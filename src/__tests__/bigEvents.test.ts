@@ -24,10 +24,10 @@ const shippedGateways = { ...LE.gateways };
 const DEF: BigEventDef = {
   kind: 'fair', minPopulation: 0, bidMoney: () => 1000, bidPcShare: 0.1, prepDays: 10, repeatDays: 30, repeatPcMult: 0.5,
   sessions: [{ ticks: 64, ramp: 16, drain: 16 }, { ticks: 64, ramp: 16, drain: 16 }], breakTicks: 32,
-  venueKinds: [BUILDING_STADIUM_SMALL], seats: () => 300, fanScale: 1, touristFans: 0,
+  venueKinds: [BUILDING_STADIUM_SMALL], seats: () => 300, fanScale: 1, wantShare: 1.1, touristFans: 0,
   targets: (w) => [{ key: 'venue', done: w.buildings.some((b) => b.kind === BUILDING_STADIUM_SMALL) }],
-  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.25 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.6 } },
-  jamRing: 4, jamShare: 0.25,
+  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.15 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.35 } },
+  jamRing: 4,
   rewards: { gold: { pcShare: 0.3, spending: 1.5, lift: 20 }, silver: { pcShare: 0.2, spending: 1.25, lift: 12 }, bronze: { pcShare: 0.1, spending: 1.1, lift: 0 } },
   boostDays: 5, liftRadius: 10,
 };
@@ -145,10 +145,10 @@ describe('big events', () => {
   });
 
   it('medals: the fill is a minimum, stuck and jam time decide; the average of the sessions', () => {
-    const t = { start: 0, judged: 10, wanted: 400, arrived: 300, seats: 300, stuckNow: 0, stuckSum: 0, pop: 1000, jamPasses: 0, medal: null };
+    const t = { start: 0, judged: 10, wanted: 400, arrived: 300, seats: 300, stuckNow: 0, stuckSum: 0, pop: 1000, jamSum: 0, medal: null };
     expect(sessionMedal(DEF, t)).toBe('gold');
     expect(sessionMedal(DEF, { ...t, stuckSum: 10 * 10 })).toBe('silver');          // 1% stuck
-    expect(sessionMedal(DEF, { ...t, jamPasses: 5 })).toBe('silver');               // jammed half the time
+    expect(sessionMedal(DEF, { ...t, jamSum: 10 * 0.25 })).toBe('silver');          // a quarter of its streets jammed
     expect(sessionMedal(DEF, { ...t, arrived: 100 })).toBe('bronze');               // a third in, however calm
     expect(overallMedal(['bronze', 'silver', 'gold'])).toBe('silver');
     expect(overallMedal(['silver', 'gold'])).toBe('gold');                          // half rounds up

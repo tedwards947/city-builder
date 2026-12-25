@@ -14,11 +14,11 @@ import { progressView, areaName } from './requestInfo';
 import type { ProgressView } from './requestInfo';
 
 /** Kept up to date by main.ts each frame, so the toolbar can show the tile and its count. */
-export const requestLogState = { open: 0 };
+export const requestLogState = { open: 0, extra: false };
 
 /** The tile shows once requests can happen, or while any are open (the debug panel can open one by hand). */
 export function requestLogShown(): boolean {
-  return requestConfig().spawnEveryDays > 0 || requestLogState.open > 0;
+  return requestConfig().spawnEveryDays > 0 || requestLogState.open > 0 || requestLogState.extra;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -37,6 +37,8 @@ export class RequestLog {
   private readonly onShow: (req: OpenRequest) => void;
   private visible = false;
   private drawn = '';
+  /** A card above the requests (the county fair's, ui/FairCard.ts; set by main.ts with ?debug=true only), or null. */
+  extraCard: { sig(world: World): string; card(world: World): HTMLElement | null } | null = null;
 
   /** `onShow` is called when the player asks to see a request on the map. */
   constructor(parent: HTMLElement, getWorld: () => World, onShow: (req: OpenRequest) => void) {
@@ -72,7 +74,8 @@ export class RequestLog {
     const rows = world.politics.requests.map(req => {
       return { req, days: daysLeft(req.deadlineTick, world.tick), view: progressView(world, req) };
     });
-    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|');
+    const extraSig = this.extraCard?.sig(world) ?? '';
+    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (extraSig ? `|x:${extraSig}` : '');
     if (sig === this.drawn) return;
     this.drawn = sig;
 
@@ -80,6 +83,9 @@ export class RequestLog {
     const head = el('div', 'ord-head', t('ui.requests.title'));
     head.append(el('span', 'ord-upkeep', rows.length ? t('ui.requests.open', { n: rows.length }) : ''));
     this.root.append(head);
+    const extra = this.extraCard?.card(world) ?? null;
+    if (extra) this.root.append(extra);
+    if (rows.length === 0 && extra) return;
     if (rows.length === 0) {
       const empty = el('div', 'rq-empty', t('ui.requests.none'));
       empty.append(el('small', '', t('ui.requests.noneNote')));
