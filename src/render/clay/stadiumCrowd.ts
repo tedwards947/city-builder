@@ -3,7 +3,7 @@
 //
 //   IN THE SEATS  The painted red seats are found once in the picture itself (findSeats), and as many are filled as
 //                 the city's fans have filled the stadium (EventStatus fans / seats), so a jam that keeps fans away
-//                 shows as empty stands. Redrawn only when the filling changes by a step.
+//                 shows as empty stands, and they fill and empty with the game. Redrawn only when the filling changes by a step.
 //   ON THE PLAZA  Fans walk from the street to the turnstiles while the crowd arrives, a few during the game, and
 //                 back out as it leaves. They stay on the stadium's own ground, never on the streets (owner: it would
 //                 clash with the traffic). With reduced motion a few stand there instead.
@@ -46,6 +46,12 @@ export function seatSteps(fans: number, seats: number): number {
   return fans <= 0 || seats <= 0 ? 0 : Math.max(1, Math.min(STEPS, Math.round(fans / seats * STEPS)));
 }
 
+/**
+ * The fans to show in the seats: those the sim has let in, as far as the crowd has come (or has not yet left). In a big
+ * city far more want to come than there are seats, so by the sim alone the stands would stay full to the last second.
+ */
+export function seated(status: EventStatus): number { return status.eventToday ? status.fans * status.intensity : 0; }
+
 const shade = (hex: string, k: number): string => { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.round((n >> 16) * k)},${Math.round((n >> 8 & 255) * k)},${Math.round((n & 255) * k)})`; };
 
 interface Stand { seats: Seat[]; canvas: HTMLCanvasElement; layer: ClaySprite; steps: number }
@@ -84,7 +90,7 @@ function fill(s: Stand, steps: number): void {
 
 /** The fans in the seats, over the stadium drawn at (L, T) with its plot `side` px wide, `tile` px a tile. */
 export function drawSeatedFans(ctx: CanvasRenderingContext2D, stadium: ClaySprite, L: number, T: number, side: number, tile: number, status: EventStatus): void {
-  const steps = status.eventToday ? seatSteps(status.fans, status.seats) : 0;
+  const steps = seatSteps(seated(status), status.seats);
   if (steps === 0 || tile <= FROM) return;
   const s = standFor(stadium);
   if (!s) return;
