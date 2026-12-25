@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
+import { FAIR_META } from '../render/clay/fairData';
 
 /** Every clay sprite is cut at this many pixels a tile (cutout.mjs). */
 const PX_PER_TILE = 101;
@@ -84,7 +85,7 @@ describe('clay sprites sit flush with the ground', () => {
   it('every lip is thin (no more than MAX_LIP of a tile)', async () => {
     // The 1×1s are the measure the rest are held to (their lip is the thin one); bigger sprites are checked.
     const rows: { id: string; lip: number }[] = [];
-    for (const [id, m] of Object.entries(CLAY_SPRITE_DATA)) {
+    for (const [id, m] of Object.entries({ ...CLAY_SPRITE_DATA, 'fair/ready': FAIR_META, 'fair/open': FAIR_META, 'fair/park': FAIR_META })) {
       if (m.right - m.left + 1 <= PX_PER_TILE + 2) continue;
       const key = `../../public/sprites/clay/${id}.png`, url = PNGS[key];
       expect(url, key).toBeTruthy();
