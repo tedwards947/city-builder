@@ -263,7 +263,7 @@ export const BALANCE = {
     // than its nearest ordinary shop or workplace, until the landmark's room is taken (sim/TrafficData.ts
     // DoorProvider `pull`). 0 = off: a landmark then gets only the homes it is the nearest door for, which left the
     // Research Park at 110 of 1,200 trips in a 123k city (owner 2026-12-24). TRIAL number, for ENGINEER 3 to measure. [0–120]
-    pull: 40,
+    pull: 20,
     visitorsPerTrip: 10,
     visitorIncome: 2,
     kinds: {
