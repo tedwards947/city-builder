@@ -16,6 +16,7 @@ import { connectionExportIncome, visitorSpendingIncome } from '../connectionTraf
 import { buildingTripIncome } from '../buildingTraffic';
 import { leisureTicketIncome } from '../leisureTraffic';
 import { eventTicketIncome, collectEventRailIncome } from '../eventDays';
+import { bigEventSpendingMult } from '../bigEvents';
 import { headcountCost } from '../runningCost';
 import { farmIncome } from '../farmland';
 import { sprawlMult, noteRoadUpkeep } from '../sprawl';
@@ -93,7 +94,7 @@ export class EconomySystem {
     income += eventTicketIncome(world);
     income += collectEventRailIncome(world);     // the game-day fare of fans who walk in from a station by the stadium
     income += railFareIncome(world);
-    income += visitorSpendingIncome(world);    // shoppers from outside: 0 with no open point
+    income += visitorSpendingIncome(world) * bigEventSpendingMult(world);    // shoppers from outside: 0 with no open point (× exactly 1 with no big event payoff)
     const farms = farmIncome(world);               // the fields of farmsteads with a road (sim/farmland.ts)
     if (farms > 0) income += farms;                // only in a city that has some: the sums of any other are untouched
     noteIncomeBeforeTaxLevel(world, taxBase, income - taxed);

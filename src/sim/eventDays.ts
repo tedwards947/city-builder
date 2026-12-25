@@ -253,13 +253,17 @@ export function eventTicketIncome(world: World): number {
 export function lastingCongestion(world: World, i: number): number {
   const c = world.layers.congestion[i];
   const t = world.traffic;
-  if (c === 0 || !t || !world.eventClock || !eventOn(world)) return c;
+  if (c === 0 || !t || !((world.eventClock && eventOn(world)) || extraCrowd(world))) return c;
   const crowd = t.event.volume[i];
   if (!(crowd > 0)) return c;
   const cap = roadCapacity(world.layers.roadClass[i]), all = trafficVolume(t, i);
   const left = Math.max(0, all - crowd) + cfg().jam.landValueOverflow * Math.max(0, all - cap);
   return Math.min(255, Math.round(left / cap * 255));
 }
+
+/** Another crowd on the `event` market (a big event's session, sim/bigEvents.ts): set there, so this file needs no import of it. */
+let extraCrowd: (world: World) => boolean = () => false;
+export function setExtraCrowd(on: (world: World) => boolean): void { extraCrowd = on; }
 
 /** For the venue's pin, its animation and Inspect. */
 export interface EventStatus {
