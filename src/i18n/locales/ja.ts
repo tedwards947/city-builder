@@ -811,7 +811,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     language: { label: "言語" },
     title: {
       name: "Concretta",
-      tagline: "愛をこめて建てよう",
+      tagline: "1 本の道から始めて、電車もスタジアムも渋滞もある街をつくろう。ブラウザで無料で遊べます。",
       continue: "続きから",
       newCity: "新しい市",
       load: "読み込む",
