@@ -58,7 +58,8 @@ export interface BigEventDef {
   repeatDays: number;
   repeatPcMult: number;
   /** Busy sessions in order (ticks, ramp, drain), and the ticks between them. */
-  sessions: readonly { ticks: number; ramp: number; drain: number }[];
+  /** Each session's size: its places are `seats` × `size` (default 1), and homes send that many times the visitors. */
+  sessions: readonly { ticks: number; ramp: number; drain: number; size?: number }[];
   breakTicks: number;
   /** Building kinds that host it. */
   venueKinds: readonly number[];
@@ -215,7 +216,7 @@ export function bigEventVenue(world: World, def: BigEventDef): { venue: Building
 
 const ringCache = new WeakMap<World, { edits: number; kind: BigEventKind; ring: number[] }>();
 
-/** Road tiles within def.jamRing tiles of the venue (its streets, for jam time), leaving out its gates: a crowd at the door is expected. */
+/** Road tiles at grade within def.jamRing tiles of the venue (streets, avenues and highways, for the jam), its gates apart: they are judged with some slack. */
 export function venueRing(world: World, def: BigEventDef): number[] {
   let c = ringCache.get(world);
   if (!c || c.edits !== world.grid.edits || c.kind !== def.kind) {
@@ -231,7 +232,7 @@ export function venueRing(world: World, def: BigEventDef): number[] {
       }
       const R = def.jamRing, rc = world.layers.roadClass;
       for (let y = Math.max(0, y0 - R); y <= Math.min(height - 1, y1 + R); y++) {
-        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (isAccessRoad(rc[y * width + x]) && !gate.has(y * width + x)) ring.push(y * width + x);
+        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (rc[y * width + x] !== 0 && !gate.has(y * width + x)) ring.push(y * width + x);
       }
     }
     c = { edits: world.grid.edits, kind: def.kind, ring };
@@ -239,6 +240,9 @@ export function venueRing(world: World, def: BigEventDef): number[] {
   }
   return c.ring;
 }
+
+/** A venue's gate may carry this many times its capacity before the crowd at the door counts as a jam. */
+const GATE_SLACK = 2;
 
 const ringSetCache = new WeakMap<World, { ring: number[]; set: Set<number> }>();
 function ringSet(world: World, def: BigEventDef): Set<number> {
@@ -361,12 +365,24 @@ function runEndTick(world: World, def: BigEventDef): number {
   return t;
 }
 
+/** The places at session `k` (its size × the event's seats); the session under way when `k` is left out. */
+export function sessionSeats(world: World, def: BigEventDef, k = world.bigEvent?.session ?? 0): number {
+  return Math.round(def.seats(world) * (def.sessions[Math.max(0, Math.min(def.sessions.length - 1, k))]?.size ?? 1));
+}
+
+/** The places on the event's last and biggest session (for the card before a bid, and while preparing). */
+export function biggestSessionSeats(world: World, def: BigEventDef): number {
+  let n = 0;
+  for (let k = 0; k < def.sessions.length; k++) n = Math.max(n, sessionSeats(world, def, k));
+  return n;
+}
+
 /** Visitors in the seats on the last traffic pass of a session (0 otherwise). */
 export function visitorsIn(world: World): number {
   const e = world.bigEvent;
   if (!e || !world.traffic || !bigSessionOn(world)) return 0;
   const def = defs.get(e.kind)!;
-  return servedAtDoors(bigEventVenue(world, def).roads, world.traffic.event.field, def.seats(world));
+  return servedAtDoors(bigEventVenue(world, def).roads, world.traffic.event.field, sessionSeats(world, def));
 }
 
 function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
@@ -390,14 +406,17 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   let crowdNear = 0, jammedNear = 0, jammedAll = 0;
   for (let i = 0; i < vol.length; i++) {
     const v = vol[i];
-    if (!(v > 0) || gates.has(i)) continue;
+    if (!(v > 0)) continue;
     const cap = roadCapacity(rc[i]);
     if (!(cap > 0)) continue;
     // The crowd's cars over the road's capacity: all of the overflow if the crowd alone is more than that, else the
-    // crowd's part of it. A road a little over capacity counts a little; widening it brings it down.
-    const over = Math.min(v, Math.max(0, trafficVolume(t, i) - load * cap));
+    // crowd's part of it. A road a little over capacity counts a little; widening it brings it down. Every road at
+    // grade counts, highways too (engine on the owner's 235k city: its visitors came by highway, at 13× capacity).
+    // A gate may take a crowd at the door up to `gateSlack` × its capacity; only what is over that counts.
+    const gate = gates.has(i);
+    const over = Math.min(v, Math.max(0, trafficVolume(t, i) - load * cap * (gate ? GATE_SLACK : 1)));
     jammedAll += over;
-    if (ring.has(i)) { crowdNear += v; jammedNear += over; }
+    if (gate || ring.has(i)) { crowdNear += v; jammedNear += over; }
   }
   // Visitors who walked in from a station were held up by no road: the jam is the drivers' (engine, #1051: at a site
   // where 86% walked in, the 14% still driving decided the medal on their own).
@@ -411,13 +430,15 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   const e = world.bigEvent!;
   const now = sessionIntensity(world);
   if (e.fanK === undefined && now > 0.05) {
-    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale);
-    if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * def.seats(world) / perScale);
+    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1));
+    // Measured on whatever session this is, against its places; the later, bigger sessions scale up from it (× size).
+    const size = def.sessions[e.session]?.size ?? 1;
+    if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * sessionSeats(world, def) / size / perScale);
   }
   tally.judged++;
   tally.stuckNow = stuck;
   tally.stuckSum += stuck;
-  tally.seats = def.seats(world);
+  tally.seats = sessionSeats(world, def);
   tally.wanted = Math.max(tally.wanted, field.demand + field.stranded);
   tally.arrived = Math.max(tally.arrived, visitorsIn(world));
 }
@@ -585,14 +606,17 @@ addDoorProvider((world, market, add) => {
   if (market !== 'event' || !bigSessionOn(world)) return;
   const def = defs.get(world.bigEvent!.kind)!;
   const { roads } = bigEventVenue(world, def);
-  const seats = def.seats(world);
+  const seats = sessionSeats(world, def);
   for (const ri of roads) add(ri, seats / roads.length);
 });
 
 // The market's scale: a session's (× its fanScale) while one is on, else the stadium's (sim/eventDays.ts).
 // Registered after eventDays' own (this module imports it), so this one stands.
 setMarketScale('event', (world) => {
-  if (bigSessionOn(world)) return sessionIntensity(world) * (world.bigEvent!.fanK ?? defs.get(world.bigEvent!.kind)!.fanScale);
+  if (bigSessionOn(world)) {
+    const e = world.bigEvent!, def = defs.get(e.kind)!;
+    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1);
+  }
   return eventIntensity(world);
 });
 

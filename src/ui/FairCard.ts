@@ -9,13 +9,13 @@
 import type { World } from '../sim/World';
 import {
   bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, visitorsIn, bigSessionOn,
-  tallyShare, tallyStuck, tallyJam, tallyWalk,
+  tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats,
 } from '../sim/bigEvents';
 import { t } from '../i18n';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
-import { COUNTY_FAIR } from '../sim/countyFair';
+import { COUNTY_FAIR, fairSiteOpen } from '../sim/countyFair';
 
 export interface FairActions {
   bid(): void;
@@ -32,6 +32,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
 
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 const pct = (x: number) => Math.round(x * 100) + '%';
+/** A crowd's size as a player reads it: to the nearest 50 ("about 900"). */
+const roundVisitors = (n: number) => (Math.max(50, Math.round(n / 50) * 50)).toLocaleString('en-US');
 
 /** Whether the fair has anything to show: the city is big enough, or a fair is under way. */
 export function fairCardShown(world: World): boolean {
@@ -71,6 +73,8 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
 
   if (!e) {
     line(t('ui.fair.offer'));
+    line(t('ui.fair.lastDay', { n: roundVisitors(biggestSessionSeats(world, def)) }));
+    if (!fairSiteOpen(world)) line('⚠ ' + t('ui.fair.noSite'));   // before the bid: nobody pays for a fair they can't place
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'fair');
     if (why === null) button(t('ui.fair.bid'), act.bid);
@@ -78,22 +82,27 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
   } else if (e.phase === 'preparing') {
     for (const target of bigEventTargets(world) ?? []) line((target.done ? '✓ ' : '○ ') + t('ui.fair.target.' + target.key));
     line(t('ui.fair.walkHint', { n: BALANCE.leisure.event.walk.tiles }));
+    line(t('ui.fair.lastDay', { n: roundVisitors(biggestSessionSeats(world, def)) }));
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
-    right.append(el('span', 'rq-days' + (days < 30 ? ' soon' : ''), t('ui.fair.daysLeft', { n: days })));
-    if (!world.buildings.some((b) => def.venueKinds.includes(b.kind))) button(t('ui.fair.place'), act.place);
+    right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), t('ui.fair.daysLeft', { n: days })));
+    if (!world.buildings.some((b) => def.venueKinds.includes(b.kind))) {
+      if (!fairSiteOpen(world)) line('⚠ ' + t('ui.fair.noSite'));
+      button(t('ui.fair.place'), act.place);
+    }
     button(t('ui.fair.open'), act.start, readyToStart(world));
   } else if (e.phase === 'running') {
     const tal = e.tallies[e.session];
     const on = bigSessionOn(world);
     if (tal && tal.start >= 0 && on) {
       line(t('ui.fair.day', { n: e.session + 1, of: def.sessions.length }));
-      line(t('ui.fair.visitors', { n: Math.round(visitorsIn(world)), seats: Math.round(def.seats(world)) }));
+      line(t('ui.fair.visitors', { n: Math.round(visitorsIn(world)), seats: sessionSeats(world, def) }));
       line(t('ui.fair.stuck', { n: Math.round(tal.stuckNow) }));
       const left = Math.max(0, Math.ceil((tal.start + def.sessions[e.session].ticks - world.tick) / 2));
       right.append(el('span', 'rq-days', t('ui.fair.secondsLeft', { n: left })));
     } else {
       const wait = Math.max(0, Math.ceil((e.nextStart - world.tick) / 2));
       line(wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.fair.break', { n: e.session + 1, s: wait }));
+      line(t('ui.fair.tomorrow', { n: roundVisitors(sessionSeats(world, def)) }));   // how many are coming next
     }
     const done = e.tallies.filter((x) => x.medal !== null);
     if (done.length) line(done.map((x, k) => t('ui.fair.dayMedal', { n: k + 1, medal: t('ui.fair.medal.' + x.medal) })).join(' · '));
