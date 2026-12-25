@@ -371,6 +371,7 @@ export interface TranslationSchema {
       tile: string;
       showTools: string;
       hideTools: string;
+      pan: string;
       camera: string;
       zoom: string;
       polCapital: string;

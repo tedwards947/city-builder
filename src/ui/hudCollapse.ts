@@ -4,6 +4,8 @@
 // The tiles keep their size; only what is on screen changes. A mouse and keyboard see no change.
 // Both choices are remembered on the device. On a phone the toolbar also folds by itself once a tool is picked, so
 // it does not cover the views' key and the price tag; that is not remembered.
+// With the toolbar put away, a Move button sits beside its button (owner, 2026-12-25): it puts the tool down so a
+// drag pans the map, and the toolbar stays away.
 
 import { TOOLBAR, type ToolbarEntry, type ToolbarItem } from './Toolbar';
 import { iconSvg, type IconName } from './toolbarIcons';
@@ -37,6 +39,9 @@ function save(key: string, on: boolean): void {
 export class HudCollapse {
   private readonly touch: boolean;
   private readonly toggle: HTMLButtonElement;
+  private readonly pan: HTMLButtonElement | null;
+  /** The Move button is putting the tool down: the toolbar stays folded. */
+  private panning = false;
   private toolsHidden: boolean;
   private statsCompact: boolean;
   private tool: Tool = 'none';
@@ -49,10 +54,13 @@ export class HudCollapse {
   private phoneQuery: MediaQueryList | null | undefined;
   /** Called when the player brings the toolbar back over an open pane (the pane folds out of its way). */
   onToolsBack: (() => void) | null = null;
+  /** Called by the Move button: main.ts puts the tool down (the View tool, which pans). */
+  onPan: (() => void) | null = null;
 
-  constructor(toggle: HTMLButtonElement, stats: HTMLElement) {
+  constructor(toggle: HTMLButtonElement, stats: HTMLElement, pan: HTMLButtonElement | null = null) {
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.toggle = toggle;
+    this.pan = pan;
     this.toolsHidden = this.touch && load(TOOLS_KEY, false);
     this.statsCompact = this.touch && load(STATS_KEY, true);
     document.body.classList.toggle('hud-touch', this.touch);
@@ -61,6 +69,10 @@ export class HudCollapse {
       if (this.folded) { this.folded = false; if (this.toolsHidden) this.setToolsHidden(false); else this.apply(); return; }
       this.setToolsHidden(!this.toolsHidden);
     });
+    if (pan) {
+      pan.innerHTML = iconSvg('view');
+      pan.addEventListener('click', () => { this.panning = true; try { this.onPan?.(); } finally { this.panning = false; } });
+    }
     stats.addEventListener('click', () => { if (this.touch) this.setStatsCompact(!this.statsCompact); });
     this.apply();
   }
@@ -86,7 +98,7 @@ export class HudCollapse {
   }
 
   /** Call when the armed tool changes: the folded toolbar's button shows it. */
-  setTool(tool: Tool): void { this.tool = tool; if (tool === 'none') this.folded = false; this.apply(); }
+  setTool(tool: Tool): void { this.tool = tool; if (tool === 'none' && !this.panning) this.folded = false; this.apply(); }
 
   /** Call when the player has chosen a tool to use on the map, or touches the map with one: on a phone the toolbar folds. */
   toolInUse(): void {
@@ -119,5 +131,10 @@ export class HudCollapse {
     const label = t(hidden ? 'ui.hud.showTools' : 'ui.hud.hideTools');
     this.toggle.setAttribute('aria-label', label);
     this.toggle.title = label;
+    if (this.pan) {
+      this.pan.classList.toggle('on', this.tool === 'none');
+      this.pan.setAttribute('aria-label', t('ui.hud.pan'));
+      this.pan.title = t('ui.hud.pan');
+    }
   }
 }

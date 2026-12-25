@@ -491,6 +491,7 @@ export const en: TranslationSchema = {
     hud: {
       showTools: "Show the tools",
       hideTools: "Put the tools away",
+      pan: "Move the map",
       tile: "Tile",
       camera: "Camera",
       zoom: "Zoom",
