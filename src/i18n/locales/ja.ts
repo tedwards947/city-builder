@@ -393,7 +393,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       spending: "{days} 日間、来訪者の消費が増えます。",
       spendingAndLand: "{days} 日間、来訪者の消費が増え、周辺の地価が上がります。",
       cheer: "どの祭りにも学びがあります。次こそ最優秀賞を。",
-      button: "街に戻る",
+      button: "市に戻る",
     },
     fair: {
       title: "郡の祭り",
