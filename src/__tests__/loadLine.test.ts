@@ -9,7 +9,7 @@ describe('Inspect load lines', () => {
   });
   it('word and rounded percent first, then the count', () => {
     expect(t('ui.tileInfo.congestion', loadParams(160, 200))).toBe('Traffic: Busy (80%) · 160 of 200 cars');
-    expect(t('ui.tileInfo.railRiders', loadParams(260, 250))).toBe('Riders: Full (104%) · 260 of 250 riders');
+    expect(t('ui.tileInfo.railRiders', loadParams(260, 250))).toBe('Track load: Full (104%) · 260 of 250 riders');
   });
   it('a zero capacity does not divide by zero', () => {
     expect(loadParams(3, 0).pct).toBe(0);

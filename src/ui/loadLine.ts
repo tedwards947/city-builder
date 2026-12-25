@@ -14,3 +14,9 @@ export function loadParams(n: number, cap: number, fmt: (v: number) => string = 
   const ratio = cap > 0 ? n / cap : 0;
   return { word: t(`ui.trafficLegend.${loadWordKey(ratio)}`), pct: Math.round(ratio * 100), n: fmt(n), cap: fmt(cap) };
 }
+
+/** The same for a road, freeway or track: past its capacity it slows but turns nobody away, so it is "over capacity", not "full". */
+export function throughLoadParams(n: number, cap: number): ReturnType<typeof loadParams> {
+  const line = loadParams(n, cap);
+  return cap > 0 && loadWordKey(n / cap) === 'full' ? { ...line, word: t('ui.trafficLegend.overCapacity') } : line;
+}

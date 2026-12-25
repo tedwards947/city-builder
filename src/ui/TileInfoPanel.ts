@@ -10,7 +10,7 @@ import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_SURFACE } from '../sim/co
 import { railLinks, stationGrowthMask, stationPeak } from '../sim/rail';
 import { transitIsFree } from '../sim/ordinances';
 import { connectionTradeAt } from '../sim/connectionTraffic';
-import { loadParams } from './loadLine';
+import { loadParams, throughLoadParams } from './loadLine';
 import { perDay, daysText } from './perDay';
 import { roadCapacity, trafficVolume, railCapacity, railLoad, railVolume, freewayCapacity, freewayLeadFor, freewayLoad, freewayVolume } from '../sim/TrafficData';
 import { hasFreeway, freewayOpenEnd } from '../sim/freeway';
@@ -537,7 +537,7 @@ function railRows(world: World, i: number, level: number = RAIL_GROUND): string 
   if (d && cap > 0) {
     const load = railLoad(d, i, level);
     const color = load < 0.5 ? "#5c5" : load < 1 ? "#cc5" : "#e55";
-    html += `<div class="ti-detail" style="color:${color}">${t("ui.tileInfo.railRiders", loadParams(railVolume(d, i, level), cap))}</div>`;
+    html += `<div class="ti-detail" style="color:${color}">${t("ui.tileInfo.railRiders", throughLoadParams(railVolume(d, i, level), cap))}</div>`;
   }
   const links = railLinks(world, i, level);
   const joined = (links & 1) + ((links >> 1) & 1) + ((links >> 2) & 1) + ((links >> 3) & 1);
@@ -626,12 +626,12 @@ export function freewayRows(world: World, i: number): string {
       const anchor = b.ty * width + b.tx;
       if (links.lead < 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
       else if (!freewayPieceJoined(links)) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoRoad")}</div>`;
-      else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", loadParams(freewayPieceVolume(d, anchor), freewayPieceNumbers(kind).capacity))}</div>`;
+      else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", throughLoadParams(freewayPieceVolume(d, anchor), freewayPieceNumbers(kind).capacity))}</div>`;
     }
   }
   if (hasFreeway(world, i)) {
     html += `<div class="ti-detail" style="margin-top:4px">${t("ui.freeway.name")}</div>`;
-    if (d) html += `<div class="ti-detail" style="color:${tone(freewayLoad(world, d, i))}">${t("ui.freeway.carries", loadParams(freewayVolume(world, d, i), freewayCapacity()))}</div>`;
+    if (d) html += `<div class="ti-detail" style="color:${tone(freewayLoad(world, d, i))}">${t("ui.freeway.carries", throughLoadParams(freewayVolume(world, d, i), freewayCapacity()))}</div>`;
     // An end with nothing joined and no freeway end standing at it.
     const lead = freewayLeadFor(world, i);
     // The mouth of a joined entry point: its end at the map's edge is the connection, not an open end (the far end of the run is).
@@ -714,7 +714,7 @@ function crossLoad(world: World, tx: number, ty: number): string | null {
   }
   if (!any || capacity <= 0) return null;
   const color = riders / capacity < 0.5 ? "#5c5" : riders / capacity < 1 ? "#cc5" : "#e55";
-  return `<div class="ti-detail" style="color:${color}">${t("ui.tileInfo.railRiders", loadParams(riders, capacity))}</div>`;
+  return `<div class="ti-detail" style="color:${color}">${t("ui.tileInfo.railRiders", throughLoadParams(riders, capacity))}</div>`;
 }
 
 /** A street or avenue beside any tile of the building at (tx, ty). */
@@ -995,7 +995,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
             : "roads.highway";
       html += `<div class="ti-type">${t(roadKey)}</div>`;
       html += `<div class="ti-detail">${t("ui.tileInfo.network", {id: netId})}</div>`;
-      html += `<div class="ti-detail" style="color:${congColor}">${t("ui.tileInfo.congestion", loadParams(cars, carCap))}</div>`;
+      html += `<div class="ti-detail" style="color:${congColor}">${t("ui.tileInfo.congestion", throughLoadParams(cars, carCap))}</div>`;
       // A road over capacity says who is on it and where they are going (ui/jamInfo.ts).
       const jam = jamLine(world, tx, ty);
       if (jam) html += `<div class="ti-detail" style="color:#e55">${jam}</div>`;
