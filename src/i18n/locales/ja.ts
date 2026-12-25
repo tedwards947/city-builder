@@ -178,7 +178,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       eventFans: "ファン：{fans}／{seats}",
       eventLast: "前回の試合：{wanted} 人中 {arrived} 人のファンが来場、{stuck} 人の住民が渋滞に巻き込まれました",
       eventTrain: "電車で来場：{n} 人のファンが近くの駅から歩いて入場（これまでの試合日運賃 ${money}）",
-      eventLastTrain: "前回の試合の電車来場：{n} 人のファンが歩いて入場し、試合日運賃 ${money} を支払いました",
+      eventLastTrain: "前回の試合は電車で来場：{n} 人のファンが歩いて入場し、試合日運賃 ${money} を支払いました",
       eventTrainHint: "{tiles} マス以内に駅があると、ファンは歩いて入場します。道路を使わず、試合日運賃も支払います。",
       eventStrain: "渋滞に {max} 回中 {n} 回巻き込まれました。レベルが 1 下がります。",
       noLeisure: "範囲内に娯楽施設がありません。成長が遅くなっています。近くに公園を建ててください。",

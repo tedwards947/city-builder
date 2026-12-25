@@ -306,6 +306,7 @@ export class TransitSystem {
   private _walkNode = new Uint8Array(0);     // 1 = a platform node with walking links
   private _walkNodes: number[] = [];         // those nodes (to clear the flags)
   private _walkIn = new Float32Array(0);     // per gate road: traffic that walked in on this sweep (not yet taken off the tile)
+  private _walkAt = new Float32Array(0);     // per gate road: fans on foot standing at this gate, this iteration (they go round to another gate on foot, _spill)
   private _walkFans = 0;                     // fans who walked in, this iteration
   private _xTransfers: number[] = [];   // the portals that are a cross station's change of line: their time is rail.crossStation.transferTime
   private _boardTime = 0;
@@ -1023,7 +1024,7 @@ export class TransitSystem {
       const venue = world.buildings.find((q) => isStadiumKind(q.kind));
       const gates = venue ? world.buildingAccessRoads(venue.tx, venue.ty) : [];
       if (venue && gates.length > 0) {
-        if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); }
+        if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
         const tiles = world.buildingTilesAt(venue.tx, venue.ty);
         for (const [station, sx, sy, node] of platforms) {
           let d = Infinity;
@@ -1280,6 +1281,7 @@ export class TransitSystem {
       // People take a train when it is faster; freight never does.
       this._ride(def.rides === true);
       this._walkOn = def.key === 'event' && this._walkNodes.length > 0;
+      if (this._walkOn) this._walkAt.fill(0);
       this._curWeight = marketWeight(def);
       yield* this._floodSteps(world, def.dest, field, marketCapacity(def), def.key);
       // A pause between the pieces of a market's round (a round was 46–74 ms on a full Large map,
@@ -1823,7 +1825,7 @@ export class TransitSystem {
         doorLoad[ri] += f;
         room[ri] -= f;
         // Fans who walked in from a platform are in the seats but were never on this tile's road.
-        if (walkOn && walkIn[ri] > 0) { raw[ri] -= Math.min(raw[ri], walkIn[ri]); walkIn[ri] = 0; }
+        if (walkOn && walkIn[ri] > 0) { raw[ri] -= Math.min(raw[ri], walkIn[ri]); this._walkAt[ri] += walkIn[ri]; walkIn[ri] = 0; }
         continue;
       }
 
@@ -1972,6 +1974,7 @@ export class TransitSystem {
     const room = this._room;
     const raw = this._raw;
     const queue = this._bfsQueue, from = this._bfsFrom, seen = this._bfsSeen, steps = this._bfsSteps;
+    const walkOn = this._walkOn, walkAt = this._walkAt;
 
     for (let k = 0; k < count; k++) {
       const door = order[k];
@@ -1995,7 +1998,13 @@ export class TransitSystem {
           doorLoad[door] -= take;
           room[door] += take;
           excess -= take;
-          for (let t = cur; t !== door; t = from[t]) raw[t] += take;
+          // Fans on foot at a full gate go round to the next one on foot: they load no street.
+          let drive = take;
+          if (walkOn && walkAt[door] > 0) {
+            const onFoot = take < walkAt[door] ? take : walkAt[door];
+            walkAt[door] -= onFoot; walkAt[cur] += onFoot; drive -= onFoot;
+          }
+          if (drive > 0) for (let t = cur; t !== door; t = from[t]) raw[t] += drive;
         }
         if (steps[cur] >= SPILL_RADIUS) continue;
         for (let d = 0; d < 4; d++) {

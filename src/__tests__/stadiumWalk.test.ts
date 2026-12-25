@@ -91,6 +91,18 @@ describe('walking in from a station by the stadium', () => {
     expect(crowd(t, 61) + crowd(t, 62)).toBeLessThan(s.fans - walked / 2);
   });
 
+  it('walkers at a full gate go round to the next gate on foot, not by road', () => {
+    EV.seats = 30; EV.walk.gates = 1;   // every walker comes in at one gate, which has half the seats
+    town(60);   // 48.6 fans for 30 seats
+    const t = peak();
+    const s = eventStatus(w)!;
+    const walked = t.rail.eventWalkIn!;
+    expect(walked).toBeGreaterThan(5);
+    expect(s.fans).toBeCloseTo(30, 1);
+    // The gate at (61, 30) holds 15 and gets everyone, so 15 go on to (62, 30): the walkers first, on foot.
+    expect(crowd(t, 62)).toBeLessThanOrEqual(15 - walked + 0.1);
+  });
+
   it('without walking the same riders drive the last tiles', () => {
     EV.seats = 40; EV.walk.tiles = 0;
     town(40);
