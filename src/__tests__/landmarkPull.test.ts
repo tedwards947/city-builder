@@ -149,3 +149,37 @@ describe('visitors a full landmark turns away', () => {
   });
 });
 
+describe('trips a full building door passes on', () => {
+  const POLICE = 4;
+  /** Homes at x 4–33, a police station between them and a few factories at x 46–52, and the Brewery at x 54, within the spill's reach of them. */
+  function capturedTown(): World {
+    const w = landWorld(96);
+    for (let x = 2; x < 80; x++) w.setRoad(x, 20, ROAD_AVENUE);
+    const lot = (x: number, y: number, zone: number) => { w.setZone(x, y, zone); w.layers.devLevel[w.grid.idx(x, y)] = 3; };
+    for (let x = 4; x <= 33; x++) { lot(x, 19, ZONE_R); lot(x, 21, ZONE_R); }
+    for (let x = 46; x <= 52; x++) lot(x, 19, ZONE_I);
+    w.politics.peakPopulation = 60_000;
+    const S = w.layers;
+    for (const layer of [S.power, S.water, S.sewage, S.services, S.school, S.hospital, S.police, S.fireStation]) layer.fill(1);
+    if (!w.placeBuilding(36, 21, POLICE, 0)) throw new Error('not placed: ' + w.placeBlocker(36, 21, POLICE, 0));
+    if (!w.placeBuilding(54, 21, BREWERY, 0)) throw new Error('not placed: ' + w.placeBlocker(54, 21, BREWERY, 0));
+    w.invalidateIndex();
+    return w;
+  }
+
+  const at = (w: World) => buildingTripsAt(w, 54, 21)!.takes.find((x) => x.market === 'jobs')!;
+
+  it('still overflow from the full factories beside a landmark into it, as with no pull', () => {
+    // Every home's nearest job door is the police station's (room for 1 trip): the rest are passed on to the
+    // factories by a map of the zones only, and the factories' overflow is the Brewery's.
+    L.doorLimit = 0;
+    L.pull = 0;
+    const before = at(settle(capturedTown())).trips;
+    expect(before).toBeGreaterThan(5);
+    L.pull = 8;                                                       // the factories are inside the head start, the homes are not
+    const w = settle(capturedTown());
+    expect(at(w).trips).toBeGreaterThanOrEqual(before - 1);       // before the fix: 0
+    expect(w.traffic!.jobs.field.stranded).toBeCloseTo(0, 3);
+  });
+});
+

@@ -136,8 +136,6 @@ const ROUTE_SPREAD = 1.5;
 const SPILL_RADIUS = 12;
 // How many more doors a trip that a full door of a limited market turned away tries, nearest first, before it stays home.
 const RETRY_ROUNDS = 4;
-// OFF until the owner decides (it changes every city's traffic a little, and the golden test): SWEEP_ORDER=on in Node turns it on.
-const SWEEP_IN_ORDER = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.SWEEP_ORDER === 'on';
 
 /**
  * A copy of `a` that writes only its non-zero entries into a new (zeroed) array. The browser commits a typed
@@ -196,8 +194,6 @@ export class TransitSystem {
   // A limited market (see MarketDef.limited): the second try's trips, each node's door,
   // what each door is wanted for, and the doors that are full.
   private _retryFlow: Float32Array | null = null;
-  private _pos!: Int32Array;         // each node's place in the `order` being swept (_sweep)
-  private _sweepAt = -1;             // the place the sweep is at, for _handOnAtPortal (-1: no check)
   private _restFlow: Float32Array | null = null;   // what a second or later try turned away, for the next (_retry)
   private _doorOf: Int32Array | null = null;
   private _doorWant: Float32Array | null = null;
@@ -558,7 +554,6 @@ export class TransitSystem {
       this._room = new Float32Array(nn);
       this._bldCap = new Float32Array(n);
       this._doorStart = new Float32Array(n);
-      this._pos = new Int32Array(nn);
       this._pullOf = new Float32Array(n);
       this._isPulled = new Uint8Array(n);
       this._onward = new Float32Array(nn);
@@ -1869,20 +1864,12 @@ export class TransitSystem {
     const usePortals = this._usePortals, xHead = this._xHead;
     const walkOn = this._walkOn, walkIn = this._walkIn;
 
-    // Each node's place in `order`. The bucket queue lists a bucket's nodes in any order, so a neighbour a little
-    // nearer may come LATER in `order`, and a stream handed to it would be left there: its turn is past
-    // (2026-12-25: 1–12% of a market's trips never reached a door). A stream goes only to nodes still to come.
-    const pos = this._pos;
-    if (SWEEP_IN_ORDER) for (let k = 0; k < count; k++) pos[order[k]] = k;
-    this._sweepAt = SWEEP_IN_ORDER ? 0 : -1;
-
     // Farthest first: every tile a stream is handed to is nearer, so it is
     // handled later.
     for (let k = count - 1; k >= 0; k--) {
       const ri = order[k];
       const f = flow[ri];
       if (f === 0) continue;
-      if (SWEEP_IN_ORDER) this._sweepAt = k;
       raw[ri] += f;
       if (parent[ri] < 0) {
         // A door: the stream ends here. (It may get more than it has room
@@ -1906,7 +1893,7 @@ export class TransitSystem {
       let w0 = 0, w1 = 0, w2 = 0, w3 = 0;
       for (let d = 0; d < 4; d++) {
         const ni = nb[ri * 4 + d];
-        if (ni < 0 || !(dist[ni] < here) || (SWEEP_IN_ORDER && pos[ni] > k)) continue;
+        if (ni < 0 || !(dist[ni] < here)) continue;
         // How much longer the trip is via this neighbour than via the best one.
         const detour = dist[ni] + (hereCost + cost[ni]) * 0.5 - here;
         const wgt = detour <= 0 ? 1 : Math.exp(-ROUTE_SPREAD * detour);
@@ -1937,10 +1924,9 @@ export class TransitSystem {
     const to = this._candTo, wt = this._candW, st = this._candSt;
     const here = dist[ri], hereCost = cost[ri], boardTime = this._boardTime;
     let cnt = 0, total = 0;
-    const pos = this._pos, at = this._sweepAt;   // only nodes still to come in the sweep (see _sweep)
     for (let d = 0; d < 4; d++) {
       const ni = nb[ri * 4 + d];
-      if (ni < 0 || !(dist[ni] < here) || (at >= 0 && pos[ni] > at)) continue;
+      if (ni < 0 || !(dist[ni] < here)) continue;
       const detour = dist[ni] + (hereCost + cost[ni]) * 0.5 - here;
       const w = detour <= 0 ? 1 : Math.exp(-ROUTE_SPREAD * detour);
       to[cnt] = ni; wt[cnt] = w; st[cnt] = -1; cnt++; total += w;
@@ -1957,7 +1943,7 @@ export class TransitSystem {
       if (walkT >= 0) { if (!walkOn || ri < n || parent[ni] >= 0) continue; }
       else if (walkOn && station && ri >= n && this._walkNode[ri] === 1) continue;
       if (ni === parent[ri]) { parentStation = xStation[e]; parentWalk = walkT >= 0; }
-      if (cnt >= to.length || !(dist[ni] < here) || (at >= 0 && pos[ni] > at)) continue;
+      if (cnt >= to.length || !(dist[ni] < here)) continue;
       const detour = dist[ni] + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
       const w = detour <= 0 ? 1 : Math.exp(-ROUTE_SPREAD * detour);
       to[cnt] = ni; wt[cnt] = w; st[cnt] = walkT >= 0 ? WALK_IN : xStation[e]; cnt++; total += w;
@@ -2115,7 +2101,11 @@ export class TransitSystem {
 
     for (let k = 0; k < count; k++) {
       const door = order[k];
-      if (parent[door] >= 0) { if (handicapped) continue; break; }   // doors come first in `order` (travel time 0) unless some have a handicap
+      // Doors come first in `order` (travel time 0) unless some have a handicap. Then a door that is passed through
+      // on the way to a better one can still be over-full (trips passed on from a full building door end at it,
+      // _passOn), and it spills like any other: left out, the factories round a landmark kept trips its doors had
+      // room for (2026-12-25: the Studios alone in a 101k city, 150 trips on main and 10 with the pull).
+      if (parent[door] >= 0) { if (!handicapped) break; if (!(doorCap[door] > 0)) continue; }
       if (door >= this._n) continue;   // a freeway point's door: what does not fit there stays there (the search below walks road tiles only)
       let excess = -room[door];
       if (excess <= 1e-6) continue;

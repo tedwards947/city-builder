@@ -115,11 +115,11 @@ All five together, on both cities, over 120 days:
 **The visitor loss.** ENGINEER 3 saw landmark visitors fall when the pull was on (Grand Hotel 182 → 132 at pull 20 in the owner's city). The pull never touched the visitors market. Two older faults did it, and the pull only moved them about by changing which roads were slow:
 
 1. **One second try only.** A visitor turned away by a full landmark tried the next nearest once, then stayed home, even with a third landmark half empty. In the 123k stadium city 270 of 620 visitor trips stayed home on main while the Grand Hotel had 29 of 400. **Fixed:** up to 4 further tries (`RETRY_ROUNDS` in TransitSystem), for every limited market. Now none stays home while a landmark in reach has room (stadium city: 620 of 620 arrive, Hotel 300 of 400).
-2. **The road sweep drops trips** (on main since the bucket queue, 2026-12-09). The flood lists a bucket's tiles in any order, and the sweep handed part of a stream to a neighbour whose turn had passed, where it was left. In the owner's city 1–2% of job and shopping trips, 4–7% of visitor trips and 6–12% of campus trips never reached a door. **A fix is written but OFF** (`SWEEP_ORDER=on` in Node): it changes every city's traffic a little and so the golden test. The owner decides.
+2. **The road sweep drops trips** (on main since the bucket queue, 2026-12-09): 0.2–0.7% of job and shopping trips and 4–6% of visitor trips never reached a door in the owner's city. Fixed apart from this, in #1043 (the flood's order is sorted; golden re-recorded once, owner's OK).
 
 Owner's 126k city, 48 ticks (trips taken / room):
 
-| | main | this change | with the sweep fix on too |
+| | main | this change | with a first sweep fix on too |
 |---|---|---|---|
 | Office Tower jobs | 126 / 900 | 454 / 480 | 480 / 480 |
 | Market Hall shopping | 168 / 375 | 375 / 375 | 375 / 375 |
@@ -133,5 +133,12 @@ Owner's 126k city, 48 ticks (trips taken / room):
 | Road tiles over 200 congestion | 111 | 185 | 205 |
 | City mean congestion | 42.9 | 44.4 | 45.5 |
 | Money over the 48 ticks | +$531.9k | +$526.7k | +$531.6k |
+
+**The Studios alone in a 101k lab city (ENGINEER 3, 2026-12-25): 150 trips on main, 10 with the pull.** Fixed.
+- In that generated city nearly every home's nearest job door is a service building's (police, fire, school: room for 1 trip each). About 4,900 of 5,300 job trips a pass arrive there and are passed on to the factories by a map of the ZONES ONLY (`_passOn`), which has no landmark doors and no pull. In the owner's two cities no trip is passed on this way.
+- The Studios stand among factories, 20 and more from any home, so the pull reaches no home directly. On main they got their trips as overflow: the factories round them were over-full and spilled into the Studios' room.
+- With the pull, the factories inside the head start are "passed through" (not doors of the map), and a passed-through door that was over-full never spilled. The passed-on trips piled up there and the Studios got none.
+- **Fix:** an over-full passed-through door spills like any other (`_spill`). Studios jobs in that city: 119 at pull 0, 155 at pull 20 (after 240 ticks).
+- **Still true, not fixed:** trips passed on from a full service-building door do not feel the pull. Where service buildings catch most homes (generated lab cities), a landmark fills by overflow, as on main, not by the pull. Making the pass-on map include the landmarks' doors, with their limit, would fix it at the cost of one more flood a pass for jobs and for shopping.
 
 **Not done here:** visitors are not split between landmarks city-wide (the Mega Mall is at 18 of 300 in the owner's city: every visitor has a nearer landmark with room).
