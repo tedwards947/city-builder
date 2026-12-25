@@ -9,7 +9,7 @@
 import type { World } from '../sim/World';
 import {
   bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, visitorsIn, bigSessionOn,
-  tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats,
+  tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats, offeredSizes, bidMoneyFor, goldPrize,
 } from '../sim/bigEvents';
 import { t } from '../i18n';
 import { colorMedals } from './medalText';
@@ -19,7 +19,7 @@ import { BALANCE } from '../data/balance';
 import { COUNTY_FAIR, fairSiteOpen, fairReachShare, FAIR_REACH_WARN } from '../sim/countyFair';
 
 export interface FairActions {
-  bid(): void;
+  bid(size?: string): void;
   place(): void;
   start(): void;
 }
@@ -47,7 +47,7 @@ export function fairCardSig(world: World): string {
   const e = world.bigEvent;
   const def = bigEventDef('fair');
   if (!def) return '';
-  if (!e) return `o:${bidBlocker(world, 'fair')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}`;
+  if (!e) return `o:${bidBlocker(world, 'fair')}:${bidBlocker(world, 'fair', 'small')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${offeredSizes(world, def).join(',')}:${Math.round(world.stats.population / 1000)}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const tal = e.tallies[e.session];
   return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${tal ? `${tal.start}:${tal.judged}:${Math.round(visitorsIn(world))}:${tal.stuckNow}` : ''}:${e.medal}:${Math.floor(world.tick / 20)}`;
@@ -74,12 +74,17 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
 
   if (!e) {
     line(t('ui.fair.offer'));
-    line(t('ui.fair.lastDay', { n: roundVisitors(biggestSessionSeats(world, def)) }));
     if (!fairSiteOpen(world)) line('⚠ ' + t('ui.fair.noSite'));   // before the bid: nobody pays for a fair they can't place
-    line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
-    const why = bidBlocker(world, 'fair');
-    if (why === null) button(t('ui.fair.bid'), act.bid);
-    else right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : t('ui.fair.blocked.' + why)));
+    // One line and one Bid button for each size on offer (one size below about 40k, where they would feel the same).
+    const sizes = offeredSizes(world, def);
+    for (const size of sizes.length > 0 ? sizes : [undefined]) {
+      const n = roundVisitors(biggestSessionSeats(world, def, size));
+      const price = { money: money(bidMoneyFor(world, def, size)), pc: pcAmount(bidPcCost(world, def, size)), gold: pcAmount(goldPrize(world, def, size)) };
+      line(sizes.length > 1 ? t('ui.fair.sizeLine', { name: t('ui.fair.size.' + size), n, ...price }) : t('ui.fair.lastDay', { n }) + ' ' + t('ui.fair.price', price));
+      const why = bidBlocker(world, 'fair', size);
+      if (why === null) button(sizes.length > 1 ? t('ui.fair.bidSize', { name: t('ui.fair.size.' + size) }) : t('ui.fair.bid'), () => act.bid(size));
+      else if (size === sizes[sizes.length - 1] || sizes.length <= 1) right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : t('ui.fair.blocked.' + why)));
+    }
   } else if (e.phase === 'preparing') {
     for (const target of bigEventTargets(world) ?? []) line((target.done ? '✓ ' : '○ ') + t('ui.fair.target.' + target.key));
     line(t('ui.fair.walkHint', { n: BALANCE.leisure.event.walk.tiles }));

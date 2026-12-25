@@ -913,7 +913,7 @@ const requestLog = new RequestLog(document.getElementById('game')!, () => state.
 if (DEBUG) requestLog.extraCard = {
   sig: (w) => fairCardSig(w),
   card: (w) => fairCard(w, {
-    bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
+    bid: (size) => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair', size); },
     place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
     start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
   }),

@@ -7,7 +7,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_FAIRGROUND, ROAD_STREET, ROAD_HIGHWAY, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { COUNTY_FAIR, FAIR_DEF, fairSiteOpen } from '../sim/countyFair';
-import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigEventTargets, readyToStart, bigSessionOn, visitorsIn, bigEventLift, sessionMedal, cleanLoadedBigEvent } from '../sim/bigEvents';
+import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigEventTargets, readyToStart, bigSessionOn, visitorsIn, bigEventLift, sessionMedal, cleanLoadedBigEvent, offeredSizes, sessionSeats, bidMoneyFor, bidPcCost } from '../sim/bigEvents';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { footprintTiles } from '../sim/buildingShapes';
 import { countsAsPark } from '../sim/leisure';
@@ -96,6 +96,24 @@ describe('county fair', () => {
     expect(at(235_000)).toBeGreaterThan(1100); expect(at(235_000)).toBeLessThan(1300);
     expect(at(40_000)).toBeGreaterThan(380); expect(at(40_000)).toBeLessThan(470);
     expect(at(20_000)).toBe(COUNTY_FAIR.seatsMin);
+  });
+
+  it('two sizes: small caps day 1 at 330 for 0.6× the price and prize; big silver pays at least small gold; one size below about 40k', () => {
+    town(1);
+    w.stats.population = 20_000;
+    expect(offeredSizes(w, FAIR_DEF)).toEqual(['big']);                   // small would feel the same
+    w.stats.population = 126_000;
+    expect(offeredSizes(w, FAIR_DEF)).toEqual(['small', 'big']);
+    expect(sessionSeats(w, FAIR_DEF, 0, 'small')).toBe(330);
+    expect(sessionSeats(w, FAIR_DEF, 2, 'small')).toBe(660);
+    expect(sessionSeats(w, FAIR_DEF, 0, 'big')).toBe(FAIR_DEF.seats(w));
+    expect(bidMoneyFor(w, FAIR_DEF, 'small')).toBe(Math.round(0.6 * FAIR_DEF.bidMoney(w)));
+    const small = FAIR_DEF.sizes!.small, big = FAIR_DEF.sizes!.big;
+    expect(FAIR_DEF.rewards.silver.pcShare * big.prize).toBeGreaterThanOrEqual(FAIR_DEF.rewards.gold.pcShare * small.prize);
+    const pc = w.budget.politicalCapital;
+    expect(bidBigEvent(w, 'fair', 'small')).toBe(true);
+    expect(w.bigEvent!.size).toBe('small');
+    expect(pc - w.budget.politicalCapital).toBe(bidPcCost(w, FAIR_DEF, 'small'));
   });
 
   // Engine on the owner's 235k city: visitors came by highway, and the jam score read 0% with the highway at 13× capacity.
