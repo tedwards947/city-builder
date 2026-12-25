@@ -21,8 +21,10 @@ A route is a loop of road tiles that starts and ends at one point.
 **What makes a route bad** (the judge, worst first):
 - **People shut inside:** residents with no open road out except across the course.
 - **People whose only road is the course.**
-- Wrong length, many turns, narrow roads.
-- Not yet in the finder, but needed: a **thin loop** (the owner's city got a long route 2 tiles wide), and two routes that are nearly the same loop.
+- **A thin loop** is ruled out: the area inside must be a fair share of what a square of that length would hold (the probe gave the owner's city a long route 2 tiles wide; the probe doesn't check this yet).
+- Wrong length, many turns, narrow roads, and two routes that are nearly the same loop.
+
+**What makes a route good:** it passes the stadium, landmarks and parks where it can, so each route feels like a tour of the city. Each sight within 2 tiles of the course improves the score, and the legs are pulled towards them (a small discount on road tiles beside a sight). The probe doesn't do this yet.
 
 **What the probe found** (lengths in tiles; "shut in" is residents inside a hard closure):
 
@@ -35,7 +37,7 @@ A route is a loop of road tiles that starts and ends at one point.
 | ENG3's lab city, 101k | 76, shut in 2,010 | 82, shut in 540 | 130, shut in 540 | 0.23 s |
 
 - Routes look sensible on the map: rectangles on the main roads round a few blocks. Picture of the lab city: `docs/marathon-routes-lab-101k.png`.
-- **Two cities are missing lengths.** The finder is strict about length (70–140% of the target). The real one should widen that, then try other start points, and offer fewer routes if it still finds none.
+- **Two cities are missing lengths**, because the probe is strict about length (70–140% of the target) and tries one start point. The real finder widens the window to 50–175%, then tries other start points (the next wide roads out from the middle, and beside the stadium and each landmark). "None found" should then be rare. If a length still has no route, the card offers two.
 - The times are for slow throwaway code. It runs once, when the player opens the bid, spread over a few frames. It never runs in a tick.
 
 **The player's choice:** the card shows the three routes on the map; the player picks one. The route is saved as a list of tiles. During the 60 days of preparing, the route is drawn on the map. If the player bulldozes part of it, that stretch is re-routed by the quickest way round; if there is none, the route is found again.
@@ -46,7 +48,7 @@ A route is a loop of road tiles that starts and ends at one point.
 - **Crossing the course** costs one such tile: possible, like waiting for a marshal to wave you through, but any detour shorter than about 24 tiles is better.
 - **Driving along the course** costs 24 per tile: nobody does.
 - **Homes and shops whose only road is the course** pay it once to get out. They are never cut off.
-- The cost joins the traffic system's inputs, so a full traffic pass runs when the race starts and when it ends, as after a road edit. There is a precedent: a level crossing already adds a delay to its road tile this way.
+- The cost joins the traffic system's inputs, so a full traffic pass runs each time the course closes or opens, as after a road edit. There is a precedent: a level crossing already adds a delay to its road tile this way.
 
 **Why this keeps the plan's promise** (checked in the code):
 
@@ -70,21 +72,22 @@ So four things are held for the race, and each is one check of "is a marathon ru
 - **One change to the shared system:** a venue is a building today, and an event with no building is called off. The marathon needs a venue that is a list of road tiles.
 
 ## 4. Scoring
-One session of 240 ticks (2 minutes at 1×, 40 seconds at 3×), judged on each traffic pass (30 passes):
+**Two waves** of about 240 ticks each (2 minutes at 1×), with a break of about 120 ticks (1 minute) between them, so the player can see the first wave's jams, fix something and do better in the second. The course is open to cars in the break. Each wave is judged on each of its traffic passes (30 a wave), and the result is the two waves' average, as for the fair's days:
 - **Spectators in:** as for the fair, a minimum only.
 - **Residents held up:** the stadium's "stuck" rule looks for the crowd's own cars and would miss this, because here the jam is ordinary traffic pushed off the course. Instead: a home is held up on a pass if its trip to work or shops takes more than twice what it took before the race, or more than the longest commute. The times from before the race are kept per home.
 - **Cars across the course:** the share of all trips that crossed it. This is the measure of whether the player built a way round.
-- Gold, silver and bronze from those, with a longer route paying more.
+- Gold, silver and bronze from those.
+- **The reward grows with the traffic the course carried before the race** (the trips over its tiles on the last pass before the first wave, as a share of the city's trips), not with its length alone. Closing 60 tiles of the owner's main highway is far harder than 60 tiles of a side avenue. The card shows this as the route's difficulty when the player chooses.
 
 ## 5. Cost, saving, and fitting the event system
-- **Per tick at 150k:** the closure is one added cost per tile, so about nothing. The spectators cost what a stadium game costs (about 0.1 ms a tick on the owner's 154k city). Judging is one loop over homes per traffic pass, like the stadium's (0.6 ms a pass). The two full traffic passes at the start and end cost what a road edit costs today.
+- **Per tick at 150k:** the closure is one added cost per tile, so about nothing. The spectators cost what a stadium game costs (about 0.1 ms a tick on the owner's 154k city). Judging is one loop over homes per traffic pass, like the stadium's (0.6 ms a pass). The full traffic pass each time the course closes or opens (four in all, with two waves) costs what a road edit costs today.
 - **Saved** in `world.bigEvent`, optional fields, no version bump: the chosen route's tiles, the three offers while the card is open, and one byte per tile for the times from before the race. Loading mid-race gives the same race.
-- **In `bigEvents.ts`:** a new kind `marathon` with one session, no venue building, a route-choice step at the bid, and no build targets. The traffic system asks one new function for the closed tiles; it returns none unless a marathon is running, so nothing changes for anyone else. Stadium games pause as for any big event.
+- **In `bigEvents.ts`:** a new kind `marathon` with two sessions and a break, no venue building, a route-choice step at the bid, and no build targets. The traffic system asks one new function for the closed tiles; it returns none unless a marathon is running, so nothing changes for anyone else. Stadium games pause as for any big event.
 
 ## 6. Traps
 - **The first passes after the start are traffic settling**, not the result. Don't judge the first 2 passes.
-- **At 3× the race is 40 seconds.** The player can't react in time, so the marathon is a prepare-ahead puzzle. If the owner wants to react, run it as two waves with a break.
-- **A comb-shaped city** (the owner's): closing 60 tiles of highway is far harder than 60 tiles of avenue elsewhere. Reward by how much traffic the course carried before the race, not by length alone.
+- **The break opens and closes the course**, so there are four full traffic passes in all, not two. Each costs what a road edit costs today.
+- **At 3× a wave is 40 seconds and the break 20.** The break is still enough to place a road while paused.
 - **Doors on the course:** a landmark or the stadium entered only from the course keeps working but pays the crossing cost.
 - **The event's jam ring** counts course tiles as empty roads. Leave them out.
 - **Autosave, the practice town and the title city:** no marathon in the last two; autosave is covered by saving mid-race.
