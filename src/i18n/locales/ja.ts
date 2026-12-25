@@ -173,6 +173,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       eventOn: "試合中：{stage}、残り {left}",
       eventStageRamp: "観客が集まっています",
       eventStagePeak: "満員です",
+      eventStageOn: "試合中です",
       eventStageDrain: "観客が引いています",
       eventStuckNow: "今、渋滞に巻き込まれている住民は {n} 人です（これまでに ◆{pc} の損失）",
       eventFans: "ファン：{fans}／{seats}",

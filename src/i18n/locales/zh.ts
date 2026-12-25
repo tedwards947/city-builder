@@ -223,6 +223,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       eventOn: "比赛进行中：{stage}，剩余 {left}",
       eventStageRamp: "观众正在入场",
       eventStagePeak: "座无虚席",
+      eventStageOn: "比赛进行中",
       eventStageDrain: "观众正在离场",
       eventStuckNow: "现在有 {n} 名居民困在堵车中（目前已损失 ◆{pc}）",
       eventFans: "球迷：{fans} / {seats}",

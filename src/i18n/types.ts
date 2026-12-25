@@ -152,6 +152,7 @@ export interface TranslationSchema {
       eventOn: string;
       eventStageRamp: string;
       eventStagePeak: string;
+      eventStageOn: string;
       eventStageDrain: string;
       eventStuckNow: string;
       eventFans: string;

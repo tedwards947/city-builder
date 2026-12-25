@@ -423,7 +423,9 @@ function stadiumRows(world: World): string {
   let html = "";
   if (!s.eventToday) html += `<div class="ti-detail">${t("ui.tileInfo.eventNext", {when: span(s.ticksToEvent)})}</div>`;
   else {
-    const stage = t(s.stage === "ramp" ? "ui.tileInfo.eventStageRamp" : s.stage === "drain" ? "ui.tileInfo.eventStageDrain" : "ui.tileInfo.eventStagePeak");
+    // "Full house" only when the fans shown fill the seats shown (the seats grow with the city, and only seated fans set out).
+    const full = Math.round(s.fans) >= s.seats;
+    const stage = t(s.stage === "ramp" ? "ui.tileInfo.eventStageRamp" : s.stage === "drain" ? "ui.tileInfo.eventStageDrain" : full ? "ui.tileInfo.eventStagePeak" : "ui.tileInfo.eventStageOn");
     const left = s.ticksLeft < 60 * TPS ? Math.max(1, Math.round(s.ticksLeft / TPS)) + " s" : Math.round(s.ticksLeft / (60 * TPS)) + " min";
     html += `<div class="ti-detail" style="color:#e8b030;font-weight:bold">${t("ui.tileInfo.eventOn", {stage, left})}</div>`;
   }
