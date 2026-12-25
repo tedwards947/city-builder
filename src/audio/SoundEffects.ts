@@ -381,6 +381,8 @@ export class SoundEffects {
     // A new city title can come with a PC milestone in the same step (5k, 50k): the milestone comes first,
     // so it waits a microtask and stays quiet if a title sting played, and the two fanfares never stack.
     let rungThisStep = false;
+    // A big event won with gold or silver: the milestone fanfare.
+    on('bigEventEnded', (p) => { if ((p.medal === 'gold' || p.medal === 'silver') && this.play('milestone')) this.music?.duck(2.4); });
     on('populationMilestone', () => queueMicrotask(() => { if (!rungThisStep && this.play('milestone')) this.music?.duck(2.4); }));
     on('cityRung', p => {
       const r = Math.max(0, rungs().findIndex(x => x.id === p.id));

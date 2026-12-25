@@ -6,6 +6,7 @@ import { isLargeBuilding } from './sim/buildingShapes';
 import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
+import type { CityEvents } from './sim/EventBus';
 import { layTestFreeway } from './sim/freewayDemo';
 import { freewayRunUpkeepPerDay, freewayUnlock, freewayUnlocked, freewayUnlockPopulation, replacedDeckRefund } from './sim/freeway';
 import { isFreewayPiece, freewayGapFill, freewayGapFillCost } from './sim/freewayPieces';
@@ -93,6 +94,8 @@ import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
+import { fairResult } from './ui/fairResult';
+import { ResultCard } from './ui/ResultCard';
 import { bidBigEvent, startBigEvent, cleanLoadedBigEvent } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
@@ -354,6 +357,19 @@ const sfx = new SoundEffects({ camera, getWorld: () => state.world, getSpeed: ()
 const pcFloat = new PcFloat(document.getElementById('game')!, camera);
 const requestFeedback = new RequestFeedback((title, message, type, place) => toastPanel.showToast(title, message, type, place));
 const unlockNews = new UnlockNews();
+// A big event's result card (ui/ResultCard.ts); a new or loaded city closes the last one's.
+const resultCard = new ResultCard();
+let resultsOf: World | null = null;
+const onEventEnded = (p: unknown): void => {
+  const spec = resultsOf && !toastPanel.quiet ? fairResult(resultsOf, p as CityEvents['bigEventEnded']) : null;
+  if (spec) resultCard.show(spec);
+};
+function watchResults(world: World): void {
+  resultsOf?.events.off('bigEventEnded', onEventEnded);
+  resultsOf = world;
+  world.events.on('bigEventEnded', onEventEnded);
+  resultCard.close();
+}
 const milestoneBanner = new MilestoneBanner(document.getElementById('game')!, (title, message, unlock) => { if (unlock) unlockCard(unlock, title, message); else toastPanel.showToast(title, message, 'info'); }, (population) => unlockNews.at(population));
 /** The card for what the city can now build (ui/unlockNews.ts). A click picks it, or opens the list it is in. */
 function unlockCard(unlock: Unlock, title: string, message: string): void {
@@ -501,6 +517,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   toastPanel.setWorld(world);
   pcFloat.setWorld(world);
   milestoneBanner.setWorld(world);
+  watchResults(world);
   unlockNews.setWorld(world);
   requestFeedback.setWorld(world);
   tips.setWorld(world);

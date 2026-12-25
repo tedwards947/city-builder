@@ -270,6 +270,15 @@ export interface TranslationSchema {
     };
     paused: { chip: string; chipTouch: string; inspect: string; coverage: string };
     land: { view: string; hint: string; hintTouch: string; buyConfirm: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string; raises: string; allWater: string };
+    eventResult: {
+      won: string;
+      wonBronze: string;
+      pc: string;
+      spending: string;
+      spendingAndLand: string;
+      cheer: string;
+      button: string;
+    };
     fair: {
       title: string;
       offer: string;
@@ -308,7 +317,6 @@ export interface TranslationSchema {
         bronze: string;
       };
       result: string;
-      reward: string;
       calledOff: string;
       cause: {
         coped: string;
@@ -328,11 +336,8 @@ export interface TranslationSchema {
       fairDayTitle: string;
       fairDayMsg: string;
       fairGoldTitle: string;
-      fairGoldMsg: string;
       fairSilverTitle: string;
-      fairSilverMsg: string;
       fairBronzeTitle: string;
-      fairBronzeMsg: string;
       fairOffTitle: string;
       fairOffMsg: string;
       eventOn: string;
