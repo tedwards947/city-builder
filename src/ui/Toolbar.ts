@@ -650,6 +650,14 @@ export class Toolbar {
 
     // Line up with the tile, but stay on screen.
     requestAnimationFrame(() => {
+      // Too wide for the room left of the toolbar (a phone on its side): wrap its rows. Wrapped, it is taller.
+      const box = fly.getBoundingClientRect();
+      if (box.left < 8) {
+        fly.style.width = 'max-content';   // or it shrinks to the toolbar's own width
+        fly.style.maxWidth = box.right - 8 + 'px';
+        fly.style.whiteSpace = 'normal';
+        fly.style.overflowX = 'hidden';
+      }
       const rootTop = this.root.getBoundingClientRect().top;
       const max = window.innerHeight - 8 - rootTop - fly.offsetHeight;
       fly.style.top = Math.max(-rootTop + 8, Math.min(anchor.offsetTop, max)) + 'px';

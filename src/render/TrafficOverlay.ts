@@ -551,29 +551,34 @@ export class TrafficOverlay {
     if (showTrace) rows.push([t("ui.trafficLegend.onHover"), MARKET_DEFS.map((def): [string, string] => [MARKET_COLOR[def.key], t(`ui.trafficLegend.market.${def.key}`)])]);
     ctx.font = '11px ' + CJK_SANS;
     ctx.textBaseline = 'middle';
-    const rowH = 16;
-    const x0 = 12, y0 = camera.viewportH - legendPlace.lift - 30 - (rows.length - 1) * rowH;
-
+    const rowH = 16, x0 = 12, indent = 62, right = camera.viewportW - 8 - legendPlace.clear;
+    // Each row's entries, run on to further lines where the screen is too narrow for one.
+    const lines: { title: string; stops: [string, string, number][] }[] = [];
     let maxW = 0;
-    for (const [, stops] of rows) {
-      let w = 62;
-      for (const [, label] of stops) w += 14 + ctx.measureText(label).width + 12;
-      maxW = Math.max(maxW, w);
+    for (const [title, stops] of rows) {
+      let line = { title, stops: [] as [string, string, number][] }, x = x0 + indent;
+      lines.push(line);
+      for (const [color, label] of stops) {
+        const w = 14 + ctx.measureText(label).width;
+        if (line.stops.length > 0 && x + w > right) { line = { title: '', stops: [] }; lines.push(line); x = x0 + indent; }
+        line.stops.push([color, label, x]);
+        x += w + 12;
+        maxW = Math.max(maxW, x - x0);
+      }
     }
+    const y0 = camera.viewportH - legendPlace.lift - 30 - (lines.length - 1) * rowH;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(x0 - 6, y0 - 5, maxW + 6, rows.length * rowH + 6);
+    ctx.fillRect(x0 - 6, y0 - 5, maxW + 6, lines.length * rowH + 6);
 
-    rows.forEach(([title, stops], r) => {
+    lines.forEach(({ title, stops }, r) => {
       const y = y0 + r * rowH;
       ctx.fillStyle = '#999';
       ctx.fillText(title, x0, y + 5);
-      let x = x0 + 62;
-      for (const [color, label] of stops) {
+      for (const [color, label, x] of stops) {
         ctx.fillStyle = color;
         ctx.fillRect(x, y, 10, 10);
         ctx.fillStyle = '#ccc';
         ctx.fillText(label, x + 14, y + 5);
-        x += 14 + ctx.measureText(label).width + 12;
       }
     });
   }

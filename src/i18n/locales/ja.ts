@@ -676,7 +676,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       healthMap: "病床",
       policeMap: "警察と犯罪",
       fireMap: "消防と火災リスク",
-      view: "表示",
+      view: "移動",
       inspect: "調べる",
       street: "通り",
       avenue: "大通り",

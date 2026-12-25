@@ -2107,13 +2107,25 @@ void boot().finally(() => requestAnimationFrame(frame));
 const musicManager = new MusicManager((name) => musicPanel.onTrackChange(name));
 const musicPanel = new MusicPanel(musicManager, sfx);
 {
-  // On a phone the music bar sits bottom left, where the views' keys are drawn: they go above it.
-  const bar = document.getElementById('music-panel');
+  // On a phone the music bar and the notices sit bottom left, where the views' keys are drawn: they go above both.
+  const bars = ['music-panel', 'toast-container'].map((id) => document.getElementById(id)).filter((e) => e !== null);
   const place = (): void => {
-    const r = bar?.getBoundingClientRect();
-    legendPlace.lift = r && r.height > 0 && document.body.classList.contains('hud-touch') && r.top > window.innerHeight / 2 ? Math.round(window.innerHeight - r.top) : 0;
+    let lift = 0;
+    if (document.body.classList.contains('hud-touch')) for (const bar of bars) {
+      const r = bar.getBoundingClientRect();
+      if (r.height > 0 && r.top > window.innerHeight / 3) lift = Math.max(lift, Math.round(window.innerHeight - r.top));
+    }
+    legendPlace.lift = lift;
+    // An open toolbar reaching down to the keys takes its columns too.
+    const tools = document.getElementById('toolbar')?.getBoundingClientRect();
+    const covered = document.body.classList.contains('hud-touch') && tools && tools.height > 0 && tools.bottom > window.innerHeight - lift - 120;
+    legendPlace.clear = covered ? Math.max(0, Math.round(window.innerWidth - tools.left)) : 0;
+    wakeLoop();
   };
-  if (bar && typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(bar);
+  if (typeof ResizeObserver !== 'undefined') {
+    const seen = new ResizeObserver(place);
+    for (const bar of [...bars, document.getElementById('toolbar')!]) seen.observe(bar);
+  }
   new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // hud-touch, the title screen
   window.addEventListener('resize', place);
   place();

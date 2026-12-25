@@ -219,6 +219,7 @@
       /* The music box stays left of the toolbar, and a tall fly-out (Views) scrolls. */
       body.hud-touch:not(.title-up) #music-panel { max-width: calc(100vw - 420px); }
       body.hud-touch .tb-fly { max-height: calc(100dvh - 66px); overflow-y: auto; }
+      body.hud-touch .tb-lock { white-space: normal; text-align: right; }   /* the reason a tool is greyed out, whole in a wrapped list */
     }
     @media (max-width: 600px) {
       /* Portrait: the toolbar three wide (152px with 44 px tiles), the panels below the folded city pane and left of the toolbar's
@@ -280,7 +281,9 @@
     /* ── Toolbar: icon palette under the stats panel (built by src/ui/Toolbar.ts) ── */
     #hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     #toolbar { position: relative; pointer-events: auto; background: rgba(0,0,0,0.76); border-radius: 6px; padding: 6px; display: grid; grid-template-columns: repeat(2, var(--tb, 40px)); gap: 4px; }
-    @media (max-height: 760px) { #toolbar { grid-template-columns: repeat(4, var(--tb, 40px)); } }
+    /* Two wide, the longest toolbar (every group unlocked) under a big city's stats needs about 875px: shorter
+       windows go four wide so Redo and Menu are not below the edge. */
+    @media (max-height: 899px) { #toolbar { grid-template-columns: repeat(4, var(--tb, 40px)); } }
     /* Too short to stack under the stats (a phone on its side): sit beside them instead. */
     @media (max-height: 560px) { #hud-right { flex-direction: row-reverse; align-items: flex-start; } #toolbar { grid-template-columns: repeat(2, var(--tb, 40px)); } }
     .tb-tile { position: relative; width: var(--tb, 40px); height: var(--tb, 40px); border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #dfe7ee; cursor: pointer; display: grid; place-items: center; padding: 0; transition: background 0.12s; }
