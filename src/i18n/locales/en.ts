@@ -406,6 +406,7 @@ export const en: TranslationSchema = {
         roadJoin: "Its road doesn't join the city's streets yet",
       },
       walkHint: "A station within {n} tiles lets visitors walk in.",
+      byTrain: "{pct} of the visitors came by train and walked in.",
       daysLeft: "{n} days to open it",
       place: "Place the fairground",
       open: "Open the fair",

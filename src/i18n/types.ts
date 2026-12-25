@@ -290,6 +290,7 @@ export interface TranslationSchema {
         roadJoin: string;
       };
       walkHint: string;
+      byTrain: string;
       daysLeft: string;
       place: string;
       open: string;
