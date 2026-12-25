@@ -1890,7 +1890,7 @@ function runFrame(now: number): void {
   // Behind the title: the city alone, with no pointer marks, badges or guides.
   if (titleUp) renderer.render(state.world, camera, { now, bare: true, smooth: tour.active });
   else renderer.render(state.world, camera, {
-    smooth: tourPreview && tour.active,
+    smooth: tourPreview && tour.active, speed: state.scheduler.stopped ? 0 : state.scheduler.speed,
     seatView,
     pcPreview,
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
