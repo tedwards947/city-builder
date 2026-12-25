@@ -93,7 +93,7 @@ import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
-import { bidBigEvent, startBigEvent } from './sim/bigEvents';
+import { bidBigEvent, startBigEvent, cleanLoadedBigEvent } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
@@ -471,6 +471,9 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
+  // A big event (the county fair: debug only until the owner approves it) saved in a debug session and loaded without
+  // ?debug is dropped quietly: no toasts, rewards or boost, the fairground stays as a park. With ?debug it carries on.
+  if (world.bigEvent) { if (DEBUG) cleanLoadedBigEvent(world); else world.bigEvent = null; }
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
@@ -822,7 +825,7 @@ function notifyRejected(reason: FailReason): void {
   }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
+    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? 'ui.toast.eventOn' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
     'warning',
   );
 }

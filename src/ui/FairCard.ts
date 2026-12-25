@@ -105,6 +105,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     else {
       line(t('ui.fair.result', { medal: t('ui.fair.medal.' + e.medal) }));
       line(t('ui.fair.reward', { pc: pcAmount(e.pcReward), days: Math.max(0, Math.ceil((e.payoffUntil - world.tick) / BALANCE.ticksPerDay)) }));
+      if (e.cause) line(t('ui.fair.cause.' + e.cause));   // what cost the most: what to fix next time
     }
   }
   row.append(icon, text, right);

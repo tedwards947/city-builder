@@ -591,6 +591,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       target: {
         fairground: "建一座集市场地（6×6）",
         road: "旁边有街道或大道",
+        roadJoin: "场地的道路还没接上城市道路网",
       },
       walkHint: "{n} 格内有车站，游客就能步行入场。",
       daysLeft: "还有 {n} 天开幕",
@@ -612,6 +613,12 @@ export const zh: DeepPartial<TranslationSchema> = {
       result: "集市结束：{medal}。",
       reward: "+◆ {pc}；接下来 {days} 天，游客消费和附近地价都会上升。",
       calledOff: "已取消：没有集市场地。申办费不退。",
+      cause: {
+        coped: "道路顶住了人潮。",
+        gate: "多数游客堵在场地入口附近的街道上。多修几条通往场地的路，或在 6 格内建车站会有帮助。",
+        way: "多数游客在半路被堵，离场地还远。修条绕行路、拓宽道路或建车站会有帮助。",
+        stuck: "人潮经过的路边居民出不了门。别让游客走两旁都是住宅的街道。",
+      },
     },
     toast: {
       eventStartedTitle: "开球",
@@ -631,6 +638,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       fairBronzeMsg: "县集市获铜奖：+◆ {pc}。下次把去场地的路修好。",
       fairOffTitle: "集市取消：没有场地",
       fairOffMsg: "申办费不退。之后可以再申办。",
+      eventOn: "集市进行中：场地和入口道路在结束前不能拆除。",
       eventDayFans: "{arrived}/{wanted} 名球迷到场观赛。",
       eventDayStuck: " {n} 名居民被堵在路上（损失 ◆{pc}）。",
       eventDayDeclined: " {n} 座住宅降了一级。",
