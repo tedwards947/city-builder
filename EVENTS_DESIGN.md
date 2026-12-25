@@ -6,7 +6,7 @@
 
 | Event | Unlocks | The puzzle | Prepare | The event itself |
 |---|---|---|---|---|
-| **County fair** | 20k (City) | Bring one crowd to one place | 1 game year (24 min at 1×) | 3 busy days, about 7 min |
+| **County fair** | 20k (City) | Bring one crowd to one place | 30 game days (2 min at 1×) | 3 busy days, each bigger than the last, about 7 min |
 | **Marathon** | 50k (Big City) | Keep the city moving with roads closed | 60 game days (4 min) | 2 waves, about 5 min |
 | **The Herculean Games** | 100k (Metropolis) | Build venues, then move huge crowds around the whole city | 2 game years (48 min) | 4 sessions, about 14 min |
 
@@ -30,8 +30,8 @@ Times are at 1×; at 3× they take a third as long.
 - **Bid:** $25k or $1.50 per resident, whichever is more, and 10% of the PC cap.
 - **Build:** a fairground, 6×6, anywhere on a road. No power or water needed.
 - **Get ready:** connect it well. A station within 6 tiles lets visitors walk in, as at the stadium. A good avenue works too. (The older draft asked for bus stops and parking lots; the game has neither.)
-- **Start when ready:** the year is a deadline, not a wait. Once the fairground is built, the player can open the fair whenever they like.
-- **Fair days:** three busy days of about 100 seconds each, with 50-second breaks.
+- **Start when ready:** 30 game days to open it (the owner, after playing it). It's a deadline, not a wait: once the fairground is built the player can open the fair whenever they like. If the city has no open 6×6 spot by a road, the card says so before the bid.
+- **Fair days:** three busy days of about 100 seconds each, with 50-second breaks. Each day is bigger than the last (1×, 1.5×, 2×): day 1 is comfortable, day 2 shows a jam, and day 3 costs the medal unless the player used the breaks to fix it. During a break the card says how many are coming next, and before the bid it shows the final day's size. Day 1 grows gently with the city: about 300 at 20k, 420 at 40k, 730 at 100k and 1,200 at 235k, so day 3 is 2,400 there.
 - **Reward:** PC (gold 30% of the cap, bronze 10%), more visitor spending for 120 days, and higher land value nearby for the same time.
 - **Afterwards:** the fairground is a park. It can host again a year later for just the bid. Repeat fairs pay half the PC, so it isn't a PC farm.
 

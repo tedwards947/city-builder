@@ -415,6 +415,10 @@ export const en: TranslationSchema = {
         roadJoin: "Its road doesn't join the city's streets yet",
       },
       walkHint: "A station within {n} tiles lets visitors walk in.",
+      noSite: "No open 6×6 spot by a road: you'll need to clear one.",
+      tooFar: "Only {pct} of residents live near enough to get here in time. A fairground nearer the homes, or a station, would draw more.",
+      tomorrow: "Tomorrow: about {n} visitors.",
+      lastDay: "The final day: about {n} visitors.",
       byTrain: "{pct} of the visitors came by train and walked in.",
       daysLeft: "{n} days to open it",
       place: "Place the fairground",
@@ -439,6 +443,7 @@ export const en: TranslationSchema = {
         gate: "Most visitors were held up on the streets by the gate. More roads into the fairground, or a station within 6 tiles, would help.",
         way: "Most visitors were held up on the way, away from the fairground. A bypass, wider streets or a station would help.",
         stuck: "Residents beside the crowd's routes couldn't get out. Keep the visitors off streets lined with homes.",
+        trains: "The trains were full. A second line to the fairground would carry more.",
       },
     },
     toast: {

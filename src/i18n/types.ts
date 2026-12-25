@@ -299,6 +299,10 @@ export interface TranslationSchema {
         roadJoin: string;
       };
       walkHint: string;
+      noSite: string;
+      tooFar: string;
+      tomorrow: string;
+      lastDay: string;
       byTrain: string;
       daysLeft: string;
       place: string;
@@ -323,6 +327,7 @@ export interface TranslationSchema {
         gate: string;
         way: string;
         stuck: string;
+        trains: string;
       };
     };
     toast: {

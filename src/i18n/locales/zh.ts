@@ -603,6 +603,10 @@ export const zh: DeepPartial<TranslationSchema> = {
         roadJoin: "场地的道路还没接上城市道路网",
       },
       walkHint: "{n} 格内有车站，游客就能步行入场。",
+      noSite: "路边没有空着的 6×6 地块：需要先清出一块。",
+      tooFar: "只有 {pct} 的居民住得够近，能及时赶到。把场地建得离住宅近些，或建个车站，能吸引更多人。",
+      tomorrow: "明天：约 {n} 位游客。",
+      lastDay: "最后一天：约 {n} 位游客。",
       byTrain: "{pct} 的游客坐火车来，步行入场。",
       daysLeft: "还有 {n} 天开幕",
       place: "放置场地",
@@ -627,6 +631,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         gate: "多数游客堵在场地入口附近的街道上。多修几条通往场地的路，或在 6 格内建车站会有帮助。",
         way: "多数游客在半路被堵，离场地还远。修条绕行路、拓宽道路或建车站会有帮助。",
         stuck: "人潮经过的路边居民出不了门。别让游客走两旁都是住宅的街道。",
+        trains: "火车坐满了。再修一条通往场地的线路能多运些人。",
       },
     },
     toast: {
