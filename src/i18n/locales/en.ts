@@ -796,7 +796,7 @@ export const en: TranslationSchema = {
     language: { label: "Language" },
     title: {
       name: "Concretta",
-      tagline: "Build With Love",
+      tagline: "Start with one road and build a whole city, with trains, stadiums and traffic jams. Free to play in your browser.",
       continue: "Continue",
       newCity: "New city",
       load: "Load",
