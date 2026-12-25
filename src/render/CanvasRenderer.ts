@@ -110,6 +110,8 @@ export type MapOverlay = 'none' | 'vibe' | 'school' | 'health' | 'police' | 'fir
 
 /** Everything about a frame besides the world and the camera. All optional. */
 export interface RenderOptions {
+  /** The game's speed (0 paused, 1–3): the players on the stadium's field stand still while it is paused. Default 1. */
+  speed?: number;
   /** Drawn over the map and under the guides (tool previews, hover): the land view's dimming, so it never mutes a preview's red. */
   underGuides?: (ctx: CanvasRenderingContext2D) => void;
   /** The tile under the pointer: outlined, and with the inspect tool its trips are drawn. */
@@ -378,6 +380,7 @@ export class CanvasRenderer {
 
   private _renderFrame(ctx: CanvasRenderingContext2D, cw: number, ch: number, world: World, camera: Camera, options: RenderOptions): void {
     this.priceTag = null;
+    this._speed = options.speed ?? 1;
     const { hoverTile = null, tool = 'none', overlay = 'none', coveragePreview = null, now = 0, roadPreview = null, zonePreview = null, pcPreview = null, landscape = null, underground = false, bare = false } = options;
     // Annexing: the land the city does not own, for the tool previews (red there; sim/annex.ts).
     const owned = ownedMask(world), W = world.grid.width;
@@ -976,6 +979,9 @@ export class CanvasRenderer {
     else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
   }
 
+  /** The game's speed this frame (RenderOptions.speed). */
+  private _speed = 1;
+
   private _drawBigBuilding(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {
     const width = world.grid.width, ax = anchor % width, ay = (anchor - ax) / width;
     const rot = world.buildingRotAt(anchor);
@@ -1038,7 +1044,7 @@ export class CanvasRenderer {
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
     if (isLeisureKind(kind)) {
       const tile = camera.zoom * TILE_SIZE, status = isStadiumKind(kind) ? eventStatus(world) : null;   // exact: see the merged lots
-      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick)) return;
+      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick, this._speed)) return;
     }
     // A landmark's painted art (clay/landmarkArt.ts); one with none yet keeps its placeholder block.
     if (drawLandmarkArt(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, camera.zoom * TILE_SIZE)) return;
