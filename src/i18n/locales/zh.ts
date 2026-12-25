@@ -672,6 +672,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     hud: {
       showTools: "显示工具",
       hideTools: "收起工具",
+      pan: "移动地图",
       tile: "格子",
       camera: "镜头",
       zoom: "缩放",

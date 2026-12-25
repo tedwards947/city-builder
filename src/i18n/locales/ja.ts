@@ -493,6 +493,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     hud: {
       showTools: "ツールを表示",
       hideTools: "ツールをしまう",
+      pan: "地図を動かす",
       tile: "マス",
       camera: "カメラ",
       zoom: "ズーム",

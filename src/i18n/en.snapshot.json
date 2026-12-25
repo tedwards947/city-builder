@@ -653,6 +653,7 @@
  "ui.toast.noPoliticalCapital": "Not enough political capital for this.",
  "ui.hud.showTools": "Show the tools",
  "ui.hud.hideTools": "Put the tools away",
+ "ui.hud.pan": "Move the map",
  "ui.hud.tile": "Tile",
  "ui.hud.camera": "Camera",
  "ui.hud.zoom": "Zoom",
