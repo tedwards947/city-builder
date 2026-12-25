@@ -854,10 +854,10 @@ export const ja: DeepPartial<TranslationSchema> = {
       label: "チュートリアル",
       count: "{n}／{total}",
       skip: "スキップ",
-      back: "自分の街に戻る",
+      back: "自分の市に戻る",
       next: "次へ",
       skipAll: "チュートリアルをスキップ",
-      startCity: "自分の街を始める",
+      startCity: "自分の市を始める",
       keepPractising: "練習を続ける",
       askCancel: "この市を残す",
       note: {
