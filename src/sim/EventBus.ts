@@ -58,6 +58,11 @@ export type CityEvents = {
   /** An event day ended and was judged (sim/eventDays.ts EventResult). */
   /** A stadium event began (sim/eventDays.ts); `duration` in sim ticks. `eventDayEnded` is its end. */
   eventStarted:     { tick: number; tx: number; ty: number; duration: number };
+  /** Big events (sim/bigEvents.ts): the bid, the start of the sessions, each session's start and end (with its medal), the result (medal null: called off). */
+  bigEventBid:      { kind: string; deadlineTick: number; money: number; pc: number };
+  bigEventStarted:  { kind: string; sessions: number; tx: number; ty: number };
+  bigEventSession:  { kind: string; session: number; of: number; start: boolean; medal: string | null; tx: number; ty: number };
+  bigEventEnded:    { kind: string; medal: string | null; pc: number; boostDays: number; tx: number; ty: number };
   eventDayEnded:    { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number };
   // Political capital changed by one command (emitted by changePc in
   // sim/politics.ts; passive regeneration does not emit). `delta` is signed.

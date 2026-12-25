@@ -4,9 +4,11 @@
 
 import type { World } from '../World';
 import { tickEvents } from '../eventDays';
+import { tickBigEvents } from '../bigEvents';
 
 export class EventDaySystem {
   update(world: World): void {
+    if (world.bigEvent) tickBigEvents(world);   // a big event (debug only for now): null unless the city bid
     tickEvents(world);
   }
 }

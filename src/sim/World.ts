@@ -6,6 +6,7 @@ import type { AnnexState } from './annex';
 import type { SavedDistrict } from './districts';
 import { isAccessRoad } from './roadRules';
 import type { EventResult, EventClock } from './eventDays';
+import type { BigEventState, BigEventRecord, BigEventKind } from './bigEvents';
 import type { Marker } from './markers';
 import { generateConnections, reservedAgainst, type Connection } from './connections';
 import type { TutorialState } from '../tutorial/types';
@@ -270,6 +271,10 @@ export class World {
   eventClock: EventClock | null = null;
   /** The last event's result (sim/eventDays.ts), or null if there has been none. Saved. */
   lastEvent: EventResult | null = null;
+  /** The big event under way (sim/bigEvents.ts: the county fair; debug only until the owner approves it), or null. Saved. */
+  bigEvent: BigEventState | null = null;
+  /** Each big event kind's last result, for its repeat wait (sim/bigEvents.ts). Saved. */
+  bigEventLog: Partial<Record<BigEventKind, BigEventRecord>> = {};
   /**
    * Shop and industry tiles the player's own action left with no street or avenue (sim/politics.ts markCutOff):
    * clearing their ruins pays no blight reward. Pruned once a game day. Saved.
