@@ -287,6 +287,14 @@ export function leisureClaySprite(name: string): ClaySprite | undefined {
   return sprites.get('leisure/' + name);
 }
 
+/** A sprite for a picture its own module loads (clay/fairArt.ts), drawn as painted by drawClaySprite. */
+export function plainClaySprite(id: string, image: HTMLImageElement, meta: ClaySpriteMeta): ClaySprite {
+  return {
+    id, vibe: '', meta, image, emitters: undefined, zone: null, level: 1, pixels: null, lot: null, prepared: false,
+    slots: [{ source: image, scaled: null, scaledFor: -1, dressed: false, waitingForTrees: 0 }],
+  };
+}
+
 /** The sprite for a building on several tiles, or undefined if it has none or it has not loaded. Draw it with `tile` = the footprint's side. */
 export function bigClaySprite(kind: number): ClaySprite | undefined {
   const id = BIG_ID[kind];
