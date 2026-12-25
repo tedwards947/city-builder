@@ -37,7 +37,7 @@ import { brushTiles, landscapeBrush, speciesGroups, treeChoice } from './landsca
 import { PaintGroundCommand } from '../commands/PaintGroundCommand';
 import { GROUND_GRASS, GROUND_SCRUB, GROUND_DESERT, type PaintGround } from '../sim/countryside';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
-import { BUILDING_FARMSTEAD, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM } from '../sim/constants';
+import { BUILDING_FARMSTEAD, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_FAIRGROUND } from '../sim/constants';
 import { ZONE_R, ZONE_C, ZONE_I, ROAD_NONE, VEG_NONE, BUILDING_NONE, ROAD_STREET, ROAD_AVENUE, ROAD_HIGHWAY, BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK } from '../sim/constants';
 import { tilesBetween, dominantAxis, axisLockedLine } from './dragPath';
 import { connectionOn, reservedAgainst } from '../sim/connections';
@@ -54,7 +54,7 @@ import { planFreeway } from './freewayPlan';
 /** How the road tools lay roads: by dragging, or click a start then click an end. */
 export type RoadMode = 'manual' | 'auto';
 
-export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'subwayCross' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf' | 'farmstead' | 'groundGrass' | 'groundScrub' | 'groundDesert' | `landmark${number}`;   // a landmark's tool (sim/landmarks.ts landmarkTool): picked in the Landmarks panel, not on the toolbar
+export type Tool = 'none' | 'inspect' | 'road' | 'avenue' | 'highway' | 'zoneR' | 'zoneC' | 'zoneI' | 'power' | 'water' | 'sewage' | 'largePower' | 'largeWater' | 'largeSewage' | 'seaport' | 'airport' | 'rail' | 'railElevated' | 'railSubway' | 'station' | 'stationL' | 'stationElevated' | 'rampElevated' | 'rampSubway' | 'subwayStation' | 'subwayCross' | 'police' | 'fire' | 'school' | 'hospital' | 'park' | 'midPark' | 'bigPark' | 'beachPark' | 'lido' | 'plaza' | 'museum' | 'stadium' | 'fairground' | 'sewageWorks' | 'waterworks' | 'fireHq' | 'policeHq' | 'generalHospital' | 'nuclearPlant' | 'university' | 'bulldoze' | 'trees' | 'addWater' | 'removeWater' | 'focus' | 'freeway' | 'freewayRamp' | 'freewayEnd' | 'freewayCloverleaf' | 'farmstead' | 'groundGrass' | 'groundScrub' | 'groundDesert' | `landmark${number}`;   // a landmark's tool (sim/landmarks.ts landmarkTool): picked in the Landmarks panel, not on the toolbar
 
 const ROAD_TOOL_CLASS: Partial<Record<Tool, number>> = {
   // The tool lays the highway class specifically.
@@ -65,7 +65,7 @@ const ZONE_TOOL_ZONE: Partial<Record<Tool, number>> = {
 };
 const BUILDING_TOOL_KIND: Partial<Record<Tool, number>> = {
   sewageWorks: BUILDING_SEWAGE_WORKS, waterworks: BUILDING_WATERWORKS, fireHq: BUILDING_FIRE_HQ, policeHq: BUILDING_POLICE_HQ, generalHospital: BUILDING_GENERAL_HOSPITAL, nuclearPlant: BUILDING_NUCLEAR_PLANT, university: BUILDING_UNIVERSITY,
-  midPark: BUILDING_MID_PARK, bigPark: BUILDING_BIG_PARK, beachPark: BUILDING_BEACH_PARK, lido: BUILDING_LIDO, plaza: BUILDING_PLAZA, museum: BUILDING_MUSEUM, stadium: BUILDING_STADIUM,
+  midPark: BUILDING_MID_PARK, bigPark: BUILDING_BIG_PARK, beachPark: BUILDING_BEACH_PARK, lido: BUILDING_LIDO, plaza: BUILDING_PLAZA, museum: BUILDING_MUSEUM, stadium: BUILDING_STADIUM, fairground: BUILDING_FAIRGROUND,
   power: BUILDING_POWER_PLANT, water: BUILDING_WATER_TOWER, sewage: BUILDING_SEWAGE_PLANT,
   largePower: BUILDING_LARGE_POWER_PLANT, largeWater: BUILDING_LARGE_WATER_PLANT, largeSewage: BUILDING_LARGE_SEWAGE_PLANT, seaport: BUILDING_SEAPORT, airport: BUILDING_AIRPORT,
   station: BUILDING_STATION, stationL: BUILDING_STATION_L, stationElevated: BUILDING_STATION_ELEVATED,

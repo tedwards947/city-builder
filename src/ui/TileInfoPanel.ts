@@ -21,7 +21,7 @@ import { BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END } from '../sim/constants';
 import { buildingSeats, homeSeat, hasCapacity } from '../sim/serviceCapacity';
 import { seatWords, seatsView, homeSeatState } from './capacityFormat';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_NUCLEAR_PLANT_SMALL, BUILDING_UNIVERSITY } from '../sim/constants';
-import { BUILDING_FARMSTEAD, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, isStadiumKind } from '../sim/constants';
+import { BUILDING_FARMSTEAD, BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_FAIRGROUND, isStadiumKind } from '../sim/constants';
 import { BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_SEAPORT_SMALL, isSeaportKind, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS } from '../sim/constants';
 import { headcountCost, perResidentCost, perUnitCost } from '../sim/runningCost';
 import type { BuildingEntity } from '../sim/World';
@@ -204,6 +204,7 @@ export const BUILDING_NAME: Record<number, string> = {
   [BUILDING_PLAZA]: "buildings.plaza",
   [BUILDING_FARMSTEAD]: "buildings.farmstead",
   [BUILDING_MUSEUM]: "buildings.museum",
+  [BUILDING_FAIRGROUND]: "buildings.fairground",
   [BUILDING_STADIUM]: "buildings.stadium",
   [BUILDING_STADIUM_SMALL]: "buildings.stadium",
   [BUILDING_SEWAGE_WORKS]: "buildings.sewageWorks",

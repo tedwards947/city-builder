@@ -26,7 +26,7 @@ import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R } from './constants';
 import { isAccessRoad } from './roadRules';
-import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors } from './TrafficData';
+import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './eventDays';
 import { changePc, pcCap } from './politics';
@@ -71,13 +71,12 @@ export interface BigEventDef {
   /**
    * A session's medal (owner's plan, 2026-12-25: scored on residents stuck and jam time near the venue; the fill
    * is only a minimum). Gold or silver need at least `fill` of the seatable in, at most `stuck` of the population
-   * stuck (mean over the passes), and at most `jam` of the passes with the venue's streets jammed. Bronze is
+   * stuck and at most `jam` of the venue's streets jammed by the crowd (both means over the passes). Bronze is
    * anything else.
    */
   medals: { gold: { fill: number; stuck: number; jam: number }; silver: { fill: number; stuck: number; jam: number } };
-  /** The venue's streets: road tiles within `jamRing` tiles of it. A pass counts as jammed when `jamShare` of them are at capacity. */
+  /** The venue's streets: road tiles within `jamRing` tiles of it, its gates left out. Jam time is the mean share of them the crowd jams (at capacity, the crowd alone filling it). */
   jamRing: number;
-  jamShare: number;
   rewards: Record<Medal, BigEventReward>;
   boostDays: number;
   liftRadius: number;
@@ -97,8 +96,8 @@ export interface SessionTally {
   stuckSum: number;
   /** The population when the session started (the stuck share's base). */
   pop: number;
-  /** Passes on which the venue's streets were jammed (jamShare of them at capacity or more). */
-  jamPasses: number;
+  /** The share of the venue's streets the crowd jammed, summed over the passes (÷ judged = the mean). */
+  jamSum: number;
   medal: Medal | null;
 }
 
@@ -199,12 +198,13 @@ export function bigEventVenue(world: World, def: BigEventDef): { venue: Building
 
 const ringCache = new WeakMap<World, { edits: number; kind: BigEventKind; ring: number[] }>();
 
-/** Road tiles within def.jamRing tiles of the venue (its streets, for jam time). */
+/** Road tiles within def.jamRing tiles of the venue (its streets, for jam time), leaving out its gates: a crowd at the door is expected. */
 export function venueRing(world: World, def: BigEventDef): number[] {
   let c = ringCache.get(world);
   if (!c || c.edits !== world.grid.edits || c.kind !== def.kind) {
-    const { venue } = bigEventVenue(world, def);
+    const { venue, roads: gates } = bigEventVenue(world, def);
     const ring: number[] = [];
+    const gate = new Set(gates);
     if (venue) {
       const { width, height } = world.grid;
       let x0 = width, y0 = height, x1 = -1, y1 = -1;
@@ -214,7 +214,7 @@ export function venueRing(world: World, def: BigEventDef): number[] {
       }
       const R = def.jamRing, rc = world.layers.roadClass;
       for (let y = Math.max(0, y0 - R); y <= Math.min(height - 1, y1 + R); y++) {
-        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (isAccessRoad(rc[y * width + x])) ring.push(y * width + x);
+        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (isAccessRoad(rc[y * width + x]) && !gate.has(y * width + x)) ring.push(y * width + x);
       }
     }
     c = { edits: world.grid.edits, kind: def.kind, ring };
@@ -239,7 +239,7 @@ export function readyToStart(world: World): boolean {
 // ── Running ──────────────────────────────────────────────────────────────────
 
 function newTally(): SessionTally {
-  return { start: -1, judged: 0, wanted: 0, arrived: 0, seats: 0, stuckNow: 0, stuckSum: 0, pop: 0, jamPasses: 0, medal: null };
+  return { start: -1, judged: 0, wanted: 0, arrived: 0, seats: 0, stuckNow: 0, stuckSum: 0, pop: 0, jamSum: 0, medal: null };
 }
 
 /** Start the sessions now (the player, once ready; or the deadline). With no venue it is called off. */
@@ -318,11 +318,17 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
     if (zone[i] !== ZONE_R || dev[i] === 0 || abandoned[i] !== 0) continue;
     if (stuckInEventJam(world, i)) stuck += pop[dev[i]] ?? 0;
   }
+  // Jam time: the crowd's own jam on the venue's streets (the stadium's rule: at capacity, and the crowd alone
+  // fills it), not the city's everyday congestion.
   const ring = venueRing(world, def);
   if (ring.length > 0) {
+    const t = world.traffic, rc = world.layers.roadClass, jam = BALANCE.leisure.event.jam;
     let jammed = 0;
-    for (const i of ring) if (world.layers.congestion[i] >= 255) jammed++;
-    if (jammed >= def.jamShare * ring.length) tally.jamPasses++;
+    for (const i of ring) {
+      const cap = roadCapacity(rc[i]);
+      if (trafficVolume(t, i) >= jam.load * cap && t.event.volume[i] >= jam.eventShare * cap) jammed++;
+    }
+    tally.jamSum += jammed / ring.length;
   }
   tally.judged++;
   tally.stuckNow = stuck;
@@ -343,9 +349,9 @@ export function tallyStuck(t: SessionTally): number {
   return t.judged > 0 && t.pop > 0 ? t.stuckSum / t.judged / t.pop : 0;
 }
 
-/** The share of the passes judged so far with the venue's streets jammed. */
+/** The mean share of the venue's streets the crowd jammed, over the passes judged so far. */
 export function tallyJam(t: SessionTally): number {
-  return t.judged > 0 ? t.jamPasses / t.judged : 0;
+  return t.judged > 0 ? t.jamSum / t.judged : 0;
 }
 
 export function sessionMedal(def: BigEventDef, t: SessionTally): Medal {

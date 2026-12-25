@@ -33,14 +33,14 @@ A venue that's missing at the start, or lost during the event, doesn't stop it. 
 As the plan now says: scored on residents stuck and jam time near the venue, with the fill only a minimum. After each traffic pass of a session three things are counted:
 - **Visitors in:** the most in the seats at once, over the most who could be seated (`min(wanted, seats)`).
 - **Stuck:** the residents of homes beside a street the crowd has jammed (the stadium's rule, `stuckInEventJam`), as a share of the population, averaged over the passes.
-- **Jam time:** the share of passes on which at least a quarter of the streets within 4 tiles of the venue are at capacity.
+- **Jam time:** the share of the streets within 4 tiles of the venue (its gates left out: a crowd at the door is expected) that the crowd jams (at capacity, with the crowd alone filling it), averaged over the passes. The city's everyday congestion doesn't count.
 
 Each session earns a medal:
 
-| Medal | Visitors in (minimum) | Residents stuck (mean) | Jam time |
+| Medal | Visitors in (minimum) | Residents stuck (mean) | Venue streets jammed (mean) |
 |---|---|---|---|
-| Gold | 75% | 0.5% or less | a quarter of the passes or less |
-| Silver | 50% | 2% or less | 60% or less |
+| Gold | 75% | 0.5% or less | 15% or less |
+| Silver | 50% | 2% or less | 35% or less |
 | Bronze | anything else (it always goes ahead) | | |
 
 **A full venue in a jammed city is bronze.** The result is the medal of the sessions' average (gold 3, silver 2, bronze 1; a half rounds up), so a bad first day can be made up.
@@ -68,3 +68,32 @@ What the prototype taught, and what changes:
 - **Silver:** 20% of the cap. The plan gave only gold (30%) and bronze (10%).
 - **No fare at event venues:** only the stadium charges its game-day fare (settled with the PM).
 - **Event PC can go over the cap** and fade like a milestone's (settled with the PM).
+
+## County fair: first tuning (Balance Lab, 2026-12-25)
+Setup: each city played one fair right after a bid, opened at once: three days of 200 ticks with 100-tick breaks, **6.7 real minutes at 1×** (2.2 at 3×). Two players:
+- **Careless** puts the fairground on the free 6×6 site nearest the city's middle, clearing what stands there.
+- **Careful** picks the best-connected site (most road sides, an avenue, a station within walk range, few homes near), and widens the streets round it to avenues.
+
+| City | Player | Visitors in / wanted | Residents stuck (mean) | Venue streets jammed | Medal |
+|---|---|---|---|---|---|
+| 19k (no rail) | careless | 400 / 792 | 0 | 20% | silver |
+| 19k | careful | 400 / 792 | 0 | 9% | gold |
+| 35k | careless | 694 / 1,524 | 0 | 0% | gold |
+| 35k | careful | 694 / 1,524 | 0 | 37% | bronze |
+| 49k (station beside it) | either | 971 / 2,106 | 0 | 4% | gold |
+| 56k lab city | either | about 1,130 / 3,490 | 3.3–3.6% | 38–40% | bronze |
+
+Every fair fills its places: only visitors with a place set out, and about twice as many want to come. So the medal is about the streets, which is what the plan asks.
+
+What decides it:
+- **A station within 6 tiles** (the 49k city) takes most visitors off the streets: gold.
+- **A site away from dense housing**, with several road sides, also works.
+- **Avenues alone don't help.** The 35k city's "careful" site had more road sides and a station a little too far off, and did worse than its careless one.
+- A crowded 56k city with no station strands 3.5% of its residents: bronze, and room to improve.
+
+Tuning changes:
+- **Places:** 2% of residents, at least 400 (was 3% and 600). At 3%, the 56k city stuck 8–9% of its residents, and the 19k and 35k cities got silver at best.
+- **The venue's gates are left out of jam time:** a crowd at the door is expected, and counting the gates made every fair look jammed.
+- **Jam time counts only the crowd's own jam,** not the city's everyday congestion: these cities are already at 57–127 mean congestion.
+
+Cost: no measurable change per tick (the fair is the stadium's market, with different doors).

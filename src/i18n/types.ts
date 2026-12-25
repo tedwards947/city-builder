@@ -270,10 +270,63 @@ export interface TranslationSchema {
     };
     paused: { chip: string; chipTouch: string; inspect: string; coverage: string };
     land: { view: string; hint: string; hintTouch: string; buyConfirm: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string; raises: string; allWater: string };
+    fair: {
+      title: string;
+      offer: string;
+      price: string;
+      bid: string;
+      wait: string;
+      blocked: {
+        population: string;
+        money: string;
+        pc: string;
+        running: string;
+        tutorial: string;
+        unknown: string;
+      };
+      target: {
+        fairground: string;
+        road: string;
+      };
+      walkHint: string;
+      daysLeft: string;
+      place: string;
+      open: string;
+      day: string;
+      visitors: string;
+      stuck: string;
+      secondsLeft: string;
+      break: string;
+      waitingGame: string;
+      dayMedal: string;
+      score: string;
+      medal: {
+        gold: string;
+        silver: string;
+        bronze: string;
+      };
+      result: string;
+      reward: string;
+      calledOff: string;
+    };
     toast: {
       eventStartedTitle: string;
       eventStartedMsg: string;
       eventDayTitle: string;
+      fairBidTitle: string;
+      fairBidMsg: string;
+      fairStartTitle: string;
+      fairStartMsg: string;
+      fairDayTitle: string;
+      fairDayMsg: string;
+      fairGoldTitle: string;
+      fairGoldMsg: string;
+      fairSilverTitle: string;
+      fairSilverMsg: string;
+      fairBronzeTitle: string;
+      fairBronzeMsg: string;
+      fairOffTitle: string;
+      fairOffMsg: string;
       eventDayFans: string;
       eventDayStuck: string;
       eventDayDeclined: string;
@@ -573,6 +626,7 @@ export interface TranslationSchema {
       plaza: string;
       farmstead: string;
       museum: string;
+      fairground: string;
       stadium: string;
       sewageWorks: string;
       waterworks: string;
@@ -748,6 +802,7 @@ export interface TranslationSchema {
       plaza: string;
       farmstead: string;
       museum: string;
+      fairground: string;
       stadium: string;
       sewageWorks: string;
       waterworks: string;
@@ -843,6 +898,7 @@ export interface TranslationSchema {
     plaza: string;
     farmstead: string;
     museum: string;
+    fairground: string;
     stadium: string;
     sewageWorks: string;
     waterworks: string;
