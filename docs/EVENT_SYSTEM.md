@@ -39,7 +39,7 @@ Each session earns a medal:
 
 | Medal | Visitors in (minimum) | Residents stuck (mean) | Crowd over capacity (mean) |
 |---|---|---|---|
-| Gold | 75% | 0.5% or less | 15% or less |
+| Gold | 75% | 0.5% or less | 20% or less (was 15%: engine, the owner's 235k city — a separate second line reached 14%, a road alone 18–21%; no careless or no-change row at 19k–154k turns gold at 20%) |
 | Silver | 50% | 2% or less | 40% or less |
 | Bronze | anything else (it always goes ahead) | | |
 
