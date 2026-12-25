@@ -56,6 +56,8 @@ Population rungs, each with a title, a toast and a reward. The current unlocks s
 - **Next:** engine builds the ladder framework (titles, rung toasts, "bigger than…" milestones, unlocks) and the ploppable-landmark mechanics with placeholder art; graphics designs a home for them that keeps the toolbar uncrowded; art through the two gates; ENG3 balances capacity and boosts.
 
 ## 2. Big events with deadlines (owner: "love 3")
+
+> **For 1.1, see EVENTS_DESIGN.md** (2026-12-25), which replaces this where they differ.
 Once the city reaches a rung, it can **bid** for an event. Winning gives a few game years to meet targets; meeting them pays off big.
 
 - **Festival (≈100k):** the small one, to learn the pattern. For example, within 1 game year: a stadium, X tiles of park near it, the stadium's event trips not jammed.

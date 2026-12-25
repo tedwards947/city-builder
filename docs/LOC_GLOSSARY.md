@@ -107,6 +107,30 @@ Rule (CITY-ONCALL landmark QC, #773): a parody plays on the brand's **local** na
 | Mudweiser (brewery) | 泥威啤酒厂 (from 百威) | マドワイザー醸造所 (from バドワイザー) | Local brand, one syllable changed. Not 泥德威泽 / マッドワイザー. |
 | Uniformal (studios) | 环服影城 (from 环球影城) | ユニフォーマル・スタジオ (settled, CITY-ONCALL QC in #773) | Settled in both languages. ja keeps the English-based name that QC approved. |
 
+## Events (1.1)
+
+Terms for the county fair, the marathon and the Herculean Games (EVENTS_DESIGN.md). Never use the Olympic words (奥运, 奥林匹克, オリンピック, 五輪) or "Olympic", "Olympian" or "Olympiad" in any language.
+
+| English | zh | ja | Note |
+|---|---|---|---|
+| county fair | 县集市 | 郡の祭り | A small, friendly fair. Not 庙会 (temple fair) or 博览会 (expo). |
+| fairground | 集市场地 | 祭り会場 | The 6×6 site built for the county fair. |
+| marathon | 马拉松 | マラソン | Universal word. |
+| route (race course) | 路线 | コース | The race route on the map. |
+| bid (to host) | 申办 | 招致 | Paying to be chosen as host. Verb and noun. |
+| host (verb, host city) | 主办 / 主办城市 | 開催 / 開催都市 | The city that holds an event. |
+| session (of the Games) | 场次 | 部 | One timed part of the Games (e.g. 开幕式 is a session). |
+| opening ceremony | 开幕式 | 開会式 | |
+| closing ceremony | 闭幕式 | 閉会式 | |
+| aquatics center | 水上中心 | 水泳センター | The pool venue. |
+| arena | 体育馆 | アリーナ | Indoor venue. Not 体育场 (stadium, which is outdoor). |
+| athletes' village | 运动员村 | 選手村 | Housing for athletes; becomes a neighborhood afterwards. |
+| monument | 纪念神殿 | 記念神殿 | The domed monument for host cities. Not 纪念碑 (plain monument). |
+| gold / silver / bronze medal | 金牌 / 银牌 / 铜牌 | 金メダル / 銀メダル / 銅メダル | Universal words. |
+| laurel wreath | 月桂冠 | 月桂樹の冠 | Ancient Greek prize, not a medal. Avoid ja 月桂冠 (a sake brand). |
+| busy day (of an event) | 高峰日 | 混雑日 | A busy day of the fair or the marathon. |
+| The Herculean Games | **赫拉克勒斯运动会** (pick) · alt: 赫拉克勒斯大赛 | **ヘラクレス競技会** (pick) · alt: ヘラクレス大会 | Grand and mythological, no Olympic words. 运动会 / 競技会 is the plain word for a games. |
+
 ## Style rules for the translators
 
 - Keep every `{placeholder}` exactly as written.

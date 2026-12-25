@@ -49,6 +49,8 @@ Unowned land isn't blank: it shows what you'd get.
 
 ## 3. Bid-for events (ENG3: L for the first, about M for each after)
 
+> **For 1.1, see EVENTS_DESIGN.md** (2026-12-25), which replaces this where they differ.
+
 > **Shelved until after 1.0 (owner, 2026-12-24).** The festival prototype (`sim/festival.ts`, the debug Festival panel, its quest-log card and toasts) was removed from the game; the last main commit with the code is `0994c583`. Stadium event days are unchanged and still ship. Bid-for events, the county fair included (§4), are design for later.
 
 The festival prototype grows into events with **several venues**, e.g. Olympics: stadium, aquatics center, athletes' village.
