@@ -152,10 +152,14 @@ export interface TranslationSchema {
       eventOn: string;
       eventStageRamp: string;
       eventStagePeak: string;
+      eventStageOn: string;
       eventStageDrain: string;
       eventStuckNow: string;
       eventFans: string;
       eventLast: string;
+      eventTrain: string;
+      eventLastTrain: string;
+      eventTrainHint: string;
       eventStrain: string;
       noLeisure: string;
       leisureCrowded: string;

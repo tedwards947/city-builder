@@ -119,7 +119,7 @@ export const MARKET_DEFS: readonly MarketDef[] = [
   // so between events this market holds nothing and costs nothing. The crowd is scaled over the
   // event (setMarketScale).
   { key: 'event', origin: ZONE_R, dest: NO_ZONE, rate: () => BALANCE.leisure.event.fansPerLevel, capacity: () => 0,
-    reach: () => BALANCE.leisure.event.reach, reachUncongested: true, rides: true, occasional: true },
+    reach: () => BALANCE.leisure.event.reach, reachUncongested: true, rides: true, occasional: true, limited: true },
   // Students (sim/students.ts; prototype, BALANCE.students.enabled): homes → the nearest school with room. Limited:
   // a full school's students go on to the next door with room, and what still does not fit stays home.
   { key: 'students', origin: ZONE_R, dest: NO_ZONE, rate: () => (BALANCE.students.enabled ? BALANCE.students.perLevel : 0), capacity: () => 0,
@@ -287,6 +287,8 @@ export interface RailTraffic {
   stations: StationTraffic[];
   /** Riders boarding at all stations on the last iteration. */
   boardings: number;
+  /** Stadium fans who got off at a station near the stadium and walked in, on the last iteration (leisure.event.walk). */
+  eventWalkIn?: number;
 }
 
 export interface TrafficData {

@@ -15,6 +15,11 @@
 //            first `ramp` ticks, holds, and drains over the last `drain`. Each
 //            traffic pass carries the crowd of that moment on top of everything
 //            else. Between events the market has no doors and costs nothing.
+//   SEATS    Only fans with a seat set out (the market is limited, TrafficData): a full stadium sends the
+//            rest nowhere. The seats grow with the city (eventSeats).
+//   BY TRAIN Fans who get off at a station within `walk.tiles` of the stadium walk in (TransitSystem, "Walking
+//            in to the stadium"): they are in the seats and on no street, and each pays `railFare` on top of
+//            the ordinary fare (eventRailIncome), for at most as many fans as the seats above `seats`.
 //   TURNOUT  Fans further than `reach` of travel time send nobody, and a jam
 //            makes every road tile longer, so a city that seizes up strands
 //            its own fans. Tickets are paid only by the fans who arrive, up
@@ -47,7 +52,8 @@
 import { isAccessRoad } from './roadRules';
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
-import { ZONE_R, isStadiumKind } from './constants';
+import { ZONE_R, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, isStadiumKind } from './constants';
+import { hasPlatforms } from './buildingShapes';
 import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { doorTile } from './lots';
@@ -55,6 +61,46 @@ import { changePc, pcCap } from './politics';
 import { mulberry32 } from './rng';
 
 const cfg = () => BALANCE.leisure.event;
+
+/** The seats: `seats`, or more in a big city (seatsPerResident × the population). */
+export function eventSeats(world: World): number {
+  const c = cfg();
+  return c.seats > 0 ? Math.max(c.seats, Math.round(c.seatsPerResident * world.stats.population)) : c.seats;
+}
+
+/** Whether a station (train, elevated or subway) stands within walk.tiles of the venue: its fans walk in. */
+export function stationNearVenue(world: World): boolean {
+  const { venue } = eventVenue(world);
+  const reach = cfg().walk.tiles;
+  if (!venue || !(reach > 0)) return false;
+  const width = world.grid.width;
+  const tiles = world.buildingTilesAt(venue.tx, venue.ty);
+  return world.buildings.some((b) => (hasPlatforms(b.kind) || b.kind === BUILDING_SUBWAY_STATION || b.kind === BUILDING_SUBWAY_CROSS)
+    && tiles.some((q) => Math.abs(q % width - b.tx) + Math.abs(((q / width) | 0) - b.ty) <= reach));
+}
+
+/** Fans in the seats on the last traffic pass who got off at a station near the stadium and walked in. */
+export function fansByTrain(world: World): number {
+  if (!world.traffic || !eventOn(world)) return 0;
+  return Math.min(world.traffic.rail.eventWalkIn ?? 0, fansArrived(world));
+}
+
+/**
+ * Money per tick from the game-day fare: railFare for each fan who walked in from a station near the stadium,
+ * for at most as many fans as the seats the city has added above `seats`. Paid with Free Transit on too.
+ */
+export function eventRailIncome(world: World): number {
+  const c = cfg();
+  if (!(c.railFare > 0)) return 0;
+  return Math.min(fansByTrain(world), Math.max(0, eventSeats(world) - c.seats)) * c.railFare;
+}
+
+/** The game-day fare of this tick, added to the running total of the event that is on (for Inspect and the result). */
+export function collectEventRailIncome(world: World): number {
+  const fare = eventRailIncome(world);
+  if (fare > 0 && world.eventClock) world.eventClock.fares = (world.eventClock.fares ?? 0) + fare;
+  return fare;
+}
 
 /** What happened at an event. Trips are per tick. */
 export interface EventResult {
@@ -77,6 +123,9 @@ export interface EventResult {
   /** Whether it went smoothly (see `smooth` in BALANCE.leisure.event), and the political capital that earned. */
   smooth: boolean;
   reward: number;
+  /** Fans who walked in from a station near the stadium at the best moment, and the game-day fares of the whole game. Missing in results from before 2026-12-24. */
+  byTrain?: number;
+  fares?: number;
 }
 
 /** When the next event is, and the running counts of the one that is on. Saved. */
@@ -95,6 +144,9 @@ export interface EventClock {
   /** Political capital charged so far in this event, and the part of a point not yet charged. */
   pc: number;
   pcOwed: number;
+  /** The most fans who walked in from a station on any pass so far, and the game-day fares paid so far. Missing in a clock saved before 2026-12-24 (= 0). */
+  byTrain?: number;
+  fares?: number;
 }
 
 export function newEventClock(start: number, n = 0): EventClock {
@@ -158,7 +210,8 @@ export function eventIntensity(world: World): number {
 addDoorProvider((world, market, add) => {
   if (market !== 'event' || !eventOn(world)) return;
   const { roads } = eventVenue(world);
-  for (const ri of roads) add(ri, cfg().seats / roads.length);
+  const seats = eventSeats(world);
+  for (const ri of roads) add(ri, seats / roads.length);
 });
 
 // The fans homes send grow and drain with the event.
@@ -180,7 +233,7 @@ addTripProvider((world, market, add) => {
 /** Fans in the seats on the last traffic pass (0 between events). */
 function fansArrived(world: World): number {
   if (!world.traffic || !eventOn(world)) return 0;
-  return servedAtDoors(eventVenue(world).roads, world.traffic.event.field, cfg().seats);
+  return servedAtDoors(eventVenue(world).roads, world.traffic.event.field, eventSeats(world));
 }
 
 /** Money per tick from event tickets: `ticket` for every fan in the seats. 0 between events. */
@@ -227,6 +280,11 @@ export interface EventStatus {
   /** Fans in the seats right now, and the seats (0 fans between events). */
   fans: number;
   seats: number;
+  /** While one is on: fans in the seats who walked in from a station near the stadium, and the game-day fares paid so far. */
+  byTrain: number;
+  fares: number;
+  /** Whether a station stands within walking distance of the venue (BALANCE.leisure.event.walk.tiles). */
+  stationNear: boolean;
   /** While one is on: residents stuck in its jam on the last traffic pass, and the political capital it has cost so far. */
   stuckResidents: number;
   pc: number;
@@ -252,7 +310,8 @@ export function eventStatus(world: World): EventStatus | null {
     phase: t >= 0 ? t / c.duration : 0,
     intensity: on ? intensityAt(t) : 0,
     daysToEvent: Math.ceil(ticksToEvent / BALANCE.ticksPerDay),
-    fans: fansArrived(world), seats: c.seats,
+    fans: fansArrived(world), seats: eventSeats(world),
+    byTrain: fansByTrain(world), fares: t >= 0 && clock ? clock.fares ?? 0 : 0, stationNear: stationNearVenue(world),
     stuckResidents: on && clock ? clock.stuckNow : 0,
     pc: t >= 0 && clock ? clock.pc : 0,
     connected: roads.length > 0,
@@ -314,6 +373,7 @@ export function judgeEventPass(world: World): number {
   clock.stuckNow = stuck;
   clock.wanted = Math.max(clock.wanted, field.demand + field.stranded);
   clock.arrived = Math.max(clock.arrived, fansArrived(world));
+  clock.byTrain = Math.max(clock.byTrain ?? 0, fansByTrain(world));
   clock.pcOwed += stuck * c.pcPerStuckResident / passesPerEvent();
   const whole = Math.floor(clock.pcOwed);
   if (whole >= 1) {
@@ -363,14 +423,15 @@ export function endEvent(world: World): EventResult | null {
     // A smooth event (owner 2026-11-20): most of the fans who could be seated got in, and few
     // residents were stuck. It earns a share of the PC cap (up to the cap).
     const s = c.smooth;
-    const seatable = Math.min(clock.wanted, c.seats);
+    const seatable = Math.min(clock.wanted, eventSeats(world));
     const smooth = s.pcShare > 0 && seatable > 0 && clock.arrived >= s.minFill * seatable
       && stuckResidents <= s.maxStuckShare * world.stats.population;
     const reward = smooth ? changePc(world, s.pcShare * pcCap(world), 'eventSmooth', { tx: venue.tx, ty: venue.ty }) : 0;
     result = {
       tick: world.tick, tx: venue.tx, ty: venue.ty,
-      wanted: clock.wanted, arrived: clock.arrived, seats: c.seats,
+      wanted: clock.wanted, arrived: clock.arrived, seats: eventSeats(world),
       stuckResidents, pc: clock.pc, declined, smooth, reward,
+      byTrain: clock.byTrain ?? 0, fares: clock.fares ?? 0,
     };
     world.lastEvent = result;
     world.events.emit('eventDayEnded', { ...result });

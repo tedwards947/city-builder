@@ -154,9 +154,9 @@ export interface WorldSnapshot {
   /** world.startDay: the calendar day the game began on (0–359). Added without a version bump: missing = 0 (1 Jan 1900), as every save before it. */
   startDay?: number;
   /** world.eventClock (sim/eventDays.ts). Added without a version bump: missing = the first event is set from the load. */
-  eventClock?: { start: number; n: number; judged: number; wanted: number; arrived: number; stuckNow: number; pc: number; pcOwed: number };
+  eventClock?: { start: number; n: number; judged: number; wanted: number; arrived: number; stuckNow: number; pc: number; pcOwed: number; byTrain?: number; fares?: number };
   /** The last event's result (sim/eventDays.ts). Added without a version bump: missing = none yet. */
-  lastEvent?: { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number; smooth?: boolean; reward?: number };
+  lastEvent?: { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number; smooth?: boolean; reward?: number; byTrain?: number; fares?: number };
   /**
    * Never saved: set by an upgrade step (migrate) that changed something the
    * player should be told about, and shown once after the load (World.loadNotes).

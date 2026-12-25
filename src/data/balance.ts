@@ -443,10 +443,18 @@ export const BALANCE = {
       seats: 500, fansPerLevel: 0.27, touristFans: 40, ticket: 1, reach: 120,
       jam: { load: 1, eventShare: 1, landValueOverflow: 0.25 }, pcPerStuckResident: 0.01, stuckShare: 0.25, dropAfter: 0,
       smooth: { minFill: 0.75, maxStuckShare: 0.06, pcShare: 0.05 },
+      // Stations pay back (owner 2026-12-24, ENG3's stadium lab options B and C). Only fans with a seat set out
+      // (the market is limited, TrafficData). The seats grow with the city: `seats`, or seatsPerResident ×
+      // the population if that is more (500 up to 40,000 residents). Fans who get off at a station within
+      // walk.tiles of the stadium walk in to its nearest walk.gates road gates (walk.timePerTile a tile on top
+      // of the time to leave the train) and load no street; each pays railFare a tick on top of the ordinary
+      // fare, Free Transit or not, for at most as many fans as the seats above `seats`.
+      walk: { tiles: 6, timePerTile: 1, gates: 3 }, seatsPerResident: 0.0125, railFare: 2.5,
     } as { kind: number; duration: number; ramp: number; drain: number; gapMin: number; gapMax: number; firstGap: number;
       seats: number; fansPerLevel: number; touristFans: number; ticket: number; reach: number;
       jam: { load: number; eventShare: number; landValueOverflow: number }; pcPerStuckResident: number; stuckShare: number; dropAfter: number;
-      smooth: { minFill: number; maxStuckShare: number; pcShare: number } },
+      smooth: { minFill: number; maxStuckShare: number; pcShare: number };
+      walk: { tiles: number; timePerTile: number; gates: number }; seatsPerResident: number; railFare: number },
   },
   tax: {
     // Per developed level per sim tick.

@@ -4,7 +4,7 @@ import type { EventStatus } from '../sim/eventDays';
 
 const status = (o: Partial<EventStatus>): EventStatus => ({
   ticksToEvent: 0, ticksLeft: 0, eventToday: false, stage: 'waiting', phase: 0, intensity: 0, daysToEvent: 0,
-  fans: 0, seats: 400, stuckResidents: 0, pc: 0, connected: true, last: null, ...o,
+  fans: 0, seats: 400, byTrain: 0, fares: 0, stationNear: false, stuckResidents: 0, pc: 0, connected: true, last: null, ...o,
 });
 
 describe('stadium pin', () => {
