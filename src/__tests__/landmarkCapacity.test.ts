@@ -143,9 +143,10 @@ describe('a landmark in the city', () => {
     extraDoors(w, 'shopping', (_ri, cap) => { shoppingIn += cap; });
     extraDoors(w, 'visitors', (_ri, cap) => { visitorsIn += cap; });
     expect(shoppingOut).toBeCloseTo(landmarkTrafficRow(landmarkRow(GARDEN)!)!.sends!.shopping!, 6);
-    // Its shops are limited by the road at each door (BALANCE.landmarks.doorLimit): one avenue door here, 80.
-    let doors = 0; extraDoors(w, 'shopping', () => { doors++; });
-    expect(shoppingIn).toBeCloseTo(Math.min(doors * 80, landmarkTrafficRow(landmarkRow(MARKET)!)!.takes!.shopping!), 6);
+    // Its shops are limited by the road at each door (BALANCE.landmarks.doorLimit): streets here, 20 a door.
+    let roadRoom = 0; extraDoors(w, 'shopping', (ri) => { roadRoom += BALANCE.roadClasses[w.layers.roadClass[ri]].capacity; });
+    expect(roadRoom).toBeLessThan(landmarkTrafficRow(landmarkRow(MARKET)!)!.takes!.shopping!);
+    expect(shoppingIn).toBeCloseTo(roadRoom, 6);
     expect(visitorsIn).toBeCloseTo(landmarkRow(MARKET)!.capacity.visitors! / BALANCE.landmarks.visitorsPerTrip, 6);
   });
 
