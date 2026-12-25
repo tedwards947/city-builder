@@ -328,7 +328,8 @@ export function toolPrice(tool: Tool): { cost?: string; amount?: string; upkeep?
   const kind = buildingKindForTool(tool);
   if (kind !== undefined) {
     const b = BALANCE.buildings[kind], price = money(b.cost);
-    return { cost: price, amount: price, upkeep: t('ui.toolbar.perDayUpkeep', { price: money(roundCents(perDay(buildingUpkeep(kind)))) }) };
+    // In millions in the list ("$1.25M", exact), where "$1,250,000" ran out of a phone's narrow fly-out.
+    return { cost: price, amount: b.cost >= 1e6 ? '$' + b.cost / 1e6 + 'M' : price, upkeep: t('ui.toolbar.perDayUpkeep', { price: money(roundCents(perDay(buildingUpkeep(kind)))) }) };
   }
   const flat = flatCost(tool);
   // A tool whose price is set to 0 (zoning, since it became free) is free, not "$0 / tile".

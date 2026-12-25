@@ -219,7 +219,6 @@
       /* The music box stays left of the toolbar, and a tall fly-out (Views) scrolls. */
       body.hud-touch:not(.title-up) #music-panel { max-width: calc(100vw - 420px); }
       body.hud-touch .tb-fly { max-height: calc(100dvh - 66px); overflow-y: auto; }
-      body.hud-touch .tb-fly .tb-row { flex-wrap: wrap; }   /* a long name and its price: the price goes under it, not out of the list */
       body.hud-touch .tb-lock { white-space: normal; text-align: right; }   /* the reason a tool is greyed out, whole in a wrapped list */
     }
     @media (max-width: 600px) {
@@ -235,7 +234,6 @@
       /* Toasts sit above an open sheet rather than under it. */
       body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed), #landmark-panel:not(.hidden):not(.sheet-collapsed)) #toast-container { bottom: calc(45dvh + 18px + env(safe-area-inset-bottom, 0px)); }
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
-      body.hud-touch .tb-fly .tb-row { flex-wrap: wrap; }   /* a long name and its price: the price goes under it, not out of the list */
       body.hud-touch .tb-lock { white-space: normal; text-align: right; }   /* the reason a tool is greyed out, whole on a narrow phone */
       body.hud-touch .tb-fly { max-width: calc(100vw - 180px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
