@@ -299,6 +299,9 @@ export interface TranslationSchema {
         roadJoin: string;
       };
       walkHint: string;
+      sizeLine: string;
+      bidSize: string;
+      size: { small: string; big: string };
       noSite: string;
       tooFar: string;
       tomorrow: string;

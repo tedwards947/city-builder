@@ -57,6 +57,11 @@ export interface BigEventDef {
   repeatDays: number;
   repeatPcMult: number;
   /** Busy sessions in order (ticks, ramp, drain), and the ticks between them. */
+  /**
+   * Sizes the player may choose at the bid (none: one size). Each caps day 1's places at `maxSeats` (none: the
+   * full curve) and multiplies the bid's price and the PC prize. Only sizes that differ enough are offered (offeredSizes).
+   */
+  sizes?: Record<string, { maxSeats?: number; price: number; prize: number }>;
   /** Each session's size: its places are `seats` × `size` (default 1), and homes send that many times the visitors. */
   sessions: readonly { ticks: number; ramp: number; drain: number; size?: number }[];
   breakTicks: number;
@@ -118,6 +123,8 @@ export interface BigEventState {
   deadlineTick: number;
   moneyPaid: number;
   pcPaid: number;
+  /** The size chosen at the bid (BigEventDef.sizes), or undefined: the kind's one size. */
+  size?: string;
   /** A repeat of a kind the city has held before (its PC reward is × repeatPcMult). */
   repeat: boolean;
   /** Running: the session under way or next, and the tick it starts (it may wait for a stadium game to end). */
@@ -159,8 +166,32 @@ export function bigEventDef(kind: BigEventKind): BigEventDef | undefined { retur
 
 export type BidBlocker = 'unknown' | 'tutorial' | 'running' | 'population' | 'wait' | 'money' | 'pc';
 
-export function bidPcCost(world: World, def: BigEventDef): number {
-  return Math.round(def.bidPcShare * pcCap(world));
+/** A size's numbers (the kind's one size: × 1 and no cap). */
+export function sizeOf(def: BigEventDef, size?: string): { maxSeats?: number; price: number; prize: number } {
+  return (size !== undefined ? def.sizes?.[size] : undefined) ?? { price: 1, prize: 1 };
+}
+
+/** The sizes the card offers: every size, unless one's day 1 is within 20% of a bigger one's (then the bigger only). */
+export function offeredSizes(world: World, def: BigEventDef): string[] {
+  const keys = Object.keys(def.sizes ?? {});
+  if (keys.length < 2) return keys;
+  const day1 = (k: string) => Math.min(def.seats(world), sizeOf(def, k).maxSeats ?? Infinity);
+  const sorted = [...keys].sort((a, b) => day1(a) - day1(b));
+  return sorted.filter((k, i) => i === sorted.length - 1 || day1(k) < 0.8 * day1(sorted[i + 1]));
+}
+
+export function bidPcCost(world: World, def: BigEventDef, size?: string): number {
+  return Math.round(def.bidPcShare * pcCap(world) * sizeOf(def, size).price);
+}
+
+export function bidMoneyFor(world: World, def: BigEventDef, size?: string): number {
+  return Math.round(def.bidMoney(world) * sizeOf(def, size).price);
+}
+
+/** The PC the gold prize would pay now for a fair of `size` (the card's offer; a repeat pays half). */
+export function goldPrize(world: World, def: BigEventDef, size?: string): number {
+  const repeat = (world.bigEventLog[def.kind]?.held ?? 0) > 0;
+  return Math.round(def.rewards.gold.pcShare * sizeOf(def, size).prize * (repeat ? def.repeatPcMult : 1) * pcCap(world));
 }
 
 /** Days until the kind can be bid for again (0: it can). */
@@ -171,28 +202,29 @@ export function repeatWaitDays(world: World, def: BigEventDef): number {
 }
 
 /** Why the city cannot bid for `kind` now, or null if it can. */
-export function bidBlocker(world: World, kind: BigEventKind): BidBlocker | null {
+export function bidBlocker(world: World, kind: BigEventKind, size?: string): BidBlocker | null {
   const def = defs.get(kind);
   if (!def) return 'unknown';
   if (world.tutorial) return 'tutorial';
   if (world.bigEvent) return 'running';
   if (world.stats.population < def.minPopulation) return 'population';
   if (repeatWaitDays(world, def) > 0) return 'wait';
-  if (world.budget.money < def.bidMoney(world)) return 'money';
-  if (world.budget.politicalCapital < bidPcCost(world, def)) return 'pc';
+  if (world.budget.money < bidMoneyFor(world, def, size)) return 'money';
+  if (world.budget.politicalCapital < bidPcCost(world, def, size)) return 'pc';
   return null;
 }
 
 /** Bid: pay, and start preparing. False, changing nothing, if bidBlocker says no. */
-export function bidBigEvent(world: World, kind: BigEventKind): boolean {
-  if (bidBlocker(world, kind) !== null) return false;
+export function bidBigEvent(world: World, kind: BigEventKind, size?: string): boolean {
+  if (bidBlocker(world, kind, size) !== null) return false;
   const def = defs.get(kind)!;
-  const money = def.bidMoney(world), pc = bidPcCost(world, def);
+  if (size !== undefined && !def.sizes?.[size]) return false;
+  const money = bidMoneyFor(world, def, size), pc = bidPcCost(world, def, size);
   world.budget.money -= money;
   changePc(world, -pc, 'bigEvent');
   world.bigEvent = {
     kind, phase: 'preparing', bidTick: world.tick, deadlineTick: world.tick + def.prepDays * ticksPerDay(),
-    moneyPaid: money, pcPaid: pc, repeat: (world.bigEventLog[kind]?.held ?? 0) > 0,
+    moneyPaid: money, pcPaid: pc, repeat: (world.bigEventLog[kind]?.held ?? 0) > 0, ...(size !== undefined ? { size } : {}),
     session: 0, nextStart: -1, tallies: [], tx: -1, ty: -1,
     medal: null, calledOff: false, pcReward: 0, payoffUntil: -1, liftX: 0, liftY: 0, lift: false,
   };
@@ -367,14 +399,15 @@ function runEndTick(world: World, def: BigEventDef): number {
 }
 
 /** The places at session `k` (its size × the event's seats); the session under way when `k` is left out. */
-export function sessionSeats(world: World, def: BigEventDef, k = world.bigEvent?.session ?? 0): number {
-  return Math.round(def.seats(world) * (def.sessions[Math.max(0, Math.min(def.sessions.length - 1, k))]?.size ?? 1));
+export function sessionSeats(world: World, def: BigEventDef, k = world.bigEvent?.session ?? 0, size = world.bigEvent?.size): number {
+  const day1 = Math.min(def.seats(world), sizeOf(def, size).maxSeats ?? Infinity);
+  return Math.round(day1 * (def.sessions[Math.max(0, Math.min(def.sessions.length - 1, k))]?.size ?? 1));
 }
 
 /** The places on the event's last and biggest session (for the card before a bid, and while preparing). */
-export function biggestSessionSeats(world: World, def: BigEventDef): number {
+export function biggestSessionSeats(world: World, def: BigEventDef, size = world.bigEvent?.size): number {
   let n = 0;
-  for (let k = 0; k < def.sessions.length; k++) n = Math.max(n, sessionSeats(world, def, k));
+  for (let k = 0; k < def.sessions.length; k++) n = Math.max(n, sessionSeats(world, def, k, size));
   return n;
 }
 
@@ -535,7 +568,7 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
       if (tiles.length > 0) { e.liftX = sx / tiles.length; e.liftY = sy / tiles.length; e.lift = true; }
     }
     e.cause = mainCause(def, e.tallies, medal);
-    const share = pay.pcShare * (e.repeat ? def.repeatPcMult : 1);
+    const share = pay.pcShare * sizeOf(def, e.size).prize * (e.repeat ? def.repeatPcMult : 1);
     e.pcReward = share > 0 ? changePc(world, share * pcCap(world), 'bigEvent', venue ? { tx: venue.tx, ty: venue.ty } : {}) : 0;
     e.payoffUntil = world.tick + def.boostDays * ticksPerDay();
   } else {

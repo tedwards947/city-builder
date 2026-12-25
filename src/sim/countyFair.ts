@@ -84,6 +84,10 @@ export const FAIR_DEF: BigEventDef = {
   },
   boostDays: F.boostDays,
   liftRadius: F.liftRadius,
+  // Two sizes (debug only, for the owner to try). Small: day 1 at most 330 places, so a decent site with good roads
+  // and no rail can win gold at 100k–126k; 0.6× the price and the prize. Big: the full curve, where a large city
+  // needs a train line for gold. Big silver (20% of the PC cap) pays more than small gold (18%).
+  sizes: { small: { maxSeats: 330, price: 0.6, prize: 0.6 }, big: { price: 1, prize: 1 } },
 };
 
 const joinCache = new WeakMap<World, { edits: number; roads: readonly number[]; joined: boolean }>();
