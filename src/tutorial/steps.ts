@@ -16,7 +16,8 @@ import {
   BUILDING_FIRE,
   BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
 } from '../sim/constants';
-import { coveredBy, touchesAccessRoad } from '../sim/serviceValue';
+import { coveredBy, shapeTouchesAccessRoad, touchesAccessRoad } from '../sim/serviceValue';
+import { footprintTiles } from '../sim/buildingShapes';
 import { lightDrillFire, putOutFires } from '../sim/systems/FireSystem';
 import type { TutorialProgress, TutorialStep, TutorialTarget, TutorialUi } from './types';
 
@@ -139,6 +140,45 @@ export function streetPath(world: World): TutorialTarget | null {
 }
 
 /**
+ * The small grid the first card asks for: the first street carried on from the highway's end, with three side
+ * streets off one side of it joined by a street parallel to it. Two blocks, with road frontage to spare for the
+ * lots, plants, shops, industry and fire station of the later cards. Only the tiles still to draw are returned.
+ */
+export function streetGrid(world: World): TutorialTarget | null {
+  const { width, height } = world.grid;
+  const { roadClass: road, terrain, building } = world.layers;
+  const { roads, roadCount } = world.index;
+  const land = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < width && y < height && terrain[y * width + x] !== TERRAIN_WATER;
+  for (let k = 0; k < roadCount; k++) {
+    const i = roads[k];
+    if (road[i] !== ROAD_HIGHWAY) continue;
+    const x = i % width, y = (i - x) / width;
+    const next = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).filter(([ax, ay]) => {
+      const nx = x + ax, ny = y + ay;
+      return nx >= 0 && ny >= 0 && nx < width && ny < height && road[ny * width + nx] === ROAD_HIGHWAY;
+    });
+    if (next.length !== 1) continue;
+    const dx = -next[0][0], dy = -next[0][1];
+    if (!land(x + dx, y + dy)) continue;   // the end at the edge of the map
+    const { main, rungs, depth } = PRACTICE.grid;
+    const shape = (side: number): [number, number][] => {
+      const px = -dy * side, py = dx * side, out: [number, number][] = [];
+      const at = (s: number, d: number): void => { out.push([x + dx * s + px * d, y + dy * s + py * d]); };
+      for (let s = 1; s <= main; s++) at(s, 0);
+      for (const s of rungs) for (let d = 1; d <= depth; d++) at(s, d);
+      for (let s = rungs[0] + 1; s < rungs[rungs.length - 1]; s++) if (!rungs.includes(s)) at(s, depth);
+      return out;
+    };
+    // The side with more land to build on.
+    const a = shape(1), b = shape(-1);
+    const tiles = b.filter(([tx, ty]) => land(tx, ty)).length > a.filter(([tx, ty]) => land(tx, ty)).length ? b : a;
+    const todo = tiles.filter(([tx, ty]) => land(tx, ty) && road[ty * width + tx] === ROAD_NONE && building[ty * width + tx] === BUILDING_NONE);
+    return todo.length > 0 ? { path: todo } : null;
+  }
+  return null;
+}
+
+/**
  * A step with counted goals: it is done once every count has reached its
  * target, and the card shows the counts (each `n` is capped at its target).
  */
@@ -152,7 +192,7 @@ function counted(step: Omit<TutorialStep, 'done' | 'progress'>, goals: (world: W
 
 /** A fresh record of what the player has done in the UI: nothing yet. */
 export function newTutorialUi(): TutorialUi {
-  return { panned: false, zoomed: false, inspectedHome: false, cardClosed: false, acked: new Set(), toolPicked: false, paused: false };
+  return { panned: false, zoomed: false, inspectedHome: false, cardClosed: false, acked: new Set(), toolPicked: false, paused: false, budgetOpened: false };
 }
 
 /**
@@ -182,6 +222,10 @@ export const PRACTICE = {
   shopTiles: 8,
   industryTiles: 8,
   /** Industry this near a home (in tiles, city-block distance) brings the pollution line. */
+  /** The first card's goal: street tiles joined to the highway, a little short of the whole grid. */
+  gridTiles: 30,
+  /** The grid the first card shows (streetGrid): the main street's length, where the side streets leave it, and how far they run. */
+  grid: { main: 12, rungs: [4, 8, 12], depth: 5 },
   tooClose: 4,
   /** A free tile beside a road within this many tiles of the fire is room for a station. */
   stationRoom: 6,
@@ -200,6 +244,25 @@ function accessRoadTiles(world: World): number {
 function offRoadNotes(world: World): string[] {
   const kinds: [number, string][] = [[BUILDING_POWER_PLANT, 'offRoadPower'], [BUILDING_WATER_TOWER, 'offRoadWater'], [BUILDING_SEWAGE_PLANT, 'offRoadSewage']];
   return kinds.filter(([kind]) => world.buildings.some((b) => b.kind === kind && !touchesAccessRoad(world, b.tx, b.ty))).map(([, key]) => key);
+}
+
+const PLANT_KINDS = [BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT];
+
+/**
+ * Whether a plant the town still lacks has nowhere to go: no free, unzoned site that touches a street or avenue.
+ * (A player who zoned both sides of the whole street has left none, and must draw more street first.)
+ */
+export function noRoomForPlants(world: World): boolean {
+  const { grid, layers } = world;
+  return PLANT_KINDS.some((kind) => {
+    if (world.buildings.some((b) => b.kind === kind)) return false;
+    for (let y = 0; y < grid.height; y++) for (let x = 0; x < grid.width; x++) {
+      if (!world.canPlaceBuilding(x, y, kind)) continue;
+      const tiles = footprintTiles(grid.width, grid.height, x, y, kind) ?? [];
+      if (tiles.length > 0 && tiles.every((i) => layers.zone[i] === 0 && layers.roadClass[i] === ROAD_NONE) && shapeTouchesAccessRoad(world, tiles)) return false;
+    }
+    return true;
+  });
 }
 
 /** Whether some Industrial tile is within PRACTICE.tooClose tiles of a Residential one. */
@@ -243,16 +306,17 @@ function stationCoversTown(world: World): boolean {
   return false;
 }
 
-/** The fire step: a station covers the burning building; with no drill fire, a station that covers any grown lot. */
+/** The fire step: a station covers the burning building; with no drill fire, any station touching a road. */
 function fireDone(world: World): boolean {
   const at = world.tutorial?.fire;
-  return at !== undefined ? coveredBy(world, BUILDING_FIRE).has(at) : stationCoversTown(world);
+  if (at !== undefined) return coveredBy(world, BUILDING_FIRE).has(at);
+  return world.buildings.some((b) => b.kind === BUILDING_FIRE && touchesAccessRoad(world, b.tx, b.ty));
 }
 
 /** Start the drill, or after a load take it up again: one grown lot burns. Nothing if the town has nothing grown. */
 function startDrill(world: World): void {
   const state = world.tutorial;
-  if (!state || fireDone(world)) return;
+  if (!state || (state.fire !== undefined ? fireDone(world) : stationCoversTown(world))) return;
   let at = state.fire ?? -1;
   if (at < 0 || world.layers.devLevel[at] === 0) at = drillTile(world);
   if (at < 0) { delete state.fire; return; }
@@ -283,10 +347,10 @@ function roomForStation(world: World, at: number): boolean {
 export const PRACTICE_STEPS: readonly TutorialStep[] = [
   { id: 'look', bright: ['view'], done: (_w, ui) => ui.panned || ui.zoomed || ui.toolPicked },
   {
-    ...counted({ id: 'start', bright: ['street'], target: streetPath,
+    ...counted({ id: 'start', bright: ['street'], target: streetGrid,
       // Undo pulses too once there is something to take back.
       point: (w) => (accessRoadTiles(w) > 0 ? ['street', 'undo'] : ['street']) },
-      (w) => [{ key: 'streets', n: roadTilesOffHighway(w), of: PRACTICE.streetTiles }]),
+      (w) => [{ key: 'streets', n: roadTilesOffHighway(w), of: PRACTICE.gridTiles }]),
     notes: (w) => (accessRoadTiles(w) > 0 && roadTilesOffHighway(w) === 0 ? ['joinHighway', 'undo'] : ['undo']),
   },
   {
@@ -300,12 +364,13 @@ export const PRACTICE_STEPS: readonly TutorialStep[] = [
     done: (w, ui) => ui.inspectedHome || homesBesideRoad(w, w.layers.power, w.layers.water) > 0,
   },
   {
-    ...counted({ id: 'utilities', point: ['plant', 'water', 'sewage'], bright: ['plant', 'water', 'sewage'], target: (w) => markerArea(w, 'power') }, (w) => [
+    // A street with lots along all of it has no room for a plant: say so, and point at Street as well.
+    ...counted({ id: 'utilities', point: (w) => (noRoomForPlants(w) ? ['street', 'plant', 'water', 'sewage'] : ['plant', 'water', 'sewage']), bright: ['plant', 'water', 'sewage'], target: (w) => markerArea(w, 'power') }, (w) => [
       { key: 'powered', n: homesBesideRoad(w, w.layers.power), of: PRACTICE.lotTiles },
       { key: 'watered', n: homesBesideRoad(w, w.layers.water), of: PRACTICE.lotTiles },
       { key: 'sewered', n: homesBesideRoad(w, w.layers.sewage), of: PRACTICE.lotTiles },
     ]),
-    notes: offRoadNotes,
+    notes: (w) => (noRoomForPlants(w) ? ['roomForPlants', ...offRoadNotes(w)] : offRoadNotes(w)),
   },
   {
     ...counted({ id: 'move', point: ['speed'] },
@@ -338,6 +403,8 @@ export const PRACTICE_STEPS: readonly TutorialStep[] = [
     done: (_w, ui) => ui.acked.has('cover'),
   },
   { id: 'money', next: true, point: ['money'], done: (_w, ui) => ui.acked.has('money') },
+  // Where the money comes from and goes: the player opens the Budget pane (owner 2026-12-24).
+  { id: 'budget', point: ['econ'], bright: ['econ'], done: (_w, ui) => ui.budgetOpened },
   { id: 'end', end: true, done: (_w, ui) => ui.cardClosed },
 ];
 
@@ -370,7 +437,7 @@ export function brightKeys(world: World): Set<string> | null {
  */
 export const FIRST_CITY_STEPS: readonly TutorialStep[] = [
   { id: 'street', point: ['street'], done: (w) => roadTilesOffHighway(w) >= PRACTICE.streetTiles },
-  { id: 'homes', point: ['res'], done: (w) => countZone(w, ZONE_R) >= PRACTICE.lotTiles },
+  { id: 'homes', point: ['res'], done: (w) => homesBesideRoad(w) >= PRACTICE.lotTiles },
   { id: 'utilities', point: ['plant', 'water', 'sewage'], done: (w) => homesBesideRoad(w, w.layers.power, w.layers.water, w.layers.sewage) >= PRACTICE.lotTiles },
   { id: 'jobs', point: ['com', 'ind'], done: (w) => countZone(w, ZONE_C) >= PRACTICE.shopTiles && countZone(w, ZONE_I) >= PRACTICE.industryTiles },
   { id: 'fire', point: ['fireStation'], done: stationCoversTown },

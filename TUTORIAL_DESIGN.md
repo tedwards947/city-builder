@@ -22,7 +22,7 @@ English, desktop wording. On a phone "scroll" becomes "pinch", and card 2 adds "
 | # | Card | What the player does and sees | 1× time |
 |---|---|---|---|
 | 1 | "This is a practice town. Drag to look around, scroll to zoom." | Moves the map. | 0.3 min |
-| 2 | "A town starts with a street. Pick Street and draw one from the highway's end." Under it: "Undo takes back anything you build, for a full refund." | Draws along a ghost path. The Undo button pulses from the first tile laid until the card changes. | 0.7 |
+| 2 | "A town starts with streets. Pick Street and draw a few blocks from the highway's end, along the marked tiles." (Owner 2026-12-24: a small grid, so there is room for everything later.) Under it: "Undo takes back anything you build, for a full refund." | Draws along a ghost grid of two blocks (33 tiles; 30 pass the card). The Undo button pulses from the first tile laid until the card changes. | 0.7 |
 | 3 | "Pick Residential and paint zones along your street. People build the houses themselves." | Paints lots. Nothing gets built: **the first failure, on purpose.** | 0.5 |
 | 4 | "Nothing is being built. Pick Inspect and tap an empty lot to find out why." | The lot says no power and no water. | 0.4 |
 | 5 | "No power, no water. Build a power plant, a water tower and a sewage plant, each touching a road." | Three ticks on the card. Houses appear within seconds. | 1.2 |
@@ -31,6 +31,7 @@ English, desktop wording. On a phone "scroll" becomes "pinch", and card 2 adds "
 | 8 | "A factory is on fire! Build a fire station near it, touching a road." | **The second failure, on purpose.** One building burns and cannot be destroyed. The station puts it out. | 0.8 |
 | 9 | "The fire is out: the color shows what the station covers. Police, schools and hospitals work the same way." | The Fire view is already open (it opens when a station is placed). Button: Next. | 0.2 |
 | 10 | "Everything you build costs money every day. Keep the daily total, up top, above zero." | The daily total pulses; it just dropped by the station's upkeep. Button: Next. | 0.2 |
+| 10b | "Open Budget to see what your town earns and what it spends. Taxes are set there too." (Owner 2026-12-24.) | Opens the Budget pane; the Budget button pulses. | 0.2 |
 | End | "That's how it works: connect, zone, watch, fix. Your own city starts on a small plot, and you annex more land as it grows." | The game is paused. Buttons: **Start my city** (main) and Keep practising. | 0.2 |
 
 **Length:** about 6 minutes with a mouse, 8 to 9 on a phone (estimates, not measured). The old one was 13 cards and about 10 minutes.
@@ -112,7 +113,7 @@ All checks read the city, run a few times a second, and pass at once if already 
 | # | Passes when | If the player does something else |
 |---|---|---|
 | 1 look | The view has been panned or zoomed (either, not both). | Picking any tool also passes it. |
-| 2 street | 10 street or avenue tiles joined to the highway. | A street joined to nothing: line "Join your street to the highway's end." |
+| 2 street | 30 street or avenue tiles joined to the highway. | A street joined to nothing: line "Join your street to the highway's end." |
 | 3 homes | 12 Residential tiles beside a road. | Zoned away from a road: line "Lots must be beside a road." |
 | 4 why | An empty Residential lot has been inspected. Also passes if power and water already reach the lots (the impatient player who built plants first). | – |
 | 5 utilities | 12 of those lots have power, water and sewage. The card ticks each of the three. | A plant with no road beside it: the line above, naming the plant. |

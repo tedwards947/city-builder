@@ -12,7 +12,7 @@ const CHECK_MS = 1000;
 /** How long the last line stays before the card goes for good. */
 const DONE_MS = 15_000;
 /** The practice town's card that teaches each line (its copy is reused); the fire line has words of its own. */
-const TAUGHT: Record<string, string> = { street: 'start', homes: 'zone', utilities: 'utilities', jobs: 'work' };
+const TAUGHT: Record<string, string> = { street: 'start', homes: 'zone', utilities: 'utilities' };
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -107,7 +107,7 @@ export class ChecklistCard {
           line.setAttribute('aria-expanded', String(this.open === step.id));
           if (this.open === step.id) {
             const id = TAUGHT[step.id];
-            this.card.appendChild(node('div', 'tut-note', id ? t('ui.tutorial.' + (touch ? 'stepTouch.' : 'step.') + id) : t('ui.tutorial.check.fireHint')));
+            this.card.appendChild(node('div', 'tut-note', id ? t('ui.tutorial.' + (touch ? 'stepTouch.' : 'step.') + id) : t('ui.tutorial.check.' + step.id + 'Hint')));
           }
         }
       }

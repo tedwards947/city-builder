@@ -156,6 +156,10 @@
     #tools-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
     #tools-toggle { display: none; pointer-events: auto; background: rgba(0,0,0,0.76); }
     body.hud-touch #tools-toggle { display: grid; }
+    /* The toolbar put away: a Move button beside its button, so the map can be dragged without bringing the tools back. */
+    #tools-btns { display: flex; gap: 6px; }
+    #pan-toggle { display: none; pointer-events: auto; background: rgba(0,0,0,0.76); }
+    body.hud-touch.tools-hidden #pan-toggle { display: grid; }
     /* Touch: toolbar tiles 44 px, the least a thumb can be sure of (ENG2's phone pass, #887). */
     body.hud-touch { --tb: 44px; }
     body.hud-touch #land-card .lc-buy { min-height: 44px; }
@@ -753,7 +757,10 @@
     </div>
     <!-- Tiles are built from the TOOLBAR list in src/ui/Toolbar.ts. -->
     <div id="tools-col">
-      <button id="tools-toggle" class="tb-tile" type="button"></button>
+      <div id="tools-btns">
+        <button id="pan-toggle" class="tb-tile" type="button"></button>
+        <button id="tools-toggle" class="tb-tile" type="button"></button>
+      </div>
       <div id="toolbar"></div>
     </div>
     </div>

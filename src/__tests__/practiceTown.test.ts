@@ -15,7 +15,7 @@ import {
   BUILDING_FIRE, BUILDING_POWER_PLANT, BUILDING_SEWAGE_PLANT, BUILDING_WATER_TOWER, ROAD_STREET, ZONE_C, ZONE_I, ZONE_R,
 } from '../sim/constants';
 import type { World } from '../sim/World';
-import { FIRST_CITY_STEPS, PRACTICE, PRACTICE_STEPS, brightKeys, endIndex, newTutorialUi, nextStep, stepsOf, streetPath } from '../tutorial/steps';
+import { FIRST_CITY_STEPS, PRACTICE, PRACTICE_STEPS, brightKeys, endIndex, newTutorialUi, nextStep, stepsOf, streetGrid, streetPath } from '../tutorial/steps';
 import { PRACTICE_OVER, TUTORIAL, beginTutorial, endTutorial } from '../tutorial/rules';
 import { toolbarItems } from '../ui/Toolbar';
 import { t } from '../i18n';
@@ -53,7 +53,7 @@ function town(opts: { plants?: boolean; jobs?: boolean } = {}) {
 
 describe('the practice town\'s step list', () => {
   it('has the ten cards and the ending of the design, in order, each with its English copy', () => {
-    expect(PRACTICE_STEPS.map((s) => s.id)).toEqual(['look', 'start', 'zone', 'why', 'utilities', 'move', 'work', 'fire', 'cover', 'money', 'end']);
+    expect(PRACTICE_STEPS.map((s) => s.id)).toEqual(['look', 'start', 'zone', 'why', 'utilities', 'move', 'work', 'fire', 'cover', 'money', 'budget', 'end']);
     for (const s of PRACTICE_STEPS) {
       expect(t('ui.tutorial.step.' + s.id)).not.toContain('ui.tutorial');
       expect(t('ui.tutorial.stepTouch.' + s.id)).not.toContain('ui.tutorial');
@@ -112,6 +112,25 @@ describe('the practice town\'s step list', () => {
     const { w, sim } = town({ plants: true });
     for (let k = 0; k < 4; k++) sim.tick();
     expect(step('why').done(w, newTutorialUi())).toBe(true);
+  });
+
+  it('utilities: lots along the whole street leave no room for a plant, and the card says to draw more street', () => {
+    const w = buildTutorialMap();
+    beginTutorial(w);
+    const sim = startSim(w);
+    const path = streetPath(w)!.path!;
+    for (const [x, y] of path) sim.history.run(new BuildRoadCommand(x, y, ROAD_STREET));
+    expect(step('utilities').notes!(w)).toEqual([]);
+    // Zone every free tile that touches the street.
+    for (const [x, y] of path) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) sim.history.run(new PaintZoneCommand(x + dx, y + dy, ZONE_R));
+    expect(step('utilities').notes!(w)).toEqual(['roomForPlants']);
+    expect((step('utilities').point as (w: World) => string[])(w)).toContain('street');
+    expect(t('ui.tutorial.note.roomForPlants')).toContain('Draw more street');
+    // More street past the lots makes room again.
+    const [lx, ly] = path[path.length - 1], [px, py] = path[path.length - 2];
+    for (let s = 2; s <= 5; s++) sim.history.run(new BuildRoadCommand(lx + (lx - px) * s, ly + (ly - py) * s, ROAD_STREET));
+    expect(step('utilities').notes!(w)).toEqual([]);
+    expect((step('utilities').point as (w: World) => string[])(w)).not.toContain('street');
   });
 
   it('utilities: a plant that touches no road supplies nothing, and the card says which', () => {
@@ -273,6 +292,19 @@ describe('the fire drill', () => {
   });
 });
 
+describe('the fire card with no fire lit', () => {
+  it('is passed by any station touching a road, even one that reaches nothing grown', () => {
+    const w = buildTutorialMap(); beginTutorial(w);
+    const fire = PRACTICE_STEPS.find((s) => s.id === 'fire')!;
+    fire.enter!(w, newTutorialUi());
+    expect(w.tutorial!.fire).toBeUndefined();   // nothing has grown
+    expect(fire.done(w, newTutorialUi())).toBe(false);
+    w.setRoad(20, 20, ROAD_STREET);
+    w.buildings.push({ kind: BUILDING_FIRE, tx: 21, ty: 20 } as (typeof w.buildings)[number]);
+    expect(fire.done(w, newTutorialUi())).toBe(true);
+  });
+});
+
 describe('the practice town never becomes a real city', () => {
   it('finishing or leaving keeps it a tutorial city with no step left, and its rules stay on', () => {
     for (const over of [endTutorial]) {
@@ -326,11 +358,17 @@ describe('the practice town, played', () => {
     expect(advance()).toBe('look');
     seen.panned = true;
     expect(advance()).toBe('start');
-    const path = streetPath(w)!.path!;
-    const [x0, y] = path[0];
-    for (const [x, py] of path) run(new BuildRoadCommand(x, py, ROAD_STREET));
+    const [x0, y] = streetPath(w)!.path![0];
+    // The whole marked grid: two blocks off the highway's end.
+    const grid = streetGrid(w)!.path!;
+    expect(grid.length).toBeGreaterThanOrEqual(PRACTICE.gridTiles);
+    for (const [x, py] of grid.slice(0, PRACTICE.gridTiles - 1)) run(new BuildRoadCommand(x, py, ROAD_STREET));
+    expect(advance()).toBe('start');
+    expect(streetGrid(w)!.path).toHaveLength(grid.length - PRACTICE.gridTiles + 1);
+    for (const [x, py] of grid.slice(PRACTICE.gridTiles - 1)) run(new BuildRoadCommand(x, py, ROAD_STREET));
+    expect(streetGrid(w)).toBeNull();
     expect(advance()).toBe('zone');
-    for (let x = x0; x < x0 + 6; x++) { run(new PaintZoneCommand(x, y - 1, ZONE_R)); run(new PaintZoneCommand(x, y + 1, ZONE_R)); }
+    for (let x = x0; x < x0 + 7; x++) { sim.history.run(new PaintZoneCommand(x, y - 1, ZONE_R)); sim.history.run(new PaintZoneCommand(x, y + 1, ZONE_R)); }
     expect(advance()).toBe('why');
 
     // The first failure: time runs and nothing is built.
@@ -353,9 +391,9 @@ describe('the practice town, played', () => {
     // Twelve lots alone reach the goal within 45 s at 1× (a day is 4 s).
     expect((w.tick - tick0) / D * 4).toBeLessThan(45);
 
-    for (let s = 1; s <= 12; s++) run(new BuildRoadCommand(x0 + 7, y + s, ROAD_STREET));
-    for (let s = 2; s <= 9; s++) run(new PaintZoneCommand(x0 + 6, y + s, ZONE_C));
-    for (let s = 5; s <= 12; s++) run(new PaintZoneCommand(x0 + 8, y + s, ZONE_I));
+    for (let s = 1; s <= 12; s++) sim.history.run(new BuildRoadCommand(x0 + 7, y + s, ROAD_STREET));   // some of it may be grid already
+    for (let s = 2; s <= 10; s++) sim.history.run(new PaintZoneCommand(x0 + 6, y + s, ZONE_C));
+    for (let s = 5; s <= 13; s++) sim.history.run(new PaintZoneCommand(x0 + 8, y + s, ZONE_I));
 
     // The second failure: a building burns until a station covers it.
     expect(advance()).toBe('fire');
@@ -371,6 +409,8 @@ describe('the practice town, played', () => {
     seen.acked.add('cover');
     expect(advance()).toBe('money');
     seen.acked.add('money');
+    expect(advance()).toBe('budget');
+    seen.budgetOpened = true;
     expect(advance()).toBe('end');
     seen.cardClosed = true;
     expect(advance()).toBeUndefined();

@@ -416,6 +416,13 @@ export class Toolbar {
     this.render();
   }
 
+  /** The zone setting changed with the city (ui/zoneMode.ts). */
+  setZoneMode(mode: ZoneMode): void {
+    if (mode === this.zoneMode) return;
+    this.zoneMode = mode;
+    this.render();
+  }
+
   /** Redraws now (a setting changed from the keyboard, e.g. the brush size). */
   refresh(): void { this.render(); }
 

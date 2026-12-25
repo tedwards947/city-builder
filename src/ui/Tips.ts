@@ -1,6 +1,7 @@
 // Three tips of the first real city (TUTORIAL_DESIGN.md), each said once, when the thing first happens: a
 // resident's request, a charge of political capital, a jammed street. Never in a tutorial city.
 
+import { ROAD_STREET } from '../sim/constants';
 import type { World } from '../sim/World';
 
 export type TipId = 'request' | 'charge' | 'jam';
@@ -42,8 +43,9 @@ export class Tips {
   update(now: number): void {
     if (now - this.lastCheck < CHECK_MS || !this.world || this.told('jam')) return;
     this.lastCheck = now;
-    const { roads, roadCount } = this.world.index, congestion = this.world.layers.congestion;
-    for (let k = 0; k < roadCount; k++) if (congestion[roads[k]] >= JAMMED) { this.tell('jam'); return; }
+    const { roads, roadCount } = this.world.index, { congestion, roadClass } = this.world.layers;
+    for (let k = 0; k < roadCount; k++) // Streets only: "build an avenue" is no answer to a jammed highway.
+      if (roadClass[roads[k]] === ROAD_STREET && congestion[roads[k]] >= JAMMED) { this.tell('jam'); return; }
   }
 
   private told(id: TipId): boolean {

@@ -45,7 +45,7 @@ import { autoRoadPath, planAutoRoad } from './input/autoRoad';
 import { autoRailPathCached, planAutoRail } from './input/autoRail';
 import { planZoneFill } from './input/zoneFill';
 import type { ZoneMode } from './input/zoneFill';
-import { loadZoneMode, saveZoneMode } from './ui/zoneMode';
+import { loadZoneMode, saveZoneMode, zoneModeFor } from './ui/zoneMode';
 import { loadRoadMode, saveRoadMode } from './ui/RoadModeMenu';
 import { Toolbar, toolbarItems } from './ui/Toolbar';
 import { LocalStore } from './persistence/LocalStore';
@@ -61,7 +61,7 @@ import { crashDetails, notOurs } from './crash/report';
 import { keepCity } from './crash/keepCity';
 import { downloadSave } from './persistence/download';
 import { VERSION_LABEL } from './version';
-import { startCentre } from './render/startView';
+import { fitView, startCentre } from './render/startView';
 import { applyView, leaveViewFor, rememberView, savedViewOf, viewOfCamera, writeLeaveView, type SavedView } from './persistence/savedView';
 import { MusicManager } from './audio/MusicManager';
 import { SoundEffects } from './audio/SoundEffects';
@@ -126,7 +126,7 @@ import { findTourSpots } from './title/tourSpots';
 import { SHOWCASE_PATH, markTitleSeen, titleDue, wantTitle } from './title/launch';
 import { Tutorial, tutorialDone } from './ui/TutorialCard';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
-import { brightKeys, streetPath } from './tutorial/steps';
+import { brightKeys, streetPath, streetGrid, PRACTICE_STEPS } from './tutorial/steps';
 import { ChecklistCard } from './ui/ChecklistCard';
 import { Tips } from './ui/Tips';
 import { giveChecklist } from './tutorial/checklist';
@@ -603,11 +603,40 @@ const tips = new Tips(titleStore, (id) => toastPanel.showToast(t('ui.tips.title'
   { ms: 20000, full: true, keep: true, ...(id === 'jam' ? { onClick: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); } } : {}) }), () => !titleUp);
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
+// The city the zone setting was last chosen for. Checked each frame: the first city starts before the toolbar exists.
+let zoneWorld: World | null = null;
 function dimToolbar(): void {
+  if (state.world !== zoneWorld) {
+    zoneWorld = state.world;
+    zoneMode = zoneModeFor(isPractice(zoneWorld));
+    toolbar.setZoneMode(zoneMode);
+  }
   const bright = titleUp ? null : brightKeys(state.world);
   if (bright) for (const key of ALWAYS_BRIGHT) bright.add(key);
   toolbar.setBright(bright);
 }
+// The practice town's street card asks for a whole marked grid: if the screen or the card hides some of it (a
+// phone), the view opens out to show it above the card. Once, when the card comes up.
+let gridShownFor: World | null = null;
+function showPracticeGrid(): void {
+  const world = state.world, at = world.tutorial;
+  if (titleUp || at?.v !== 2 || PRACTICE_STEPS[at.step]?.id !== 'start' || gridShownFor === world) return;
+  const card = document.getElementById('tutorial-card')?.getBoundingClientRect(), path = streetGrid(world)?.path;
+  if (!card?.height || !path || path.length < 2) return;
+  gridShownFor = world;
+  // With the tile it starts from (the highway's end), so the player sees where to begin.
+  const tiles = [...path, [2 * path[0][0] - path[1][0], 2 * path[0][1] - path[1][1]]];
+  const xs = tiles.map((p) => p[0]), ys = tiles.map((p) => p[1]);
+  const low = Projection.tileToWorld(Math.min(...xs), Math.min(...ys)), high = Projection.tileToWorld(Math.max(...xs) + 1, Math.max(...ys) + 1);
+  const stats = document.getElementById('citystats')?.getBoundingClientRect();
+  const view = fitView({ left: low.x, top: low.y, right: high.x, bottom: high.y },
+    { left: 8, top: (stats?.bottom ?? 56) + 8, right: camera.viewportW - 8, bottom: card.top - 8 }, camera, GRID_MIN_TILE_PX / TILE_SIZE);
+  if (!view) return;
+  Object.assign(camera, view);
+  tutorial.cameraPlaced(camera);
+}
+/** The smallest a tile gets when the grid is fitted to the screen: a finger can still draw along it. */
+const GRID_MIN_TILE_PX = 24;
 /** Start the tutorial city (its own map; a small default one until that map exists). */
 async function startTutorial(): Promise<void> {
   let world: World;
@@ -979,7 +1008,7 @@ function togglePanel(which: 'budget' | 'ordinances' | 'requests' | 'landmarks'):
   if (which !== 'ordinances') ordinancePanel.close();
   if (which !== 'requests') requestLog.close();
   if (which !== 'landmarks') landmarkPanel.close();
-  if (which === 'budget') { document.getElementById('econ-panel')!.style.right = besideHud() + 'px'; econPanel.toggle(); }
+  if (which === 'budget') { document.getElementById('econ-panel')!.style.right = besideHud() + 'px'; econPanel.toggle(); if (econPanel.isOpen && tutorial.active) tutorial.ui.budgetOpened = true; }
   else if (which === 'ordinances') ordinancePanel.toggle(besideHud());
   else if (which === 'requests') requestLog.toggle(besideHud());
   else landmarkPanel.toggle(besideHud());
@@ -1008,7 +1037,8 @@ capstoneLocks.need = (tool) => {
 freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
 // Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
-const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!);
+const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!, document.getElementById('pan-toggle') as HTMLButtonElement | null);
+hudCollapse.onPan = () => setTool('none');   // the Move button beside the folded toolbar: put the tool down, drag pans
 canvas.addEventListener('pointerdown', () => hudCollapse.toolInUse());   // a tool armed by opening its family, or the toolbar brought back and left
 hudCollapse.onToolsBack = () => { paneSheetUi.collapseOpen(); };   // tools brought back over a pane sheet: it folds out of their way
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
@@ -1039,7 +1069,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
   },
   onZoneMode: (mode) => {
     zoneMode = mode;
-    saveZoneMode(mode);
+    if (!isPractice(state.world)) saveZoneMode(mode);
   },
 });
 
@@ -1118,6 +1148,8 @@ function setTool(tool: Tool): void {
   overlay = toolView.toolPicked(tool, overlay);
   toolbar.setOverlay(overlay);
   sfx.toolPicked(tool);
+  // Picked from a button: nothing is under the pointer yet, so Inspect opens on nothing (it used to show the last tile painted).
+  if (tool === 'inspect' && !pointer.inside) hoverTile = null;
   tileInfoPanel.setVisible(tool === 'inspect');
   if (tool !== 'inspect') inspected = null;
   toolbar.setTool(tool);
@@ -1586,6 +1618,7 @@ function runFrame(now: number): void {
     tutorial.update(camera, now, input.strokeOpen);
   }
   dimToolbar();
+  showPracticeGrid();
   checklist.update(titleUp ? null : state.world, now);
   if (!titleUp) tips.update(now);
   if (!titleUp && !autosaveHeld) autosave.tick(now, state.scheduler.speed === 0, state.history.changes);
