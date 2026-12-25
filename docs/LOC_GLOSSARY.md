@@ -9,7 +9,7 @@ Status: drafted 2026-12-06 by HAIKU1; reviewed by CITY-ONCALL (QC) the same day,
 | English | Simplified Chinese (zh) | Japanese (ja) | Note |
 |---|---|---|---|
 | Concretta | Concretta | Concretta | Kept in Latin in both languages, including the title and tutorial. No reading in parentheses. |
-| Build With Love | 用爱建造 | 愛をこめて建てよう | Tagline. Playful; keep it short. |
+| Start with one road and build a whole city, with trains, stadiums and traffic jams. Free to play in your browser. | 从一条路开始，建起一整座城市：有火车、有体育场，也有堵车。打开浏览器就能免费玩。 | 1 本の道から始めて、電車もスタジアムも渋滞もある街をつくろう。ブラウザで無料で遊べます。 | Title screen subhead (was "Build With Love" until 2026-12-25). The link preview in index.html uses the same English. |
 
 ## Core game terms
 

@@ -998,7 +998,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     language: { label: "语言" },
     title: {
       name: "Concretta",
-      tagline: "用爱建造",
+      tagline: "从一条路开始，建起一整座城市：有火车、有体育场，也有堵车。打开浏览器就能免费玩。",
       continue: "继续",
       newCity: "新城市",
       load: "读取",
