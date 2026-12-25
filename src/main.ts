@@ -128,6 +128,7 @@ import { CameraTour } from './title/CameraTour';
 import { findTourSpots } from './title/tourSpots';
 import { SHOWCASE_PATH, markTitleSeen, titleDue, wantTitle } from './title/launch';
 import { Tutorial, tutorialDone } from './ui/TutorialCard';
+import { ToolHint } from './ui/ToolHint';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
 import { brightKeys, streetPath, streetGrid, PRACTICE_STEPS } from './tutorial/steps';
 import { ChecklistCard } from './ui/ChecklistCard';
@@ -1070,9 +1071,16 @@ const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as H
 hudCollapse.onPan = () => setTool('none');   // the Move button beside the folded toolbar: put the tool down, drag pans
 canvas.addEventListener('pointerdown', () => hudCollapse.toolInUse());   // a tool armed by opening its family, or the toolbar brought back and left
 hudCollapse.onToolsBack = () => { paneSheetUi.collapseOpen(); };   // tools brought back over a pane sheet: it folds out of their way
+const toolHint = new ToolHint<Tool>(() => document.getElementById('toast-container'));
+canvas.addEventListener('pointerdown', () => toolHint.hide(), true);
 const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneMode, {
   onTool: (tool) => setTool(tool),
-  onToolChosen: () => hudCollapse.toolInUse(),
+  onToolChosen: (tool) => {
+    hudCollapse.toolInUse();
+    // A finger cannot hover for the tooltip. The tutorial's cards explain their own tools.
+    const hint = document.body.classList.contains('hud-touch') && !tutorial.active ? toolbar.hintFor(tool) : null;
+    if (hint) toolHint.show(tool, hint.title, hint.text);
+  },
   onOverlay: (which) => toggleOverlay(which),
   onAction: (action) => {
     if (action !== 'undo' && action !== 'redo') sfx.menuClicked();
@@ -1173,6 +1181,7 @@ function setTool(tool: Tool): void {
   if (tool !== 'none' && tutorial.active) tutorial.ui.toolPicked = true;
   if (tool !== 'none') landPanel.setView(false);   // the Land view is for looking and buying: picking a tool leaves it
   currentTool = tool;
+  toolHint.toolIs(tool);
   // A service tool brings its coverage view, silently; any other puts back what was open.
   overlay = toolView.toolPicked(tool, overlay);
   toolbar.setOverlay(overlay);
