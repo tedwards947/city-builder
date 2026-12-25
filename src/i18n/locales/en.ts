@@ -631,7 +631,7 @@ export const en: TranslationSchema = {
       jobs: "{n} jobs",
       shoppers: "{n} shoppers",
       visitors: "{n} visitors",
-      countsAsShopLots: "Counts as ~{n} shop lots",
+      countsAsShopLots: "Counts as ~{n} commercial lots",
       countsAsIndustryLots: "Counts as ~{n} industry lots",
       jobsFor: "jobs for ~{n} residents",
       pcCost: "{n} political capital",

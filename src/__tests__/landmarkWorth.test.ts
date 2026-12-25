@@ -16,7 +16,7 @@ describe('landmark worth', () => {
       const line = landmarkWorth({ kind, zone: row.zone, capacity: row.capacity });
       if (row.zone === 'R') { expect(line).toBeNull(); continue; }
       const lv = landmarkLevels(row), lots = (lv.jobs + (row.zone === 'C' ? lv.shops : 0)) / levelWeight(3);
-      if (lots >= 1) expect(line).toMatch(row.zone === 'C' ? /shop lots/ : /industry lots/);
+      if (lots >= 1) expect(line).toMatch(row.zone === 'C' ? /commercial lots/ : /industry lots/);
       if (row.capacity.jobs) {
         const res = row.capacity.jobs / BALANCE.demand.jobsPerResident;
         const digits = Number(line!.match(/jobs for ~([\d,]+)/)![1].replace(/,/g, ''));
