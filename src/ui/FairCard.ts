@@ -9,7 +9,7 @@
 import type { World } from '../sim/World';
 import {
   bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, visitorsIn, bigSessionOn,
-  tallyShare, tallyStuck, tallyJam,
+  tallyShare, tallyStuck, tallyJam, tallyWalk,
 } from '../sim/bigEvents';
 import { t } from '../i18n';
 import { eventOn } from '../sim/eventDays';
@@ -99,12 +99,15 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     if (done.length) line(done.map((x, k) => t('ui.fair.dayMedal', { n: k + 1, medal: t('ui.fair.medal.' + x.medal) })).join(' · '));
     if (tal && tal.judged > 0) {
       line(t('ui.fair.score', { fill: pct(tallyShare(tal)), stuck: (tallyStuck(tal) * 100).toFixed(1) + '%', jam: pct(tallyJam(tal)) }));
+      if (tallyWalk(tal) >= 0.005) line(t('ui.fair.byTrain', { pct: pct(tallyWalk(tal)) }));
     }
   } else {
     if (e.medal === null) line(t('ui.fair.calledOff'));
     else {
       line(t('ui.fair.result', { medal: t('ui.fair.medal.' + e.medal) }));
       line(t('ui.fair.reward', { pc: pcAmount(e.pcReward), days: Math.max(0, Math.ceil((e.payoffUntil - world.tick) / BALANCE.ticksPerDay)) }));
+      const walk = e.tallies.reduce((sum, x) => sum + tallyWalk(x), 0) / Math.max(1, e.tallies.length);
+      if (walk >= 0.005) line(t('ui.fair.byTrain', { pct: pct(walk) }));   // the station paying off
       if (e.cause) line(t('ui.fair.cause.' + e.cause));   // what cost the most: what to fix next time
     }
   }

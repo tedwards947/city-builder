@@ -594,6 +594,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         roadJoin: "场地的道路还没接上城市道路网",
       },
       walkHint: "{n} 格内有车站，游客就能步行入场。",
+      byTrain: "{pct} 的游客坐火车来，步行入场。",
       daysLeft: "还有 {n} 天开幕",
       place: "放置场地",
       open: "开幕",

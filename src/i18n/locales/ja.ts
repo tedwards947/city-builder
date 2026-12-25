@@ -408,6 +408,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         roadJoin: "会場の道路が市の道路網につながっていません",
       },
       walkHint: "{n} マス以内に駅があれば、来場者は歩いて入れます。",
+      byTrain: "来場者の {pct} が電車で来て歩いて入場しました。",
       daysLeft: "開催まであと {n} 日",
       place: "会場を配置",
       open: "祭りを開催",

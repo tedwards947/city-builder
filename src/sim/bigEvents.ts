@@ -102,6 +102,8 @@ export interface SessionTally {
   jamSum: number;
   /** Of that jammed travel, the share within jamRing tiles of the venue (the streets by the gate), summed likewise. */
   nearSum?: number;
+  /** The share of the visitors setting out who walked in from a station, summed over the passes (÷ judged = the mean). */
+  walkSum?: number;
   /** The venue or its last road went while the session was on: the session is bronze (a missing fair can't do well). */
   lost?: boolean;
   medal: Medal | null;
@@ -397,7 +399,12 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
     jammedAll += over;
     if (ring.has(i)) { crowdNear += v; jammedNear += over; }
   }
-  if (crowdNear > 0) tally.jamSum += jammedNear / crowdNear;
+  // Visitors who walked in from a station were held up by no road: the jam is the drivers' (engine, #1051: at a site
+  // where 86% walked in, the 14% still driving decided the medal on their own).
+  const walked = Math.max(0, t.rail.eventWalkIn ?? 0), setOut = Math.max(walked, field.demand);
+  const walkShare = setOut > 0 ? walked / setOut : 0;
+  tally.walkSum = (tally.walkSum ?? 0) + walkShare;
+  if (crowdNear > 0) tally.jamSum += (jammedNear / crowdNear) * (1 - walkShare);
   tally.nearSum = (tally.nearSum ?? 0) + (jammedAll > 0 ? jammedNear / jammedAll : 0);
   // The crowd's scale, once per event: about wantShare × the places set out (fewer in a small city), so the people a
   // full fairground would turn away aren't on its streets.
@@ -429,6 +436,11 @@ export function tallyStuck(t: SessionTally): number {
 /** The mean share of the crowd's road travel spent in a jam, over the passes judged so far. */
 export function tallyJam(t: SessionTally): number {
   return t.judged > 0 ? t.jamSum / t.judged : 0;
+}
+
+/** The mean share of the visitors setting out who came by train and walked in from a station. */
+export function tallyWalk(t: SessionTally): number {
+  return t.judged > 0 ? (t.walkSum ?? 0) / t.judged : 0;
 }
 
 /** Of the jammed travel, the mean share by the gate (within jamRing tiles of the venue). */
