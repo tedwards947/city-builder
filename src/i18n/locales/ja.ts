@@ -405,6 +405,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       target: {
         fairground: "フェア会場（6×6）を建てる",
         road: "隣に道路か大通り",
+        roadJoin: "会場の道路が市の道路網につながっていません",
       },
       walkHint: "{n} マス以内に駅があれば、来場者は歩いて入れます。",
       daysLeft: "開催まであと {n} 日",
@@ -426,6 +427,12 @@ export const ja: DeepPartial<TranslationSchema> = {
       result: "フェア終了：{medal}。",
       reward: "+◆ {pc}。あと {days} 日、来訪者の消費と周辺の地価が上がります。",
       calledOff: "中止：会場がありませんでした。入札金は戻りません。",
+      cause: {
+        coped: "道路は人出をさばききりました。",
+        gate: "来場者の多くは会場入口付近の道路で足止めされました。会場への道を増やすか、6 マス以内に駅を置くと改善します。",
+        way: "来場者の多くは会場から離れた道中で足止めされました。バイパス、広い道路、または駅が役立ちます。",
+        stuck: "来場者の通り道沿いの住民が出かけられませんでした。住宅の並ぶ道路から人出をそらしましょう。",
+      },
     },
     toast: {
       eventStartedTitle: "キックオフ",
@@ -445,6 +452,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       fairBronzeMsg: "フェアは銅賞：+◆ {pc}。次は会場への道を良くしよう。",
       fairOffTitle: "フェア中止：会場なし",
       fairOffMsg: "入札金は戻りません。のちほど再入札できます。",
+      eventOn: "フェア開催中：会場と入口の道路は終了まで撤去できません。",
       eventDayFans: "{wanted} 人中 {arrived} 人のファンが試合に来ました。",
       eventDayStuck: " {n} 人の住民が渋滞に巻き込まれました（◆{pc} の損失）。",
       eventDayDeclined: " {n} 軒の住宅がレベルを 1 下げました。",

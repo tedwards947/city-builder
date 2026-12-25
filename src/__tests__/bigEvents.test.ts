@@ -24,7 +24,7 @@ const shippedGateways = { ...LE.gateways };
 const DEF: BigEventDef = {
   kind: 'fair', minPopulation: 0, bidMoney: () => 1000, bidPcShare: 0.1, prepDays: 10, repeatDays: 30, repeatPcMult: 0.5,
   sessions: [{ ticks: 64, ramp: 16, drain: 16 }, { ticks: 64, ramp: 16, drain: 16 }], breakTicks: 32,
-  venueKinds: [BUILDING_STADIUM_SMALL], seats: () => 300, fanScale: 1, touristFans: 0,
+  venueKinds: [BUILDING_STADIUM_SMALL], seats: () => 300, fanScale: 1, wantShare: 1.1, touristFans: 0,
   targets: (w) => [{ key: 'venue', done: w.buildings.some((b) => b.kind === BUILDING_STADIUM_SMALL) }],
   medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.15 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.35 } },
   jamRing: 4,

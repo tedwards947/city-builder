@@ -232,7 +232,9 @@ export class ToastPanel {
       const where = p.tx >= 0 ? tile(p.tx, p.ty) : undefined;
       if (p.medal === null) { this.showToast(t('ui.toast.fairOffTitle'), t('ui.toast.fairOffMsg'), 'warning', where); return; }
       const key = p.medal === 'gold' ? 'Gold' : p.medal === 'silver' ? 'Silver' : 'Bronze';
-      this.showToast(t(`ui.toast.fair${key}Title`), t(`ui.toast.fair${key}Msg`, { pc: pcAmount(p.pc), days: p.boostDays }), p.medal === 'bronze' ? 'warning' : 'info', where);
+      const cause = this.world?.bigEvent?.cause;   // what cost the most, so the player knows what to fix next time
+      const msg = t(`ui.toast.fair${key}Msg`, { pc: pcAmount(p.pc), days: p.boostDays }) + (cause && cause !== 'coped' ? ' ' + t('ui.fair.cause.' + cause) : '');
+      this.showToast(t(`ui.toast.fair${key}Title`), msg, p.medal === 'bronze' ? 'warning' : 'info', where);
     };
     this.handlers['powerShortage'] = (p: CityEvents['powerShortage']) => {
       this.showToast(t('ui.toast.resourceShortage'), t('ui.toast.powerDemandExceeds', { deficit: p.deficit }), 'alert');

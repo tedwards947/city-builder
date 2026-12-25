@@ -13,7 +13,7 @@
 // Numbers: first tuning on 19k–56k cities (Balance Lab, 2026-12-25; docs/EVENT_SYSTEM.md "County fair: first tuning").
 
 import { registerBigEvent, bigEventVenue, bigEventDef, type BigEventDef } from './bigEvents';
-import { BUILDING_FAIRGROUND } from './constants';
+import { BUILDING_FAIRGROUND, ZONE_R } from './constants';
 import { DAYS_PER_YEAR } from './established';
 import type { World } from './World';
 
@@ -31,6 +31,10 @@ export const COUNTY_FAIR = {
   drain: 40,
   breakTicks: 100,
   seatsMin: 400,
+  /** At most this many places, whatever the city's size: what the streets round a 6×6 can take with good planning. */
+  seatsMax: 600,
+  /** About this many set out for each place (the rest stay home instead of filling the streets). */
+  wantShare: 1.1,
   seatsPerResident: 0.02,   // Balance Lab 2026-12-25: at 3% a 55k city's fair stuck 8–9% of its residents; at 2% gold is reachable at 19k–49k with a good site
   fanScale: 1.5,
   touristFans: 60,
@@ -51,18 +55,19 @@ export const FAIR_DEF: BigEventDef = {
   sessions: Array.from({ length: F.days }, () => ({ ticks: F.dayTicks, ramp: F.ramp, drain: F.drain })),
   breakTicks: F.breakTicks,
   venueKinds: [BUILDING_FAIRGROUND],
-  seats: (world) => Math.max(F.seatsMin, Math.round(F.seatsPerResident * world.stats.population)),
+  seats: (world) => Math.min(F.seatsMax, Math.max(F.seatsMin, Math.round(F.seatsPerResident * world.stats.population))),
+  wantShare: F.wantShare,
   fanScale: F.fanScale,
   touristFans: F.touristFans,
   targets: (world: World) => {
     const { venue, roads } = bigEventVenue(world, FAIR_DEF);
     return [
       { key: 'fairground', done: venue !== null },
-      { key: 'road', done: roads.length > 0 },
+      { key: roads.length > 0 && !joinsTheCity(world, roads) ? 'roadJoin' : 'road', done: roads.length > 0 && joinsTheCity(world, roads) },
     ];
   },
-  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.15 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.35 } },
-  jamRing: 4,
+  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.15 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
+  jamRing: 8,
   rewards: {
     gold: { pcShare: 0.3, spending: 1.5, lift: 20 },
     silver: { pcShare: 0.2, spending: 1.25, lift: 12 },
@@ -71,5 +76,32 @@ export const FAIR_DEF: BigEventDef = {
   boostDays: F.boostDays,
   liftRadius: F.liftRadius,
 };
+
+const joinCache = new WeakMap<World, { edits: number; roads: readonly number[]; joined: boolean }>();
+
+/**
+ * Whether the fairground's roads join the city: one of them is on the road network that serves the most homes (the
+ * network's pieces are NetworkSystem's roadNet). A fairground on a road of its own, or on a far hamlet's, does not.
+ */
+export function joinsTheCity(world: World, roads: readonly number[]): boolean {
+  const c = joinCache.get(world);
+  if (c && c.edits === world.grid.edits && c.roads === roads) return c.joined;
+  const L = world.layers, net = L.roadNet, { width, height } = world.grid;
+  const homes = new Map<number, number>();
+  const { zoned, zonedCount } = world.index;
+  for (let q = 0; q < zonedCount; q++) {
+    const i = zoned[q];
+    if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0) continue;
+    const x = i % width;
+    for (const n of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < width * (height - 1) ? i + width : -1]) {
+      if (n >= 0 && L.roadClass[n] !== 0 && net[n] !== 0) { homes.set(net[n], (homes.get(net[n]) ?? 0) + 1); break; }
+    }
+  }
+  let best = 0, most = 0;
+  for (const [id, n] of homes) if (n > most) { most = n; best = id; }
+  const joined = most > 0 && roads.some((r) => net[r] === best);
+  joinCache.set(world, { edits: world.grid.edits, roads, joined });
+  return joined;
+}
 
 if (!bigEventDef('fair')) registerBigEvent(FAIR_DEF);

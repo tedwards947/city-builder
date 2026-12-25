@@ -486,7 +486,8 @@ export class TransitSystem {
       if (rails) h = Math.imul(h ^ world.railVersion, 0x9e3779b1);
       const width = world.grid.width;
       for (const b of world.buildings) {
-        if (!(rails && (platformLevel(b.kind) !== 0 || rampLevel(b.kind) !== 0)) && !(freeways && isFreewayPiece(b.kind))) continue;
+        // The fairground too (sim/countyFair.ts, debug only): the stations near it get their walking links when it is placed.
+        if (!(rails && (platformLevel(b.kind) !== 0 || rampLevel(b.kind) !== 0 || b.kind === BUILDING_FAIRGROUND)) && !(freeways && isFreewayPiece(b.kind))) continue;
         h = Math.imul(h ^ (b.ty * width + b.tx), 0x9e3779b1);
         h = Math.imul(h ^ (b.kind * 4 + ((b.rot ?? 0) & 3)), 0x85ebca6b);
         h ^= h >>> 15;
