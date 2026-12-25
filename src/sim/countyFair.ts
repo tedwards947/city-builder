@@ -75,7 +75,7 @@ export const FAIR_DEF: BigEventDef = {
       { key: roads.length > 0 && !joinsTheCity(world, roads) ? 'roadJoin' : 'road', done: roads.length > 0 && joinsTheCity(world, roads) },
     ];
   },
-  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.15 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
+  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
   jamRing: 8,
   rewards: {
     gold: { pcShare: 0.3, spending: 1.5, lift: 20 },
