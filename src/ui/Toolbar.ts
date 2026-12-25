@@ -763,6 +763,14 @@ export class Toolbar {
     return box;
   }
 
+  /** A tool's name, price and description, as its tooltip has them (ui/ToolHint.ts); null for no tool. */
+  hintFor(tool: Tool): { title: string; text: string } | null {
+    const item = toolbarItems().find((i) => i.tool === tool);
+    if (!item || tool === 'none') return null;
+    const tip = this.itemTip(item);
+    return { title: tip.cost ? `${tip.name} · ${tip.cost}` : tip.name, text: tip.desc ?? '' };
+  }
+
   private itemTip(item: ToolbarItem): TipText {
     const price = item.tool !== undefined ? toolPrice(item.tool) : {};
     const isRoad = item.tool !== undefined && (roadClassForTool(item.tool) !== undefined || trackLevelForTool(item.tool) !== undefined);   // track shares the roads' manual / auto setting
