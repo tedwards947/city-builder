@@ -29,13 +29,13 @@ export interface Seat { x: number; y: number; light: number }
 
 /** The painted red seats in a picture, spaced so a person fits on each, above row `below` (the lot's soil edge is reddish too). */
 export function findSeats(rgba: Uint8ClampedArray, w: number, h: number, below: number): Seat[] {
-  const red = (x: number, y: number): boolean => { const d = (y * w + x) * 4; return rgba[d + 3] > 200 && rgba[d] > 90 && rgba[d] > rgba[d + 1] * 1.8 && rgba[d] > rgba[d + 2] * 1.8; };
+  const red = (x: number, y: number): boolean => { const d = (y * w + x) * 4; return rgba[d + 3] > 200 && rgba[d] > 90 && rgba[d] > rgba[d + 1] * 1.5 && rgba[d] > rgba[d + 2] * 1.5; };
   const out: Seat[] = [], DX = 5, DY = 4;
   for (let row = 0, y = 2; y < Math.min(h - 2, below); y += DY, row++) {
     for (let x = 2 + (row & 1) * (DX >> 1); x < w - 2; x += DX) {
       let n = 0, sum = 0;
       for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (red(x + u, y + v)) { n++; sum += rgba[((y + v) * w + x + u) * 4]; }
-      if (n >= 14) out.push({ x, y, light: Math.min(1, sum / n / 190) });
+      if (n >= 8) out.push({ x, y, light: Math.min(1, sum / n / 190) });
     }
   }
   return out;
@@ -75,8 +75,8 @@ function fill(s: Stand, steps: number): void {
   s.seats.forEach((q, i) => {
     if (hash(i * 7 + 1) * STEPS >= steps) return;
     const x = q.x + hash(i * 3) - 0.5, y = q.y;
-    c.fillStyle = shade(HOME[hash(i * 5 + 2) * HOME.length | 0], q.light); c.fillRect(x - 1.7, y - 1.4, 3.4, 3.6);
-    c.fillStyle = shade(SKIN[hash(i * 11 + 3) * 3 | 0], q.light); c.fillRect(x - 1, y - 3.2, 2, 2);
+    c.fillStyle = shade(HOME[hash(i * 5 + 2) * HOME.length | 0], q.light); c.fillRect(x - 1.4, y - 0.8, 2.8, 2.6);
+    c.fillStyle = shade(SKIN[hash(i * 11 + 3) * 3 | 0], q.light); c.fillRect(x - 0.8, y - 2.2, 1.6, 1.6);
   });
   s.steps = steps;
   s.layer.slots[0]!.scaledFor = -1;   // scale it again from the new picture
@@ -155,5 +155,5 @@ export function drawPlazaFans(ctx: CanvasRenderingContext2D, p: PlazaPath, tile:
     person(ctx, xy[0], xy[1], h, q.look);
   }
   ctx.globalAlpha = was;
-  noteMotion(MOTION_FPS);
+  if (rate > 0 || walkers.length > 0) noteMotion(MOTION_FPS);
 }
