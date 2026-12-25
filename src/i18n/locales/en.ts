@@ -403,6 +403,7 @@ export const en: TranslationSchema = {
       target: {
         fairground: "Build a fairground (6×6)",
         road: "A street or avenue beside it",
+        roadJoin: "Its road doesn't join the city's streets yet",
       },
       walkHint: "A station within {n} tiles lets visitors walk in.",
       daysLeft: "{n} days to open it",
@@ -424,6 +425,12 @@ export const en: TranslationSchema = {
       result: "The fair is over: {medal}.",
       reward: "+◆ {pc}; busier visitors and higher land value nearby for {days} more days.",
       calledOff: "Called off: there was no fairground. The bid is not refunded.",
+      cause: {
+        coped: "The streets coped with the crowd.",
+        gate: "Most visitors were held up on the streets by the gate. More roads into the fairground, or a station within 6 tiles, would help.",
+        way: "Most visitors were held up on the way, away from the fairground. A bypass, wider streets or a station would help.",
+        stuck: "Residents beside the crowd's routes couldn't get out. Keep the visitors off streets lined with homes.",
+      },
     },
     toast: {
       eventStartedTitle: "Kick-off",
@@ -443,6 +450,7 @@ export const en: TranslationSchema = {
       fairBronzeMsg: "Bronze for the county fair: +◆ {pc}. Better roads to the fairground next time.",
       fairOffTitle: "FAIR CALLED OFF: NO FAIRGROUND",
       fairOffMsg: "The bid is not refunded. You can bid again later.",
+      eventOn: "The fair is on: its fairground and the roads at its gates stay until it ends.",
       eventDayFans: "{arrived} of {wanted} fans made the game.",
       eventDayStuck: " {n} residents were stuck in the traffic (−◆{pc}).",
       eventDayDeclined: " {n} homes lost a level.",

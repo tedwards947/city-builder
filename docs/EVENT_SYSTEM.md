@@ -33,17 +33,17 @@ A venue that's missing at the start, or lost during the event, doesn't stop it. 
 As the plan now says: scored on residents stuck and jam time near the venue, with the fill only a minimum. After each traffic pass of a session three things are counted:
 - **Visitors in:** the most in the seats at once, over the most who could be seated (`min(wanted, seats)`).
 - **Stuck:** the residents of homes beside a street the crowd has jammed (the stadium's rule, `stuckInEventJam`), as a share of the population, averaged over the passes.
-- **Jam time:** the share of the streets within 4 tiles of the venue (its gates left out: a crowd at the door is expected) that the crowd jams (at capacity, with the crowd alone filling it), averaged over the passes. The city's everyday congestion doesn't count.
+- **Jam:** the crowd's cars over capacity as a share of the crowd, on the roads within 8 tiles of the venue, with its gates left out (a crowd at the door is expected). Each road's overflow is counted up to the crowd's own cars on it. It is the same for a site with 4 roads near it or 34, and each fix brings it down: a wider street, more ways in, or a station (walkers put nothing on the roads). Averaged over the passes. (Engine's review of #1049.)
 
 Each session earns a medal:
 
-| Medal | Visitors in (minimum) | Residents stuck (mean) | Venue streets jammed (mean) |
+| Medal | Visitors in (minimum) | Residents stuck (mean) | Crowd over capacity (mean) |
 |---|---|---|---|
 | Gold | 75% | 0.5% or less | 15% or less |
-| Silver | 50% | 2% or less | 35% or less |
+| Silver | 50% | 2% or less | 40% or less |
 | Bronze | anything else (it always goes ahead) | | |
 
-**A full venue in a jammed city is bronze.** The result is the medal of the sessions' average (gold 3, silver 2, bronze 1; a half rounds up), so a bad first day can be made up.
+A day with no judged pass, or whose venue or road went, is bronze. **A full venue in a jammed city is bronze.** The result is the medal of the sessions' average (gold 3, silver 2, bronze 1; a half rounds up), so a bad first day can be made up.
 
 ## The card (rule 4)
 The fair's card lives in the request log (`ui/RequestLog.ts`), the same place the festival prototype had one.
@@ -97,3 +97,36 @@ Tuning changes:
 - **Jam time counts only the crowd's own jam,** not the city's everyday congestion: these cities are already at 57–127 mean congestion.
 
 Cost: no measurable change per tick (the fair is the stadium's market, with different doors).
+
+## County fair: second tuning (engine's review of #1049)
+Fixes from the review:
+- The fairground and its gate roads can't be bulldozed while a fair runs. A day nobody could judge is bronze. There's no land value lift without a venue.
+- The jam score is the crowd's cars over capacity near the venue, not a share of the tiles.
+- **The crowd is capped at 600 places**: 2% of residents, at least 400, at most 600. The number who set out is about 1.1× the places, so people a full fairground would turn away stay home.
+- A fairground whose road doesn't join the streets that serve most homes doesn't tick its road target. The card says why.
+- The result names what cost the most: the gate, the way there, or residents stuck.
+- A fair saved with `?debug` and loaded without it is dropped quietly.
+- A fairground now gets its stations' walking links when it's placed. Before, it waited for the next road edit.
+
+Setup: one fair per player per city, from a bid on a real save.
+- **A, careless:** the free site nearest the middle.
+- **B, sensible:** a site with several road sides, few homes and little to clear, within about 60 tiles of the middle.
+- **C:** B, with every street within 4 tiles widened to an avenue.
+- **D:** B, with new streets on all four sides of the fairground.
+- **E:** B, with a station within 6 tiles.
+- **F:** E plus avenues.
+- **G:** B plus new streets plus avenues.
+
+| City | A careless | B sensible | C +avenues | D +access | E station | F station+avenues | G access+avenues |
+|---|---|---|---|---|---|---|---|
+| 19k | bronze | bronze | bronze | silver | bronze | bronze | silver |
+| 35k | gold | bronze | bronze | silver | bronze | bronze | gold |
+| 49k | gold | gold | gold | gold | bronze | silver | gold |
+| 101k lab | bronze | bronze | bronze | bronze | bronze | bronze | bronze |
+| Owner's 126k | gold | silver | gold | silver | silver | gold | gold |
+
+What it shows:
+- **More ways in is the fix that works:** new streets on the fairground's sides take the crowd over capacity down by a third to a half, as in the 35k city (51% → 25%). Avenues alone take off only a few points. The two together reach gold in three of the five cities.
+- **The careless player can be lucky.** In the dense 35k, 49k and 126k cities there are only 5 to 24 free 6×6 sites. The one "nearest the middle" is out at the edge, by a station, or among few homes, so it does well. A real careless player would clear a block in the middle.
+- **Station sites mostly don't help:** the station within 6 tiles is often on a line that carries few fair-goers. That's an open question for engine.
+- **The 101k lab city stays at bronze:** its free sites are all about 65 tiles out, and about 55% of the crowd is over capacity whatever is built there.

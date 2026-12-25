@@ -287,6 +287,7 @@ export interface TranslationSchema {
       target: {
         fairground: string;
         road: string;
+        roadJoin: string;
       };
       walkHint: string;
       daysLeft: string;
@@ -308,6 +309,12 @@ export interface TranslationSchema {
       result: string;
       reward: string;
       calledOff: string;
+      cause: {
+        coped: string;
+        gate: string;
+        way: string;
+        stuck: string;
+      };
     };
     toast: {
       eventStartedTitle: string;
@@ -327,6 +334,7 @@ export interface TranslationSchema {
       fairBronzeMsg: string;
       fairOffTitle: string;
       fairOffMsg: string;
+      eventOn: string;
       eventDayFans: string;
       eventDayStuck: string;
       eventDayDeclined: string;
