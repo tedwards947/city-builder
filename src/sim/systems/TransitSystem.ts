@@ -209,6 +209,7 @@ export class TransitSystem {
   private _heapId!: Int32Array;
   private _heapSize = 0;
   // The bucket queue (TransitSystem.floodQueue = 'bucket', the default): see _qPush.
+  private _sortKey = new Float32Array(0);     // the travel times in `order`'s order, for the sort after a bucket flood
   private _bHead: Int32Array | null = null;   // per bucket: its first entry, -1 = empty
   private _bNext = new Int32Array(0);         // per entry: the next in its bucket
   private _bId = new Int32Array(0);
@@ -1478,6 +1479,25 @@ export class TransitSystem {
       count = this._floodRun(dist, parent, order, count, split ? TransitSystem.floodPopsAStep : Infinity);
       if (this._heapSize === 0 && this._bLive === 0) break;
       yield;
+    }
+    // The bucket queue lists a bucket's nodes in any order, but the sweep needs `order` by travel time: it hands a
+    // stream to EVERY nearer neighbour, not only the parent, and one listed later has had its turn, so the stream
+    // was left there (2026-12-25: 1–12% of a market's trips never reached a door). An insertion sort: `order` runs
+    // from bucket to bucket in order already, so no node moves further than the length of its own bucket. Nodes
+    // with the same time keep their order.
+    if (TransitSystem.floodQueue === 'bucket') {
+      // The times are copied out in `order`'s order first, so the sort reads memory in a row.
+      let key = this._sortKey;
+      if (key.length < count) key = this._sortKey = new Float32Array(order.length);
+      for (let k = 0; k < count; k++) key[k] = dist[order[k]];
+      for (let k = 1; k < count; k++) {
+        const d = key[k];
+        if (!(key[k - 1] > d)) continue;
+        const node = order[k];
+        let j = k - 1;
+        for (; j >= 0 && key[j] > d; j--) { key[j + 1] = key[j]; order[j + 1] = order[j]; }
+        key[j + 1] = d; order[j + 1] = node;
+      }
     }
     if (spare) {
       // Whole: swap it in. What the field held becomes the spare for the next flood.

@@ -157,6 +157,9 @@ export interface WorldSnapshot {
   eventClock?: { start: number; n: number; judged: number; wanted: number; arrived: number; stuckNow: number; pc: number; pcOwed: number; byTrain?: number; fares?: number };
   /** The last event's result (sim/eventDays.ts). Added without a version bump: missing = none yet. */
   lastEvent?: { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number; smooth?: boolean; reward?: number; byTrain?: number; fares?: number };
+  /** world.bigEvent and world.bigEventLog (sim/bigEvents.ts). Added without a version bump: missing = none, as every save before them. */
+  bigEvent?: import('../sim/bigEvents').BigEventState;
+  bigEventLog?: Partial<Record<import('../sim/bigEvents').BigEventKind, import('../sim/bigEvents').BigEventRecord>>;
   /**
    * Never saved: set by an upgrade step (migrate) that changed something the
    * player should be told about, and shown once after the load (World.loadNotes).

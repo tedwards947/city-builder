@@ -41,9 +41,11 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 
 ## After 1.0
 
+**1.1 is events** (owner, 2026-12-25): the county fair, the marathon and the Herculean Games. The plan is in EVENTS_DESIGN.md.
+
 **First up:**
 - **Toolbar fixes** (ENG2): every button on screen on laptop-size windows, tool lists on screen on a sideways phone, "View" renamed "Move", and the traffic color key fitting a phone. The owner sees screenshots before it merges.
-- **Landmark visitors** (row 17): pull 20, a limit per door and the visitor-loss bug, then ENG3 rechecks jams, shops and jobs. The owner decides.
+- **Landmark trips** (row 17): pull 20, a limit per door and the visitor-loss bug, then ENG3 rechecks jams, shops and jobs. The owner decides.
 - **A rider limit on every station,** shown in its panel: an idea, only if one stadium station feels too easy in play. ENG3 tests it first.
 
 **Resident requests feel like noise** (owner, 2026-12-24: "largely noise", but not worth holding 1.0 for). The playtest city had about 100 in 6,800 ticks, nearly two a minute at 1×. Start with how often they come (#934 made them resolve faster) before redesigning them.
