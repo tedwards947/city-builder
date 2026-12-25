@@ -23,6 +23,7 @@ import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
 import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, isSeaportKind, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
+import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise } from './inFront';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
@@ -256,9 +257,6 @@ const FREEWAY_PULSE_MS = 1400;
 const PROBLEM_SMALL_PIN_MIN_TILE = 10;
 const PROBLEM_PIN_REFRESH_MS = 400;
 const BADGE_KINDS: readonly BadgeKind[] = ['crime', 'health', 'power', 'water', 'commute', 'cutoff', 'road', 'death', 'freeway'];
-
-/** How many rows behind a building its upper floors can reach on screen (a 26-floor tower rises about 2.4 tiles). */
-const IN_FRONT_ROWS = 3;
 
 export class CanvasRenderer {
   readonly ctx: CanvasRenderingContext2D;
@@ -679,8 +677,8 @@ export class CanvasRenderer {
         if (isLotAnchor(lotQ) && dev > 0) markerQueue.push(i, sxi, syi);
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
-        // In a cached chunk the sprite is already on screen: it is only picked to be put back over track in front.
-        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !this._trackBehind(world, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i);
+        // In a cached chunk the sprite is already on screen: it is only picked to be put back over track or a freeway behind it.
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i);
         if (cached && !big && !merged && building === BUILDING_NONE && zone !== ZONE_NONE && dev > 0) markerQueue.push(i, sxi, syi);
 
         if (clay && cached) {
@@ -920,30 +918,26 @@ export class CanvasRenderer {
    * seen and clicked.
    */
   /**
-   * Train track and its trains are drawn after the lots, so a tall building in front of track (south of it) would show
-   * the track and trains over its upper floors (owner saw elevated track across a tower). Each building with track in
-   * the rows just behind it is noted here, and redrawn by _redrawInFront once the trains are down, clipped to the track.
+   * Track, trains and freeways are drawn after the lots, so a tall building in front of them (south of them) would show
+   * them over its upper floors (owner saw elevated track across a tower, and a freeway across the Grand Hotel). Each
+   * building with one in the rows just behind it is noted here, and redrawn by _redrawInFront, clipped to it.
    */
   private _noteInFront(world: World, x0: number, x1: number, row: number, draw: () => void): void {
-    const W = world.grid.width, rail = world.layers.rail;
-    for (let r = Math.max(0, row - IN_FRONT_ROWS); r < row; r++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
-      if (rail[r * W + x] & (RAIL_GROUND | RAIL_ELEVATED)) { this._inFront.push({ x0, x1, row, draw }); return; }
-    }
+    if (lateBehind(world, x0, x1, row)) this._inFront.push({ x0, x1, row, draw });
   }
 
-  /** Redraws the noted buildings over the track and trains behind them, clipped to those track tiles above the building's own front row. */
+  /** Redraws the noted buildings over the track, trains and freeways behind them, clipped to those tiles above the building's own front row. */
   private _redrawInFront(ctx: CanvasRenderingContext2D, world: World, camera: Camera, ts: number): void {
     if (this._inFront.length === 0) return;
-    const W = world.grid.width, rail = world.layers.rail;
+    const W = world.grid.width;
     const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
     for (const f of this._inFront) {
       ctx.save(); ctx.beginPath();
       for (let r = Math.max(0, f.row - IN_FRONT_ROWS); r < f.row; r++) for (let x = Math.max(0, f.x0); x <= Math.min(W - 1, f.x1); x++) {
-        const m = rail[r * W + x];
-        if (!(m & (RAIL_GROUND | RAIL_ELEVATED))) continue;
-        // Up the page far enough for a train on the deck and the station canopy (elevated), or a train (ground).
-        const up = (m & RAIL_ELEVATED ? 0.65 : 0.3) * ts;
-        ctx.rect(X(x), Y(r) - up, X(x + 1) - X(x), Y(r + 1) - Y(r) + up);
+        const up = lateRise(world, r * W + x) * ts;
+        if (up > 0) ctx.rect(X(x), Y(r) - up, X(x + 1) - X(x), Y(r + 1) - Y(r) + up);
+        // The shadow a freeway on the tile to the left throws across this one.
+        else if (x > 0 && castsFreewayShadow(world, r * W + x - 1)) ctx.rect(X(x), Y(r), Math.ceil(FREEWAY_SHADOW * ts), Y(r + 1) - Y(r));
       }
       ctx.rect(0, 0, 0, 0);
       ctx.clip();
@@ -1767,13 +1761,6 @@ export class CanvasRenderer {
     for (const la of now) touch(la);
     old.clear();
     for (const la of now) old.add(la);
-  }
-
-  /** Whether ground or elevated track lies in the rows just behind (tx, ty): a building there is redrawn over passing trains. */
-  private _trackBehind(world: World, tx: number, ty: number): boolean {
-    const W = world.grid.width, rail = world.layers.rail;
-    for (let r = Math.max(0, ty - IN_FRONT_ROWS); r < ty; r++) if (rail[r * W + tx] & (RAIL_GROUND | RAIL_ELEVATED)) return true;
-    return false;
   }
 
   /** Whether anything of the standing layer is on the tiles at (tx−1..tx+1, ty): a tree or a lot. */
