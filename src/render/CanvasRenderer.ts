@@ -10,6 +10,7 @@
 
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { drawFairground } from './clay/fairArt';
+import { drawFairPin } from './clay/fairPin';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { drawFireArrow, drillFireTile, fireArrowAt } from './fireArrow';
@@ -442,6 +443,7 @@ export class CanvasRenderer {
 
     // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
     drawLeisurePins(ctx);
+    drawFairPin(ctx);
 
     // 2c'. The Vibe view: the map dimmed, each district in the colour of its character (render/districtMap.ts).
     const districtView = overlay === 'vibe' && districtViewOn() && !bare && !underground;
