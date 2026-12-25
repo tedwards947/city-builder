@@ -97,7 +97,7 @@ export interface ClaySprite {
   readonly id: string;
   readonly vibe: ClayVibe;
   readonly meta: ClaySpriteMeta;
-  readonly image: HTMLImageElement;
+  readonly image: HTMLImageElement | HTMLCanvasElement;
   readonly emitters: Emitter[] | undefined;
   /** Zone sprites can be dressed; civic buildings (null) are drawn as painted. */
   readonly zone: LotZone | null;
@@ -285,6 +285,14 @@ export function clayTreeImage(name: TreeName): HTMLImageElement | undefined {
 /** A leisure building's clay sprite (public/sprites/clay/leisure/<name>.png, clay/leisureArt.ts), or undefined until it has loaded. */
 export function leisureClaySprite(name: string): ClaySprite | undefined {
   return sprites.get('leisure/' + name);
+}
+
+/** A sprite for a picture its own module makes or loads, drawn as it is by drawClaySprite. */
+export function plainClaySprite(id: string, image: HTMLImageElement | HTMLCanvasElement, meta: ClaySpriteMeta): ClaySprite {
+  return {
+    id, vibe: '', meta, image, emitters: undefined, zone: null, level: 1, pixels: null, lot: null, prepared: false,
+    slots: [{ source: image, scaled: null, scaledFor: -1, dressed: false, waitingForTrees: 0 }],
+  };
 }
 
 /** The sprite for a building on several tiles, or undefined if it has none or it has not loaded. Draw it with `tile` = the footprint's side. */
