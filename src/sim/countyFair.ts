@@ -10,7 +10,7 @@
 //   fans a level. The medal pays PC, more visitor spending and a land value lift for `boostDays`; a repeat pays
 //   half the PC, and the fairground can host again `repeatDays` after a fair ends.
 //
-// Placeholder numbers (ENGINEER 3 tunes them on 20k–50k cities).
+// Numbers: first tuning on 19k–56k cities (Balance Lab, 2026-12-25; docs/EVENT_SYSTEM.md "County fair: first tuning").
 
 import { registerBigEvent, bigEventVenue, bigEventDef, type BigEventDef } from './bigEvents';
 import { BUILDING_FAIRGROUND } from './constants';
@@ -30,8 +30,8 @@ export const COUNTY_FAIR = {
   ramp: 40,
   drain: 40,
   breakTicks: 100,
-  seatsMin: 600,
-  seatsPerResident: 0.03,
+  seatsMin: 400,
+  seatsPerResident: 0.02,   // Balance Lab 2026-12-25: at 3% a 55k city's fair stuck 8–9% of its residents; at 2% gold is reachable at 19k–49k with a good site
   fanScale: 1.5,
   touristFans: 60,
   boostDays: 120,

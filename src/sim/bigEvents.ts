@@ -75,7 +75,7 @@ export interface BigEventDef {
    * anything else.
    */
   medals: { gold: { fill: number; stuck: number; jam: number }; silver: { fill: number; stuck: number; jam: number } };
-  /** The venue's streets: road tiles within `jamRing` tiles of it. Jam time is the mean share of them the crowd jams (at capacity, the crowd alone filling it). */
+  /** The venue's streets: road tiles within `jamRing` tiles of it, its gates left out. Jam time is the mean share of them the crowd jams (at capacity, the crowd alone filling it). */
   jamRing: number;
   rewards: Record<Medal, BigEventReward>;
   boostDays: number;
@@ -198,12 +198,13 @@ export function bigEventVenue(world: World, def: BigEventDef): { venue: Building
 
 const ringCache = new WeakMap<World, { edits: number; kind: BigEventKind; ring: number[] }>();
 
-/** Road tiles within def.jamRing tiles of the venue (its streets, for jam time). */
+/** Road tiles within def.jamRing tiles of the venue (its streets, for jam time), leaving out its gates: a crowd at the door is expected. */
 export function venueRing(world: World, def: BigEventDef): number[] {
   let c = ringCache.get(world);
   if (!c || c.edits !== world.grid.edits || c.kind !== def.kind) {
-    const { venue } = bigEventVenue(world, def);
+    const { venue, roads: gates } = bigEventVenue(world, def);
     const ring: number[] = [];
+    const gate = new Set(gates);
     if (venue) {
       const { width, height } = world.grid;
       let x0 = width, y0 = height, x1 = -1, y1 = -1;
@@ -213,7 +214,7 @@ export function venueRing(world: World, def: BigEventDef): number[] {
       }
       const R = def.jamRing, rc = world.layers.roadClass;
       for (let y = Math.max(0, y0 - R); y <= Math.min(height - 1, y1 + R); y++) {
-        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (isAccessRoad(rc[y * width + x])) ring.push(y * width + x);
+        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (isAccessRoad(rc[y * width + x]) && !gate.has(y * width + x)) ring.push(y * width + x);
       }
     }
     c = { edits: world.grid.edits, kind: def.kind, ring };

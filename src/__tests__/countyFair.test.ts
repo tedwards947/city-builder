@@ -79,11 +79,12 @@ describe('county fair', () => {
   });
 
   it('a crowd bigger than its one street can carry: stuck homes and jam time give bronze', () => {
-    town(30);
+    town(30, 600);                                                        // the town's own 600 residents
+    registerBigEvent({ ...FAIR_DEF, minPopulation: 0 });
     expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
     bidBigEvent(w, 'fair'); startBigEvent(w);
     run(COUNTY_FAIR.days * COUNTY_FAIR.dayTicks + (COUNTY_FAIR.days - 1) * COUNTY_FAIR.breakTicks + 2);
-    expect(w.bigEvent!.tallies.every((t) => t.jamSum / t.judged > 0.35)).toBe(true);
+    expect(w.bigEvent!.tallies.every((t) => t.jamSum > 0 && t.stuckSum / t.judged / t.pop > 0.02)).toBe(true);
     expect(w.bigEvent!.medal).toBe('bronze');
   });
 });

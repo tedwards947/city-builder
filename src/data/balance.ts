@@ -388,7 +388,7 @@ export const BALANCE = {
       21: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 40, radius: 4 }, countsAsPark: false, capacity: 20,  appeal: 15, pull: 6,  ticket: 0, shopShare: 0.5 }, // plaza / monument: the biggest lift
       22: { category: 'unique', unlockPopulation: 2000,  pcCost: 100, landValue: { bonus: 15, radius: 4 }, countsAsPark: false, capacity: 60,  appeal: 50, pull: 20, ticket: 3.5, shopShare: 0 }, // museum
       23: { category: 'unique', unlockPopulation: 10000, pcCost: 200, landValue: { bonus: 5,  radius: 3 }, countsAsPark: false }, // stadium: only a little; it is a destination on event days only (part 4)
-      104: { category: 'parks',  unlockPopulation: 20000, pcCost: 0,   landValue: { bonus: 30, radius: 5 }, countsAsPark: true }, // the fairground: a park between fairs (sim/countyFair.ts), no everyday visitors
+      104: { category: 'unique', unlockPopulation: 20000, pcCost: 0,   landValue: { bonus: 30, radius: 5 }, countsAsPark: true }, // the fairground: a park between fairs (sim/countyFair.ts), no everyday visitors
       101: { category: 'unique', unlockPopulation: 10000, pcCost: 200, landValue: { bonus: 5,  radius: 3 }, countsAsPark: false }, // stadium, 6×6 (23 is the 4×4 one of older saves: the same row)
       24: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 4 }, countsAsPark: true,  capacity: 14,  appeal: 12, pull: 2,  ticket: 0, shopShare: 0.5 }, // 2×2 park
       25: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // lido (as the beach park until tuned)
