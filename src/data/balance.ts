@@ -260,6 +260,10 @@ export const BALANCE = {
   //   visitorsPerTrip  A landmark's `visitors` capacity ÷ this = the visitor trips a tick it can take.
   //   visitorIncome    Money per visitor trip it takes, per tick (trade, not tax), as the airport's passengers pay.
   landmarks: {
+    // A station within leisure.event.walk.tiles of a landmark lets its workers, shoppers and visitors get off and walk
+    // in to its gates, loading no street (TransitSystem "Walking in"; owner 2026-12-26: fill landmarks by train, not by
+    // a pull on drivers, which jammed their districts). 1 = on, 0 = off. A landmark with no station near is unchanged.
+    stationWalk: 1,
     visitorsPerTrip: 10,
     visitorIncome: 2,
     kinds: {

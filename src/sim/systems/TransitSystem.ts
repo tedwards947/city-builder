@@ -92,6 +92,7 @@
 import { isAccessRoad, isLimitedAccess } from '../roadRules';
 import { doorTile, levelWeight } from '../lots';
 import { World } from '../World';
+import { isLandmarkKind, landmarkRow } from '../landmarks';
 import { runSteps, type Steps } from '../Scheduler';
 import { isEntryTile, openFreeways, freewayEntryLead, connectionLocked } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
@@ -303,7 +304,11 @@ export class TransitSystem {
   // station's ordinary way out onto its streets is closed to fans. What walks in is counted at the road gate
   // like any other fan (one pool of seats) and taken off that gate tile's traffic: walkers load no street.
   private _xWalk: number[] = [];    // per portal: ≥ 0 = a walking link, the time it adds to boardTime; −1 = not one
-  private _walkOn = false;          // the market under way is the stadium's fans, and there are walking links
+  private _xWalkTag: number[] = []; // per portal: 0 = a link to the stadium or fairground, 1 = to a landmark
+  private _walkTag = 0;             // which links the market under way may use: 0 the event's, 1 the landmarks' (jobs, shopping, visitors)
+  private _lmLinks = 0;             // how many landmark walking links there are
+  private _lmAt = new Float32Array(0);       // per gate road: trips that walked in to a landmark there, this iteration (all three markets)
+  private _walkOn = false;          // the market under way may use walking links (the stadium's fans; or a landmark's workers, shoppers and visitors)
   private _walkNode = new Uint8Array(0);     // 1 = a platform node with walking links
   private _walkNodes: number[] = [];         // those nodes (to clear the flags)
   private _walkIn = new Float32Array(0);     // per gate road: traffic that walked in on this sweep (not yet taken off the tile)
@@ -488,7 +493,7 @@ export class TransitSystem {
       for (const b of world.buildings) {
         // The stadium and the fairground too (sim/countyFair.ts, debug only): the stations near one get their walking
         // links when it is placed and lose them when it is cleared (a stadium built after its station had none until the next road edit).
-        if (!(rails && (platformLevel(b.kind) !== 0 || rampLevel(b.kind) !== 0 || isStadiumKind(b.kind) || b.kind === BUILDING_FAIRGROUND)) && !(freeways && isFreewayPiece(b.kind))) continue;
+        if (!(rails && (platformLevel(b.kind) !== 0 || rampLevel(b.kind) !== 0 || isStadiumKind(b.kind) || b.kind === BUILDING_FAIRGROUND || isLandmarkKind(b.kind))) && !(freeways && isFreewayPiece(b.kind))) continue;
         h = Math.imul(h ^ (b.ty * width + b.tx), 0x9e3779b1);
         h = Math.imul(h ^ (b.kind * 4 + ((b.rot ?? 0) & 3)), 0x85ebca6b);
         h ^= h >>> 15;
@@ -565,7 +570,7 @@ export class TransitSystem {
       this._railJam = new Float32Array(RAIL_SLOTS * n);
       this._railRamp = new Uint8Array(RAIL_SLOTS * n);
       this._xHead = new Int32Array(nn).fill(-1);
-      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xCount = 0;
+      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xWalkTag.length = 0; this._xCount = 0;
       this._stationPortals = 0; this._fwJoins = 0;
       this._crossings.length = 0;
       this._railCount = 0;
@@ -918,7 +923,7 @@ export class TransitSystem {
     const nb = this._nb, kind = this._railKind, cap = this._railCap;
     const data = this._data;
     if (this._xCount > 0 || this._railCount > 0) { this._xHead.fill(-1); kind.fill(0); cap.fill(0); this._railExtra.fill(0); this._railRamp.fill(0); }
-    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xCount = 0;
+    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xWalkTag.length = 0; this._xCount = 0;
     this._stationPortals = 0;
     this._xTransfers.length = 0;
     this._crossings.length = 0;
@@ -1024,10 +1029,18 @@ export class TransitSystem {
     const walk = BALANCE.leisure.event.walk;
     for (const node of this._walkNodes) this._walkNode[node] = 0;
     this._walkNodes.length = 0;
+    this._lmLinks = 0;
+    const lmWalk = BALANCE.landmarks.stationWalk > 0;
     if (walk.tiles > 0 && platforms.length > 0) for (const venue of world.buildings) {
-      if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND) continue;
+      // A landmark too (BALANCE.landmarks.stationWalk): its workers, shoppers and visitors who get off at a station
+      // within walk.tiles walk in to its gates and load no street. Unlike fans they may also leave the station by road.
+      // Only a landmark people travel to: one that holds homes alone (the Garden Tower) has no doors to walk in at.
+      const lmCap = lmWalk ? landmarkRow(venue.kind)?.capacity : undefined;
+      const landmark = lmCap !== undefined && ((lmCap.jobs ?? 0) > 0 || (lmCap.shoppers ?? 0) > 0 || (lmCap.visitors ?? 0) > 0);
+      if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND && !landmark) continue;
       const gates = world.buildingAccessRoads(venue.tx, venue.ty);
       if (gates.length > 0) {
+        if (this._lmAt.length !== n) this._lmAt = new Float32Array(n);
         if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
         const tiles = world.buildingTilesAt(venue.tx, venue.ty);
         for (const [station, sx, sy, node] of platforms) {
@@ -1036,11 +1049,12 @@ export class TransitSystem {
           if (!(d <= walk.tiles)) continue;
           const away = (g: number): number => Math.abs(g % width - sx) + Math.abs(((g / width) | 0) - sy);
           const nearest = [...gates].sort((a, b) => away(a) - away(b) || a - b).slice(0, Math.max(1, walk.gates));
-          this._walkNode[node] = 1; this._walkNodes.push(node);
+          if (!landmark) { this._walkNode[node] = 1; this._walkNodes.push(node); }
           for (const g of nearest) {
-            const time = walk.timePerTile * away(g);
-            this._addPortal(g, node, station); this._xWalk[this._xCount - 1] = time;
-            this._addPortal(node, g, station); this._xWalk[this._xCount - 1] = time;
+            const time = walk.timePerTile * away(g), tag = landmark ? 1 : 0;
+            this._addPortal(g, node, station); this._xWalk[this._xCount - 1] = time; this._xWalkTag[this._xCount - 1] = tag;
+            this._addPortal(node, g, station); this._xWalk[this._xCount - 1] = time; this._xWalkTag[this._xCount - 1] = tag;
+            if (landmark) this._lmLinks++;
           }
         }
       }
@@ -1056,6 +1070,7 @@ export class TransitSystem {
     this._xStation[e] = station;
     this._xTime[e] = time;
     this._xWalk[e] = -1;
+    this._xWalkTag[e] = 0;
     this._xNext[e] = this._xHead[from];
     this._xHead[from] = e;
   }
@@ -1268,6 +1283,7 @@ export class TransitSystem {
     const stBoard = this._stBoard;
     if (stBoard.length > 0) stBoard.fill(0);
     this._walkFans = 0;
+    if (this._lmLinks > 0) this._lmAt.fill(0);
     for (let k = 0; k < markets.length; k++) {
       const m = markets[k];
       const def = m.def;
@@ -1284,7 +1300,9 @@ export class TransitSystem {
       const field = m.field;   // read after _adopt, which replaces it
       // People take a train when it is faster; freight never does.
       this._ride(def.rides === true);
-      this._walkOn = def.key === 'event' && this._walkNodes.length > 0;
+      const lmMarket = this._lmLinks > 0 && def.rides === true && (def.key === 'jobs' || def.key === 'shopping' || def.key === 'visitors');
+      this._walkTag = lmMarket ? 1 : 0;
+      this._walkOn = lmMarket || (def.key === 'event' && this._walkNodes.length > 0);
       if (this._walkOn) this._walkAt.fill(0);
       this._curWeight = marketWeight(def);
       yield* this._floodSteps(world, def.dest, field, marketCapacity(def), def.key);
@@ -1317,6 +1335,7 @@ export class TransitSystem {
     }
 
     this._data.rail.eventWalkIn = this._walkFans;
+    this._data.rail.landmarkWalkAt = this._lmLinks > 0 ? this._lmAt : undefined;
     this._walkOn = false;
     this._firstIteration = false;
     return moved > SETTLED_LOAD || this._railEasing;
@@ -1483,7 +1502,7 @@ export class TransitSystem {
     const useRail = this._useRail, usePortals = this._usePortals;
     const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
     const bHead = this._bHead;
-    const xWalk = this._xWalk, walkOn = this._walkOn, walkNode = this._walkNode, n = this._n;
+    const xWalk = this._xWalk, xTag = this._xWalkTag, walkTag = this._walkTag, walkOn = this._walkOn, walkNode = this._walkNode, n = this._n;
     for (;;) {
       let key: number, cur: number;
       if (this._bLive > 0) {
@@ -1524,9 +1543,9 @@ export class TransitSystem {
           const ni = xTo[e];
           const walkT = xWalk[e];
           // A walking link: fans only, off the train (ni is the platform) and in at a gate that is a door.
-          if (walkT >= 0) { if (!walkOn || cur >= n || parent[cur] >= 0) continue; }
+          if (walkT >= 0) { if (!walkOn || xTag[e] !== walkTag || cur >= n || parent[cur] >= 0) continue; }
           // Fans who get off at a station with walking links walk: its ordinary way out is closed to them.
-          else if (walkOn && station && cur < n && walkNode[ni] === 1) continue;
+          else if (walkOn && walkTag === 0 && station && cur < n && walkNode[ni] === 1) continue;
           const nd = Math.fround(key + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (curCost + cost[ni]) * 0.5);
           if (nd < dist[ni]) {
             dist[ni] = nd;
@@ -1848,7 +1867,7 @@ export class TransitSystem {
         doorLoad[ri] += f;
         room[ri] -= f;
         // Fans who walked in from a platform are in the seats but were never on this tile's road.
-        if (walkOn && walkIn[ri] > 0) { raw[ri] -= Math.min(raw[ri], walkIn[ri]); this._walkAt[ri] += walkIn[ri]; walkIn[ri] = 0; }
+        if (walkOn && walkIn[ri] > 0) { raw[ri] -= Math.min(raw[ri], walkIn[ri]); this._walkAt[ri] += walkIn[ri]; if (this._walkTag === 1) this._lmAt[ri] += walkIn[ri] / this._curWeight; walkIn[ri] = 0; }
         continue;
       }
 
@@ -1911,8 +1930,8 @@ export class TransitSystem {
       const walkT = this._xWalk[e];
       // The same rules as the flood's: a walking link is for fans getting off, into a gate that is a door;
       // and a platform with walking links has no other way out for fans.
-      if (walkT >= 0) { if (!walkOn || ri < n || parent[ni] >= 0) continue; }
-      else if (walkOn && station && ri >= n && this._walkNode[ri] === 1) continue;
+      if (walkT >= 0) { if (!walkOn || this._xWalkTag[e] !== this._walkTag || ri < n || parent[ni] >= 0) continue; }
+      else if (walkOn && this._walkTag === 0 && station && ri >= n && this._walkNode[ri] === 1) continue;
       if (ni === parent[ri]) { parentStation = xStation[e]; parentWalk = walkT >= 0; }
       if (cnt >= to.length || !(dist[ni] < here)) continue;
       const detour = dist[ni] + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
@@ -1932,14 +1951,14 @@ export class TransitSystem {
     if (total <= 0) {
       flow[parent[ri]] += f;
       if (boarding && parentStation >= 0) this._stBoard[parentStation] += f * perTrip;
-      if (parentWalk) { this._walkIn[parent[ri]] += f; this._walkFans += f * perTrip; }
+      if (parentWalk) { this._walkIn[parent[ri]] += f; if (this._walkTag === 0) this._walkFans += f * perTrip; }
       return;
     }
     const share = f / total;
     for (let k = 0; k < cnt; k++) {
       const amount = share * wt[k];
       flow[to[k]] += amount;
-      if (st[k] === WALK_IN) { this._walkIn[to[k]] += amount; this._walkFans += amount * perTrip; }
+      if (st[k] === WALK_IN) { this._walkIn[to[k]] += amount; if (this._walkTag === 0) this._walkFans += amount * perTrip; }
       else if (boarding && st[k] >= 0) this._stBoard[st[k]] += amount * perTrip;
     }
   }

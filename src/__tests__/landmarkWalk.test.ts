@@ -1,0 +1,70 @@
+// Landmarks filled by train (BALANCE.landmarks.stationWalk; TransitSystem "Walking in"): workers who get off at a
+// station within leisure.event.walk.tiles of a landmark walk in to its gates and load no street. With no station
+// near, or with the switch off, nothing changes; and the order things are built in doesn't matter.
+
+import { describe, it, expect, afterEach } from 'vitest';
+import type { World } from '../sim/World';
+import { TransitSystem } from '../sim/systems/TransitSystem';
+import { BUILDING_SUBWAY_STATION, RAIL_SUBWAY, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BALANCE } from '../data/balance';
+import { landmarkKinds, landmarkRow } from '../sim/landmarks';
+import { landWorld } from './pcTestWorld';
+
+const L = BALANCE.landmarks as { stationWalk: number };
+const shipped = L.stationWalk;
+afterEach(() => { L.stationWalk = shipped; });
+const OFFICE = landmarkKinds().find((k) => landmarkRow(k)!.id === 'officeTower')!;
+const ROW = 30;
+let w: World, transit: TransitSystem;
+const idx = (x: number, y: number) => w.grid.idx(x, y);
+const settle = () => { for (let k = 1; k <= 8; k++) { w.tick = 8 * k; transit.update(w); } return w.traffic!; };
+
+/** A street along y = 30, 20 homes at its west end, the Office Tower at (60, 31) below it; a subway under y = 29 from a station by the homes to one `nearX` (57: 5 tiles from the tower; 40: too far). */
+function town(nearX = 57, order: 'towerLast' | 'towerFirst' = 'towerFirst'): void {
+  w = landWorld(96);
+  w.politics.peakPopulation = 60_000; w.budget.money = 1e9; w.budget.politicalCapital = 1000;
+  const Ly = w.layers;
+  for (const layer of [Ly.power, Ly.water, Ly.sewage, Ly.services, Ly.school, Ly.hospital, Ly.police, Ly.fireStation]) layer.fill(1);
+  for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
+  for (let k = 0; k < 20; k++) { Ly.zone[idx(4 + k, ROW + 1)] = ZONE_R; Ly.devLevel[idx(4 + k, ROW + 1)] = 3; }
+  const tower = () => { if (!w.placeBuilding(60, 31, OFFICE)) throw new Error('tower not placed: ' + w.placeBlocker(60, 31, OFFICE)); };
+  const rail = () => { expect(w.placeBuilding(12, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true); expect(w.placeBuilding(nearX, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true); for (let x = 14; x <= nearX - 2; x++) w.layTrack(x, 29, RAIL_SUBWAY); };
+  transit = new TransitSystem();
+  if (order === 'towerFirst') { tower(); rail(); }
+  else { rail(); settle(); tower(); }
+}
+const walked = (t: NonNullable<World['traffic']>): number => { let s = 0; const a = t.rail.landmarkWalkAt; if (a) for (let i = 0; i < a.length; i++) s += a[i]; return s; };
+const onStreet = (t: NonNullable<World['traffic']>): number => t.jobs.volume[idx(58, ROW)] + t.jobs.volume[idx(59, ROW)];
+const arrived = (t: NonNullable<World['traffic']>): number => t.jobs.field.doorLoad[idx(60, ROW)] + t.jobs.field.doorLoad[idx(61, ROW)];
+
+describe('walking in to a landmark from a station', () => {
+  it('workers who ride get off, walk in and leave the street by the tower alone; as many arrive', () => {
+    L.stationWalk = 0; town();
+    const off = settle(); const offStreet = onStreet(off), offArrived = arrived(off);
+    expect(walked(off)).toBe(0);
+    expect(offArrived).toBeGreaterThan(0);
+    L.stationWalk = 1; town();
+    const on = settle();
+    expect(walked(on)).toBeGreaterThan(0);
+    expect(onStreet(on)).toBeLessThan(offStreet * 0.75);   // some riders still leave the station by road: the two ways are about as quick
+    expect(arrived(on)).toBeGreaterThanOrEqual(offArrived - 1e-3);
+  });
+
+  it('a station too far away changes nothing', () => {
+    L.stationWalk = 0; town(40);
+    const off = settle(); const a = onStreet(off), b = arrived(off);
+    L.stationWalk = 1; town(40);
+    const on = settle();
+    expect(walked(on)).toBe(0);
+    expect(onStreet(on)).toBeCloseTo(a, 4);
+    expect(arrived(on)).toBeCloseTo(b, 4);
+  });
+
+  it('a tower built after its station and line gets the walking links at once', () => {
+    town(57, 'towerFirst'); const first = walked(settle());
+    town(57, 'towerLast');
+    const last = walked(settle());
+    expect(first).toBeGreaterThan(0);
+    expect(last).toBeGreaterThan(first * 0.9);   // the same links; the passes before the tower stood leave the routes a little differently settled
+  });
+});
