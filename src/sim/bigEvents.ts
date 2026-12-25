@@ -25,7 +25,6 @@
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R } from './constants';
-import { isAccessRoad } from './roadRules';
 import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './eventDays';
@@ -58,7 +57,8 @@ export interface BigEventDef {
   repeatDays: number;
   repeatPcMult: number;
   /** Busy sessions in order (ticks, ramp, drain), and the ticks between them. */
-  sessions: readonly { ticks: number; ramp: number; drain: number }[];
+  /** Each session's size: its places are `seats` × `size` (default 1), and homes send that many times the visitors. */
+  sessions: readonly { ticks: number; ramp: number; drain: number; size?: number }[];
   breakTicks: number;
   /** Building kinds that host it. */
   venueKinds: readonly number[];
@@ -104,6 +104,8 @@ export interface SessionTally {
   nearSum?: number;
   /** The share of the visitors setting out who walked in from a station, summed over the passes (÷ judged = the mean). */
   walkSum?: number;
+  /** The share of the crowd's rail travel on track over its capacity (trains full), summed likewise. */
+  trainFullSum?: number;
   /** The venue or its last road went while the session was on: the session is bronze (a missing fair can't do well). */
   lost?: boolean;
   medal: Medal | null;
@@ -141,7 +143,7 @@ export interface BigEventState {
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
-export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck';
+export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains';
 
 /** The last event of a kind the city held: when it ended and how it went. */
 export interface BigEventRecord { tick: number; medal: Medal | null; held: number }
@@ -215,7 +217,7 @@ export function bigEventVenue(world: World, def: BigEventDef): { venue: Building
 
 const ringCache = new WeakMap<World, { edits: number; kind: BigEventKind; ring: number[] }>();
 
-/** Road tiles within def.jamRing tiles of the venue (its streets, for jam time), leaving out its gates: a crowd at the door is expected. */
+/** Road tiles at grade within def.jamRing tiles of the venue (streets, avenues and highways, for the jam), its gates apart: they are judged with some slack. */
 export function venueRing(world: World, def: BigEventDef): number[] {
   let c = ringCache.get(world);
   if (!c || c.edits !== world.grid.edits || c.kind !== def.kind) {
@@ -231,7 +233,7 @@ export function venueRing(world: World, def: BigEventDef): number[] {
       }
       const R = def.jamRing, rc = world.layers.roadClass;
       for (let y = Math.max(0, y0 - R); y <= Math.min(height - 1, y1 + R); y++) {
-        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (isAccessRoad(rc[y * width + x]) && !gate.has(y * width + x)) ring.push(y * width + x);
+        for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (rc[y * width + x] !== 0 && !gate.has(y * width + x)) ring.push(y * width + x);
       }
     }
     c = { edits: world.grid.edits, kind: def.kind, ring };
@@ -239,6 +241,9 @@ export function venueRing(world: World, def: BigEventDef): number[] {
   }
   return c.ring;
 }
+
+/** A venue's gate may carry this many times its capacity before the crowd at the door counts as a jam. */
+const GATE_SLACK = 2;
 
 const ringSetCache = new WeakMap<World, { ring: number[]; set: Set<number> }>();
 function ringSet(world: World, def: BigEventDef): Set<number> {
@@ -361,12 +366,24 @@ function runEndTick(world: World, def: BigEventDef): number {
   return t;
 }
 
+/** The places at session `k` (its size × the event's seats); the session under way when `k` is left out. */
+export function sessionSeats(world: World, def: BigEventDef, k = world.bigEvent?.session ?? 0): number {
+  return Math.round(def.seats(world) * (def.sessions[Math.max(0, Math.min(def.sessions.length - 1, k))]?.size ?? 1));
+}
+
+/** The places on the event's last and biggest session (for the card before a bid, and while preparing). */
+export function biggestSessionSeats(world: World, def: BigEventDef): number {
+  let n = 0;
+  for (let k = 0; k < def.sessions.length; k++) n = Math.max(n, sessionSeats(world, def, k));
+  return n;
+}
+
 /** Visitors in the seats on the last traffic pass of a session (0 otherwise). */
 export function visitorsIn(world: World): number {
   const e = world.bigEvent;
   if (!e || !world.traffic || !bigSessionOn(world)) return 0;
   const def = defs.get(e.kind)!;
-  return servedAtDoors(bigEventVenue(world, def).roads, world.traffic.event.field, def.seats(world));
+  return servedAtDoors(bigEventVenue(world, def).roads, world.traffic.event.field, sessionSeats(world, def));
 }
 
 function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
@@ -387,23 +404,42 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   // road). For the result's line, the jammed travel by the venue against the city-wide jammed travel is kept too.
   const t = world.traffic, rc = world.layers.roadClass, load = BALANCE.leisure.event.jam.load, vol = t.event.volume;
   const ring = ringSet(world, def), gates = gateSet(world, def);
-  let crowdNear = 0, jammedNear = 0, jammedAll = 0;
+  let crowdNear = 0, jammedNear = 0, jammedAll = 0, gateCrowd = 0, gateOver = 0;
+  const tiles = t.tiles;
+  let crowdRail = 0, railOver = 0;
   for (let i = 0; i < vol.length; i++) {
     const v = vol[i];
-    if (!(v > 0) || gates.has(i)) continue;
+    if (!(v > 0)) continue;
+    // Track nodes (after the tiles): the crowd's riders over the track's capacity (engine: 250 a tile; the trains fill up).
+    if (i >= tiles) {
+      const railCap = t.rail.capacity[i - tiles];
+      if (railCap > 0) { crowdRail += v; railOver += Math.min(v, Math.max(0, trafficVolume(t, i) - railCap)); }
+      continue;
+    }
     const cap = roadCapacity(rc[i]);
     if (!(cap > 0)) continue;
     // The crowd's cars over the road's capacity: all of the overflow if the crowd alone is more than that, else the
-    // crowd's part of it. A road a little over capacity counts a little; widening it brings it down.
-    const over = Math.min(v, Math.max(0, trafficVolume(t, i) - load * cap));
+    // crowd's part of it. A road a little over capacity counts a little; widening it brings it down. Every road at
+    // grade counts, highways too (engine on the owner's 235k city: its visitors came by highway, at 13× capacity).
+    // A gate may take a crowd at the door up to GATE_SLACK × its capacity; only what is over that counts.
+    const gate = gates.has(i);
+    const over = Math.min(v, Math.max(0, trafficVolume(t, i) - load * cap * (gate ? GATE_SLACK : 1)));
     jammedAll += over;
-    if (ring.has(i)) { crowdNear += v; jammedNear += over; }
+    if (gate) { gateCrowd += v; gateOver += over; }
+    else if (ring.has(i)) { crowdNear += v; jammedNear += over; }
   }
+  // The gates weigh as one road tile between them (engine on the owner's 235k city: a car passing three gate tiles
+  // was counted three times, and the gates were half the jam whatever the player built). Still counted, so a venue
+  // reached only through its gates can't read 0%; more road sides (more gates) share the crowd and lower it.
+  const nGates = Math.max(1, gates.size);
+  crowdNear += gateCrowd / nGates;
+  jammedNear += gateOver / nGates;
   // Visitors who walked in from a station were held up by no road: the jam is the drivers' (engine, #1051: at a site
   // where 86% walked in, the 14% still driving decided the medal on their own).
   const walked = Math.max(0, t.rail.eventWalkIn ?? 0), setOut = Math.max(walked, field.demand);
   const walkShare = setOut > 0 ? walked / setOut : 0;
   tally.walkSum = (tally.walkSum ?? 0) + walkShare;
+  tally.trainFullSum = (tally.trainFullSum ?? 0) + (crowdRail > 0 ? railOver / crowdRail : 0);
   if (crowdNear > 0) tally.jamSum += (jammedNear / crowdNear) * (1 - walkShare);
   tally.nearSum = (tally.nearSum ?? 0) + (jammedAll > 0 ? jammedNear / jammedAll : 0);
   // The crowd's scale, once per event: about wantShare × the places set out (fewer in a small city), so the people a
@@ -411,13 +447,15 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   const e = world.bigEvent!;
   const now = sessionIntensity(world);
   if (e.fanK === undefined && now > 0.05) {
-    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale);
-    if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * def.seats(world) / perScale);
+    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1));
+    // Measured on whatever session this is, against its places; the later, bigger sessions scale up from it (× size).
+    const size = def.sessions[e.session]?.size ?? 1;
+    if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * sessionSeats(world, def) / size / perScale);
   }
   tally.judged++;
   tally.stuckNow = stuck;
   tally.stuckSum += stuck;
-  tally.seats = def.seats(world);
+  tally.seats = sessionSeats(world, def);
   tally.wanted = Math.max(tally.wanted, field.demand + field.stranded);
   tally.arrived = Math.max(tally.arrived, visitorsIn(world));
 }
@@ -443,6 +481,11 @@ export function tallyWalk(t: SessionTally): number {
   return t.judged > 0 ? (t.walkSum ?? 0) / t.judged : 0;
 }
 
+/** The mean share of the crowd's rail travel on track over capacity: the trains to the venue were full. */
+export function tallyTrainsFull(t: SessionTally): number {
+  return t.judged > 0 ? (t.trainFullSum ?? 0) / t.judged : 0;
+}
+
 /** Of the jammed travel, the mean share by the gate (within jamRing tiles of the venue). */
 export function tallyNear(t: SessionTally): number {
   return t.judged > 0 ? (t.nearSum ?? 0) / t.judged : 0;
@@ -463,6 +506,8 @@ export function mainCause(def: BigEventDef, tallies: readonly SessionTally[], me
   const stuck = mean(tallyStuck) / Math.max(1e-9, def.medals.silver.stuck);
   const jam = mean(tallyJam) / Math.max(1e-9, def.medals.silver.jam);
   if (stuck > jam) return 'stuck';
+  // Many came by train and the trains were full: a second line, not another station (engine, #1056).
+  if (mean(tallyWalk) >= 0.25 && mean(tallyTrainsFull) >= 0.2) return 'trains';
   return mean(tallyNear) >= 0.5 ? 'gate' : 'way';
 }
 
@@ -585,14 +630,17 @@ addDoorProvider((world, market, add) => {
   if (market !== 'event' || !bigSessionOn(world)) return;
   const def = defs.get(world.bigEvent!.kind)!;
   const { roads } = bigEventVenue(world, def);
-  const seats = def.seats(world);
+  const seats = sessionSeats(world, def);
   for (const ri of roads) add(ri, seats / roads.length);
 });
 
 // The market's scale: a session's (× its fanScale) while one is on, else the stadium's (sim/eventDays.ts).
 // Registered after eventDays' own (this module imports it), so this one stands.
 setMarketScale('event', (world) => {
-  if (bigSessionOn(world)) return sessionIntensity(world) * (world.bigEvent!.fanK ?? defs.get(world.bigEvent!.kind)!.fanScale);
+  if (bigSessionOn(world)) {
+    const e = world.bigEvent!, def = defs.get(e.kind)!;
+    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1);
+  }
   return eventIntensity(world);
 });
 

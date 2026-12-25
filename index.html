@@ -678,6 +678,30 @@
     @media (max-width: 1140px) { #toast-container { top: 134px; } }
     .toast { background: rgba(10, 20, 30, 0.9); color: #eee; border: 1px solid rgba(255,255,255,0.2); padding: 8px 12px; border-radius: 6px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); animation: toast-in 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.2) forwards; width: 100%; text-align: center; line-height: 1.3; border-left-width: 4px; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
     .toast.toast-out { opacity: 0; transform: translateY(-20px); }
+    /* Medal words (ui/medalText.ts) and a big event's result card (ui/ResultCard.ts). */
+    .toast .medal-word, .medal-word { font-weight: 700; }
+    .medal-gold, .toast .toast-title .medal-gold { color: #ffd24a; }
+    .medal-silver, .toast .toast-title .medal-silver { color: #b9d2f2; }
+    .medal-bronze, .toast .toast-title .medal-bronze { color: #e89a62; }
+    .result-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 58; box-sizing: border-box; width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 16px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; text-align: center; padding: 16px 18px 14px; border-radius: 12px; background: rgba(10,18,28,0.97); border: 2px solid rgba(255,255,255,0.18); color: #dfe7ee; font-size: 13px; line-height: 1.4; box-shadow: 0 10px 40px rgba(0,0,0,0.55); }
+    .result-card > * { flex: none; }
+    .medal-card-gold { border-color: #ffd24a; }
+    .medal-card-silver { border-color: #b9d2f2; }
+    .result-event { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #8aa; }
+    .result-medal svg { display: block; width: 120px; height: 120px; margin: 0 auto; }
+    .medal-card-bronze .result-medal svg { width: 72px; height: 72px; }
+    .result-headline { margin: 0; font-size: 20px; line-height: 1.25; color: #fff; text-wrap: balance; }
+    .result-line { font-size: 15px; }
+    .result-sessions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .result-sessions > span { padding: 3px 9px; border-radius: 12px; background: rgba(255,255,255,0.08); font-size: 12px; }
+    .result-won { color: #9ff3dc; }
+    .result-tip { text-align: left; border-left: 3px solid #e0b050; padding: 2px 0 2px 9px; }
+    .result-cheer { color: #cfdbe6; font-style: italic; }
+    .result-button { font: inherit; font-size: 14px; min-height: 44px; margin-top: 4px; border-radius: 8px; border: 1px solid #2f9c86; background: #2f9c86; color: #fff; cursor: pointer; }
+    .result-button:hover { background: #38b099; }
+    .result-confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 59; pointer-events: none; background: none; }   /* not the map canvas's colour */
+    body.result-open #toast-container { z-index: 57; }   /* under the card */
+    @media (max-height: 500px) { .result-card { gap: 4px; padding: 8px 14px; font-size: 12px; width: min(440px, calc(100vw - 24px)); } .result-medal svg, .medal-card-bronze .result-medal svg { width: 60px; height: 60px; } .result-headline { font-size: 16px; } }
     .toast.alert   { border-left-color: #e07070; }
     .toast.warning { border-left-color: #e0b050; }
     .toast.info    { border-left-color: #7dd8c0; }

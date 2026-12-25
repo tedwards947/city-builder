@@ -39,7 +39,7 @@ Each session earns a medal:
 
 | Medal | Visitors in (minimum) | Residents stuck (mean) | Crowd over capacity (mean) |
 |---|---|---|---|
-| Gold | 75% | 0.5% or less | 15% or less |
+| Gold | 75% | 0.5% or less | 20% or less (was 15%: engine, the owner's 235k city — a separate second line reached 14%, a road alone 18–21%; no careless or no-change row at 19k–154k turns gold at 20%) |
 | Silver | 50% | 2% or less | 40% or less |
 | Bronze | anything else (it always goes ahead) | | |
 
@@ -150,3 +150,38 @@ Rerun with the same players and thresholds (gold 15% or less of the crowd over c
   - 49k: the careless site happens to be beside a station (65% walk in, gold), and the careful E site scores 15% (just over gold), so silver. A lucky spot.
   - 126k: the careless site scores 14% against the sensible sites' 16%. That's within run-to-run noise.
 - **The 101k lab city still can't do better than bronze** (55% over capacity, no station near any free site).
+
+## County fair: the owner's play, and bigger days
+The owner played it on a 235k city: "i mostly just watched. it didn't break at all". The result was gold on all three days, 600 of 600 in, nothing jammed, with a flat 600 places. The changes:
+- **30 game days to open it** (was a year). The card's "soon" colour comes on in the last 7 days.
+- **Each day is bigger than the last:** 1×, 1.5×, 2× day 1's places. Homes send that many more visitors.
+  - During a break the card says how many are coming next ("Tomorrow: about 900 visitors").
+  - Before the bid, and while preparing, it shows the final day's size.
+- **Day 1's places grow gently with the city:** 0.81 × population^0.59, at least 300. That gives 300 at 20k, about 420 at 40k, 730 at 100k, 830 at 126k and 1,200 at 235k. Day 3 is about 2,400 at 235k. That's engine's measure on the owner's city: gold holds at about 1,200 visitors there, and silver starts at about 2,400.
+- **Every road at grade counts in the jam, highways too.** In the owner's city the visitors came by highway, and the score read 0% with the highway at 13× capacity. A gate counts once it carries more than 2× its capacity: a crowd at the door is expected up to there.
+- **No open spot, said before the bid:** if no 6×6 of open, owned land by a road exists, the card says "No open 6×6 spot by a road: you'll need to clear one".
+- Unchanged: the trains fill up. The owner's station carried 86% of 600 visitors, but only 35% of 4,800.
+
+**One round on the lab cities.** Players:
+- A: careless.
+- B: a decent site, no changes.
+- X: B, with new streets on the fairground's sides in the first break and the streets near it widened in the second.
+- G: both fixes before the fair.
+- E: a site with a station near.
+
+| City | A careless | B decent, no changes | X fixes in the breaks | G fixes before | E station near |
+|---|---|---|---|---|---|
+| 19k | bronze | silver (s s b) | silver (s s s) | silver (g s s) | silver |
+| 35k | silver | silver (29/29/33% over capacity) | **gold** (29 → 2 → 3%) | gold | silver |
+| 49k | gold | gold | gold | gold | gold |
+| 101k lab | bronze | bronze | bronze | bronze | bronze |
+| Owner's 126k | silver | bronze (s b b) | bronze | silver | bronze |
+| Owner's 154k | gold | bronze | bronze | bronze | silver |
+| 250k lab | bronze | bronze | bronze | bronze | bronze |
+
+What it shows:
+- **Mid cities (35k):** the feel the owner asked for. Day 1 is fine, days 2 and 3 jam, and a player who builds in the breaks gets gold. One fix in a 50 s break is enough for the sim: the next day's jam fell from 29% to 2%. A player building by hand will want to pause, which the game allows during a break.
+- **Big cities:** the result depends on the site.
+  - In the 101k and 250k lab cities the only free 6×6 sites are 65 and 165 tiles from the middle. At 250k, visitors can't reach the far site in time (625 of 1,979 in on day 2).
+  - In the 154k city the careless site is beside two cross stations (90% walk in, gold). The "decent" one is not, and its highway jams (86%).
+  - Engine is running this on the owner's 235k save before it's merged.
