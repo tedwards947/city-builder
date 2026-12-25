@@ -1,5 +1,7 @@
 # Release 1.0
 
+**Released 2026-12-25 (owner: "we'll call this 1.0").** The list below is the record of what went in. What comes next is under After 1.0.
+
 *Agreed with the owner 2026-12-24. The PM keeps this current. For 1.0 this list outranks the priorities table in TODO.md. Anything not listed here waits until after 1.0.*
 
 The aim: finish or remove loose threads. No new systems before 1.0.
@@ -16,16 +18,18 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 | 6 | **Top ranks (250k, 500k):** ship with the 10 finished landmarks. The Landmarks picker no longer counts toward a rank with nothing new in it. | Graphics | Done (#954) |
 | 7 | **Seaport yard:** new free layout on the 6×4 lot, gatehouse and office to scale (owner OK'd). | Graphics | Done (#957) |
 | 8 | **Copy cleanup** in English, Chinese and Japanese, with the owner's picks. | ENG2, HAIKU1 | Done (#956, #961, #962) |
-| 9 | **Release basics:** a crash screen (pause, back up the last good save, reload, save to file, copy details) with reports going to the public GitHub issues page, and a version number on the title screen and in the menu: done (#989). Nothing is sent automatically. On release day, change `VERSION` in `src/version.ts` from 1.0.0-beta. Left: a full playthrough on a real phone. | Owner (phone) | Phone session left |
-| 10 | **Tutorial, designed from scratch, is in 1.0** (owner, 2026-12-24: "definitely want the tutorial in 1.0"). Engine designs it first (no code), once it is compacted and the landmark work (row 17) is finished; the owner approves the design before it is built. **What the player should feel at the end (owner):** "I get how this works." Then push them to build a new city "before they fall in love with their tutorial" one. ENG2 played the current one through: its report is the main input. Meanwhile ENG2 fixes only what carries over: the phone layout, touch steps, the opening view and a new ending (pause, "Keep playing" or "Start a new city", one line on annexing). | Engine (design) → owner; ENG2 (fixes) | In progress |
+| 9 | **Release basics:** a crash screen (pause, back up the last good save, reload, save to file, copy details) with reports going to the public GitHub issues page, and a version number on the title screen and in the menu: done (#989). Nothing is sent automatically. On release day, change `VERSION` in `src/version.ts` from 1.0.0-beta. The owner played it on a real phone, 2026-12-25: "good enough". | Owner (phone) | Done |
+| 10 | **Tutorial, designed from scratch** (TUTORIAL_DESIGN.md): a practice town with step cards, then a getting-started checklist and three one-time tips in the first real city. The old tutorial is gone. The owner played it, 2026-12-25: "good enough to ship". | Engine; ENG2; Graphics; ENG3; HAIKU | Done (#1003–#1028) |
 | 11 | **Coverage views** (added by the owner, 2026-12-24): placing police, fire, school or hospital opens its view; crime and fire risk are merged into the Police and Fire views; all four share the school view's look. | Graphics | Done (#960, #963) |
 | 12 | **Clicking a built service** (added by the owner, 2026-12-24) highlights the area it covers. | Graphics | Done (#973) |
 | 13 | **Farm fields and political capital:** the PC charge for building on a field is gone (owner, 2026-12-24), because bulldozing the farmstead first avoided it. | Engine | Done (#982) |
 | 14 | **Polish audit** (owner, 2026-12-24): 13 findings, no crashes, all dealt with (#977, #978, #979, #981, #982, #984, #986, #988; wording #983, #994). | Engine; ENG2; Graphics | Done |
 | 15 | **First 15 minutes** (graphics' playtest, 2026-12-24; Small island and default Medium): clearer island link, land hints, a message for the first affordable plot and the first district, at most two messages at once, true reasons for abandoned buildings. | ENG2; Graphics | Done (#987, #991, #993–#997) |
 | 16 | **Calmer resident requests** (owner, 2026-12-24): a new one at most every 12 days with 40 days to answer (was 6 and 20). The redesign still waits. | ENG3 | Done (#990) |
-| 17 | **Landmarks draw almost no trips** (found by the owner, 2026-12-24): homes go to the nearest door, so a landmark behind another one gets nobody. Trial on branch `engine-landmark-trips`: people travel somewhat further for a landmark, and neighboring landmarks share. ENG3 measures it (jams, nearby shops and industry); the owner sees the numbers before it ships. | Engine; ENG3 → owner | Trial |
+| 17 | **Landmarks draw almost no trips** (found by the owner, 2026-12-24): homes go to the nearest door, so a landmark behind another one gets nobody. The trial is on branch `engine-landmark-trips`. | Engine; ENG3 → owner | Not in 1.0; see After 1.0 |
 | 18 | **Freeway ends that line up now join** (found by the owner, 2026-12-24). | Engine | Done (#992) |
+| 19 | **Stadium stations pay back** (owner, 2026-12-24): seats grow with the city, only fans with a seat travel, fans walk in from stations within 6 tiles, and each pays a $2.50 game-day fare. The owner decided against a limit on paying fans per station (2026-12-25), so one station can earn more than eight. | Engine; ENG3 | Done (#1029) |
+| 20 | **Rail and road limits in plain words** (owner, 2026-12-25): a station has no rider limit, the track does. "Full" is for places that turn people away; roads and track say "over capacity". | ENG2; HAIKU | Done (#1033) |
 
 ## Closed
 
@@ -36,6 +40,11 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 - **The economy stays as it is for 1.0** (owner, 2026-12-24: "we can tune in future"); land prices are the money challenge. ENG3 compared the owner's city with the lab's Planner at the same size: +$7.6k a day against +$1.4k. The gap is mostly skill (land value, industry, large plants), and annexing adds about $0.9k. So the lab's money targets describe a careful bot, not a skilled player.
 
 ## After 1.0
+
+**First up:**
+- **Toolbar fixes** (ENG2): every button on screen on laptop-size windows, tool lists on screen on a sideways phone, "View" renamed "Move", and the traffic color key fitting a phone. The owner sees screenshots before it merges.
+- **Landmark visitors** (row 17): pull 20, a limit per door and the visitor-loss bug, then ENG3 rechecks jams, shops and jobs. The owner decides.
+- **A rider limit on every station,** shown in its panel: an idea, only if one stadium station feels too easy in play. ENG3 tests it first.
 
 **Resident requests feel like noise** (owner, 2026-12-24: "largely noise", but not worth holding 1.0 for). The playtest city had about 100 in 6,800 ticks, nearly two a minute at 1×. Start with how often they come (#934 made them resolve faster) before redesigning them.
 
