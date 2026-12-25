@@ -1374,6 +1374,8 @@ const debtUi = new DebtUi({
   getWorld: () => state.world, formatMoney,
   onLoad: () => saveLoadPanel.showLoad(), onNew: () => newGameDialog.show(),
 });
+/** The bars along the top of the screen: the Inspect pane starts below them. */
+const topBars = [document.getElementById('citystats')!, document.getElementById('speedbar')!];
 const statPop   = document.getElementById('stat-pop')!;
 const statTitle = document.getElementById('stat-title')!;   // the city's rung on the growth ladder: Town, City, …
 const statPower = document.getElementById('stat-power')!;
@@ -1892,12 +1894,13 @@ function updatePanels(now: number): void {
         const left = x - half - 8 - 8, right = W - 210 - (x + half + 8);
         tileInfoPanel.setAnchor(right >= left ? 'right' : 'left', right >= left ? right : left);
       } else {
-        const above = y - half - 132, below = H - 132 - (y + half);
+        const above = y - half - Math.max(132, topBars[0].getBoundingClientRect().bottom + 8), below = H - 132 - (y + half);
         tileInfoPanel.setAnchor(below >= above ? 'bottom' : 'top', below >= above ? below : above);
       }
     }
   }
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
+  if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
   toolbar.syncShown();
   requestLog.update();
