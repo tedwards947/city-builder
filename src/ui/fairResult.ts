@@ -18,7 +18,7 @@ export function fairResult(world: World, p: CityEvents['bigEventEnded']): Result
     medal,
     event: t('ui.fair.title'),
     headline: t(`ui.toast.fair${medal === 'gold' ? 'Gold' : medal === 'silver' ? 'Silver' : 'Bronze'}Title`),
-    result: t('ui.fair.result', { medal: word(medal) }),
+    result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: word(medal) }),
     sessions: e.tallies.map((x, k) => ({ label: t('ui.fair.dayMedal', { n: k + 1, medal: word(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
     won: [
       t('ui.eventResult.pc', { pc: pcAmount(p.pc) }),

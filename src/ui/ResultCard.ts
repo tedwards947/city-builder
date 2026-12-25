@@ -97,7 +97,7 @@ export class ResultCard {
     document.body.append(card);
     document.body.classList.add('result-open');
     this.card = card;
-    if (spec.medal === 'gold' && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.throwConfetti();
+    if (spec.medal === 'gold' && !matchMedia('(prefers-reduced-motion: reduce)').matches) this.throwConfetti(card.getBoundingClientRect());
   }
 
   close(): void {
@@ -109,8 +109,8 @@ export class ResultCard {
     document.body.classList.remove('result-open');
   }
 
-  /** About three seconds of paper falling over the screen. It takes no clicks. */
-  private throwConfetti(): void {
+  /** About three seconds of paper falling over the screen, and on a big one a burst from behind the card. It takes no clicks. */
+  private throwConfetti(card: DOMRect): void {
     const canvas = el('canvas', 'result-confetti');
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = w * dpr;
@@ -120,10 +120,17 @@ export class ResultCard {
     document.body.append(canvas);
     this.confetti = canvas;
     const colors = ['#ffd24a', '#ff6b6b', '#6bd4ff', '#8fe07a', '#d79bff', '#ffffff'];
-    const bits = Array.from({ length: Math.round(Math.min(220, 60 + w / 8)) }, (_, i) => ({
-      x: Math.random() * w, y: -20 - Math.random() * h * 0.6, vx: (Math.random() - 0.5) * 60, vy: h * (0.3 + Math.random() * 0.3),
-      spin: Math.random() * 6, turn: 3 + Math.random() * 7, size: 5 + Math.random() * 5, color: colors[i % colors.length],
+    // A big screen has room, and needs more: a phone keeps to the rain.
+    const big = w >= 700 && h >= 500;
+    const paper = (i: number) => ({ spin: Math.random() * 6, turn: 3 + Math.random() * 7, size: 5 + Math.random() * 5, color: colors[i % colors.length] });
+    const rain = Array.from({ length: big ? 440 : Math.round(Math.min(220, 60 + w / 8)) }, (_, i) => ({
+      ...paper(i), x: Math.random() * w, y: -20 - Math.random() * h * 0.6, vx: (Math.random() - 0.5) * 60, vy: h * (0.3 + Math.random() * 0.3),
     }));
+    // The burst: from a point on the card's edge, outwards, slowing and then falling.
+    const burst = Array.from({ length: big ? 180 : 0 }, (_, i) => {
+      const a = Math.random() * Math.PI * 2, speed = 500 + Math.random() * 900;
+      return { ...paper(i), x: card.left + card.width * (0.5 + Math.cos(a) / 2), y: card.top + card.height * (0.5 + Math.sin(a) / 2), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 250 };
+    });
     let start = -1;
     const draw = (now: number): void => {
       if (start < 0) start = now;
@@ -132,14 +139,17 @@ export class ResultCard {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       ctx.globalAlpha = Math.min(1, (CONFETTI_MS - ms) / 600);
-      for (const b of bits) {
+      const put = (b: ReturnType<typeof paper>, x: number, y: number): void => {
         ctx.save();
-        ctx.translate(b.x + b.vx * s, b.y + b.vy * s);
+        ctx.translate(x, y);
         ctx.rotate(b.spin + b.turn * s);
         ctx.fillStyle = b.color;
         ctx.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2);
         ctx.restore();
-      }
+      };
+      for (const b of rain) put(b, b.x + b.vx * s, b.y + b.vy * s);
+      const slowed = (1 - Math.exp(-3 * s)) / 3;
+      for (const b of burst) put(b, b.x + b.vx * slowed, b.y + b.vy * slowed + h * 0.18 * s * s);
       this.frame = requestAnimationFrame(draw);
     };
     this.frame = requestAnimationFrame(draw);

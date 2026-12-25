@@ -106,7 +106,8 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     if (e.medal === null) line(t('ui.fair.calledOff'));
     else {
       colorMedals(line(t('ui.fair.result', { medal: t('ui.fair.medal.' + e.medal) })), [e.medal]);
-      line(t('ui.fair.reward', { pc: pcAmount(e.pcReward), days: Math.max(0, Math.ceil((e.payoffUntil - world.tick) / BALANCE.ticksPerDay)) }));
+      line(t('ui.eventResult.pc', { pc: pcAmount(e.pcReward) }));
+      line(t(def.rewards[e.medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: Math.max(0, Math.ceil((e.payoffUntil - world.tick) / BALANCE.ticksPerDay)) }));
       const walk = e.tallies.reduce((sum, x) => sum + tallyWalk(x), 0) / Math.max(1, e.tallies.length);
       if (walk >= 0.005) line(t('ui.fair.byTrain', { pct: pct(walk) }));   // the station paying off
       if (e.cause) line(t('ui.fair.cause.' + e.cause));   // what cost the most: what to fix next time

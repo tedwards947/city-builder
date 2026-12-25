@@ -391,7 +391,9 @@ export const en: TranslationSchema = {
       spending: "Visitors spend more for {days} days.",
       spendingAndLand: "Visitors spend more and land nearby is worth more for {days} days.",
       cheer: "Every fair teaches something. The blue ribbon can be yours next time.",
-      button: "Back to the city",
+      button: "Close",
+      won: "You won {medal}!",
+      wonBronze: "You won {medal}.",
     },
     fair: {
       title: "County fair",
@@ -430,8 +432,7 @@ export const en: TranslationSchema = {
         silver: "silver",
         bronze: "bronze",
       },
-      result: "The fair is over: {medal}.",
-      reward: "+◆ {pc}; busier visitors and higher land value nearby for {days} more days.",
+      result: "You won {medal} at the fair.",
       calledOff: "Called off: there was no fairground. The bid is not refunded.",
       cause: {
         coped: "The streets coped with the crowd.",

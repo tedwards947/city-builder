@@ -579,7 +579,9 @@ export const zh: DeepPartial<TranslationSchema> = {
       spending: "{days} 天内游客消费增加。",
       spendingAndLand: "{days} 天内游客消费增加，周边地价上升。",
       cheer: "每次集市都有收获。下次蓝丝带就是你的。",
-      button: "返回城市",
+      button: "关闭",
+      won: "你赢得了{medal}奖！",
+      wonBronze: "你赢得了{medal}奖。",
     },
     fair: {
       title: "县集市",
@@ -618,8 +620,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         silver: "银",
         bronze: "铜",
       },
-      result: "集市结束：{medal}。",
-      reward: "+◆ {pc}；接下来 {days} 天，游客消费和附近地价都会上升。",
+      result: "本次集市你赢得了{medal}奖。",
       calledOff: "已取消：没有集市场地。申办费不退。",
       cause: {
         coped: "道路顶住了人潮。",

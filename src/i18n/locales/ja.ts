@@ -393,7 +393,9 @@ export const ja: DeepPartial<TranslationSchema> = {
       spending: "{days} 日間、来訪者の消費が増えます。",
       spendingAndLand: "{days} 日間、来訪者の消費が増え、周辺の地価が上がります。",
       cheer: "どの祭りにも学びがあります。次こそ最優秀賞を。",
-      button: "市に戻る",
+      button: "閉じる",
+      won: "{medal}賞を獲得しました！",
+      wonBronze: "{medal}賞を獲得しました。",
     },
     fair: {
       title: "郡の祭り",
@@ -432,8 +434,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         silver: "銀",
         bronze: "銅",
       },
-      result: "祭り終了：{medal}。",
-      reward: "+◆ {pc}。あと {days} 日、来訪者の消費と周辺の地価が上がります。",
+      result: "祭りで{medal}賞を獲得しました。",
       calledOff: "中止：会場がありませんでした。招致費は戻りません。",
       cause: {
         coped: "道路は人出をさばききりました。",
