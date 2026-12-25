@@ -130,3 +130,23 @@ What it shows:
 - **The careless player can be lucky.** In the dense 35k, 49k and 126k cities there are only 5 to 24 free 6×6 sites. The one "nearest the middle" is out at the edge, by a station, or among few homes, so it does well. A real careless player would clear a block in the middle.
 - **Station sites mostly don't help:** the station within 6 tiles is often on a line that carries few fair-goers. That's an open question for engine.
 - **The 101k lab city stays at bronze:** its free sites are all about 65 tiles out, and about 55% of the crowd is over capacity whatever is built there.
+
+### Walkers count (engine, #1051)
+Visitors who walk in from a station were held up by no road. Each pass's jam is now multiplied by the drivers' share (1 − walked in ÷ set out). Before, the few still driving decided the medal on their own. The card shows the share who came by train.
+
+Rerun with the same players and thresholds (gold 15% or less of the crowd over capacity, silver 40% or less):
+
+| City | A careless | B sensible | C +avenues | D +more ways in | E station near | F station+avenues | G ways in+avenues | Walked in (E) |
+|---|---|---|---|---|---|---|---|---|
+| 19k (no rail) | bronze | bronze | bronze | silver | bronze | bronze | silver | — |
+| 35k | silver | silver | silver | gold | silver | silver | gold | 43% (D: 80%) |
+| 49k | gold | gold | gold | gold | silver | gold | gold | 72% |
+| 101k lab | bronze | bronze | bronze | bronze | bronze | bronze | bronze | — |
+| Owner's 126k | gold | silver | silver | silver | silver | silver | gold | — |
+
+- **Where the station sits matters:** within 6 tiles, 43–80% of visitors walk in (35k, 49k), and those sites now score well.
+- **Where "station near" equals "sensible":** in the 19k city there's no rail at all. In the 101k and 126k cities no free 6×6 site is within 6 tiles of a station. So E is the same site as B: the station isn't the cause, the site choice is.
+- **Lucky careless sites:**
+  - 49k: the careless site happens to be beside a station (65% walk in, gold), and the careful E site scores 15% (just over gold), so silver. A lucky spot.
+  - 126k: the careless site scores 14% against the sensible sites' 16%. That's within run-to-run noise.
+- **The 101k lab city still can't do better than bronze** (55% over capacity, no station near any free site).

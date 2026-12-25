@@ -575,6 +575,7 @@
  "ui.fair.target.road": "A street or avenue beside it",
  "ui.fair.target.roadJoin": "Its road doesn't join the city's streets yet",
  "ui.fair.walkHint": "A station within {n} tiles lets visitors walk in.",
+ "ui.fair.byTrain": "{pct} of the visitors came by train and walked in.",
  "ui.fair.daysLeft": "{n} days to open it",
  "ui.fair.place": "Place the fairground",
  "ui.fair.open": "Open the fair",
