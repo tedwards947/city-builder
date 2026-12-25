@@ -263,14 +263,16 @@ export const BALANCE = {
     // A landmark's jobs and shops PULL: a home goes to the landmark if it is at most this many street tiles further
     // than its nearest ordinary shop or workplace, until the landmark's room is taken (sim/TrafficData.ts
     // DoorProvider `pull`). 0 = off: a landmark then gets only the homes it is the nearest door for, which left the
-    // Research Park at 110 of 1,200 trips in a 123k city (owner 2026-12-24). 20 is ENGINEER 3's pick (2026-12-24: landmarks
-    // clearly fill; 40 adds little and 47 more jammed tiles in the owner's 126k city). [0–120]
-    pull: 20,
+    // Research Park at 110 of 1,200 trips in a 123k city (owner 2026-12-24). 5 with doorLimit 0.15 is the gentle pick
+    // (2026-12-26): at 20 with whole-capacity doors the landmarks filled but their districts went red (road tiles over
+    // 200 congestion 121 -> 218 in the owner's 126k city; owner: "landmarks jam wayyy too much"). At 5/0.15 it is 121 -> 131,
+    // and the Research Park and Brewery come off zero. docs/LANDMARK_LAB.md has the table. [0–120]
+    pull: 5,
     // A landmark's jobs and shops take at most this × the road's capacity at each door (street 20, avenue 80), so a
-    // full landmark asks no more of its roads than a road can carry: the Office Tower's 6 avenue doors take 480 of
-    // its 900 (ENGINEER 3, 2026-12-24: about 450 is the most a player can live with there). More doors, or avenues
-    // for streets, give it more. 0 = no limit. [0–2]
-    doorLimit: 1,
+    // landmark takes only a share of what its roads carry and leaves the rest for the district: at 0.15 a street door
+    // takes 3 and an avenue door 12, and the Office Tower's 6 avenue doors take 72 of its 900. More doors, or avenues
+    // for streets, give it more. At 1 one landmark could fill its street by itself. 0 = no limit. [0–2]
+    doorLimit: 0.15,
     visitorsPerTrip: 10,
     visitorIncome: 2,
     kinds: {

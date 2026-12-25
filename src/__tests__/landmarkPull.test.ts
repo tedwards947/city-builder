@@ -1,6 +1,6 @@
 // A landmark's jobs and shops pull trips from beyond the homes it is the nearest door for (owner 2026-12-24: the
 // Research Park and the Brewery drew no traffic). BALANCE.landmarks.pull is the head start, in street tiles.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { landWorld } from './pcTestWorld';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
@@ -13,6 +13,8 @@ const BREWERY = 42, OFFICE = 41;
 const L = BALANCE.landmarks as { pull: number; doorLimit: number };
 const T = BALANCE.transit as { tripsVisitors: number };
 const was = L.pull, wasLimit = L.doorLimit, wasVisitors = T.tripsVisitors;
+// These tests are about the mechanics, at a door limit of the road's whole capacity; the shipped limit is lower.
+beforeEach(() => { L.doorLimit = 1; });
 afterEach(() => { L.pull = was; L.doorLimit = wasLimit; T.tripsVisitors = wasVisitors; });
 
 /** An avenue along y = 20: homes at x 4–33, factories at x 36–45, and (with `landmark`) the Brewery at x 60–64. */

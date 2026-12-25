@@ -2,7 +2,7 @@
 // needs: the share of its capacity it runs at (occupancy) and the per-resident running cost of its residents.
 
 import './pcOffBaseline';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { landmarkKinds, landmarkRow } from '../sim/landmarks';
@@ -28,7 +28,10 @@ const byId = (id: string): number => landmarkKinds().find((k) => landmarkRow(k)!
 const GARDEN = byId('gardenTower'), MARKET = byId('marketHall'), OFFICE = byId('officeTower'), BREWERY = byId('brewery'), HUB = byId('logisticsHub');
 
 const saved = new Map<number, string>();
-afterEach(() => { for (const [k, json] of saved) BALANCE.landmarks.kinds[k] = JSON.parse(json); saved.clear(); });
+// The mechanics, at a door limit of the road's whole capacity; the shipped limit is lower.
+const LIMIT = BALANCE.landmarks as { doorLimit: number }, shippedLimit = LIMIT.doorLimit;
+beforeEach(() => { LIMIT.doorLimit = 1; });
+afterEach(() => { for (const [k, json] of saved) BALANCE.landmarks.kinds[k] = JSON.parse(json); saved.clear(); LIMIT.doorLimit = shippedLimit; });
 function change(kind: number, patch: object): void {
   if (!saved.has(kind)) saved.set(kind, JSON.stringify(BALANCE.landmarks.kinds[kind]));
   Object.assign(BALANCE.landmarks.kinds[kind], patch);

@@ -142,3 +142,34 @@ Owner's 126k city, 48 ticks (trips taken / room):
 - **Still true, not fixed:** trips passed on from a full service-building door do not feel the pull. Where service buildings catch most homes (generated lab cities), a landmark fills by overflow, as on main, not by the pull. Making the pass-on map include the landmarks' doors, with their limit, would fix it at the cost of one more flood a pass for jobs and for shopping.
 
 **Not done here:** visitors are not split between landmarks city-wide (the Mega Mall is at 18 of 300 in the owner's city: every visitor has a nearer landmark with room).
+
+## The gentle version: pull 5, doors at 15% of the road (2026-12-26)
+The owner played pull 20 with whole-capacity doors: "landmarks jam wayyy too much". The new target is a jam budget, not a fill: at most about 10% more hot tiles than main, and no landmark's streets going from fine to red. Half-full landmarks are fine; the win is none at zero.
+
+240 ticks from each save. "Hot" is road tiles over 200 congestion. Landmark figures are trips arriving.
+
+| | 126k: main | 126k: pull 20, limit 1 | 126k: **pull 5, limit 0.15** | 235k: main | 235k: pull 20, limit 1 | 235k: **pull 5, limit 0.15** |
+|---|---|---|---|---|---|---|
+| Hot tiles, whole city | 121 | 218 (+80%) | **131 (+8%)** | 355 | 531 (+50%) | **359 (+1%)** |
+| Hot tiles within 6 of the 8 landmarks | 82 | 217 | **104** | 103 | 329 | **133** |
+| Money gained | $2,688k | $2,665k | $2,691k | $2,362k | $2,365k | $2,359k |
+| Research Park jobs | 0 | 204 | **88** | 171 | 950 | 211 |
+| Brewery jobs | 0 | 44 | **33** | 0 | 309 | **28** |
+| Studios jobs | 90 | 153 | 80 | 145 | 712 | 192 |
+| Mega Mall shopping | 96 | 444 | 83 | 45 | 600 | 105 |
+| Mega Mall visitors | 0 | 21 | 13 | 213 | 291 | 238 |
+| Grand Hotel jobs | 6 | 70 | 9 | 7 | 232 | 35 |
+| Grand Hotel visitors | 174 | 156 | 174 | 329 | 342 | 400 |
+| Office Tower jobs | 137 | 480 | 72 | 99 | 480 | 72 |
+| Market Hall shopping | 167 | 375 | 72 | 159 | 375 | 72 |
+| Logistics Hub jobs | 57 | 27 | 25 | 58 | 193 | 21 |
+
+What it shows:
+- **The budget is met in both cities** (+8% and +1%). In the 235k city the count moves by about 25 tiles between runs that differ only in small ways (pull 0 with the other fixes reads 382), so read "+1%" as "no change we can measure".
+- **The win is small but real:** the Research Park and the Brewery come off zero, and in the 235k city the Studios, the Mall and the Hotel's jobs rise. Total trips to landmarks are about the same as on main.
+- **The price: the Office Tower and the Market Hall lose trips** (137 to 72 and 167 to 72). At 15% an avenue door takes 12, so their 6 doors take 72. They were the two that jammed their own avenues at pull 20.
+- **One street gets worse:** round the Office Tower, mean congestion goes from 73 to 132 in the 126k city (hot tiles 6 to 17 of 86) and 46 to 110 in the 235k city. Orange, not red. At pull 10 with the same limit it doesn't (90, 6 hot), but then the 235k city is +11% and the streets round the Hub, the Hotel and the Brewery rise by 50 to 70 points.
+
+Other settings tried (hot tiles, 126k / 235k): 5 with limit 1: 136 / 408. 5 with 0.5: 135 / 384. 5 with 0.25: 134 / 363. 10 with 0.25: 130 / 360. 10 with 0.15: 128 / 394. 10 with 0.5: 138 / 409. 15 with 0.25: 146 / 470. 3 with 0.25: 126 / 394. The door limit matters more than the pull: every landmark's street heats up in step with the trips that arrive.
+
+Not built: trips preferring landmarks that rail reaches. It would fit, cheaply: the pull is a head start in travel time, and travel time already counts a rail ride, so a landmark by a station is already "nearer" for homes on its line. A bigger door limit for doors within walking distance of a station (riders load no road) would be the lever, about the size of the stadium's walk-in.
