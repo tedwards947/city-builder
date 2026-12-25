@@ -7,6 +7,8 @@
 
 import type { World } from '../sim/World';
 import { ROAD_NONE } from '../sim/constants';
+import { bigEventDef, bigEventVenue } from '../sim/bigEvents';
+import { eventOn } from '../sim/eventDays';
 import { shownRoadLoad, type TrafficData, type TrafficMarket } from '../sim/TrafficData';
 import { t } from '../i18n';
 
@@ -19,7 +21,7 @@ const ENTRANCE_STEPS = 3;
 /** The share of the trips that must reach their door that close for "this entrance is full". */
 const ENTRANCE_SHARE = 0.5;
 
-type MarketName = 'jobs' | 'shopping' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event' | 'students' | 'campus';
+type MarketName = 'jobs' | 'shopping' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event' | 'fair' | 'students' | 'campus';
 type Dir = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw' | 'here';
 
 const DIRS: Dir[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];   // by sector, clockwise from east on a screen (y grows down)
@@ -47,6 +49,12 @@ function doorOf(d: TrafficData, m: TrafficMarket, i: number): { door: number; st
   return null;
 }
 
+/** Whether an event trip's door is the big event's venue (the fairground), not the stadium: both crowds share one market. */
+function atBigEvent(world: World, door: number): boolean {
+  const def = world.bigEvent && bigEventDef(world.bigEvent.kind);
+  return !!def && !eventOn(world) && bigEventVenue(world, def).roads.includes(door);
+}
+
 /** The jam line for road tile (tx, ty), or null when the tile is not over capacity (or the traffic pass has not run). */
 export function jamLine(world: World, tx: number, ty: number): string | null {
   const d = world.traffic;
@@ -62,7 +70,7 @@ export function jamLine(world: World, tx: number, ty: number): string | null {
     const v = m.volume[i];
     if (v / total < MIN_SHARE) continue;
     const at = doorOf(d, m, i);
-    if (at) groups.push({ name, volume: v, door: at.door, steps: at.steps });
+    if (at) groups.push({ name: name === 'event' && atBigEvent(world, at.door) ? 'fair' : name, volume: v, door: at.door, steps: at.steps });
   }
   if (groups.length === 0) return null;
   groups.sort((a, b) => b.volume - a.volume);

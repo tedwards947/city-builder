@@ -11,6 +11,7 @@ import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { footprintTiles } from '../sim/buildingShapes';
 import { countsAsPark } from '../sim/leisure';
+import { jamLine } from '../ui/jamInfo';
 import { landWorld } from './pcTestWorld';
 import { pcCap } from '../sim/politics';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
@@ -66,6 +67,19 @@ describe('county fair', () => {
     expect(bigEventTargets(w)!.map((x) => x.done)).toEqual([true, false]);
     expect(readyToStart(w)).toBe(false);
     expect(w.placeBuilding(60, 10, BUILDING_FAIRGROUND)).toBe(false);    // one per city
+  });
+
+  it('Inspect on a jammed street names the fairground and its visitors, not the stadium and its fans', () => {
+    town(80);                                                             // more than one street carries
+    expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
+    nets();
+    bidBigEvent(w, 'fair');
+    expect(startBigEvent(w)).toBe(true);
+    let line: string | null = null;
+    for (let k = 0; k < 200 && !line?.includes('fair'); k++) { run(1); line = jamLine(w, 38, 30); }
+    expect(line).toContain('fairgoers');
+    expect(line).toContain('the fairground');
+    expect(line).not.toMatch(/fans|stadium/);
   });
 
   it('a whole fair in a quiet town: three days with breaks, then gold and its rewards', () => {
