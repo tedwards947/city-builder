@@ -12,6 +12,7 @@ import {
   tallyShare, tallyStuck, tallyJam,
 } from '../sim/bigEvents';
 import { t } from '../i18n';
+import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
 import { COUNTY_FAIR } from '../sim/countyFair';
@@ -55,7 +56,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
   if (!def || !fairCardShown(world)) return null;
   const e = world.bigEvent;
   const row = el('div', 'rq-row fair-card');
-  const icon = el('div', 'rq-icon fair-icon', '🎪');
+  const icon = el('div', 'rq-icon fair-icon');
   const text = el('div', 'rq-text');
   const right = el('div', 'rq-right');
   text.append(el('b', '', t('ui.fair.title')));
@@ -92,7 +93,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
       right.append(el('span', 'rq-days', t('ui.fair.secondsLeft', { n: left })));
     } else {
       const wait = Math.max(0, Math.ceil((e.nextStart - world.tick) / 2));
-      line(e.session === 0 && wait === 0 ? t('ui.fair.waitingGame') : t('ui.fair.break', { n: e.session + 1, s: wait }));
+      line(wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.fair.break', { n: e.session + 1, s: wait }));
     }
     const done = e.tallies.filter((x) => x.medal !== null);
     if (done.length) line(done.map((x, k) => t('ui.fair.dayMedal', { n: k + 1, medal: t('ui.fair.medal.' + x.medal) })).join(' · '));

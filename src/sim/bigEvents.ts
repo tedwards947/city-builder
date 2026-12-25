@@ -26,7 +26,7 @@ import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R } from './constants';
 import { isAccessRoad } from './roadRules';
-import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors } from './TrafficData';
+import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './eventDays';
 import { changePc, pcCap } from './politics';
@@ -75,7 +75,7 @@ export interface BigEventDef {
    * anything else.
    */
   medals: { gold: { fill: number; stuck: number; jam: number }; silver: { fill: number; stuck: number; jam: number } };
-  /** The venue's streets: road tiles within `jamRing` tiles of it. A pass counts as jammed when `jamShare` of them are at capacity. */
+  /** The venue's streets: road tiles within `jamRing` tiles of it. A pass counts as jammed when `jamShare` of them are jammed by the crowd (at capacity, the crowd alone filling it). */
   jamRing: number;
   jamShare: number;
   rewards: Record<Medal, BigEventReward>;
@@ -318,10 +318,16 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
     if (zone[i] !== ZONE_R || dev[i] === 0 || abandoned[i] !== 0) continue;
     if (stuckInEventJam(world, i)) stuck += pop[dev[i]] ?? 0;
   }
+  // Jam time: the crowd's own jam on the venue's streets (the stadium's rule: at capacity, and the crowd alone
+  // fills it), not the city's everyday congestion.
   const ring = venueRing(world, def);
   if (ring.length > 0) {
+    const t = world.traffic, rc = world.layers.roadClass, jam = BALANCE.leisure.event.jam;
     let jammed = 0;
-    for (const i of ring) if (world.layers.congestion[i] >= 255) jammed++;
+    for (const i of ring) {
+      const cap = roadCapacity(rc[i]);
+      if (trafficVolume(t, i) >= jam.load * cap && t.event.volume[i] >= jam.eventShare * cap) jammed++;
+    }
     if (jammed >= def.jamShare * ring.length) tally.jamPasses++;
   }
   tally.judged++;
