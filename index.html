@@ -269,10 +269,10 @@
     /* Inspect on a touch screen (mobile audit A3, A4): the pane takes touches (a tap opens and closes Details) and sits on
        the far side of the screen from the tapped tile (src/main.ts sets data-anchor), mirroring where the panes go. */
     body.hud-touch #tile-info { pointer-events: auto; transform: none; top: auto; bottom: auto; left: auto; right: auto; max-width: min(300px, calc(100vw - 168px)); overflow-y: auto; }
-    body.hud-touch #tile-info[data-anchor="top"] { top: 132px; left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - 132px - 136px)); }
-    body.hud-touch #tile-info[data-anchor="bottom"] { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - 132px - 136px - 70px)); }
-    body.hud-touch #tile-info[data-anchor="left"] { top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); max-height: calc(100dvh - 52px - 136px); max-width: min(var(--ti-room-w, 999px), 300px); }
-    body.hud-touch #tile-info[data-anchor="right"] { top: 52px; right: 210px; max-height: calc(100dvh - 52px - 16px); max-width: min(var(--ti-room-w, 999px), 300px); }
+    body.hud-touch #tile-info[data-anchor="top"] { top: max(132px, var(--ti-under, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - max(132px, var(--ti-under, 0px)) - 136px)); }
+    body.hud-touch #tile-info[data-anchor="bottom"] { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - 132px - 136px - 70px), calc(100dvh - var(--ti-under, 0px) - 132px - env(safe-area-inset-bottom, 0px))); }
+    body.hud-touch #tile-info[data-anchor="left"] { top: max(52px, var(--ti-under, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: calc(100dvh - max(52px, var(--ti-under, 0px)) - 136px); max-width: min(var(--ti-room-w, 999px), 300px); }
+    body.hud-touch #tile-info[data-anchor="right"] { top: max(52px, var(--ti-under, 0px)); right: 210px; max-height: calc(100dvh - max(52px, var(--ti-under, 0px)) - 16px); max-width: min(var(--ti-room-w, 999px), 300px); }
     /* A dialog taller than the screen (New game on a phone on its side) scrolls instead of losing its buttons. */
     .modal { overflow-y: auto; }
     .modal-box { margin: auto; }
