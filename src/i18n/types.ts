@@ -72,8 +72,8 @@ export interface TranslationSchema {
       costs: string;
       jam: {
         one: string; two: string; and: string; at: string; entrance: string;
-        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
-        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
+        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; students: string; campus: string };
+        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; students: string; campus: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
       cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
