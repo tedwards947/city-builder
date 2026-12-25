@@ -126,14 +126,14 @@ describe('the seven capstones', () => {
     expect(back.canPlaceBuilding(40, ROW + 1, BUILDING_UNIVERSITY)).toBe(false);
   });
 
-  it('are offered by the toolbar to everyone, greyed out with the residents they need until unlocked', () => {
+  it('are offered by the toolbar once unlocked, and locked until then by the residents they need', () => {
     const tools = toolbarItems().filter((i) => ['sewageWorks', 'waterworks', 'fireHq', 'policeHq', 'generalHospital', 'nuclearPlant', 'university'].includes(i.tool as string));
     expect(tools).toHaveLength(7);
     const was = capstoneLocks.need;
     try {
       capstoneLocks.need = (tool) => (tool === 'university' ? 40000 : 0);
       for (const i of tools) {
-        expect(i.shown, i.key).toBeUndefined();
+        expect(i.shown?.(), i.key).toBe(i.tool !== 'university');
         expect(i.lockedAt?.(), i.key).toBe(i.tool === 'university' ? 40000 : 0);
       }
     } finally { capstoneLocks.need = was; }

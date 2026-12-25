@@ -247,6 +247,7 @@
       body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed), #landmark-panel:not(.hidden):not(.sheet-collapsed)) #toast-container { bottom: calc(45dvh + 18px + env(safe-area-inset-bottom, 0px)); }
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
       body.hud-touch .tb-lock { white-space: normal; text-align: right; }   /* the reason a tool is greyed out, whole on a narrow phone */
+      body.hud-touch .tb-cost { padding-left: 4px; }   /* a long name beside "$1.25M" */
       body.hud-touch .tb-fly { max-width: calc(100vw - 180px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
     /* A folded pane sheet (ui/paneSheet.ts): only its title line shows, with a chevron to unfold it. */
@@ -382,9 +383,6 @@
     .tb-row.locked { cursor: default; color: #8d979f; }
     .tb-row.locked .tb-ico { filter: grayscale(1); opacity: 0.45; }
     .tb-row.locked:hover { background: none; }
-    .tb-ico.tb-cap { border: 1.5px solid #d6b25e; border-radius: 7px; padding: 2px; margin: -3.5px 0; color: #f3dc98; box-shadow: 0 0 6px rgba(214,178,94,0.35); }
-    /* Capstones: a gold frame round their icons (and the toolbar tile while one is the face). */
-    .tb-tile.tb-cap { border: 1.5px solid #d6b25e; color: #f3dc98; box-shadow: 0 0 6px rgba(214,178,94,0.35); }
     /* The practice town: a button no card has introduced yet. Quieter (no frame or fill, softer lines, its own colour kept) but
        whole, and it lights up under the pointer: not greyed out with a lock, which means it cannot be used. */
     .tb-tile.tb-dim { background: none; border-color: transparent; box-shadow: none; }
@@ -392,7 +390,7 @@
     .tb-tile.tb-dim.more::after { opacity: 0.3; }
     .tb-tile.tb-dim:hover { background: rgba(255,255,255,0.14); }
     .tb-tile.tb-dim:is(:hover, :active, [aria-expanded="true"]) > svg, .tb-row.tb-dim:not(.locked):is(:hover, :active) > * { opacity: 1; }
-    .tb-lock { color: #c9b27a; margin-left: auto; padding-left: 16px; font-size: 12px; white-space: nowrap; }
+    .tb-lock { color: #b9c3cb; margin-left: auto; padding-left: 16px; font-size: 12px; white-space: nowrap; }
     .tb-mode { margin-top: 6px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.12); }
     .tb-seg { display: flex; gap: 3px; }
     .tb-seg button { flex: 1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #dfe7ee; border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; line-height: 1.3; cursor: pointer; text-align: left; }

@@ -483,6 +483,19 @@ export interface TranslationSchema {
       missed: string;
       missedBody: string;
     };
+    unlocked: {
+      title: string;
+      what: {
+        sewageWorks: string;
+        waterworks: string;
+        fireHq: string;
+        policeHq: string;
+        generalHospital: string;
+        nuclearPlant: string;
+        university: string;
+        landmarks: string;
+      };
+    };
     milestone: {
       title: string;
       body: string;

@@ -78,9 +78,14 @@ export type ToolbarEntry = ToolbarItem | ToolbarFamily | 'sep';
 
 /**
  * Residents a capstone still needs before it can be built (0 once unlocked), set by main.ts from
- * sim/leisure.ts buildingUnlocked/unlockPopulation. Locked capstones show greyed out with that number.
+ * sim/leisure.ts buildingUnlocked/unlockPopulation. A locked capstone is left out, or with `showLocked` (?debug=true)
+ * shown greyed out with that number, as the other locked tools are.
  */
-export const capstoneLocks = { need: (_tool: Tool): number => 0 };
+export const capstoneLocks = { need: (_tool: Tool): number => 0, showLocked: false };
+/** Whether the toolbar lists a capstone: the city can build it, or has it. */
+function capstoneShown(tool: Tool): boolean {
+  return capstoneLocks.showLocked || capstoneLocks.need(tool) <= 0 || onePerCity.built(tool);
+}
 
 /**
  * Whether the city already has the one building `tool` places that it may have only one of
@@ -112,10 +117,12 @@ export const landmarkButton = { shown: (): boolean => false, open: (): void => {
 export const onePerCity = { built: (_tool: Tool): boolean => false };
 /** Why an item cannot be picked now (locked until a population, or already built), or null. */
 function blockedLabel(item: ToolbarItem): string | null {
+  if (item.tool !== undefined && onePerCity.built(item.tool)) return t('ui.toolbar.builtOnce');
   const need = item.lockedAt?.() ?? 0;
-  if (need > 0) return t('ui.toolbar.lockedAt', { n: need.toLocaleString('en-US') });
-  return item.tool !== undefined && onePerCity.built(item.tool) ? t('ui.toolbar.builtOnce') : null;
+  return need > 0 ? t('ui.toolbar.lockedAt', { n: need.toLocaleString('en-US') }) : null;
 }
+
+const isShown = (i: ToolbarItem): boolean => i.shown === undefined || i.shown();
 
 export const TOOLBAR: ToolbarEntry[] = [
   { key: 'view', icon: 'view', tool: 'none', hotkey: '1' },
@@ -191,20 +198,20 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
   ] },
   // Capstones (CAPSTONE_DESIGN.md): whole-city buildings, one of each per city, in the order they unlock.
-  // ?debug=true only until their art and whole-city coverage are in.
-  // Capstones (owner's pick B, 2026-11-21): each its own icon, drawn from its art, in a gold frame.
+  // Each has its own icon, drawn from its art (owner's pick B, 2026-11-21), and shows only once the city can build it (owner,
+  // 2026-12-25; a card says so, ui/unlockNews.ts): with none yet, the whole button is hidden.
   { family: 'capstones', icon: 'monument', items: [
-    { key: 'sewageWorks', icon: 'capSewage', cls: 'tb-cap', tool: 'sewageWorks', lockedAt: () => capstoneLocks.need('sewageWorks') },
-    { key: 'waterworks', icon: 'capWater', cls: 'tb-cap', tool: 'waterworks', lockedAt: () => capstoneLocks.need('waterworks') },
-    { key: 'fireHq', icon: 'capFire', cls: 'tb-cap', tool: 'fireHq', lockedAt: () => capstoneLocks.need('fireHq') },
-    { key: 'policeHq', icon: 'capPolice', cls: 'tb-cap', tool: 'policeHq', lockedAt: () => capstoneLocks.need('policeHq') },
-    { key: 'generalHospital', icon: 'capHospital', cls: 'tb-cap', tool: 'generalHospital', lockedAt: () => capstoneLocks.need('generalHospital') },
-    { key: 'nuclearPlant', icon: 'capNuclear', cls: 'tb-cap', tool: 'nuclearPlant', lockedAt: () => capstoneLocks.need('nuclearPlant') },
-    { key: 'university', icon: 'capCampus', cls: 'tb-cap', tool: 'university', lockedAt: () => capstoneLocks.need('university') },
+    { key: 'sewageWorks', icon: 'capSewage', tool: 'sewageWorks', lockedAt: () => capstoneLocks.need('sewageWorks'), shown: () => capstoneShown('sewageWorks') },
+    { key: 'waterworks', icon: 'capWater', tool: 'waterworks', lockedAt: () => capstoneLocks.need('waterworks'), shown: () => capstoneShown('waterworks') },
+    { key: 'fireHq', icon: 'capFire', tool: 'fireHq', lockedAt: () => capstoneLocks.need('fireHq'), shown: () => capstoneShown('fireHq') },
+    { key: 'policeHq', icon: 'capPolice', tool: 'policeHq', lockedAt: () => capstoneLocks.need('policeHq'), shown: () => capstoneShown('policeHq') },
+    { key: 'generalHospital', icon: 'capHospital', tool: 'generalHospital', lockedAt: () => capstoneLocks.need('generalHospital'), shown: () => capstoneShown('generalHospital') },
+    { key: 'nuclearPlant', icon: 'capNuclear', tool: 'nuclearPlant', lockedAt: () => capstoneLocks.need('nuclearPlant'), shown: () => capstoneShown('nuclearPlant') },
+    { key: 'university', icon: 'capCampus', tool: 'university', lockedAt: () => capstoneLocks.need('university'), shown: () => capstoneShown('university') },
   ] },
   // Landmarks (LATE_GAME_DESIGN.md §1): ~20 unique RCI buildings unlocked by the city's rung, all behind ONE button
   // that opens their picker (owner: keep the toolbar uncrowded). Shown from the first rung that has one.
-  { key: 'landmarks', icon: 'landmark', cls: 'tb-cap', action: 'landmarks', shown: () => landmarkButton.shown() },
+  { key: 'landmarks', icon: 'landmark', action: 'landmarks', shown: () => landmarkButton.shown() },
   // Landscape (art/clay-set/landscape-tools.html, owner's pick A1): a brush for trees and water.
   { family: 'landscape', icon: 'tree', items: [
     { key: 'trees', icon: 'tree', tool: 'trees', hotkey: 'k' },
@@ -321,7 +328,8 @@ export function toolPrice(tool: Tool): { cost?: string; amount?: string; upkeep?
   const kind = buildingKindForTool(tool);
   if (kind !== undefined) {
     const b = BALANCE.buildings[kind], price = money(b.cost);
-    return { cost: price, amount: price, upkeep: t('ui.toolbar.perDayUpkeep', { price: money(roundCents(perDay(buildingUpkeep(kind)))) }) };
+    // In millions in the list ("$1.25M", exact), where "$1,250,000" ran out of a phone's narrow fly-out.
+    return { cost: price, amount: b.cost >= 1e6 ? '$' + b.cost / 1e6 + 'M' : price, upkeep: t('ui.toolbar.perDayUpkeep', { price: money(roundCents(perDay(buildingUpkeep(kind)))) }) };
   }
   const flat = flatCost(tool);
   // A tool whose price is set to 0 (zoning, since it became free) is free, not "$0 / tile".
@@ -438,7 +446,7 @@ export class Toolbar {
     let sig = '';
     for (const e of TOOLBAR) {
       if (e === 'sep') { sig += ','; continue; }
-      if (isFamily(e)) { for (const i of e.items) sig += (i.lockedAt?.() ?? 0) > 0 ? 'L' : i.tool !== undefined && onePerCity.built(i.tool) ? 'B' : '.'; }
+      if (isFamily(e)) { for (const i of e.items) sig += !isShown(i) ? '-' : (i.lockedAt?.() ?? 0) > 0 ? 'L' : i.tool !== undefined && onePerCity.built(i.tool) ? 'B' : '.'; }
       else if (e.shown) sig += e.shown() ? '1' : '0';
       sig += ',';
     }
@@ -528,6 +536,9 @@ export class Toolbar {
     return isDimmed(items, this.bright, i => this.isOn(i));
   }
 
+  /** Open a family's fly-out (a card about what is in it). */
+  openFamily(family: string): void { this.open = family; this.render(); }
+
   /** Close the open fly-out, if there is one. Returns whether there was. */
   closeFlyout(): boolean {
     if (!this.open) return false;
@@ -563,10 +574,11 @@ export class Toolbar {
 
   /** The member a family tile stands for: the one in use, else the last picked, else the first. */
   private face(f: ToolbarFamily): ToolbarItem | null {
-    if (f.items.every(i => i.tool === undefined)) return f.items.find(i => this.isOn(i)) ?? null;
-    return f.items.find(i => this.isOn(i))
-      ?? f.items.find(i => i.key === this.last.get(f.family))
-      ?? f.items[0];
+    const items = f.items.filter(isShown);
+    if (items.every(i => i.tool === undefined)) return items.find(i => this.isOn(i)) ?? null;
+    return items.find(i => this.isOn(i))
+      ?? items.find(i => i.key === this.last.get(f.family))
+      ?? items[0];
   }
 
   private render(): void {
@@ -594,6 +606,7 @@ export class Toolbar {
         this.tiles.set(e, { el: b, face: null });
         continue;
       }
+      if (!e.items.some(isShown)) { if (this.open === e.family) this.open = null; continue; }   // nothing in it yet (the capstones)
       const face = this.face(e);
       const b = this.tile(face?.icon ?? e.icon, face?.cls, face !== null && this.isOn(face), true,
         t('ui.toolbar.' + (face?.key ?? e.family)));
