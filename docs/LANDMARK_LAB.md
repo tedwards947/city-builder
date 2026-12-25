@@ -94,3 +94,44 @@ All five together, on both cities, over 120 days:
   - The convention center alone (12,000 visitors = room for 1,200 trips a tick; room, not counted trips): congestion near it +21, city-wide +7. A magnet, not a city-wide jam: left as set.
 - **Not yet tested:** the Riverside Lofts, Research Park and Shipyard, which need a site with water, full services or a harbor. The lab's site finder doesn't look for those yet.
 - **Picker lines** (with graphics and engine): a jobs or shops landmark should say what it stands for ("Counts as ~N lots"). The picker should show the PC cost of clearing the site before you commit.
+
+## Landmark trips: the pull, the door limit and visitors (2026-12-25)
+
+**The problem (owner, 2026-12-24).** A landmark's jobs and shops got only the homes it was the nearest door for, whatever its room: the Research Park and the Brewery stood at 0 trips in the owner's 126k city, the Office Tower at 126 of 900.
+
+**The settings** (`BALANCE.landmarks`), from ENGINEER 3's measurements on the trial (120 days on the owner's 126k city, and placed landmarks on 55k, 101k and 123k cities):
+
+- **`pull: 20`.** A home goes to a landmark's jobs or shops if it is at most 20 street tiles further than its nearest ordinary workplace or shop, until the landmark's room is taken. Landmarks close together share what arrives by their room.
+  - Pull 20 is where landmarks clearly fill. Pull 40 added little (Office Tower +34 trips, Mall +62) for 47 more jammed road tiles. Pull 10 was too weak.
+  - Cities with no landmark are identical at any pull. City totals of job and shopping trips do not change: the same trips go to different doors.
+  - Nearby shops and factories lose trips at their doors but do not shrink or abandon: growth and tax do not read the trips a lot receives. Land value near the busier roads drops 2–4 points.
+- **`doorLimit: 1`.** A landmark's jobs and shops take at most the road's capacity at each door (street 20, avenue 80).
+  - Without it a full Office Tower was 900 trips over 6 avenue doors, 150 a door, on roads that carry 80. No road the player can build clears that, and every road round the tower was already an avenue.
+  - ENGINEER 3's table: at about 450 trips (6 doors × 80) congestion near the tower was 98 with 41 hot tiles, against 110 and 52 at 767 trips; a subway on top brought it to 84 and 29. About 450 is the most a player can live with.
+  - More doors, or avenues in place of streets, give a landmark more room. Inspect shows the limited room.
+  - The limit applies at pull 0 too; main's behaviour is pull 0 with doorLimit 0.
+- **Rail is the player's lever on top**, not the fix: a subway to the tower eases its jam a little and fills it.
+
+**The visitor loss.** ENGINEER 3 saw landmark visitors fall when the pull was on (Grand Hotel 182 → 132 at pull 20 in the owner's city). The pull never touched the visitors market. Two older faults did it, and the pull only moved them about by changing which roads were slow:
+
+1. **One second try only.** A visitor turned away by a full landmark tried the next nearest once, then stayed home, even with a third landmark half empty. In the 123k stadium city 270 of 620 visitor trips stayed home on main while the Grand Hotel had 29 of 400. **Fixed:** up to 4 further tries (`RETRY_ROUNDS` in TransitSystem), for every limited market. Now none stays home while a landmark in reach has room (stadium city: 620 of 620 arrive, Hotel 300 of 400).
+2. **The road sweep drops trips** (on main since the bucket queue, 2026-12-09). The flood lists a bucket's tiles in any order, and the sweep handed part of a stream to a neighbour whose turn had passed, where it was left. In the owner's city 1–2% of job and shopping trips, 4–7% of visitor trips and 6–12% of campus trips never reached a door. **A fix is written but OFF** (`SWEEP_ORDER=on` in Node): it changes every city's traffic a little and so the golden test. The owner decides.
+
+Owner's 126k city, 48 ticks (trips taken / room):
+
+| | main | this change | with the sweep fix on too |
+|---|---|---|---|
+| Office Tower jobs | 126 / 900 | 454 / 480 | 480 / 480 |
+| Market Hall shopping | 168 / 375 | 375 / 375 | 375 / 375 |
+| Mega Mall shopping | 113 / 600 | 431 / 600 | 398 / 600 |
+| Research Park jobs | 0 / 1,200 | 204 / 1,200 | 204 / 1,200 |
+| Brewery jobs | 0 / 600 | 43 / 600 | 44 / 600 |
+| Grand Hotel jobs | 6 / 450 | 73 / 450 | 71 / 450 |
+| Studios jobs | 90 / 900 | 153 / 900 | 153 / 900 |
+| Landmark visitors, all four | 488 | 505 | 532 |
+| Visitors staying home | 11 | 0 | 0 |
+| Road tiles over 200 congestion | 111 | 185 | 205 |
+| City mean congestion | 42.9 | 44.4 | 45.5 |
+| Money over the 48 ticks | +$531.9k | +$526.7k | +$531.6k |
+
+**Not done here:** visitors are not split between landmarks city-wide (the Mega Mall is at 18 of 300 in the owner's city: every visitor has a nearer landmark with room).

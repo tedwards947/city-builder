@@ -27,7 +27,7 @@ import type { World, BuildingEntity } from './World';
 import { BALANCE, type BuildingTrafficRow } from '../data/balance';
 import { landmarkTrafficRows, landmarkOccupancy } from './landmarkCapacity';
 import { isLandmarkKind } from './landmarks';
-import { MARKET_DEFS, addDoorProvider, addTripProvider, servedAtDoors, marketWeight, type MarketKey } from './TrafficData';
+import { MARKET_DEFS, addDoorProvider, addTripProvider, marketWeight, roadCapacity, type MarketKey } from './TrafficData';
 
 // The landmarks' rows are worked out from their capacity (sim/landmarkCapacity.ts), not listed in the table.
 const table = (): Record<number, BuildingTrafficRow> => ({ ...BALANCE.transit.buildings, ...landmarkTrafficRows() });
@@ -57,6 +57,36 @@ function eachConnected(world: World, fn: (row: BuildingTrafficRow, roads: number
   }
 }
 
+/** The markets a landmark pulls trips in (BALANCE.landmarks.pull) and is limited at its doors in (doorLimit). */
+const pulls = (market: MarketKey): boolean => market === 'jobs' || market === 'shopping';
+
+/**
+ * The room at each of a building's doors for `room` trips of `market`: an even share each. A landmark's jobs and
+ * shops take no more at a door than BALANCE.landmarks.doorLimit × what the road there carries (a street 20, an
+ * avenue 80), so a full landmark cannot ask more of its roads than any road the player can build would carry
+ * (owner's city 2026-12-24: the Office Tower's 900 trips over 6 avenue doors was 150 a door). 0 = no limit.
+ */
+function doorRooms(world: World, roads: readonly number[], room: number, kind: number, market: MarketKey): number[] {
+  const share = room / roads.length;
+  const limit = BALANCE.landmarks.doorLimit;
+  if (!(limit > 0) || !pulls(market) || !isLandmarkKind(kind)) return roads.map(() => share);
+  const roadClass = world.layers.roadClass;   // a row's room is in road units already (TrafficData servedAtDoors)
+  return roads.map((ri) => Math.min(share, limit * roadCapacity(roadClass[ri])));
+}
+
+/** The trips of a market's last pass that came to a building's doors, given the room it has at each (doorRooms). */
+function servedAt(roads: readonly number[], rooms: readonly number[], field: { doorLoad: Float32Array; doorCap: Float32Array } | undefined): number {
+  if (!field) return 0;
+  let trips = 0;
+  for (let k = 0; k < roads.length; k++) {
+    const cap = field.doorCap[roads[k]];
+    if (!(cap > 0) || !(rooms[k] > 0)) continue;
+    // A door may be shared (two buildings on one road, or one beside a zone): take this building's part of it.
+    trips += Math.min(field.doorLoad[roads[k]], cap) * Math.min(1, rooms[k] / cap);
+  }
+  return trips;
+}
+
 /** Whether any row has a number above 0 under `part`: lets a pass with nothing to do skip the buildings. */
 function anyRow(part: 'takes' | 'sends' | 'incomePerTrip', market?: MarketKey): boolean {
   const rows = table();
@@ -72,12 +102,13 @@ function anyRow(part: 'takes' | 'sends' | 'incomePerTrip', market?: MarketKey): 
 addDoorProvider((world, market, add) => {
   if (!anyRow('takes', market)) return;
   // A landmark's jobs and shops pull from further than a zone's (BALANCE.landmarks.pull, in street tiles; 0 = off).
-  const pull = market === 'jobs' || market === 'shopping' ? BALANCE.landmarks.pull : 0;
+  const pull = pulls(market) ? BALANCE.landmarks.pull : 0;
   eachConnected(world, (row, roads, scale, kind) => {
     const capacity = row.takes?.[market];
     if (!(capacity! > 0)) return;
     const head = pull > 0 && isLandmarkKind(kind) ? pull : 0;
-    for (const ri of roads) add(ri, capacity! * scale / roads.length, 0, head);
+    const rooms = doorRooms(world, roads, capacity! * scale, kind, market);
+    for (let k = 0; k < roads.length; k++) add(roads[k], rooms[k], 0, head);
   });
 });
 
@@ -99,12 +130,12 @@ export function buildingTripIncome(world: World): number {
   const traffic = world.traffic;
   if (!traffic || !anyRow('incomePerTrip')) return 0;
   let income = 0;
-  eachConnected(world, (row, roads, scale) => {
+  eachConnected(world, (row, roads, scale, kind) => {
     if (!row.incomePerTrip || !row.takes) return;
     for (const def of MARKET_DEFS) {
       const perTrip = row.incomePerTrip[def.key], capacity = row.takes[def.key];
       if (!(perTrip! > 0) || !(capacity! > 0)) continue;
-      income += servedAtDoors(roads, traffic[def.key].field, capacity! * scale) / marketWeight(def) * perTrip!;
+      income += servedAt(roads, doorRooms(world, roads, capacity! * scale, kind, def.key), traffic[def.key].field) / marketWeight(def) * perTrip!;
     }
   });
   return income;
@@ -154,8 +185,11 @@ export function buildingTripsAt(world: World, tx: number, ty: number): BuildingT
   for (const def of MARKET_DEFS) {
     const capacity = row.takes?.[def.key];
     if (capacity! > 0) {
-      const room = capacity! * scale;
-      const trips = room > 0 ? servedAtDoors(roads, world.traffic?.[def.key].field, room) / marketWeight(def) : 0;
+      // Its room is what its doors can take (doorRooms: a landmark's jobs and shops are limited by the roads at them).
+      const rooms = roads.length > 0 ? doorRooms(world, roads, capacity! * scale, b.kind, def.key) : [];
+      let room = capacity! * scale;
+      if (rooms.length > 0) { room = 0; for (const r of rooms) room += r; }
+      const trips = room > 0 ? servedAt(roads, rooms, world.traffic?.[def.key].field) / marketWeight(def) : 0;
       out.takes.push({ market: def.key, trips, capacity: room });
       const perTrip = row.incomePerTrip?.[def.key];
       if (perTrip! > 0) out.income += trips * perTrip!;

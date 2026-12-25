@@ -10,9 +10,10 @@ import { travelTime } from '../sim/TrafficData';
 import { ZONE_R, ZONE_I, ROAD_AVENUE } from '../sim/constants';
 
 const BREWERY = 42, OFFICE = 41;
-const L = BALANCE.landmarks as { pull: number };
-const was = L.pull;
-afterEach(() => { L.pull = was; });
+const L = BALANCE.landmarks as { pull: number; doorLimit: number };
+const T = BALANCE.transit as { tripsVisitors: number };
+const was = L.pull, wasLimit = L.doorLimit, wasVisitors = T.tripsVisitors;
+afterEach(() => { L.pull = was; L.doorLimit = wasLimit; T.tripsVisitors = wasVisitors; });
 
 /** An avenue along y = 20: homes at x 4–33, factories at x 36–45, and (with `landmark`) the Brewery at x 60–64. */
 function town(landmark: boolean, second = false): World {
@@ -96,3 +97,55 @@ describe('a landmark\'s jobs', () => {
     expect(Array.from(w.layers.accessibility)).toEqual(Array.from(plain.layers.accessibility));
   });
 });
+
+describe('a landmark\'s doors', () => {
+  it('take no more jobs than the roads at them carry', () => {
+    L.pull = 40;
+    L.doorLimit = 0;
+    const open = jobsAt(settle(town(true)));
+    L.doorLimit = 1;
+    const w = settle(town(true));
+    const j = jobsAt(w);
+    const doors = w.buildingAccessRoads(60, 21).length;
+    expect(open.capacity).toBeGreaterThan(doors * 80);               // its row asks more than its avenue doors carry
+    expect(j.capacity).toBeCloseTo(doors * 80, 3);                   // an avenue carries 80
+    expect(j.trips).toBeLessThanOrEqual(j.capacity + 1e-6);
+    expect(w.traffic!.jobs.field.stranded).toBeCloseTo(0, 3);        // the rest work at the factories, as before
+    L.doorLimit = 0.5;
+    expect(jobsAt(settle(town(true))).capacity).toBeCloseTo(doors * 40, 3);
+  });
+});
+
+describe('visitors a full landmark turns away', () => {
+  const MARKET_HALL = 40, MEGA_MALL = 45, GRAND_HOTEL = 46;
+  /** Homes at x 4–33; the Market Hall, the Mega Mall and the Grand Hotel further and further along the avenue, too far apart to be one place. */
+  function visitorTown(): World {
+    const w = landWorld(96);
+    for (let x = 2; x < 92; x++) w.setRoad(x, 20, ROAD_AVENUE);
+    for (let x = 4; x <= 33; x++) for (const y of [19, 21]) { w.setZone(x, y, ZONE_R); w.layers.devLevel[w.grid.idx(x, y)] = 3; }
+    w.politics.peakPopulation = 300_000;                              // the Metropolis rung
+    const S = w.layers;
+    for (const layer of [S.power, S.water, S.sewage, S.services, S.school, S.hospital, S.police, S.fireStation]) layer.fill(1);
+    for (const [x, kind] of [[38, MARKET_HALL], [56, MEGA_MALL], [76, GRAND_HOTEL]]) {
+      if (!w.placeBuilding(x, 21, kind, 0)) throw new Error('not placed: ' + w.placeBlocker(x, 21, kind, 0));
+    }
+    w.invalidateIndex();
+    return w;
+  }
+  const visitorsAt = (w: World, x: number) => buildingTripsAt(w, x, 21)!.takes.find((t) => t.market === 'visitors')!;
+
+  it('try the next landmark, and the one after: none stays home while there is room', () => {
+    L.pull = 0;
+    const first = settle(visitorTown()).traffic!.visitors.field;
+    const hall = visitorsAt(settle(visitorTown()), 38).capacity, mall = visitorsAt(settle(visitorTown()), 56).capacity;
+    // Enough visitors to fill the nearest two and leave some for the third.
+    T.tripsVisitors *= (hall + mall + 60) / (first.demand + first.stranded);
+    const w = settle(visitorTown());
+    const f = w.traffic!.visitors.field;
+    expect(visitorsAt(w, 38).trips).toBeCloseTo(hall, 0);
+    expect(visitorsAt(w, 56).trips).toBeCloseTo(mall, 0);
+    expect(visitorsAt(w, 76).trips).toBeGreaterThan(40);              // before: 0, and these stayed home
+    expect(f.stranded).toBeCloseTo(0, 3);
+  });
+});
+
