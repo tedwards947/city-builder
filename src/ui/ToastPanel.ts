@@ -3,6 +3,8 @@ import { World } from '../sim/World';
 import type { CityEvents } from '../sim/EventBus';
 import type { AbandonCause } from '../sim/abandonCauses';
 import { t } from '../i18n';
+import type { Medal } from '../sim/bigEvents';
+import { colorMedals } from './medalText';
 import { BUILDING_NAME, abandonWhy } from './TileInfoPanel';
 import { pcAmount } from './pcFormat';
 import { tallyShare, tallyStuck } from '../sim/bigEvents';
@@ -62,7 +64,7 @@ export function newlyFullBuildings(world: World): { tx: number; ty: number; kind
 
 /** Several events of one kind waiting to be shown are told in one toast: `text` puts everything in `items` into words. */
 export interface ToastGroup<T = any> { key: string; items: T[]; text: (items: T[]) => { title: string; message: string } }
-export interface ToastOptions { ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; group?: ToastGroup }
+export interface ToastOptions { /** Medal words in the title and message, to colour. */ medals?: Medal[]; ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; group?: ToastGroup }
 interface Toast { title: string; message: string; type: ToastType; place?: ToastPlace; opts: ToastOptions; /** Had its time, or was dismissed: it is fading out and does not come back. */ done?: boolean; /** Times another was shown from the line before it. */ passed?: number }
 const RANK: Record<ToastType, number> = { info: 0, warning: 1, alert: 2 };
 /** Being passed over makes a toast more serious: after two turns at most even an info goes next, and nothing pushes it out. */
@@ -225,16 +227,13 @@ export class ToastPanel {
       const tal = this.world?.bigEvent?.tallies[p.session];
       const fill = tal ? Math.round(100 * tallyShare(tal)) + '%' : '';
       const stuck = tal ? (100 * tallyStuck(tal)).toFixed(1) + '%' : '';
-      this.showToast(t('ui.toast.fairDayTitle', { n: p.session + 1, medal: t('ui.fair.medal.' + p.medal) }), t('ui.toast.fairDayMsg', { fill, stuck }), p.medal === 'bronze' ? 'warning' : 'info', tile(p.tx, p.ty));
+      this.showToast(t('ui.toast.fairDayTitle', { n: p.session + 1, medal: t('ui.fair.medal.' + p.medal) }), t('ui.toast.fairDayMsg', { fill, stuck }), p.medal === 'bronze' ? 'warning' : 'info', tile(p.tx, p.ty), { medals: [p.medal as Medal] });
     };
     this.handlers['bigEventEnded'] = (p: CityEvents['bigEventEnded']) => {
       if (p.kind !== 'fair') return;
       const where = p.tx >= 0 ? tile(p.tx, p.ty) : undefined;
       if (p.medal === null) { this.showToast(t('ui.toast.fairOffTitle'), t('ui.toast.fairOffMsg'), 'warning', where); return; }
-      const key = p.medal === 'gold' ? 'Gold' : p.medal === 'silver' ? 'Silver' : 'Bronze';
-      const cause = this.world?.bigEvent?.cause;   // what cost the most, so the player knows what to fix next time
-      const msg = t(`ui.toast.fair${key}Msg`, { pc: pcAmount(p.pc), days: p.boostDays }) + (cause && cause !== 'coped' ? ' ' + t('ui.fair.cause.' + cause) : '');
-      this.showToast(t(`ui.toast.fair${key}Title`), msg, p.medal === 'bronze' ? 'warning' : 'info', where);
+      // A medal gets the result card (ui/ResultCard.ts), not a toast.
     };
     this.handlers['powerShortage'] = (p: CityEvents['powerShortage']) => {
       this.showToast(t('ui.toast.resourceShortage'), t('ui.toast.powerDemandExceeds', { deficit: p.deficit }), 'alert');
@@ -361,10 +360,12 @@ const { title, message } = abandonedText([p]);
     const titleEl = document.createElement('div');
     titleEl.className = 'toast-title';
     titleEl.textContent = title;
+    if (opts.medals) colorMedals(titleEl, opts.medals);
     toast.appendChild(titleEl);
 
     const messageEl = document.createElement('div');
     messageEl.textContent = message;
+    if (opts.medals) colorMedals(messageEl, opts.medals);
     toast.appendChild(messageEl);
 
     this.container.appendChild(toast);

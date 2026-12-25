@@ -12,6 +12,7 @@ import {
   tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats,
 } from '../sim/bigEvents';
 import { t } from '../i18n';
+import { colorMedals } from './medalText';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
@@ -62,7 +63,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
   const text = el('div', 'rq-text');
   const right = el('div', 'rq-right');
   text.append(el('b', '', t('ui.fair.title')));
-  const line = (s: string) => text.append(el('small', '', s));
+  const line = (s: string) => text.appendChild(el('small', '', s));
   const button = (label: string, on: () => void, enabled = true) => {
     const b = el('button', 'rq-show', label);
     b.type = 'button';
@@ -109,7 +110,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
       line(t('ui.fair.tomorrow', { n: roundVisitors(sessionSeats(world, def)) }));   // how many are coming next
     }
     const done = e.tallies.filter((x) => x.medal !== null);
-    if (done.length) line(done.map((x, k) => t('ui.fair.dayMedal', { n: k + 1, medal: t('ui.fair.medal.' + x.medal) })).join(' · '));
+    if (done.length) colorMedals(line(done.map((x, k) => t('ui.fair.dayMedal', { n: k + 1, medal: t('ui.fair.medal.' + x.medal) })).join(' · ')), done.map((x) => x.medal!));
     if (tal && tal.judged > 0) {
       line(t('ui.fair.score', { fill: pct(tallyShare(tal)), stuck: (tallyStuck(tal) * 100).toFixed(1) + '%', jam: pct(tallyJam(tal)) }));
       if (tallyWalk(tal) >= 0.005) line(t('ui.fair.byTrain', { pct: pct(tallyWalk(tal)) }));
@@ -117,8 +118,9 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
   } else {
     if (e.medal === null) line(t('ui.fair.calledOff'));
     else {
-      line(t('ui.fair.result', { medal: t('ui.fair.medal.' + e.medal) }));
-      line(t('ui.fair.reward', { pc: pcAmount(e.pcReward), days: Math.max(0, Math.ceil((e.payoffUntil - world.tick) / BALANCE.ticksPerDay)) }));
+      colorMedals(line(t('ui.fair.result', { medal: t('ui.fair.medal.' + e.medal) })), [e.medal]);
+      line(t('ui.eventResult.pc', { pc: pcAmount(e.pcReward) }));
+      line(t(def.rewards[e.medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: Math.max(0, Math.ceil((e.payoffUntil - world.tick) / BALANCE.ticksPerDay)) }));
       const walk = e.tallies.reduce((sum, x) => sum + tallyWalk(x), 0) / Math.max(1, e.tallies.length);
       if (walk >= 0.005) line(t('ui.fair.byTrain', { pct: pct(walk) }));   // the station paying off
       if (e.cause) line(t('ui.fair.cause.' + e.cause));   // what cost the most: what to fix next time
