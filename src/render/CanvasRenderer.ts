@@ -1212,7 +1212,7 @@ export class CanvasRenderer {
       : overlay === 'landValue'
         ? LAND_VALUE_BANDS.map(([v, key, range]) => [_landValueColors[v].replace(/,0\.62\)$/, ',0.95)'), cap(tr(key)) + ' ' + range] as const)
         : [[COVER_IN_COLOUR, tr('ui.coverageLegend.covered')], [COVER_OUT_COLOUR, tr('ui.coverageLegend.outOfReach')],
-          [COVER_FULL_COLOUR, tr(overlay === 'school' ? 'ui.coverageLegend.schoolFull' : overlay === 'health' ? 'ui.coverageLegend.hospitalFull' : 'ui.coverageLegend.stationFull')],
+          [COVER_FULL_COLOUR, tr(`ui.coverageLegend.${overlay === 'school' ? 'schoolFull' : overlay === 'health' ? 'hospitalFull' : overlay === 'police' ? 'policeFull' : 'fireFull'}`)],
           ...(risk ? [[RISK_COLOUR, tr(`ui.coverageLegend.${risk}`)] as const] : [])];
     // In rows, as many as the screen's width needs (a phone).
     const rows: { color: string; label: string; x: number }[][] = [[]];

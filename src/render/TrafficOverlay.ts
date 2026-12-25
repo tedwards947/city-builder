@@ -539,7 +539,7 @@ export class TrafficOverlay {
     const rows: [string, [string, string][]][] = [
       [t("ui.trafficLegend.roads"), [
         [EMPTY_ROAD, t("ui.trafficLegend.empty")], [loadColor(0.05), t("ui.trafficLegend.free")], [loadColor(0.5), t("ui.trafficLegend.busy")],
-        [loadColor(1), t("ui.trafficLegend.full")], [loadColor(2), t("ui.trafficLegend.over2")], [loadColor(4), t("ui.trafficLegend.over4")],
+        [loadColor(1), t("ui.trafficLegend.over")], [loadColor(2), t("ui.trafficLegend.over2")], [loadColor(4), t("ui.trafficLegend.over4")],
       ]],
       [t("ui.trafficLegend.track"), [
         [RIDER, t("ui.trafficLegend.riders")], [RIDER_BUSY, t("ui.trafficLegend.busy")], [RIDER_OVER, t("ui.trafficLegend.overCapacity")],

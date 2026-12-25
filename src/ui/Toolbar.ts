@@ -21,7 +21,7 @@ import { BALANCE } from '../data/balance';
 import { buildingUpkeep } from '../sim/serviceValue';
 import { unlockPopulation } from '../sim/leisure';
 import {
-  BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
+  ROAD_HIGHWAY, BUILDING_POWER_PLANT, BUILDING_WATER_TOWER, BUILDING_SEWAGE_PLANT,
   BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_PARK,
 } from '../sim/constants';
 import { nuisanceRings } from '../sim/politics';
@@ -263,6 +263,9 @@ export function toolDescParams(tool: Tool): Record<string, string | number> | un
     water: water.towerOutput, largeWater: water.largePlantOutput,
     sewage: sewage.plantOutput, largeSewage: sewage.largePlantOutput,
   };
+  // A track says what a stretch of it carries; a highway and a freeway, how their capacities compare.
+  if (trackLevelForTool(tool) !== undefined) return { n: BALANCE.rail.capacity.toLocaleString('en-US') };
+  if (tool === 'highway' || tool === 'freeway') return { x: Math.round(BALANCE.freeway.capacity / BALANCE.roadClasses[ROAD_HIGHWAY].capacity) };
   const amount = output[tool];
   if (amount !== undefined) return { amount: amount.toLocaleString('en-US') };
   const kind = BUILDING_KIND[tool];
