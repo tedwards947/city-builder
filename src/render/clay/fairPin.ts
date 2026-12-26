@@ -1,4 +1,4 @@
-// The pin over the fairground: the fair's live numbers on the map, like the stadium's countdown pin (leisureArt.ts).
+// The pin over the fairground (and the marathon's at its arch: the same scoreboard, ui/fairStats.ts): the live numbers on the map, like the stadium's countdown pin (leisureArt.ts).
 // The heading is cream while the fair is prepared and in the breaks, gold while a day is on, with a bar through the day;
 // under it, from the opening on, a scoreboard (owner: a rare event may steal the show).
 // Kept while the buildings are drawn and drawn after them, so nothing standing covers it.
@@ -8,14 +8,15 @@ import type { Medal } from '../../sim/bigEvents';
 import { fairStats, type FairStats } from '../../ui/fairStats';
 import { LABEL_FPS, noteMotion } from '../frameReport';
 import { CJK_SANS } from '../canvasFont';
+import { runningShoe } from './marathonIcon';
 
-let pending: { x: number; y: number; tile: number; stats: FairStats } | null = null;
+let pending: { x: number; y: number; tile: number; stats: FairStats; marathon: boolean } | null = null;
 
 /** Keep this frame's pin, its point at (x, y). */
 export function keepFairPin(world: World, x: number, y: number, tile: number): void {
   const stats = fairStats(world);
   if (!stats) return;
-  pending = { x, y, tile, stats };
+  pending = { x, y, tile, stats, marathon: world.bigEvent?.kind === 'marathon' };
   noteMotion(LABEL_FPS);
 }
 
@@ -58,7 +59,7 @@ export function drawFairPin(ctx: CanvasRenderingContext2D): void {
     const ph = Math.max(2, Math.round(fs * 0.22));
     ctx.fillStyle = '#c4552d'; ctx.fillRect(bx, by + headH - ph, w * stats.progress!, ph);
   }
-  tent(ctx, bx + pad + fs * 0.45, by + headH / 2 - (live ? 1 : 0), fs);
+  (p.marathon ? runningShoe : tent)(ctx, bx + pad + fs * 0.45, by + headH / 2 - (live ? 1 : 0), fs);   // the event's icon
   ctx.textAlign = 'left';
   ctx.font = font(700); ctx.fillStyle = INK;
   ctx.fillText(stats.head, bx + pad + fs * 1.5, by + headH / 2 + (live ? 0 : 1));

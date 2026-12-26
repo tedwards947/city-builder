@@ -222,3 +222,41 @@ They are worked out when the card is drawn (cached until the map changes), never
 - Traffic-jam requests take no readings.
 
 **While preparing**, a course the player breaks is mended by the quickest way round, or found again at the same size. While running, the bulldozer leaves it alone ('eventOn').
+
+## The marathon, part 2: spectators, scoring and the scoreboard (ENG3, 2026-12-26)
+**Spectators:** the shared `event` market, with a door every 6 course tiles on the side roads touching it. Places: 0.6 × population^0.59, at least 200, which is about 540 at 101k and 620 at 126k. They don't walk in from stations yet (engine's note, §7, cut 1).
+
+**Each wave is judged on every traffic pass after the first 2,** which are traffic settling:
+- **Residents held up:** a home's quickest trip (to shops or jobs) against its time when the first wave started. It counts if it is longer by more than its old time or 12 street tiles, whichever is more, or if it now reaches the longest commute (48).
+  - The old times are saved with the event, one byte per home, packed: a load mid-race gives the same race (tested).
+- **Traffic crossing:** the city's own traffic on the course, as a share of what the course carried before the race. The spectators' cars to their corners are left out; with them in, the short routes read 98%.
+- **Spectators in:** a minimum only, as at the fair.
+
+**Medal limits (placeholders for part 3):**
+
+| Medal | Spectators in | Residents held up | Traffic crossing |
+|---|---|---|---|
+| Gold | at least 75% | at most 0.5% | at most 15% |
+| Silver | at least 50% | at most 2% | at most 35% |
+| Bronze | anything else | | |
+
+- **What cost the most:** held up or crossing, each against its silver limit.
+- **Reward:** the fair's PC shares × the course's share of all road travel at the bid ÷ 1.5%, kept between 0.75 and 1.5. The card shows it as "pays ×1.2".
+
+**With no changes by the player:**
+
+| City | Route | Waves | Held up | Crossing | Medal |
+|---|---|---|---|---|---|
+| Owner's 126k | short / medium / long | ss / ss / bb | 1.2% / 1.2% / 5.5% | 34% / 33% / 18% | silver / silver / bronze |
+| Lab 101k | short / medium / long | ss / ss / ss | 0.4% / 0.5% / 1.0% | 24% / 12% / 17% | silver |
+
+**The scoreboard:**
+- `fairStats` hands a marathon to `ui/marathonStats.ts`, which has the same shape. So the pin at graphics' arch (with their running shoe) and the Inspect rows on any course tile show it:
+  - the wave and seconds left;
+  - spectators out and residents held up;
+  - "On track for silver";
+  - three gauges.
+- In the break, the gauges stay on the wave just over.
+- The card adds the busiest crossing and where the held-up homes are, each with a button to look at it: what to fix in the break.
+
+**Choosing a route:** the view moves so the offers (and a route tapped on its map, or hovered and partly hidden) fit in the largest part of the screen clear of the Requests panel, the debug dock, the stats and the toolbar. On a phone that's the space above the sheet.

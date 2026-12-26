@@ -95,6 +95,16 @@ export interface BigEventDef {
   preparing?: (world: World) => void;
   /** At the bid, with what the player chose (the marathon's route): false refuses the bid, changing nothing. */
   onBid?: (world: World, state: BigEventState, choice: unknown) => boolean;
+  /** When a session starts (the marathon keeps each home's trip time from before the race). */
+  onSessionStart?: (world: World, session: number) => void;
+  /** Each traffic pass of a session, after the shared judging (the marathon's own measures). */
+  judge?: (world: World, tally: SessionTally) => void;
+  /** A session's medal in place of the shared rule (fill, stuck, jam). */
+  medalOf?: (tally: SessionTally) => Medal;
+  /** What cost the most, in place of the shared rule. */
+  causeOf?: (tallies: readonly SessionTally[], medal: Medal) => BigEventCause;
+  /** The PC reward × this (the marathon: a course that carried more traffic pays more). */
+  pcMult?: (world: World, state: BigEventState) => number;
 }
 
 /** One busy session as it is judged. */
@@ -121,6 +131,12 @@ export interface SessionTally {
   trainFullSum?: number;
   /** The venue or its last road went while the session was on: the session is bronze (a missing fair can't do well). */
   lost?: boolean;
+  /** The marathon: passes seen (the first are traffic settling, not judged), residents held up (last pass, and summed), and the share of the course's traffic from before the race still crossing it (summed). */
+  seen?: number;
+  heldNow?: number;
+  heldSum?: number;
+  crossSum?: number;
+  crossNow?: number;
   medal: Medal | null;
 }
 
@@ -153,12 +169,15 @@ export interface BigEventState {
   fanK?: number;
   /** Done: what cost the most, for the result's line. */
   cause?: BigEventCause;
-  /** The marathon: the chosen route (sim/marathon.ts). */
-  course?: { size: 'short' | 'medium' | 'long'; tiles: number[] };
+  /** The marathon: the chosen route (sim/marathon.ts), and its share of the city's road travel at the bid (its difficulty). */
+  course?: { size: 'short' | 'medium' | 'long'; tiles: number[]; load?: number };
+  /** The marathon, from the first wave: each home's quickest trip before the race (packed bytes, base64) and the course's traffic then. */
+  before?: string;
+  courseBefore?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
-export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains';
+export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed';
 
 /** The last event of a kind the city held: when it ended and how it went. */
 export interface BigEventRecord { tick: number; medal: Medal | null; held: number }
@@ -537,6 +556,7 @@ export function tallyNear(t: SessionTally): number {
 export function sessionMedal(def: BigEventDef, t: SessionTally): Medal {
   // A day nobody could judge (the venue or its road gone) is never better than bronze: no free gold for bulldozing it.
   if (t.judged === 0 || t.lost) return 'bronze';
+  if (def.medalOf) return def.medalOf(t);
   const fill = tallyShare(t), stuck = tallyStuck(t), jam = tallyJam(t), m = def.medals;
   const meets = (g: { fill: number; stuck: number; jam: number }) => fill >= g.fill && stuck <= g.stuck && jam <= g.jam;
   return meets(m.gold) ? 'gold' : meets(m.silver) ? 'silver' : 'bronze';
@@ -545,6 +565,7 @@ export function sessionMedal(def: BigEventDef, t: SessionTally): Medal {
 /** What cost the most over the sessions: residents stuck, visitors held up by the gate, or on the way; or nothing. */
 export function mainCause(def: BigEventDef, tallies: readonly SessionTally[], medal: Medal): BigEventCause {
   if (medal === 'gold' || tallies.length === 0) return 'coped';
+  if (def.causeOf) return def.causeOf(tallies, medal);
   const mean = (f: (t: SessionTally) => number) => tallies.reduce((sum, t) => sum + f(t), 0) / tallies.length;
   const stuck = mean(tallyStuck) / Math.max(1e-9, def.medals.silver.stuck);
   const jam = mean(tallyJam) / Math.max(1e-9, def.medals.silver.jam);
@@ -578,7 +599,7 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
       if (tiles.length > 0) { e.liftX = sx / tiles.length; e.liftY = sy / tiles.length; e.lift = true; }
     }
     e.cause = mainCause(def, e.tallies, medal);
-    const share = pay.pcShare * (e.repeat ? def.repeatPcMult : 1);
+    const share = pay.pcShare * (e.repeat ? def.repeatPcMult : 1) * (def.pcMult?.(world, e) ?? 1);
     e.pcReward = share > 0 ? changePc(world, share * pcCap(world), 'bigEvent', venue ? { tx: venue.tx, ty: venue.ty } : {}) : 0;
     e.payoffUntil = world.tick + def.boostDays * ticksPerDay();
   } else {
@@ -615,13 +636,14 @@ export function tickBigEvents(world: World): void {
     if (eventOn(world)) return;   // a stadium game is on: the session waits for it to end
     tally.start = world.tick;
     tally.pop = Math.max(1, world.stats.population);
+    def.onSessionStart?.(world, e.session);
     world.events.emit('bigEventSession', { kind: e.kind, session: e.session, of: def.sessions.length, start: true, medal: null, tx: e.tx, ty: e.ty });
   }
   holdStadium(world, def);
   const t = world.tick - tally.start;
   if (t < def.sessions[e.session].ticks) {
     if (!bigSessionOn(world)) { tally.lost = true; return; }   // the venue or its road went: this day is bronze
-    if (world.tick % BALANCE.transit.flowInterval === 0) judgePass(world, def, tally);
+    if (world.tick % BALANCE.transit.flowInterval === 0) { judgePass(world, def, tally); def.judge?.(world, tally); }
     return;
   }
   // The session is over.

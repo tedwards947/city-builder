@@ -5,7 +5,9 @@
 import type { MarathonView } from './clay/marathonCourse';
 import { CJK_SANS } from './canvasFont';
 
-const COLOUR = ['#3fbf67', '#ffc62e', '#ff5b50'], INK = '#1c2330';
+/** The routes' colours, short to long (the card's small maps use them too: ui/MarathonCard.ts). */
+export const ROUTE_COLOURS = ['#3fbf67', '#ffc62e', '#ff5b50'] as const;
+const COLOUR = ROUTE_COLOURS, INK = '#1c2330';
 /** Tile sizes (px) between which race day takes over from the line. */
 export const RACE_FROM = 12, RACE_FULL = 18;
 

@@ -7,7 +7,10 @@ import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND } from '../sim/constants';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, cleanLoadedBigEvent, setBigEventDebug, heldForEvent } from '../sim/bigEvents';
-import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing } from '../sim/marathon';
+import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, setMarathonPicked, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots } from '../sim/marathon';
+import type { SessionTally } from '../sim/bigEvents';
+import { fairStats } from '../ui/fairStats';
+import { fairResult } from '../ui/fairResult';
 import { findMarathonRoutes, isThinLoop, mendCourse, courseIntact, MARATHON_ROUTES } from '../sim/marathonRoutes';
 import { roadClosure, trafficHeld, trafficVolume } from '../sim/TrafficData';
 import { goodsShortage } from '../sim/goods';
@@ -136,16 +139,23 @@ describe('marathon bid', () => {
     expect(w.bigEvent).toBe(null);
     const medium = findMarathonRoutes(w).find((r) => r.size === 'medium')!;
     expect(bidBigEvent(w, 'marathon', 'medium')).toBe(true);
-    expect(w.bigEvent!.course).toEqual({ size: 'medium', tiles: medium.tiles });
+    expect(w.bigEvent!.course).toMatchObject({ size: 'medium', tiles: medium.tiles });
+    expect(w.bigEvent!.course!.load).toBe(0);                                   // no traffic pass yet: no load
     expect(w.budget.money).toBe(money - MARATHON_DEF.bidMoney(w));
-    expect(marathonView(w)).toMatchObject({ phase: 'preparing', tiles: medium.tiles, start: medium.tiles[0], wave: null });
+    expect(marathonView(w)).toEqual({ phase: 'preparing', routes: [{ tiles: medium.tiles, name: 'medium', slot: 1 }] });
   });
 
   it('the art sees the choice open while the card shows the offers', () => {
     town();
     expect(marathonView(w)).toBe(null);
     setMarathonChoosing(w, true);
-    expect(marathonView(w)?.phase).toBe('choosing');
+    const view = marathonView(w)!;
+    expect(view.phase).toBe('choosing');
+    expect(view.routes.map((r) => r.name)).toEqual(['short', 'medium', 'long']);
+    expect(view.routes[0].tiles).toEqual(findMarathonRoutes(w)[0].tiles);
+    expect(view.picked).toBe(-1);
+    setMarathonPicked(w, 2);
+    expect(marathonView(w)!.picked).toBe(2);
     setMarathonChoosing(w, false);
     expect(marathonView(w)).toBe(null);
   });
@@ -218,5 +228,83 @@ describe('marathon course', () => {
     expect(trafficHeld(w)).toBe(true);
     expect(Array.from(w.layers.accessibility)).toEqual(Array.from(access));
     expect(goodsShortage(w)).toBe(shortage);
+  });
+});
+
+describe('marathon race day', () => {
+  const tally = (o: Partial<SessionTally>): SessionTally => ({ start: 0, judged: 10, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 10_000, jamSum: 0, medal: null, seen: 2 + 10, heldSum: 0, crossSum: 0, ...o });
+
+  it('a wave is judged on residents held up and traffic still crossing; the spectators are a minimum', () => {
+    const g = MARATHON.medals;
+    expect(waveMedal(tally({}))).toBe('gold');
+    expect(waveMedal(tally({ heldSum: 10 * 10_000 * g.gold.held * 1.5 }))).toBe('silver');
+    expect(waveMedal(tally({ heldSum: 10 * 10_000 * g.silver.held * 1.5 }))).toBe('bronze');
+    expect(waveMedal(tally({ crossSum: 10 * (g.gold.cross + 0.01) }))).toBe('silver');
+    expect(waveMedal(tally({ crossSum: 10 * (g.silver.cross + 0.01) }))).toBe('bronze');
+    expect(waveMedal(tally({ arrived: 40 }))).toBe('bronze');                    // under half the spectators in
+    expect(waveMedal(tally({ seen: 2 }))).toBe('bronze');                        // only settling passes: nothing judged
+    // The settling passes don't count towards the means.
+    expect(tallyHeld(tally({ heldSum: 500 }))).toBeCloseTo(500 / 10 / 10_000);
+    expect(tallyCross(tally({ crossSum: 3 }))).toBeCloseTo(0.3);
+    expect(raceCause([tally({ heldSum: 10 * 10_000 * g.silver.held * 2 })])).toBe('held');
+    expect(raceCause([tally({ crossSum: 10 * g.silver.cross * 2 })])).toBe('crossed');
+  });
+
+  it('a course that carried more traffic pays more', () => {
+    expect(loadMult(MARATHON.loadPar)).toBe(1);
+    expect(loadMult(0)).toBe(MARATHON.loadMin);
+    expect(loadMult(1)).toBe(MARATHON.loadMax);
+    expect(loadMult(MARATHON.loadPar * 1.2)).toBeCloseTo(1.2);
+  });
+
+  it('keeps the times from before the race in a few bytes, and gets them back', () => {
+    const n = 512 * 512, bytes = new Uint8Array(n).fill(255);
+    for (let k = 0; k < 3000; k++) bytes[(k * 7919) % n] = k % 255;
+    const text = packTimes(bytes);
+    expect(text.length).toBeLessThan(20_000);
+    expect(Array.from(unpackTimes(text, n))).toEqual(Array.from(bytes));
+  });
+
+  it('runs two waves with spectators, judges them, pays, and shows the scoreboard; a save mid-race gives the same race', () => {
+    town();
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    expect(w.bigEvent!.course!.load).toBeGreaterThan(0);
+    expect(fairStats(w)?.head).toContain('60');                                 // the days to the race, on the pin
+    startBigEvent(w);
+    run(80);
+    const e = w.bigEvent!;
+    expect(e.before).toBeTruthy();
+    expect(e.courseBefore).toBeGreaterThan(0);
+    const tal = e.tallies[0];
+    expect(tal.seen).toBeGreaterThan(MARATHON.settlePasses);
+    expect(tal.arrived).toBeGreaterThan(0);                                     // spectators came
+    expect(tal.crossSum).toBeGreaterThan(0);
+    expect(marathonView(w)).toMatchObject({ phase: 'race', wave: true });
+    expect(marathonView(w)!.crowd).toBeGreaterThan(0);
+    const st = fairStats(w)!;
+    expect(st.progress).toBeGreaterThan(0);
+    expect(st.gauges?.map((x) => x.medal).length).toBe(3);
+    expect(st.track?.medal).toBe(waveMedal(tal));
+    expect(raceSpots(w)?.crossing).toBeGreaterThanOrEqual(0);
+    // Mid-race: a save and a load, then both cities run to the end the same.
+    const saved = serialize(w);
+    const back = deserialize(saved), t2 = new TransitSystem();
+    const until = w.tick + MARATHON.waveTicks + MARATHON.breakTicks + MARATHON.waveTicks;
+    const pc = w.budget.politicalCapital;
+    run(until - w.tick);
+    t2.update(back);   // the loaded city's first pass
+    for (let tick = back.tick + 1; tick <= until; tick++) { back.tick = tick; t2.update(back); tickBigEvents(back); }
+    expect(w.bigEvent!.phase).toBe('done');
+    expect(back.bigEvent!.phase).toBe('done');
+    expect(back.bigEvent!.tallies.map((x) => x.medal)).toEqual(w.bigEvent!.tallies.map((x) => x.medal));
+    expect(back.bigEvent!.medal).toBe(w.bigEvent!.medal);
+    // Paid: the medal's share of the cap × the course's load multiplier (the PC may go over the cap).
+    expect(w.bigEvent!.pcReward).toBeGreaterThan(0);
+    expect(w.budget.politicalCapital).toBeGreaterThan(pc);
+    expect(['held', 'crossed', 'coped']).toContain(w.bigEvent!.cause);
+    const card = fairResult(w, { kind: 'marathon', medal: w.bigEvent!.medal, pc: w.bigEvent!.pcReward, boostDays: MARATHON.boostDays, tx: 0, ty: 0 })!;
+    expect(card.sessions.length).toBe(2);
+    expect(card.medal).toBe(w.bigEvent!.medal);
   });
 });

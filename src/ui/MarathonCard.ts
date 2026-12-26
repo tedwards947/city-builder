@@ -10,16 +10,22 @@
 
 import type { World } from '../sim/World';
 import { bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn } from '../sim/bigEvents';
-import { MARATHON, marathonOffers } from '../sim/marathon';
+import { MARATHON, marathonOffers, loadMult, raceSpots } from '../sim/marathon';
+import { marathonStats, realMinutes } from './marathonStats';
 import { courseLoad, type MarathonRoute } from '../sim/marathonRoutes';
 import { t } from '../i18n';
 import { colorMedals } from './medalText';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
+import { ROUTE_COLOURS } from '../render/marathonRoute';
 
 export interface MarathonActions {
   bid(size: MarathonRoute['size']): void;
   start(): void;
+  /** Look at tile (x, y) on the map: a spot that held the race back. */
+  show(x: number, y: number): void;
+  /** The pointer is on route `k` of the offers (−1: on none), for the art to pick it out; `tapped`: tapped or clicked (show it on the map). */
+  pick?(k: number, tapped?: boolean): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -31,10 +37,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
 
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 const pct = (x: number) => (x < 0.01 && x > 0 ? '<1' : Math.round(x * 100)) + '%';
-/** Real minutes at 1× for some game days (BALANCE.ticksPerDay ticks a day, 2 ticks a second). */
-const realMinutes = (days: number) => Math.max(1, Math.round(days * BALANCE.ticksPerDay / 2 / 60));
 
-const COLOUR: Record<MarathonRoute['size'], string> = { short: '#1f9d55', medium: '#e08a00', long: '#d6336c' };
+/** The same colours as the routes' lines on the map (render/marathonRoute.ts). */
+const COLOUR: Record<MarathonRoute['size'], string> = { short: ROUTE_COLOURS[0], medium: ROUTE_COLOURS[1], long: ROUTE_COLOURS[2] };
 
 /** Whether the marathon has anything to show: debug only, the city is big enough, or a marathon is under way. */
 export function marathonCardShown(world: World, debug: boolean): boolean {
@@ -50,7 +55,8 @@ export function marathonCardSig(world: World, debug: boolean): string {
   if (!e) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${Math.floor(world.grid.edits / 1)}`;
   if (e.kind !== 'marathon') return `busy:${bidBlocker(world, 'marathon')}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
-  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${bigSessionOn(world)}:${e.medal}:${Math.floor(world.tick / 2)}`;
+  const spots = raceSpots(world);
+  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${bigSessionOn(world)}:${e.medal}:${Math.floor(world.tick / 2)}:${spots?.crossing}:${spots?.held ? 1 : 0}`;
 }
 
 /** A small map of the route: the roads round it, the course in its colour, the start/finish as a dot. */
@@ -110,15 +116,20 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
       const routes = marathonOffers(world);
       if (routes.length === 0) line('⚠ ' + t('ui.marathon.noRoute'));
       const list = el('div', 'mara-routes');
-      for (const r of routes) {
+      routes.forEach((r, k) => {
         const item = el('div', 'mara-route');
+        item.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') act.pick?.(k); });
+        item.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') act.pick?.(-1); });
+        item.addEventListener('click', (ev) => { if (!(ev.target instanceof HTMLButtonElement)) act.pick?.(k, true); });   // a tap on its map: pick it out and show it
         item.append(thumbnail(world, r));
-        const words = el('small', '', t('ui.marathon.route', { size: t('ui.marathon.size.' + r.size), n: r.tiles.length, pct: pct(courseLoad(world, r.tiles)) }));
+        const load = courseLoad(world, r.tiles);
+        const words = el('small', '', t('ui.marathon.route', { size: t('ui.marathon.size.' + r.size), n: r.tiles.length, pct: pct(load) })
+          + ', ' + t('ui.marathon.pays', { x: loadMult(load).toFixed(1) }));
         words.style.color = COLOUR[r.size];
         item.append(words);
         button(item, t('ui.fair.bid'), () => act.bid(r.size), why === null);
         list.append(item);
-      }
+      });
       text.append(list);
       if (why !== null) right.append(el('small', '', t('ui.fair.blocked.' + why)));
     }
@@ -129,21 +140,33 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), t('ui.marathon.daysLeft', { n: days, min: realMinutes(days) })));
     button(right, t('ui.marathon.start'), act.start, readyToStart(world));
   } else if (e.phase === 'running') {
-    const tal = e.tallies[e.session];
-    if (tal && tal.start >= 0 && bigSessionOn(world)) {
-      line(t('ui.marathon.wave', { n: e.session + 1, of: def.sessions.length }));
-      const left = Math.max(0, Math.ceil((tal.start + def.sessions[e.session].ticks - world.tick) / 2));
-      right.append(el('span', 'rq-days', t('ui.fair.secondsLeft', { n: left })));
-    } else {
-      line(t('ui.marathon.break', { n: e.session + 1, s: Math.max(0, Math.ceil((e.nextStart - world.tick) / 2)) }));
+    // The scoreboard's lines (ui/marathonStats.ts): the wave or the break, the crowd, who is held up, the score so far.
+    const st = marathonStats(world);
+    if (st) {
+      line(st.head);
+      if (st.visitors) line(st.visitors);
+      if (st.stuck) line(st.stuck);
+      if (st.track) colorMedals(line(st.track.text), [st.track.medal]);
+      if (st.score) line(st.score);
+      if (st.medals && st.medals.text !== st.track?.text) colorMedals(line(st.medals.text), st.medals.won);   // not twice in the break
     }
-    const done = e.tallies.filter((x) => x.medal !== null);
-    if (done.length) colorMedals(line(done.map((x, k) => t('ui.fair.dayMedal', { n: k + 1, medal: t('ui.fair.medal.' + x.medal) })).join(' · ')), done.map((x) => x.medal!));
+    // What holds the race back, to look at (and fix in the break): the busiest crossing, and the held-up homes.
+    const spots = raceSpots(world), W = world.grid.width;
+    if (spots && spots.crossing >= 0 && spots.crossingCars >= 1) {
+      line(t('ui.marathon.crossing', { n: Math.round(spots.crossingCars).toLocaleString('en-US') }));
+      button(right, t('ui.marathon.showCrossing'), () => act.show(spots.crossing % W, Math.floor(spots.crossing / W)));
+    }
+    if (spots?.held) {
+      line(t('ui.marathon.heldSpot'));
+      const at = spots.held;
+      button(right, t('ui.marathon.showHeld'), () => act.show(Math.round(at.x), Math.round(at.y)));
+    }
   } else {
     if (e.medal === null) line(t('ui.marathon.calledOff'));
     else {
       colorMedals(line(t('ui.marathon.result', { medal: t('ui.fair.medal.' + e.medal) })), [e.medal]);
       line(t('ui.eventResult.pc', { pc: pcAmount(e.pcReward) }));
+      if (e.cause) line(t('ui.marathon.cause.' + (e.cause === 'held' || e.cause === 'crossed' ? e.cause : 'coped')));
     }
   }
   row.append(icon, text, right);
