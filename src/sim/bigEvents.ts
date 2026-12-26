@@ -182,6 +182,11 @@ export interface BigEventState {
   cause?: BigEventCause;
   /** The marathon: the chosen route (sim/marathon.ts), and its share of the city's road travel at the bid (its difficulty). */
   course?: { size: 'short' | 'medium' | 'long'; tiles: number[]; load?: number };
+  /**
+   * The crowd rule the event was bid under (the fair: 1 = in proportion to the city, from 2026-12-26). Left out for one
+   * bid before that, which keeps the crowd it was bid with, so a fair in a save never changes halfway.
+   */
+  crowdRule?: number;
   /** The marathon, from the first wave: each home's quickest trip before the race (packed bytes, base64) and the course's traffic then. */
   before?: string;
   courseBefore?: number;
