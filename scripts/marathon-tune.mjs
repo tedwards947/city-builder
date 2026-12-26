@@ -29,7 +29,7 @@
 //   --busy B             trial: route legs follow busy roads (a road's cost ÷ (1 + B × its load))
 //   --finish F           share F of the places at the finish doors (MARATHON.finishShare)
 //   --crowd X            places × X
-//   --small S            the small-city factor at the unlock (MARATHON.smallCity)
+//   --small S            places per resident, the crowd's ceiling (MARATHON.seatsShare; 1 for the fair's curve alone)
 //   --norail             a rail-free copy of each city: every station and track removed before the race
 //                          finish fixes: fwiden (streets within 8 tiles of the finish widened), fstation (a station
 //                          within walking distance of the finish on a line of its own to the densest housing),

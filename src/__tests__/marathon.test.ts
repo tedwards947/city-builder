@@ -292,17 +292,14 @@ describe('marathon race day', () => {
     expect(tallyCross(tally({ crossSum: 3 }))).toBeCloseTo(0.3);
   });
 
-  it('a smaller city has a smaller crowd, from smallCity at the unlock to the full one at smallCityPop', () => {
-    const was = MARATHON.smallCity;
-    try {
-      MARATHON.smallCity = 0.5;
-      const full = (p: number) => Math.round(MARATHON.seatsScale * Math.pow(p, MARATHON.seatsPower));
-      expect(marathonSeats(MARATHON.minPopulation)).toBe(Math.max(MARATHON.seatsMin, Math.round(full(MARATHON.minPopulation) * 0.5)));
-      expect(marathonSeats(MARATHON.smallCityPop)).toBe(full(MARATHON.smallCityPop));
-      expect(marathonSeats(200_000)).toBe(full(200_000));
-      const mid = (MARATHON.minPopulation + MARATHON.smallCityPop) / 2;
-      expect(marathonSeats(mid)).toBe(Math.round(MARATHON.seatsScale * Math.pow(mid, MARATHON.seatsPower) * 0.75));
-    } finally { MARATHON.smallCity = was; }
+  it('the crowd is in proportion to the city up to the fair\'s curve: 235k and up unchanged, a 50k city about half', () => {
+    const curve = (p: number) => MARATHON.seatsScale * Math.pow(p, MARATHON.seatsPower);
+    expect(marathonSeats(235_000)).toBe(Math.round(curve(235_000)));                  // the share is the curve's here
+    expect(marathonSeats(400_000)).toBe(Math.round(curve(400_000)));
+    expect(marathonSeats(50_000)).toBe(Math.round(MARATHON.seatsShare * 50_000));
+    expect(marathonSeats(50_000) / curve(50_000)).toBeGreaterThan(0.45);
+    expect(marathonSeats(50_000) / curve(50_000)).toBeLessThan(0.6);
+    expect(marathonSeats(126_000)).toBeLessThan(curve(126_000));
   });
 
   it('a course that carried more traffic pays more', () => {

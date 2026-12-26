@@ -49,16 +49,16 @@ export const MARATHON = {
   /** Spectators' doors: a side road touching the course about every this many course tiles. */
   doorEvery: 6,
   /**
-   * Spectators over all the doors: seatsScale × population^seatsPower (at least seatsMin; the fair's day-1 crowd), ×
-   * each wave's `waveSize`, × `smallCity` below `smallCityPop` residents (in a straight line from smallCity at the
-   * unlock to 1 there). About 840 × 1.5 at 126k.
+   * Spectators at the finish: the smaller of seatsScale × population^seatsPower (the fair's day-1 curve) and
+   * `seatsShare` × the population (the owner, 2026-12-26: "make the crowd commensurate with the size of city"; the
+   * share is the curve's at 235k, so cities from there up are unchanged and a 50k city has about half), at least
+   * seatsMin, × each wave's `waveSize`. About 640 × 1.5 at 126k, 254 × 1.5 at 50k.
    */
-  seatsMin: 300,
+  seatsMin: 50,
   seatsScale: 0.81,
   seatsPower: 0.59,
+  seatsShare: 0.81 * Math.pow(235_000, 0.59 - 1),   // the curve's places per resident at 235k: about 0.51%
   waveSize: [1.5, 2],
-  smallCity: 1,
-  smallCityPop: 100_000,
   boostDays: 90,
   /** The first passes of a wave are traffic settling, not the result (engine's note, §6): not judged. */
   settlePasses: 2,
@@ -153,9 +153,8 @@ export const MARATHON_DEF: BigEventDef = {
 
 /** The places over all the doors for a city of `pop` (before a wave's size). */
 export function marathonSeats(pop: number): number {
-  const p = Math.max(0, pop), lo = M.minPopulation, hi = M.smallCityPop;
-  const small = p >= hi || hi <= lo ? 1 : M.smallCity + (1 - M.smallCity) * Math.max(0, (p - lo) / (hi - lo));
-  return Math.max(M.seatsMin, Math.round(M.seatsScale * Math.pow(p, M.seatsPower) * small));
+  const p = Math.max(0, pop);
+  return Math.max(M.seatsMin, Math.round(Math.min(M.seatsScale * Math.pow(p, M.seatsPower), M.seatsShare * p)));
 }
 
 /** The PC reward's multiplier for a course that carried `load` of the city's road travel at the bid. */
@@ -643,7 +642,16 @@ function judgeWave(world: World, tally: SessionTally): void {
     crowd += gateCrowd / gates.size; jammed += gateOver / gates.size;
     const walked = Math.max(0, data.rail.eventWalkIn ?? 0), setOut = Math.max(walked, data.event.field.demand);
     const walkShare = setOut > 0 ? walked / setOut : 0;
-    tally.crowdJamSum = (tally.crowdJamSum ?? 0) + (crowd > 0 ? (jammed / crowd) * (1 - walkShare) : 0);
+    // Riders who walk in load no road, as at the fair, but they ride: the crowd's riders over the track's capacity
+    // count as a jam too (a full line is no way round the roads).
+    let crowdRail = 0, railOver = 0;
+    for (let i = data.tiles; i < ev.length; i++) {
+      const v = ev[i]; if (!(v > 0)) continue;
+      const railCap = data.rail.capacity[i - data.tiles];
+      if (railCap > 0) { crowdRail += v; railOver += Math.min(v, Math.max(0, trafficVolume(data, i) - railCap)); }
+    }
+    const roadJam = crowd > 0 ? jammed / crowd : 0, railJam = crowdRail > 0 ? railOver / crowdRail : 0;
+    tally.crowdJamSum = (tally.crowdJamSum ?? 0) + roadJam * (1 - walkShare) + railJam * walkShare;
   }
   // Spectators in on this pass, against those who set out or were turned back, up to the places.
   const field = data.event.field, seatable = Math.min(field.demand + field.stranded, sessionSeats(world, MARATHON_DEF));

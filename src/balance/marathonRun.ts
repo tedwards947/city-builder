@@ -171,7 +171,7 @@ export interface MarathonRunOptions {
   shutInWeight?: number;
   /** Trial: route legs follow busy roads (MARATHON_ROUTES.busy). */
   busy?: number;
-  /** The finish crowd: its share of the places (MARATHON.finishShare), the crowd × this, and the small-city factor (MARATHON.smallCity). */
+  /** The finish crowd: its share of the places (MARATHON.finishShare), the crowd × this, and the places per resident (MARATHON.seatsShare). */
   finish?: number;
   crowd?: number;
   small?: number;
@@ -283,7 +283,7 @@ function moveArch(world: World, k: number): Record<string, unknown> {
 }
 
 /** Every station (and its platforms) bulldozed, and every rail track taken up: the city as a player with no rail has it. */
-function removeRail(world: World): void {
+export function removeRail(world: World): void {
   for (const b of [...world.buildings]) if (hasPlatforms(b.kind) || stationPlatform(b.kind, 0).length > 0 || b.kind === BUILDING_SUBWAY_STATION) new BulldozeCommand(b.tx, b.ty).execute(world);
   const L = world.layers, W = world.grid.width;
   for (let i = 0; i < L.rail.length; i++) if (L.rail[i] !== 0) { L.rail[i] = 0; world.grid.markDirty(i % W, Math.floor(i / W)); }
@@ -517,9 +517,9 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
   const shippedLoad = MARATHON_ROUTES.weight.load, shippedSessions = MARATHON_DEF.sessions;
   const shippedInside = MARATHON_ROUTES.weight.inside, shippedOnly = MARATHON_ROUTES.weight.onlyRoad;
   const shippedBusy = MARATHON_ROUTES.busy;
-  const shippedFinish = MARATHON.finishShare, shippedSmall = MARATHON.smallCity;
+  const shippedFinish = MARATHON.finishShare, shippedShare = MARATHON.seatsShare;
   if (opt.finish !== undefined) MARATHON.finishShare = opt.finish;
-  if (opt.small !== undefined) MARATHON.smallCity = opt.small;
+  if (opt.small !== undefined) MARATHON.seatsShare = opt.small;
   if (opt.crowd !== undefined) (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions.map((s) => ({ ...s, size: (s.size ?? 1) * opt.crowd! }));
   if (opt.busy !== undefined) MARATHON_ROUTES.busy = opt.busy;
   if (opt.shutInWeight !== undefined) { MARATHON_ROUTES.weight.inside = shippedInside * opt.shutInWeight; MARATHON_ROUTES.weight.onlyRoad = shippedOnly * opt.shutInWeight; }
@@ -583,7 +583,7 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     MARATHON_ROUTES.weight.load = shippedLoad;
     MARATHON_ROUTES.weight.inside = shippedInside; MARATHON_ROUTES.weight.onlyRoad = shippedOnly;
     MARATHON_ROUTES.busy = shippedBusy;
-    MARATHON.finishShare = shippedFinish; MARATHON.smallCity = shippedSmall;
+    MARATHON.finishShare = shippedFinish; MARATHON.seatsShare = shippedShare;
     (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions;
   }
 }
