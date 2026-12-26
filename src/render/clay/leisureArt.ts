@@ -24,7 +24,7 @@ import { leisureClaySprite, drawClaySprite } from './ClaySprites';
 import { LEISURE_SPRITES } from './leisureSpriteData';
 import { CJK_SANS } from '../canvasFont';
 import { drawFieldGame, gameClock } from './stadiumField';
-import { drawPlazaFans, drawSeatedFans, type PlazaPath } from './stadiumCrowd';
+import { drawPlazaFans, drawSeatedFans, SteadyFans, type PlazaPath } from './stadiumCrowd';
 
 const DESIGNS: Record<number, readonly string[]> = {
   [BUILDING_MUSEUM]: ['museum'],
@@ -86,6 +86,8 @@ function tickFraction(tick: number, now: number): number {
   return Math.min(1, (now - smooth.at) / smooth.dur);
 }
 
+const steadyFans = new SteadyFans();
+
 /** The pin's words: "Kick-off in 12 min" / "Kick-off in 40 s" / "Game on!". */
 export function stadiumPinLabel(status: EventStatus): string {
   if (status.eventToday) return tr('ui.stadiumPin.live');
@@ -99,10 +101,11 @@ const ease = (f: number): number => f * f * (3 - 2 * f);
 /**
  * Draws a leisure building whose footprint's top-left tile is at (L, T), w × d
  * tiles, `tile` pixels a tile. Returns false (draw the stand-in) until its art has loaded.
- * `status` is the city's event status (stadium only), `tick` the world tick, `speed` the game's (0 paused, 1–3).
+ * `live` is the city's event status (stadium only), `tick` the world tick, `speed` the game's (0 paused, 1–3),
+ * `settled` whether no tick is half done (SteadyFans).
  */
 export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number, variant: number, L: number, T: number, w: number, d: number, tile: number,
-  now: number, status: EventStatus | null, tick: number, speed = 1): boolean {
+  now: number, live: EventStatus | null, tick: number, speed = 1, settled = true): boolean {
   const sprite = leisureSprite(kind, variant, w >= d);
   if (!sprite) return false;
   if (TURNED[kind]) {
@@ -122,12 +125,13 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   const P = L + (bowl - 4) / 2 * tile, big = tile * bowl / 4;
   drawEntrance(ctx, P + tile, T + side, tile);
   drawClaySprite(ctx, sprite, L, T, side);
-  if (!status) return true;
+  if (!live) return true;
+  const status: EventStatus = { ...live, fans: steadyFans.read(live.fans, settled, now) };
   const frac = tickFraction(tick, now), sec = now / 1000, played = gameClock(now, speed);
   const gameOn = status.eventToday;
   const setUp = !gameOn && status.stage === 'waiting' && status.ticksToEvent <= SETUP_TICKS;
   // Trucks, lights and the bobbing pin move; otherwise only the countdown's words change, once a second.
-  drawSeatedFans(ctx, sprite, L, T, side, tile, status);
+  drawSeatedFans(ctx, sprite, L, T, side, tile, status, played);
   noteMotion(gameOn || setUp ? MOTION_FPS : status.connected ? LABEL_FPS : 0);
   if (setUp) {
     // 0 when the trucks arrive → 1 at kick-off.

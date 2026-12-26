@@ -52,6 +52,47 @@ export function seatSteps(fans: number, seats: number): number {
  */
 export function seated(status: EventStatus): number { return status.eventToday ? status.fans * status.intensity : 0; }
 
+/**
+ * The fans as last counted between two ticks. A big city's tick is spread over several frames, and while its traffic pass
+ * is under way the doors hold part of the crowd only: read then, the stands lost a third of their people for a few
+ * frames several times a game (owner, 2026-12-25: "the audience flashes"). `settled` = no tick in hand. If every frame
+ * falls inside a tick, the most seen in the last `WAIT` ms counts instead.
+ */
+export class SteadyFans {
+  private fans = 0;
+  private most = 0;
+  private since = -1;
+  read(fans: number, settled: boolean, now: number): number {
+    if (settled || this.since < 0) { this.fans = fans; this.most = 0; this.since = now; return fans; }
+    this.most = Math.max(this.most, fans);
+    if (now - this.since > SteadyFans.WAIT) { this.fans = this.most; this.most = 0; this.since = now; }
+    return this.fans;
+  }
+  static readonly WAIT = 1500;
+}
+
+/**
+ * The step the seats show, going towards `want` one step at a time (EVERY s apart), so people come and go a few at a
+ * time. Each traffic pass counts slightly differently: less than a whole step of that changes nothing.
+ */
+export class SeatLevel {
+  level = 0;
+  private at = -1;     // when it last changed
+  private seen = -1;   // when it was last asked for
+  static readonly EVERY = 0.15;
+  /** `share`: the seats taken, 0–1. `sec`: the game clock (standing still while paused). */
+  next(share: number, sec: number): number {
+    const want = seatSteps(share, 1), away = sec - this.seen > 2;   // off screen for a while: show it as it is now
+    this.seen = sec;
+    if (want === 0 || this.at < 0 || away) { this.level = want; this.at = want === 0 ? -1 : sec; return want; }
+    if (Math.abs(share * STEPS - this.level) < 0.9 || sec - this.at < SeatLevel.EVERY) return this.level;
+    this.level = Math.max(1, this.level + Math.sign(want - this.level));
+    this.at = sec;
+    return this.level;
+  }
+}
+export const seatLevel = new SeatLevel();
+
 const shade = (hex: string, k: number): string => { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.round((n >> 16) * k)},${Math.round((n >> 8 & 255) * k)},${Math.round((n & 255) * k)})`; };
 
 interface Stand { seats: Seat[]; canvas: HTMLCanvasElement; layer: ClaySprite; steps: number }
@@ -88,9 +129,9 @@ function fill(s: Stand, steps: number): void {
   s.layer.slots[0]!.scaledFor = -1;   // scale it again from the new picture
 }
 
-/** The fans in the seats, over the stadium drawn at (L, T) with its plot `side` px wide, `tile` px a tile. */
-export function drawSeatedFans(ctx: CanvasRenderingContext2D, stadium: ClaySprite, L: number, T: number, side: number, tile: number, status: EventStatus): void {
-  const steps = seatSteps(seated(status), status.seats);
+/** The fans in the seats, over the stadium drawn at (L, T) with its plot `side` px wide, `tile` px a tile, at `sec` on the game clock. */
+export function drawSeatedFans(ctx: CanvasRenderingContext2D, stadium: ClaySprite, L: number, T: number, side: number, tile: number, status: EventStatus, sec: number): void {
+  const steps = seatLevel.next(status.seats > 0 ? seated(status) / status.seats : 0, sec);
   if (steps === 0 || tile <= FROM) return;
   const s = standFor(stadium);
   if (!s) return;
