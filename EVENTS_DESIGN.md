@@ -38,7 +38,9 @@ Times are at 1×; at 3× they take a third as long.
 ## 2. Marathon (50k)
 *A puzzle about reading your own city: where should the finish line go? It needs no new buildings. Revised 2026-12-26 after test races in five cities; the owner approved building this version, debug only, and will judge it by playing. How it works in detail: docs/MARATHON_DESIGN.md.*
 
-- **Start:** 10% of the PC cap, and the player picks one of **three routes** the game suggests: short, medium or long. Routes pass sights where they can (the stadium, landmarks, parks).
+- **Start:** 10% of the PC cap, and the player **draws the route** (owner, 2026-12-26: "i'd actually maybe like the player to pick a route"): tap points on the roads, and the game joins them along the streets and closes the loop. A **Suggest a route** button is there for anyone who doesn't want to draw. Until this is built, the game offers three routes.
+- **Length** follows from the drawing: short, medium or long, shown live, with a minimum. A longer race closes more streets and pays more.
+- **Scenery** changes the prize, shown live: parks, landmarks, the stadium and the waterfront raise it; industry lowers it. Real marathons avoid factories, and so do suggested routes.
 - **The finish line:** the player **drags it to anywhere along the route**, free, while preparing and again in the break. Most of the crowd heads there, so a spot that's hard to reach jams the streets around it.
 - **The game shows what a spot is like before the player commits:** which train stations are close enough to help, and a warning when too few people could reach it.
 - **Get ready:** 60 days with the route drawn on the map.
