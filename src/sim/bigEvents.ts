@@ -31,7 +31,7 @@ import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './event
 import { changePc, pcCap } from './politics';
 import { DAYS_PER_YEAR } from './established';
 
-export type BigEventKind = 'fair';
+export type BigEventKind = 'fair' | 'marathon';
 export type Medal = 'gold' | 'silver' | 'bronze';
 export const MEDAL_POINTS: Record<Medal, number> = { gold: 3, silver: 2, bronze: 1 };
 
@@ -82,6 +82,19 @@ export interface BigEventDef {
   rewards: Record<Medal, BigEventReward>;
   boostDays: number;
   liftRadius: number;
+  /** Offered and biddable only with ?debug=true (setBigEventDebug), until the owner approves it; one saved in debug is dropped on a load without. */
+  debugOnly?: boolean;
+  /**
+   * An event with no venue building (the marathon): the road tiles that are its doors, in place of a venue's roads.
+   * Its venueKinds are empty; it starts when there are doors, and has no lift.
+   */
+  doors?: (world: World) => number[];
+  /** Tiles the bulldozer must leave while the event is running, besides a venue's (the marathon's course). */
+  held?: (world: World, i: number) => boolean;
+  /** Each tick while preparing (the marathon mends a course the player broke). */
+  preparing?: (world: World) => void;
+  /** At the bid, with what the player chose (the marathon's route): false refuses the bid, changing nothing. */
+  onBid?: (world: World, state: BigEventState, choice: unknown) => boolean;
 }
 
 /** One busy session as it is judged. */
@@ -140,6 +153,8 @@ export interface BigEventState {
   fanK?: number;
   /** Done: what cost the most, for the result's line. */
   cause?: BigEventCause;
+  /** The marathon: the chosen route (sim/marathon.ts). */
+  course?: { size: 'short' | 'medium' | 'long'; tiles: number[] };
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
@@ -159,6 +174,11 @@ export function bigEventDef(kind: BigEventKind): BigEventDef | undefined { retur
 
 export type BidBlocker = 'unknown' | 'tutorial' | 'running' | 'population' | 'wait' | 'money' | 'pc';
 
+let debugOn = false;
+/** Whether debug-only kinds (BigEventDef.debugOnly) are offered: main.ts sets it from ?debug=true. Off by default. */
+export function setBigEventDebug(on: boolean): void { debugOn = on; }
+export function bigEventDebug(): boolean { return debugOn; }
+
 export function bidPcCost(world: World, def: BigEventDef): number {
   return Math.round(def.bidPcShare * pcCap(world));
 }
@@ -173,7 +193,7 @@ export function repeatWaitDays(world: World, def: BigEventDef): number {
 /** Why the city cannot bid for `kind` now, or null if it can. */
 export function bidBlocker(world: World, kind: BigEventKind): BidBlocker | null {
   const def = defs.get(kind);
-  if (!def) return 'unknown';
+  if (!def || (def.debugOnly && !debugOn)) return 'unknown';
   if (world.tutorial) return 'tutorial';
   if (world.bigEvent) return 'running';
   if (world.stats.population < def.minPopulation) return 'population';
@@ -184,18 +204,20 @@ export function bidBlocker(world: World, kind: BigEventKind): BidBlocker | null 
 }
 
 /** Bid: pay, and start preparing. False, changing nothing, if bidBlocker says no. */
-export function bidBigEvent(world: World, kind: BigEventKind): boolean {
+export function bidBigEvent(world: World, kind: BigEventKind, choice?: unknown): boolean {
   if (bidBlocker(world, kind) !== null) return false;
   const def = defs.get(kind)!;
   const money = def.bidMoney(world), pc = bidPcCost(world, def);
-  world.budget.money -= money;
-  changePc(world, -pc, 'bigEvent');
-  world.bigEvent = {
+  const state: BigEventState = {
     kind, phase: 'preparing', bidTick: world.tick, deadlineTick: world.tick + def.prepDays * ticksPerDay(),
     moneyPaid: money, pcPaid: pc, repeat: (world.bigEventLog[kind]?.held ?? 0) > 0,
     session: 0, nextStart: -1, tallies: [], tx: -1, ty: -1,
     medal: null, calledOff: false, pcReward: 0, payoffUntil: -1, liftX: 0, liftY: 0, lift: false,
   };
+  if (def.onBid && !def.onBid(world, state, choice)) return false;
+  world.budget.money -= money;
+  changePc(world, -pc, 'bigEvent');
+  world.bigEvent = state;
   world.events.emit('bigEventBid', { kind, deadlineTick: world.bigEvent.deadlineTick, money, pc });
   return true;
 }
@@ -204,8 +226,9 @@ export function bidBigEvent(world: World, kind: BigEventKind): boolean {
 
 const venueCache = new WeakMap<World, { edits: number; kind: BigEventKind; venue: BuildingEntity | null; roads: number[] }>();
 
-/** The event's venue (the first building of its venue kinds) and the streets and avenues that reach it. */
+/** The event's venue (the first building of its venue kinds) and the streets and avenues that reach it; for an event with no venue building, its doors (BigEventDef.doors). */
 export function bigEventVenue(world: World, def: BigEventDef): { venue: BuildingEntity | null; roads: number[] } {
+  if (def.doors) return { venue: null, roads: def.doors(world) };
   let c = venueCache.get(world);
   if (!c || c.edits !== world.grid.edits || c.kind !== def.kind) {
     const venue = world.buildings.find((b) => def.venueKinds.includes(b.kind)) ?? null;
@@ -270,6 +293,7 @@ export function heldForEvent(world: World, i: number): boolean {
   if (!e || e.phase !== 'running') return false;
   const def = defs.get(e.kind);
   if (!def) return false;
+  if (def.held?.(world, i)) return true;
   const { venue } = bigEventVenue(world, def);
   if (!venue) return false;
   return gateSet(world, def).has(i) || world.buildingTilesAt(venue.tx, venue.ty).includes(i);
@@ -280,7 +304,7 @@ export function cleanLoadedBigEvent(world: World): void {
   const e = world.bigEvent;
   if (!e) return;
   const def = defs.get(e.kind);
-  if (!def) { world.bigEvent = null; return; }
+  if (!def || (def.debugOnly && !debugOn)) { world.bigEvent = null; return; }   // a debug-only kind saved in debug: dropped for a normal player
   if (e.phase === 'running') {
     const n = def.sessions.length;
     while (e.tallies.length < n) e.tallies.push(newTally());
@@ -314,13 +338,15 @@ export function startBigEvent(world: World): boolean {
   if (!e || e.phase !== 'preparing') return false;
   const def = defs.get(e.kind)!;
   const { venue, roads } = bigEventVenue(world, def);
-  if (!venue || roads.length === 0) { finish(world, def, null); return true; }
+  if ((!venue && !def.doors) || roads.length === 0) { finish(world, def, null); return true; }
   e.phase = 'running';
-  e.tx = venue.tx; e.ty = venue.ty;
+  if (venue) { e.tx = venue.tx; e.ty = venue.ty; }
+  else { const at = e.course?.tiles[0] ?? roads[0]; e.tx = at % world.grid.width; e.ty = Math.floor(at / world.grid.width); }   // a course: its start/finish
+  const tx = e.tx, ty = e.ty;
   e.session = 0;
   e.nextStart = world.tick;
   e.tallies = def.sessions.map(newTally);
-  world.events.emit('bigEventStarted', { kind: e.kind, sessions: def.sessions.length, tx: venue.tx, ty: venue.ty });
+  world.events.emit('bigEventStarted', { kind: e.kind, sessions: def.sessions.length, tx, ty });
   return true;
 }
 
@@ -556,7 +582,8 @@ export function tickBigEvents(world: World): void {
   const def = defs.get(e.kind);
   if (!def) return;
   if (e.phase === 'preparing') {
-    if (world.tick >= e.deadlineTick) startBigEvent(world);
+    def.preparing?.(world);
+    if (world.bigEvent === e && world.tick >= e.deadlineTick) startBigEvent(world);
     return;
   }
   if (e.phase === 'done') {

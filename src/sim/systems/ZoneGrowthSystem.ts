@@ -12,6 +12,7 @@ import { ordinanceModifier } from '../ordinances';
 import { markDeveloped } from '../established';
 import { taxExodusChance, feltTax } from '../tax';
 import { runSteps, type Steps } from '../Scheduler';
+import { trafficHeld } from '../TrafficData';
 
 /** How many zoned tiles a step of the growth pass looks at (System.steps). */
 const TILES_A_STEP = 4096;
@@ -61,6 +62,8 @@ function steppedOrder(world: World, start: number, step: number, n: number): Int
 }
 
 export class ZoneGrowthSystem {
+  /** The congestion on the last growth pass before traffic was held (a marathon): read instead while it is. */
+  private _congBefore: Uint8Array | null = null;
   update(world: World): void { runSteps(this.steps(world)); }
 
   /** update() in steps (System.steps): the growth pass pauses every TILES_A_STEP tiles, in the same order with the same rolls. */
@@ -88,7 +91,12 @@ export class ZoneGrowthSystem {
     const pollution = world.layers.pollution;
     const crime = world.layers.crime;
     const roadClass = world.layers.roadClass;
-    const congestion = world.layers.congestion;
+    // During a marathon growth reads the congestion from before the race (TrafficData.trafficHeld): the course
+    // empties some streets and fills the detours, and neither should change who grows.
+    const live = world.layers.congestion;
+    let congestion = live;
+    if (trafficHeld(world)) { if (this._congBefore && this._congBefore.length === live.length) congestion = this._congBefore; }
+    else { if (!this._congBefore || this._congBefore.length !== live.length) this._congBefore = new Uint8Array(live.length); this._congBefore.set(live); }
     const abandoned = world.layers.abandoned;
     const hasPowerSurplus  = world.stats.powerSupply >= world.stats.powerDemand;
     const hasWaterSurplus  = world.stats.waterSupply >= world.stats.waterDemand;

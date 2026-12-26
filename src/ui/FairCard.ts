@@ -43,7 +43,7 @@ export function fairCardShown(world: World): boolean {
 /** A string that changes whenever the card would draw differently (the quest log redraws on a change). */
 export function fairCardSig(world: World): string {
   if (!fairCardShown(world)) return '';
-  const e = world.bigEvent;
+  const e = world.bigEvent?.kind === 'fair' ? world.bigEvent : null;   // another kind under way: the offer, blocked
   const def = bigEventDef('fair');
   if (!def) return '';
   if (!e) return `o:${bidBlocker(world, 'fair')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}`;
@@ -56,7 +56,7 @@ export function fairCardSig(world: World): string {
 export function fairCard(world: World, act: FairActions): HTMLElement | null {
   const def = bigEventDef('fair');
   if (!def || !fairCardShown(world)) return null;
-  const e = world.bigEvent;
+  const e = world.bigEvent?.kind === 'fair' ? world.bigEvent : null;   // another kind under way (the marathon): the offer, blocked
   const row = el('div', 'rq-row fair-card');
   const icon = el('div', 'rq-icon fair-icon');
   const text = el('div', 'rq-text');

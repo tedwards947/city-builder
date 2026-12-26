@@ -27,7 +27,7 @@
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_SCHOOL, BUILDING_UNIVERSITY, RAIL_GROUND, ZONE_R } from './constants';
-import { MARKET_DEFS, addDoorProvider, addTripProvider, bestAccessRoad, marketWeight, servedAtDoors, ON_FREEWAY, type MarketKey, type TrafficData } from './TrafficData';
+import { MARKET_DEFS, addDoorProvider, addTripProvider, bestAccessRoad, marketWeight, servedAtDoors, ON_FREEWAY, type MarketKey, type TrafficData, trafficHeld } from './TrafficData';
 import { openHighways, openFreeways, freewayEntryLead } from './connections';
 import { openRails } from './connectionRail';
 
@@ -167,6 +167,7 @@ const lateCache = new WeakMap<World, { data: TrafficData; version: number; tunin
  * have a value: the rest have no school to be late for.
  */
 export function lateStudents(world: World): Uint8Array | null {
+  if (trafficHeld(world)) return null;   // a marathon: students held up by the course aren't marked late
   const d = world.traffic;
   if (!studentsOn() || !d || d.students.field.count === 0) return null;
   const cfg = S();

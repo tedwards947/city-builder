@@ -6,6 +6,7 @@ import type { World } from '../World';
 import { tickEvents } from '../eventDays';
 import { tickBigEvents } from '../bigEvents';
 import '../countyFair';   // registers the county fair's rules
+import '../marathon';     // registers the marathon's rules (debug only), its closure and its holds
 
 export class EventDaySystem {
   update(world: World): void {

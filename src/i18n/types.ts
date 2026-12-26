@@ -332,6 +332,21 @@ export interface TranslationSchema {
         trains: string;
       };
     };
+    marathon: {
+      title: string,
+      offer: string,
+      route: string,
+      size: { short: string, medium: string, long: string },
+      noRoute: string,
+      daysLeft: string,
+      hint: string,
+      target: { course: string },
+      start: string,
+      wave: string,
+      break: string,
+      result: string,
+      calledOff: string,
+    };
     toast: {
       eventStartedTitle: string;
       eventStartedMsg: string;
