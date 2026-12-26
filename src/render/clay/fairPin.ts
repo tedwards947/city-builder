@@ -91,7 +91,7 @@ function rosette(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
   if (medal) { ctx.fillStyle = MEDAL[medal]; ctx.fill(); } else { ctx.strokeStyle = 'rgba(255,250,240,0.4)'; ctx.lineWidth = 1; ctx.stroke(); }
   ctx.fillStyle = medal ? INK : 'rgba(255,250,240,0.6)';
-  ctx.font = `700 ${Math.round(r * 1.25)}px Inter, system-ui, sans-serif`;
+  ctx.font = `700 ${Math.round(r * 1.25)}px Inter, system-ui, ${CJK_SANS}`;
   ctx.textAlign = 'center';
   ctx.fillText(String(n), x, y + 1);
 }
