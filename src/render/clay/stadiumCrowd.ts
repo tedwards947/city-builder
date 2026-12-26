@@ -53,25 +53,6 @@ export function seatSteps(fans: number, seats: number): number {
 export function seated(status: EventStatus): number { return status.eventToday ? status.fans * status.intensity : 0; }
 
 /**
- * The fans as last counted between two ticks. A big city's tick is spread over several frames, and while its traffic pass
- * is under way the doors hold part of the crowd only: read then, the stands lost a third of their people for a few
- * frames several times a game (owner, 2026-12-25: "the audience flashes"). `settled` = no tick in hand. If every frame
- * falls inside a tick, the most seen in the last `WAIT` ms counts instead.
- */
-export class SteadyFans {
-  private fans = 0;
-  private most = 0;
-  private since = -1;
-  read(fans: number, settled: boolean, now: number): number {
-    if (settled || this.since < 0) { this.fans = fans; this.most = 0; this.since = now; return fans; }
-    this.most = Math.max(this.most, fans);
-    if (now - this.since > SteadyFans.WAIT) { this.fans = this.most; this.most = 0; this.since = now; }
-    return this.fans;
-  }
-  static readonly WAIT = 1500;
-}
-
-/**
  * The step the seats show, going towards `want` one step at a time (EVERY s apart), so people come and go a few at a
  * time. Each traffic pass counts slightly differently: less than a whole step of that changes nothing.
  */
