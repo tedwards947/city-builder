@@ -249,7 +249,7 @@ export interface TranslationSchema {
     };
     music: {
       nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
-      styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical', string>;
+      styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical' | 'zydeco', string>;
     };
     saveLoad: {
       saveGame: string;
