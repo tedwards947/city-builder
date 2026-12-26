@@ -95,7 +95,8 @@ import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
 import { marathonCard, marathonCardSig, marathonCardShown, finishLines } from './ui/MarathonCard';
-import { setMarathonChoosing, setMarathonPicked, marathonOffers, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations } from './sim/marathon';
+import { setMarathonChoosing, setMarathonPicked, marathonOffers, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations, marathonView } from './sim/marathon';
+import { dragHeight } from './render/clay/marathonDrag';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
 import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
@@ -383,6 +384,18 @@ function showRoutes(routes: readonly (readonly number[])[], always: boolean): vo
   }
   const pad = 3;
   camera.fitInto(x0 - pad, y0 - pad, x1 + 1 + pad, y1 + 1 + pad, area);
+  state.world.grid.markDirty(0, 0);
+}
+/**
+ * Centre tile (x, y) in the part of the screen the panels and the toolbar leave clear, at the zoom as it is (the
+ * marathon's Show the finish). With too little room beside the Requests panel (a phone), the panel closes first.
+ */
+function showClear(x: number, y: number): void {
+  let area = requestsFreeArea();
+  if (area.right - area.left < 120 || area.bottom - area.top < 120) { requestLog.close(); area = requestsFreeArea(); }
+  const p = Projection.tileToWorld(x + 0.5, y + 0.5);
+  camera.x = p.x - (area.left + area.right) / (2 * camera.zoom);
+  camera.y = p.y - (area.top + area.bottom) / (2 * camera.zoom);
   state.world.grid.markDirty(0, 0);
 }
 /** The camera as it was before the Land view, to put back on leaving (and what a save records meanwhile). */
@@ -945,9 +958,11 @@ function showFinishTip(): void {
   finishTip.replaceChildren(...words.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
   // Above the arch, clear of the finger; kept on the screen (below the arch if there is no room above).
   finishTip.hidden = false;
-  const r = canvas.getBoundingClientRect(), p = camera.worldToScreen((at % W + 0.5) * TILE_SIZE, Math.floor(at / W) * TILE_SIZE);
+  // Over the drag art (render/clay/marathonDrag.ts): the badge arch at the spot, or the "can't drop" badge at the pointer.
+  const spot = k >= 0 ? at : (marathonView(w)?.finish?.pointer ?? at), ts = TILE_SIZE * camera.zoom;
+  const r = canvas.getBoundingClientRect(), p = camera.worldToScreen((spot % W + 0.5) * TILE_SIZE, (Math.floor(spot / W) + 0.5) * TILE_SIZE);
   const tw = finishTip.offsetWidth, th = finishTip.offsetHeight, x = r.left + p.sx, y = r.top + p.sy;
-  const above = y - 40 - th, top = above >= 8 ? above : y + TILE_SIZE * camera.zoom + 40;
+  const above = y - dragHeight(ts, k >= 0) - th, top = above >= 8 ? above : y + ts / 2 + 40;
   finishTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
   finishTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
 }
@@ -1026,7 +1041,7 @@ requestLog.extraCard = {
     const marathon = marathonCard(w, {
       bid: (size) => { state.scheduler.finishTick(); bidBigEvent(state.world, 'marathon', size); },
       start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
-      show: (x, y) => focusArea({ x0: x - 2, y0: y - 2, x1: x + 2, y1: y + 2 }),
+      show: (x, y) => showClear(x, y),
       pick: (k, tapped) => {
         setMarathonPicked(state.world, k);
         const r = k >= 0 ? marathonOffers(state.world)[k] : undefined;

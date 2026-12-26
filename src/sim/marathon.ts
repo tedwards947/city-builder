@@ -92,11 +92,13 @@ export const MARATHON = {
   finishRing: 8,
   finishSnap: 8,
   /**
-   * The finish's reach (finishReach): the share of the homes (by level) within the event's reach of its doors by road,
-   * uncongested, the course closed, as the crowd is judged. Below `fewReach`, with no station in walking distance that
-   * a train calls at, few could reach it (the card and the arch warn, and the default arch avoids it).
+   * The finish's reach (finishReach): the share of the homes (by level) with a road to its doors. Below `fewReach`,
+   * with no station in walking distance that a train calls at, few could reach it (the card and the arch warn, and
+   * the default arch avoids it). With the whole crowd at the finish, distance is no limit in practice: in ENG3's
+   * rail-free check (four cities, 41k-104k, every spot) none was turned back and 93-100% of the places filled; what
+   * stops a crowd is a finish on a piece of road the homes can't get to.
    */
-  fewReach: 0.5,
+  fewReach: 0.25,
   /** The PC reward × the course's share of the city's road travel at the bid ÷ `loadPar`, kept within [loadMin, loadMax]. */
   loadPar: 0.015,
   loadMin: 0.75,
@@ -379,9 +381,7 @@ export function finishStations(world: World, k = finishIndex(world)): { tx: numb
 const reachCache = new WeakMap<World, { tiles: readonly number[]; edits: number; at: Map<number, number> }>();
 
 /**
- * The share of the homes (by level) within the event's reach (leisure.event.reach) of an arch at course index `k`:
- * the road time from their lot to its nearest door, uncongested, the course closed (MarketDef.reachUncongested: the
- * crowd is judged so). Riders walking in from a station are not counted (finishPreview weighs the stations). Cached
+ * The share of the homes (by level) with a road to an arch at course index `k` (the closed course is only slow). Riders walking in from a station are not counted (finishPreview weighs the stations). Cached
  * per spot until the roads change.
  */
 export function finishReach(world: World, k: number): number {
@@ -396,63 +396,50 @@ export function finishReach(world: World, k: number): number {
   return share;
 }
 
-/** Dijkstra over the roads from `doors`, up to the event's reach: the share of the homes' weight within it. */
+/** A flood over the roads from `doors`: the share of the homes' weight whose lot has a road it reaches. */
 function reachShare(world: World, doors: readonly number[]): number {
-  const L = world.layers, rc = L.roadClass, W = world.grid.width, H = world.grid.height, n = W * H, on = courseSet(world);
-  const dist = new Float32Array(n).fill(Infinity);
-  const classes = BALANCE.roadClasses;
-  const cost = (i: number) => 1 / (classes[rc[i]]?.speedMult || 1) + (on.has(i) ? M.closureCost : 0);
-  // A binary heap of (dist, tile).
-  const hd: number[] = [], ht: number[] = [];
-  const push = (d: number, t: number) => {
-    let i = hd.length; hd.push(d); ht.push(t);
-    while (i > 0) { const p = (i - 1) >> 1; if (hd[p] <= d) break; hd[i] = hd[p]; ht[i] = ht[p]; i = p; }
-    hd[i] = d; ht[i] = t;
-  };
-  const pop = (): number => {
-    const top = ht[0], d = hd.pop()!, t = ht.pop()!;
-    if (hd.length > 0) {
-      let i = 0;
-      for (;;) {
-        const l = 2 * i + 1, r = l + 1;
-        let m = i, md = d;
-        if (l < hd.length && hd[l] < md) { m = l; md = hd[l]; }
-        if (r < hd.length && hd[r] < md) { m = r; md = hd[r]; }
-        if (m === i) break;
-        hd[i] = hd[m]; ht[i] = ht[m]; i = m;
+  const c = roadParts(world);
+  const parts = new Set<number>();
+  for (const d of doors) if (c.part[d] > 0) parts.add(c.part[d]);
+  let caught = 0;
+  for (const p of parts) caught += c.homes[p] ?? 0;
+  return c.all > 0 ? Math.min(1, caught / c.all) : 0;
+}
+
+const partsCache = new WeakMap<World, { edits: number; part: Int32Array; homes: number[]; all: number }>();
+/** The road network's connected pieces (numbered from 1), and the homes' weight on each (a home on its access roads' piece). Once per road edit. */
+function roadParts(world: World): { part: Int32Array; homes: number[]; all: number } {
+  const kept = partsCache.get(world);
+  if (kept && kept.edits === world.grid.edits) return kept;
+  const L = world.layers, rc = L.roadClass, W = world.grid.width, n = W * world.grid.height;
+  const part = new Int32Array(n), stack: number[] = [];
+  let next = 0;
+  for (let s = 0; s < n; s++) {
+    if (rc[s] === ROAD_NONE || part[s] !== 0) continue;
+    part[s] = ++next; stack.push(s);
+    while (stack.length > 0) {
+      const t = stack.pop()!, x = t % W;
+      for (const m of [x > 0 ? t - 1 : -1, x < W - 1 ? t + 1 : -1, t >= W ? t - W : -1, t < n - W ? t + W : -1]) {
+        if (m >= 0 && rc[m] !== ROAD_NONE && part[m] === 0) { part[m] = next; stack.push(m); }
       }
-      hd[i] = d; ht[i] = t;
-    }
-    return top;
-  };
-  for (const d of doors) { dist[d] = 0; push(0, d); }
-  const reach = BALANCE.leisure.event.reach;
-  while (hd.length > 0) {
-    const d0 = hd[0], t = pop();
-    if (d0 > dist[t] || d0 > reach) continue;
-    const x = t % W;
-    for (const m of [x > 0 ? t - 1 : -1, x < W - 1 ? t + 1 : -1, t >= W ? t - W : -1, t < n - W ? t + W : -1]) {
-      if (m < 0 || rc[m] === ROAD_NONE) continue;
-      const nd = d0 + cost(m);
-      if (nd < dist[m] && nd <= reach) { dist[m] = nd; push(nd, m); }
     }
   }
-  // Each home's weight, and whether its nearest access road is within the reach.
-  let all = 0, caught = 0;
+  const homes: number[] = [];
+  let all = 0;
   const { zoned, zonedCount } = world.index;
   for (let q = 0; q < zonedCount; q++) {
     const i = zoned[q];
     if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0 || L.abandoned[i] !== 0) continue;
-    const door = L.lot[i] !== 0 ? doorTile(world, i) : i, x = door % W;
-    let bd = Infinity;
-    for (const m of [x > 0 ? door - 1 : -1, x < W - 1 ? door + 1 : -1, door >= W ? door - W : -1, door < n - W ? door + W : -1]) {
-      if (m >= 0 && isAccessRoad(rc[m]) && dist[m] < bd) bd = dist[m];
-    }
-    const w = L.devLevel[i];
+    const door = L.lot[i] !== 0 ? doorTile(world, i) : i, x = door % W, w = L.devLevel[i];
     all += w;
-    if (bd <= reach) caught += w;
+    const seen: number[] = [];
+    for (const m of [x > 0 ? door - 1 : -1, x < W - 1 ? door + 1 : -1, door >= W ? door - W : -1, door < n - W ? door + W : -1]) {
+      if (m >= 0 && isAccessRoad(rc[m]) && part[m] > 0 && !seen.includes(part[m])) { seen.push(part[m]); homes[part[m]] = (homes[part[m]] ?? 0) + w; }
+    }
   }
-  return all > 0 ? caught / all : 0;
+  const c = { edits: world.grid.edits, part, homes, all };
+  partsCache.set(world, c);
+  return c;
 }
 
 /** What the card shows for an arch at course index `k`: its stations, its reach by road and whether few could reach it. */
