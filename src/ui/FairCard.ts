@@ -1,5 +1,4 @@
 // The county fair's card in the quest log (sim/countyFair.ts on sim/bigEvents.ts; EVENTS_DESIGN.md rule 4).
-// DEBUG ONLY until the owner approves the fair: main.ts gives the quest log this card only with ?debug=true.
 //
 //   Offered    what it is, the price, and Bid (or why not yet).
 //   Preparing  the days left, each target ticked when met, Place the fairground, and Open the fair once ready.
@@ -75,7 +74,8 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
   if (!e) {
     line(t('ui.fair.offer'));
     line(t('ui.fair.lastDay', { n: roundVisitors(biggestSessionSeats(world, def)) }));
-    if (!fairSiteOpen(world)) line('⚠ ' + t('ui.fair.noSite'));   // before the bid: nobody pays for a fair they can't place
+    // Before the bid: nobody pays for a fair they can't place. A fairground from an earlier fair needs no new spot.
+    if (!world.buildings.some((b) => def.venueKinds.includes(b.kind)) && !fairSiteOpen(world)) line('⚠ ' + t('ui.fair.noSite'));
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'fair');
     if (why === null) button(t('ui.fair.bid'), act.bid);

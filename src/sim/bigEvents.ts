@@ -1,6 +1,6 @@
 // Big events (EVENTS_DESIGN.md "Rules every event shares"; design note docs/EVENT_SYSTEM.md): the county fair
-// first, the marathon and the Herculean Games later. DEBUG ONLY until the owner approves each one: only the
-// ?debug=true card can bid, so for a normal player world.bigEvent stays null and every hook below is a no-op
+// first, the marathon and the Herculean Games later. The fair is live (2026-12-25); a later kind stays debug-only
+// until the owner approves it. In a city that has not bid, world.bigEvent is null and every hook below is a no-op
 // (×1 spending, no lift, no doors, the stadium's own crowd scale).
 //
 //   OFFERED    Nothing stored: the city is big enough, no event is under way and the kind's repeat wait is

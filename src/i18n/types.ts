@@ -754,7 +754,7 @@ export interface TranslationSchema {
     replaceCity: { newTitle: string; newBody: string; newStart: string; loadTitle: string; loadBody: string; loadStart: string };
     /** The crash screen (ui/CrashScreen.ts); saved / kept / failed say what became of the city. */
     crash: { title: string; saving: string; saved: string; kept: string; failed: string; report: string; link: string; copy: string; copied: string; fileFailed: string; reload: string; toast: string; };
-    tips: { title: string; request: string; charge: string; jam: string };
+    tips: { title: string; request: string; charge: string; jam: string; fair: string };
     tutorial: {
       label: string; count: string; skip: string; back: string; next: string; skipAll: string; startCity: string; keepPractising: string; askCancel: string;
       note: { undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string; roomForPlants: string };
