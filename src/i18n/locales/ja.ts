@@ -433,6 +433,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       waitingGame: "スタジアムの試合が終わるのを待っています",
       dayMedal: "{n} 日目：{medal}",
       score: "来場 {fill}・足止め {stuck}・渋滞した道路 {jam}",
+      onTrack: "この調子なら{medal}賞",
+      gauge: { in: "入場できた来場者", stuck: "足止めされた住民", jam: "渋滞した道路" },
       medal: {
         gold: "金",
         silver: "銀",

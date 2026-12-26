@@ -431,6 +431,8 @@ export const en: TranslationSchema = {
       waitingGame: "Waiting for the stadium game to end",
       dayMedal: "Day {n}: {medal}",
       score: "In {fill} · stuck {stuck} · streets jammed {jam}",
+      onTrack: "On track for {medal}",
+      gauge: { in: "Visitors in", stuck: "Residents stuck", jam: "Streets jammed" },
       medal: {
         gold: "gold",
         silver: "silver",

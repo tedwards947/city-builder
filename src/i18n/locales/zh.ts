@@ -619,6 +619,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       waitingGame: "等待体育场比赛结束",
       dayMedal: "第 {n} 天：{medal}",
       score: "入场 {fill} · 受堵 {stuck} · 拥堵道路 {jam}",
+      onTrack: "目前可得{medal}奖",
+      gauge: { in: "游客入场", stuck: "居民受堵", jam: "道路拥堵" },
       medal: {
         gold: "金",
         silver: "银",

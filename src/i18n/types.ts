@@ -315,6 +315,8 @@ export interface TranslationSchema {
       waitingGame: string;
       dayMedal: string;
       score: string;
+      onTrack: string;
+      gauge: { in: string; stuck: string; jam: string };
       medal: {
         gold: string;
         silver: string;

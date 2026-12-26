@@ -97,11 +97,24 @@ describe('county fair', () => {
     expect(s.head).toMatch(/^Fair day 1 of 3 · \d+ s left$/);
     expect(s.visitors).toMatch(/^\d+ of 300 visitors in$/);
     expect(s.progress).toBeGreaterThan(0.4);
+    expect(s.track).toEqual({ text: 'On track for gold', medal: 'gold' });
+    expect(s.gauges!.map((g) => g.medal)).toEqual(['gold', 'gold', 'gold']);
+    expect(s.gauges!.every((g) => g.at >= 2 / 3 && g.at <= 1)).toBe(true);
+    expect(s.days).toEqual([null, null, null]);
+    const tal = w.bigEvent!.tallies[0], jam = tal.jamSum;
+    tal.jamSum = 0.3 * tal.judged;                                        // jams alone take it to silver, and their gauge says so
+    expect(fairStats(w)!.track!.medal).toBe('silver');
+    expect(fairStats(w)!.gauges!.map((g) => g.medal)).toEqual(['gold', 'gold', 'silver']);
+    expect(fairStats(w)!.gauges![2].at).toBeCloseTo(0.5);
+    tal.jamSum = jam;
     expect(tileInfoHtml(w, 41, 25, false, false)).toContain(s.visitors!);
     for (let k = 0; k < COUNTY_FAIR.dayTicks && bigSessionOn(w); k++) run(1);
     run(1);
     expect(fairStats(w)!.head).toContain('Break: day 2 starts in');
     expect(fairStats(w)!.medals!.won).toHaveLength(1);
+    expect(fairStats(w)!.days).toEqual(['gold', null, null]);
+    expect(fairStats(w)!.track!.text).toBe('Day 1: gold');
+    expect(fairStats(w)!.gauges).toHaveLength(3);                         // the day just over: what to fix
     expect(tileInfoHtml(w, 41, 25, false, false)).toContain('medal-word');
     expect(fairStats(w)!.progress).toBeUndefined();
   });
