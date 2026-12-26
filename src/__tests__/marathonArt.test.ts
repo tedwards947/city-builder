@@ -3,6 +3,11 @@
 import { describe, it, expect } from 'vitest';
 import { courseAt, crossingCar, crossingTurn, inPack, layCourse } from '../render/clay/marathonCourse';
 import { routeLine } from '../render/marathonRoute';
+import { marathonCourse, marathonView } from '../render/marathonView';
+import { bidBigEvent, setBigEventDebug, startBigEvent, tickBigEvents } from '../sim/bigEvents';
+import { ROAD_AVENUE, ROAD_STREET } from '../sim/constants';
+import { setMarathonChoosing } from '../sim/marathon';
+import { landWorld } from './pcTestWorld';
 
 // A 20 × 12 loop of avenues at (5, 5), with a street straight across its top and bottom at x = 12 and one that ends at its left side.
 const W = 60, loop: number[] = [];
@@ -19,6 +24,10 @@ describe('the marathon course', () => {
     expect(course.tiles.filter((t) => !t.crossing && t.arms.some((a) => a > 0)).map((t) => [t.x, t.y])).toEqual([[5, 10]]);
     expect(course.approach.size).toBe(5);
     expect(course.tiles[course.at.get(5 * W + 14)!].corner).toBe(2);
+  });
+  it('puts the start line on a straight stretch, not on a corner or a crossing', () => {
+    const s = course.tiles[course.start];   // the route's first tile is the loop's corner at (5, 5)
+    expect([s.x, s.y]).toEqual([5, 6]);     // the nearest is up the left side, where the arch faces us
   });
   it('joins up from tile to tile, bends included', () => {
     course.tiles.forEach((t, k) => {
@@ -56,5 +65,33 @@ describe('the marathon course', () => {
       expect(l.corners.length).toBe(4);
       for (const c of l.corners) { expect(Math.sign(c.ox)).toBe(Math.sign(c.x - 15)); expect(Math.sign(c.oy)).toBe(Math.sign(c.y - 11)); }
     }
+  });
+});
+
+describe('the marathon view', () => {
+  it('follows a bid from the choice to race day, and shows nothing without one', () => {
+    setBigEventDebug(true);
+    const w = landWorld(96);
+    for (let k = 0; k < 3; k++) for (let i = 8; i <= 80; i++) { w.setRoad(i, 10 + k * 25, ROAD_AVENUE); w.setRoad(8 + k * 30, Math.min(60, i), ROAD_AVENUE); }
+    for (let x = 14; x < 66; x += 6) for (let y = 11; y < 60; y++) if (w.layers.roadClass[y * 96 + x] === 0) w.setRoad(x, y, ROAD_STREET);
+    w.stats.population = 60_000; w.budget.money = 5_000_000; w.budget.politicalCapital = 1000; w.tick = 80;
+    expect(marathonView(w)).toBeNull();
+    setMarathonChoosing(w, true);
+    const offers = marathonView(w)!;
+    expect(offers.phase).toBe('choosing');
+    expect(offers.routes.length).toBeGreaterThan(0);
+    for (const r of offers.routes) expect(['Short', 'Medium', 'Long'][r.slot!]).toBe(r.name);
+    const size = (['short', 'medium', 'long'] as const)[offers.routes[0].slot!];
+    expect(bidBigEvent(w, 'marathon', size)).toBe(true);
+    const ready = marathonView(w)!;
+    expect(ready.phase).toBe('preparing');
+    expect(ready.routes[0].tiles).toEqual(offers.routes[0].tiles);
+    expect(marathonView(w)!.routes[0].tiles).toBe(ready.routes[0].tiles);   // the same list each frame, so the course is laid once
+    expect(marathonCourse(w, ready)!.tiles.length).toBe(ready.routes[0].tiles.length);
+    expect(startBigEvent(w)).toBe(true);
+    const seen: boolean[] = [];
+    for (let k = 0; k < 800 && w.bigEvent?.phase === 'running'; k++) { w.tick++; tickBigEvents(w); const v = marathonView(w); if (v && v.wave !== seen[seen.length - 1]) seen.push(v.wave!); }
+    expect(seen.filter(Boolean).length).toBe(2);        // two waves, open to cars between them
+    expect(marathonView(w)?.phase).not.toBe('race');    // and over
   });
 });

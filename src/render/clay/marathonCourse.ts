@@ -11,7 +11,7 @@ import { ROAD_NONE } from '../../sim/constants';
 export interface MarathonView {
   phase: 'choosing' | 'preparing' | 'race';
   /** The routes on offer; the chosen one alone from `preparing` on. Each a loop of road tiles in running order, the start first. */
-  routes: readonly { tiles: readonly number[]; name?: string }[];
+  routes: readonly { tiles: readonly number[]; name?: string; /** Which offer it is, 0 short to 2 long (its place in the list if left out): its colour. */ slot?: number }[];
   /** Choosing: the route picked out (index), or −1. */
   picked?: number;
   /** Race day: a wave is running (the course is closed), or not (before, between and after the waves). */
@@ -42,6 +42,8 @@ export interface Course {
   at: Map<number, number>;
   /** The tiles just outside a side road's end: map tile → course tile and the side it lies on. */
   approach: Map<number, { k: number; side: number }>;
+  /** Where the start line and its arch stand (an index into `tiles`): on a straight stretch by the route's first tile. */
+  start: number;
   /** A pack and the gap behind it, in tiles; a whole number of them goes round the loop. */
   pack: number;
 }
@@ -63,7 +65,21 @@ export function layCourse(route: readonly number[], width: number, road: (x: num
     for (let d = 0; d < Math.min(n, 9) && t.corner > d; d++) if ([k + d, k - d + n].some((q) => tiles[q % n].arms.some((a) => a !== ROAD_NONE))) t.corner = d;
     t.arms.forEach((a, s) => { if (a !== ROAD_NONE) approach.set(t.i + SIDES[s][0] + SIDES[s][1] * width, { k, side: s }); });
   });
-  return { tiles, at, approach, pack: n / Math.max(1, Math.round(n / PACK)) };
+  return { tiles, at, approach, start: startOf(tiles), pack: n / Math.max(1, Math.round(n / PACK)) };
+}
+
+/**
+ * The straight tile nearest the route's first one with no side road at it (the sim's start is often a street corner).
+ * A stretch that runs up or down the map, where the arch faces us, is worth three tiles more of a walk.
+ */
+function startOf(tiles: readonly CourseTile[]): number {
+  const n = tiles.length;
+  let best = 0, cost = Infinity;
+  for (let d = 0; d <= Math.min(8, n >> 1); d++) for (const k of [d, (n - d) % n]) {
+    const t = tiles[k], c = d + (SIDES[t.to][0] === 0 ? 0 : 3);
+    if ((t.from + 2) % 4 === t.to && t.corner > 0 && c < cost) { best = k; cost = c; }
+  }
+  return best;
 }
 
 /** Runners' pace (tiles a second), about how long a pack and its gap are, and the gap (tiles). */

@@ -29,11 +29,11 @@ export function routeLine(tiles: readonly number[], width: number): Line {
   return l;
 }
 
-/** Draws the line(s); the map's tile (0, 0) is at (ox, oy), `tile` px a tile. */
-export function drawMarathonRoute(ctx: CanvasRenderingContext2D, view: MarathonView, width: number, ox: number, oy: number, tile: number): void {
+/** Draws the line(s); the map's tile (0, 0) is at (ox, oy), `tile` px a tile; `start`: the map tile its start line is on, when not its first. */
+export function drawMarathonRoute(ctx: CanvasRenderingContext2D, view: MarathonView, width: number, ox: number, oy: number, tile: number, start?: number): void {
   const race = view.phase === 'race', alpha = race ? Math.max(0, Math.min(1, (RACE_FULL - tile) / (RACE_FULL - RACE_FROM))) : 1;
   if (alpha <= 0) return;
-  const many = view.routes.length > 1, w = Math.max(3.5, Math.min(11, tile * 0.26)), gap = many ? (w * 1.45) / tile : 0;
+  const many = view.phase === 'choosing', w = Math.max(3.5, Math.min(11, tile * 0.26)), gap = many ? (w * 1.45) / tile : 0;
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineJoin = 'round';
@@ -43,9 +43,9 @@ export function drawMarathonRoute(ctx: CanvasRenderingContext2D, view: MarathonV
   for (const k of order) {
     const r = view.routes[k];
     if (r.tiles.length < 4) continue;
-    const l = routeLine(r.tiles, width), off = many ? (k - 1) * gap : 0, faint = many && (view.picked ?? -1) >= 0 && view.picked !== k;
+    const slot = r.slot ?? k, l = routeLine(r.tiles, width), off = many ? (slot - 1) * gap : 0, faint = many && (view.picked ?? -1) >= 0 && view.picked !== k;
     const X = (c: { x: number; ox: number }): number => ox + (c.x + c.ox * off) * tile, Y = (c: { y: number; oy: number }): number => oy + (c.y + c.oy * off) * tile;
-    const colour = many ? COLOUR[k % 3] : COLOUR[1], thick = faint ? w * 0.6 : w;
+    const colour = many ? COLOUR[slot % 3] : COLOUR[1], thick = faint ? w * 0.6 : w;
     ctx.globalAlpha = alpha * (faint ? 0.6 : 1);
     ctx.beginPath();
     l.corners.forEach((c, q) => { if (q) ctx.lineTo(X(c), Y(c)); else ctx.moveTo(X(c), Y(c)); });
@@ -74,10 +74,14 @@ export function drawMarathonRoute(ctx: CanvasRenderingContext2D, view: MarathonV
   ctx.globalAlpha = alpha;
   for (const f of names) f();
   ctx.globalAlpha = alpha;
-  const s = view.routes[0]?.tiles[0];
-  if (s !== undefined) flag(ctx, ox + (s % width + 0.5) * tile, oy + (Math.floor(s / width) + 0.5) * tile, Math.max(16, Math.min(34, tile * 0.8)));
+  // One flag for the routes that start together.
+  for (const s of new Set(view.routes.filter((r) => r.tiles.length >= 4).map((r) => start ?? r.tiles[0]))) flag(ctx, ox + (s % width + 0.5) * tile, oy + (Math.floor(s / width) + 0.5) * tile, flagHeight(tile));
   ctx.restore();
 }
+
+const flagHeight = (tile: number): number => Math.max(16, Math.min(34, tile * 0.8));
+/** How far above the middle of its tile the flag at the start reaches (px), or 0 while the line and its flag are not shown. */
+export function flagTop(view: MarathonView, tile: number): number { return view.phase === 'race' && tile >= RACE_FULL ? 0 : flagHeight(tile) * 1.1 + 4; }
 
 function label(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, colour: string): void {
   ctx.font = `700 14px Inter, system-ui, ${CJK_SANS}`;

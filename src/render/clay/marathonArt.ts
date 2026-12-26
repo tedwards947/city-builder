@@ -253,7 +253,7 @@ export function drawRaceTile(ctx: Ctx, r: RaceDay, i: number, x: number, y: numb
   ctx.globalAlpha = was * alpha;
   const turn = t.crossing ? crossingTurn(course, k, now) : null, open = !!turn && turn.since < turn.clear;
   if (r.wave && t.crossing) box(ctx, t, x, y, T);
-  if (k === 0) startLine(ctx, t, x, y, T);
+  if (k === course.start) startLine(ctx, t, x, y, T);
   ctx.drawImage(s.under, x - T * PAD, y - T * PAD, d, d);
   if (r.wave && t.arms[0] !== ROAD_NONE) gate(ctx, t, 0, x, y, T, open);
   if (r.wave && t.crossing) { ctx.globalAlpha = was; drawTrafficCars(ctx, cars, crossingCars(r, k, -1, busy), x, y, T); ctx.globalAlpha = was * alpha; }
@@ -267,7 +267,7 @@ export function drawRaceTile(ctx: Ctx, r: RaceDay, i: number, x: number, y: numb
     ctx.globalAlpha = w * alpha;
     ctx.drawImage(s.over, x - T * PAD, y - T * PAD, d, d);
     if (r.wave) for (const a of [1, 3, 2]) if (t.arms[a] !== ROAD_NONE) gate(ctx, t, a, x, y, T, open);
-    if (k === 0) arch(ctx, t, x, y, T);
+    if (k === course.start) arch(ctx, t, x, y, T);
     ctx.globalAlpha = w;
   };
   if (covered) front(); else later.push(front);
@@ -342,6 +342,6 @@ const ARCH = 0.42;
 
 /** Where the scoreboard pin's point goes: just over the arch, in tiles from the map's corner. */
 export function marathonPinAt(c: Course): { x: number; y: number } {
-  const t = c.tiles[0];
+  const t = c.tiles[c.start];
   return { x: t.x + 0.5, y: t.y + 0.5 - ARCH - (SIDES[t.to][0] === 0 ? 0.24 : ROAD_WIDTH[t.cls] / 2 + 0.3) };
 }
