@@ -346,7 +346,7 @@ export const en: TranslationSchema = {
     },
     music: {
       nowPlaying: "Now Playing", none: "None", trackLoading: "Loading…", pickSong: "Pick a song", musicVolume: "Music volume", effectsVolume: "Effects volume", songs: "Songs", loading: "Songs are still loading…",
-      styles: { ambient: "Ambient", classical: "Classical", country: "Country", edm: "Electronic", molam: "Molam", tropical: "Tropical House" },
+      styles: { ambient: "Ambient", classical: "Classical", country: "Country", edm: "Electronic", molam: "Molam", tropical: "Tropical House", zydeco: "Zydeco" },
     },
     saveLoad: {
       saveGame: "Save Game",

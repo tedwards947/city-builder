@@ -348,7 +348,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     music: {
       nowPlaying: "再生中", none: "なし", trackLoading: "読み込み中…", pickSong: "曲を選ぶ",
       musicVolume: "音楽の音量", effectsVolume: "効果音の音量", songs: "曲", loading: "曲を読み込み中です…",
-      styles: { ambient: "アンビエント", classical: "クラシック", country: "カントリー", edm: "エレクトロニック", molam: "モーラム", tropical: "トロピカルハウス" },
+      styles: { ambient: "アンビエント", classical: "クラシック", country: "カントリー", edm: "エレクトロニック", molam: "モーラム", tropical: "トロピカルハウス", zydeco: "ザディコ" },
     },
     saveLoad: {
       saveGame: "ゲームを保存",
