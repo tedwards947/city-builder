@@ -33,6 +33,7 @@ import { ownedMask, plotAt, plotPrice } from '../sim/annex';
 import { groundAt, GROUND_FARMLAND, GROUND_FOREST, GROUND_DESERT, GROUND_GRASS, GROUND_SCRUB } from '../sim/countryside';
 import { countryside, C_ROAD, C_YARD, C_FIELD, C_DULL, C_PASTURE, C_SAND, C_SCRUB, C_LANE, C_DRIVE, FARM_KINDS, FIELD } from '../render/countryside';
 import { fairStats } from './fairStats';
+import type { Medal } from '../sim/bigEvents';
 import { medalParts } from './medalText';
 import { attractionAt, hasGateway, lacksLeisure, leisureReachAt } from '../sim/leisureTraffic';
 import { buildingTripsAt } from '../sim/buildingTraffic';
@@ -422,11 +423,13 @@ function landmarkRows(world: World, tx: number, ty: number): string {
 function fairRows(world: World): string {
   const s = fairStats(world);
   if (!s) return "";
+  const inColour = (text: string, won: readonly Medal[]): string => medalParts(text, won, (m) => t("ui.fair.medal." + m)).map((p) => p.medal ? `<span class="medal-word medal-${p.medal}">${p.text}</span>` : p.text).join("");
   let html = `<div class="ti-detail" style="color:#e8b030;font-weight:bold">${s.head}</div>`;
   if (s.visitors) html += `<div class="ti-detail">${s.visitors}</div>`;
   if (s.stuck) html += `<div class="ti-detail" style="color:#f0b04c">${s.stuck}</div>`;
+  if (s.track && s.progress !== undefined) html += `<div class="ti-detail" style="font-weight:bold">${inColour(s.track.text, [s.track.medal])}</div>`;
   if (s.score) html += `<div class="ti-detail">${s.score}</div>`;
-  if (s.medals) html += `<div class="ti-detail">${medalParts(s.medals.text, s.medals.won, (m) => t("ui.fair.medal." + m)).map((p) => p.medal ? `<span class="medal-word medal-${p.medal}">${p.text}</span>` : p.text).join("")}</div>`;
+  if (s.medals) html += `<div class="ti-detail">${inColour(s.medals.text, s.medals.won)}</div>`;
   return html;
 }
 
