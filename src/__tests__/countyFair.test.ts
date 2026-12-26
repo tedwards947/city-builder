@@ -110,7 +110,7 @@ describe('county fair', () => {
     expect(tileInfoHtml(w, 41, 25, false, false)).toContain(s.visitors!);
     for (let k = 0; k < COUNTY_FAIR.dayTicks && bigSessionOn(w); k++) run(1);
     run(1);
-    expect(fairStats(w)!.head).toContain('Break: day 2 starts in');
+    expect(fairStats(w)!.head).toContain('Day 2 opens in');
     expect(fairStats(w)!.medals!.won).toHaveLength(1);
     expect(fairStats(w)!.days).toEqual(['gold', null, null]);
     expect(fairStats(w)!.track!.text).toBe('Day 1: gold');

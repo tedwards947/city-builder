@@ -427,7 +427,7 @@ export const en: TranslationSchema = {
       visitors: "{n} of {seats} visitors in",
       stuck: "{n} residents stuck in traffic",
       secondsLeft: "{n} s left",
-      break: "Break: day {n} starts in {s} s. Fix the jam!",
+      break: "Day {n} opens in {s} s. Expect a bigger crowd!",
       waitingGame: "Waiting for the stadium game to end",
       dayMedal: "Day {n}: {medal}",
       score: "In {fill} · stuck {stuck} · streets jammed {jam}",
