@@ -94,9 +94,11 @@ import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
+import { marathonCard, marathonCardSig, marathonCardShown } from './ui/MarathonCard';
+import { setMarathonChoosing, setMarathonPicked, marathonOffers } from './sim/marathon';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
-import { bidBigEvent, startBigEvent, cleanLoadedBigEvent } from './sim/bigEvents';
+import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
@@ -224,6 +226,7 @@ if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadD
 if (ANNEX) Object.assign(BALANCE.annex, { enabled: true });
 
 // Developer tools, only with ?debug=true.
+setBigEventDebug(DEBUG);   // debug-only events (the marathon) are offered, and kept on a load, only with ?debug=true
 const trafficTuning = DEBUG
   ? new TrafficTuningPanel(() => state.world, () => { state.scheduler.finishTick(); state.transit.recompute(state.world); })
   : null;
@@ -324,6 +327,60 @@ function landArea(): { left: number; top: number; right: number; bottom: number 
     area.top = (document.getElementById('citystats')?.getBoundingClientRect().bottom ?? 0) + 8;
   }
   return area;
+}
+/** Whether the marathon's route choice was open last frame (updatePanels). */
+let marathonChoosing = false;
+/**
+ * The largest part of the screen left clear by the open Requests panel, the debug dock and the stats box and toolbar
+ * (#hud-right), for the marathon's routes while they are chosen: a strip between them from top to bottom, or the part
+ * above or below the panel (a phone's sheet).
+ */
+function requestsFreeArea(): { left: number; top: number; right: number; bottom: number } {
+  const W = camera.viewportW, H = camera.viewportH, m = 12;
+  const rectOf = (id: string) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; };
+  const panel = requestLog.isOpen ? rectOf('request-log') : null;
+  const others = ['debug-dock', 'hud-right'].map(rectOf).filter((r): r is DOMRect => r !== null);
+  type Area = { left: number; top: number; right: number; bottom: number };
+  const size = (a: Area) => Math.max(0, a.right - a.left) * Math.max(0, a.bottom - a.top);
+  const cands: Area[] = [];
+  // Strips from top to bottom between the panels.
+  const spans = [...(panel ? [panel] : []), ...others].map((r) => [r.left, r.right]).sort((x, y) => x[0] - y[0]);
+  let x = m;
+  for (const [l, r] of spans) { if (l - m > x) cands.push({ left: x, top: m, right: l - m, bottom: H - m }); x = Math.max(x, r + m); }
+  if (W - m > x) cands.push({ left: x, top: m, right: W - m, bottom: H - m });
+  // Above and below the Requests panel, kept clear of the others beside it.
+  if (panel) for (const a of [{ left: m, top: m, right: W - m, bottom: panel.top - m }, { left: m, top: panel.bottom + m, right: W - m, bottom: H - m }]) {
+    for (const o of others) {
+      if (o.bottom < a.top || o.top > a.bottom || o.right < a.left || o.left > a.right) continue;
+      // A wide one (a phone's stats strip) takes the top or bottom off; a narrow one (the toolbar) a side.
+      if (o.width > W / 2) { if (o.top - a.top < a.bottom - o.bottom) a.top = Math.max(a.top, o.bottom + m); else a.bottom = Math.min(a.bottom, o.top - m); }
+      else if (o.left > W / 2) a.right = Math.min(a.right, o.left - m); else a.left = Math.max(a.left, o.right + m);
+    }
+    cands.push(a);
+  }
+  return cands.reduce((best, a) => (size(a) > size(best) ? a : best), { left: m, top: m, right: m, bottom: m });
+}
+/**
+ * Move the view so the routes fit in the part of the screen the Requests panel leaves clear (zooming out if need be,
+ * never in). With `always` false (the pointer on a route), only when part of it is out of that part now.
+ */
+function showRoutes(routes: readonly (readonly number[])[], always: boolean): void {
+  const W = state.world.grid.width;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const tiles of routes) for (const i of tiles) { const x = i % W, y = Math.floor(i / W); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (!(x0 <= x1)) return;
+  const area = requestsFreeArea();
+  if (area.right - area.left < 80 || area.bottom - area.top < 80) return;   // no room beside the panel: leave the view be
+  if (!always) {
+    const inside = [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]].every(([x, y]) => {
+      const p = Projection.tileToWorld(x, y), q = camera.worldToScreen(p.x, p.y);
+      return q.sx >= area.left && q.sx <= area.right && q.sy >= area.top && q.sy <= area.bottom;
+    });
+    if (inside) return;
+  }
+  const pad = 3;
+  camera.fitInto(x0 - pad, y0 - pad, x1 + 1 + pad, y1 + 1 + pad, area);
+  state.world.grid.markDirty(0, 0);
 }
 /** The camera as it was before the Land view, to put back on leaving (and what a save records meanwhile). */
 let beforeLand: { world: World; view: SavedView } | null = null;
@@ -488,7 +545,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
-  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event (the county fair) under way in the save carries on
+  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event under way in the save carries on (a debug-only one only with ?debug=true)
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
@@ -911,14 +968,32 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 }
 toastPanel.onGo = focusArea;
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
-// The county fair's card in the quest log (ui/FairCard.ts, sim/countyFair.ts).
+// The big events' cards in the quest log: the county fair (ui/FairCard.ts, sim/countyFair.ts) and, with ?debug=true
+// only, the marathon (ui/MarathonCard.ts, sim/marathon.ts).
 requestLog.extraCard = {
-  sig: (w) => fairCardSig(w),
-  card: (w) => fairCard(w, {
-    bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
-    place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
-    start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
-  }),
+  sig: (w) => fairCardSig(w) + '#' + marathonCardSig(w, DEBUG),
+  card: (w) => {
+    const fair = fairCard(w, {
+      bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
+      place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
+      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+    });
+    const marathon = marathonCard(w, {
+      bid: (size) => { state.scheduler.finishTick(); bidBigEvent(state.world, 'marathon', size); },
+      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+      show: (x, y) => focusArea({ x0: x - 2, y0: y - 2, x1: x + 2, y1: y + 2 }),
+      pick: (k, tapped) => {
+        setMarathonPicked(state.world, k);
+        const r = k >= 0 ? marathonOffers(state.world)[k] : undefined;
+        if (r) showRoutes([r.tiles], tapped === true);
+      },
+    }, DEBUG);
+    if (!marathon) return fair;
+    if (!fair) return marathon;
+    const both = document.createElement('div');
+    both.append(fair, marathon);
+    return both;
+  },
 };
 
 // Where the pointer is over the map, for outlining the request whose badge it is on.
@@ -1892,7 +1967,7 @@ function runFrame(now: number): void {
   // Behind the title: the city alone, with no pointer marks, badges or guides.
   if (titleUp) renderer.render(state.world, camera, { now, bare: true, smooth: tour.active });
   else renderer.render(state.world, camera, {
-    smooth: tourPreview && tour.active, speed: state.scheduler.stopped ? 0 : state.scheduler.speed, settled: !state.scheduler.inTick,
+    smooth: tourPreview && tour.active, speed: state.scheduler.stopped ? 0 : state.scheduler.speed,
     seatView,
     pcPreview,
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
@@ -1959,7 +2034,14 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.extra = fairCardShown(state.world);
+  requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world, DEBUG);
+  // The marathon's route choice is open while its offer shows in the open Requests panel (the art draws the offers then).
+  const choosingNow = requestLog.isOpen && !state.world.bigEvent && marathonCardShown(state.world, DEBUG);
+  setMarathonChoosing(state.world, choosingNow);
+  // The card just opened on the offers: show all three beside the panel. Closed: the zoom limit goes back.
+  if (choosingNow && !marathonChoosing) queueMicrotask(() => showRoutes(marathonOffers(state.world).map((r) => r.tiles), true));
+  else if (!choosingNow && marathonChoosing && overlay !== 'land') camera.zoomFloor = 0.25;
+  marathonChoosing = choosingNow;
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();

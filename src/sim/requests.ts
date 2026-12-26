@@ -28,7 +28,7 @@ import { runSteps, type Steps } from './Scheduler';
 import { BALANCE } from '../data/balance';
 import { coverOf } from './regionalCover';
 import { ZONE_R, BUILDING_PARK, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, BUILDING_AIRPORT } from './constants';
-import { trafficVolume, roadCapacity } from './TrafficData';
+import { trafficVolume, roadCapacity, trafficHeld } from './TrafficData';
 import { changePc } from './politics';
 import { coveredBy, homesWithinReach, touchesAccessRoad } from './serviceValue';
 import { hasCapacity, homeSeat, serviceAnchors, reachOfOthers } from './serviceCapacity';
@@ -376,6 +376,7 @@ export function* observeRequestsSteps(world: World, areas: () => Rect[] = () => 
     const n = cfg.kinds[r.kind];
     const smooth = smoothDaysOf(r.kind), hold = holdDaysOf(r.kind);
     if (!n || (smooth <= 1 && hold <= 1)) continue;
+    if (r.kind === 'trafficJam' && trafficHeld(world)) continue;   // a marathon: the course's detours are not a jam to fix
     const samples = r.samples ?? (r.samples = []);
     samples.push(rawNeed(world, r));
     if (samples.length > smooth) samples.splice(0, samples.length - smooth);
@@ -395,6 +396,7 @@ export function* observeRequestsSteps(world: World, areas: () => Rect[] = () => 
     for (const k of smoothed) {
       const key = `${k.id}:${cellKey(world, area)}`;
       const h = before?.get(key) ?? [];
+      if (k.id === 'trafficJam' && trafficHeld(world)) { now.set(key, h); continue; }   // paused for the race
       h.push(k.need(world, area));
       const days = smoothDaysOf(k.id);
       if (h.length > days) h.splice(0, h.length - days);

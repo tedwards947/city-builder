@@ -85,6 +85,12 @@ function part(p: PartSpec, kit: Record<string, Chord>, meter: number, swing: num
   ]);
 }
 
+/** A fast, straight two-step groove: chords and a hard snare on 2 and 4, a push into beat 3, the rubboard running. */
+export const DRIVE = { comp: 'r:1 x:.5 r:.5', kick: 'x:1 r:.5 x:.5@.5', snare: 'r:1 x:1', rub: 'x:.5@.6 x:.5@.4 x:.5 x:.5@.5' };
+export const DRIVE_MIX = { snare: 1.4, comp: 1.2, rub: 1.45, bass: 0.82 };
+/** The backbeat for `bars` bars, the last one a snare fill. */
+export const fill = (bars: number) => `${'r:1 x:1 r:1 x:1 '.repeat(bars - 1)}r:1 x:1 x:.5@.65 x:.5@.75 x:.5@.85 x:.5`;
+
 /** Build a zydeco tune: the parts played in order. `swing` is where the offbeat eighth falls (0.5 is straight). */
 export function zydeco(o: {
   song: string; bpm: number; meter?: 3 | 4; swing?: number; kit: Record<string, Chord>;

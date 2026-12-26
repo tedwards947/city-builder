@@ -10,7 +10,7 @@
 
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { drawFairground } from './clay/fairArt';
-import { drawFairPin } from './clay/fairPin';
+import { drawFairPin, keepFairPin } from './clay/fairPin';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { drawFireArrow, drillFireTile, fireArrowAt } from './fireArrow';
@@ -65,8 +65,8 @@ import { CHUNK_SIZE } from '../sim/Grid';
 import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
 import { marathonCourse, marathonView } from './marathonView';
-import { drawMarathonRoute } from './marathonRoute';
-import { drawRaceFronts, drawRaceTile, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
+import { drawMarathonRoute, flagTop } from './marathonRoute';
+import { drawRaceFronts, drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
 import { gameClock } from './clay/stadiumField';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
@@ -117,8 +117,6 @@ export type MapOverlay = 'none' | 'vibe' | 'school' | 'health' | 'police' | 'fir
 export interface RenderOptions {
   /** The game's speed (0 paused, 1–3): the players on the stadium's field stand still while it is paused. Default 1. */
   speed?: number;
-  /** False while a spread tick is half done: its counts may be too (the stadium's fans). Default true. */
-  settled?: boolean;
   /** Drawn over the map and under the guides (tool previews, hover): the land view's dimming, so it never mutes a preview's red. */
   underGuides?: (ctx: CanvasRenderingContext2D) => void;
   /** The tile under the pointer: outlined, and with the inspect tool its trips are drawn. */
@@ -388,7 +386,6 @@ export class CanvasRenderer {
   private _renderFrame(ctx: CanvasRenderingContext2D, cw: number, ch: number, world: World, camera: Camera, options: RenderOptions): void {
     this.priceTag = null;
     this._speed = options.speed ?? 1;
-    this._settled = options.settled ?? true;
     const { hoverTile = null, tool = 'none', overlay = 'none', coveragePreview = null, now = 0, roadPreview = null, zonePreview = null, pcPreview = null, landscape = null, underground = false, bare = false } = options;
     // Annexing: the land the city does not own, for the tool previews (red there; sim/annex.ts).
     const owned = ownedMask(world), W = world.grid.width;
@@ -450,8 +447,17 @@ export class CanvasRenderer {
       }
     }
 
-    // 2b. A marathon's course as a bold line (render/marathonRoute.ts).
-    if (marathon && !bare) drawMarathonRoute(ctx, marathon, world.grid.width, camera.worldToScreenX(Projection.tileToWorldX(0)), camera.worldToScreenY(Projection.tileToWorldY(0)), ts);
+    // 2b. A marathon's course as a bold line (render/marathonRoute.ts), and over its start its board (none until fairStats
+    // knows the marathon).
+    if (marathon && !bare) {
+      const c = marathon.phase === 'choosing' ? null : marathonCourse(world, marathon), s = c?.tiles[c.start];
+      const ox = camera.worldToScreenX(Projection.tileToWorldX(0)), oy = camera.worldToScreenY(Projection.tileToWorldY(0));
+      drawMarathonRoute(ctx, marathon, world.grid.width, ox, oy, ts, s?.i);
+      if (c && s) {
+        const p = marathonPinAt(c);
+        keepFairPin(world, ox + p.x * ts, oy + Math.min(p.y * ts, (s.y + 0.5) * ts - flagTop(marathon, ts)), ts);
+      }
+    }
 
     // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
     drawLeisurePins(ctx);
@@ -1002,8 +1008,6 @@ export class CanvasRenderer {
   private _speed = 1;
   /** Race day of a marathon, as this frame draws it, or null. */
   private _race: RaceDay | null = null;
-  /** Whether no tick is half done (RenderOptions.settled). */
-  private _settled = true;
 
   private _drawBigBuilding(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {
     const width = world.grid.width, ax = anchor % width, ay = (anchor - ax) / width;
@@ -1067,7 +1071,7 @@ export class CanvasRenderer {
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
     if (isLeisureKind(kind)) {
       const tile = camera.zoom * TILE_SIZE, status = isStadiumKind(kind) ? eventStatus(world) : null;   // exact: see the merged lots
-      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick, this._speed, this._settled)) return;
+      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick, this._speed)) return;
     }
     // A landmark's painted art (clay/landmarkArt.ts); one with none yet keeps its placeholder block.
     if (drawLandmarkArt(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, camera.zoom * TILE_SIZE)) return;

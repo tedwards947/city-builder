@@ -8,6 +8,7 @@ import { colorMedals } from './medalText';
 import { BUILDING_NAME, abandonWhy } from './TileInfoPanel';
 import { pcAmount } from './pcFormat';
 import { tallyShare, tallyStuck } from '../sim/bigEvents';
+import { tallyHeld, tallyCross } from '../sim/marathon';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { farmsteadAt } from '../sim/farmland';
 import { BUILDING_FARMSTEAD } from '../sim/constants';
@@ -214,15 +215,25 @@ export class ToastPanel {
       if (toast) this.showToast(toast.title, toast.text, toast.type, tile(p.tx, p.ty));
     };
     // The county fair (sim/countyFair.ts on sim/bigEvents.ts).
+    // And the marathon (sim/marathon.ts; debug only): the same moments, its own words.
     this.handlers['bigEventBid'] = (p: CityEvents['bigEventBid']) => {
-      if (p.kind !== 'fair') return;
+      if (p.kind !== 'fair' && p.kind !== 'marathon') return;
       const days = this.world ? Math.max(0, Math.round((p.deadlineTick - this.world.tick) / BALANCE.ticksPerDay)) : 0;
-      this.showToast(t('ui.toast.fairBidTitle'), t('ui.toast.fairBidMsg', { days }), 'info');
+      const k = p.kind === 'fair' ? 'fair' : 'marathon';
+      this.showToast(t(`ui.toast.${k}BidTitle`), t(`ui.toast.${k}BidMsg`, { days }), 'info');
     };
     this.handlers['bigEventStarted'] = (p: CityEvents['bigEventStarted']) => {
       if (p.kind === 'fair') this.showToast(t('ui.toast.fairStartTitle'), t('ui.toast.fairStartMsg'), 'info', tile(p.tx, p.ty));
+      else if (p.kind === 'marathon') this.showToast(t('ui.toast.marathonStartTitle'), t('ui.toast.marathonStartMsg'), 'info', tile(p.tx, p.ty));
     };
     this.handlers['bigEventSession'] = (p: CityEvents['bigEventSession']) => {
+      if (p.kind === 'marathon' && !p.start && p.medal && p.session + 1 < p.of) {
+        // The first wave's medal, and what to fix in the break (the card has Show on map).
+        const tal = this.world?.bigEvent?.tallies[p.session];
+        const held = tal ? (100 * tallyHeld(tal)).toFixed(1) + '%' : '', cross = tal ? Math.round(100 * tallyCross(tal)) + '%' : '';
+        this.showToast(t('ui.toast.marathonWaveTitle', { n: p.session + 1, medal: t('ui.fair.medal.' + p.medal) }), t('ui.toast.marathonWaveMsg', { held, cross }), p.medal === 'bronze' ? 'warning' : 'info', tile(p.tx, p.ty), { medals: [p.medal as Medal] });
+        return;
+      }
       if (p.kind !== 'fair' || p.start || !p.medal || p.session + 1 >= p.of) return;   // the last day's medal comes with the result
       const tal = this.world?.bigEvent?.tallies[p.session];
       const fill = tal ? Math.round(100 * tallyShare(tal)) + '%' : '';
@@ -230,9 +241,10 @@ export class ToastPanel {
       this.showToast(t('ui.toast.fairDayTitle', { n: p.session + 1, medal: t('ui.fair.medal.' + p.medal) }), t('ui.toast.fairDayMsg', { fill, stuck }), p.medal === 'bronze' ? 'warning' : 'info', tile(p.tx, p.ty), { medals: [p.medal as Medal] });
     };
     this.handlers['bigEventEnded'] = (p: CityEvents['bigEventEnded']) => {
-      if (p.kind !== 'fair') return;
+      if (p.kind !== 'fair' && p.kind !== 'marathon') return;
       const where = p.tx >= 0 ? tile(p.tx, p.ty) : undefined;
-      if (p.medal === null) { this.showToast(t('ui.toast.fairOffTitle'), t('ui.toast.fairOffMsg'), 'warning', where); return; }
+      const k = p.kind === 'fair' ? 'fair' : 'marathon';
+      if (p.medal === null) { this.showToast(t(`ui.toast.${k}OffTitle`), t(`ui.toast.${k}OffMsg`), 'warning', where); return; }
       // A medal gets the result card (ui/ResultCard.ts), not a toast.
     };
     this.handlers['powerShortage'] = (p: CityEvents['powerShortage']) => {

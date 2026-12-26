@@ -185,3 +185,78 @@ What it shows:
   - In the 101k and 250k lab cities the only free 6×6 sites are 65 and 165 tiles from the middle. At 250k, visitors can't reach the far site in time (625 of 1,979 in on day 2).
   - In the 154k city the careless site is beside two cross stations (90% walk in, gold). The "decent" one is not, and its highway jams (86%).
   - Engine is running this on the owner's 235k save before it's merged.
+
+## The marathon, part 1: routes, the closure and the holds (ENG3, 2026-12-26)
+*Debug only (`BigEventDef.debugOnly`, set from ?debug=true by main.ts). Spectators, scoring and the scoreboard come in part 2; tuning in part 3. Design: [MARATHON_DESIGN.md](MARATHON_DESIGN.md).*
+
+**What the shared system gained:** a kind with no venue building (`doors` in place of `venueKinds`), tiles held while running besides a venue's (`held`), a hook each tick while preparing (`preparing`), and a choice at the bid (`onBid`). A debug-only kind is refused without debug, and dropped by `cleanLoadedBigEvent` on a load without it.
+
+**Routes** (sim/marathonRoutes.ts) follow engine's note, with these changes found on five real cities (49k–267k):
+- Legs of a quarter of the length (out, across, then back to the start), not a third: the way back closes the rectangle, so thirds made every loop about 1.4× too long.
+- At most 4 sights count towards a route's score; with no cap, the sights pulled every route to the longest allowed.
+- A loop is thin if the area inside is under 0.3 × (length ÷ 4)², or if more than 8% of its tiles lie within 2 tiles of another stretch of it (a neck: out along one street and back along the next).
+- Only the best 10 candidates of each length (by length, turns, wide roads and sights) are judged on the residents they shut in, the costly part.
+- Two offers may share at most half of the shorter loop.
+
+| City | Short | Medium | Long | Time to find all three |
+|---|---|---|---|---|
+| 49k (fullcity) | 86 | 130 | 206 | 0.04 s |
+| ENG3's lab city, 101k | 64 | 100 | 172 | 0.19 s |
+| Owner's 126k | 72 | 110 | 232 | 0.16 s |
+| 154k (bad stadium) | 82 | 108 | 178 | 0.14 s |
+| Lab city, 267k | 58 | 98 | 174 | 0.29 s |
+
+They are worked out when the card is drawn (cached until the map changes), never in a tick.
+
+**The closure** (TrafficData `setRoadClosure`, TransitSystem `_updateCosts`): while a wave is on, each course tile costs `closureCost` (24) street tiles more to enter. It is added after the easing and taken off before the next one, as the rail jam is, so it takes effect at the gun. A step costs the mean of its two tiles, so crossing the course pays the penalty once and driving along it pays it every tile. The closure is in the pass's input hash, and closing or opening the course settles as after a road edit. On real cities, a wave leaves 11–34% of the course's traffic on it (the crossings), and tick cost doesn't change within noise:
+
+| City | Route | Share of all road travel on the course before | Left on it during a wave |
+|---|---|---|---|
+| Owner's 126k | short / medium / long | 0.8% / 1.1% / 2.8% | 33% / 34% / 18% |
+| Lab 101k | short / medium / long | 0.5% / 1.3% / 3.7% | 24% / 11% / 17% |
+
+**Held from the first wave to the end** (`trafficHeld`):
+- Growth reads the accessibility and congestion from before the race. Accessibility isn't saved, so after a load mid-race it is worked out once with the course closed.
+- No students are marked late (the debug-only prototype).
+- The goods shortage stays at its value from before the race.
+- Traffic-jam requests take no readings.
+
+**While preparing**, a course the player breaks is mended by the quickest way round, or found again at the same size. While running, the bulldozer leaves it alone ('eventOn').
+
+## The marathon, part 2: spectators, scoring and the scoreboard (ENG3, 2026-12-26)
+**Spectators:** the shared `event` market, with a door every 6 course tiles on the side roads touching it. Places: 0.6 × population^0.59, at least 200, which is about 540 at 101k and 620 at 126k. They don't walk in from stations yet (engine's note, §7, cut 1).
+
+**Each wave is judged on every traffic pass after the first 2,** which are traffic settling:
+- **Residents held up:** a home's quickest trip (to shops or jobs) against its time when the first wave started. It counts if it is longer by more than its old time or 12 street tiles, whichever is more, or if it now reaches the longest commute (48).
+  - The old times are saved with the event, one byte per home, packed: a load mid-race gives the same race (tested).
+- **Traffic crossing:** the city's own traffic on the course, as a share of what the course carried before the race. The spectators' cars to their corners are left out; with them in, the short routes read 98%.
+- **Spectators in:** a minimum only, as at the fair.
+
+**Medal limits (placeholders for part 3):**
+
+| Medal | Spectators in | Residents held up | Traffic crossing |
+|---|---|---|---|
+| Gold | at least 75% | at most 0.5% | at most 15% |
+| Silver | at least 50% | at most 2% | at most 35% |
+| Bronze | anything else | | |
+
+- **What cost the most:** held up or crossing, each against its silver limit.
+- **Reward:** the fair's PC shares × the course's share of all road travel at the bid ÷ 1.5%, kept between 0.75 and 1.5. The card shows it as "pays ×1.2".
+
+**With no changes by the player:**
+
+| City | Route | Waves | Held up | Crossing | Medal |
+|---|---|---|---|---|---|
+| Owner's 126k | short / medium / long | ss / ss / bb | 1.2% / 1.2% / 5.5% | 34% / 33% / 18% | silver / silver / bronze |
+| Lab 101k | short / medium / long | ss / ss / ss | 0.4% / 0.5% / 1.0% | 24% / 12% / 17% | silver |
+
+**The scoreboard:**
+- `fairStats` hands a marathon to `ui/marathonStats.ts`, which has the same shape. So the pin at graphics' arch (with their running shoe) and the Inspect rows on any course tile show it:
+  - the wave and seconds left;
+  - spectators out and residents held up;
+  - "On track for silver";
+  - three gauges.
+- In the break, the gauges stay on the wave just over.
+- The card adds the busiest crossing and where the held-up homes are, each with a button to look at it: what to fix in the break.
+
+**Choosing a route:** the view moves so the offers (and a route tapped on its map, or hovered and partly hidden) fit in the largest part of the screen clear of the Requests panel, the debug dock, the stats and the toolbar. On a phone that's the space above the sheet.

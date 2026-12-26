@@ -332,6 +332,40 @@ export interface TranslationSchema {
         trains: string;
       };
     };
+    marathon: {
+      title: string;
+      offer: string;
+      route: string;
+      size: { short: string; medium: string; long: string };
+      noRoute: string;
+      daysLeft: string;
+      hint: string;
+      target: { course: string };
+      start: string;
+      result: string;
+      calledOff: string;
+      gauge: {
+        in: string;
+        held: string;
+        cross: string;
+      };
+      waveHead: string;
+      spectators: string;
+      held: string;
+      breakHead: string;
+      score: string;
+      waveMedal: string;
+      pays: string;
+      crossing: string;
+      heldSpot: string;
+      showCrossing: string;
+      showHeld: string;
+      cause: {
+        coped: string;
+        held: string;
+        crossed: string;
+      };
+    };
     toast: {
       eventStartedTitle: string;
       eventStartedMsg: string;
@@ -347,6 +381,17 @@ export interface TranslationSchema {
       fairBronzeTitle: string;
       fairOffTitle: string;
       fairOffMsg: string;
+      marathonBidTitle: string;
+      marathonBidMsg: string;
+      marathonStartTitle: string;
+      marathonStartMsg: string;
+      marathonWaveTitle: string;
+      marathonWaveMsg: string;
+      marathonGoldTitle: string;
+      marathonSilverTitle: string;
+      marathonBronzeTitle: string;
+      marathonOffTitle: string;
+      marathonOffMsg: string;
       eventOn: string;
       eventDayFans: string;
       eventDayStuck: string;

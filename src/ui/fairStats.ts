@@ -1,4 +1,4 @@
-// The county fair's live numbers in words, for the pin over the fairground (render/clay/fairPin.ts) and its Inspect
+// The county fair's live numbers in words (and the marathon's, from ui/marathonStats.ts, in the same shape), for the pin over the fairground (render/clay/fairPin.ts) and its Inspect
 // pane (TileInfoPanel.ts), so nobody has to keep the quest log open. The same strings as the quest log's card.
 
 import type { World } from '../sim/World';
@@ -6,6 +6,7 @@ import { bigEventDef, bigSessionOn, sessionMedal, sessionSeats, tallyJam, tallyS
 import { eventOn } from '../sim/eventDays';
 import { BALANCE } from '../data/balance';
 import { t } from '../i18n';
+import { marathonStats } from './marathonStats';
 
 const TICKS_PER_SECOND = 2;   // at 1×
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -43,7 +44,7 @@ export interface FairStats {
 }
 
 /** `v` on a gauge whose silver starts at `silver` and gold at `gold`, running from `worst` to `best` (either way up). */
-function gauge(label: string, value: string, v: number, worst: number, silver: number, gold: number, best: number): FairGauge {
+export function gauge(label: string, value: string, v: number, worst: number, silver: number, gold: number, best: number): FairGauge {
   const good = (x: number): boolean => best > worst ? v >= x : v <= x;
   const part = (a: number, b: number): number => Math.max(0, Math.min(1, (v - a) / (b - a)));
   if (good(gold)) return { label, value, medal: 'gold', at: (2 + part(gold, best)) / 3 };
@@ -60,8 +61,9 @@ function gaugesOf(def: BigEventDef, tal: SessionTally): FairGauge[] {
   ];
 }
 
-/** The fair's numbers now, or null with no fair being prepared or run. */
+/** A big event's numbers now (the fair's, or the marathon's from ui/marathonStats.ts), or null with none being prepared or run. */
 export function fairStats(world: World): FairStats | null {
+  if (world.bigEvent?.kind === 'marathon') return marathonStats(world);   // the same scoreboard, the marathon's numbers
   const e = world.bigEvent, def = e && bigEventDef(e.kind);
   if (!e || !def || e.kind !== 'fair' || e.phase === 'done') return null;
   if (e.phase === 'preparing') return { head: t('ui.fair.daysLeft', { n: Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay)) }) };

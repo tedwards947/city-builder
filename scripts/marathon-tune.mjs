@@ -1,0 +1,98 @@
+// npm run marathon:tune -- --save <path> [options]
+//
+// The marathon on a saved city (src/balance/marathonRun.ts): a whole race per route and set of fixes, with each
+// wave's medal, spectators in, residents held up and traffic crossing. Changes nothing in the game or the save.
+//
+// Options:
+//   --save <path>        a .citysave.json (repeat, or a comma list, for several cities)
+//   --route all          short | medium | long | all (default all)
+//   --fixes <sets>       sets of fixes split by ';', each a comma list (default "none;widen;line;widen,line,line2"):
+//                          none          nothing
+//                          widen         every street within 3 tiles of the course widened to an avenue
+//                          line          a subway line across the course (inside the loop and beyond it on each side)
+//                          line2         a second line at right angles
+//                          ring          a new avenue 2 tiles outside the course, all the way round
+//                          half          the same on the half of the loop nearest the city's middle (a bypass)
+//                          parallel      the nearest street outside the course alongside it widened to an avenue
+//                          mN            N marshals (a trial, no tool yet) at the busiest crossings: crossing costs 6, not 24
+//                          mNbad         N marshals bunched together by the busiest crossing
+//                          mNwave@break  in the break, N marshals moved to the crossings wave 1 used most (after mN, or alone)
+//                          name@break    the fix in the break between the waves instead of before the race
+//   --medals <json>      medal limits to try, as sim/marathon.ts MARATHON.medals
+//   --minpop N           let a city under the marathon's minimum bid (to try one near 50k)
+//   --jobs N             races at once (default: cores − 1, at most 6)
+//   --out <file>         also write the results as JSON
+//
+// Example (engine, on the owner's city): npm run marathon:tune -- --save ~/Downloads/city.citysave.json
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve, dirname, basename } from 'node:path';
+import { fork } from 'node:child_process';
+import { cpus } from 'node:os';
+
+const args = process.argv.slice(2);
+const root = resolve(dirname(new URL(import.meta.url).pathname), '..');
+
+if (args[0] === '--one') {
+  // A child: one race, its result on stdout as one JSON line.
+  const job = JSON.parse(args[1]);
+  const { createServer } = await import('vite');
+  const server = await createServer({ root, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
+  try {
+    const mod = await server.ssrLoadModule('/src/balance/marathonRun.ts');
+    const r = mod.runMarathon(readFileSync(job.save, 'utf8'), { route: job.route, fixes: job.fixes, medals: job.medals, minPopulation: job.minPopulation });
+    process.send?.({ ...job, result: r });
+  } catch (e) {
+    process.send?.({ ...job, result: { error: String(e?.stack ?? e) } });
+  } finally {
+    await server.close();
+    process.exit(0);
+  }
+}
+
+const all = (name) => args.flatMap((a, k) => (a === name ? [args[k + 1]] : [])).filter(Boolean);
+const opt = (name, def) => all(name)[0] ?? def;
+const saves = all('--save').flatMap((s) => s.split(',')).map((s) => resolve(s.replace(/^~/, process.env.HOME ?? '~')));
+if (saves.length === 0) { console.error('marathon:tune needs --save <path to a .citysave.json>'); process.exit(1); }
+const routes = opt('--route', 'all') === 'all' ? ['short', 'medium', 'long'] : opt('--route').split(',');
+const fixSets = opt('--fixes', 'none;widen;line;widen,line,line2').split(';').map((s) => s.split(',').filter((f) => f && f !== 'none'));
+const medals = opt('--medals') ? JSON.parse(opt('--medals')) : undefined;
+const minPopulation = opt('--minpop') ? Number(opt('--minpop')) : undefined;
+const jobsAtOnce = Math.max(1, Number(opt('--jobs', Math.min(6, Math.max(1, cpus().length - 1)))));
+
+const jobs = [];
+for (const save of saves) for (const route of routes) for (const fixes of fixSets) jobs.push({ save, route, fixes, medals, minPopulation });
+
+const results = [];
+const pct = (x, d = 0) => (x === undefined ? '-' : (100 * x).toFixed(d) + '%');
+const line = (j) => {
+  const r = j.result;
+  const city = basename(j.save).replace(/\.citysave\.json$/, '');
+  const fixes = j.fixes.length ? j.fixes.join('+') : 'nothing';
+  if (r.error) return `${city.padEnd(18)} ${j.route.padEnd(6)} ${fixes.padEnd(22)} ${r.error.split('\n')[0]}`;
+  const waves = r.waves.map((w) => (w.medal ?? '-')[0]).join('');
+  const held = r.waves.map((w) => pct(w.held, 1)).join('/'), cross = r.waves.map((w) => pct(w.cross)).join('/'), fill = r.waves.map((w) => pct(w.fill)).join('/');
+  const jam = r.waves.map((w) => pct(w.jam)).join('/');
+  const cost = Object.values(r.fixes ?? {}).reduce((s, f) => s + (f?.cost ?? 0), 0);
+  const pcUsed = Object.values(r.fixes ?? {}).reduce((s, f) => s + (f?.pc ?? 0), 0);
+  return `${city.padEnd(18)} ${j.route.padEnd(6)} ${fixes.padEnd(22)} ${String(r.medal).padEnd(6)} [${waves}]  held ${held.padEnd(11)} crossing ${cross.padEnd(8)} jam ${jam.padEnd(8)} in ${fill.padEnd(8)} ◆${Math.round(r.pc)} (load ${pct(r.load, 1)}, ${r.tiles} tiles, fixes $${Math.round(cost).toLocaleString('en-US')} ◆${pcUsed} of $${Math.round(r.money).toLocaleString('en-US')}, ${Math.round(r.ms / 1000)} s)`;
+};
+
+console.log(`${jobs.length} races, ${jobsAtOnce} at once`);
+let next = 0;
+await new Promise((done) => {
+  let running = 0;
+  const start = () => {
+    while (running < jobsAtOnce && next < jobs.length) {
+      const job = jobs[next++];
+      running++;
+      const child = fork(new URL(import.meta.url).pathname, ['--one', JSON.stringify(job)], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+      let got = false;
+      child.on('message', (m) => { got = true; results.push(m); console.log(line(m)); });
+      child.on('exit', () => { if (!got) { const m = { ...job, result: { error: 'the race process stopped' } }; results.push(m); console.log(line(m)); } running--; if (next >= jobs.length && running === 0) done(); else start(); });
+    }
+  };
+  start();
+});
+const out = opt('--out');
+if (out) { writeFileSync(resolve(out), JSON.stringify(results, null, 1)); console.log('wrote', resolve(out)); }
