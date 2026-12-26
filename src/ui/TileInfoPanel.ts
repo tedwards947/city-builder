@@ -983,7 +983,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       html += attractionRows(world, tx, ty, building);
       if (isLandmarkKind(building)) html += landmarkRows(world, tx, ty);
       if (isStadiumKind(building)) html += stadiumRows(world);
-      if (building === BUILDING_FAIRGROUND) html += fairRows(world);
+      if (building === BUILDING_FAIRGROUND && world.bigEvent?.kind === 'fair') html += fairRows(world);
       if (building === BUILDING_FARMSTEAD) html += farmsteadRows(world, tx, ty);
       if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 

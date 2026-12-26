@@ -26,6 +26,7 @@ import { clearDraft, draftFlash, drawnRoute, joinPoints, MARATHON_DRAW, type Dra
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
+import { stationPeak } from './rail';
 import { BALANCE } from '../data/balance';
 import type { World } from './World';
 
@@ -406,21 +407,21 @@ function stationKinds(kind: number): boolean {
 
 /**
  * Stations whose riders could walk to an arch at course index `k`: within leisure.event.walk.tiles of one of its doors
- * (the rule TransitSystem links walkers by, measured from the same doors). `carries` is false for one nobody boarded
- * on the last traffic pass (no train calls there, or it is on no line).
+ * (the rule TransitSystem links walkers by, measured from the same doors). `carries` is false for one with no
+ * riders at its platform on the last traffic pass, getting on, getting off or passing through (it is on no line, or on
+ * one nobody uses). Boardings alone won't do: in a business street people mostly get off, and nobody may get on.
  */
 export function finishStations(world: World, k = finishIndex(world)): { tx: number; ty: number; kind: number; carries: boolean }[] {
   const tiles = courseOf(world);
   if (!tiles || k < 0) return [];
   const doors = finishDoorsAt(world, k), W = world.grid.width, walk = BALANCE.leisure.event.walk.tiles;
-  const boarded = new Map<number, number>();
-  for (const s of world.traffic?.rail.stations ?? []) boarded.set(s.anchor, s.boardings);
+  const known = new Set((world.traffic?.rail.stations ?? []).map((s) => s.anchor));   // one just built has had no pass yet: not called unused
   const out: { tx: number; ty: number; kind: number; carries: boolean }[] = [];
   for (const b of world.buildings) {
     if (!stationKinds(b.kind)) continue;
     if (!doors.some((d) => Math.abs(d % W - b.tx) + Math.abs(Math.floor(d / W) - b.ty) <= walk)) continue;
-    const n = boarded.get(b.ty * W + b.tx);
-    out.push({ tx: b.tx, ty: b.ty, kind: b.kind, carries: n === undefined ? true : n > 0 });
+    const peak = stationPeak(world, b.tx, b.ty);
+    out.push({ tx: b.tx, ty: b.ty, kind: b.kind, carries: !known.has(b.ty * W + b.tx) || (peak !== null && peak.riders > 0.01) });
   }
   return out;
 }

@@ -5,13 +5,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND, BUILDING_SUBWAY_STATION, BUILDING_STADIUM_SMALL } from '../sim/constants';
+import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_STADIUM_SMALL } from '../sim/constants';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, cleanLoadedBigEvent, setBigEventDebug, heldForEvent } from '../sim/bigEvents';
 import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots,
   finishSpots, finishIndex, finishTile, finishDoors, moveFinish, canMoveFinish, snapFinish, finishStations, finishPreview, finishReach, fewReached, setFinishDrag, marathonSeats } from '../sim/marathon';
-import { walkVenues } from '../sim/TrafficData';
+import { walkVenues, railNode } from '../sim/TrafficData';
+import { stationPlatform } from '../sim/buildingShapes';
 import type { SessionTally } from '../sim/bigEvents';
 import { fairStats } from '../ui/fairStats';
+import { jamLine } from '../ui/jamInfo';
 import { newEventClock, eventOn } from '../sim/eventDays';
 import { t } from '../i18n';
 import { fairResult } from '../ui/fairResult';
@@ -483,6 +485,24 @@ describe('marathon finish', () => {
     expect(finishTile(back)).toBe(finishTile(w));
   });
 
+  it('a jam its crowd makes is called the marathon\'s, never the fair\'s', () => {
+    town();
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    startBigEvent(w);
+    run(24);
+    const d = w.traffic!, lines: string[] = [];
+    for (const i of finishDoors(w)) {                 // fill the roads at the finish with the crowd alone, so the line names it
+      for (const m of d.markets) m.volume[i] = 0;
+      d.event.volume[i] = 1e6;
+      const l = jamLine(w, i % SIZE, Math.floor(i / SIZE));
+      if (l) lines.push(l);
+    }
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.some((l) => l.includes('the marathon finish'))).toBe(true);
+    expect(lines.join(' ')).not.toMatch(/fair/);
+  });
+
   it('names the stations in walking distance of its doors, the rule the walking links use', () => {
     town();
     run(16);
@@ -503,6 +523,16 @@ describe('marathon finish', () => {
     expect(st.map((s) => [s.tx, s.ty])).toContainEqual([placed!.x, placed!.y]);
     const p = finishPreview(w, finishIndex(w))!;
     expect(p.stations.length).toBe(st.length);
+    // Used or not: just built, it isn't called unused; with a pass and no riders it is; with riders only getting off
+    // or passing through (nobody boards: the owner's business-street station, 2026-12-26) it is in use.
+    const carries = () => finishStations(w).find((s) => s.tx === placed!.x && s.ty === placed!.y)!.carries;
+    expect(carries()).toBe(true);
+    const d = w.traffic!, at = stationPlatform(BUILDING_SUBWAY_STATION, 0).map(([dx, dy]) => w.grid.idx(placed!.x + dx, placed!.y + dy));
+    for (const i of at) w.layers.rail[i] |= RAIL_SUBWAY;
+    d.rail.stations.push({ anchor: w.grid.idx(placed!.x, placed!.y), roads: [], boardings: 0 });
+    expect(carries()).toBe(false);
+    d.markets[0].volume[railNode(d, at[0], RAIL_SUBWAY)] = 5;
+    expect(carries()).toBe(true);
     // The walking links measure from the same doors.
     startBigEvent(w);
     expect(walkVenues(w)).toEqual([{ tiles: finishDoors(w), gates: finishDoors(w) }]);

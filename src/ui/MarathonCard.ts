@@ -61,7 +61,7 @@ function shownSpot(world: World): number {
 }
 
 /**
- * What is near an arch, in words: the stations in walking distance (and how many of them no train calls at), and a
+ * What is near an arch, in words: the stations in walking distance (and how many of them nobody boards at now), and a
  * warning when few could reach it. For the card and the label that follows the arch while it is dragged.
  */
 export function finishLines(p: FinishPreview | null, rail = true): string[] {
@@ -69,7 +69,7 @@ export function finishLines(p: FinishPreview | null, rail = true): string[] {
   const out: string[] = [];
   const n = p.stations.length, idle = p.stations.filter((s) => !s.carries).length;
   // A city with no station hears nothing about stations (it is won by road).
-  if (n > 0) out.push(t('ui.marathon.finish.stations', { n }) + (idle > 0 ? ' ' + t('ui.marathon.finish.idle', { n: idle }) : ''));
+  if (n > 0) out.push(idle > 0 ? t('ui.marathon.finish.stationsIdle', { n, idle }) : t('ui.marathon.finish.stations', { n }));
   else if (rail) out.push(t('ui.marathon.finish.noStation'));
   if (p.few) out.push('⚠ ' + t('ui.marathon.finish.few'));
   return out;
@@ -107,7 +107,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'marathon');
     if (why !== null && why !== 'money' && why !== 'pc') {
-      right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : t('ui.fair.blocked.' + why)));
+      right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : why === 'running' ? t('ui.marathon.afterFair') : t('ui.fair.blocked.' + why)));
     } else {
       // The route is drawn on the map; a draft already begun is summed up here.
       line(t('ui.marathon.draw.intro'));
