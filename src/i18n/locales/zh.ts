@@ -639,7 +639,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     },
     marathon: {
       title: "马拉松",
-      offer: "跑者将在两轮比赛中占用一圈道路，大多数观众会聚集在终点。选好路线后，你有 {days} 天时间决定终点设在哪里。",
+      offer: "跑者将在两轮比赛中占用一圈道路，观众会聚集在终点。选好路线后，你有 {days} 天时间决定终点设在哪里。",
       route: "{size}：{n} 格，承载全市 {pct} 的交通",
       size: { short: "短程", medium: "中程", long: "长程" },
       noRoute: "还没有可供比赛的环形道路。",
@@ -658,6 +658,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       spectators: "{n}/{seats} 名观众到场",
       held: "{n} 名居民出行受阻",
       breakHead: "休息：赛道已开放 · 第 {n} 轮将在 {s} 秒后开始",
+      waitGame: "体育场的比赛结束后，马拉松才会开始。",
       score: "观众 {fill} · 终点拥堵 {jam}",
       info: "仅供参考：{held} 的居民出行受阻 · 赛道车流的 {cross} 穿越赛道",
       waveMedal: "第 {n} 轮：{medal}",

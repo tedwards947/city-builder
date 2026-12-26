@@ -5,13 +5,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND, BUILDING_SUBWAY_STATION } from '../sim/constants';
+import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND, BUILDING_SUBWAY_STATION, BUILDING_STADIUM_SMALL } from '../sim/constants';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, cleanLoadedBigEvent, setBigEventDebug, heldForEvent } from '../sim/bigEvents';
 import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, setMarathonPicked, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots,
   finishSpots, finishIndex, finishTile, finishDoors, moveFinish, canMoveFinish, snapFinish, finishStations, finishPreview, finishReach, fewReached, setFinishDrag, marathonSeats } from '../sim/marathon';
 import { walkVenues } from '../sim/TrafficData';
 import type { SessionTally } from '../sim/bigEvents';
 import { fairStats } from '../ui/fairStats';
+import { newEventClock, eventOn } from '../sim/eventDays';
+import { t } from '../i18n';
 import { fairResult } from '../ui/fairResult';
 import { findMarathonRoutes, isThinLoop, mendCourse, courseIntact, MARATHON_ROUTES } from '../sim/marathonRoutes';
 import { roadClosure, trafficHeld, trafficVolume } from '../sim/TrafficData';
@@ -315,6 +317,25 @@ describe('marathon race day', () => {
     const text = packTimes(bytes);
     expect(text.length).toBeLessThan(20_000);
     expect(Array.from(unpackTimes(text, n))).toEqual(Array.from(bytes));
+  });
+
+  it('says wave 1 waits for the stadium game under way, then starts when it ends', () => {
+    town();
+    let placed = false;
+    for (let y = 8; y < 40 && !placed; y++) for (let x = 50; x < 80 && !placed; x++) placed = w.placeBuilding(x, y, BUILDING_STADIUM_SMALL);
+    expect(placed).toBe(true);
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    w.eventClock = newEventClock(w.tick - 10);                                   // a game under way
+    expect(eventOn(w)).toBe(true);
+    startBigEvent(w);
+    run(3);
+    expect(w.bigEvent!.tallies[0].start).toBe(-1);
+    expect(fairStats(w)!.head).toBe(t('ui.marathon.waitGame'));                  // not "wave 1 in 0 s"
+    w.eventClock = newEventClock(w.tick + 100_000);                              // the game is over
+    run(2);
+    expect(w.bigEvent!.tallies[0].start).toBeGreaterThanOrEqual(0);
+    expect(fairStats(w)!.head).not.toBe(t('ui.marathon.waitGame'));
   });
 
   it('runs two waves with spectators, judges them, pays, and shows the scoreboard; a save mid-race gives the same race', () => {
