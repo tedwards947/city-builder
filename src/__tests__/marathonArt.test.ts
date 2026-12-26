@@ -7,6 +7,7 @@ import { marathonCourse, marathonView } from '../render/marathonView';
 import { bidBigEvent, setBigEventDebug, startBigEvent, tickBigEvents } from '../sim/bigEvents';
 import { ROAD_AVENUE, ROAD_STREET } from '../sim/constants';
 import { setMarathonChoosing } from '../sim/marathon';
+import { suggestDraft } from '../sim/marathonDraw';
 import { landWorld } from './pcTestWorld';
 
 // A 20 × 12 loop of avenues at (5, 5), with a street straight across its top and bottom at x = 12 and one that ends at its left side.
@@ -90,15 +91,16 @@ describe('the marathon view', () => {
     w.stats.population = 60_000; w.budget.money = 5_000_000; w.budget.politicalCapital = 1000; w.tick = 80;
     expect(marathonView(w)).toBeNull();
     setMarathonChoosing(w, true);
-    const offers = marathonView(w)!;
-    expect(offers.phase).toBe('choosing');
-    expect(offers.routes.length).toBeGreaterThan(0);
-    for (const r of offers.routes) expect(['Short', 'Medium', 'Long'][r.slot!]).toBe(r.name);
-    const size = (['short', 'medium', 'long'] as const)[offers.routes[0].slot!];
-    expect(bidBigEvent(w, 'marathon', size)).toBe(true);
+    // The route is drawn (2026-12-26): nothing on the map until a point, then the draft.
+    expect(marathonView(w)).toMatchObject({ phase: 'choosing', routes: [] });
+    expect(suggestDraft(w)).toBe(true);
+    const drawn = marathonView(w)!.draw!;
+    expect(drawn.ok).toBe(true);
+    expect(drawn.loop.length).toBeGreaterThan(0);
+    expect(bidBigEvent(w, 'marathon', { points: [...drawn.points] })).toBe(true);
     const ready = marathonView(w)!;
     expect(ready.phase).toBe('preparing');
-    expect(ready.routes[0].tiles).toEqual(offers.routes[0].tiles);
+    expect(ready.routes[0].tiles).toEqual(drawn.loop);
     expect(marathonView(w)!.routes[0].tiles).toBe(ready.routes[0].tiles);   // the same list each frame, so the course is laid once
     expect(marathonCourse(w, ready)!.tiles.length).toBe(ready.routes[0].tiles.length);
     expect(startBigEvent(w)).toBe(true);
