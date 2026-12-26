@@ -5,7 +5,7 @@ import type { Track } from '../audio/types';
 const VOLUME_KEY = 'city-builder.musicVolume';
 
 /** Song picker sections, in display order. */
-const STYLES: Track['genre'][] = ['ambient', 'classical', 'country', 'edm', 'molam', 'tropical'];
+const STYLES: Track['genre'][] = ['ambient', 'classical', 'country', 'edm', 'molam', 'tropical', 'zydeco'];
 
 /** The effects volume the panel's FX slider controls (SoundEffects implements this). */
 export interface EffectsSettings {

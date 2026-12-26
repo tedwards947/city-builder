@@ -530,6 +530,7 @@
  "ui.music.styles.edm": "Electronic",
  "ui.music.styles.molam": "Molam",
  "ui.music.styles.tropical": "Tropical House",
+ "ui.music.styles.zydeco": "Zydeco",
  "ui.saveLoad.saveGame": "Save Game",
  "ui.saveLoad.loadGame": "Load Game",
  "ui.saveLoad.deleteConfirm": "Delete \"{name}\"?",

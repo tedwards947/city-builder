@@ -534,6 +534,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         edm: "电子",
         molam: "莫拉姆",
         tropical: "热带浩室",
+        zydeco: "柴迪科",
       },
     },
     saveLoad: {
