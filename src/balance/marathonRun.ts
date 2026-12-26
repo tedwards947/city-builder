@@ -33,10 +33,9 @@ import { deserialize } from '../persistence/Serializer';
 import { decodeSaveFile } from '../persistence/SaveFile';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
-import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, ZONE_R } from '../sim/constants';
-import { hasPlatforms } from '../sim/buildingShapes';
+import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
 import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyWalk } from '../sim/bigEvents';
-import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam, tallyCrowdJam, tallyFill, finishDoors } from '../sim/marathon';
+import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam, tallyCrowdJam, tallyFill, finishDoors, finishSpots, finishIndex, finishPreview, moveFinish, fewReached } from '../sim/marathon';
 import { marathonOffers } from '../sim/marathonRoutes';
 import { pcCap } from '../sim/politics';
 import { MARATHON_ROUTES, type RouteSize } from '../sim/marathonRoutes';
@@ -171,20 +170,23 @@ export interface MarathonRunOptions {
   shutInWeight?: number;
   /** Trial: route legs follow busy roads (MARATHON_ROUTES.busy). */
   busy?: number;
-  /** Trial D, the finish-line crowd: the share of the places at the finish, the crowd × the fair's (wave 1 its day 2, wave 2 its day 3), and the medal by the crowd's jam. */
+  /** The finish crowd: its share of the places (MARATHON.finishShare), the crowd × this, and the small-city factor (MARATHON.smallCity). */
   finish?: number;
   crowd?: number;
-  scoreCrowd?: boolean;
+  small?: number;
 }
 
-export interface MarathonWave { medal: string | null; fill: number; held: number; cross: number; jam: number; crowdJam: number; walk: number }
+/** The arch as the card would show it: its course index, catchment, stations in walking distance (carrying), few could reach. */
+export interface MarathonArch { k: number; of: number; catch: number; stations: number; carrying: number; few: boolean }
+
+export interface MarathonWave { medal: string | null; fill: number; held: number; cross: number; jam: number; crowdJam: number; walk: number; few: boolean; arch?: MarathonArch }
 export interface MarathonRunResult {
   pop: number; route: RouteSize; tiles: number; load: number;
   /** The city's money in the save (what a player has to spend on fixes), before the runner tops it up. */
   money: number;
   waves: MarathonWave[]; medal: string | null; cause?: string; pc: number; pcCap: number;
   fixes: Record<string, unknown>; ms: number; error?: string;
-  /** Doors at the finish (trial D), 0 without a finish crowd. */
+  /** Doors at the finish. */
   finish?: number;
 }
 
@@ -268,33 +270,20 @@ function finishStation(world: World): Record<string, unknown> {
   return { finishStation: `${a.x},${a.y}`, homeStation: `${b.x},${b.y}`, track: ok, tiles, cost };
 }
 
-/** Trial: the finish arch at spot k of 8 spread round the loop (k/8 of the way round), and what is near it. */
+/** The finish arch moved (as the player drags it) to the spot K/8 of the way through the course's finish spots. */
 function moveArch(world: World, k: number): Record<string, unknown> {
-  const e = world.bigEvent, tiles = courseOf(world);
-  if (!e || !tiles) return { error: 'no course' };
-  e.finishAt = Math.floor((k / 8) * tiles.length);
-  return { spot: k, ...finishSurroundings(world) };
+  const tiles = courseOf(world), spots = finishSpots(world);
+  if (!tiles || spots.length === 0) return { error: 'no spot' };
+  const at = spots[Math.min(spots.length - 1, Math.floor((k / 8) * spots.length))];
+  if (!moveFinish(world, tiles[at])) return { error: 'refused' };
+  return { arch: archNow(world) };
 }
 
-/** What a player could see at the finish: stations within walking distance, and the share of avenues round it. */
-export function finishSurroundings(world: World): { stations: number; wide: number; doors: number } {
-  const fin = finishDoors(world), W = world.grid.width, L = world.layers, walk = BALANCE.leisure.event.walk.tiles, R = MARATHON.finishRing;
-  let stations = 0;
-  for (const b of world.buildings) {
-    if (!(hasPlatforms(b.kind) || b.kind === BUILDING_SUBWAY_STATION || b.kind === BUILDING_SUBWAY_CROSS)) continue;
-    if (fin.some((d) => Math.abs(d % W - b.tx) + Math.abs(Math.floor(d / W) - b.ty) <= walk)) stations++;
-  }
-  let roads = 0, wide = 0;
-  const seen = new Set<number>();
-  for (const d of fin) {
-    const x = d % W, y = Math.floor(d / W);
-    for (let yy = y - R; yy <= y + R; yy++) for (let xx = x - R; xx <= x + R; xx++) {
-      const i = yy * W + xx;
-      if (xx < 0 || yy < 0 || xx >= W || yy >= world.grid.height || seen.has(i) || L.roadClass[i] === 0) continue;
-      seen.add(i); roads++; if (L.roadClass[i] !== ROAD_STREET) wide++;
-    }
-  }
-  return { stations, wide: roads > 0 ? Math.round(100 * wide / roads) / 100 : 0, doors: fin.length };
+/** The arch now, as the card shows it. */
+export function archNow(world: World): MarathonArch | undefined {
+  const k = finishIndex(world), p = finishPreview(world, k);
+  if (!p) return undefined;
+  return { k, of: courseOf(world)?.length ?? 0, catch: Math.round(100 * p.catch) / 100, stations: p.stations.length, carrying: p.stations.filter((s) => s.carries).length, few: p.few };
 }
 
 /**
@@ -517,15 +506,10 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
   const shippedLoad = MARATHON_ROUTES.weight.load, shippedSessions = MARATHON_DEF.sessions;
   const shippedInside = MARATHON_ROUTES.weight.inside, shippedOnly = MARATHON_ROUTES.weight.onlyRoad;
   const shippedBusy = MARATHON_ROUTES.busy;
-  const shippedFinish = MARATHON.finishShare, shippedScore = MARATHON.scoreBy, shippedSeats = MARATHON_DEF.seats;
+  const shippedFinish = MARATHON.finishShare, shippedSmall = MARATHON.smallCity;
   if (opt.finish !== undefined) MARATHON.finishShare = opt.finish;
-  if (opt.scoreCrowd) MARATHON.scoreBy = 'crowd';
-  if (opt.crowd !== undefined) {
-    // The fair's places: 0.81 × population^0.59 on day 1, × 1.5 on day 2 and × 2 on day 3.
-    const X = opt.crowd;
-    (MARATHON_DEF as { seats: typeof shippedSeats }).seats = (w) => Math.max(300, Math.round(0.81 * Math.pow(Math.max(0, w.stats.population), 0.59)));
-    (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions.map((s, k) => ({ ...s, size: (k === 0 ? 1.5 : 2) * X }));
-  }
+  if (opt.small !== undefined) MARATHON.smallCity = opt.small;
+  if (opt.crowd !== undefined) (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions.map((s) => ({ ...s, size: (s.size ?? 1) * opt.crowd! }));
   if (opt.busy !== undefined) MARATHON_ROUTES.busy = opt.busy;
   if (opt.shutInWeight !== undefined) { MARATHON_ROUTES.weight.inside = shippedInside * opt.shutInWeight; MARATHON_ROUTES.weight.onlyRoad = shippedOnly * opt.shutInWeight; }
   if (opt.loadWeight !== undefined) MARATHON_ROUTES.weight.load = opt.loadWeight;
@@ -554,6 +538,8 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     startBigEvent(world);
     const e = world.bigEvent!;
     out.finish = finishDoors(world).length;
+    const arch1 = archNow(world);
+    let arch2: MarathonArch | undefined;
     let fixed = inBreak.length === 0, guard = 0;
     waveOneVolume = null;
     while (world.bigEvent === e && e.phase === 'running' && guard++ < 5000) {
@@ -564,9 +550,10 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
         waveOneVolume = vol;
       }
       if (!fixed && e.session === 1 && e.tallies[1].start < 0) { for (const f of inBreak) applyFix(world, f, out.fixes); fixed = true; }
+      if (e.session === 1 && e.tallies[1].start >= 0 && !arch2) arch2 = archNow(world);
       sim.tick(1);
     }
-    out.waves = e.tallies.map((t) => ({ medal: t.medal, fill: tallyFill(t), held: tallyHeld(t), cross: tallyCross(t), jam: tallyStreetJam(t), crowdJam: tallyCrowdJam(t), walk: tallyWalk(t) }));
+    out.waves = e.tallies.map((t, k) => ({ medal: t.medal, fill: tallyFill(t), held: tallyHeld(t), cross: tallyCross(t), jam: tallyStreetJam(t), crowdJam: tallyCrowdJam(t), walk: tallyWalk(t), few: fewReached(t), arch: k === 0 ? arch1 : arch2 }));
 
     out.medal = e.medal; out.cause = e.cause; out.pc = e.pcReward; out.ms = Date.now() - t0;
     return out;
@@ -576,8 +563,7 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     MARATHON_ROUTES.weight.load = shippedLoad;
     MARATHON_ROUTES.weight.inside = shippedInside; MARATHON_ROUTES.weight.onlyRoad = shippedOnly;
     MARATHON_ROUTES.busy = shippedBusy;
-    MARATHON.finishShare = shippedFinish; MARATHON.scoreBy = shippedScore;
-    (MARATHON_DEF as { seats: typeof shippedSeats }).seats = shippedSeats;
+    MARATHON.finishShare = shippedFinish; MARATHON.smallCity = shippedSmall;
     (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions;
   }
 }

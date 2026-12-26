@@ -27,13 +27,14 @@
 //   --wave2 S            trial: wave 2's spectators × S (as the fair's days grow)
 //   --shutin K           trial: the route finder's shut-in and only-road judges × K (0: off)
 //   --busy B             trial: route legs follow busy roads (a road's cost ÷ (1 + B × its load))
-//   --finish F           trial D: share F of the places at the doors nearest the finish (the rest along the course)
-//   --crowd X            trial D: places × the fair's (wave 1 its day 2, wave 2 its day 3), × X
-//   --scorecrowd         trial D: the medal by the finish crowd's own jam and residents held up (crossing only information)
-//                          fixes for D: fwiden (streets within 8 tiles of the finish widened), fstation (a station
+//   --finish F           share F of the places at the finish doors (MARATHON.finishShare)
+//   --crowd X            places × X
+//   --small S            the small-city factor at the unlock (MARATHON.smallCity)
+//                          finish fixes: fwiden (streets within 8 tiles of the finish widened), fstation (a station
 //                          within walking distance of the finish on a line of its own to the densest housing),
 //                          fline (a station by the finish and 3 more in the densest housing round it, in a chain),
-//                          archK (K 0–7: the finish arch at spot K of 8 round the loop; archK@break moves it for wave 2)
+//                          archK (K 0–7: the arch dragged to the spot K/8 through the course's finish spots;
+//                          archK@break moves it for wave 2). No arch fix: the default spot.
 //   --jobs N             races at once (default: cores − 1, at most 6)
 //   --out <file>         also write the results as JSON
 //
@@ -54,7 +55,7 @@ if (args[0] === '--one') {
   const server = await createServer({ root, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
     const mod = await server.ssrLoadModule('/src/balance/marathonRun.ts');
-    const r = mod.runMarathon(readFileSync(job.save, 'utf8'), { route: job.route, fixes: job.fixes, medals: job.medals, minPopulation: job.minPopulation, loadWeight: job.loadWeight, wave2: job.wave2, shutInWeight: job.shutInWeight, busy: job.busy, finish: job.finish, crowd: job.crowd, scoreCrowd: job.scoreCrowd });
+    const r = mod.runMarathon(readFileSync(job.save, 'utf8'), { route: job.route, fixes: job.fixes, medals: job.medals, minPopulation: job.minPopulation, loadWeight: job.loadWeight, wave2: job.wave2, shutInWeight: job.shutInWeight, busy: job.busy, finish: job.finish, crowd: job.crowd, small: job.small });
     process.send?.({ ...job, result: r });
   } catch (e) {
     process.send?.({ ...job, result: { error: String(e?.stack ?? e) } });
@@ -78,11 +79,11 @@ const shutInWeight = opt('--shutin') !== undefined ? Number(opt('--shutin')) : u
 const busy = opt('--busy') !== undefined ? Number(opt('--busy')) : undefined;
 const finish = opt('--finish') !== undefined ? Number(opt('--finish')) : undefined;
 const crowd = opt('--crowd') !== undefined ? Number(opt('--crowd')) : undefined;
-const scoreCrowd = args.includes('--scorecrowd');
+const small = opt('--small') !== undefined ? Number(opt('--small')) : undefined;
 const jobsAtOnce = Math.max(1, Number(opt('--jobs', Math.min(6, Math.max(1, cpus().length - 1)))));
 
 const jobs = [];
-for (const save of saves) for (const route of routes) for (const fixes of fixSets) jobs.push({ save, route, fixes, medals, minPopulation, loadWeight, wave2, shutInWeight, busy, finish, crowd, scoreCrowd });
+for (const save of saves) for (const route of routes) for (const fixes of fixSets) jobs.push({ save, route, fixes, medals, minPopulation, loadWeight, wave2, shutInWeight, busy, finish, crowd, small });
 
 const results = [];
 const pct = (x, d = 0) => (x === undefined ? '-' : (100 * x).toFixed(d) + '%');
@@ -94,7 +95,8 @@ const line = (j) => {
   const waves = r.waves.map((w) => (w.medal ?? '-')[0]).join('');
   const held = r.waves.map((w) => pct(w.held, 1)).join('/'), cross = r.waves.map((w) => pct(w.cross)).join('/'), fill = r.waves.map((w) => pct(w.fill)).join('/');
   const jam = r.waves.map((w) => pct(w.jam)).join('/');
-  const cj = r.finish ? ` crowd-jam ${r.waves.map((w) => pct(w.crowdJam)).join('/')} walk ${r.waves.map((w) => pct(w.walk)).join('/')}` : '';
+  const arch = (a) => (a ? `@${a.k}/${a.of} catch ${pct(a.catch)} st ${a.carrying}/${a.stations}${a.few ? ' FEW' : ''}` : '-');
+  const cj = r.finish ? ` crowd-jam ${r.waves.map((w) => pct(w.crowdJam)).join('/')} walk ${r.waves.map((w) => pct(w.walk)).join('/')}${r.waves.some((w) => w.few) ? ' few:' + r.waves.map((w) => (w.few ? 'y' : 'n')).join('') : ''} arch ${r.waves.map((w) => arch(w.arch)).join(' | ')}` : '';
   const cost = Object.values(r.fixes ?? {}).reduce((s, f) => s + (f?.cost ?? 0), 0);
   const pcUsed = Object.values(r.fixes ?? {}).reduce((s, f) => s + (f?.pc ?? 0), 0);
   return `${city.padEnd(18)} ${j.route.padEnd(6)} ${fixes.padEnd(22)} ${String(r.medal).padEnd(6)} [${waves}]  held ${held.padEnd(11)} crossing ${cross.padEnd(8)} jam ${jam.padEnd(8)}${cj} in ${fill.padEnd(8)} ◆${Math.round(r.pc)} (load ${pct(r.load, 1)}, ${r.tiles} tiles, fixes $${Math.round(cost).toLocaleString('en-US')} ◆${pcUsed} of $${Math.round(r.money).toLocaleString('en-US')}, ${Math.round(r.ms / 1000)} s)`;

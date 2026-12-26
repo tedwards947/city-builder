@@ -175,7 +175,13 @@ export function commandForTool(tool: Tool, tx: number, ty: number, world?: World
 //   pan   — panning only; never applies a tool
 //   paint — drag-painting a stroke
 //   undecided — (touch, with a plan waiting for ✓) a finger down that is not yet a drag, a tap or half of a two-finger pan
-type Gesture = 'tap' | 'pan' | 'paint' | 'undecided';
+type Gesture = 'tap' | 'pan' | 'paint' | 'undecided' | 'grab';
+
+/**
+ * Something on the map the pointer picked up (the marathon's finish arch): it follows the pointer's tile, and is put
+ * down where the pointer lifts. Cancelled (put back) by a second finger or a cancelled pointer.
+ */
+export interface MapGrab { move(tile: TilePos): void; drop(tile: TilePos): void; cancel(): void }
 
 interface Stroke {
   tool: Tool;
@@ -233,6 +239,12 @@ export class InputController {
    * while one of those is down is half of a two-finger gesture, not a one-finger drag (it must not paint or drop a waiting plan).
    */
   outsideTouches: () => number = () => 0;
+  /**
+   * Set by main: a one-pointer press at this screen point picks up something on the map (the marathon's finish arch,
+   * while it may move) instead of using the tool or panning; null for nothing there.
+   */
+  grab: ((sx: number, sy: number, touch: boolean) => MapGrab | null) | null = null;
+  private held: MapGrab | null = null;
   /** Touch: a tap with a building (or fill, or an auto road's end) tool aims here and waits for ✓; nothing is placed yet. */
   private aimTap: { tool: Tool; world: World; tile: TilePos } | null = null;
   // Auto road mode: the start tile, once clicked, until the road is built or abandoned.
@@ -308,10 +320,14 @@ export class InputController {
       this.downButton = e.button;
       this.touchGesture = e.pointerType === 'touch';
       this.paintMoved = false;
+      const grabbed = primary && !(this.touchGesture && this.outsideTouches() > 0) ? this.grab?.(p.sx, p.sy, this.touchGesture) ?? null : null;
       if (!primary) {
         this.gesture = 'pan';
       } else if (this.touchGesture && this.outsideTouches() > 0) {
         this.gesture = 'pan';       // the other finger of this gesture is on the page's controls: pan only
+      } else if (grabbed) {
+        this.gesture = 'grab';      // picked up: it follows the pointer, the map stays put
+        this.held = grabbed;
       } else if (this.touchGesture && this.stroke?.released && isPaintTool(tool) && !this._autoRoadTool(tool) && !this._zoneFillTool(tool)) {
         // A plan is waiting for ✓: this finger may be a new plan, a re-aim (a tap) or half of a two-finger pan (which leaves the plan be).
         this.gesture = 'undecided';
@@ -328,6 +344,7 @@ export class InputController {
       // had started a paint stroke, revert it — it was not meant as paint.
       // (A stroke already released and waiting for ✓ is not that finger's: it stays.)
       if (!this.stroke?.released) this._abortStroke();
+      this._dropGrab(null);           // two fingers: the thing picked up goes back, and the gesture pans
       this.gesture = 'pan';
       const pts = [...this.pointers.values()];
       this.lastPinchDist = Math.hypot(pts[0].sx - pts[1].sx, pts[0].sy - pts[1].sy);
@@ -345,7 +362,9 @@ export class InputController {
     if (this.touchSeen.has(e.pointerId)) this.touchSeen.set(e.pointerId, ++this.touchClock);
     if (this.pointers.size === 1 && this.lastSingle) {
       const tile = this.camera.screenToTile(p.sx, p.sy);
-      if (this.gesture === 'paint') {
+      if (this.gesture === 'grab') {
+        this.held?.move(tile);
+      } else if (this.gesture === 'paint') {
         // A finger that has not moved past the threshold is still a tap: one tile, however small the tiles are drawn.
         if (!this.paintMoved && this.touchGesture && this.downPos && Math.hypot(p.sx - this.downPos.sx, p.sy - this.downPos.sy) <= this.dragThreshold) { /* wobble */ }
         else { this.paintMoved = true; this._extendStroke(tile); }
@@ -393,7 +412,9 @@ export class InputController {
     this.pointers.delete(e.pointerId);
     this.touchSeen.delete(e.pointerId);
     if (this.pointers.size === 0 && p) {
-      if (this.gesture === 'paint') {
+      if (this.gesture === 'grab') {
+        this._dropGrab(this.camera.screenToTile(p.sx, p.sy));
+      } else if (this.gesture === 'paint') {
         if (this.paintMoved || !this.touchGesture) this._extendStroke(this.camera.screenToTile(p.sx, p.sy));
         if (this.touchGesture) this._releaseStroke(); else this._endStroke();
       } else if (this.gesture === 'undecided') {
@@ -449,7 +470,16 @@ export class InputController {
     this._afterRelease();
   }
 
+  /** Put down what the pointer holds: at `tile`, or back where it was (null). */
+  private _dropGrab(tile: TilePos | null): void {
+    const g = this.held;
+    this.held = null;
+    if (!g) return;
+    if (tile) g.drop(tile); else g.cancel();
+  }
+
   private _afterRelease(): void {
+    if (this.pointers.size === 0) this._dropGrab(null);   // a cancelled or lost pointer: put back
     if (this.pointers.size < 2) {
       this.lastPinchDist = 0;
       this.lastPinchMid = null;

@@ -11,8 +11,11 @@
 //              end, what the race would unfairly change is held (TrafficData.trafficHeld): growth's accessibility and
 //              congestion, late students, the goods shortage and traffic requests. The course can't be bulldozed.
 //
-// PR 1 of 3 (route finding, the choice, the closure and the holds). Spectators, the scoring and the scoreboard come
-// in PR 2: until then the waves have no crowd (`seats` 0) and the medal is the shared system's placeholder.
+//   THE FINISH (owner 2026-12-26, docs/MARATHON_DESIGN.md "the finish line is the puzzle"): most spectators
+//              (`finishShare`) go to the doors round the finish arch, the rest along the course. The player drags
+//              the arch along the course, free, while preparing and in the break (never during a wave), to one of
+//              its finish spots. A wave's medal is that crowd's own jam round the finish, with spectators in as a
+//              minimum; residents held up and traffic crossing the course are information only.
 
 import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShown, visitorsIn, type BigEventDef, type BigEventCause, type Medal, type SessionTally } from './bigEvents';
 import { DAYS_PER_YEAR } from './established';
@@ -21,6 +24,7 @@ import { setRoadClosure, setTrafficHold, setWalkVenues, trafficVolume, travelTim
 import { courseIntact, courseLoad, findMarathonRoutes, marathonOffers, mendCourse, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
+import { hasPlatforms, stationPlatform } from './buildingShapes';
 import { BALANCE } from '../data/balance';
 import type { World } from './World';
 
@@ -44,10 +48,17 @@ export const MARATHON = {
   marshalCost: 6,
   /** Spectators' doors: a side road touching the course about every this many course tiles. */
   doorEvery: 6,
-  /** Spectators over all the doors: seatsScale × population^seatsPower (at least seatsMin). About 620 at 126k. */
-  seatsMin: 200,
-  seatsScale: 0.6,
+  /**
+   * Spectators over all the doors: seatsScale × population^seatsPower (at least seatsMin; the fair's day-1 crowd), ×
+   * each wave's `waveSize`, × `smallCity` below `smallCityPop` residents (in a straight line from smallCity at the
+   * unlock to 1 there). About 840 × 1.5 at 126k.
+   */
+  seatsMin: 300,
+  seatsScale: 0.81,
   seatsPower: 0.59,
+  waveSize: [1.5, 2],
+  smallCity: 1,
+  smallCityPop: 100_000,
   boostDays: 90,
   /** The first passes of a wave are traffic settling, not the result (engine's note, §6): not judged. */
   settlePasses: 2,
@@ -58,24 +69,31 @@ export const MARATHON = {
    */
   heldMin: 12,
   /**
-   * A wave's medal: gold and silver need at least `fill` of the seatable spectators in, at most `held` of the residents
-   * held up, and at most `cross` of the traffic the course carried before the race still crossing it (both means over
-   * the judged passes). Bronze is anything else. Placeholders for part 3's tuning.
+   * A wave's medal: gold and silver need at least `fill` of the seatable spectators in and at most `jam` of the finish
+   * crowd's travel jammed round the finish (both means over the judged passes). Bronze is anything else. `held` and
+   * `cross` only scale the card's information lines (residents held up, traffic still crossing the course).
    */
   medals: {
-    gold: { fill: 0.75, held: 0.005, cross: 0.15, jam: 0.2 },
-    silver: { fill: 0.5, held: 0.02, cross: 0.35, jam: 0.4 },
+    gold: { fill: 0.75, jam: 0.2, held: 0.005, cross: 0.15 },
+    silver: { fill: 0.5, jam: 0.4, held: 0.02, cross: 0.35 },
   },
   /**
-   * The finish-line crowd (a trial, off as shipped: `finishShare` 0). That share of the places goes to the
-   * `finishDoors` doors nearest the finish (the start/finish tile); the rest stay spread along the course. With
-   * `scoreBy` 'crowd' the medal is the fair's: the crowd's own jam within `finishRing` tiles of the finish (gold at most
-   * `medals.*.jam`) and residents held up; spectators in a minimum, crossing only information.
+   * The finish crowd: `finishShare` of the places go to the finish doors, the rest spread along the course. A finish
+   * spot is a course tile with at least `finishDoorsMin` side roads meeting the course within `finishSpan` course tiles
+   * either way of it; the `finishDoors` of those nearest the arch are its doors. Its jam is judged on the roads within
+   * `finishRing` tiles of those doors. A drop snaps to the nearest spot within `finishSnap` tiles, or keeps the arch.
    */
-  finishShare: 0,
+  finishShare: 0.8,
   finishDoors: 4,
+  finishDoorsMin: 2,
+  finishSpan: 6,
   finishRing: 8,
-  scoreBy: 'cross' as 'cross' | 'crowd',
+  finishSnap: 8,
+  /**
+   * The finish's catchment (finishCatch): the share of the homes' spectators whose nearest door is a finish door. Below
+   * `fewCatch` few could reach it (the card warns, and the default arch avoids it).
+   */
+  fewCatch: 0.25,
   /** The PC reward × the course's share of the city's road travel at the bid ÷ `loadPar`, kept within [loadMin, loadMax]. */
   loadPar: 0.015,
   loadMin: 0.75,
@@ -92,10 +110,10 @@ export const MARATHON_DEF: BigEventDef = {
   prepDays: M.prepDays,
   repeatDays: M.repeatDays,
   repeatPcMult: M.repeatPcMult,
-  sessions: Array.from({ length: M.waves }, () => ({ ticks: M.waveTicks, ramp: M.ramp, drain: M.drain })),
+  sessions: Array.from({ length: M.waves }, (_, k) => ({ ticks: M.waveTicks, ramp: M.ramp, drain: M.drain, size: M.waveSize[k] ?? 1 })),
   breakTicks: M.breakTicks,
   venueKinds: [],
-  seats: (world) => Math.max(M.seatsMin, Math.round(M.seatsScale * Math.pow(Math.max(0, world.stats.population), M.seatsPower))),
+  seats: (world) => marathonSeats(world.stats.population),
   wantShare: 1.1,
   fanScale: 3,
   touristFans: 0,
@@ -110,10 +128,10 @@ export const MARATHON_DEF: BigEventDef = {
   boostDays: M.boostDays,
   liftRadius: 0,
   debugOnly: true,
-  doors: (world) => courseDoors(world),
+  doors: (world) => raceDoors(world),
   doorShares: (world, doors) => doorShares(world, doors),
   held: (world, i) => world.bigEvent?.phase === 'running' && courseSet(world).has(i),
-  preparing: (world) => keepCourse(world),
+  preparing: (world) => { keepCourse(world); keepFinish(world); },
   onBid: (world, state, choice) => {
     const size = typeof choice === 'string' && (ROUTE_SIZES as readonly string[]).includes(choice) ? choice as RouteSize : null;
     const route = marathonOffers(world).find((r) => r.size === size) ?? null;
@@ -127,6 +145,13 @@ export const MARATHON_DEF: BigEventDef = {
   causeOf: (tallies) => raceCause(tallies),
   pcMult: (_world, state) => loadMult(state.course?.load ?? 0),
 };
+
+/** The places over all the doors for a city of `pop` (before a wave's size). */
+export function marathonSeats(pop: number): number {
+  const p = Math.max(0, pop), lo = M.minPopulation, hi = M.smallCityPop;
+  const small = p >= hi || hi <= lo ? 1 : M.smallCity + (1 - M.smallCity) * Math.max(0, (p - lo) / (hi - lo));
+  return Math.max(M.seatsMin, Math.round(M.seatsScale * Math.pow(p, M.seatsPower) * small));
+}
 
 /** The PC reward's multiplier for a course that carried `load` of the city's road travel at the bid. */
 export function loadMult(load: number): number {
@@ -179,13 +204,256 @@ export function courseDoors(world: World): number[] {
   return doors;
 }
 
-/** The doors nearest the finish (the course's first tile), up to finishDoors. */
-export function finishDoors(world: World): number[] {
-  const tiles = courseOf(world), doors = courseDoors(world);
-  if (!tiles || doors.length === 0 || !(M.finishShare > 0)) return [];
-  const at = world.bigEvent?.finishAt ?? 0, W = world.grid.width, f = tiles[Math.max(0, Math.min(tiles.length - 1, at))], fx = f % W, fy = Math.floor(f / W);
+// ── The finish ───────────────────────────────────────────────────────────────
+
+/** Side roads (not on the course, not highways) meeting course tile `t`. */
+function sideRoads(world: World, t: number, on: Set<number>, out: number[]): void {
+  const rc = world.layers.roadClass, W = world.grid.width, H = world.grid.height, x = t % W;
+  for (const n of [x > 0 ? t - 1 : -1, x < W - 1 ? t + 1 : -1, t >= W ? t - W : -1, t < W * (H - 1) ? t + W : -1]) {
+    if (n >= 0 && !on.has(n) && rc[n] !== ROAD_NONE && rc[n] !== ROAD_HIGHWAY && !out.includes(n)) out.push(n);
+  }
+}
+
+/** The doors an arch at course index `k` would have: the side roads within finishSpan course tiles of it, nearest first. */
+function doorsAtIndex(world: World, tiles: readonly number[], k: number): number[] {
+  const on = courseSet(world), n = tiles.length, W = world.grid.width, out: number[] = [];
+  for (let d = -M.finishSpan; d <= M.finishSpan; d++) sideRoads(world, tiles[((k + d) % n + n) % n], on, out);
+  const f = tiles[k], fx = f % W, fy = Math.floor(f / W);
   const away = (i: number) => Math.abs(i % W - fx) + Math.abs(Math.floor(i / W) - fy);
-  return [...doors].sort((a, b) => away(a) - away(b) || a - b).slice(0, M.finishDoors);
+  return out.sort((a, b) => away(a) - away(b) || a - b).slice(0, M.finishDoors);
+}
+
+const spotCache = new WeakMap<World, { tiles: readonly number[]; edits: number; spots: number[] }>();
+
+/** The course indices the arch may stand at: those with at least finishDoorsMin doors. */
+export function finishSpots(world: World): number[] {
+  const tiles = courseOf(world);
+  if (!tiles) return [];
+  let c = spotCache.get(world);
+  if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.spots;
+  const spots: number[] = [];
+  for (let k = 0; k < tiles.length; k++) if (doorsAtIndex(world, tiles, k).length >= M.finishDoorsMin) spots.push(k);
+  c = { tiles, edits: world.grid.edits, spots };
+  spotCache.set(world, c);
+  return spots;
+}
+
+/** The spot nearest map tile `tile` (Manhattan; the earlier on the course on a tie), within `within` tiles; −1 with none. */
+function nearestSpot(world: World, tile: number, within = Infinity): number {
+  const tiles = courseOf(world);
+  if (!tiles) return -1;
+  const W = world.grid.width, x = tile % W, y = Math.floor(tile / W);
+  let best = -1, bestD = Infinity;
+  for (const k of finishSpots(world)) {
+    const d = Math.abs(tiles[k] % W - x) + Math.abs(Math.floor(tiles[k] / W) - y);
+    if (d < bestD) { bestD = d; best = k; }
+  }
+  return bestD <= within ? best : -1;
+}
+
+/**
+ * Where the arch stands (an index into the course), or −1 with no spot at all. The saved tile if it is still a spot;
+ * else the spot nearest it (the course was mended under it); else, never placed, the default (defaultFinish).
+ */
+export function finishIndex(world: World): number {
+  const tiles = courseOf(world), e = world.bigEvent;
+  if (!tiles || !e) return -1;
+  if (e.finish === undefined) return defaultFinish(world);
+  const k = tiles.indexOf(e.finish);
+  if (k >= 0 && finishSpots(world).includes(k)) return k;
+  return nearestSpot(world, e.finish);
+}
+
+/** The arch's map tile, or −1. */
+export function finishTile(world: World): number {
+  const k = finishIndex(world), tiles = courseOf(world);
+  return k >= 0 && tiles ? tiles[k] : -1;
+}
+
+/** The finish doors (where finishShare of the spectators go), nearest the arch first; none with no spot. */
+export function finishDoors(world: World): number[] {
+  const k = finishIndex(world), tiles = courseOf(world);
+  return k >= 0 && tiles ? finishDoorsAt(world, k) : [];
+}
+
+const finishDoorCache = new WeakMap<World, { tiles: readonly number[]; edits: number; k: number; doors: number[] }>();
+function finishDoorsAt(world: World, k: number): number[] {
+  const tiles = courseOf(world)!;
+  const c = finishDoorCache.get(world);
+  if (c && c.tiles === tiles && c.edits === world.grid.edits && c.k === k) return c.doors;
+  const doors = doorsAtIndex(world, tiles, k);
+  finishDoorCache.set(world, { tiles, edits: world.grid.edits, k, doors });
+  return doors;
+}
+
+/** All the race's doors: the finish's, then the course's others. */
+function raceDoors(world: World): number[] {
+  const fin = finishDoors(world), set = new Set(fin);
+  return [...fin, ...courseDoors(world).filter((d) => !set.has(d))];
+}
+
+/**
+ * The default arch: the course's start (the wide road nearest the middle of the population) if few could not reach
+ * it, else the first spot round the course that enough could. Not the best spot: the player has something to find.
+ */
+function defaultFinish(world: World): number {
+  const spots = finishSpots(world), tiles = courseOf(world);
+  if (spots.length === 0 || !tiles) return -1;
+  const c = defaultCache.get(world);
+  if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.k;
+  let k = spots[0];
+  for (const s of spots) if (finishCatch(world, s) >= M.fewCatch) { k = s; break; }
+  defaultCache.set(world, { tiles, edits: world.grid.edits, k });
+  return k;
+}
+const defaultCache = new WeakMap<World, { tiles: readonly number[]; edits: number; k: number }>();
+
+/** Whether the arch may move now: preparing, or before a wave on race day (never during one). */
+export function canMoveFinish(world: World): boolean {
+  const e = world.bigEvent;
+  if (!e || e.kind !== 'marathon' || !e.course) return false;
+  if (e.phase === 'preparing') return true;
+  return e.phase === 'running' && (e.tallies[e.session]?.start ?? 0) < 0;
+}
+
+/** Where a drop on map tile `tile` would put the arch (a course index), or −1: no spot near enough. */
+export function snapFinish(world: World, tile: number): number {
+  return nearestSpot(world, tile, M.finishSnap);
+}
+
+/**
+ * Move the arch to the spot nearest `tile`. False (and the arch stays) if it may not move now or no spot is near
+ * enough. Free. Doors and walking links follow on the next traffic pass, so a move in the break counts for wave 2.
+ */
+export function moveFinish(world: World, tile: number): boolean {
+  if (!canMoveFinish(world)) return false;
+  const k = snapFinish(world, tile), tiles = courseOf(world);
+  if (k < 0 || !tiles) return false;
+  world.bigEvent!.finish = tiles[k];
+  return true;
+}
+
+/** While preparing: keep the saved arch on a spot (after the course is mended or found again). */
+function keepFinish(world: World): void {
+  const e = world.bigEvent, tiles = courseOf(world);
+  if (!e || !tiles || e.finish === undefined) return;
+  const k = finishIndex(world);
+  if (k >= 0 && tiles[k] !== e.finish) e.finish = tiles[k];
+}
+
+/** A station that walkers from it could use: one with a platform on its track (as TransitSystem links them). */
+function stationKinds(kind: number): boolean {
+  return hasPlatforms(kind) || stationPlatform(kind, 0).length > 0;
+}
+
+/**
+ * Stations whose riders could walk to an arch at course index `k`: within leisure.event.walk.tiles of one of its doors
+ * (the rule TransitSystem links walkers by, measured from the same doors). `carries` is false for one nobody boarded
+ * on the last traffic pass (no train calls there, or it is on no line).
+ */
+export function finishStations(world: World, k = finishIndex(world)): { tx: number; ty: number; kind: number; carries: boolean }[] {
+  const tiles = courseOf(world);
+  if (!tiles || k < 0) return [];
+  const doors = finishDoorsAt(world, k), W = world.grid.width, walk = BALANCE.leisure.event.walk.tiles;
+  const boarded = new Map<number, number>();
+  for (const s of world.traffic?.rail.stations ?? []) boarded.set(s.anchor, s.boardings);
+  const out: { tx: number; ty: number; kind: number; carries: boolean }[] = [];
+  for (const b of world.buildings) {
+    if (!stationKinds(b.kind)) continue;
+    if (!doors.some((d) => Math.abs(d % W - b.tx) + Math.abs(Math.floor(d / W) - b.ty) <= walk)) continue;
+    const n = boarded.get(b.ty * W + b.tx);
+    out.push({ tx: b.tx, ty: b.ty, kind: b.kind, carries: n === undefined ? true : n > 0 });
+  }
+  return out;
+}
+
+const catchCache = new WeakMap<World, { tiles: readonly number[]; edits: number; at: Map<number, number> }>();
+
+/**
+ * The share of the homes' spectators whose nearest race door (by free-flow road time from their lot, the course
+ * closed) is a finish door, for an arch at course index `k`: the finish's catchment. Doors farther than the event's
+ * reach catch nobody. Spectators who walk in from a station that carries count as caught. Cached per spot.
+ */
+export function finishCatch(world: World, k: number): number {
+  const tiles = courseOf(world);
+  if (!tiles || k < 0) return 0;
+  let c = catchCache.get(world);
+  if (!c || c.tiles !== tiles || c.edits !== world.grid.edits) { c = { tiles, edits: world.grid.edits, at: new Map() }; catchCache.set(world, c); }
+  const kept = c.at.get(k);
+  if (kept !== undefined) return kept;
+  const fin = finishDoorsAt(world, k), finSet = new Set(fin);
+  const doors = [...fin, ...courseDoors(world).filter((d) => !finSet.has(d))];
+  const share = catchment(world, doors, finSet);
+  c.at.set(k, share);
+  return share;
+}
+
+/** Multi-source Dijkstra over the roads from `doors`: the share of the homes' weight nearest a door in `finish`. */
+function catchment(world: World, doors: readonly number[], finish: Set<number>): number {
+  const L = world.layers, rc = L.roadClass, W = world.grid.width, H = world.grid.height, n = W * H, on = courseSet(world);
+  const dist = new Float32Array(n).fill(Infinity), owner = new Int8Array(n).fill(-1);
+  const classes = BALANCE.roadClasses;
+  const cost = (i: number) => 1 / (classes[rc[i]]?.speedMult || 1) + (on.has(i) ? M.closureCost : 0);
+  // A binary heap of (dist, tile).
+  const hd: number[] = [], ht: number[] = [];
+  const push = (d: number, t: number) => {
+    let i = hd.length; hd.push(d); ht.push(t);
+    while (i > 0) { const p = (i - 1) >> 1; if (hd[p] <= d) break; hd[i] = hd[p]; ht[i] = ht[p]; i = p; }
+    hd[i] = d; ht[i] = t;
+  };
+  const pop = (): number => {
+    const top = ht[0], d = hd.pop()!, t = ht.pop()!;
+    if (hd.length > 0) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i, md = d;
+        if (l < hd.length && hd[l] < md) { m = l; md = hd[l]; }
+        if (r < hd.length && hd[r] < md) { m = r; md = hd[r]; }
+        if (m === i) break;
+        hd[i] = hd[m]; ht[i] = ht[m]; i = m;
+      }
+      hd[i] = d; ht[i] = t;
+    }
+    return top;
+  };
+  for (const d of doors) { dist[d] = 0; owner[d] = finish.has(d) ? 1 : 0; push(0, d); }
+  const reach = BALANCE.leisure.event.reach;
+  while (hd.length > 0) {
+    const d0 = hd[0], t = pop();
+    if (d0 > dist[t] || d0 > reach) continue;
+    const x = t % W;
+    for (const m of [x > 0 ? t - 1 : -1, x < W - 1 ? t + 1 : -1, t >= W ? t - W : -1, t < n - W ? t + W : -1]) {
+      if (m < 0 || rc[m] === ROAD_NONE) continue;
+      const nd = d0 + cost(m);
+      if (nd < dist[m]) { dist[m] = nd; owner[m] = owner[t]; push(nd, m); }
+    }
+  }
+  // Each home's weight to the owner of its nearest access road.
+  let all = 0, caught = 0;
+  const { zoned, zonedCount } = world.index;
+  for (let q = 0; q < zonedCount; q++) {
+    const i = zoned[q];
+    if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0 || L.abandoned[i] !== 0) continue;
+    const door = L.lot[i] !== 0 ? doorTile(world, i) : i, x = door % W;
+    let best = -1, bd = Infinity;
+    for (const m of [x > 0 ? door - 1 : -1, x < W - 1 ? door + 1 : -1, door >= W ? door - W : -1, door < n - W ? door + W : -1]) {
+      if (m >= 0 && isAccessRoad(rc[m]) && dist[m] < bd) { bd = dist[m]; best = m; }
+    }
+    const w = L.devLevel[i];
+    all += w;
+    if (best >= 0 && owner[best] === 1) caught += w;
+  }
+  return all > 0 ? caught / all : 0;
+}
+
+/** What the card shows for an arch at course index `k`: its stations, its catchment and whether few could reach it. */
+export interface FinishPreview { k: number; tile: number; doors: readonly number[]; stations: ReturnType<typeof finishStations>; catch: number; few: boolean }
+export function finishPreview(world: World, k: number): FinishPreview | null {
+  const tiles = courseOf(world);
+  if (!tiles || k < 0 || k >= tiles.length) return null;
+  const stations = finishStations(world, k), c = finishCatch(world, k);
+  return { k, tile: tiles[k], doors: finishDoorsAt(world, k), stations, catch: c, few: c < M.fewCatch && !stations.some((s) => s.carries) };
 }
 
 /** Each door's share of the places: finishShare over the finish doors, the rest over the others (equal with no finish crowd). */
@@ -214,12 +482,11 @@ setRoadClosure((world) => {
   return tiles ? { tiles, cost: M.closureCost, ...(marshals && marshals.length ? { cheap: marshals, cheapCost: M.marshalCost } : {}) } : null;
 });
 setTrafficHold(marathonHolds);
-// The finish-line crowd (a trial): stations within walking distance of the finish let spectators walk in, as at the fair.
+// The finish: stations within walking distance of its doors (measured from the doors, as finishStations is) let
+// spectators walk in, as at the fair.
 setWalkVenues((world) => {
-  const tiles = courseOf(world), doors = finishDoors(world);
-  if (!tiles || doors.length === 0 || world.bigEvent?.phase !== 'running') return [];
-  const at = world.bigEvent?.finishAt ?? 0;
-  return [{ tiles: [tiles[Math.max(0, Math.min(tiles.length - 1, at))]], gates: doors }];
+  const doors = world.bigEvent?.phase === 'running' ? finishDoors(world) : [];
+  return doors.length > 0 ? [{ tiles: doors, gates: doors }] : [];
 });
 
 const keptAt = new WeakMap<World, number>();
@@ -454,17 +721,25 @@ export function tallyFill(t: SessionTally): number {
 /** A wave's medal so far. */
 export function waveMedal(t: SessionTally): Medal {
   if (judgedPasses(t) === 0) return 'bronze';
-  const fill = tallyFill(t), held = tallyHeld(t), cross = tallyCross(t), jam = tallyCrowdJam(t), crowd = M.scoreBy === 'crowd';
-  const meets = (g: { fill: number; held: number; cross: number; jam: number }) => fill >= g.fill && held <= g.held && (crowd ? jam <= g.jam : cross <= g.cross);
-  return meets(M.medals.gold) ? 'gold' : meets(M.medals.silver) ? 'silver' : 'bronze';
+  const jam = tallyCrowdJam(t), fill = tallyFill(t);
+  const byJam: Medal = jam <= M.medals.gold.jam ? 'gold' : jam <= M.medals.silver.jam ? 'silver' : 'bronze';
+  const byFill: Medal = fill >= M.medals.gold.fill ? 'gold' : fill >= M.medals.silver.fill ? 'silver' : 'bronze';
+  return MEDAL_RANK[byJam] <= MEDAL_RANK[byFill] ? byJam : byFill;
+}
+const MEDAL_RANK: Record<Medal, number> = { bronze: 0, silver: 1, gold: 2 };
+
+/** Whether the minimum (spectators in) cost a wave its medal: its jam alone would have earned more. */
+export function fewReached(t: SessionTally): boolean {
+  if (judgedPasses(t) === 0) return false;
+  const jam = tallyCrowdJam(t), fill = tallyFill(t);
+  const byJam = jam <= M.medals.gold.jam ? 2 : jam <= M.medals.silver.jam ? 1 : 0;
+  const byFill = fill >= M.medals.gold.fill ? 2 : fill >= M.medals.silver.fill ? 1 : 0;
+  return byFill < byJam;
 }
 
-/** What cost the most: residents held up, or traffic still crossing the course (each against its silver limit). */
+/** What cost the most: few spectators reaching the finish (the minimum), or the finish crowd's jam. */
 export function raceCause(tallies: readonly SessionTally[]): BigEventCause {
-  const n = Math.max(1, tallies.length);
-  const held = tallies.reduce((s, t) => s + tallyHeld(t), 0) / n / M.medals.silver.held;
-  const cross = tallies.reduce((s, t) => s + tallyCross(t), 0) / n / M.medals.silver.cross;
-  return held >= cross ? 'held' : 'crossed';
+  return tallies.some(fewReached) ? 'reach' : 'way';
 }
 
 // ── For the card and the art (graphics: the course, the start/finish, race day) ──
@@ -496,6 +771,15 @@ export interface MarathonView {
   wave?: boolean;
   /** Race day: spectators in ÷ places, 0–1, from the last whole traffic round. */
   crowd?: number;
+  /**
+   * From preparing on: the finish arch. `tile` the course tile it stands on (routes[0].tiles[at]: the course runs
+   * through it from tiles[at − 1] to tiles[at + 1], wrapping, so the arch spans the road across that direction), `doors`
+   * the side-road tiles where the finish crowd stands (finishShare of the spectators, nearest the arch first). While the
+   * player drags it, `moving` is true and tile/at/doors are where a drop would put it now (`ok` false: no spot near the
+   * pointer, so a drop leaves it where it was, which tile/at/doors then show). `hard` is true when few spectators
+   * could reach that spot (the card's warning, finishPreview's `few`), whether placed or being dragged.
+   */
+  finish?: { tile: number; at: number; doors: readonly number[]; moving?: boolean; ok?: boolean; hard?: boolean };
 }
 
 /** What to draw, or null with no marathon (and none being chosen). */
@@ -508,9 +792,38 @@ export function marathonView(world: World): MarathonView | null {
   }
   if (e.kind !== 'marathon' || !e.course || e.phase === 'done') return null;
   const routes = [{ tiles: e.course.tiles, name: e.course.size, slot: ROUTE_SIZES.indexOf(e.course.size) }];
-  if (e.phase === 'preparing') return { phase: 'preparing', routes };
+  const finish = finishView(world);
+  if (e.phase === 'preparing') return { phase: 'preparing', routes, ...(finish ? { finish } : {}) };
   const on = waveOn(world), seats = on ? sessionSeats(world, MARATHON_DEF) : 0;
-  return { phase: 'race', routes, wave: on, crowd: seats > 0 ? Math.min(1, visitorsShown(world) / seats) : 0 };
+  return { phase: 'race', routes, wave: on, crowd: seats > 0 ? Math.min(1, visitorsShown(world) / seats) : 0, ...(finish ? { finish } : {}) };
+}
+
+const dragging = new WeakMap<World, number>();
+/** The input says the player is dragging the arch, the pointer over map tile `tile`; null when the drag ends. */
+export function setFinishDrag(world: World, tile: number | null): void {
+  if (tile === null || !canMoveFinish(world)) dragging.delete(world); else dragging.set(world, tile);
+}
+/** The course index a drop now would put the arch at (−1: none near), or null with no drag. */
+export function finishDragAt(world: World): number | null {
+  const tile = dragging.get(world);
+  if (tile === undefined || !canMoveFinish(world)) return null;
+  return snapFinish(world, tile);
+}
+
+const viewCache = new WeakMap<World, { k: number; tiles: readonly number[]; moving: boolean; ok: boolean; hard: boolean; doors: readonly number[]; view: NonNullable<MarathonView['finish']> }>();
+function finishView(world: World): MarathonView['finish'] | undefined {
+  const tiles = courseOf(world);
+  if (!tiles) return undefined;
+  const drag = finishDragAt(world), moving = drag !== null, ok = drag !== null && drag >= 0;
+  const k = ok ? drag! : finishIndex(world);
+  if (k < 0) return undefined;
+  const doors = finishDoorsAt(world, k), c = viewCache.get(world);
+  const hard = finishPreview(world, k)?.few ?? false;   // the catchment is cached per spot: one search per new spot
+  // The same object while nothing in it changes, a new one when anything does (the art caches on it).
+  if (c && c.k === k && c.tiles === tiles && c.moving === moving && c.ok === ok && c.hard === hard && c.doors === doors) return c.view;
+  const view = { tile: tiles[k], at: k, doors, ...(moving ? { moving: true, ok } : {}), ...(hard ? { hard: true } : {}) };
+  viewCache.set(world, { k, tiles, moving, ok, hard, doors, view });
+  return view;
 }
 
 export { marathonOffers };

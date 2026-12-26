@@ -187,12 +187,15 @@ export interface BigEventState {
   courseBefore?: number;
   /** The marathon, a tuning trial (the runner only, no tool yet): course tiles with a marshal, crossed at MARATHON.marshalCost. */
   marshals?: number[];
-  /** The marathon (a trial): the course tile the finish arch stands at (index into course.tiles); its first tile when left out. */
-  finishAt?: number;
+  /**
+   * The marathon: the map tile the finish arch stands on, one of the course's finish spots (marathon.ts finishSpots).
+   * Left out, or no longer a spot (the course was mended under it), the nearest spot is used (finishIndex).
+   */
+  finish?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
-export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed';
+export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed' | 'reach';
 
 /** The last event of a kind the city held: when it ended and how it went. */
 export interface BigEventRecord { tick: number; medal: Medal | null; held: number }

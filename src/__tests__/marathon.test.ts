@@ -1,13 +1,15 @@
-// The marathon, PR 1 (sim/marathon.ts, sim/marathonRoutes.ts on sim/bigEvents.ts; docs/MARATHON_DESIGN.md): three
-// routes on the city's roads, the debug gate, the bid with a route, the soft closure during a wave, the holds, and
-// the course kept while preparing and held while running.
+// The marathon (sim/marathon.ts, sim/marathonRoutes.ts on sim/bigEvents.ts; docs/MARATHON_DESIGN.md): three routes
+// on the city's roads, the debug gate, the bid with a route, the soft closure during a wave, the holds, the course
+// kept while preparing and held while running, and the finish arch the player moves (its crowd, stations and medal).
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND } from '../sim/constants';
+import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND, BUILDING_SUBWAY_STATION } from '../sim/constants';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, cleanLoadedBigEvent, setBigEventDebug, heldForEvent } from '../sim/bigEvents';
-import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, setMarathonPicked, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots } from '../sim/marathon';
+import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, setMarathonPicked, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots,
+  finishSpots, finishIndex, finishTile, finishDoors, moveFinish, canMoveFinish, snapFinish, finishStations, finishPreview, finishCatch, fewReached, setFinishDrag, marathonSeats } from '../sim/marathon';
+import { walkVenues } from '../sim/TrafficData';
 import type { SessionTally } from '../sim/bigEvents';
 import { fairStats } from '../ui/fairStats';
 import { fairResult } from '../ui/fairResult';
@@ -142,7 +144,8 @@ describe('marathon bid', () => {
     expect(w.bigEvent!.course).toMatchObject({ size: 'medium', tiles: medium.tiles });
     expect(w.bigEvent!.course!.load).toBe(0);                                   // no traffic pass yet: no load
     expect(w.budget.money).toBe(money - MARATHON_DEF.bidMoney(w));
-    expect(marathonView(w)).toEqual({ phase: 'preparing', routes: [{ tiles: medium.tiles, name: 'medium', slot: 1 }] });
+    expect(marathonView(w)).toMatchObject({ phase: 'preparing', routes: [{ tiles: medium.tiles, name: 'medium', slot: 1 }] });
+    expect(marathonView(w)!.finish?.tile).toBe(courseOf(w)![finishIndex(w)]);
   });
 
   it('the art sees the choice open while the card shows the offers', () => {
@@ -270,20 +273,36 @@ describe('marathon course', () => {
 describe('marathon race day', () => {
   const tally = (o: Partial<SessionTally>): SessionTally => ({ start: 0, judged: 10, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 10_000, jamSum: 0, medal: null, seen: 2 + 10, heldSum: 0, crossSum: 0, ...o });
 
-  it('a wave is judged on residents held up and traffic still crossing; the spectators are a minimum', () => {
+  it('a wave is judged on the finish crowd\'s jam, with the spectators in a minimum; held up and crossing are information', () => {
     const g = MARATHON.medals;
     expect(waveMedal(tally({}))).toBe('gold');
-    expect(waveMedal(tally({ heldSum: 10 * 10_000 * g.gold.held * 1.5 }))).toBe('silver');
-    expect(waveMedal(tally({ heldSum: 10 * 10_000 * g.silver.held * 1.5 }))).toBe('bronze');
-    expect(waveMedal(tally({ crossSum: 10 * (g.gold.cross + 0.01) }))).toBe('silver');
-    expect(waveMedal(tally({ crossSum: 10 * (g.silver.cross + 0.01) }))).toBe('bronze');
-    expect(waveMedal(tally({ arrived: 40 }))).toBe('bronze');                    // under half the spectators in
+    expect(waveMedal(tally({ crowdJamSum: 10 * (g.gold.jam + 0.01) }))).toBe('silver');
+    expect(waveMedal(tally({ crowdJamSum: 10 * (g.silver.jam + 0.01) }))).toBe('bronze');
+    expect(waveMedal(tally({ heldSum: 10 * 10_000 * g.silver.held * 5, crossSum: 10 }))).toBe('gold');   // information only
+    expect(waveMedal(tally({ fillSum: 10 * 0.6 }))).toBe('silver');              // the minimum: under gold's spectators in
+    expect(waveMedal(tally({ fillSum: 10 * 0.4 }))).toBe('bronze');              // under half
     expect(waveMedal(tally({ seen: 2 }))).toBe('bronze');                        // only settling passes: nothing judged
+    // Few reached the finish: the jam alone would have earned more. Not when the jam is the worse.
+    expect(fewReached(tally({ fillSum: 10 * 0.4 }))).toBe(true);
+    expect(fewReached(tally({ fillSum: 10 * 0.4, crowdJamSum: 10 * 0.9 }))).toBe(false);
+    expect(raceCause([tally({}), tally({ fillSum: 10 * 0.4 })])).toBe('reach');
+    expect(raceCause([tally({ crowdJamSum: 10 * 0.9 })])).toBe('way');
     // The settling passes don't count towards the means.
     expect(tallyHeld(tally({ heldSum: 500 }))).toBeCloseTo(500 / 10 / 10_000);
     expect(tallyCross(tally({ crossSum: 3 }))).toBeCloseTo(0.3);
-    expect(raceCause([tally({ heldSum: 10 * 10_000 * g.silver.held * 2 })])).toBe('held');
-    expect(raceCause([tally({ crossSum: 10 * g.silver.cross * 2 })])).toBe('crossed');
+  });
+
+  it('a smaller city has a smaller crowd, from smallCity at the unlock to the full one at smallCityPop', () => {
+    const was = MARATHON.smallCity;
+    try {
+      MARATHON.smallCity = 0.5;
+      const full = (p: number) => Math.round(MARATHON.seatsScale * Math.pow(p, MARATHON.seatsPower));
+      expect(marathonSeats(MARATHON.minPopulation)).toBe(Math.max(MARATHON.seatsMin, Math.round(full(MARATHON.minPopulation) * 0.5)));
+      expect(marathonSeats(MARATHON.smallCityPop)).toBe(full(MARATHON.smallCityPop));
+      expect(marathonSeats(200_000)).toBe(full(200_000));
+      const mid = (MARATHON.minPopulation + MARATHON.smallCityPop) / 2;
+      expect(marathonSeats(mid)).toBe(Math.round(MARATHON.seatsScale * Math.pow(mid, MARATHON.seatsPower) * 0.75));
+    } finally { MARATHON.smallCity = was; }
   });
 
   it('a course that carried more traffic pays more', () => {
@@ -307,6 +326,8 @@ describe('marathon race day', () => {
     bidBigEvent(w, 'marathon', 'medium');
     expect(w.bigEvent!.course!.load).toBeGreaterThan(0);
     expect(fairStats(w)?.head).toContain('60');                                 // the days to the race, on the pin
+    const spots = finishSpots(w), course = courseOf(w)!;
+    expect(moveFinish(w, course[spots[spots.length >> 1]])).toBe(true);         // the arch moved before the race
     startBigEvent(w);
     run(80);
     const e = w.bigEvent!;
@@ -335,12 +356,136 @@ describe('marathon race day', () => {
     expect(back.bigEvent!.phase).toBe('done');
     expect(back.bigEvent!.tallies.map((x) => x.medal)).toEqual(w.bigEvent!.tallies.map((x) => x.medal));
     expect(back.bigEvent!.medal).toBe(w.bigEvent!.medal);
+    expect(back.bigEvent!.finish).toBe(course[spots[spots.length >> 1]]);       // the arch kept through the save
     // Paid: the medal's share of the cap × the course's load multiplier (the PC may go over the cap).
     expect(w.bigEvent!.pcReward).toBeGreaterThan(0);
     expect(w.budget.politicalCapital).toBeGreaterThan(pc);
-    expect(['held', 'crossed', 'coped']).toContain(w.bigEvent!.cause);
+    expect(['reach', 'way', 'coped']).toContain(w.bigEvent!.cause);
     const card = fairResult(w, { kind: 'marathon', medal: w.bigEvent!.medal, pc: w.bigEvent!.pcReward, boostDays: MARATHON.boostDays, tx: 0, ty: 0 })!;
     expect(card.sessions.length).toBe(2);
     expect(card.medal).toBe(w.bigEvent!.medal);
+  });
+});
+
+describe('marathon finish', () => {
+  it('stands on a spot with enough doors; most spectators go to its doors', () => {
+    town();
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    const course = courseOf(w)!, spots = finishSpots(w);
+    expect(spots.length).toBeGreaterThan(4);
+    const k = finishIndex(w);
+    expect(spots).toContain(k);                                                 // the default is a spot…
+    expect(w.bigEvent!.finish).toBeUndefined();                                 // …not saved until moved
+    // …and, of the spots, the first where enough could reach it (or the first spot if none).
+    const first = spots.find((s) => finishCatch(w, s) >= MARATHON.fewCatch) ?? spots[0];
+    expect(k).toBe(first);
+    expect(finishTile(w)).toBe(course[k]);
+    const doors = finishDoors(w);
+    expect(doors.length).toBeGreaterThanOrEqual(MARATHON.finishDoorsMin);
+    expect(doors.length).toBeLessThanOrEqual(MARATHON.finishDoors);
+    for (const d of doors) expect(course).not.toContain(d);
+    const all = MARATHON_DEF.doors!(w), shares = MARATHON_DEF.doorShares!(w, all);
+    expect(all.slice(0, doors.length)).toEqual(doors);
+    expect(shares.slice(0, doors.length).reduce((a, b) => a + b, 0)).toBeCloseTo(MARATHON.finishShare);
+    expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  });
+
+  it('moves while preparing and in the break, never in a wave; a drop snaps to the nearest spot or keeps the arch', () => {
+    town();
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    const course = courseOf(w)!, spots = finishSpots(w), W = SIZE;
+    expect(canMoveFinish(w)).toBe(true);
+    // A drop one tile off the course snaps onto it.
+    const target = course[spots[spots.length >> 1]], tx = target % W, ty = Math.floor(target / W);
+    const off = [target - 1, target + 1, target - W, target + W].find((i) => !course.includes(i))!;
+    expect(snapFinish(w, off)).toBeGreaterThanOrEqual(0);
+    expect(moveFinish(w, target)).toBe(true);
+    expect(finishTile(w)).toBe(target);
+    expect(w.bigEvent!.finish).toBe(target);
+    // A drop far from the course is refused, and the arch stays.
+    const far = w.grid.idx(tx < 48 ? 94 : 1, ty < 48 ? 94 : 1);
+    expect(snapFinish(w, far)).toBe(-1);
+    expect(moveFinish(w, far)).toBe(false);
+    expect(finishTile(w)).toBe(target);
+    // The view shows the arch, and where a drop would put it while dragging.
+    expect(marathonView(w)!.finish).toMatchObject({ tile: target, at: course.indexOf(target) });
+    setFinishDrag(w, course[spots[0]]);
+    expect(marathonView(w)!.finish).toMatchObject({ tile: course[spots[0]], moving: true, ok: true });
+    setFinishDrag(w, far);
+    expect(marathonView(w)!.finish).toMatchObject({ tile: target, moving: true, ok: false });
+    setFinishDrag(w, null);
+    expect(marathonView(w)!.finish!.moving).toBeUndefined();
+    // Not during a wave.
+    startBigEvent(w);
+    run(2);
+    expect(waveOn(w)).toBe(true);
+    expect(canMoveFinish(w)).toBe(false);
+    expect(moveFinish(w, course[spots[0]])).toBe(false);
+    expect(finishTile(w)).toBe(target);
+    // The break: it moves, and wave 2 has the new doors and the walking links follow.
+    run(MARATHON.waveTicks + 2);
+    expect(waveOn(w)).toBe(false);
+    expect(canMoveFinish(w)).toBe(true);
+    const before = [...finishDoors(w)];
+    const other = spots.map((s) => course[s]).find((t) => Math.abs(t % W - tx) + Math.abs(Math.floor(t / W) - ty) > 20)!;
+    expect(moveFinish(w, other)).toBe(true);
+    expect(finishDoors(w)).not.toEqual(before);
+    run(MARATHON.breakTicks + 4 * 8);
+    expect(waveOn(w)).toBe(true);
+    expect(w.bigEvent!.session).toBe(1);
+    expect(MARATHON_DEF.doors!(w).slice(0, finishDoors(w).length)).toEqual(finishDoors(w));
+    expect(walkVenues(w)[0]?.gates).toEqual(finishDoors(w));
+    // The spectators came to the new finish.
+    const ev = w.traffic!.event.field;
+    expect(finishDoors(w).reduce((n, d) => n + ev.doorLoad[d], 0)).toBeGreaterThan(0);
+  });
+
+  it('a course mended under the arch moves it to the nearest spot; a save keeps it', () => {
+    town();
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    const course = courseOf(w)!, spots = finishSpots(w);
+    const at = course[spots[spots.length >> 1]];
+    moveFinish(w, at);
+    // Bulldoze the arch's own tile: the course is mended round it, and the arch goes to the nearest spot.
+    new BulldozeCommand(at % SIZE, Math.floor(at / SIZE)).execute(w);
+    run(2);
+    const now = courseOf(w)!;
+    expect(now).not.toContain(at);
+    const k = finishIndex(w);
+    expect(finishSpots(w)).toContain(k);
+    expect(w.bigEvent!.finish).toBe(now[k]);                                    // written back while preparing
+    const d = Math.abs(now[k] % SIZE - at % SIZE) + Math.abs(Math.floor(now[k] / SIZE) - Math.floor(at / SIZE));
+    expect(d).toBeLessThanOrEqual(MARATHON.finishSpan + 2);
+    const back = deserialize(serialize(w));
+    expect(back.bigEvent!.finish).toBe(w.bigEvent!.finish);
+    expect(finishTile(back)).toBe(finishTile(w));
+  });
+
+  it('names the stations in walking distance of its doors, the rule the walking links use', () => {
+    town();
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    expect(finishStations(w)).toEqual([]);
+    const doors = finishDoors(w), W = SIZE, walk = 6;
+    // A station on empty land within walking distance of a finish door (the inside of a block).
+    let placed: { x: number; y: number } | null = null;
+    for (const d of doors) for (let dy = -walk; dy <= walk && !placed; dy++) for (let dx = -walk; dx <= walk && !placed; dx++) {
+      const x = d % W + dx, y = Math.floor(d / W) + dy;
+      if (Math.abs(dx) + Math.abs(dy) > walk - 1) continue;
+      const i = w.grid.idx(x, y);
+      if (w.layers.roadClass[i] !== 0 || w.layers.zone[i] !== 0 || w.layers.building[i] !== 0) continue;
+      if (w.placeBuilding(x, y, BUILDING_SUBWAY_STATION, 0)) placed = { x, y };
+    }
+    expect(placed).not.toBe(null);
+    const st = finishStations(w);
+    expect(st.map((s) => [s.tx, s.ty])).toContainEqual([placed!.x, placed!.y]);
+    const p = finishPreview(w, finishIndex(w))!;
+    expect(p.stations.length).toBe(st.length);
+    // The walking links measure from the same doors.
+    startBigEvent(w);
+    expect(walkVenues(w)).toEqual([{ tiles: finishDoors(w), gates: finishDoors(w) }]);
   });
 });
