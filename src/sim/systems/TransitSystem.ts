@@ -105,7 +105,7 @@ import {
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
   neighbourIndex, roadCapacity, trafficVolume, travelTime,
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
-  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, roadClosure, trafficHeld, trafficRoundDone, type MarketDef } from '../TrafficData';
+  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, roadClosure, trafficHeld, trafficRoundDone, walkVenues, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
@@ -502,6 +502,8 @@ export class TransitSystem {
         h ^= h >>> 15;
       }
     }
+    // Walk-in places that are not buildings (the marathon's finish, a trial): their gates link stations like a venue's.
+    if (rails) for (const v of walkVenues(world)) for (const g of v.gates) { h = Math.imul(h ^ (g + 0x6a09e667), 0x9e3779b1); h ^= h >>> 15; }
     // Freeways, and what joins them to the roads.
     if (world.freewayVersion !== 0) {
       h = Math.imul(h ^ world.freewayVersion, 0x85ebca6b);
@@ -1054,12 +1056,17 @@ export class TransitSystem {
     const walk = BALANCE.leisure.event.walk;
     for (const node of this._walkNodes) this._walkNode[node] = 0;
     this._walkNodes.length = 0;
-    if (walk.tiles > 0 && platforms.length > 0) for (const venue of world.buildings) {
-      if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND) continue;
-      const gates = world.buildingAccessRoads(venue.tx, venue.ty);
+    const places: { tiles: readonly number[]; gates: readonly number[] }[] = [];
+    if (walk.tiles > 0 && platforms.length > 0) {
+      for (const venue of world.buildings) {
+        if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND) continue;
+        places.push({ tiles: world.buildingTilesAt(venue.tx, venue.ty), gates: world.buildingAccessRoads(venue.tx, venue.ty) });
+      }
+      places.push(...walkVenues(world));
+    }
+    for (const { tiles, gates } of places) {
       if (gates.length > 0) {
         if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
-        const tiles = world.buildingTilesAt(venue.tx, venue.ty);
         for (const [station, sx, sy, node] of platforms) {
           let d = Infinity;
           for (const t of tiles) { const tx = t % width, ty = (t - tx) / width; d = Math.min(d, Math.abs(tx - sx) + Math.abs(ty - sy)); }

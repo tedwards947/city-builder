@@ -8,7 +8,7 @@ import { colorMedals } from './medalText';
 import { BUILDING_NAME, abandonWhy } from './TileInfoPanel';
 import { pcAmount } from './pcFormat';
 import { tallyShare, tallyStuck } from '../sim/bigEvents';
-import { tallyHeld, tallyCross } from '../sim/marathon';
+import { tallyCrowdJam, tallyFill } from '../sim/marathon';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { farmsteadAt } from '../sim/farmland';
 import { BUILDING_FARMSTEAD } from '../sim/constants';
@@ -228,10 +228,10 @@ export class ToastPanel {
     };
     this.handlers['bigEventSession'] = (p: CityEvents['bigEventSession']) => {
       if (p.kind === 'marathon' && !p.start && p.medal && p.session + 1 < p.of) {
-        // The first wave's medal, and what to fix in the break (the card has Show on map).
+        // The first wave's medal, and that the finish may move in the break.
         const tal = this.world?.bigEvent?.tallies[p.session];
-        const held = tal ? (100 * tallyHeld(tal)).toFixed(1) + '%' : '', cross = tal ? Math.round(100 * tallyCross(tal)) + '%' : '';
-        this.showToast(t('ui.toast.marathonWaveTitle', { n: p.session + 1, medal: t('ui.fair.medal.' + p.medal) }), t('ui.toast.marathonWaveMsg', { held, cross }), p.medal === 'bronze' ? 'warning' : 'info', tile(p.tx, p.ty), { medals: [p.medal as Medal] });
+        const jam = tal ? Math.round(100 * tallyCrowdJam(tal)) + '%' : '', fill = tal ? Math.round(100 * tallyFill(tal)) + '%' : '';
+        this.showToast(t('ui.toast.marathonWaveTitle', { n: p.session + 1, medal: t('ui.fair.medal.' + p.medal) }), t('ui.toast.marathonWaveMsg', { jam, fill }), p.medal === 'bronze' ? 'warning' : 'info', tile(p.tx, p.ty), { medals: [p.medal as Medal] });
         return;
       }
       if (p.kind !== 'fair' || p.start || !p.medal || p.session + 1 >= p.of) return;   // the last day's medal comes with the result

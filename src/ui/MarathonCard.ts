@@ -2,15 +2,17 @@
 //
 //   Offered    what it is, the price, and the three routes, each a small map with its length and the traffic it
 //              carries (its difficulty), and a Bid button. The routes are worked out when the card is drawn.
-//   Preparing  the days left (and real minutes), the course's target, the hint, and Start the race.
-//   Running    the wave under way (the course closed) or the break (open), and the seconds left.
-//   Done       the result line (PR 2 brings the scoring, the scoreboard and the result card).
+//   Preparing  the days left (and real minutes), the course's target, how to move the finish, what is near the
+//              finish (stations in walking distance, a warning when few could reach it), and Start the race.
+//   Running    the wave under way (the course closed) or the break (open: the finish may move), the seconds left, the
+//              scoreboard's lines, and held up and crossing as information.
+//   Done       the result line and, short of gold, what cost the medal.
 //
 // The small maps are placeholders until graphics draws the course on the map itself (marathonView).
 
 import type { World } from '../sim/World';
 import { bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn } from '../sim/bigEvents';
-import { MARATHON, marathonOffers, loadMult, raceSpots } from '../sim/marathon';
+import { MARATHON, marathonOffers, loadMult, canMoveFinish, cityHasStations, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
 import { marathonStats, realMinutes } from './marathonStats';
 import { courseLoad, type MarathonRoute } from '../sim/marathonRoutes';
 import { t } from '../i18n';
@@ -22,7 +24,7 @@ import { ROUTE_COLOURS } from '../render/marathonRoute';
 export interface MarathonActions {
   bid(size: MarathonRoute['size']): void;
   start(): void;
-  /** Look at tile (x, y) on the map: a spot that held the race back. */
+  /** Look at tile (x, y) on the map: the finish. */
   show(x: number, y: number): void;
   /** The pointer is on route `k` of the offers (−1: on none), for the art to pick it out; `tapped`: tapped or clicked (show it on the map). */
   pick?(k: number, tapped?: boolean): void;
@@ -52,11 +54,32 @@ export function marathonCardSig(world: World, debug: boolean): string {
   if (!marathonCardShown(world, debug)) return '';
   const def = bigEventDef('marathon')!;
   const e = world.bigEvent;
-  if (!e) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${Math.floor(world.grid.edits / 1)}`;
+  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${Math.floor(world.grid.edits / 1)}`;
   if (e.kind !== 'marathon') return `busy:${bidBlocker(world, 'marathon')}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
-  const spots = raceSpots(world);
-  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${bigSessionOn(world)}:${e.medal}:${Math.floor(world.tick / 2)}:${spots?.crossing}:${spots?.held ? 1 : 0}`;
+  const near = canMoveFinish(world) ? finishLines(finishPreview(world, shownSpot(world)), cityHasStations(world)).join('|') : '';
+  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${bigSessionOn(world)}:${e.medal}:${Math.floor(world.tick / 2)}:${near}`;
+}
+
+/** The spot the card speaks of: where a drag would put the arch, else where it stands. */
+function shownSpot(world: World): number {
+  const d = finishDragAt(world);
+  return d !== null && d >= 0 ? d : finishIndex(world);
+}
+
+/**
+ * What is near an arch, in words: the stations in walking distance (and how many of them no train calls at), and a
+ * warning when few could reach it. For the card and the label that follows the arch while it is dragged.
+ */
+export function finishLines(p: FinishPreview | null, rail = true): string[] {
+  if (!p) return [];
+  const out: string[] = [];
+  const n = p.stations.length, idle = p.stations.filter((s) => !s.carries).length;
+  // A city with no station hears nothing about stations (it is won by road).
+  if (n > 0) out.push(t('ui.marathon.finish.stations', { n }) + (idle > 0 ? ' ' + t('ui.marathon.finish.idle', { n: idle }) : ''));
+  else if (rail) out.push(t('ui.marathon.finish.noStation'));
+  if (p.few) out.push('⚠ ' + t('ui.marathon.finish.few'));
+  return out;
 }
 
 /** A small map of the route: the roads round it, the course in its colour, the start/finish as a dot. */
@@ -106,6 +129,14 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     where.append(b);
   };
 
+  const rail = cityHasStations(world);
+  // What is near the finish (or where a drag would put it), and Show the finish.
+  const finishPart = (): void => {
+    for (const s of finishLines(finishPreview(world, shownSpot(world)), rail)) line(s);
+    const at = finishTile(world), W = world.grid.width;
+    if (at >= 0) button(right, t('ui.marathon.finish.show'), () => act.show(at % W, Math.floor(at / W)));
+  };
+
   if (!e || e.kind !== 'marathon') {
     line(t('ui.marathon.offer', { days: def.prepDays }));
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
@@ -135,7 +166,8 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     }
   } else if (e.phase === 'preparing') {
     for (const target of bigEventTargets(world) ?? []) line((target.done ? '✓ ' : '○ ') + t('ui.marathon.target.' + target.key));
-    line(t('ui.marathon.hint'));
+    line(t('ui.marathon.hint') + (rail ? ' ' + t('ui.marathon.rail') : ''));
+    finishPart();
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
     right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), t('ui.marathon.daysLeft', { n: days, min: realMinutes(days) })));
     button(right, t('ui.marathon.start'), act.start, readyToStart(world));
@@ -149,24 +181,16 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
       if (st.track) colorMedals(line(st.track.text), [st.track.medal]);
       if (st.score) line(st.score);
       if (st.medals && st.medals.text !== st.track?.text) colorMedals(line(st.medals.text), st.medals.won);   // not twice in the break
+      if (st.info) line(st.info);
     }
-    // What holds the race back, to look at (and fix in the break): the busiest crossing, and the held-up homes.
-    const spots = raceSpots(world), W = world.grid.width;
-    if (spots && spots.crossing >= 0 && spots.crossingCars >= 1) {
-      line(t('ui.marathon.crossing', { n: Math.round(spots.crossingCars).toLocaleString('en-US') }));
-      button(right, t('ui.marathon.showCrossing'), () => act.show(spots.crossing % W, Math.floor(spots.crossing / W)));
-    }
-    if (spots?.held) {
-      line(t('ui.marathon.heldSpot'));
-      const at = spots.held;
-      button(right, t('ui.marathon.showHeld'), () => act.show(Math.round(at.x), Math.round(at.y)));
-    }
+    // The break (or before the first wave): the finish may move for the next wave.
+    if (canMoveFinish(world)) { line(t('ui.marathon.finish.breakMove')); finishPart(); }
   } else {
     if (e.medal === null) line(t('ui.marathon.calledOff'));
     else {
       colorMedals(line(t('ui.marathon.result', { medal: t('ui.fair.medal.' + e.medal) })), [e.medal]);
       line(t('ui.eventResult.pc', { pc: pcAmount(e.pcReward) }));
-      if (e.cause) line(t('ui.marathon.cause.' + (e.cause === 'held' || e.cause === 'crossed' ? e.cause : 'coped')));
+      if (e.cause) line(t('ui.marathon.cause.' + (e.cause === 'reach' || e.cause === 'way' ? e.cause : 'coped')) + (rail && (e.cause === 'reach' || e.cause === 'way') ? ' ' + t('ui.marathon.rail') : ''));
     }
   }
   row.append(icon, text, right);

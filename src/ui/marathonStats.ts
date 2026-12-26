@@ -2,12 +2,14 @@
 // graphics' marathonPinAt, by the start/finish) and the same Inspect rows (on any course tile) show it.
 //
 //   Preparing  the days to the race, and real minutes.
-//   A wave     "Wave 1 of 2 · 40 s left", spectators out, residents held up, the medal it is on track for, three gauges.
-//   The break  "Break · wave 2 in 50 s", and the wave just over's gauges and medal: what to fix before the next.
+//   A wave     "Wave 1 of 2 · 40 s left", spectators out, residents held up, the medal it is on track for, two gauges
+//              (spectators in, the jam at the finish), and held up and crossing as information.
+//   The break  "Break · wave 2 in 50 s", and the wave just over's gauges and medal: what to fix (move the finish) before the next.
 
 import type { World } from '../sim/World';
 import { bigEventDef, bigSessionOn, sessionSeats, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
-import { MARATHON, tallyCross, tallyFill, tallyHeld, waveMedal } from '../sim/marathon';
+import { MARATHON, tallyCross, tallyCrowdJam, tallyFill, tallyHeld, waveMedal } from '../sim/marathon';
+import { eventOn } from '../sim/eventDays';
 import { BALANCE } from '../data/balance';
 import { t } from '../i18n';
 import { gauge, type FairGauge, type FairStats } from './fairStats';
@@ -19,13 +21,12 @@ const pct1 = (x: number): string => (x * 100).toFixed(1) + '%';
 /** Real minutes at 1× for some game days. */
 export const realMinutes = (days: number): number => Math.max(1, Math.round(days * BALANCE.ticksPerDay / TICKS_PER_SECOND / 60));
 
-/** A wave's three gauges: spectators in, residents held up, traffic still crossing the course. */
+/** A wave's two gauges, what its medal is: spectators in (a minimum) and the finish crowd's jam. */
 export function waveGauges(tal: SessionTally): FairGauge[] {
-  const { gold: g, silver: s } = MARATHON.medals, fill = tallyFill(tal), held = tallyHeld(tal), cross = tallyCross(tal);
+  const { gold: g, silver: s } = MARATHON.medals, fill = tallyFill(tal), jam = tallyCrowdJam(tal);
   return [
     gauge(t('ui.marathon.gauge.in'), pct(fill), fill, 0, s.fill, g.fill, 1),
-    gauge(t('ui.marathon.gauge.held'), pct1(held), held, 2 * s.held, s.held, g.held, 0),
-    gauge(t('ui.marathon.gauge.cross'), pct(cross), cross, Math.min(1, 2 * s.cross), s.cross, g.cross, 0),
+    gauge(t('ui.marathon.gauge.jam'), pct(jam), jam, Math.min(1, 2 * s.jam), s.jam, g.jam, 0),
   ];
 }
 
@@ -38,20 +39,23 @@ export function marathonStats(world: World): FairStats | null {
     return { head: t('ui.marathon.daysLeft', { n: days, min: realMinutes(days) }) };
   }
   const tal = e.tallies[e.session], out: FairStats = { head: '' };
-  const judged = (x: SessionTally | undefined) => !!x && (x.seen ?? 0) > MARATHON.settlePasses;
+  const judged = (x: SessionTally | undefined) => !!x && (x.seen ?? 0) > (x.skipped ?? MARATHON.settlePasses);
   if (tal && tal.start >= 0 && bigSessionOn(world)) {
     const ticks = def.sessions[e.session].ticks, left = Math.max(0, tal.start + ticks - world.tick);
     out.head = t('ui.marathon.waveHead', { n: e.session + 1, of: def.sessions.length }) + ' · ' + t('ui.fair.secondsLeft', { n: Math.ceil(left / TICKS_PER_SECOND) });
     out.visitors = t('ui.marathon.spectators', { n: num(visitorsShown(world)), seats: num(sessionSeats(world, def)) });
     if (Math.round(tal.heldNow ?? 0) > 0) out.stuck = t('ui.marathon.held', { n: num(tal.heldNow ?? 0) });
     out.progress = Math.min(1, 1 - left / ticks);
+  } else if (e.session === 0 && world.tick >= e.nextStart && eventOn(world)) {
+    out.head = t('ui.marathon.waitGame');   // wave 1 is due but waits for the stadium game under way
   } else {
     out.head = t('ui.marathon.breakHead', { n: e.session + 1, s: Math.max(0, Math.ceil((e.nextStart - world.tick) / TICKS_PER_SECOND)) });
   }
   const shown = out.progress !== undefined ? tal : e.tallies[e.session - 1];   // in the break, what to fix: the wave just over
   if (judged(shown)) {
     out.gauges = waveGauges(shown!);
-    out.score = t('ui.marathon.score', { fill: pct(tallyFill(shown!)), held: pct1(tallyHeld(shown!)), cross: pct(tallyCross(shown!)) });
+    out.score = t('ui.marathon.score', { fill: pct(tallyFill(shown!)), jam: pct(tallyCrowdJam(shown!)) });
+    out.info = t('ui.marathon.info', { held: pct1(tallyHeld(shown!)), cross: pct(tallyCross(shown!)) });
   }
   if (out.progress !== undefined && judged(tal)) {
     const medal = waveMedal(tal);

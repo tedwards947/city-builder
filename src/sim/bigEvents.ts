@@ -89,6 +89,8 @@ export interface BigEventDef {
    * Its venueKinds are empty; it starts when there are doors, and has no lift.
    */
   doors?: (world: World) => number[];
+  /** Each door's share of the places (same order as `doors`, summing to 1); equal shares when left out. */
+  doorShares?: (world: World, doors: readonly number[]) => number[];
   /** Tiles the bulldozer must leave while the event is running, besides a venue's (the marathon's course). */
   held?: (world: World, i: number) => boolean;
   /** Each tick while preparing (the marathon mends a course the player broke). */
@@ -139,6 +141,13 @@ export interface SessionTally {
   crossNow?: number;
   /** The marathon: the share of the traffic on the streets round the course over capacity, summed over the judged passes. */
   streetJamSum?: number;
+  /** The marathon: spectators in as a share of those who could have a place, summed over the judged passes. */
+  fillSum?: number;
+  /** The marathon: the pass on which the crowd was sized (fanK set), and the passes not judged as settling. */
+  sizedAt?: number;
+  skipped?: number;
+  /** The marathon's finish crowd (a trial): its own jam round the finish, summed over the judged passes. */
+  crowdJamSum?: number;
   medal: Medal | null;
 }
 
@@ -183,13 +192,22 @@ export interface BigEventState {
   courseBefore?: number;
   /** The marathon, a tuning trial (the runner only, no tool yet): course tiles with a marshal, crossed at MARATHON.marshalCost. */
   marshals?: number[];
+  /**
+   * The marathon: the map tile the finish arch stands on, one of the course's finish spots (marathon.ts finishSpots).
+   * Left out, or no longer a spot (the course was mended under it), the nearest spot is used (finishIndex).
+   */
+  finish?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
-export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed';
+export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed' | 'reach';
 
 /** The last event of a kind the city held: when it ended and how it went. */
-export interface BigEventRecord { tick: number; medal: Medal | null; held: number }
+export interface BigEventRecord {
+  tick: number; medal: Medal | null; held: number;
+  /** What was left of its payoff (BigEventState.payoffUntil and its lift) when the city bid for another kind: it runs on. */
+  payoff?: { until: number; liftX: number; liftY: number; lift: boolean };
+}
 
 const ticksPerDay = () => BALANCE.ticksPerDay;
 const defs = new Map<BigEventKind, BigEventDef>();
@@ -223,7 +241,7 @@ export function bidBlocker(world: World, kind: BigEventKind): BidBlocker | null 
   const def = defs.get(kind);
   if (!def || (def.debugOnly && !debugOn)) return 'unknown';
   if (world.tutorial) return 'tutorial';
-  if (world.bigEvent) return 'running';
+  if (world.bigEvent && world.bigEvent.phase !== 'done') return 'running';   // one that is over only has its payoff left: it runs on (keepPayoff)
   if (world.stats.population < def.minPopulation) return 'population';
   if (repeatWaitDays(world, def) > 0) return 'wait';
   if (world.budget.money < def.bidMoney(world)) return 'money';
@@ -245,9 +263,17 @@ export function bidBigEvent(world: World, kind: BigEventKind, choice?: unknown):
   if (def.onBid && !def.onBid(world, state, choice)) return false;
   world.budget.money -= money;
   changePc(world, -pc, 'bigEvent');
+  keepPayoff(world);
   world.bigEvent = state;
   world.events.emit('bigEventBid', { kind, deadlineTick: world.bigEvent.deadlineTick, money, pc });
   return true;
+}
+
+/** The event that is over makes room for the next: the rest of its payoff moves to its record, so nothing won is lost. */
+function keepPayoff(world: World): void {
+  const e = world.bigEvent, rec = e && world.bigEventLog[e.kind];
+  if (!e || !rec || e.phase !== 'done' || e.medal === null || world.tick >= e.payoffUntil) return;
+  rec.payoff = { until: e.payoffUntil, liftX: e.liftX, liftY: e.liftY, lift: e.lift !== false };
 }
 
 // ── Venues ───────────────────────────────────────────────────────────────────
@@ -437,7 +463,7 @@ export function visitorsIn(world: World): number {
   const e = world.bigEvent;
   if (!e || !world.traffic || !bigSessionOn(world)) return 0;
   const def = defs.get(e.kind)!;
-  return servedAtDoors(bigEventVenue(world, def).roads, world.traffic.event.field, sessionSeats(world, def));
+  return served(world, def, world.traffic.event.field);
 }
 
 // Visitors for the screen (the card, the pin, Inspect): taken after each whole traffic round, so a read while a round
@@ -448,8 +474,20 @@ onTrafficRound((world, data) => {
   const e = world.bigEvent;
   if (!e || !bigSessionOn(world)) { shownVisitors.set(world, 0); return; }
   const def = defs.get(e.kind)!;
-  shownVisitors.set(world, servedAtDoors(bigEventVenue(world, def).roads, data.event.field, sessionSeats(world, def)));
+  shownVisitors.set(world, served(world, def, data.event.field));
 });
+
+/**
+ * Visitors in the places: at a venue, its share of its gates (servedAtDoors); at an event's own doors (the marathon's,
+ * which no building shares, and may have unequal shares) each door's arrivals up to its places.
+ */
+function served(world: World, def: BigEventDef, field: { doorLoad: Float32Array; doorCap: Float32Array }): number {
+  const { roads } = bigEventVenue(world, def);
+  if (!def.doors) return servedAtDoors(roads, field, sessionSeats(world, def));
+  let n = 0;
+  for (const ri of roads) n += Math.min(field.doorLoad[ri], field.doorCap[ri]);
+  return n;
+}
 
 /** Visitors in the seats after the last whole traffic round, for the screen (0 between sessions). */
 export function visitorsShown(world: World): number {
@@ -676,21 +714,36 @@ function holdStadium(world: World, def: BigEventDef): void {
 
 // ── Rewards ──────────────────────────────────────────────────────────────────
 
-/** Visitor spending × this: exactly 1 with no event payoff running. */
-export function bigEventSpendingMult(world: World): number {
+interface Payoff { def: BigEventDef; medal: Medal; x: number; y: number; lift: boolean }
+
+/** The payoffs running now: the event that just ended, and any before it that still had time left at the next bid. */
+function payoffs(world: World): Payoff[] {
+  const out: Payoff[] = [];
   const e = world.bigEvent;
-  if (!e || e.phase !== 'done' || e.medal === null || world.tick >= e.payoffUntil) return 1;
-  return defs.get(e.kind)?.rewards[e.medal].spending ?? 1;
+  if (e && e.phase === 'done' && e.medal !== null && world.tick < e.payoffUntil) {
+    const def = defs.get(e.kind);
+    if (def) out.push({ def, medal: e.medal, x: e.liftX, y: e.liftY, lift: e.lift !== false });   // false: no venue when it ended, so no lift (never on the map's corner)
+  }
+  for (const kind in world.bigEventLog) {
+    const rec = world.bigEventLog[kind as BigEventKind]!, def = defs.get(kind as BigEventKind), p = rec.payoff;
+    if (def && p && rec.medal !== null && world.tick < p.until) out.push({ def, medal: rec.medal, x: p.liftX, y: p.liftY, lift: p.lift });
+  }
+  return out;
 }
 
-/** The land value lift round the venue while the payoff runs, or null. */
+/** Visitor spending × this: exactly 1 with no event payoff running; with two, the better one (they don't add up). */
+export function bigEventSpendingMult(world: World): number {
+  return payoffs(world).reduce((best, p) => Math.max(best, p.def.rewards[p.medal].spending), 1);
+}
+
+/** The land value lift round the venue while the payoff runs (with two, the bigger), or null. */
 export function bigEventLift(world: World): { x: number; y: number; amount: number; radius: number } | null {
-  const e = world.bigEvent;
-  if (!e || e.phase !== 'done' || e.medal === null || world.tick >= e.payoffUntil) return null;
-  const def = defs.get(e.kind);
-  const amount = def?.rewards[e.medal].lift ?? 0;
-  if (e.lift === false) return null;   // no venue when it ended: no lift (never on the map's corner)
-  return def && amount > 0 ? { x: e.liftX, y: e.liftY, amount, radius: def.liftRadius } : null;
+  let best: { x: number; y: number; amount: number; radius: number } | null = null;
+  for (const p of payoffs(world)) {
+    const amount = p.lift ? p.def.rewards[p.medal].lift : 0;
+    if (amount > (best?.amount ?? 0)) best = { x: p.x, y: p.y, amount, radius: p.def.liftRadius };
+  }
+  return best;
 }
 
 /** The lift at tile (x, y): `amount` at the venue's middle, fading to 0 at `radius`. */
@@ -706,7 +759,8 @@ addDoorProvider((world, market, add) => {
   const def = defs.get(world.bigEvent!.kind)!;
   const { roads } = bigEventVenue(world, def);
   const seats = sessionSeats(world, def);
-  for (const ri of roads) add(ri, seats / roads.length);
+  const shares = def.doorShares?.(world, roads);
+  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length)));
 });
 
 // The market's scale: a session's (× its fanScale) while one is on, else the stadium's (sim/eventDays.ts).

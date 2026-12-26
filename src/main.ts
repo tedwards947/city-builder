@@ -94,8 +94,9 @@ import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
-import { marathonCard, marathonCardSig, marathonCardShown } from './ui/MarathonCard';
-import { setMarathonChoosing, setMarathonPicked, marathonOffers } from './sim/marathon';
+import { marathonCard, marathonCardSig, marathonCardShown, finishLines } from './ui/MarathonCard';
+import { setMarathonChoosing, setMarathonPicked, marathonOffers, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations, marathonView } from './sim/marathon';
+import { dragHeight } from './render/clay/marathonDrag';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
 import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
@@ -246,6 +247,9 @@ if (DEBUG) {
     /** The renderer: `renderer.structures.bytes` / `.peakBytes` is the standing layer's memory (debug, for measuring). */
     renderer,
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
+    /** The marathon's finish arch: its map tile (−1 with none), and the drawn tile size (for finding it on screen). */
+    finishTile: () => finishTile(state.world),
+    tileSize: TILE_SIZE,
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
     mergeLot: (tx: number, ty: number, shape: LotShape = 'square') => mergeLot(state.world, tx, ty, true, shape),
     /**
@@ -380,6 +384,18 @@ function showRoutes(routes: readonly (readonly number[])[], always: boolean): vo
   }
   const pad = 3;
   camera.fitInto(x0 - pad, y0 - pad, x1 + 1 + pad, y1 + 1 + pad, area);
+  state.world.grid.markDirty(0, 0);
+}
+/**
+ * Centre tile (x, y) in the part of the screen the panels and the toolbar leave clear, at the zoom as it is (the
+ * marathon's Show the finish). With too little room beside the Requests panel (a phone), the panel closes first.
+ */
+function showClear(x: number, y: number): void {
+  let area = requestsFreeArea();
+  if (area.right - area.left < 120 || area.bottom - area.top < 120) { requestLog.close(); area = requestsFreeArea(); }
+  const p = Projection.tileToWorld(x + 0.5, y + 0.5);
+  camera.x = p.x - (area.left + area.right) / (2 * camera.zoom);
+  camera.y = p.y - (area.top + area.bottom) / (2 * camera.zoom);
   state.world.grid.markDirty(0, 0);
 }
 /** The camera as it was before the Land view, to put back on leaving (and what a save records meanwhile). */
@@ -925,6 +941,50 @@ const input = new InputController(
   () => roadMode,
   () => zoneMode,
 );
+// The marathon's finish arch (debug only, as the marathon is): pressed while it may move (preparing, the break), it
+// follows the pointer along the course, snapping to the finish spots, with a label over it saying what is near
+// (stations in walking distance, few could reach it); it is put down where the pointer lifts, or stays put if there
+// is no spot there. Within about a finger's width of the arch (a mouse: a little less), at any zoom.
+const finishTip = document.createElement('div');
+finishTip.className = 'toast info mara-drag-tip';
+finishTip.hidden = true;
+document.body.appendChild(finishTip);
+function showFinishTip(): void {
+  const w = state.world, k = finishDragAt(w), tiles = courseOf(w);
+  if (k === null || !tiles) { finishTip.hidden = true; return; }
+  const at = k >= 0 ? tiles[k] : finishTile(w), W = w.grid.width;
+  if (at < 0) { finishTip.hidden = true; return; }
+  const words = k >= 0 ? finishLines(finishPreview(w, k), cityHasStations(w)) : ['⚠ ' + t('ui.marathon.finish.noSpot')];
+  finishTip.replaceChildren(...words.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+  // Above the arch, clear of the finger; kept on the screen (below the arch if there is no room above).
+  finishTip.hidden = false;
+  // Over the drag art (render/clay/marathonDrag.ts): the badge arch at the spot, or the "can't drop" badge at the pointer.
+  const spot = k >= 0 ? at : (marathonView(w)?.finish?.pointer ?? at), ts = TILE_SIZE * camera.zoom;
+  const r = canvas.getBoundingClientRect(), p = camera.worldToScreen((spot % W + 0.5) * TILE_SIZE, (Math.floor(spot / W) + 0.5) * TILE_SIZE);
+  const tw = finishTip.offsetWidth, th = finishTip.offsetHeight, x = r.left + p.sx, y = r.top + p.sy;
+  const above = y - dragHeight(ts, k >= 0) - th, top = above >= 8 ? above : y + ts / 2 + 40;
+  finishTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
+  finishTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
+}
+input.grab = (sx, sy, touch) => {
+  const w = state.world;
+  if (!canMoveFinish(w)) return null;
+  const at = finishTile(w);
+  if (at < 0) return null;
+  const W = w.grid.width, H = w.grid.height, { tx, ty } = camera.screenToTile(sx, sy);
+  const reach = Math.max(1, Math.ceil((touch ? 28 : 18) / (TILE_SIZE * camera.zoom)));
+  if (Math.max(Math.abs(tx - at % W), Math.abs(ty - Math.floor(at / W))) > reach) return null;
+  const idx = (p: { tx: number; ty: number }) => Math.max(0, Math.min(H - 1, p.ty)) * W + Math.max(0, Math.min(W - 1, p.tx));
+  const end = (): void => { setFinishDrag(w, null); finishTip.hidden = true; canvas.style.cursor = ''; };
+  setFinishDrag(w, at);
+  canvas.style.cursor = 'grabbing';
+  showFinishTip();
+  return {
+    move: (p) => { setFinishDrag(w, idx(p)); showFinishTip(); },
+    drop: (p) => { end(); state.scheduler.finishTick(); moveFinish(w, idx(p)); },   // no spot near: the arch stays
+    cancel: end,
+  };
+};
 // Focus markers (sim/markers.ts), ?debug=true only: the Focus tool and the bulldozer edit them,
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
 const markerPanel = DEBUG ? new MarkerPanel({
@@ -981,7 +1041,7 @@ requestLog.extraCard = {
     const marathon = marathonCard(w, {
       bid: (size) => { state.scheduler.finishTick(); bidBigEvent(state.world, 'marathon', size); },
       start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
-      show: (x, y) => focusArea({ x0: x - 2, y0: y - 2, x1: x + 2, y1: y + 2 }),
+      show: (x, y) => showClear(x, y),
       pick: (k, tapped) => {
         setMarathonPicked(state.world, k);
         const r = k >= 0 ? marathonOffers(state.world)[k] : undefined;
@@ -2036,7 +2096,7 @@ function updatePanels(now: number): void {
   requestLogState.open = state.world.politics.requests.length;
   requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world, DEBUG);
   // The marathon's route choice is open while its offer shows in the open Requests panel (the art draws the offers then).
-  const choosingNow = requestLog.isOpen && !state.world.bigEvent && marathonCardShown(state.world, DEBUG);
+  const choosingNow = requestLog.isOpen && (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world, DEBUG);
   setMarathonChoosing(state.world, choosingNow);
   // The card just opened on the offers: show all three beside the panel. Closed: the zoom limit goes back.
   if (choosingNow && !marathonChoosing) queueMicrotask(() => showRoutes(marathonOffers(state.world).map((r) => r.tiles), true));
