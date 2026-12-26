@@ -38,7 +38,7 @@ export function marathonStats(world: World): FairStats | null {
     return { head: t('ui.marathon.daysLeft', { n: days, min: realMinutes(days) }) };
   }
   const tal = e.tallies[e.session], out: FairStats = { head: '' };
-  const judged = (x: SessionTally | undefined) => !!x && (x.seen ?? 0) > MARATHON.settlePasses;
+  const judged = (x: SessionTally | undefined) => !!x && (x.seen ?? 0) > (x.skipped ?? MARATHON.settlePasses);
   if (tal && tal.start >= 0 && bigSessionOn(world)) {
     const ticks = def.sessions[e.session].ticks, left = Math.max(0, tal.start + ticks - world.tick);
     out.head = t('ui.marathon.waveHead', { n: e.session + 1, of: def.sessions.length }) + ' · ' + t('ui.fair.secondsLeft', { n: Math.ceil(left / TICKS_PER_SECOND) });

@@ -132,10 +132,10 @@ function forNeighbours(i: number, W: number, H: number, f: (n: number) => void):
 
 /** A binary-heap Dijkstra over usable road tiles, reused between calls. */
 class Search {
-  dist: Float32Array; par: Int32Array; seen: Uint32Array; run = 0;
+  dist: Float32Array; par: Int32Array; seen: Uint32Array; steps: Int32Array; run = 0;
   private hk: Float32Array; private hi: Int32Array; private hn = 0;
   constructor(n: number) {
-    this.dist = new Float32Array(n); this.par = new Int32Array(n); this.seen = new Uint32Array(n);
+    this.dist = new Float32Array(n); this.par = new Int32Array(n); this.seen = new Uint32Array(n); this.steps = new Int32Array(n);
     this.hk = new Float32Array(1024); this.hi = new Int32Array(1024);
   }
   reached(i: number): boolean { return this.seen[i] === this.run; }
@@ -160,7 +160,7 @@ class Search {
   flood(from: number, W: number, H: number, ok: Uint8Array, block: Uint8Array | null, cost: Float32Array, limit = Infinity, target = -1): void {
     this.run++; this.hn = 0;
     const run = this.run, dist = this.dist, par = this.par, seen = this.seen;
-    seen[from] = run; dist[from] = 0; par[from] = -1;
+    seen[from] = run; dist[from] = 0; par[from] = -1; this.steps[from] = 0;
     this.push(0, from);
     const done = new Set<number>();
     while (this.hn > 0) {
@@ -177,7 +177,7 @@ class Search {
         if (n < 0 || n >= W * H || !ok[n] || (block && block[n])) continue;
         const turn = pc >= 0 && c - pc !== n - c ? R.turn : 0;
         const nd = dist[c] + cost[n] + turn;
-        if (seen[n] !== run || nd < dist[n] - 1e-6) { seen[n] = run; dist[n] = nd; par[n] = c; this.push(nd, n); }
+        if (seen[n] !== run || nd < dist[n] - 1e-6) { seen[n] = run; dist[n] = nd; par[n] = c; this.steps[n] = this.steps[c] + 1; this.push(nd, n); }
       }
     }
   }
@@ -346,7 +346,8 @@ function candidates(c: Ctx, S: number, target: number, out: number[][]): void {
   // From the start, every tile within reach of the first leg.
   search.flood(S, W, H, ok, null, cost, leg * 1.4);
   const reach: { i: number; d: number }[] = [];
-  for (let i = 0; i < N; i++) if (search.reached(i)) reach.push({ i, d: search.dist[i] });
+  const far = (i: number) => (R.busy > 0 ? search.steps[i] : search.dist[i]);   // how far along a leg: tiles when legs follow busy roads
+  for (let i = 0; i < N; i++) if (search.reached(i)) reach.push({ i, d: far(i) });
   const sx = S % W, sy = Math.floor(S / W);
   const firstLegs = new Map<number, number[]>();
   for (let a = 0; a < R.directions; a++) {
@@ -369,7 +370,7 @@ function candidates(c: Ctx, S: number, target: number, out: number[][]): void {
       search.flood(w1, W, H, ok, block, cost, leg * 1.4);
       let w2 = -1, bq = -Infinity;
       for (let i = 0; i < N; i++) {
-        if (!search.reached(i) || Math.abs(search.dist[i] - leg) > leg * 0.25) continue;
+        if (!search.reached(i) || Math.abs(far(i) - leg) > leg * 0.25) continue;
         // To the chosen side of the first leg, and not back towards the start.
         const rx = i % W - sx, ry = Math.floor(i / W) - sy;
         const q = (rx * -uy + ry * ux) * side;

@@ -201,6 +201,18 @@ export function roadClosure(world: World): RoadClosure | null {
   return c && c.tiles.length > 0 && c.cost > 0 ? c : null;
 }
 
+/**
+ * Walk-in places that are not a building (the marathon's finish, a trial): `tiles` to measure the walk from, `gates` the
+ * roads walkers arrive at. Stations within leisure.event.walk.tiles get walking links to them, as at the stadium.
+ */
+export interface WalkVenue { tiles: readonly number[]; gates: readonly number[] }
+let walkVenueProvider: ((world: World) => readonly WalkVenue[]) | null = null;
+export function setWalkVenues(f: (world: World) => readonly WalkVenue[]): () => void {
+  walkVenueProvider = f;
+  return () => { if (walkVenueProvider === f) walkVenueProvider = null; };
+}
+export function walkVenues(world: World): readonly WalkVenue[] { return walkVenueProvider?.(world) ?? []; }
+
 /** Register when traffic results are held (one provider: the marathon's, from its first wave to its end). */
 export function setTrafficHold(f: (world: World) => boolean): () => void {
   holdProvider = f;

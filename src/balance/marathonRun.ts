@@ -34,8 +34,8 @@ import { decodeSaveFile } from '../persistence/SaveFile';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
-import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyShare } from '../sim/bigEvents';
-import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam } from '../sim/marathon';
+import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyWalk } from '../sim/bigEvents';
+import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam, tallyCrowdJam, tallyFill, finishDoors } from '../sim/marathon';
 import { marathonOffers } from '../sim/marathonRoutes';
 import { pcCap } from '../sim/politics';
 import { MARATHON_ROUTES, type RouteSize } from '../sim/marathonRoutes';
@@ -170,15 +170,21 @@ export interface MarathonRunOptions {
   shutInWeight?: number;
   /** Trial: route legs follow busy roads (MARATHON_ROUTES.busy). */
   busy?: number;
+  /** Trial D, the finish-line crowd: the share of the places at the finish, the crowd × the fair's (wave 1 its day 2, wave 2 its day 3), and the medal by the crowd's jam. */
+  finish?: number;
+  crowd?: number;
+  scoreCrowd?: boolean;
 }
 
-export interface MarathonWave { medal: string | null; fill: number; held: number; cross: number; jam: number }
+export interface MarathonWave { medal: string | null; fill: number; held: number; cross: number; jam: number; crowdJam: number; walk: number }
 export interface MarathonRunResult {
   pop: number; route: RouteSize; tiles: number; load: number;
   /** The city's money in the save (what a player has to spend on fixes), before the runner tops it up. */
   money: number;
   waves: MarathonWave[]; medal: string | null; cause?: string; pc: number; pcCap: number;
   fixes: Record<string, unknown>; ms: number; error?: string;
+  /** Doors at the finish (trial D), 0 without a finish crowd. */
+  finish?: number;
 }
 
 /** Load a save's text (a .citysave.json) as a world. */
@@ -196,6 +202,69 @@ function swap(world: World, to: RouteSize | null): Record<string, unknown> {
   if (!r) return { error: 'no route of that size' };
   e.course = { size: r.size, tiles: [...r.tiles], load: e.course.load };
   return { to: r.size, tiles: r.tiles.length };
+}
+
+/** Trial D: every street within MARATHON.finishRing tiles of the finish doors widened to an avenue (the course itself too: it is open between the waves). */
+function widenFinish(world: World): number {
+  const W = world.grid.width, H = world.grid.height, L = world.layers, R = MARATHON.finishRing;
+  const near = new Set<number>();
+  for (const d of finishDoors(world)) {
+    const x = d % W, y = Math.floor(d / W);
+    for (let yy = Math.max(0, y - R); yy <= Math.min(H - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(W - 1, x + R); xx++) if (L.roadClass[yy * W + xx] === ROAD_STREET) near.add(yy * W + xx);
+  }
+  let n = 0;
+  for (const i of near) if (new BuildRoadCommand(i % W, Math.floor(i / W), ROAD_AVENUE).execute(world)) n++;
+  return n;
+}
+
+/**
+ * Trial D: a station within walking distance of the finish (leisure.event.walk.tiles, as at the fair) on a line of its
+ * own to the densest housing 25–50 tiles away, on open land where it can.
+ */
+function finishStation(world: World): Record<string, unknown> {
+  const fin = finishDoors(world), W = world.grid.width, H = world.grid.height, L = world.layers;
+  if (fin.length === 0) return { error: 'no finish' };
+  const fx = Math.round(fin.reduce((s, d) => s + (d % W), 0) / fin.length), fy = Math.round(fin.reduce((s, d) => s + Math.floor(d / W), 0) / fin.length);
+  const walk = BALANCE.leisure.event.walk.tiles, on = new Set(courseOf(world) ?? []);
+  const access = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && (L.roadClass[y * W + x] === ROAD_STREET || L.roadClass[y * W + x] === ROAD_AVENUE);
+  const place = (px: number, py: number, R: number): { x: number; y: number } | null => {
+    for (const open of [true, false]) for (let r = 0; r <= R; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
+      if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || x < 3 || y < 3 || x >= W - 3 || y >= H - 3) continue;
+      const i = y * W + x;
+      if (L.roadClass[i] !== 0 || L.building[i] !== 0 || on.has(i) || (L.rail[i] & RAIL_SUBWAY)) continue;
+      if (open ? L.devLevel[i] > 0 || L.terrain[i] === 1 : L.zone[i] === 0) continue;
+      if (!(access(x + 1, y) || access(x - 1, y) || access(x, y + 1) || access(x, y - 1))) continue;
+      if ((L.rail[i - 1] & RAIL_SUBWAY) || (L.rail[i + 1] & RAIL_SUBWAY) || (L.rail[i - 2] & RAIL_SUBWAY) || (L.rail[i + 2] & RAIL_SUBWAY)) continue;
+      new BulldozeCommand(x, y).execute(world);
+      if (world.placeBuilding(x, y, BUILDING_SUBWAY_STATION, 0)) return { x, y };
+    }
+    return null;
+  };
+  // The densest housing 25–50 tiles from the finish.
+  let best: { x: number; y: number; s: number } | null = null;
+  for (let y = 8; y < H - 8; y += 3) for (let x = 8; x < W - 8; x += 3) {
+    const d = Math.abs(x - fx) + Math.abs(y - fy);
+    if (d < 25 || d > 50) continue;
+    let s2 = 0;
+    for (let yy = y - 7; yy <= y + 7; yy++) for (let xx = x - 7; xx <= x + 7; xx++) { const i = yy * W + xx; if (L.zone[i] === ZONE_R) s2 += L.devLevel[i]; }
+    if (!best || s2 > best.s) best = { x, y, s: s2 };
+  }
+  const money0 = world.budget.money, subwayBefore = L.rail.map((v) => v & RAIL_SUBWAY);
+  world.budget.money = 1e12;
+  const a = place(fx, fy, walk - 1), b = best ? place(best.x, best.y, 6) : null;
+  if (!a || !b) { world.budget.money = money0; return { error: 'noStations', a, b }; }
+  const [p, q] = a.x <= b.x ? [a, b] : [b, a];
+  // Track from the west station's east end to the east station's west end, then along y.
+  let x = p.x + 2, y = p.y, ok = true;
+  const lay = (tx: number, ty: number) => { const i = ty * W + tx; if (L.rail[i] & RAIL_SUBWAY) return true; return world.layTrack(tx, ty, RAIL_SUBWAY); };
+  ok = lay(x, y);
+  while (ok && x !== q.x - 2) { x += Math.sign(q.x - 2 - x); ok = lay(x, y); }
+  while (ok && y !== q.y) { y += Math.sign(q.y - y); ok = lay(x, y); }
+  const B = BALANCE as unknown as { rail: { track: Record<number, { cost: number }> }; buildings: Record<number, { cost: number }> };
+  const tiles = L.rail.reduce((n, v, i) => n + ((v & RAIL_SUBWAY) && !subwayBefore[i] ? 1 : 0), 0);
+  const cost = Math.round(tiles * (B.rail.track?.[RAIL_SUBWAY]?.cost ?? 0) + 2 * (B.buildings?.[BUILDING_SUBWAY_STATION]?.cost ?? 0) + (1e12 - world.budget.money));
+  world.budget.money = money0 - cost;
+  return { finishStation: `${a.x},${a.y}`, homeStation: `${b.x},${b.y}`, track: ok, tiles, cost };
 }
 
 /** Raise the avenues near the course to highways. Returns how many tiles. */
@@ -339,6 +408,8 @@ function applyFix(world: World, fix: string, info: Record<string, unknown>): voi
   else if (fix === 'parallel') what = parallel(world);
   else if (fix === 'highway') what = highway(world);
   else if (fix === 'open') what = ring(world, false, true);
+  else if (fix === 'fwiden') what = widenFinish(world);
+  else if (fix === 'fstation') what = finishStation(world);
   else if (fix === 'swap' || fix === 'swapshort' || fix === 'swapmedium' || fix === 'swaplong') what = swap(world, fix === 'swap' ? null : fix.slice(4) as RouteSize);
   else what = 'unknown fix';
   info[fix] = { what, cost: Math.round(money - world.budget.money), pc: Math.round(1e6 - world.budget.politicalCapital) };
@@ -353,6 +424,15 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
   const shippedLoad = MARATHON_ROUTES.weight.load, shippedSessions = MARATHON_DEF.sessions;
   const shippedInside = MARATHON_ROUTES.weight.inside, shippedOnly = MARATHON_ROUTES.weight.onlyRoad;
   const shippedBusy = MARATHON_ROUTES.busy;
+  const shippedFinish = MARATHON.finishShare, shippedScore = MARATHON.scoreBy, shippedSeats = MARATHON_DEF.seats;
+  if (opt.finish !== undefined) MARATHON.finishShare = opt.finish;
+  if (opt.scoreCrowd) MARATHON.scoreBy = 'crowd';
+  if (opt.crowd !== undefined) {
+    // The fair's places: 0.81 × population^0.59 on day 1, × 1.5 on day 2 and × 2 on day 3.
+    const X = opt.crowd;
+    (MARATHON_DEF as { seats: typeof shippedSeats }).seats = (w) => Math.max(300, Math.round(0.81 * Math.pow(Math.max(0, w.stats.population), 0.59)));
+    (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions.map((s, k) => ({ ...s, size: (k === 0 ? 1.5 : 2) * X }));
+  }
   if (opt.busy !== undefined) MARATHON_ROUTES.busy = opt.busy;
   if (opt.shutInWeight !== undefined) { MARATHON_ROUTES.weight.inside = shippedInside * opt.shutInWeight; MARATHON_ROUTES.weight.onlyRoad = shippedOnly * opt.shutInWeight; }
   if (opt.loadWeight !== undefined) MARATHON_ROUTES.weight.load = opt.loadWeight;
@@ -380,6 +460,7 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     sim.tick(2 * BALANCE.transit.flowInterval);   // the city takes the fixes in before the gun
     startBigEvent(world);
     const e = world.bigEvent!;
+    out.finish = finishDoors(world).length;
     let fixed = inBreak.length === 0, guard = 0;
     waveOneVolume = null;
     while (world.bigEvent === e && e.phase === 'running' && guard++ < 5000) {
@@ -392,7 +473,8 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
       if (!fixed && e.session === 1 && e.tallies[1].start < 0) { for (const f of inBreak) applyFix(world, f, out.fixes); fixed = true; }
       sim.tick(1);
     }
-    out.waves = e.tallies.map((t) => ({ medal: t.medal, fill: tallyShare(t), held: tallyHeld(t), cross: tallyCross(t), jam: tallyStreetJam(t) }));
+    out.waves = e.tallies.map((t) => ({ medal: t.medal, fill: tallyFill(t), held: tallyHeld(t), cross: tallyCross(t), jam: tallyStreetJam(t), crowdJam: tallyCrowdJam(t), walk: tallyWalk(t) }));
+
     out.medal = e.medal; out.cause = e.cause; out.pc = e.pcReward; out.ms = Date.now() - t0;
     return out;
   } finally {
@@ -401,6 +483,8 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     MARATHON_ROUTES.weight.load = shippedLoad;
     MARATHON_ROUTES.weight.inside = shippedInside; MARATHON_ROUTES.weight.onlyRoad = shippedOnly;
     MARATHON_ROUTES.busy = shippedBusy;
+    MARATHON.finishShare = shippedFinish; MARATHON.scoreBy = shippedScore;
+    (MARATHON_DEF as { seats: typeof shippedSeats }).seats = shippedSeats;
     (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions;
   }
 }

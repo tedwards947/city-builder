@@ -17,7 +17,7 @@
 import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShown, visitorsIn, type BigEventDef, type BigEventCause, type Medal, type SessionTally } from './bigEvents';
 import { DAYS_PER_YEAR } from './established';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
-import { setRoadClosure, setTrafficHold, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
+import { setRoadClosure, setTrafficHold, setWalkVenues, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
 import { courseIntact, courseLoad, findMarathonRoutes, marathonOffers, mendCourse, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
@@ -63,9 +63,19 @@ export const MARATHON = {
    * the judged passes). Bronze is anything else. Placeholders for part 3's tuning.
    */
   medals: {
-    gold: { fill: 0.75, held: 0.005, cross: 0.15 },
-    silver: { fill: 0.5, held: 0.02, cross: 0.35 },
+    gold: { fill: 0.75, held: 0.005, cross: 0.15, jam: 0.2 },
+    silver: { fill: 0.5, held: 0.02, cross: 0.35, jam: 0.4 },
   },
+  /**
+   * The finish-line crowd (a trial, off as shipped: `finishShare` 0). That share of the places goes to the
+   * `finishDoors` doors nearest the finish (the start/finish tile); the rest stay spread along the course. With
+   * `scoreBy` 'crowd' the medal is the fair's: the crowd's own jam within `finishRing` tiles of the finish (gold at most
+   * `medals.*.jam`) and residents held up; spectators in a minimum, crossing only information.
+   */
+  finishShare: 0,
+  finishDoors: 4,
+  finishRing: 8,
+  scoreBy: 'cross' as 'cross' | 'crowd',
   /** The PC reward × the course's share of the city's road travel at the bid ÷ `loadPar`, kept within [loadMin, loadMax]. */
   loadPar: 0.015,
   loadMin: 0.75,
@@ -101,6 +111,7 @@ export const MARATHON_DEF: BigEventDef = {
   liftRadius: 0,
   debugOnly: true,
   doors: (world) => courseDoors(world),
+  doorShares: (world, doors) => doorShares(world, doors),
   held: (world, i) => world.bigEvent?.phase === 'running' && courseSet(world).has(i),
   preparing: (world) => keepCourse(world),
   onBid: (world, state, choice) => {
@@ -168,6 +179,23 @@ export function courseDoors(world: World): number[] {
   return doors;
 }
 
+/** The doors nearest the finish (the course's first tile), up to finishDoors. */
+export function finishDoors(world: World): number[] {
+  const tiles = courseOf(world), doors = courseDoors(world);
+  if (!tiles || doors.length === 0 || !(M.finishShare > 0)) return [];
+  const W = world.grid.width, f = tiles[0], fx = f % W, fy = Math.floor(f / W);
+  const away = (i: number) => Math.abs(i % W - fx) + Math.abs(Math.floor(i / W) - fy);
+  return [...doors].sort((a, b) => away(a) - away(b) || a - b).slice(0, M.finishDoors);
+}
+
+/** Each door's share of the places: finishShare over the finish doors, the rest over the others (equal with no finish crowd). */
+function doorShares(world: World, doors: readonly number[]): number[] {
+  const finish = new Set(finishDoors(world));
+  if (finish.size === 0 || finish.size === doors.length) return doors.map(() => 1 / doors.length);
+  const rest = doors.length - finish.size;
+  return doors.map((d) => (finish.has(d) ? M.finishShare / finish.size : (1 - M.finishShare) / rest));
+}
+
 /** Whether a wave is on: the course is closed. */
 export function waveOn(world: World): boolean {
   return world.bigEvent?.kind === 'marathon' && bigSessionOn(world);
@@ -186,6 +214,12 @@ setRoadClosure((world) => {
   return tiles ? { tiles, cost: M.closureCost, ...(marshals && marshals.length ? { cheap: marshals, cheapCost: M.marshalCost } : {}) } : null;
 });
 setTrafficHold(marathonHolds);
+// The finish-line crowd (a trial): stations within walking distance of the finish let spectators walk in, as at the fair.
+setWalkVenues((world) => {
+  const tiles = courseOf(world), doors = finishDoors(world);
+  if (!tiles || doors.length === 0 || world.bigEvent?.phase !== 'running') return [];
+  return [{ tiles: [tiles[0]], gates: doors }];
+});
 
 const keptAt = new WeakMap<World, number>();
 
@@ -300,7 +334,11 @@ function judgeWave(world: World, tally: SessionTally): void {
   const data = world.traffic, tiles = courseOf(world), before = beforeTimes(world), e = world.bigEvent;
   if (!data || !tiles || !before || !e) return;
   tally.seen = (tally.seen ?? 0) + 1;
-  if (tally.seen <= M.settlePasses) return;
+  // Settling: the first passes of each wave, and on the first wave the passes before the crowd is sized (its first
+  // pass sets fanK; until then the full fanScale sets out and fills the corners).
+  if (e.fanK !== undefined && tally.sizedAt === undefined) tally.sizedAt = tally.seen;
+  const from = tally.sizedAt !== undefined ? Math.max(M.settlePasses, tally.sizedAt - 1 + M.settlePasses) : M.settlePasses;
+  if (tally.seen <= from) { tally.skipped = tally.seen; return; }
   const L = world.layers, pp = BALANCE.growth.popPerLevel, max = BALANCE.transit.commuteMax, W = world.grid.width;
   let held = 0, hx = 0, hy = 0;
   const { zoned, zonedCount } = world.index;
@@ -326,6 +364,24 @@ function judgeWave(world: World, tally: SessionTally): void {
   const rc = L.roadClass;
   for (const i of streetsNear(world)) { const v = trafficVolume(data, i), cap = roadCapacity(rc[i]); if (!(v > 0) || !(cap > 0)) continue; near += v; over += Math.max(0, v - cap); }
   tally.streetJamSum = (tally.streetJamSum ?? 0) + (near > 0 ? over / near : 0);
+  // The finish crowd's own jam (as the fair's tallyJam): its cars over the road's capacity, as a share of its travel,
+  // on roads within finishRing tiles of the finish; the finish doors may take twice their capacity and weigh as one
+  // tile; scaled by the share who drove (walkers load no road).
+  const fin = finishDoors(world);
+  if (fin.length > 0) {
+    const ev = data.event.volume, gates = new Set(fin), ringTiles = finishRingTiles(world);
+    let crowd = 0, jammed = 0, gateCrowd = 0, gateOver = 0;
+    for (const i of ringTiles) {
+      const v = ev[i]; if (!(v > 0)) continue;
+      const cap = roadCapacity(rc[i]); if (!(cap > 0)) continue;
+      const g = gates.has(i), o = Math.min(v, Math.max(0, trafficVolume(data, i) - cap * (g ? 2 : 1)));
+      if (g) { gateCrowd += v; gateOver += o; } else { crowd += v; jammed += o; }
+    }
+    crowd += gateCrowd / gates.size; jammed += gateOver / gates.size;
+    const walked = Math.max(0, data.rail.eventWalkIn ?? 0), setOut = Math.max(walked, data.event.field.demand);
+    const walkShare = setOut > 0 ? walked / setOut : 0;
+    tally.crowdJamSum = (tally.crowdJamSum ?? 0) + (crowd > 0 ? (jammed / crowd) * (1 - walkShare) : 0);
+  }
   // Spectators in on this pass, against those who set out or were turned back, up to the places.
   const field = data.event.field, seatable = Math.min(field.demand + field.stranded, sessionSeats(world, MARATHON_DEF));
   tally.fillSum = (tally.fillSum ?? 0) + (seatable > 0 ? Math.min(1, visitorsIn(world) / seatable) : 1);
@@ -335,6 +391,25 @@ function judgeWave(world: World, tally: SessionTally): void {
   tally.crossSum = (tally.crossSum ?? 0) + cross;
   spots.set(world, { crossing, crossingCars: most, held: held > 0 ? { x: hx / held, y: hy / held } : null });
 }
+
+const finishCache = new WeakMap<World, { key: string; tiles: number[] }>();
+/** Road tiles within finishRing tiles of the finish doors. */
+function finishRingTiles(world: World): number[] {
+  const fin = finishDoors(world), key = `${fin.join(',')}:${world.grid.edits}`;
+  const c = finishCache.get(world);
+  if (c && c.key === key) return c.tiles;
+  const W = world.grid.width, H = world.grid.height, rc = world.layers.roadClass, R = M.finishRing, out = new Set<number>();
+  for (const d of fin) {
+    const x = d % W, y = Math.floor(d / W);
+    for (let yy = Math.max(0, y - R); yy <= Math.min(H - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(W - 1, x + R); xx++) if (rc[yy * W + xx] !== ROAD_NONE) out.add(yy * W + xx);
+  }
+  const tiles = [...out];
+  finishCache.set(world, { key, tiles });
+  return tiles;
+}
+
+/** The finish crowd's mean jam over the judged passes (the fair's measure). */
+export function tallyCrowdJam(t: SessionTally): number { const n = judgedPasses(t); return n > 0 ? (t.crowdJamSum ?? 0) / n : 0; }
 
 /** Tiles: the streets this near the course count as round it. */
 export const STREET_RING = 4;
@@ -361,7 +436,7 @@ function streetsNear(world: World): number[] {
 export function tallyStreetJam(t: SessionTally): number { const n = judgedPasses(t); return n > 0 ? (t.streetJamSum ?? 0) / n : 0; }
 
 /** Passes judged in a wave (after the settling ones). */
-const judgedPasses = (t: SessionTally) => Math.max(0, (t.seen ?? 0) - M.settlePasses);
+const judgedPasses = (t: SessionTally) => Math.max(0, (t.seen ?? 0) - (t.skipped ?? M.settlePasses));
 /** The mean share of the residents held up over a wave's judged passes. */
 export function tallyHeld(t: SessionTally): number { const n = judgedPasses(t); return n > 0 && t.pop > 0 ? (t.heldSum ?? 0) / n / t.pop : 0; }
 /** The mean share of the course's traffic from before the race still crossing it. */
@@ -378,8 +453,8 @@ export function tallyFill(t: SessionTally): number {
 /** A wave's medal so far. */
 export function waveMedal(t: SessionTally): Medal {
   if (judgedPasses(t) === 0) return 'bronze';
-  const fill = tallyFill(t), held = tallyHeld(t), cross = tallyCross(t);
-  const meets = (g: { fill: number; held: number; cross: number }) => fill >= g.fill && held <= g.held && cross <= g.cross;
+  const fill = tallyFill(t), held = tallyHeld(t), cross = tallyCross(t), jam = tallyCrowdJam(t), crowd = M.scoreBy === 'crowd';
+  const meets = (g: { fill: number; held: number; cross: number; jam: number }) => fill >= g.fill && held <= g.held && (crowd ? jam <= g.jam : cross <= g.cross);
   return meets(M.medals.gold) ? 'gold' : meets(M.medals.silver) ? 'silver' : 'bronze';
 }
 
