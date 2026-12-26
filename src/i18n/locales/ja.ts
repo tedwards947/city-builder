@@ -477,10 +477,10 @@ export const ja: DeepPartial<TranslationSchema> = {
       waveMedal: "ウェーブ{n}：{medal}",
       pays: "報酬 ×{x}",
       finish: {
-        breakMove: "今ならゴールのアーチを動かせます。コースに沿ってドラッグして、次のウェーブに備えましょう。",
+        breakMove: "今ならゴールのアーチを動かせます。コースに沿ってドラッグしてください。",
         stations: "ゴールから歩ける距離の駅：{n}",
         noStation: "ゴールから歩ける距離に駅がありません。",
-        idle: "そのうち{n}駅には列車が停まりません。",
+        stationsIdle: "ゴールから歩ける距離の駅：{n}（うち{idle}駅は利用者なし）",
         few: "このゴールにたどり着ける人はわずかです。",
         noSpot: "ここには置けません。アーチは元の場所のままです。",
         show: "ゴールを見る",
