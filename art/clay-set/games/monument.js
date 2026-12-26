@@ -4,8 +4,9 @@ import { G, paint } from '../fair/clay.js';
 import { M, M2, CR, GR, PAVE } from './calm.js';
 import { q, arch, wreath, cypress, pave } from './parts.js';
 
-/** The dome, for the glint the game draws on it (src/render/clay/monumentArt.ts): its middle, and how far it reaches. */
-export const PLACE={dome:{x:17,z:13.5,y:12.8,r:8.9,h:7.6}};
+/** Nothing on it is drawn by the game (see venue.mjs). */
+export const PLACE={};
+const D={y:12.8,r:8.9,h:7.6};   // the dome
 /** Dome, ribs and the lighter trim. */
 const METAL={gold:['#c08f35','#d9ae55','#e6c67c'],silver:['#8d9aa7','#b0bbc6','#cad2da'],bronze:['#965a36','#b57548','#cb9164']};
 const DARK='#4d463f',LEAF='#5c8a45';
@@ -20,7 +21,7 @@ const make=(k)=>()=>{const g=new G,p=paint(2,2,GR),x=17,z=13.5,m=METAL[k],[a,b,c
   for(let i=0;i<24;i++){const t=Math.PI*2*(i+.5)/24;if(Math.sin(t)<-.1)continue;g.at(x+10.6*Math.cos(t),z+10.6*Math.sin(t),t-Math.PI/2,()=>{arch(g,0,1.5,.08,1.5,3.6,'#a99f8d');arch(g,0,6.9,.08,1.1,1.8,'#a99f8d')})}
   // stepped rings of metal, the ribbed dome, and the ring and ball on top
   g.lathe(x,z,[[10.2,11.4],[10.2,12],[9.6,12],[9.6,12.6],[8.9,12.6],[8.9,12.8]],44,(i,j)=>j%2?b:a);
-  const pr=[],D=PLACE.dome;for(let j=0;j<=9;j++){const t=j/9*1.38;pr.push([D.r*Math.cos(t),D.y+D.h*Math.sin(t)])}g.lathe(x,z,pr,48,i=>i%4==0?b:a);
+  const pr=[];for(let j=0;j<=9;j++){const t=j/9*1.38;pr.push([D.r*Math.cos(t),D.y+D.h*Math.sin(t)])}g.lathe(x,z,pr,48,i=>i%4==0?b:a);
   for(const j of[2,4,6])g.lathe(x,z,[[pr[j][0]+.1,pr[j][1]],[pr[j][0]+.02,pr[j][1]+.35]],48,b);
   g.lathe(x,z,[[1.8,20.1],[1.8,20.8],[1.2,20.8]],18,c);g.cyl(x,z,1.9,.4,a,{y:20,n:18,top:a});g.cyl(x,z,.6,.9,b,{y:20.4,n:10});g.ball(x,21.9,z,.95,c,{n:12,m:8});
   // the porch: steps, six columns, and the pediment with its wreath
