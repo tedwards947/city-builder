@@ -35,4 +35,4 @@ const yard=(g,games)=>{arch(g,X,0,Z+R+.75,8,7,'#3e3732');q(g,X,7.3,Z+R+.8,9,1.5,
   g.crowd(X,64.6,42,3.4,48);for(const x of[5,63])for(const z of[57,62.5])cypress(g,x,z,.85);for(const x of[5,63])cypress(g,x,6,.7);
   const c=games?[BLU,GOLD,RED,BLU]:['#7d3f66','#2f8f8a','#7d3f66','#2f8f8a'];[14,22,44,52].forEach((x,i)=>banner(g,x,65.4,c[i],8,games))};
 const make=(games)=>()=>{const g=new G,p=paint(4,4,GR);g.front=1;pave(p,1.5,1.5,65,65);wall(g);bowl(g,!games);if(games)court(g);else stage(g);awning(g,games?RED:'#2f8f8a',CR);yard(g,games);return[g,p]};
-export const ARENA={sport:make(true),concert:make(false)};
+export const MODEL={sport:make(true),concert:make(false)};

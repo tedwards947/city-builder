@@ -36,14 +36,18 @@ Times are at 1×; at 3× they take a third as long.
 - **Afterwards:** the fairground is a park. It can host again a year later for just the bid. Repeat fairs pay half the PC, so it isn't a PC farm.
 
 ## 2. Marathon (50k)
-*A new kind of puzzle: the obstacle is the event. It needs no new buildings. How it works in detail: docs/MARATHON_DESIGN.md (engine, #1045).*
+*A puzzle about reading your own city: where should the finish line go? It needs no new buildings. Revised 2026-12-26 after test races in five cities; the owner approved building this version, debug only, and will judge it by playing. How it works in detail: docs/MARATHON_DESIGN.md.*
 
-- **Start:** 10% of the PC cap, and the player picks one of **three routes** the game suggests: short, medium or long. A route that carried more traffic before the race is harder and pays more. Routes should pass sights where they can (the stadium, landmarks, parks), and a thin loop up and down one street doesn't count.
-- **Get ready:** 60 days with the route drawn on the map, to add a way round: a bypass road, a freeway or a rail link.
-- **Race day:** two waves of about 2 minutes with a break of about a minute, so there's time to see a jam and fix it, even at 3×. Runners fill the route and spectators gather at the corners. Trains and freeways stay open.
-- **Marshals let cars across, slowly.** The route is never a wall: crossing it costs a car a long wait, so any short detour is better. A real wall would shut in up to 10,000 people in the cities tested.
+- **Start:** 10% of the PC cap, and the player picks one of **three routes** the game suggests: short, medium or long. Routes pass sights where they can (the stadium, landmarks, parks).
+- **The finish line:** the player **drags it to anywhere along the route**, free, while preparing and again in the break. Most of the crowd heads there, so a spot that's hard to reach jams the streets around it.
+- **The game shows what a spot is like before the player commits:** which train stations are close enough to help, and a warning when too few people could reach it.
+- **Get ready:** 60 days with the route drawn on the map.
+- **Race day:** two waves of about 2 minutes with a break of about a minute. See how the first wave went, move the finish or build something nearby, and do better in the second.
+- **The medal is how badly the crowd jams,** as long as enough spectators get in.
+- **Shown, but not judged:** residents held up, and cars crossing the route. In the tests almost nothing affordable changed them, so they made some routes impossible to win.
+- **Marshals let cars across, slowly.** The route is never a wall.
 - **Fair to residents:** nothing loses power, water, cover or its road, and nothing is abandoned or loses growth because of the race.
-- **Scored on** how many residents' trips take far longer than before the race, and how many cars had to cross the route. Spectators are only a minimum.
+- **Smaller cities get a smaller crowd,** so 50k is playable. If that doesn't work, the unlock moves to about 80k.
 - **Reward:** PC and money in proportion to the bid, about like the fair's, and busy shops along the route for a while.
 - **Again:** once a game year.
 

@@ -66,6 +66,7 @@ import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
 import { marathonCourse, marathonView } from './marathonView';
 import { drawMarathonRoute, flagTop } from './marathonRoute';
+import { drawFinishDrag } from './clay/marathonDrag';
 import { drawRaceFronts, drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
 import { gameClock } from './clay/stadiumField';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
@@ -453,7 +454,8 @@ export class CanvasRenderer {
       const c = marathon.phase === 'choosing' ? null : marathonCourse(world, marathon), s = c?.tiles[c.start];
       const ox = camera.worldToScreenX(Projection.tileToWorldX(0)), oy = camera.worldToScreenY(Projection.tileToWorldY(0));
       drawMarathonRoute(ctx, marathon, world.grid.width, ox, oy, ts, s?.i);
-      if (c && s) {
+      if (c && marathon.finish?.moving) drawFinishDrag(ctx, c, marathon.finish, ox, oy, ts);
+      else if (c && s) {
         const p = marathonPinAt(c);
         keepFairPin(world, ox + p.x * ts, oy + Math.min(p.y * ts, (s.y + 0.5) * ts - flagTop(marathon, ts)), ts);
       }

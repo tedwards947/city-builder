@@ -1,4 +1,4 @@
-// Made by art/clay-set/games/build-arena.mjs: where the arena's pictures (public/sprites/clay/arena) and moving parts go. Never edit by hand.
+// Made by art/clay-set/games/build-arena.mjs: where the pictures (public/sprites/clay/arena) and moving parts go. Never edit by hand.
 /** The pictures' plot in their pixels, as ClaySpriteMeta. */
 export const ARENA_META = { w: 456, h: 480, left: 26, right: 429, bottom: 473 } as const;
 /** On screen, in tiles from the plot's top-left. `eye`: the awning's round opening, all that shows of the floor. `court` and `stage`: their floors. */
