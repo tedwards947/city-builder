@@ -1,6 +1,7 @@
 // The Herculean Games' athletes' village, 8×6 (the owner's pick K, 2026-12-25): six stepped blocks of flats, a colonnaded
 // walk and a round of steps with a fountain. Drawn in code by art/clay-set/games (no painted art), a picture for each use:
-//   games   the athletes' homes: banners, flags and tents, runners out training
+//   games   the athletes' homes: banners, flags and tents, a fire burning in a bronze bowl over the fountain (a bowl, never
+//           a torch: EVENTS_DESIGN.md), runners out training
 //   home    what the city keeps: a neighborhood with roof gardens, shops, a playground and a market
 //
 // The people are pictures of their own laid over it (half of them, then the rest), so an empty village is empty. They
@@ -45,16 +46,17 @@ export function drawVillage(ctx: CanvasRenderingContext2D, look: VillageLook, L:
   const side = WIDE * tile, top = T + (DEEP - WIDE) * tile, still = reduced?.matches ?? false, s = still ? 0 : sec;
   drawClaySprite(ctx, base, L, top, side);
   if (look.use === 'games') flags(ctx, L, T, tile, s);
-  if (tile <= FROM) return true;
+  if (tile <= FROM) { if (look.use === 'games') fire(ctx, L, T, tile, s); return true; }
   const was = ctx.globalAlpha;
   ctx.globalAlpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
-  fountain(ctx, L, T, tile, s);
+  if (look.use === 'home') fountain(ctx, L, T, tile, s); else jets(ctx, L, T, tile, s);
   for (const half of look.crowd === 2 ? ['-a', '-b'] : look.crowd ? ['-a'] : []) {
     const people = sprites.get(look.use + half);
     if (people) drawClaySprite(ctx, people, L, top, side);
   }
   if (look.crowd > 0) for (const w of walkersAt(look.use, s)) if (look.crowd === 2 || w.i % 2 === 0) walker(ctx, L + w.x * tile, T + w.y * tile, tile, w, look.use === 'games');
   ctx.globalAlpha = was;
+  if (look.use === 'games') fire(ctx, L, T, tile, s);
   if (moving && !still) noteMotion(MOTION_FPS);
   return true;
 }
@@ -119,4 +121,44 @@ function fountain(ctx: CanvasRenderingContext2D, L: number, T: number, tile: num
     ctx.beginPath(); ctx.arc(x + Math.cos(a) * out, y + Math.sin(a) * out * 0.9 - (0.62 * u * (1 - u) - 0.11 * u * u) * tile, tile * (0.011 + 0.006 * (1 - u)), 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = was;
+}
+
+/** The Games' fountain: low jets around the basin's edge, leaning in to the fire bowl's column. */
+function jets(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number): void {
+  const f = VILLAGE_PLACE.fountain, x = L + f.x * tile, y = T + (f.y - 0.035) * tile, was = ctx.globalAlpha;
+  ctx.fillStyle = '#eef7fa';
+  for (let j = 0; j < 10; j++) {
+    const a = (j + 0.5) / 10 * Math.PI * 2;
+    for (let i = 0; i < 6; i++) {
+      const u = (sec * 0.9 + i / 6 + j * 0.37) % 1, r = (0.235 - 0.12 * u) * tile;
+      ctx.globalAlpha = was * 0.8 * (1 - u * 0.5);
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.95 - 0.5 * u * (1 - u) * tile, tile * 0.012, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = was;
+}
+
+/** The fire's tongues, back to front: [across the bowl −1…1, height, width, colour]. */
+const TONGUES = [[-0.42, 0.72, 0.5, '#e8701c'], [0.44, 0.78, 0.5, '#e8701c'], [0, 1, 0.66, '#ee8424'], [-0.62, 0.48, 0.36, '#f09a2c'], [0.64, 0.46, 0.36, '#f09a2c'], [-0.2, 0.68, 0.42, '#f6b23a'], [0.24, 0.62, 0.4, '#f6b23a'], [0.02, 0.44, 0.34, '#fbdc74']] as const;
+
+/** The fire in the bronze bowl, with a few sparks from close enough. */
+function fire(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number): void {
+  const b = VILLAGE_PLACE.fire, x = L + b.x * tile, y = T + (b.y + 0.03) * tile, r = b.r * tile, was = ctx.globalAlpha;
+  if (tile > FROM) {
+    const glow = ctx.createRadialGradient(x, y - r, 0, x, y - r, r * 3.2);
+    glow.addColorStop(0, `rgba(255,176,70,${(0.3 + 0.05 * Math.sin(sec * 7)).toFixed(3)})`); glow.addColorStop(1, 'rgba(255,176,70,0)');
+    ctx.fillStyle = glow; ctx.fillRect(x - r * 3.2, y - r * 4.2, r * 6.4, r * 6.4);
+  }
+  TONGUES.forEach(([at, high, wide, colour], i) => {
+    const h = r * 2.7 * high * (1 + 0.13 * Math.sin(sec * 8.3 + i * 2.1) + 0.07 * Math.sin(sec * 13.7 + i * 4.4)), w = r * wide * 0.72, fx = x + at * r * 0.8, foot = y + (1 - Math.abs(at)) * r * 0.32;
+    const lean = r * (0.2 * Math.sin(sec * 5.1 + i * 1.7) - at * 0.35);
+    ctx.fillStyle = colour; ctx.beginPath(); ctx.moveTo(fx, foot);
+    ctx.bezierCurveTo(fx - w * 1.5, foot - h * 0.12, fx - w * 0.75, foot - h * 0.55, fx + lean, foot - h);
+    ctx.bezierCurveTo(fx + w * 0.7, foot - h * 0.6, fx + w * 1.5, foot - h * 0.12, fx, foot); ctx.fill();
+  });
+  if (tile > 40) {
+    ctx.fillStyle = '#ffc65a';
+    for (let i = 0; i < 6; i++) { const u = (sec * 0.55 + i * 0.7549) % 1; ctx.globalAlpha = was * (1 - u); ctx.beginPath(); ctx.arc(x + Math.sin(i * 2.4 + u * 5) * r * 0.7, y - r * (1.8 + 2.6 * u), Math.max(0.6, r * 0.05), 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = was;
+  }
 }
