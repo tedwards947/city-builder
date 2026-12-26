@@ -181,7 +181,12 @@ export interface BigEventState {
   /** Done: what cost the most, for the result's line. */
   cause?: BigEventCause;
   /** The marathon: the chosen route (sim/marathon.ts), and its share of the city's road travel at the bid (its difficulty). */
-  course?: { size: 'short' | 'medium' | 'long'; tiles: number[]; load?: number };
+  /**
+   * The marathon's course: its length's name, its tiles, the share of the city's road travel it carried at the bid.
+   * Drawn routes (2026-12-26) also keep the player's points and the course's scenery at the bid (−1 to 1); a course
+   * without `scenery` was bid before them and keeps the prize it was bid for.
+   */
+  course?: { size: 'short' | 'medium' | 'long'; tiles: number[]; load?: number; points?: number[]; scenery?: number };
   /**
    * The crowd rule the event was bid under (the fair: 1 = in proportion to the city, from 2026-12-26). Left out for one
    * bid before that, which keeps the crowd it was bid with, so a fair in a save never changes halfway.

@@ -36,7 +36,9 @@ import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
 import { hasPlatforms, stationPlatform } from '../sim/buildingShapes';
 import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyWalk } from '../sim/bigEvents';
-import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam, tallyCrowdJam, tallyFill, finishDoors, finishSpots, finishIndex, finishPreview, moveFinish, fewReached } from '../sim/marathon';
+import { joinPoints, suggestDraft, draftPoints, clearDraft, MARATHON_DRAW } from '../sim/marathonDraw';
+import { routeContext } from '../sim/marathonRoutes';
+import { MARATHON, MARATHON_DEF, drawnPrize, courseOf, tallyHeld, tallyCross, tallyStreetJam, tallyCrowdJam, tallyFill, finishDoors, finishSpots, finishIndex, finishPreview, moveFinish, fewReached } from '../sim/marathon';
 import { marathonOffers } from '../sim/marathonRoutes';
 import { pcCap } from '../sim/politics';
 import { MARATHON_ROUTES, type RouteSize } from '../sim/marathonRoutes';
@@ -156,8 +158,104 @@ function ring(world: World, half: boolean, openOnly = false): { band: number; bu
   return { band: want.size, built, already, refused };
 }
 
+/**
+ * Drawn routes to race on a city (after its traffic settles), each its points, length, scenery, load and prize:
+ *   sug-short, sug-medium, sug-long  Suggest a route at each length
+ *   station                          the tightest loop round the station most riders board at
+ *   paid0, paid1, paid2              the best-paid loops of many squares and 2:1 rectangles round the city (each
+ *                                    sharing at most half its tiles with one before)
+ *   plain                            the loop with no scenery either way nearest the median prize
+ */
+export interface DrawnCandidate { spec: string; points: number[]; length: number; scenery: number; load: number; prize: number; ms?: number }
+
+function nearestUsable(world: World, x: number, y: number, reach = 6): number {
+  const c = routeContext(world), W = world.grid.width, H = world.grid.height;
+  if (!c) return -1;
+  let best = -1, bd = Infinity;
+  for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+    const xx = Math.round(x) + dx, yy = Math.round(y) + dy;
+    if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+    const j = yy * W + xx, d = dx * dx + dy * dy;
+    if (c.ok[j] && d < bd) { bd = d; best = j; }
+  }
+  return best;
+}
+
+function candidateOf(world: World, spec: string, points: number[]): DrawnCandidate | null {
+  const r = joinPoints(world, points);
+  if (!r.ok) return null;
+  const p = drawnPrize(r)!;
+  return { spec, points, length: r.length, scenery: Math.round(1000 * r.scenery) / 1000, load: Math.round(10000 * r.load) / 10000, prize: Math.round(1000 * p.total) / 1000 };
+}
+
+/** A rectangle's corners round (cx, cy), half sizes hx, hy, snapped to the roads a route may use. */
+function rectPoints(world: World, cx: number, cy: number, hx: number, hy: number): number[] | null {
+  const pts = [[cx - hx, cy - hy], [cx + hx, cy - hy], [cx + hx, cy + hy], [cx - hx, cy + hy]].map(([x, y]) => nearestUsable(world, x, y));
+  return pts.every((p) => p >= 0) && new Set(pts).size === 4 ? pts : null;
+}
+
+export function drawCandidates(world: World): DrawnCandidate[] {
+  const out: DrawnCandidate[] = [];
+  const W = world.grid.width, L = world.layers;
+  for (const size of ['short', 'medium', 'long'] as const) {
+    const t0 = Date.now();
+    if (suggestDraft(world, size)) { const c = candidateOf(world, 'sug-' + size, [...draftPoints(world)]); if (c) out.push({ ...c, ms: Date.now() - t0 }); }
+    clearDraft(world);
+  }
+  // The station most riders board at, and the tightest loop round it.
+  const st = [...(world.traffic?.rail.stations ?? [])].sort((a, b) => b.boardings - a.boardings)[0];
+  if (st) {
+    const sx = st.anchor % W, sy = Math.floor(st.anchor / W);
+    for (let h = 5; h <= 30; h++) { const p = rectPoints(world, sx, sy, h, h); const c = p && candidateOf(world, 'station', p); if (c) { out.push(c); break; } }
+  }
+  // Many loops round the city: squares and 2:1 rectangles on a grid of centres over the homes.
+  let x0 = W, y0 = world.grid.height, x1 = 0, y1 = 0;
+  for (let i = 0; i < L.zone.length; i++) if (L.zone[i] === ZONE_R && L.devLevel[i] > 0) { const x = i % W, y = (i - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const many: DrawnCandidate[] = [];
+  const step = Math.max(12, Math.round(Math.max(x1 - x0, y1 - y0) / 14));
+  for (let cy = y0; cy <= y1; cy += step) for (let cx = x0; cx <= x1; cx += step) {
+    for (const h of [8, 12, 17, 22, 27]) for (const [hx, hy] of [[h, h], [h * 1.3, h * 0.65], [h * 0.65, h * 1.3]]) {
+      const p = rectPoints(world, cx, cy, Math.round(hx), Math.round(hy));
+      const c = p && candidateOf(world, 'grid', p);
+      if (c) many.push(c);
+    }
+  }
+  many.sort((a, b) => b.prize - a.prize);
+  const picked: Set<number>[] = [];
+  const tilesOf = (c: DrawnCandidate) => new Set(joinPoints(world, c.points).tiles);
+  for (const c of many) {
+    if (picked.length >= 3) break;
+    const t = tilesOf(c);
+    if (picked.some((s) => { let n = 0; for (const x of t) if (s.has(x)) n++; return n / Math.min(t.size, s.size) > 0.5; })) continue;
+    picked.push(t); out.push({ ...c, spec: 'paid' + (picked.length - 1) });
+  }
+  const plain = many.filter((c) => Math.abs(c.scenery) < 0.05);
+  if (plain.length) { const med = many[many.length >> 1]?.prize ?? 1; plain.sort((a, b) => Math.abs(a.prize - med) - Math.abs(b.prize - med)); out.push({ ...plain[0], spec: 'plain' }); }
+  void MARATHON_DRAW;
+  return out;
+}
+
+/** Load a city, let its traffic settle as a race does, and list its drawn candidates (with timing of the parts). */
+export function drawCandidatesOf(saveText: string, noRail = false): { pop: number; ctxMs: number; candidates: DrawnCandidate[]; joinMs: number[] } {
+  const world = load(saveText);
+  if (noRail) removeRail(world);
+  const sim = startSim(world);
+  sim.tick(16);
+  let t0 = Date.now();
+  routeContext(world);
+  const ctxMs = Date.now() - t0;
+  const candidates = drawCandidates(world);
+  // Joining as the player taps: each point of the longest candidate added in turn, the loop joined after each.
+  const joinMs: number[] = [];
+  const longest = [...candidates].sort((a, b) => b.length - a.length)[0];
+  if (longest) for (let k = 1; k <= longest.points.length; k++) { t0 = performance.now(); joinPoints(world, longest.points.slice(0, k)); joinMs.push(Math.round(10 * (performance.now() - t0)) / 10); }
+  return { pop: world.stats.population, ctxMs, candidates, joinMs };
+}
+
 export interface MarathonRunOptions {
   route: RouteSize;
+  /** A drawn route to bid for instead of an offered one (its points). */
+  points?: number[];
   /** Fixes, each `name` (before the race) or `name@break` (in the break). */
   fixes: string[];
   /** Medal limits to try instead of the shipped ones (sim/marathon.ts MARATHON.medals). */
@@ -188,6 +286,8 @@ export interface MarathonRunResult {
   /** The city's money in the save (what a player has to spend on fixes), before the runner tops it up. */
   money: number;
   waves: MarathonWave[]; medal: string | null; cause?: string; pc: number; pcCap: number;
+  /** A drawn route: the prize multiplier it was bid for (MARATHON_DEF.pcMult). */
+  prize?: number;
   fixes: Record<string, unknown>; ms: number; error?: string;
   /** Doors at the finish. */
   finish?: number;
@@ -537,12 +637,13 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     sim.tick(16);   // traffic settles
     const money = saved;
     const out: MarathonRunResult = { pop: world.stats.population, money, route: opt.route, tiles: 0, load: 0, waves: [], medal: null, pc: 0, pcCap: pcCap(world), fixes: {}, ms: 0 };
-    if (!bidBigEvent(world, 'marathon', opt.route)) {
+    if (!bidBigEvent(world, 'marathon', opt.points ? { points: opt.points } : opt.route)) {
       const why = bidBlocker(world, 'marathon');
       const error = why === 'population' ? `${Math.round(world.stats.population)} residents, under the marathon's ${MARATHON_DEF.minPopulation} (try --minpop)` : why ?? (marathonOffers(world).some((r) => r.size === opt.route) ? 'bid refused' : 'no route of that size');
       return { ...out, error, ms: Date.now() - t0 };
     }
     out.tiles = world.bigEvent!.course!.tiles.length;
+    out.prize = MARATHON_DEF.pcMult!(world, world.bigEvent!);
     out.load = world.bigEvent!.course!.load ?? 0;
     const before = opt.fixes.filter((f) => !f.endsWith('@break')), inBreak = opt.fixes.filter((f) => f.endsWith('@break')).map((f) => f.slice(0, -6));
     for (const f of before) applyFix(world, f, out.fixes);

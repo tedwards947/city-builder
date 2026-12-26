@@ -21,7 +21,8 @@ import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShow
 import { DAYS_PER_YEAR } from './established';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
 import { setRoadClosure, setTrafficHold, setWalkVenues, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
-import { courseIntact, courseLoad, findMarathonRoutes, marathonOffers, mendCourse, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
+import { courseIntact, courseLoad, courseScenery, findMarathonRoutes, marathonOffers, mendCourse, routeContext, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
+import { clearDraft, draftFlash, drawnRoute, joinPoints, MARATHON_DRAW, type DrawnRoute } from './marathonDraw';
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
@@ -104,6 +105,16 @@ export const MARATHON = {
   loadPar: 0.015,
   loadMin: 0.75,
   loadMax: 1.5,
+  /**
+   * A drawn route's prize (2026-12-26): the load's multiplier × the length's (lengthMult.min at lengthMin up to
+   * lengthMult.max at lengthMax, straight between) × (1 + scenery × the course's scenery, −1 to 1). The length's
+   * part is 1 as shipped: in ENG3's races (five cities, 8 drawn routes each, 5 finish spots) a long route was no
+   * harder than a short one, and the load already grows with length (PM: length is a choice, not the answer).
+   */
+  lengthMult: { min: 1, max: 1 },
+  scenery: 0.3,
+  /** …at most this: gold (30% of the PC cap) then pays at most 60% of the cap (PM, 2026-12-26). */
+  prizeMax: 2,
 };
 
 const M = MARATHON;
@@ -139,17 +150,27 @@ export const MARATHON_DEF: BigEventDef = {
   held: (world, i) => world.bigEvent?.phase === 'running' && courseSet(world).has(i),
   preparing: (world) => { keepCourse(world); keepFinish(world); },
   onBid: (world, state, choice) => {
+    // A drawn route: { points } joined into a loop a route may take (refused otherwise).
+    if (choice && typeof choice === 'object' && Array.isArray((choice as { points?: unknown }).points)) {
+      const points = ((choice as { points: unknown[] }).points).filter((p): p is number => Number.isInteger(p));
+      const drawn = joinPoints(world, points);
+      if (!drawn.ok || !drawn.size) return false;
+      state.course = { size: drawn.size, tiles: [...drawn.tiles], load: courseLoad(world, drawn.tiles), points, scenery: drawn.scenery };
+      clearDraft(world);
+      return true;
+    }
     const size = typeof choice === 'string' && (ROUTE_SIZES as readonly string[]).includes(choice) ? choice as RouteSize : null;
     const route = marathonOffers(world).find((r) => r.size === size) ?? null;
     if (!route) return false;
-    state.course = { size: route.size, tiles: [...route.tiles], load: courseLoad(world, route.tiles) };
+    const c = routeContext(world);
+    state.course = { size: route.size, tiles: [...route.tiles], load: courseLoad(world, route.tiles), scenery: c ? courseScenery(c, route.tiles).score : 0 };
     return true;
   },
   onSessionStart: (world, k) => { if (k === 0) keepBefore(world); },
   judge: (world, tally) => judgeWave(world, tally),
   medalOf: (tally) => waveMedal(tally),
   causeOf: (tallies) => raceCause(tallies),
-  pcMult: (_world, state) => loadMult(state.course?.load ?? 0),
+  pcMult: (_world, state) => coursePrize(state.course),
 };
 
 /** The places over all the doors for a city of `pop` (before a wave's size). */
@@ -161,6 +182,33 @@ export function marathonSeats(pop: number): number {
 /** The PC reward's multiplier for a course that carried `load` of the city's road travel at the bid. */
 export function loadMult(load: number): number {
   return Math.max(M.loadMin, Math.min(M.loadMax, load / M.loadPar));
+}
+
+/** The length's part of the prize: lengthMult.min at the shortest loop allowed, .max at the longest. */
+export function lengthMult(len: number): number {
+  const t = Math.max(0, Math.min(1, (len - MARATHON_DRAW.lengthMin) / (MARATHON_DRAW.lengthMax - MARATHON_DRAW.lengthMin)));
+  return M.lengthMult.min + t * (M.lengthMult.max - M.lengthMult.min);
+}
+
+/** The scenery's part of the prize, for scenery from −1 (all beside industry) to 1 (all by sights or water). */
+export function sceneryMult(scenery: number): number {
+  return 1 + M.scenery * Math.max(-1, Math.min(1, scenery));
+}
+
+/** A route's prize multiplier from its load, length and scenery (a course bid before scenery: its load alone). */
+export function routePrize(load: number, len: number, scenery: number | undefined): number {
+  return scenery === undefined ? loadMult(load) : Math.min(M.prizeMax, loadMult(load) * lengthMult(len) * sceneryMult(scenery));
+}
+
+function coursePrize(course: { tiles: readonly number[]; load?: number; scenery?: number } | undefined): number {
+  return course ? routePrize(course.load ?? 0, course.tiles.length, course.scenery) : loadMult(0);
+}
+
+/** The drawn route's prize as the card shows it: the three parts and the whole (null with no loop). */
+export function drawnPrize(route: DrawnRoute | null): { load: number; length: number; scenery: number; total: number } | null {
+  if (!route || route.tiles.length === 0) return null;
+  const load = loadMult(route.load), length = lengthMult(route.length), scenery = sceneryMult(route.scenery);
+  return { load, length, scenery, total: Math.min(M.prizeMax, load * length * scenery) };
 }
 
 registerBigEvent(MARATHON_DEF);
@@ -493,10 +541,10 @@ function keepCourse(world: World): void {
   keptAt.set(world, world.grid.edits);
   if (courseIntact(world, e.course.tiles)) return;
   const mended = mendCourse(world, e.course.tiles);
-  if (mended && mended.length >= MARATHON_ROUTES.lengths[e.course.size] * MARATHON_ROUTES.minLen) { e.course = { size: e.course.size, tiles: mended, load: e.course.load }; return; }
+  if (mended && mended.length >= MARATHON_ROUTES.lengths[e.course.size] * MARATHON_ROUTES.minLen) { e.course = { ...e.course, tiles: mended }; return; }
   const again = findMarathonRoutes(world);
   const same = again.find((r) => r.size === e.course!.size) ?? nearestLength(again, e.course.tiles.length);
-  if (same) e.course = { size: same.size, tiles: [...same.tiles], load: e.course.load };
+  if (same) e.course = { ...e.course, size: same.size, tiles: [...same.tiles] };
   // No route at all: the course stays as it is and the target shows it isn't ready; the deadline starts it anyway.
 }
 
@@ -771,6 +819,16 @@ export interface MarathonView {
   routes: readonly { tiles: readonly number[]; name?: string; slot?: number }[];
   /** Choosing: the route the pointer is on (index into routes), or −1. */
   picked?: number;
+  /**
+   * Choosing, while the player draws a route (routes is then empty). `points` the tapped points (map tiles, in order,
+   * points[0] the start/finish); `loop` the course so far in running order (closed when `ok`: the last tile joins the
+   * first; otherwise the legs joined up to the refused one); `refused` the tiles to mark where it isn't allowed (a
+   * point, the stretch that would cross the loop, a thin loop's neck; empty when the whole loop is too short or long);
+   * `scenic` the loop's tiles by a sight or water, `industrial` those beside industry. A tap the sim refused (no road
+   * a route may use there) is in `refused` for a moment too. While a point is dragged, points and loop show it where
+   * it is now. A new object whenever anything in it changes, the same otherwise.
+   */
+  draw?: { points: readonly number[]; loop: readonly number[]; ok: boolean; refused: readonly number[]; scenic: readonly number[]; industrial: readonly number[] };
   /** Race day: a wave is running (the course closed), or not (the break). */
   wave?: boolean;
   /**
@@ -796,7 +854,9 @@ export function marathonView(world: World): MarathonView | null {
   if (!e || (e.kind !== 'marathon' && e.phase === 'done')) {   // another event that is over doesn't stop the next bid
     const c = choosing.get(world);
     if (!c?.open || !bigEventDef('marathon')) return null;
-    return { phase: 'choosing', routes: marathonOffers(world).map((r) => ({ tiles: r.tiles, name: r.size, slot: ROUTE_SIZES.indexOf(r.size) })), picked: c.picked };
+    // The route is drawn (2026-12-26): nothing on the map until the first point; the offers are gone.
+    const draw = drawView(world);
+    return { phase: 'choosing', routes: [], picked: -1, ...(draw ? { draw } : {}) };
   }
   if (e.kind !== 'marathon' || !e.course || e.phase === 'done') return null;
   const routes = [{ tiles: e.course.tiles, name: e.course.size, slot: ROUTE_SIZES.indexOf(e.course.size) }];
@@ -813,6 +873,19 @@ export function marathonView(world: World): MarathonView | null {
   return { phase: 'race', routes, wave: on, crowd, ...(finish ? { finish } : {}) };
 }
 const shownCrowd = new WeakMap<World, number>();
+
+const drawCache = new WeakMap<World, { route: DrawnRoute | null; flash: number; view: NonNullable<MarathonView['draw']> }>();
+function drawView(world: World): MarathonView['draw'] | undefined {
+  const route = drawnRoute(world), flash = draftFlash(world);
+  if (!route && flash < 0) return undefined;
+  const c = drawCache.get(world);
+  if (c && c.route === route && c.flash === flash) return c.view;
+  // A refused tap is marked with the loop's own refusal (the tile tapped, for a moment: the input clears it).
+  const refused = [...(route?.refusedAt ?? []), ...(flash >= 0 ? [flash] : [])];
+  const view = { points: route?.points ?? [], loop: route?.tiles ?? [], ok: route?.ok ?? false, refused, scenic: route?.scenic ?? [], industrial: route?.industrial ?? [] };
+  drawCache.set(world, { route, flash, view });
+  return view;
+}
 
 const dragging = new WeakMap<World, number>();
 /** The input says the player is dragging the arch, the pointer over map tile `tile`; null when the drag ends. */
