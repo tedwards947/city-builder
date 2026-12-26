@@ -32,6 +32,8 @@ export interface Finish {
   moving?: boolean;
   /** Dragging: false where it can't be put down (it goes back to `tile`). */
   ok?: boolean;
+  /** Dragging: the map tile under the pointer or finger. */
+  pointer?: number;
   /** Dragging: few of the crowd could get here. */
   hard?: boolean;
 }
