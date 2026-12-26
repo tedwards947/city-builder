@@ -142,7 +142,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'marathon');
     if (why !== null && why !== 'money' && why !== 'pc') {
-      right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : t('ui.fair.blocked.' + why)));
+      right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : why === 'running' ? t('ui.marathon.afterFair') : t('ui.fair.blocked.' + why)));
     } else {
       const routes = marathonOffers(world);
       if (routes.length === 0) line('⚠ ' + t('ui.marathon.noRoute'));
