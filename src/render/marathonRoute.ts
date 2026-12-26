@@ -81,7 +81,7 @@ export function drawMarathonRoute(ctx: CanvasRenderingContext2D, view: MarathonV
   ctx.restore();
 }
 
-const flagHeight = (tile: number): number => Math.max(16, Math.min(34, tile * 0.8));
+export const flagHeight = (tile: number): number => Math.max(16, Math.min(34, tile * 0.8));
 /** How far above the middle of its tile the flag at the start reaches (px), or 0 while the line and its flag are not shown. */
 export function flagTop(view: MarathonView, tile: number): number { return view.phase === 'race' && tile >= RACE_FULL ? 0 : flagHeight(tile) * 1.1 + 4; }
 
@@ -95,7 +95,7 @@ function label(ctx: CanvasRenderingContext2D, x: number, y: number, text: string
 }
 
 /** The chequered flag at the start, its foot at (x, y), `h` px tall. */
-function flag(ctx: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+export function flag(ctx: CanvasRenderingContext2D, x: number, y: number, h: number): void {
   const c = h * 0.2, fw = c * 5, fh = c * 3;
   ctx.fillStyle = INK; ctx.fillRect(x - 1.5, y - h - fh * 0.3, 3, h + fh * 0.3);
   ctx.fillStyle = INK; ctx.fillRect(x, y - h - fh * 0.4 - 1.5, fw + 1.5, fh + 3);
