@@ -187,6 +187,8 @@ export interface BigEventState {
   courseBefore?: number;
   /** The marathon, a tuning trial (the runner only, no tool yet): course tiles with a marshal, crossed at MARATHON.marshalCost. */
   marshals?: number[];
+  /** The marathon (a trial): the course tile the finish arch stands at (index into course.tiles); its first tile when left out. */
+  finishAt?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */

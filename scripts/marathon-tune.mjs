@@ -31,7 +31,9 @@
 //   --crowd X            trial D: places × the fair's (wave 1 its day 2, wave 2 its day 3), × X
 //   --scorecrowd         trial D: the medal by the finish crowd's own jam and residents held up (crossing only information)
 //                          fixes for D: fwiden (streets within 8 tiles of the finish widened), fstation (a station
-//                          within walking distance of the finish on a line of its own to the densest housing)
+//                          within walking distance of the finish on a line of its own to the densest housing),
+//                          fline (a station by the finish and 3 more in the densest housing round it, in a chain),
+//                          archK (K 0–7: the finish arch at spot K of 8 round the loop; archK@break moves it for wave 2)
 //   --jobs N             races at once (default: cores − 1, at most 6)
 //   --out <file>         also write the results as JSON
 //

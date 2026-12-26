@@ -183,7 +183,7 @@ export function courseDoors(world: World): number[] {
 export function finishDoors(world: World): number[] {
   const tiles = courseOf(world), doors = courseDoors(world);
   if (!tiles || doors.length === 0 || !(M.finishShare > 0)) return [];
-  const W = world.grid.width, f = tiles[0], fx = f % W, fy = Math.floor(f / W);
+  const at = world.bigEvent?.finishAt ?? 0, W = world.grid.width, f = tiles[Math.max(0, Math.min(tiles.length - 1, at))], fx = f % W, fy = Math.floor(f / W);
   const away = (i: number) => Math.abs(i % W - fx) + Math.abs(Math.floor(i / W) - fy);
   return [...doors].sort((a, b) => away(a) - away(b) || a - b).slice(0, M.finishDoors);
 }
@@ -218,7 +218,8 @@ setTrafficHold(marathonHolds);
 setWalkVenues((world) => {
   const tiles = courseOf(world), doors = finishDoors(world);
   if (!tiles || doors.length === 0 || world.bigEvent?.phase !== 'running') return [];
-  return [{ tiles: [tiles[0]], gates: doors }];
+  const at = world.bigEvent?.finishAt ?? 0;
+  return [{ tiles: [tiles[Math.max(0, Math.min(tiles.length - 1, at))]], gates: doors }];
 });
 
 const keptAt = new WeakMap<World, number>();

@@ -33,7 +33,8 @@ import { deserialize } from '../persistence/Serializer';
 import { decodeSaveFile } from '../persistence/SaveFile';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
-import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
+import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, ZONE_R } from '../sim/constants';
+import { hasPlatforms } from '../sim/buildingShapes';
 import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyWalk } from '../sim/bigEvents';
 import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam, tallyCrowdJam, tallyFill, finishDoors } from '../sim/marathon';
 import { marathonOffers } from '../sim/marathonRoutes';
@@ -267,6 +268,96 @@ function finishStation(world: World): Record<string, unknown> {
   return { finishStation: `${a.x},${a.y}`, homeStation: `${b.x},${b.y}`, track: ok, tiles, cost };
 }
 
+/** Trial: the finish arch at spot k of 8 spread round the loop (k/8 of the way round), and what is near it. */
+function moveArch(world: World, k: number): Record<string, unknown> {
+  const e = world.bigEvent, tiles = courseOf(world);
+  if (!e || !tiles) return { error: 'no course' };
+  e.finishAt = Math.floor((k / 8) * tiles.length);
+  return { spot: k, ...finishSurroundings(world) };
+}
+
+/** What a player could see at the finish: stations within walking distance, and the share of avenues round it. */
+export function finishSurroundings(world: World): { stations: number; wide: number; doors: number } {
+  const fin = finishDoors(world), W = world.grid.width, L = world.layers, walk = BALANCE.leisure.event.walk.tiles, R = MARATHON.finishRing;
+  let stations = 0;
+  for (const b of world.buildings) {
+    if (!(hasPlatforms(b.kind) || b.kind === BUILDING_SUBWAY_STATION || b.kind === BUILDING_SUBWAY_CROSS)) continue;
+    if (fin.some((d) => Math.abs(d % W - b.tx) + Math.abs(Math.floor(d / W) - b.ty) <= walk)) stations++;
+  }
+  let roads = 0, wide = 0;
+  const seen = new Set<number>();
+  for (const d of fin) {
+    const x = d % W, y = Math.floor(d / W);
+    for (let yy = y - R; yy <= y + R; yy++) for (let xx = x - R; xx <= x + R; xx++) {
+      const i = yy * W + xx;
+      if (xx < 0 || yy < 0 || xx >= W || yy >= world.grid.height || seen.has(i) || L.roadClass[i] === 0) continue;
+      seen.add(i); roads++; if (L.roadClass[i] !== ROAD_STREET) wide++;
+    }
+  }
+  return { stations, wide: roads > 0 ? Math.round(100 * wide / roads) / 100 : 0, doors: fin.length };
+}
+
+/**
+ * Trial: a longer line from the finish: a station within walking distance of it and 3 more in the densest housing in
+ * different directions 20–60 tiles out, joined in a chain (west to east) by subway track.
+ */
+function finishLine(world: World): Record<string, unknown> {
+  const fin = finishDoors(world), W = world.grid.width, H = world.grid.height, L = world.layers;
+  if (fin.length === 0) return { error: 'no finish' };
+  const fx = Math.round(fin.reduce((s, d) => s + (d % W), 0) / fin.length), fy = Math.round(fin.reduce((s, d) => s + Math.floor(d / W), 0) / fin.length);
+  const walk = BALANCE.leisure.event.walk.tiles, on = new Set(courseOf(world) ?? []);
+  const access = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && (L.roadClass[y * W + x] === ROAD_STREET || L.roadClass[y * W + x] === ROAD_AVENUE);
+  const place = (px: number, py: number, R: number): { x: number; y: number } | null => {
+    for (const open of [true, false]) for (let r = 0; r <= R; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
+      if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || x < 3 || y < 3 || x >= W - 3 || y >= H - 3) continue;
+      const i = y * W + x;
+      if (L.roadClass[i] !== 0 || L.building[i] !== 0 || on.has(i)) continue;
+      if (open ? L.devLevel[i] > 0 || L.terrain[i] === 1 : L.zone[i] === 0) continue;
+      if (!(access(x + 1, y) || access(x - 1, y) || access(x, y + 1) || access(x, y - 1))) continue;
+      let clear = true;
+      for (let d = -2; d <= 2; d++) if (L.rail[i + d] & RAIL_SUBWAY) clear = false;
+      if (!clear) continue;
+      new BulldozeCommand(x, y).execute(world);
+      if (world.placeBuilding(x, y, BUILDING_SUBWAY_STATION, 0)) return { x, y };
+    }
+    return null;
+  };
+  // The densest housing in each quarter round the finish, 20–60 tiles out; the three best quarters.
+  const quarters: { x: number; y: number; s: number }[] = [];
+  for (const [qx, qy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    let best: { x: number; y: number; s: number } | null = null;
+    for (let y = 8; y < H - 8; y += 3) for (let x = 8; x < W - 8; x += 3) {
+      if (Math.sign(x - fx) !== qx || Math.sign(y - fy) !== qy) continue;
+      const d = Math.abs(x - fx) + Math.abs(y - fy);
+      if (d < 20 || d > 60) continue;
+      let s2 = 0;
+      for (let yy = y - 7; yy <= y + 7; yy++) for (let xx = x - 7; xx <= x + 7; xx++) { const i = yy * W + xx; if (L.zone[i] === ZONE_R) s2 += L.devLevel[i]; }
+      if (!best || s2 > best.s) best = { x, y, s: s2 };
+    }
+    if (best) quarters.push(best);
+  }
+  quarters.sort((a, b) => b.s - a.s);
+  const money0 = world.budget.money, subwayBefore = L.rail.map((v) => v & RAIL_SUBWAY);
+  world.budget.money = 1e12;
+  const stations = [place(fx, fy, walk - 1), ...quarters.slice(0, 3).map((q) => place(q.x, q.y, 6))].filter((p): p is { x: number; y: number } => p !== null);
+  if (stations.length < 2) { world.budget.money = money0; return { error: 'noStations', stations }; }
+  stations.sort((p, q) => p.x - q.x);
+  const lay = (tx: number, ty: number) => { const i = ty * W + tx; if (L.rail[i] & RAIL_SUBWAY) return true; return world.layTrack(tx, ty, RAIL_SUBWAY); };
+  const joined: boolean[] = [];
+  for (let k = 0; k + 1 < stations.length; k++) {
+    const p = stations[k], q = stations[k + 1];
+    let x = p.x + 2, y = p.y, ok = lay(x, y);
+    while (ok && x !== q.x - 2) { x += Math.sign(q.x - 2 - x); ok = lay(x, y); }
+    while (ok && y !== q.y) { y += Math.sign(q.y - y); ok = lay(x, y); }
+    joined.push(ok);
+  }
+  const B = BALANCE as unknown as { rail: { track: Record<number, { cost: number }> }; buildings: Record<number, { cost: number }> };
+  const tiles = L.rail.reduce((n, v, i) => n + ((v & RAIL_SUBWAY) && !subwayBefore[i] ? 1 : 0), 0);
+  const cost = Math.round(tiles * (B.rail.track?.[RAIL_SUBWAY]?.cost ?? 0) + stations.length * (B.buildings?.[BUILDING_SUBWAY_STATION]?.cost ?? 0) + (1e12 - world.budget.money));
+  world.budget.money = money0 - cost;
+  return { stations: stations.map((p) => `${p.x},${p.y}`), joined, tiles, cost };
+}
+
 /** Raise the avenues near the course to highways. Returns how many tiles. */
 function highway(world: World): number {
   const tiles = courseOf(world) ?? [];
@@ -410,6 +501,8 @@ function applyFix(world: World, fix: string, info: Record<string, unknown>): voi
   else if (fix === 'open') what = ring(world, false, true);
   else if (fix === 'fwiden') what = widenFinish(world);
   else if (fix === 'fstation') what = finishStation(world);
+  else if (fix === 'fline') what = finishLine(world);
+  else if (/^arch\d$/.test(fix)) what = moveArch(world, Number(fix.slice(4)));
   else if (fix === 'swap' || fix === 'swapshort' || fix === 'swapmedium' || fix === 'swaplong') what = swap(world, fix === 'swap' ? null : fix.slice(4) as RouteSize);
   else what = 'unknown fix';
   info[fix] = { what, cost: Math.round(money - world.budget.money), pc: Math.round(1e6 - world.budget.politicalCapital) };
