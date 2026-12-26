@@ -94,8 +94,8 @@ import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
-import { marathonCard, marathonCardSig, marathonCardShown } from './ui/MarathonCard';
-import { setMarathonChoosing, setMarathonPicked, marathonOffers } from './sim/marathon';
+import { marathonCard, marathonCardSig, marathonCardShown, finishLines } from './ui/MarathonCard';
+import { setMarathonChoosing, setMarathonPicked, marathonOffers, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf } from './sim/marathon';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
 import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
@@ -925,6 +925,48 @@ const input = new InputController(
   () => roadMode,
   () => zoneMode,
 );
+// The marathon's finish arch (debug only, as the marathon is): pressed while it may move (preparing, the break), it
+// follows the pointer along the course, snapping to the finish spots, with a label over it saying what is near
+// (stations in walking distance, few could reach it); it is put down where the pointer lifts, or stays put if there
+// is no spot there. Within about a finger's width of the arch (a mouse: a little less), at any zoom.
+const finishTip = document.createElement('div');
+finishTip.className = 'toast info mara-drag-tip';
+finishTip.hidden = true;
+document.body.appendChild(finishTip);
+function showFinishTip(): void {
+  const w = state.world, k = finishDragAt(w), tiles = courseOf(w);
+  if (k === null || !tiles) { finishTip.hidden = true; return; }
+  const at = k >= 0 ? tiles[k] : finishTile(w), W = w.grid.width;
+  if (at < 0) { finishTip.hidden = true; return; }
+  const words = k >= 0 ? finishLines(finishPreview(w, k)) : ['⚠ ' + t('ui.marathon.finish.noSpot')];
+  finishTip.replaceChildren(...words.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+  // Above the arch, clear of the finger; kept on the screen (below the arch if there is no room above).
+  finishTip.hidden = false;
+  const r = canvas.getBoundingClientRect(), p = camera.worldToScreen((at % W + 0.5) * TILE_SIZE, Math.floor(at / W) * TILE_SIZE);
+  const tw = finishTip.offsetWidth, th = finishTip.offsetHeight, x = r.left + p.sx, y = r.top + p.sy;
+  const above = y - 40 - th, top = above >= 8 ? above : y + TILE_SIZE * camera.zoom + 40;
+  finishTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
+  finishTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
+}
+input.grab = (sx, sy, touch) => {
+  const w = state.world;
+  if (!canMoveFinish(w)) return null;
+  const at = finishTile(w);
+  if (at < 0) return null;
+  const W = w.grid.width, H = w.grid.height, { tx, ty } = camera.screenToTile(sx, sy);
+  const reach = Math.max(1, Math.ceil((touch ? 28 : 18) / (TILE_SIZE * camera.zoom)));
+  if (Math.max(Math.abs(tx - at % W), Math.abs(ty - Math.floor(at / W))) > reach) return null;
+  const idx = (p: { tx: number; ty: number }) => Math.max(0, Math.min(H - 1, p.ty)) * W + Math.max(0, Math.min(W - 1, p.tx));
+  const end = (): void => { setFinishDrag(w, null); finishTip.hidden = true; canvas.style.cursor = ''; };
+  setFinishDrag(w, at);
+  canvas.style.cursor = 'grabbing';
+  showFinishTip();
+  return {
+    move: (p) => { setFinishDrag(w, idx(p)); showFinishTip(); },
+    drop: (p) => { end(); state.scheduler.finishTick(); moveFinish(w, idx(p)); },   // no spot near: the arch stays
+    cancel: end,
+  };
+};
 // Focus markers (sim/markers.ts), ?debug=true only: the Focus tool and the bulldozer edit them,
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
 const markerPanel = DEBUG ? new MarkerPanel({

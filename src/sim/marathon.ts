@@ -769,7 +769,10 @@ export interface MarathonView {
   picked?: number;
   /** Race day: a wave is running (the course closed), or not (the break). */
   wave?: boolean;
-  /** Race day: spectators in ÷ places, 0–1, from the last whole traffic round. */
+  /**
+   * Race day: spectators in ÷ places, 0–1, from the last whole traffic round. In the break, the last wave's (the
+   * crowd waits through it; for the art only: the sim's crowd is 0 then).
+   */
   crowd?: number;
   /**
    * From preparing on: the finish arch. `tile` the course tile it stands on (routes[0].tiles[at]: the course runs
@@ -777,9 +780,10 @@ export interface MarathonView {
    * the side-road tiles where the finish crowd stands (finishShare of the spectators, nearest the arch first). While the
    * player drags it, `moving` is true and tile/at/doors are where a drop would put it now (`ok` false: no spot near the
    * pointer, so a drop leaves it where it was, which tile/at/doors then show). `hard` is true when few spectators
-   * could reach that spot (the card's warning, finishPreview's `few`), whether placed or being dragged.
+   * could reach that spot (the card's warning, finishPreview's `few`), whether placed or being dragged. `pointer`,
+   * while dragging: the map tile under the pointer or finger (where a "can't drop here" badge goes).
    */
-  finish?: { tile: number; at: number; doors: readonly number[]; moving?: boolean; ok?: boolean; hard?: boolean };
+  finish?: { tile: number; at: number; doors: readonly number[]; moving?: boolean; ok?: boolean; hard?: boolean; pointer?: number };
 }
 
 /** What to draw, or null with no marathon (and none being chosen). */
@@ -795,8 +799,16 @@ export function marathonView(world: World): MarathonView | null {
   const finish = finishView(world);
   if (e.phase === 'preparing') return { phase: 'preparing', routes, ...(finish ? { finish } : {}) };
   const on = waveOn(world), seats = on ? sessionSeats(world, MARATHON_DEF) : 0;
-  return { phase: 'race', routes, wave: on, crowd: seats > 0 ? Math.min(1, visitorsShown(world) / seats) : 0, ...(finish ? { finish } : {}) };
+  let crowd = seats > 0 ? Math.min(1, visitorsShown(world) / seats) : 0;
+  if (on) shownCrowd.set(world, crowd);
+  else if (e.session > 0 && (e.tallies[e.session]?.start ?? 0) < 0) {
+    // The break: the last wave's crowd waits (after a load mid-break, its spectators in instead).
+    const prev = e.tallies[e.session - 1];
+    crowd = shownCrowd.get(world) ?? (prev ? Math.min(1, tallyFill(prev)) : 0);
+  }
+  return { phase: 'race', routes, wave: on, crowd, ...(finish ? { finish } : {}) };
 }
+const shownCrowd = new WeakMap<World, number>();
 
 const dragging = new WeakMap<World, number>();
 /** The input says the player is dragging the arch, the pointer over map tile `tile`; null when the drag ends. */
@@ -810,7 +822,7 @@ export function finishDragAt(world: World): number | null {
   return snapFinish(world, tile);
 }
 
-const viewCache = new WeakMap<World, { k: number; tiles: readonly number[]; moving: boolean; ok: boolean; hard: boolean; doors: readonly number[]; view: NonNullable<MarathonView['finish']> }>();
+const viewCache = new WeakMap<World, { k: number; tiles: readonly number[]; moving: boolean; ok: boolean; hard: boolean; pointer: number; doors: readonly number[]; view: NonNullable<MarathonView['finish']> }>();
 function finishView(world: World): MarathonView['finish'] | undefined {
   const tiles = courseOf(world);
   if (!tiles) return undefined;
@@ -820,9 +832,10 @@ function finishView(world: World): MarathonView['finish'] | undefined {
   const doors = finishDoorsAt(world, k), c = viewCache.get(world);
   const hard = finishPreview(world, k)?.few ?? false;   // the catchment is cached per spot: one search per new spot
   // The same object while nothing in it changes, a new one when anything does (the art caches on it).
-  if (c && c.k === k && c.tiles === tiles && c.moving === moving && c.ok === ok && c.hard === hard && c.doors === doors) return c.view;
-  const view = { tile: tiles[k], at: k, doors, ...(moving ? { moving: true, ok } : {}), ...(hard ? { hard: true } : {}) };
-  viewCache.set(world, { k, tiles, moving, ok, hard, doors, view });
+  const pointer = moving ? dragging.get(world) ?? -1 : -1;
+  if (c && c.k === k && c.tiles === tiles && c.moving === moving && c.ok === ok && c.hard === hard && c.pointer === pointer && c.doors === doors) return c.view;
+  const view = { tile: tiles[k], at: k, doors, ...(moving ? { moving: true, ok, pointer } : {}), ...(hard ? { hard: true } : {}) };
+  viewCache.set(world, { k, tiles, moving, ok, hard, pointer, doors, view });
   return view;
 }
 

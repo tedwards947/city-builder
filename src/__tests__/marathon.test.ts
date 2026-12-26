@@ -341,7 +341,8 @@ describe('marathon race day', () => {
     expect(marathonView(w)!.crowd).toBeGreaterThan(0);
     const st = fairStats(w)!;
     expect(st.progress).toBeGreaterThan(0);
-    expect(st.gauges?.map((x) => x.medal).length).toBe(3);
+    expect(st.gauges?.map((x) => x.medal).length).toBe(2);                    // spectators in, the jam at the finish
+    expect(st.info).toBeTruthy();                                               // held up and crossing, for information
     expect(st.track?.medal).toBe(waveMedal(tal));
     expect(raceSpots(w)?.crossing).toBeGreaterThanOrEqual(0);
     // Mid-race: a save and a load, then both cities run to the end the same.
@@ -414,7 +415,7 @@ describe('marathon finish', () => {
     setFinishDrag(w, course[spots[0]]);
     expect(marathonView(w)!.finish).toMatchObject({ tile: course[spots[0]], moving: true, ok: true });
     setFinishDrag(w, far);
-    expect(marathonView(w)!.finish).toMatchObject({ tile: target, moving: true, ok: false });
+    expect(marathonView(w)!.finish).toMatchObject({ tile: target, moving: true, ok: false, pointer: far });
     setFinishDrag(w, null);
     expect(marathonView(w)!.finish!.moving).toBeUndefined();
     // Not during a wave.
@@ -428,6 +429,7 @@ describe('marathon finish', () => {
     run(MARATHON.waveTicks + 2);
     expect(waveOn(w)).toBe(false);
     expect(canMoveFinish(w)).toBe(true);
+    expect(marathonView(w)!.crowd).toBeGreaterThan(0);                          // the crowd waits through the break (the art only)
     const before = [...finishDoors(w)];
     const other = spots.map((s) => course[s]).find((t) => Math.abs(t % W - tx) + Math.abs(Math.floor(t / W) - ty) > 20)!;
     expect(moveFinish(w, other)).toBe(true);

@@ -346,24 +346,29 @@ export interface TranslationSchema {
       calledOff: string;
       gauge: {
         in: string;
-        held: string;
-        cross: string;
+        jam: string;
       };
       waveHead: string;
       spectators: string;
       held: string;
       breakHead: string;
       score: string;
+      info: string;
       waveMedal: string;
       pays: string;
-      crossing: string;
-      heldSpot: string;
-      showCrossing: string;
-      showHeld: string;
+      finish: {
+        breakMove: string;
+        stations: string;
+        noStation: string;
+        idle: string;
+        few: string;
+        noSpot: string;
+        show: string;
+      };
       cause: {
         coped: string;
-        held: string;
-        crossed: string;
+        reach: string;
+        way: string;
       };
     };
     toast: {

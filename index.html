@@ -579,6 +579,9 @@
     .mara-route { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 96px; }
     .mara-route small { line-height: 1.25; }
     .mara-map { border-radius: 4px; display: block; }
+    /* The label over the marathon's finish arch while it is dragged (main.ts): above the arch, clear of the finger. */
+    .mara-drag-tip { position: fixed; z-index: 60; width: auto; max-width: min(260px, calc(100vw - 32px)); opacity: 1; animation: none; pointer-events: none; text-align: left; }
+    .mara-drag-tip[hidden] { display: none; }
     @media (max-width: 600px) {
       .rq-row.fair-card { grid-template-columns: 1fr; }
       .fair-card .rq-right { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; max-width: none; text-align: left; }

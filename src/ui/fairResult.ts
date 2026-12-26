@@ -45,7 +45,7 @@ export function marathonResult(world: World, p: CityEvents['bigEventEnded']): Re
     result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: word(medal) }),
     sessions: e.tallies.map((x, k) => ({ label: t('ui.marathon.waveMedal', { n: k + 1, medal: word(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
     won: [t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t('ui.eventResult.spending', { days: p.boostDays })],
-    tip: medal !== 'gold' && (e.cause === 'held' || e.cause === 'crossed') ? t('ui.marathon.cause.' + e.cause) : undefined,   // what to fix next time
+    tip: medal !== 'gold' && (e.cause === 'reach' || e.cause === 'way') ? t('ui.marathon.cause.' + e.cause) : undefined,   // what to fix next time
     button: t('ui.eventResult.button'),
   };
 }
