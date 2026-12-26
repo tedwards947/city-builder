@@ -2,12 +2,12 @@
 // `race` the Games: eight lanes, a stand full of people, a diving pool; `public` what the city keeps: loungers and umbrellas.
 // Metres from the plot's north-west corner.
 import { G, paint, CROWD_A, CROWD_B } from '../fair/clay.js';
+import { M, M2, CR, GOLD, RED, BLU, GR, PAVE, RIM } from './calm.js';
 import { q, arch, wreath, banner, cypress, pave } from './parts.js';
 
 /** Where things stand, for the parts the game draws moving (src/render/clay/poolArt.ts). `tower`: the diving boards' tips. */
 export const PLACE={race:{x:10,z:25,w:50,d:18.4,lanes:8},dive:{x:62.5,z:25,w:12.5,d:17},tower:{x:71.6,z:30,y:[3.6,6.8,10]}};
-// Its own quieter stone, roofs and water (the owner: a bit too bright beside the rest of the map, above all zoomed out).
-const M='#ddd4c1',M2='#bfb49d',CR='#e4dbc7',GOLD='#cfa23c',RED='#b8483f',BLU='#41699f',GR='#5f9c45',PAVE='#bdb4a2',RIM='#d5cdbb',TER='#a8674a',TER2='#9c5e43',DK='#4b5560',W1='#2b6482',W2='#468ba8',SHIRTS=['#d8483e','#3f78c4','#f2c53d','#f4f0e6','#5aa35a','#8e5aa8','#e98a3a'],SKIN=['#e8b993','#8c5f42','#c99069'];
+const TER='#a8674a',TER2='#9c5e43',DK='#4b5560',W1='#2b6482',W2='#468ba8',SHIRTS=['#d8483e','#3f78c4','#f2c53d','#f4f0e6','#5aa35a','#8e5aa8','#e98a3a'],SKIN=['#e8b993','#8c5f42','#c99069'];
 
 const col=(g,x,z,h,r=.7,y=0)=>{g.box(x,z,r*2.7,r*2.7,.5,M,{y});g.cyl(x,z,r,h-1.2,M,{y:y+.5,r1:r*.86,n:10});g.box(x,z,r*2.8,r*2.8,.7,M,{y:y+h-.7})};
 const colsX=(g,x0,x1,z,n,h,r)=>{for(let i=0;i<n;i++)col(g,x0+(x1-x0)*i/(n-1),z,h,r)};
