@@ -9,6 +9,7 @@
 // reads from far out and a finger can take hold of a point.
 
 import type { RouteDraw } from './clay/marathonCourse';
+import { CJK_SANS } from './canvasFont';
 import { flag, flagHeight } from './marathonRoute';
 
 const INK = '#1c2330', WHITE = '#ffffff', PLAIN = '#f2bd3a', PALE = '#ecd9a0', SCENIC = '#4fa65b', INDUSTRY = '#8b8f96', BAR = '#3a3f49', NO = '#d3322a', GOOD = '#2fa84f';
@@ -105,7 +106,7 @@ export function drawRouteDraw(ctx: CanvasRenderingContext2D, d: RouteDraw, width
 
   // The handles, the start's last so that nothing covers it. A point refused by itself is red, with its cross beside it.
   const lone = new Set(l.no.flatMap((line, k) => (line.length > 1 ? [] : [l.noAt[k]!])));
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${Math.round(R * 1.15)}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `800 ${Math.round(R * 1.15)}px Inter, system-ui, ${CJK_SANS}`;
   for (let k = handles.length - 1; k > 0; k--) { const h = handles[k]!; const no = lone.has(d.points[k]!); disc(ctx, h.x, h.y, R, no ? NO : WHITE); ctx.fillStyle = no ? WHITE : INK; ctx.fillText(String(k + 1), h.x, h.y + R * 0.07); }
   const s = handles[0]!, tall = Math.max(flagHeight(tile), R * 2);
   flag(ctx, s.x, s.y - R * 0.6, tall); disc(ctx, s.x, s.y, R * 1.15, lone.has(d.points[0]!) ? NO : WHITE); chequers(ctx, s.x, s.y, R * 0.95);
