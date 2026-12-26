@@ -41,7 +41,7 @@ export function drawFairPin(ctx: CanvasRenderingContext2D): void {
   const measure = (text: string, f: string): number => { ctx.font = f; return Math.ceil(ctx.measureText(text).width); };
   ctx.save();
   ctx.textBaseline = 'middle';
-  const board = days.length > 0, big = Math.round(fs * 1.15), rowH = fs * 1.5, dayR = fs * 0.62, barW = fs * 7;
+  const board = !!line || gauges.length > 0, big = Math.round(fs * 1.15), rowH = fs * 1.5, dayR = fs * 0.62, barW = fs * 7;
   const labelW = Math.max(0, ...gauges.map((g) => measure(g.label, font(500)))), valueW = gauges.length ? measure('100%', font(700)) + fs * 0.4 : 0;
   const daysW = days.length * dayR * 2.5;
   const inner = Math.max(measure(stats.head, font(700)) + fs * 1.5, board ? (line ? measure(line, font(700, big)) + fs : 0) + daysW : 0,

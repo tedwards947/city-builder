@@ -1103,6 +1103,7 @@
  "ui.tips.request": "A resident is asking for something. Meeting a request earns political capital.",
  "ui.tips.charge": "That cost political capital (◆): people living nearby object. It refills while residents are happy.",
  "ui.tips.jam": "A street is jammed. The Traffic view shows where; an avenue carries four times as much.",
+ "ui.tips.fair": "Your city is big enough to host a fair! See the offer in Requests.",
  "ui.tutorial.label": "Tutorial",
  "ui.tutorial.count": "{n} / {total}",
  "ui.tutorial.skip": "Skip step",

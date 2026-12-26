@@ -35,4 +35,27 @@ describe('tips', () => {
     tips.update(30_000);
     expect(said).toEqual(['charge', 'request', 'jam']);
   });
+
+  it('says once that the city can bid for the fair, in a city that has not', () => {
+    const said: TipId[] = [], store = storage();
+    const w = new World(32, 32, 1);
+    const tips = new Tips(store, (id) => said.push(id), () => true);
+    tips.setWorld(w);
+    w.stats.population = 19_999;
+    tips.update(10_000);
+    expect(said).toEqual([]);
+    w.stats.population = 20_000;
+    tips.update(20_000);
+    tips.update(30_000);
+    expect(said).toEqual(['fair']);
+    const later = new Tips(store, (id) => said.push(id), () => true);      // the next visit
+    later.setWorld(w);
+    later.update(40_000);
+    expect(said).toEqual(['fair']);
+    const old = new Tips(storage(), (id) => said.push(id), () => true);    // a city that has held one needs no telling
+    w.bigEventLog.fair = { tick: 1, medal: 'silver', held: 1 };
+    old.setWorld(w);
+    old.update(50_000);
+    expect(said).toEqual(['fair']);
+  });
 });

@@ -939,6 +939,7 @@ export const en: TranslationSchema = {
       request: "A resident is asking for something. Meeting a request earns political capital.",
       charge: "That cost political capital (◆): people living nearby object. It refills while residents are happy.",
       jam: "A street is jammed. The Traffic view shows where; an avenue carries four times as much.",
+      fair: "Your city is big enough to host a fair! See the offer in Requests.",
     },
     tutorial: {
       label: "Tutorial",

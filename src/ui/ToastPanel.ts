@@ -213,7 +213,7 @@ export class ToastPanel {
       const toast = eventDayToast(p);
       if (toast) this.showToast(toast.title, toast.text, toast.type, tile(p.tx, p.ty));
     };
-    // The county fair (sim/countyFair.ts on sim/bigEvents.ts; only a ?debug=true bid starts one for now).
+    // The county fair (sim/countyFair.ts on sim/bigEvents.ts).
     this.handlers['bigEventBid'] = (p: CityEvents['bigEventBid']) => {
       if (p.kind !== 'fair') return;
       const days = this.world ? Math.max(0, Math.round((p.deadlineTick - this.world.tick) / BALANCE.ticksPerDay)) : 0;

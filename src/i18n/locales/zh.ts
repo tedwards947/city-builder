@@ -1168,6 +1168,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       request: "有居民提出了请求。满足请求可以获得政治资本。",
       charge: "这花费了政治资本（◆）：附近的居民反对。居民满意时它会恢复。",
       jam: "有一条街道堵车了。“交通”视图会显示位置；大道的通行量是街道的四倍。",
+      fair: "你的城市够大了，可以办县集市！在“诉求”里查看详情。",
     },
     tutorial: {
       label: "教程",
