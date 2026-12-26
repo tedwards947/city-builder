@@ -2,6 +2,8 @@
 // Drawn in code by art/clay-set/games (no painted art), a picture for each use:
 //   sport     the Games: a basketball court, with a game on it (clay/basketball.ts) while there is a crowd
 //   concert   what the city keeps: a stage, with a band and moving lights while there is a crowd
+//   theatre   the same with a play on; match: the court again, in the city's awning; quiet: nothing on, two cleaners
+// Which of the city's four is on, and the change from one to the next, is clay/arenaShows.ts (`drawArenaShow`).
 //
 // The people are pictures of their own laid over it (half the crowd, then the rest), so a quiet arena is empty. People,
 // players and lights show from close enough only, stand still while the game is paused and with reduced motion.
@@ -10,10 +12,11 @@
 
 import { artImage, noteMotion, MOTION_FPS } from '../frameReport';
 import { ARENA_META, ARENA_PLACE } from './arenaData';
+import type { ShowNow } from './arenaShows';
 import { basketballAt, COURT_D, COURT_W, SIDE } from './basketball';
 import { drawClaySprite, plainClaySprite, type ClaySprite } from './ClaySprites';
 
-export type ArenaUse = 'sport' | 'concert';
+export type ArenaUse = 'sport' | 'concert' | 'theatre' | 'match' | 'quiet';
 export interface ArenaLook { use: ArenaUse; /** How much of the crowd is in: 0 none (and nothing on), 1 some, 2 all. */ crowd: 0 | 1 | 2 }
 
 /** Tile sizes (px) between which the people fade in. */
@@ -25,7 +28,7 @@ let loading = false;
 function load(): void {
   if (loading || typeof Image === 'undefined') return;
   loading = true;
-  for (const name of ['sport', 'sport-a', 'sport-b', 'concert', 'concert-a', 'concert-b']) {
+  for (const name of ['sport', 'sport-a', 'sport-b', 'concert', 'concert-a', 'concert-b', 'theatre', 'theatre-a', 'theatre-b', 'match', 'quiet']) {
     const img = artImage();
     img.onload = () => { sprites.set(name, plainClaySprite('arena/' + name, img, ARENA_META)); };
     img.src = `${import.meta.env.BASE_URL}sprites/clay/arena/${name}.png`;
@@ -39,30 +42,50 @@ const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-
  * `moving`: it runs. False (nothing drawn) while the art loads, so the stand-in shows.
  */
 export function drawArena(ctx: CanvasRenderingContext2D, look: ArenaLook, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
+  return draw(ctx, look.use, look.crowd / 2, look.crowd ? 1 : 0, null, 0, L, T, tile, sec, moving);
+}
+
+/** The same once the Games are over: whatever is on now (arenaShows.ts), or the change to the next. */
+export function drawArenaShow(ctx: CanvasRenderingContext2D, show: ShowNow, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
+  return draw(ctx, show.use, show.full, show.act, show.next, show.turn, L, T, tile, sec, moving);
+}
+
+function draw(ctx: CanvasRenderingContext2D, use: ArenaUse, full: number, act: number, next: ArenaUse | null, turn: number, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
   load();
-  const base = sprites.get(look.use);
+  const base = sprites.get(use);
   if (!base) return false;
-  const side = TILES * tile;
+  const side = TILES * tile, after = turn > 0 && next ? sprites.get(next) : undefined;
   drawClaySprite(ctx, base, L, T, side);
-  if (look.crowd === 0 || tile <= FROM) return true;
+  if (after) {
+    // Only the floor differs, so only the awning's opening is drawn again.
+    const e = ARENA_PLACE.eye;
+    ctx.save(); ctx.globalAlpha *= turn; ctx.beginPath(); ctx.arc(L + e.x * tile, T + e.y * tile, e.r * tile, 0, Math.PI * 2); ctx.clip();
+    drawClaySprite(ctx, after, L, T, side); ctx.restore();
+  }
+  if (full + act + turn === 0 || tile <= FROM) return true;
   const still = reduced?.matches ?? false, s = still ? 6 : sec, was = ctx.globalAlpha, alpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
-  const game = look.use === 'sport' ? basketballAt(s) : null, eye = ARENA_PLACE.eye;
-  ctx.globalAlpha = alpha;
-  for (const half of look.crowd === 2 ? [0, 1] : [0]) {
-    const people = sprites.get(look.use + (half ? '-b' : '-a'));
+  const game = use === 'sport' || use === 'match' ? basketballAt(s) : null, eye = ARENA_PLACE.eye;
+  for (const half of [0, 1]) {
+    // The first half are in before the second start to come.
+    const there = Math.min(1, full * 2 - half), people = there > 0 ? sprites.get((use === 'match' ? 'sport' : use) + (half ? '-b' : '-a')) : undefined;
     if (!people) continue;
+    ctx.globalAlpha = alpha * there;
     drawClaySprite(ctx, people, L, T, side);
     // Up out of the seats at a basket; to the beat at a concert. Only those inside, by the awning's opening.
-    const up = still ? 0 : game ? (game.scored < 2.4 ? Math.abs(Math.sin(game.scored * 5 + half * 1.2)) * (1 - game.scored / 2.4) : 0) : Math.max(0, Math.sin(s * 6.2 + half * Math.PI)) * 0.6;
-    if (up < 0.05) continue;
+    const up = still ? 0 : use === 'theatre' ? (sceneAt(s).bow ? Math.abs(Math.sin(s * 7 + half * 1.4)) * 0.45 : 0) : game ? (game.scored < 2.4 ? Math.abs(Math.sin(game.scored * 5 + half * 1.2)) * (1 - game.scored / 2.4) : 0) : Math.max(0, Math.sin(s * 6.2 + half * Math.PI)) * 0.6;
+    if (up * act < 0.05) continue;
     ctx.save();
     ctx.beginPath(); ctx.arc(L + eye.x * tile, T + eye.y * tile, eye.r * tile, 0, Math.PI * 2); ctx.clip();
-    drawClaySprite(ctx, people, L, T - up * 0.045 * tile, side);
+    drawClaySprite(ctx, people, L, T - up * act * 0.045 * tile, side);
     ctx.restore();
   }
   ctx.save();
+  ctx.globalAlpha = alpha * act;
   ctx.beginPath(); ctx.arc(L + eye.x * tile, T + eye.y * tile, eye.r * tile, 0, Math.PI * 2); ctx.clip();
-  if (game) drawGame(ctx, game, L, T, tile); else drawBand(ctx, L, T, tile, s, alpha);
+  if (act <= 0) { /* nobody on */ } else if (game) drawGame(ctx, game, L, T, tile);
+  else if (use === 'theatre') drawPlay(ctx, L, T, tile, s, alpha * act);
+  else if (use === 'quiet') drawCleaners(ctx, L, T, tile, s);
+  else drawBand(ctx, L, T, tile, s, alpha * act);
   ctx.restore();
   ctx.globalAlpha = was;
   if (moving && !still) noteMotion(MOTION_FPS);
@@ -139,4 +162,48 @@ function drawBand(ctx: CanvasRenderingContext2D, L: number, T: number, tile: num
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = alpha;
+}
+
+/** Seconds of the play before it starts again: a duel under the balcony, then the bow. */
+const PLAY = 22, BOW = 17;
+export interface Scene { bow: boolean; /** The two duellists, across the stage 0–1. */ left: number; right: number; /** How high each sword is, −1–1. */ a: number; b: number }
+export function sceneAt(sec: number): Scene {
+  const t = ((sec % PLAY) + PLAY) % PLAY, bow = t > BOW && t < PLAY - 0.8;
+  // They end the duel, and start it, where they take the bow.
+  const on = Math.min(1, Math.max(0, Math.min(t / 1.2, (BOW - t) / 1.2))), mid = 0.55 + 0.12 * Math.sin(t * 0.75) * on, gap = 0.2 + on * (0.03 + 0.045 * Math.sin(t * 2.6));
+  return { bow, left: mid - gap / 2, right: mid + gap / 2, a: on * Math.sin(t * 5.2), b: on * Math.sin(t * 5.2 + 2.2) };
+}
+
+/** The play: two duellists, somebody on the balcony, and warm light on them. */
+function drawPlay(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number, alpha: number): void {
+  const { stage, balcony } = ARENA_PLACE, h = HEIGHT * 1.15 * tile, m = sceneAt(sec), y = T + (stage.y0 + (stage.y1 - stage.y0) * 0.8) * tile, X = (k: number): number => L + (stage.x0 + (stage.x1 - stage.x0) * k) * tile;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, foot, r] of [[(X(m.left) + X(m.right)) / 2, y, 0.3], [L + balcony.x * tile, T + balcony.y * tile, 0.15]] as const) {
+    const g = ctx.createRadialGradient(x, foot, 0, x, foot, r * tile);
+    g.addColorStop(0, 'rgba(255,214,140,0.42)'); g.addColorStop(1, 'rgba(255,214,140,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - r * tile, foot - r * tile, 2 * r * tile, 2 * r * tile);
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = alpha;
+  person(ctx, L + balcony.x * tile + Math.sin(sec * 0.9) * h * 0.15, T + balcony.y * tile, h * 0.95, '#f4e6ee', '#f4e6ee', SKIN[2]!, 0, m.bow ? 1 : 0.3 + 0.3 * Math.sin(sec * 1.7));
+  for (const side of [-1, 1]) {
+    const x = X(side < 0 ? m.left : m.right), lift = side < 0 ? m.a : m.b, step = Math.sin((side < 0 ? m.left : m.right) * 60);
+    // A cape behind them, then the player, then the sword.
+    ctx.fillStyle = side < 0 ? '#7d2f3a' : '#2c4a7c'; ctx.beginPath(); ctx.moveTo(x, y - h * 0.78); ctx.lineTo(x + side * h * (0.42 + 0.06 * step), y - h * 0.12); ctx.lineTo(x + side * h * 0.05, y - h * 0.1); ctx.closePath(); ctx.fill();
+    person(ctx, x, y, h * (m.bow ? 0.88 : 1), side < 0 ? '#c8453c' : '#4f86c8', '#2f2a30', SKIN[side < 0 ? 0 : 1]!, step, m.bow ? 0.9 : 0);
+    if (m.bow) continue;
+    const hx = x - side * h * 0.24, hy = y - h * 0.52, a = 0.45 + 0.5 * lift;
+    ctx.strokeStyle = '#f2f4f7'; ctx.lineWidth = Math.max(0.8, h * 0.07); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - side * Math.cos(a) * h * 0.62, hy - Math.sin(a) * h * 0.62); ctx.stroke();
+  }
+}
+
+/** Nothing on: two people sweeping the floor, up one board and down the next. */
+function drawCleaners(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number): void {
+  const h = HEIGHT * tile, { eye } = ARENA_PLACE;
+  for (const i of [0, 1]) {
+    const t = sec * 0.16 + i * 2.6, dir = Math.cos(t) > 0 ? 1 : -1, x = L + (eye.x + 0.55 * Math.sin(t)) * tile, y = T + (1.62 + i * 0.3 + 0.03 * Math.sin(t * 0.7)) * tile, push = Math.sin(sec * 3 + i * 2), bx = x + dir * h * (0.55 + 0.14 * push);
+    ctx.strokeStyle = '#e2c98f'; ctx.lineWidth = Math.max(0.7, h * 0.06); ctx.beginPath(); ctx.moveTo(x + dir * h * 0.1, y - h * 0.62); ctx.lineTo(bx, y - h * 0.04); ctx.stroke();
+    ctx.fillStyle = '#c8453c'; ctx.fillRect(bx - h * 0.14, y - h * 0.08, h * 0.28, h * 0.12);
+    person(ctx, x, y, h, '#4f8fb0', '#39506a', SKIN[i * 3]!, Math.sin(t * 34) * Math.min(1, Math.abs(Math.cos(t)) * 2), 0);
+  }
 }
