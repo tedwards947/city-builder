@@ -582,6 +582,15 @@
     /* The label over the marathon's finish arch while it is dragged (main.ts): above the arch, clear of the finger. */
     .mara-drag-tip { position: fixed; z-index: 60; width: auto; max-width: min(260px, calc(100vw - 32px)); opacity: 1; animation: none; pointer-events: none; text-align: left; }
     .mara-drag-tip[hidden] { display: none; }
+    .mara-draw-bar { position: fixed; z-index: 55; left: 50%; transform: translateX(-50%); bottom: 16px; width: min(560px, calc(100vw - 32px)); opacity: 1; animation: none; pointer-events: auto; text-align: left; }
+    .mara-draw-bar[hidden] { display: none; }
+    .mara-draw-line { margin: 2px 0; }
+    .mara-draw-help { color: #9ab; }
+    .mara-draw-why { color: #ffcf7a; }
+    .mara-draw-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .mara-draw-buttons .rq-show { min-height: 34px; padding: 4px 12px; }
+    .mara-draw-bid:not(:disabled) { background: #2f7d5b; color: #fff; }
+    body.hud-touch .mara-draw-bar { bottom: auto; top: 12px; }
     @media (max-width: 600px) {
       .rq-row.fair-card { grid-template-columns: 1fr; }
       .fair-card .rq-right { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; max-width: none; text-align: left; }

@@ -358,6 +358,39 @@ export interface TranslationSchema {
       info: string;
       waveMedal: string;
       pays: string;
+      draw: {
+        start: string;
+        resume: string;
+        intro: string;
+        help: string;
+        length: string;
+        noLoop: string;
+        scenery: string;
+        prize: string;
+        ready: string;
+        undo: string;
+        clear: string;
+        suggest: string;
+        bid: string;
+        summary: string;
+        done: string;
+        why: {
+          noRoad: string;
+          freeway: string;
+          bridge: string;
+          crossing: string;
+          service: string;
+          apart: string;
+          deadEnd: string;
+          fewPoints: string;
+          noWay: string;
+          crosses: string;
+          thin: string;
+          short: string;
+          long: string;
+          full: string;
+        };
+      };
       finish: {
         breakMove: string;
         stations: string;

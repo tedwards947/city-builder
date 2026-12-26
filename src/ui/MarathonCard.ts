@@ -1,33 +1,30 @@
 // The marathon's card in the quest log (sim/marathon.ts on sim/bigEvents.ts). DEBUG ONLY, as the marathon is.
 //
-//   Offered    what it is, the price, and the three routes, each a small map with its length and the traffic it
-//              carries (its difficulty), and a Bid button. The routes are worked out when the card is drawn.
+//   Offered    what it is, the price, and Draw a route (the drawing bar, ui/MarathonDrawBar.ts, takes over: the player
+//              draws the route on the map and bids from there), with the drawn route's length and prize if there is one.
 //   Preparing  the days left (and real minutes), the course's target, how to move the finish, what is near the
 //              finish (stations in walking distance, a warning when few could reach it), and Start the race.
 //   Running    the wave under way (the course closed) or the break (open: the finish may move), the seconds left, the
 //              scoreboard's lines, and held up and crossing as information.
 //   Done       the result line and, short of gold, what cost the medal.
-//
-// The small maps are placeholders until graphics draws the course on the map itself (marathonView).
 
 import type { World } from '../sim/World';
 import { bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn } from '../sim/bigEvents';
-import { MARATHON, marathonOffers, loadMult, canMoveFinish, cityHasStations, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
+import { MARATHON, drawnPrize, canMoveFinish, cityHasStations, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
 import { marathonStats, realMinutes } from './marathonStats';
-import { courseLoad, type MarathonRoute } from '../sim/marathonRoutes';
+import { draftPoints, drawnRoute } from '../sim/marathonDraw';
+import { drawWhy } from './MarathonDrawBar';
 import { t } from '../i18n';
 import { colorMedals } from './medalText';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
-import { ROUTE_COLOURS } from '../render/marathonRoute';
 
 export interface MarathonActions {
-  bid(size: MarathonRoute['size']): void;
+  /** Draw a route on the map (the drawing bar takes over from the card). */
+  draw(): void;
   start(): void;
   /** Look at tile (x, y) on the map: the finish. */
   show(x: number, y: number): void;
-  /** The pointer is on route `k` of the offers (−1: on none), for the art to pick it out; `tapped`: tapped or clicked (show it on the map). */
-  pick?(k: number, tapped?: boolean): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -38,10 +35,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
 }
 
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
-const pct = (x: number) => (x < 0.01 && x > 0 ? '<1' : Math.round(x * 100)) + '%';
-
-/** The same colours as the routes' lines on the map (render/marathonRoute.ts). */
-const COLOUR: Record<MarathonRoute['size'], string> = { short: ROUTE_COLOURS[0], medium: ROUTE_COLOURS[1], long: ROUTE_COLOURS[2] };
 
 /** Whether the marathon has anything to show: debug only, the city is big enough, or a marathon is under way. */
 export function marathonCardShown(world: World, debug: boolean): boolean {
@@ -54,7 +47,7 @@ export function marathonCardSig(world: World, debug: boolean): string {
   if (!marathonCardShown(world, debug)) return '';
   const def = bigEventDef('marathon')!;
   const e = world.bigEvent;
-  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${Math.floor(world.grid.edits / 1)}`;
+  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${draftPoints(world).join(',')}`;
   if (e.kind !== 'marathon') return `busy:${bidBlocker(world, 'marathon')}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const near = canMoveFinish(world) ? finishLines(finishPreview(world, shownSpot(world)), cityHasStations(world)).join('|') : '';
@@ -80,34 +73,6 @@ export function finishLines(p: FinishPreview | null, rail = true): string[] {
   else if (rail) out.push(t('ui.marathon.finish.noStation'));
   if (p.few) out.push('⚠ ' + t('ui.marathon.finish.few'));
   return out;
-}
-
-/** A small map of the route: the roads round it, the course in its colour, the start/finish as a dot. */
-function thumbnail(world: World, r: MarathonRoute): HTMLCanvasElement {
-  const W = world.grid.width, rc = world.layers.roadClass;
-  let x0 = W, y0 = world.grid.height, x1 = 0, y1 = 0;
-  for (const i of r.tiles) { const x = i % W, y = Math.floor(i / W); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const pad = 4, side = Math.max(x1 - x0, y1 - y0) + 1 + 2 * pad;
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-  const bx = Math.round(cx - side / 2), by = Math.round(cy - side / 2);
-  const px = 72, s = px / side;
-  const c = el('canvas', 'mara-map');
-  const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
-  c.width = px * dpr; c.height = px * dpr;
-  c.style.width = c.style.height = px + 'px';
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.scale(dpr, dpr);
-  g.fillStyle = '#efeae0'; g.fillRect(0, 0, px, px);
-  g.fillStyle = '#b5b0a6';
-  for (let y = Math.max(0, by); y < Math.min(world.grid.height, by + side); y++) {
-    for (let x = Math.max(0, bx); x < Math.min(W, bx + side); x++) if (rc[y * W + x] !== 0) g.fillRect((x - bx) * s, (y - by) * s, Math.max(1, s), Math.max(1, s));
-  }
-  g.fillStyle = COLOUR[r.size];
-  for (const i of r.tiles) g.fillRect((i % W - bx) * s - 0.5, (Math.floor(i / W) - by) * s - 0.5, s + 1, s + 1);
-  g.fillStyle = '#111';
-  g.beginPath(); g.arc((r.start % W - bx + 0.5) * s, (Math.floor(r.start / W) - by + 0.5) * s, Math.max(2.5, s), 0, Math.PI * 2); g.fill();
-  return c;
 }
 
 /** The card, or null with nothing to show. */
@@ -144,24 +109,11 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     if (why !== null && why !== 'money' && why !== 'pc') {
       right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : t('ui.fair.blocked.' + why)));
     } else {
-      const routes = marathonOffers(world);
-      if (routes.length === 0) line('⚠ ' + t('ui.marathon.noRoute'));
-      const list = el('div', 'mara-routes');
-      routes.forEach((r, k) => {
-        const item = el('div', 'mara-route');
-        item.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') act.pick?.(k); });
-        item.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') act.pick?.(-1); });
-        item.addEventListener('click', (ev) => { if (!(ev.target instanceof HTMLButtonElement)) act.pick?.(k, true); });   // a tap on its map: pick it out and show it
-        item.append(thumbnail(world, r));
-        const load = courseLoad(world, r.tiles);
-        const words = el('small', '', t('ui.marathon.route', { size: t('ui.marathon.size.' + r.size), n: r.tiles.length, pct: pct(load) })
-          + ', ' + t('ui.marathon.pays', { x: loadMult(load).toFixed(1) }));
-        words.style.color = COLOUR[r.size];
-        item.append(words);
-        button(item, t('ui.fair.bid'), () => act.bid(r.size), why === null);
-        list.append(item);
-      });
-      text.append(list);
+      // The route is drawn on the map; a draft already begun is summed up here.
+      line(t('ui.marathon.draw.intro'));
+      const r = drawnRoute(world), p = drawnPrize(r);
+      if (r && p && r.tiles.length > 1) line(t('ui.marathon.draw.summary', { n: r.length, size: t('ui.marathon.size.' + (r.size ?? 'short')), x: p.total.toFixed(2) }) + (r.ok ? '' : ' ⚠ ' + drawWhy(r.refusal ?? 'noWay')));
+      button(right, t(draftPoints(world).length > 0 ? 'ui.marathon.draw.resume' : 'ui.marathon.draw.start'), act.draw);
       if (why !== null) right.append(el('small', '', t('ui.fair.blocked.' + why)));
     }
   } else if (e.phase === 'preparing') {

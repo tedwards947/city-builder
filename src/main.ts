@@ -95,7 +95,10 @@ import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
 import { marathonCard, marathonCardSig, marathonCardShown, finishLines } from './ui/MarathonCard';
-import { setMarathonChoosing, setMarathonPicked, marathonOffers, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations, marathonView } from './sim/marathon';
+import { drawBar, drawBarSig, drawWhy } from './ui/MarathonDrawBar';
+import { addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, draftPoints, drawnRoute, suggestDraft, setDraftDrag, setDraftFlash, clearDraftPoints, snapPoint, MARATHON_DRAW } from './sim/marathonDraw';
+import type { RouteSize } from './sim/marathonRoutes';
+import { setMarathonChoosing, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations, marathonView } from './sim/marathon';
 import { dragHeight } from './render/clay/marathonDrag';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
@@ -966,8 +969,142 @@ function showFinishTip(): void {
   finishTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
   finishTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
 }
+// The marathon's route drawing (debug only; sim/marathonDraw.ts, ui/MarathonDrawBar.ts). Draw a route on the card
+// closes the Requests panel and puts the drawing bar up: a tap on a road adds a point (on the loop's line, a point
+// there, between the two it joins), a press on a point picks it up to move it (a tap on it removes it), a drag
+// anywhere else pans and two fingers zoom as ever. A refused point says why beside it for a moment.
+let marathonDrawing = false;
+const drawBarEl = document.createElement('div');
+drawBarEl.className = 'toast info mara-draw-bar';
+drawBarEl.hidden = true;
+document.body.appendChild(drawBarEl);
+let drawBarShown = '';
+const drawTip = document.createElement('div');
+drawTip.className = 'toast info mara-drag-tip';
+drawTip.hidden = true;
+document.body.appendChild(drawTip);
+let drawTipTimer = 0;
+/** Say `text` above tile `at` for a moment; `refused`: mark the tile on the map too (graphics' red cross). */
+function showDrawTip(at: number, text: string, refused = false): void {
+  if (refused) setDraftFlash(state.world, at);
+  const W = state.world.grid.width, r = canvas.getBoundingClientRect();
+  const p = camera.worldToScreen((at % W + 0.5) * TILE_SIZE, (Math.floor(at / W) + 0.5) * TILE_SIZE);
+  drawTip.textContent = text;
+  drawTip.hidden = false;
+  const tw = drawTip.offsetWidth, th = drawTip.offsetHeight, x = r.left + p.sx, y = r.top + p.sy;
+  const above = y - 36 - th, top = above >= 8 ? above : y + 36;
+  drawTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
+  drawTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
+  window.clearTimeout(drawTipTimer);
+  drawTipTimer = window.setTimeout(() => { drawTip.hidden = true; setDraftFlash(state.world, null); }, 2600);
+}
+const SUGGEST_ORDER: RouteSize[] = ['medium', 'long', 'short'];
+let suggestNext = 0;
+function startDrawing(): void {
+  requestLog.close();
+  setTool('none');
+  marathonDrawing = true;
+  drawBarShown = '';
+  const r = drawnRoute(state.world);
+  if (r && r.tiles.length > 1) queueMicrotask(() => showDrawn(r.tiles));
+}
+/** Show a drawn loop: all of it if it fits at the zoom allowed, else its start in the middle and as much as fits. */
+function showDrawn(tiles: readonly number[]): void {
+  showRoutes([tiles], true);
+  const W = state.world.grid.width, s = tiles[0], r = canvas.getBoundingClientRect();
+  const p = camera.worldToScreen((s % W + 0.5) * TILE_SIZE, (Math.floor(s / W) + 0.5) * TILE_SIZE), m = 24;
+  if (p.sx < m || p.sy < m || p.sx > r.width - m || p.sy > r.height - m) showClear(s % W, Math.floor(s / W));
+}
+function stopDrawing(): void {
+  marathonDrawing = false;
+  drawBarEl.hidden = true;
+  drawTip.hidden = true;
+  setDraftDrag(state.world, null);
+  setDraftFlash(state.world, null);
+}
+const drawActions = {
+  undo: () => { undoDraft(state.world); },
+  clear: () => { clearDraftPoints(state.world); },
+  suggest: () => {
+    const w = state.world;
+    if (suggestDraft(w, SUGGEST_ORDER[suggestNext++ % SUGGEST_ORDER.length])) { const r = drawnRoute(w); if (r) showDrawn(r.tiles); }
+  },
+  bid: () => {
+    state.scheduler.finishTick();
+    if (bidBigEvent(state.world, 'marathon', { points: [...draftPoints(state.world)] })) stopDrawing();
+  },
+  done: () => stopDrawing(),
+};
+/** The drawing bar, redrawn when what it says changes. */
+function updateDrawBar(): void {
+  if (!marathonDrawing) return;
+  const sig = drawBarSig(state.world);
+  if (sig !== drawBarShown) { drawBarShown = sig; drawBarEl.replaceChildren(drawBar(state.world, drawActions)); }
+  drawBarEl.hidden = false;
+}
+/** The point under screen point (sx, sy): within about a finger's width (a mouse: less), the lower number winning. */
+function drawPointAt(sx: number, sy: number, touch: boolean): number {
+  const pts = draftPoints(state.world), W = state.world.grid.width, reach = touch ? 22 : 12;
+  let best = -1, bd = reach + 0.5;
+  for (let k = 0; k < pts.length; k++) {
+    const p = camera.worldToScreen((pts[k] % W + 0.5) * TILE_SIZE, (Math.floor(pts[k] / W) + 0.5) * TILE_SIZE);
+    const d = Math.hypot(p.sx - sx, p.sy - sy);
+    if (d < bd - 0.5) { bd = d; best = k; }   // the nearest; within half a pixel, the lower number (drawn on top)
+  }
+  return best;
+}
+input.tapHook = (tile) => {
+  if (!marathonDrawing) return false;
+  const w = state.world, W = w.grid.width, at = tile.ty * W + tile.tx;
+  // On the loop's line (within a tile): a point there, between the two points it joins.
+  const r = drawnRoute(w);
+  let insert: number | undefined;
+  if (r && r.tiles.length > 1) {
+    let best = -1, bd = 2;
+    r.tiles.forEach((t, k) => { const d = Math.max(Math.abs(t % W - tile.tx), Math.abs(Math.floor(t / W) - tile.ty)); if (d < bd) { bd = d; best = k; } });
+    if (best >= 0) {
+      const pos = draftPoints(w).map((p) => r.tiles.indexOf(p));
+      insert = pos.filter((q) => q >= 0 && q <= best).length;
+      const res = addDraftPoint(w, r.tiles[best], insert);
+      if (!res.ok) showDrawTip(r.tiles[best], drawWhy(res.refusal), true);
+      return true;
+    }
+  }
+  const res = addDraftPoint(w, at);
+  if (!res.ok) showDrawTip(at, drawWhy(res.refusal), true);
+  return true;
+};
 input.grab = (sx, sy, touch) => {
   const w = state.world;
+  if (marathonDrawing) {
+    const k = drawPointAt(sx, sy, touch);
+    if (k < 0) return null;   // a tap adds a point, a drag pans
+    const W = w.grid.width, H = w.grid.height, start = draftPoints(w)[k];
+    const idx = (p: { tx: number; ty: number }) => Math.max(0, Math.min(H - 1, p.ty)) * W + Math.max(0, Math.min(W - 1, p.tx));
+    let moved = false;
+    canvas.style.cursor = 'grabbing';
+    const end = (): void => { setDraftDrag(w, null); canvas.style.cursor = ''; };
+    return {
+      move: (p) => {
+        const tile = idx(p);
+        if (tile !== start) moved = true;
+        if (!moved) return;
+        setDraftDrag(w, { k, tile });
+        // Words above the finger: why it can't go here, or the loop it makes.
+        const s = snapPoint(w, tile), r = drawnRoute(w);
+        if ('refusal' in s) showDrawTip(tile, drawWhy(s.refusal));
+        else if (r && !r.ok && r.refusal && r.refusal !== 'fewPoints') showDrawTip(s.tile, drawWhy(r.refusal));
+        else if (r && r.size) showDrawTip(s.tile, t('ui.marathon.draw.length', { n: r.length, size: t('ui.marathon.size.' + r.size), min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax }));
+      },
+      drop: (p) => {
+        end();
+        if (!moved) { removeDraftPoint(w, k); return; }   // a tap on a point removes it
+        const at = idx(p), res = moveDraftPoint(w, k, at);
+        if (!res.ok) showDrawTip(at, drawWhy(res.refusal), true); else drawTip.hidden = true;
+      },
+      cancel: end,
+    };
+  }
   if (!canMoveFinish(w)) return null;
   const at = finishTile(w);
   if (at < 0) return null;
@@ -1039,14 +1176,9 @@ requestLog.extraCard = {
       start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
     });
     const marathon = marathonCard(w, {
-      bid: (size) => { state.scheduler.finishTick(); bidBigEvent(state.world, 'marathon', size); },
+      draw: () => startDrawing(),
       start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
       show: (x, y) => showClear(x, y),
-      pick: (k, tapped) => {
-        setMarathonPicked(state.world, k);
-        const r = k >= 0 ? marathonOffers(state.world)[k] : undefined;
-        if (r) showRoutes([r.tiles], tapped === true);
-      },
     }, DEBUG);
     if (!marathon) return fair;
     if (!fair) return marathon;
@@ -1441,6 +1573,7 @@ window.addEventListener('keydown', (e) => {
   // started in auto mode is abandoned, and with nothing left to cancel the
   // tool goes back to View.
   if (key === 'escape') {
+    if (marathonDrawing) { stopDrawing(); return; }
     if (toolbar.closeFlyout()) return;
     if (closeOpenPane()) return;
     if (landPanel.view) { landPanel.setView(false); return; }
@@ -1466,7 +1599,8 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (key === 'z' && !e.altKey) {
       e.preventDefault();
-      if (e.shiftKey) redoStep();
+      if (marathonDrawing && !e.shiftKey) undoDraft(state.world);   // drawing a route: undo the last point
+      else if (e.shiftKey) redoStep();
       else undo();
     } else if (key === 'y' && e.ctrlKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();
@@ -2095,12 +2229,14 @@ function updatePanels(now: number): void {
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
   requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world, DEBUG);
-  // The marathon's route choice is open while its offer shows in the open Requests panel (the art draws the offers then).
-  const choosingNow = requestLog.isOpen && (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world, DEBUG);
+  // The marathon's route choice is open while its offer shows in the open Requests panel, and while the player draws
+  // a route (the art draws the draft then).
+  const biddable = (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world, DEBUG);
+  if (marathonDrawing && !biddable) stopDrawing();   // bid for, or another event came first
+  const choosingNow = (requestLog.isOpen || marathonDrawing) && biddable;
   setMarathonChoosing(state.world, choosingNow);
-  // The card just opened on the offers: show all three beside the panel. Closed: the zoom limit goes back.
-  if (choosingNow && !marathonChoosing) queueMicrotask(() => showRoutes(marathonOffers(state.world).map((r) => r.tiles), true));
-  else if (!choosingNow && marathonChoosing && overlay !== 'land') camera.zoomFloor = 0.25;
+  updateDrawBar();
+  if (!choosingNow && marathonChoosing && overlay !== 'land') camera.zoomFloor = 0.25;
   marathonChoosing = choosingNow;
   toolbar.syncShown();
   requestLog.update();
