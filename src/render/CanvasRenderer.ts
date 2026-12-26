@@ -64,6 +64,10 @@ import { makeStructurePainter, chunkEmitters, mergedLotVibe } from './structureP
 import { CHUNK_SIZE } from '../sim/Grid';
 import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
+import { marathonCourse, marathonView } from './marathonView';
+import { drawMarathonRoute } from './marathonRoute';
+import { drawRaceFronts, drawRaceTile, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
+import { gameClock } from './clay/stadiumField';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar } from './clay/roads';
@@ -424,6 +428,8 @@ export class CanvasRenderer {
 
     // 2. Trees, sprites, overlay tints, cars, then smoke and fire above them.
     this._lotHover = hoverTile; this._lowBuildings = options.lowBuildings === true;
+    const marathon = underground ? null : marathonView(world), course = marathon?.phase === 'race' && raceShows(ts) ? marathonCourse(world, marathon) : null;
+    this._race = marathon && course ? { course, wave: marathon.wave === true, crowd: marathon.crowd ?? 1, sec: gameClock(now, this._speed), tile: Math.ceil(ts), dpr: ctx.getTransform().a || 1 } : null;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
     // it) and its trains; then, in the underground view, the dimmed surface, subway track and its trains.
@@ -443,6 +449,9 @@ export class CanvasRenderer {
         drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_SUBWAY);
       }
     }
+
+    // 2b. A marathon's course as a bold line (render/marathonRoute.ts).
+    if (marathon && !bare) drawMarathonRoute(ctx, marathon, world.grid.width, camera.worldToScreenX(Projection.tileToWorldX(0)), camera.worldToScreenY(Projection.tileToWorldY(0)), ts);
 
     // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
     drawLeisurePins(ctx);
@@ -738,17 +747,21 @@ export class CanvasRenderer {
           else fireQueue.push(i, sxi, syi);
         }
 
-        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && congestion > 8) {
+        const race = this._race;
+        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (congestion > 8 || race?.course.at.has(i))) {
           // Each road tile shows its own load as cars in its lanes (see clay/roads.ts).
           const traffic = world.traffic;
           const volume = traffic ? trafficVolume(traffic, i) : 0;
           const load = traffic ? shownRoadLoad(traffic, i, road, (world.layers.rail[i] & RAIL_GROUND) !== 0) : congestion / 255;
           const cars = this._trafficCars;
           // Cars only a few pixels long are thinned by half: they cost as much to draw and say no more.
-          const count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load,
+          const around = drawnRoadsAround(world, tx, ty);
+          let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? around, congestion > 8 ? load : 0,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           if (count > 0) noteMotion(MOTION_FPS);
+          // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
+          if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), ty + 1 < world.grid.height && world.layers.lot[(ty + 1) * world.grid.width + tx] !== 0)) count = Math.max(1, count);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
           // Joined into runs along the row (one copy per run, not per tile: ENG3 counted ~1,550 a frame).
@@ -763,6 +776,7 @@ export class CanvasRenderer {
     }
 
     flushRun(bounds.y1);
+    if (this._race) drawRaceFronts();
 
     // Merged lots whose bottom-left quarter is off screen but whose building is not (a tower reaches up).
     {
@@ -986,6 +1000,8 @@ export class CanvasRenderer {
 
   /** The game's speed this frame (RenderOptions.speed). */
   private _speed = 1;
+  /** Race day of a marathon, as this frame draws it, or null. */
+  private _race: RaceDay | null = null;
   /** Whether no tick is half done (RenderOptions.settled). */
   private _settled = true;
 
