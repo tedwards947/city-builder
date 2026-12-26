@@ -691,7 +691,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       marathonStartTitle: "比赛开始！",
       marathonStartMsg: "赛道已封闭。留意赛道旁的街道。",
       marathonWaveTitle: "第 {n} 轮：{medal}",
-      marathonWaveMsg: "{held} 的居民出行受阻；赛道原有车流中有 {cross} 穿越了赛道。休息期间赛道开放。",
+      marathonWaveMsg: "{held} 的居民出行受阻，赛道平时车流的 {cross} 穿越了赛道。休息期间赛道开放。",
       marathonGoldTitle: "破纪录！",
       marathonSilverTitle: "一场精彩的比赛",
       marathonBronzeTitle: "跑者比车流先到家",
