@@ -14,11 +14,14 @@
 // PR 1 of 3 (route finding, the choice, the closure and the holds). Spectators, the scoring and the scoreboard come
 // in PR 2: until then the waves have no crowd (`seats` 0) and the medal is the shared system's placeholder.
 
-import { registerBigEvent, bigEventDef, bigSessionOn, type BigEventDef } from './bigEvents';
+import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShown, type BigEventDef, type BigEventCause, type Medal, type SessionTally } from './bigEvents';
 import { DAYS_PER_YEAR } from './established';
-import { ROAD_NONE, ROAD_HIGHWAY } from './constants';
-import { setRoadClosure, setTrafficHold } from './TrafficData';
-import { courseIntact, findMarathonRoutes, marathonOffers, mendCourse, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
+import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
+import { setRoadClosure, setTrafficHold, trafficVolume, travelTime, type TrafficData } from './TrafficData';
+import { courseIntact, courseLoad, findMarathonRoutes, marathonOffers, mendCourse, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
+import { isAccessRoad } from './roadRules';
+import { doorTile } from './lots';
+import { BALANCE } from '../data/balance';
 import type { World } from './World';
 
 export const MARATHON = {
@@ -39,7 +42,32 @@ export const MARATHON = {
   closureCost: 24,
   /** Spectators' doors: a side road touching the course about every this many course tiles. */
   doorEvery: 6,
+  /** Spectators over all the doors: seatsScale × population^seatsPower (at least seatsMin). About 620 at 126k. */
+  seatsMin: 200,
+  seatsScale: 0.6,
+  seatsPower: 0.59,
   boostDays: 90,
+  /** The first passes of a wave are traffic settling, not the result (engine's note, §6): not judged. */
+  settlePasses: 2,
+  /**
+   * A home is held up on a pass when its quickest trip (to shops or jobs) takes longer than before the race by more
+   * than what it took then or `heldMin` street tiles, whichever is more (now > before + max(before, heldMin)), or now
+   * reaches the longest commute (transit.commuteMax) when it didn't before.
+   */
+  heldMin: 12,
+  /**
+   * A wave's medal: gold and silver need at least `fill` of the seatable spectators in, at most `held` of the residents
+   * held up, and at most `cross` of the traffic the course carried before the race still crossing it (both means over
+   * the judged passes). Bronze is anything else. Placeholders for part 3's tuning.
+   */
+  medals: {
+    gold: { fill: 0.75, held: 0.005, cross: 0.15 },
+    silver: { fill: 0.5, held: 0.02, cross: 0.35 },
+  },
+  /** The PC reward × the course's share of the city's road travel at the bid ÷ `loadPar`, kept within [loadMin, loadMax]. */
+  loadPar: 0.015,
+  loadMin: 0.75,
+  loadMax: 1.5,
 };
 
 const M = MARATHON;
@@ -55,12 +83,12 @@ export const MARATHON_DEF: BigEventDef = {
   sessions: Array.from({ length: M.waves }, () => ({ ticks: M.waveTicks, ramp: M.ramp, drain: M.drain })),
   breakTicks: M.breakTicks,
   venueKinds: [],
-  seats: () => 0,             // PR 2: spectators
+  seats: (world) => Math.max(M.seatsMin, Math.round(M.seatsScale * Math.pow(Math.max(0, world.stats.population), M.seatsPower))),
   wantShare: 1.1,
   fanScale: 3,
   touristFans: 0,
   targets: (world) => [{ key: 'course', done: courseOf(world) !== null && courseIntact(world, courseOf(world)!) }],
-  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },   // PR 2: its own scoring
+  medals: { gold: { fill: M.medals.gold.fill, stuck: 1, jam: 1 }, silver: { fill: M.medals.silver.fill, stuck: 1, jam: 1 } },   // unused: medalOf decides
   jamRing: 0,
   rewards: {
     gold: { pcShare: 0.3, spending: 1.5, lift: 0 },
@@ -77,10 +105,20 @@ export const MARATHON_DEF: BigEventDef = {
     const size = typeof choice === 'string' && (ROUTE_SIZES as readonly string[]).includes(choice) ? choice as RouteSize : null;
     const route = marathonOffers(world).find((r) => r.size === size) ?? null;
     if (!route) return false;
-    state.course = { size: route.size, tiles: [...route.tiles] };
+    state.course = { size: route.size, tiles: [...route.tiles], load: courseLoad(world, route.tiles) };
     return true;
   },
+  onSessionStart: (world, k) => { if (k === 0) keepBefore(world); },
+  judge: (world, tally) => judgeWave(world, tally),
+  medalOf: (tally) => waveMedal(tally),
+  causeOf: (tallies) => raceCause(tallies),
+  pcMult: (_world, state) => loadMult(state.course?.load ?? 0),
 };
+
+/** The PC reward's multiplier for a course that carried `load` of the city's road travel at the bid. */
+export function loadMult(load: number): number {
+  return Math.max(M.loadMin, Math.min(M.loadMax, load / M.loadPar));
+}
 
 registerBigEvent(MARATHON_DEF);
 
@@ -155,10 +193,10 @@ function keepCourse(world: World): void {
   keptAt.set(world, world.grid.edits);
   if (courseIntact(world, e.course.tiles)) return;
   const mended = mendCourse(world, e.course.tiles);
-  if (mended && mended.length >= MARATHON_ROUTES.lengths[e.course.size] * MARATHON_ROUTES.minLen) { e.course = { size: e.course.size, tiles: mended }; return; }
+  if (mended && mended.length >= MARATHON_ROUTES.lengths[e.course.size] * MARATHON_ROUTES.minLen) { e.course = { size: e.course.size, tiles: mended, load: e.course.load }; return; }
   const again = findMarathonRoutes(world);
   const same = again.find((r) => r.size === e.course!.size) ?? nearestLength(again, e.course.tiles.length);
-  if (same) e.course = { size: same.size, tiles: [...same.tiles] };
+  if (same) e.course = { size: same.size, tiles: [...same.tiles], load: e.course.load };
   // No route at all: the course stays as it is and the target shows it isn't ready; the deadline starts it anyway.
 }
 
@@ -166,31 +204,181 @@ function nearestLength(routes: MarathonRoute[], len: number): MarathonRoute | un
   return [...routes].sort((a, b) => Math.abs(a.tiles.length - len) - Math.abs(b.tiles.length - len))[0];
 }
 
+// ── Judging the waves ────────────────────────────────────────────────────────
+
+const NONE = 255;
+
+/** A home's quickest trip (to shops or jobs) in street tiles on a traffic pass; Infinity with none. */
+function homeTime(world: World, data: TrafficData, i: number): number {
+  const W = world.grid.width, H = world.grid.height, rc = world.layers.roadClass;
+  const door = world.layers.lot[i] !== 0 ? doorTile(world, i) : i, x = door % W;
+  let best = Infinity;
+  for (const n of [x > 0 ? door - 1 : -1, x < W - 1 ? door + 1 : -1, door >= W ? door - W : -1, door < W * (H - 1) ? door + W : -1]) {
+    if (n < 0 || !isAccessRoad(rc[n])) continue;
+    best = Math.min(best, travelTime(data.toShops, n), travelTime(data.toJobs, n));
+  }
+  return best;
+}
+
+/** A time in quarter street tiles in a byte (up to 63.5); 255 = none. */
+const toByte = (t: number) => (t < Infinity ? Math.min(254, Math.round(t * 4)) : NONE);
+const fromByte = (b: number) => (b === NONE ? Infinity : b / 4);
+
+/** Bytes to a short string for the save: runs of 255 (most of the map) as [255, run − 1], then base64. */
+export function packTimes(bytes: Uint8Array): string {
+  const out: number[] = [];
+  for (let i = 0; i < bytes.length;) {
+    if (bytes[i] !== NONE) { out.push(bytes[i++]); continue; }
+    let run = 0;
+    while (i < bytes.length && bytes[i] === NONE && run < 256) { run++; i++; }
+    out.push(NONE, run - 1);
+  }
+  let bin = '';
+  for (let k = 0; k < out.length; k += 4096) bin += String.fromCharCode(...out.slice(k, k + 4096));
+  return btoa(bin);
+}
+
+/** packTimes undone, for a map of `n` tiles. */
+export function unpackTimes(text: string, n: number): Uint8Array {
+  const bin = atob(text), out = new Uint8Array(n).fill(NONE);
+  let at = 0;
+  for (let k = 0; k < bin.length && at < n; k++) {
+    const b = bin.charCodeAt(k);
+    if (b !== NONE) out[at++] = b;
+    else at += bin.charCodeAt(++k) + 1;
+  }
+  return out;
+}
+
+const beforeCache = new WeakMap<World, { text: string; bytes: Uint8Array }>();
+function beforeTimes(world: World): Uint8Array | null {
+  const e = world.bigEvent;
+  if (!e?.before) return null;
+  let c = beforeCache.get(world);
+  if (!c || c.text !== e.before) { c = { text: e.before, bytes: unpackTimes(e.before, world.grid.width * world.grid.height) }; beforeCache.set(world, c); }
+  return c.bytes;
+}
+
+/** At the first wave's gun (the last pass is still the open city's): each home's quickest trip, and the course's traffic. */
+function keepBefore(world: World): void {
+  const e = world.bigEvent, data = world.traffic, tiles = courseOf(world);
+  if (!e || !data || !tiles) return;
+  const L = world.layers, bytes = new Uint8Array(world.grid.width * world.grid.height).fill(NONE);
+  const { zoned, zonedCount } = world.index;
+  for (let q = 0; q < zonedCount; q++) {
+    const i = zoned[q];
+    if (L.zone[i] === ZONE_R && L.devLevel[i] > 0 && L.abandoned[i] === 0) bytes[i] = toByte(homeTime(world, data, i));
+  }
+  e.before = packTimes(bytes);
+  e.courseBefore = tiles.reduce((sum, i) => sum + trafficVolume(data, i), 0);
+}
+
+/** What holds the race back, for the card's Show on map: the busiest crossing, and the middle of the held-up homes. */
+export interface RaceSpots { crossing: number; crossingCars: number; held: { x: number; y: number } | null }
+const spots = new WeakMap<World, RaceSpots>();
+/** The last judged pass's spots (kept through the break, so the player can fix them), or null. */
+export function raceSpots(world: World): RaceSpots | null { return world.bigEvent?.kind === 'marathon' ? spots.get(world) ?? null : null; }
+
+function judgeWave(world: World, tally: SessionTally): void {
+  const data = world.traffic, tiles = courseOf(world), before = beforeTimes(world), e = world.bigEvent;
+  if (!data || !tiles || !before || !e) return;
+  tally.seen = (tally.seen ?? 0) + 1;
+  if (tally.seen <= M.settlePasses) return;
+  const L = world.layers, pp = BALANCE.growth.popPerLevel, max = BALANCE.transit.commuteMax, W = world.grid.width;
+  let held = 0, hx = 0, hy = 0;
+  const { zoned, zonedCount } = world.index;
+  for (let q = 0; q < zonedCount; q++) {
+    const i = zoned[q];
+    if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0 || L.abandoned[i] !== 0) continue;
+    const was = fromByte(before[i]);
+    if (!(was < max)) continue;   // out of reach before the race: the race changes nothing for it
+    const now = homeTime(world, data, i);
+    if (now > was + Math.max(was, M.heldMin) || now >= max) {
+      const p = pp[L.devLevel[i]] ?? 0;
+      held += p; hx += (i % W) * p; hy += Math.floor(i / W) * p;
+    }
+  }
+  // The city's own traffic on the course: the spectators' cars (the event market) going to their corners don't count.
+  let on = 0, crossing = -1, most = 0;
+  const crowd = data.event.volume;
+  for (const i of tiles) { const v = Math.max(0, trafficVolume(data, i) - crowd[i]); on += v; if (v > most) { most = v; crossing = i; } }
+  const cross = (e.courseBefore ?? 0) > 0 ? Math.min(1, on / e.courseBefore!) : 0;
+  tally.heldNow = held;
+  tally.heldSum = (tally.heldSum ?? 0) + held;
+  tally.crossNow = cross;
+  tally.crossSum = (tally.crossSum ?? 0) + cross;
+  spots.set(world, { crossing, crossingCars: most, held: held > 0 ? { x: hx / held, y: hy / held } : null });
+}
+
+/** Passes judged in a wave (after the settling ones). */
+const judgedPasses = (t: SessionTally) => Math.max(0, (t.seen ?? 0) - M.settlePasses);
+/** The mean share of the residents held up over a wave's judged passes. */
+export function tallyHeld(t: SessionTally): number { const n = judgedPasses(t); return n > 0 && t.pop > 0 ? (t.heldSum ?? 0) / n / t.pop : 0; }
+/** The mean share of the course's traffic from before the race still crossing it. */
+export function tallyCross(t: SessionTally): number { const n = judgedPasses(t); return n > 0 ? (t.crossSum ?? 0) / n : 0; }
+/** Spectators in, as a share of those who could be seated (as the fair's visitors). */
+export function tallyFill(t: SessionTally): number { const seatable = Math.min(t.wanted, t.seats); return seatable > 0 ? Math.min(1, t.arrived / seatable) : 1; }
+
+/** A wave's medal so far. */
+export function waveMedal(t: SessionTally): Medal {
+  if (judgedPasses(t) === 0) return 'bronze';
+  const fill = tallyFill(t), held = tallyHeld(t), cross = tallyCross(t);
+  const meets = (g: { fill: number; held: number; cross: number }) => fill >= g.fill && held <= g.held && cross <= g.cross;
+  return meets(M.medals.gold) ? 'gold' : meets(M.medals.silver) ? 'silver' : 'bronze';
+}
+
+/** What cost the most: residents held up, or traffic still crossing the course (each against its silver limit). */
+export function raceCause(tallies: readonly SessionTally[]): BigEventCause {
+  const n = Math.max(1, tallies.length);
+  const held = tallies.reduce((s, t) => s + tallyHeld(t), 0) / n / M.medals.silver.held;
+  const cross = tallies.reduce((s, t) => s + tallyCross(t), 0) / n / M.medals.silver.cross;
+  return held >= cross ? 'held' : 'crossed';
+}
+
 // ── For the card and the art (graphics: the course, the start/finish, race day) ──
 
-const choosing = new WeakMap<World, boolean>();
-/** The card says whether the route choice is open (it shows the three offers); the art draws them while it is. */
-export function setMarathonChoosing(world: World, open: boolean): void { choosing.set(world, open); }
+const choosing = new WeakMap<World, { open: boolean; picked: number }>();
+/** The card says whether the route choice is open (it shows the offers) and which one the pointer is on (−1: none). */
+export function setMarathonChoosing(world: World, open: boolean, picked = -1): void {
+  const was = choosing.get(world);
+  choosing.set(world, { open, picked: open ? (picked >= 0 ? picked : was?.picked ?? -1) : -1 });
+}
+/** The route the pointer is on in the open card (−1 clears it). */
+export function setMarathonPicked(world: World, picked: number): void {
+  const was = choosing.get(world);
+  if (was?.open) choosing.set(world, { open: true, picked });
+}
 
+/** The marathon as the art draws it (graphics' MarathonView, render/clay/marathonCourse.ts). */
 export interface MarathonView {
   phase: 'choosing' | 'preparing' | 'race';
-  /** The chosen course in running order (tiles[0] = start/finish); empty while choosing. */
-  tiles: readonly number[];
-  start: number;
-  /** Race day: 'on' while a wave runs (the course closed), 'break' between them; null otherwise. */
-  wave: 'on' | 'break' | null;
-  /** Spectators in ÷ places, 0–1, from a whole traffic round (0 until PR 2 brings spectators). */
-  crowd: number;
+  /**
+   * The routes on offer while choosing; the chosen one alone from preparing on. Each a loop in running order, the start
+   * first (the same array from frame to frame: the art caches its layout on it). `name` is the size ('short', 'medium',
+   * 'long'; the renderer words it), `slot` 0 short to 2 long (its colour).
+   */
+  routes: readonly { tiles: readonly number[]; name?: string; slot?: number }[];
+  /** Choosing: the route the pointer is on (index into routes), or −1. */
+  picked?: number;
+  /** Race day: a wave is running (the course closed), or not (the break). */
+  wave?: boolean;
+  /** Race day: spectators in ÷ places, 0–1, from the last whole traffic round. */
+  crowd?: number;
 }
 
 /** What to draw, or null with no marathon (and none being chosen). */
 export function marathonView(world: World): MarathonView | null {
   const e = world.bigEvent;
-  if (!e) return choosing.get(world) && bigEventDef('marathon') ? { phase: 'choosing', tiles: [], start: -1, wave: null, crowd: 0 } : null;
+  if (!e) {
+    const c = choosing.get(world);
+    if (!c?.open || !bigEventDef('marathon')) return null;
+    return { phase: 'choosing', routes: marathonOffers(world).map((r) => ({ tiles: r.tiles, name: r.size, slot: ROUTE_SIZES.indexOf(r.size) })), picked: c.picked };
+  }
   if (e.kind !== 'marathon' || !e.course || e.phase === 'done') return null;
-  const tiles = e.course.tiles;
-  if (e.phase === 'preparing') return { phase: 'preparing', tiles, start: tiles[0] ?? -1, wave: null, crowd: 0 };
-  return { phase: 'race', tiles, start: tiles[0] ?? -1, wave: waveOn(world) ? 'on' : 'break', crowd: 0 };
+  const routes = [{ tiles: e.course.tiles, name: e.course.size, slot: ROUTE_SIZES.indexOf(e.course.size) }];
+  if (e.phase === 'preparing') return { phase: 'preparing', routes };
+  const on = waveOn(world), seats = on ? sessionSeats(world, MARATHON_DEF) : 0;
+  return { phase: 'race', routes, wave: on, crowd: seats > 0 ? Math.min(1, visitorsShown(world) / seats) : 0 };
 }
 
 export { marathonOffers };

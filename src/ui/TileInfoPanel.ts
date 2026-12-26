@@ -84,6 +84,7 @@ import {districtPlainLine} from "./districtLine";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
+import {courseOf} from "../sim/marathon";
 import {landValueEffect, landValueServices} from "./landValueInfo";
 import {roadBusyText, roadFeelRows, roadFeelText, waterfrontRow, waterfrontText} from "./roadFeelInfo";
 import {studentsBuildingText, studentsHomeText, studentsLateRow} from "./studentInfo";
@@ -419,7 +420,7 @@ function landmarkRows(world: World, tx: number, ty: number): string {
   return html;
 }
 
-/** The county fair on its fairground: the day, the crowd, the score so far and the medals won. */
+/** A big event's live rows (the county fair on its fairground, the marathon on its course): the day or wave, the crowd, the score so far and the medals won. */
 function fairRows(world: World): string {
   const s = fairStats(world);
   if (!s) return "";
@@ -1021,6 +1022,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
             ? "roads.avenue"
             : "roads.highway";
       html += `<div class="ti-type">${t(roadKey)}</div>`;
+      if (courseOf(world)?.includes(i)) html += fairRows(world);   // the marathon's course: the race's live numbers (ui/fairStats.ts)
       html += `<div class="ti-detail">${t("ui.tileInfo.network", {id: netId})}</div>`;
       html += `<div class="ti-detail" style="color:${congColor}">${t("ui.tileInfo.congestion", throughLoadParams(cars, carCap))}</div>`;
       // A road over capacity says who is on it and where they are going (ui/jamInfo.ts).
