@@ -70,6 +70,30 @@ describe('big events', () => {
     expect(bidBigEvent(w, 'fair')).toBe(false);
   });
 
+  it('once an event is over another kind can be bid for at once, and the payoff it won runs its full time', () => {
+    town(20);
+    registerBigEvent({ ...DEF, kind: 'marathon' });
+    bidBigEvent(w, 'fair'); startBigEvent(w);
+    expect(bidBlocker(w, 'marathon')).toBe('running');
+    run(64 + 32 + 64 + 2);
+    const until = w.bigEvent!.payoffUntil, lift = bigEventLift(w);
+    expect(w.bigEvent!.medal).toBe('gold');
+    expect(lift?.amount).toBe(20);
+    expect(bidBlocker(w, 'fair')).toBe('wait');        // the same kind still waits its turn
+    expect(bidBlocker(w, 'marathon')).toBeNull();
+    expect(bidBigEvent(w, 'marathon')).toBe(true);
+    expect(w.bigEvent!.kind).toBe('marathon');
+    w = deserialize(serialize(w));                     // and through a save
+    transit = new TransitSystem();
+    expect(bigEventSpendingMult(w)).toBe(1.5);
+    expect(bigEventLift(w)).toEqual(lift);
+    run(until - w.tick - 1);
+    expect(bigEventSpendingMult(w)).toBe(1.5);
+    run(1);
+    expect(bigEventSpendingMult(w)).toBe(1);
+    expect(bigEventLift(w)).toBeNull();
+  });
+
   it('is refused for too few residents, money or PC, changing nothing', () => {
     town(20);
     registerBigEvent({ ...DEF, minPopulation: 10_000 });
