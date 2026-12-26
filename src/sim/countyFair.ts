@@ -6,7 +6,8 @@
 //   then build a fairground (6×6, BUILDING_FAIRGROUND, a park between fairs) with a street or avenue beside it,
 //   and open the fair when ready, within `prepDays`. A station within leisure.event.walk.tiles lets visitors walk
 //   in, as at the stadium. Three busy days of `dayTicks` (100 s at 1×) with `breakTicks` between them.
-//   Visitors: `seatsPerResident` of the population (at least `seatsMin`); homes send `fanScale` × the stadium's
+//   Visitors: day 1's places are the smaller of a gentle curve and `seatsShare` × the population (at least
+//   `seatsMin`), × `daySizes`; homes send `fanScale` × the stadium's
 //   fans a level. The medal pays PC, more visitor spending and a land value lift for `boostDays`; a repeat pays
 //   half the PC, and the fairground can host again `repeatDays` after a fair ends.
 //
@@ -33,14 +34,23 @@ export const COUNTY_FAIR = {
   drain: 40,
   breakTicks: 100,
   /**
-   * Day 1's places: `seatsBase` + `seatsPerResident` × the population, growing gently with the city (the owner's
-   * 235k city found a flat 600 tiny: its stadium games bring 2,900). Each day is `daySizes` × that: comfortable,
-   * then a visible jam, then the day that costs the medal unless the breaks were used to fix it.
+   * Day 1's places: the smaller of seatsScale × population^seatsPower (engine on the owner's 235k city: gold holds at
+   * about 1,200, silver from about 2,400; so day 1 ≈ 1,200 and day 3 ≈ 2,400 there) and `seatsShare` × the
+   * population, at least `seatsMin`. Each day is `daySizes` × that: comfortable, then a visible jam, then the day
+   * that costs the medal unless the breaks were used to fix it.
+   *
+   * The share (the owner, 2026-12-26: "make the crowd commensurate with the size of city") is the curve's places a
+   * resident at 235k, so cities from there up are unchanged; below, the crowd is in proportion to the city: about
+   * 110 at 21k, 250 at 50k, 640 at 126k (the curve alone gave 300, 480 and 830). On rail-free 21k–32k cities the
+   * curve's crowd was bronze at every site, widened or not (Balance Lab, 2026-12-26); this one gives silver at a site
+   * with roads on two sides or with the streets round it widened, and still bronze at a careless one.
    */
-  seatsMin: 300,
-  /** Day 1's places = seatsScale × population^seatsPower (engine on the owner's 235k city: gold holds at about 1,200, silver from about 2,400; so day 1 ≈ 1,200 and day 3 ≈ 2,400 there, about 420 at 40k). */
+  seatsMin: 50,
   seatsScale: 0.81,
   seatsPower: 0.59,
+  seatsShare: 0.81 * Math.pow(235_000, 0.59 - 1),
+  /** Day 1's places by the curve alone (the rule before 2026-12-26), for a fair bid before then (BigEventState.crowdRule). */
+  seatsMinBefore: 300,
   daySizes: [1, 1.5, 2],
   /** About this many set out for each place (the rest stay home instead of filling the streets). */
   wantShare: 1.1,
@@ -53,6 +63,15 @@ export const COUNTY_FAIR = {
 
 const F = COUNTY_FAIR;
 
+/**
+ * Day 1's places for a city of `pop`: in proportion to the city up to the curve (COUNTY_FAIR.seatsShare). `before`:
+ * the curve alone, for a fair bid before the rule (it keeps the crowd it was bid with).
+ */
+export function fairSeats(pop: number, before = false): number {
+  const p = Math.max(0, pop), curve = F.seatsScale * Math.pow(p, F.seatsPower);
+  return before ? Math.max(F.seatsMinBefore, Math.round(curve)) : Math.max(F.seatsMin, Math.round(Math.min(curve, F.seatsShare * p)));
+}
+
 export const FAIR_DEF: BigEventDef = {
   kind: 'fair',
   minPopulation: F.minPopulation,
@@ -64,7 +83,8 @@ export const FAIR_DEF: BigEventDef = {
   sessions: Array.from({ length: F.days }, (_, k) => ({ ticks: F.dayTicks, ramp: F.ramp, drain: F.drain, size: F.daySizes[k] ?? 1 })),
   breakTicks: F.breakTicks,
   venueKinds: [BUILDING_FAIRGROUND],
-  seats: (world) => Math.max(F.seatsMin, Math.round(F.seatsScale * Math.pow(Math.max(0, world.stats.population), F.seatsPower))),
+  seats: (world) => fairSeats(world.stats.population, world.bigEvent?.kind === 'fair' && world.bigEvent.crowdRule === undefined),
+  onBid: (_world, state) => { state.crowdRule = 1; return true; },
   wantShare: F.wantShare,
   fanScale: F.fanScale,
   touristFans: F.touristFans,

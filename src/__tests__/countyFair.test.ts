@@ -6,7 +6,8 @@ import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_FAIRGROUND, ROAD_STREET, ROAD_HIGHWAY, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
-import { COUNTY_FAIR, FAIR_DEF, fairSiteOpen } from '../sim/countyFair';
+import { COUNTY_FAIR, FAIR_DEF, fairSiteOpen, fairSeats } from '../sim/countyFair';
+import { serialize, deserialize } from '../persistence/Serializer';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigEventTargets, readyToStart, bigSessionOn, visitorsIn, bigEventLift, sessionMedal, cleanLoadedBigEvent } from '../sim/bigEvents';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { footprintTiles } from '../sim/buildingShapes';
@@ -95,7 +96,7 @@ describe('county fair', () => {
     run(COUNTY_FAIR.dayTicks >> 1);
     const s = fairStats(w)!;
     expect(s.head).toMatch(/^Fair day 1 of 3 · \d+ s left$/);
-    expect(s.visitors).toMatch(/^\d+ of 300 visitors in$/);
+    expect(s.visitors).toMatch(new RegExp(`^\\d+ of ${FAIR_DEF.seats(w)} visitors in$`));              // day 1's places
     expect(s.progress).toBeGreaterThan(0.4);
     expect(s.track).toEqual({ text: 'On track for gold', medal: 'gold' });
     expect(s.gauges!.map((g) => g.medal)).toEqual(['gold', 'gold', 'gold']);
@@ -141,12 +142,29 @@ describe('county fair', () => {
     expect(seats[0]).toBe(FAIR_DEF.seats(w));
   });
 
-  it('day 1 grows gently with the city: about 1,200 at 235k (day 3 about 2,400), about 420 at 40k, never under 300', () => {
+  it('day 1 is in proportion to the city up to the curve: about 1,200 at 235k (unchanged), about 200 at 40k, 100 at 20k', () => {
     town(1);
     const at = (pop: number) => { w.stats.population = pop; return FAIR_DEF.seats(w); };
-    expect(at(235_000)).toBeGreaterThan(1100); expect(at(235_000)).toBeLessThan(1300);
-    expect(at(40_000)).toBeGreaterThan(380); expect(at(40_000)).toBeLessThan(470);
-    expect(at(20_000)).toBe(COUNTY_FAIR.seatsMin);
+    expect(at(235_000)).toBe(Math.round(COUNTY_FAIR.seatsScale * Math.pow(235_000, COUNTY_FAIR.seatsPower)));
+    expect(at(400_000)).toBe(Math.round(COUNTY_FAIR.seatsScale * Math.pow(400_000, COUNTY_FAIR.seatsPower)));
+    expect(at(40_000)).toBeGreaterThan(180); expect(at(40_000)).toBeLessThan(230);
+    expect(at(20_000)).toBeGreaterThan(90); expect(at(20_000)).toBeLessThan(115);
+    expect(at(1000)).toBe(COUNTY_FAIR.seatsMin);
+  });
+
+  it('a fair bid before the rule keeps the crowd it was bid with; one bid now is stamped', () => {
+    town(1);
+    w.stats.population = 40_000;
+    const now = FAIR_DEF.seats(w);
+    expect(bidBigEvent(w, 'fair')).toBe(true);
+    expect(w.bigEvent!.crowdRule).toBe(1);
+    expect(FAIR_DEF.seats(w)).toBe(now);
+    delete w.bigEvent!.crowdRule;                                        // as in a save from before the rule
+    expect(FAIR_DEF.seats(w)).toBe(fairSeats(40_000, true));
+    expect(fairSeats(40_000, true)).toBeGreaterThan(380);                // the curve alone: about 420
+    const back = deserialize(serialize(w));
+    expect(back.bigEvent!.crowdRule).toBeUndefined();
+    expect(FAIR_DEF.seats(back)).toBe(fairSeats(40_000, true));
   });
 
   // Engine on the owner's 235k city: visitors came by highway, and the jam score read 0% with the highway at 13× capacity.
