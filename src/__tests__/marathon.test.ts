@@ -177,6 +177,42 @@ describe('marathon course', () => {
     expect(mendCourse(w, after)).toEqual(after);    // nothing left to mend
   });
 
+  it('marshals (a tuning trial) make their crossings cheaper, and the traffic crosses there', () => {
+    town();
+    run(8);
+    bidBigEvent(w, 'marathon', 'short');
+    const course = courseOf(w)!;
+    startBigEvent(w);
+    run(60);
+    const at = (i: number) => trafficVolume(w.traffic!, i) - w.traffic!.event.volume[i];
+    // The course tile with a side road that carries the most crossing traffic now.
+    const pick = [...course].sort((a, b) => at(b) - at(a))[0];
+    const before = at(pick);
+    w.bigEvent!.marshals = [pick];
+    expect(roadClosure(w)).toMatchObject({ cheap: [pick], cheapCost: MARATHON.marshalCost });
+    run(60);
+    expect(at(pick)).toBeGreaterThan(before);   // cheaper to cross here: more cross here
+  });
+
+  it("a home whose only road is the course is never counted held up: nothing the player builds could help it", () => {
+    town();
+    run(8);
+    bidBigEvent(w, 'marathon', 'short');
+    const course = courseOf(w)!, on = new Set(course);
+    // A home on the course with no other road beside it.
+    const W = SIZE, rc = w.layers.roadClass;
+    const lone = w.index.zoned.slice(0, w.index.zonedCount).find((i) => {
+      if (w.layers.zone[i] !== ZONE_R || w.layers.devLevel[i] === 0) return false;
+      const ns = [i - 1, i + 1, i - W, i + W].filter((n) => rc[n] !== 0);
+      return ns.length > 0 && ns.every((n) => on.has(n));
+    });
+    expect(lone).toBeDefined();
+    startBigEvent(w);
+    run(2);
+    const bytes = unpackTimes(w.bigEvent!.before!, SIZE * SIZE);
+    expect(bytes[lone!]).toBe(255);                                            // no time kept: never judged
+  });
+
   it('closes softly during a wave: cars go round, the course is open in the break, and nothing is held before the gun', () => {
     town();
     run(8);

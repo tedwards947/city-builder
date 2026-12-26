@@ -137,6 +137,8 @@ export interface SessionTally {
   heldSum?: number;
   crossSum?: number;
   crossNow?: number;
+  /** The marathon: the share of the traffic on the streets round the course over capacity, summed over the judged passes. */
+  streetJamSum?: number;
   medal: Medal | null;
 }
 
@@ -174,6 +176,8 @@ export interface BigEventState {
   /** The marathon, from the first wave: each home's quickest trip before the race (packed bytes, base64) and the course's traffic then. */
   before?: string;
   courseBefore?: number;
+  /** The marathon, a tuning trial (the runner only, no tool yet): course tiles with a marshal, crossed at MARATHON.marshalCost. */
+  marshals?: number[];
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */

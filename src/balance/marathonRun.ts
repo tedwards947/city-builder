@@ -1,0 +1,347 @@
+// The marathon's tuning runner (Balance Lab; scripts/marathon-tune.mjs runs it): a whole race on a saved city, as a
+// player who does nothing, makes one fix, or plans. Changes nothing in the game; only what a player could build.
+//
+// Fixes (a comma list; each before the race unless marked `@break`, then in the break between the waves):
+//   widen   every street within `WIDEN_REACH` tiles of the course (not on it) widened to an avenue: the detours carry
+//           four times the traffic. Helps the trips that used to run along the course.
+//   line    a subway line across the course: a station inside the loop (by its middle) and one outside it on each
+//           side, in the densest housing beyond the course. Riders go under the course instead of crossing it.
+//   line2   a second line at right angles to the first.
+//   ring    a new avenue beside the course, `RING_GAP` tiles outside the loop all the way round (homes in its way
+//           cleared): a road for the trips the course pushes off, that never crosses it.
+//   half    the same on the half of the loop nearest the city's middle only: a bypass joining the parts of the city
+//           outside the loop on either side of the course.
+//   parallel the nearest street outside the course alongside it (within `PARALLEL_REACH` tiles), widened to an
+//           avenue all along: the bypass a player can build without clearing a home.
+//   mN      N marshals (a trial: no tool yet) at the busiest crossings before the race: course tiles where a side road
+//           meets it, ranked by that side road's traffic, at least MARSHAL_GAP course tiles apart. Crossing there costs
+//           MARATHON.marshalCost instead of closureCost.
+//   mNbad   N marshals badly placed: the best crossing and the ones nearest it along the course, bunched together.
+//   mNwave  N marshals at the crossings wave 1 used most (its traffic on those course tiles): use it in the break,
+//           `mNwave@break`, after `mN` or alone, to move them to wherever wave 1 jammed worst.
+// Every fix reports what it cost ($, and PC for homes cleared), as a player would pay it.
+// So "one fix" is `widen` or `line`, and "planned" is `widen,line,line2`. A fix in the break is `widen@break`.
+
+import { BALANCE } from '../data/balance';
+import { startSim } from './world';
+import { deserialize } from '../persistence/Serializer';
+import { decodeSaveFile } from '../persistence/SaveFile';
+import { BuildRoadCommand } from '../commands/BuildRoadCommand';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
+import { ROAD_AVENUE, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
+import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyShare } from '../sim/bigEvents';
+import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam } from '../sim/marathon';
+import { marathonOffers } from '../sim/marathonRoutes';
+import { pcCap } from '../sim/politics';
+import type { RouteSize } from '../sim/marathonRoutes';
+import { trafficVolume } from '../sim/TrafficData';
+import type { World } from '../sim/World';
+
+export const WIDEN_REACH = 3;
+export const RING_GAP = 2;
+export const PARALLEL_REACH = 8;
+export const MARSHAL_GAP = 4;
+
+/** Course tiles a side road meets (where cars cross), each with its side roads' traffic now. */
+function crossings(world: World): { k: number; i: number; side: number }[] {
+  const tiles = courseOf(world) ?? [], on = new Set(tiles), W = world.grid.width, H = world.grid.height, rc = world.layers.roadClass;
+  const out: { k: number; i: number; side: number }[] = [];
+  tiles.forEach((i, k) => {
+    const x = i % W;
+    let side = 0, any = false;
+    for (const n of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < W * (H - 1) ? i + W : -1]) {
+      if (n < 0 || on.has(n) || rc[n] === 0) continue;
+      any = true;
+      side += world.traffic ? trafficVolume(world.traffic, n) : 0;
+    }
+    if (any) out.push({ k, i, side });
+  });
+  return out;
+}
+
+/** Up to n of the ranked crossings, at least MARSHAL_GAP course tiles apart (bunched: the nearest to the best instead). */
+function pickMarshals(world: World, n: number, rank: (c: { k: number; i: number; side: number }) => number, bunched: boolean): number[] {
+  const all = crossings(world), len = (courseOf(world) ?? []).length;
+  if (all.length === 0) return [];
+  const sorted = [...all].sort((a, b) => rank(b) - rank(a));
+  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), len - Math.abs(a - b));
+  if (bunched) {
+    const best = sorted[0];
+    return [...all].sort((a, b) => gap(a.k, best.k) - gap(b.k, best.k)).slice(0, n).map((c) => c.i);
+  }
+  const chosen: { k: number; i: number }[] = [];
+  for (const c of sorted) { if (chosen.length >= n) break; if (chosen.every((d) => gap(d.k, c.k) >= MARSHAL_GAP)) chosen.push(c); }
+  return chosen.map((c) => c.i);
+}
+
+/** The nearest street outside the loop beside each course tile, widened to an avenue. */
+function parallel(world: World): { found: number; widened: number } {
+  const tiles = courseOf(world) ?? [];
+  const W = world.grid.width, H = world.grid.height, L = world.layers, on = new Set(tiles), n = tiles.length;
+  const want = new Set<number>();
+  for (let k = 0; k < n; k++) {
+    const t = tiles[k], a = tiles[(k + n - 1) % n], b = tiles[(k + 1) % n];
+    const x = t % W, y = Math.floor(t / W);
+    // Across the course here: the two sides perpendicular to its run (both at a corner).
+    const along = [b - t, t - a];
+    const sides: [number, number][] = [];
+    for (const d of along) { if (Math.abs(d) === 1) sides.push([0, 1], [0, -1]); else sides.push([1, 0], [-1, 0]); }
+    for (const [dx, dy] of sides) {
+      for (let s2 = 1; s2 <= PARALLEL_REACH; s2++) {
+        const xx = x + dx * s2, yy = y + dy * s2, i = yy * W + xx;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) break;
+        if (on.has(i)) break;
+        if (L.roadClass[i] !== 0) { if (!insideLoop(tiles, W, xx, yy)) want.add(i); break; }
+      }
+    }
+  }
+  let widened = 0;
+  for (const i of want) if (L.roadClass[i] === ROAD_STREET && new BuildRoadCommand(i % W, Math.floor(i / W), ROAD_AVENUE).execute(world)) widened++;
+  return { found: want.size, widened };
+}
+
+/** Whether tile (x, y) is inside the loop (ray casting through the course's tile centres). */
+function insideLoop(tiles: readonly number[], W: number, x: number, y: number): boolean {
+  let inside = false;
+  for (let k = 0, j = tiles.length - 1; k < tiles.length; j = k++) {
+    const xi = tiles[k] % W, yi = Math.floor(tiles[k] / W), xj = tiles[j] % W, yj = Math.floor(tiles[j] / W);
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** A new avenue RING_GAP tiles outside the course (on the half nearest the city's middle with `half`). Returns tiles built. */
+function ring(world: World, half: boolean): { band: number; built: number; already: number; refused: Record<string, number> } {
+  const tiles = courseOf(world) ?? [];
+  const W = world.grid.width, H = world.grid.height, L = world.layers, on = new Set(tiles);
+  let cx = 0, cy = 0, n = 0;
+  for (let i = 0; i < L.zone.length; i++) if (L.devLevel[i] > 0) { cx += i % W; cy += Math.floor(i / W); n++; }
+  cx /= Math.max(1, n); cy /= Math.max(1, n);
+  let lx = 0, ly = 0;
+  for (const t of tiles) { lx += t % W; ly += Math.floor(t / W); }
+  lx /= tiles.length; ly /= tiles.length;
+  const want = new Set<number>();
+  for (const t of tiles) {
+    const x = t % W, y = Math.floor(t / W);
+    if (half && (x - lx) * (cx - lx) + (y - ly) * (cy - ly) < 0) continue;   // the far half
+    for (let dy = -RING_GAP; dy <= RING_GAP; dy++) for (let dx = -RING_GAP; dx <= RING_GAP; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== RING_GAP) continue;
+      const xx = x + dx, yy = y + dy, i = yy * W + xx;
+      if (xx < 1 || yy < 1 || xx >= W - 1 || yy >= H - 1 || on.has(i)) continue;
+      if (insideLoop(tiles, W, xx, yy)) continue;
+      // Exactly RING_GAP from the course, no nearer: the band itself.
+      let near = false;
+      for (let ey = -RING_GAP + 1; ey < RING_GAP && !near; ey++) for (let ex = -RING_GAP + 1; ex < RING_GAP && !near; ex++) if (on.has((yy + ey) * W + xx + ex)) near = true;
+      if (!near) want.add(i);
+    }
+  }
+  let built = 0, already = 0;
+  const refused: Record<string, number> = {};
+  for (const i of want) {
+    const x = i % W, y = Math.floor(i / W);
+    if (L.roadClass[i] >= ROAD_AVENUE) { already++; continue; }
+    if (L.building[i] !== 0 || (L.zone[i] !== 0 && L.devLevel[i] > 0)) new BulldozeCommand(x, y).execute(world);
+    const cmd = new BuildRoadCommand(x, y, ROAD_AVENUE);
+    if (cmd.execute(world)) built++;
+    else { const why = String((cmd as unknown as { failReason?: string }).failReason ?? (L.rail[i] ? 'rail' : L.terrain[i] === 1 ? 'water' : L.freeway?.[i] ? 'freeway' : 'other')); refused[why] = (refused[why] ?? 0) + 1; }
+  }
+  return { band: want.size, built, already, refused };
+}
+
+export interface MarathonRunOptions {
+  route: RouteSize;
+  /** Fixes, each `name` (before the race) or `name@break` (in the break). */
+  fixes: string[];
+  /** Medal limits to try instead of the shipped ones (sim/marathon.ts MARATHON.medals). */
+  medals?: typeof MARATHON.medals;
+  /** Let a smaller city bid (to try a city just under the marathon's minimum). */
+  minPopulation?: number;
+}
+
+export interface MarathonWave { medal: string | null; fill: number; held: number; cross: number; jam: number }
+export interface MarathonRunResult {
+  pop: number; route: RouteSize; tiles: number; load: number;
+  /** The city's money in the save (what a player has to spend on fixes), before the runner tops it up. */
+  money: number;
+  waves: MarathonWave[]; medal: string | null; cause?: string; pc: number; pcCap: number;
+  fixes: Record<string, unknown>; ms: number; error?: string;
+}
+
+/** Load a save's text (a .citysave.json) as a world. */
+function load(text: string): World {
+  return deserialize(decodeSaveFile(text).snapshot);
+}
+
+/** Widen the streets near the course. Returns how many tiles. */
+function widen(world: World): number {
+  const tiles = courseOf(world) ?? [];
+  const on = new Set(tiles), W = world.grid.width, H = world.grid.height, L = world.layers;
+  const near = new Set<number>();
+  for (const t of tiles) {
+    const x = t % W, y = Math.floor(t / W);
+    for (let dy = -WIDEN_REACH; dy <= WIDEN_REACH; dy++) for (let dx = -WIDEN_REACH; dx <= WIDEN_REACH; dx++) {
+      const xx = x + dx, yy = y + dy, i = yy * W + xx;
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H || on.has(i) || L.roadClass[i] !== ROAD_STREET) continue;
+      near.add(i);
+    }
+  }
+  let n = 0;
+  for (const i of near) if (new BuildRoadCommand(i % W, Math.floor(i / W), ROAD_AVENUE).execute(world)) n++;
+  return n;
+}
+
+/**
+ * A subway line across the course: a station by the loop's middle, and one beyond the course on each side along `axis`
+ * (0: west–east, 1: north–south), in the densest housing there. Returns where the stations went, or an error.
+ */
+function line(world: World, axis: 0 | 1): Record<string, unknown> {
+  const tiles = courseOf(world) ?? [];
+  const W = world.grid.width, H = world.grid.height, L = world.layers;
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  for (const t of tiles) { const x = t % W, y = Math.floor(t / W); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const cx = Math.round((x0 + x1) / 2), cy = Math.round((y0 + y1) / 2);
+  const access = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && (L.roadClass[y * W + x] === ROAD_STREET || L.roadClass[y * W + x] === ROAD_AVENUE);
+  const on = new Set(tiles);
+  const place = (px: number, py: number, R: number): { x: number; y: number } | null => {
+    for (let r = 0; r <= R; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
+      if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || x < 3 || y < 3 || x >= W - 3 || y >= H - 3) continue;
+      const i = y * W + x;
+      if (L.roadClass[i] !== 0 || L.building[i] !== 0 || L.zone[i] === 0 || on.has(i)) continue;
+      if (!(access(x + 1, y) || access(x - 1, y) || access(x, y + 1) || access(x, y - 1))) continue;
+      let clear = true;
+      for (let d = -2; d <= 2; d++) { const j = axis === 0 ? y * W + x + d : (y + d) * W + x; if (j < 0 || j >= W * H || (L.rail[j] & RAIL_SUBWAY)) clear = false; }
+      if (!clear) continue;
+      new BulldozeCommand(x, y).execute(world);
+      if (world.placeBuilding(x, y, BUILDING_SUBWAY_STATION, axis === 0 ? 0 : 1)) return { x, y };
+    }
+    return null;
+  };
+  // The densest housing beyond the course on one side: R levels in a 15 × 15 window along the axis.
+  const half = axis === 0 ? (x1 - x0) / 2 : (y1 - y0) / 2;
+  const beyond = (side: 1 | -1): { x: number; y: number } | null => {
+    let best: { x: number; y: number; s: number } | null = null;
+    for (let d = Math.ceil(half) + 6; d <= half + 40; d += 3) for (let o = -12; o <= 12; o += 3) {
+      const x = axis === 0 ? cx + side * d : cx + o, y = axis === 0 ? cy + o : cy + side * d;
+      if (x < 8 || y < 8 || x >= W - 8 || y >= H - 8) continue;
+      let s = 0;
+      for (let yy = y - 7; yy <= y + 7; yy++) for (let xx = x - 7; xx <= x + 7; xx++) { const i = yy * W + xx; if (L.zone[i] === ZONE_R) s += L.devLevel[i]; }
+      if (!best || s > best.s) best = { x, y, s };
+    }
+    return best;
+  };
+  const money0 = world.budget.money;
+  const subwayBefore = L.rail.map((v) => v & RAIL_SUBWAY);
+  world.budget.money = 1e12;
+  const mid = place(cx, cy, 8), a = beyond(-1), b = beyond(1);
+  const sa = a ? place(a.x, a.y, 6) : null, sb = b ? place(b.x, b.y, 6) : null;
+  const stations = [sa, mid, sb].filter((p): p is { x: number; y: number } => p !== null);
+  if (!mid || stations.length < 2) { world.budget.money = money0; return { error: 'noStations', stations }; }
+  // Track between neighbouring stations, out of each one's end along the axis, then an L to the next.
+  const lay = (ax: number, ay: number, bx: number, by: number): boolean => {
+    for (const first of [axis, 1 - axis]) {
+      const laid: number[] = [];
+      let x = ax, y = ay, ok = true;
+      const step = (dir: number) => {
+        if (dir === 0) while (ok && x !== bx) { x += Math.sign(bx - x); ok = tryLay(x, y); }
+        else while (ok && y !== by) { y += Math.sign(by - y); ok = tryLay(x, y); }
+      };
+      const tryLay = (tx: number, ty: number) => { const i = ty * W + tx; if (L.rail[i] & RAIL_SUBWAY) return true; if (!world.layTrack(tx, ty, RAIL_SUBWAY)) return false; laid.push(i); return true; };
+      ok = tryLay(x, y);
+      step(first); step(1 - first);
+      if (ok) return true;
+      for (const i of laid) L.rail[i] &= ~RAIL_SUBWAY;
+      world.railVersion++;
+    }
+    return false;
+  };
+  const ends = (p: { x: number; y: number }, toward: 1 | -1) => (axis === 0 ? { x: p.x + 2 * toward, y: p.y } : { x: p.x, y: p.y + 2 * toward });
+  const track: boolean[] = [];
+  for (let k = 0; k + 1 < stations.length; k++) {
+    const p = ends(stations[k], 1), q = ends(stations[k + 1], -1);
+    track.push(lay(p.x, p.y, q.x, q.y));
+  }
+  // layTrack and placeBuilding charge nothing: charge what the rail tools would (BALANCE.rail track and the station's price).
+  const B = BALANCE as unknown as { rail: { track: Record<number, { cost: number }> }; buildings: Record<number, { cost: number }> };
+  const laidTiles = L.rail.reduce((n, v, i) => n + ((v & RAIL_SUBWAY) && !subwayBefore[i] ? 1 : 0), 0);
+  const cost = Math.round(laidTiles * (B.rail.track?.[RAIL_SUBWAY]?.cost ?? 0) + stations.length * (B.buildings?.[BUILDING_SUBWAY_STATION]?.cost ?? 0) + (1e12 - world.budget.money));
+  world.budget.money = money0 - cost;
+  return { stations: stations.map((p) => `${p.x},${p.y}`), track, tiles: laidTiles, cost };
+}
+
+/** The course's traffic per tile at the end of wave 1 (the runner keeps it), for marshals moved in the break. */
+let waveOneVolume: Map<number, number> | null = null;
+
+function applyFix(world: World, fix: string, info: Record<string, unknown>): void {
+  const m = /^m(\d+)(bad|wave)?$/.exec(fix);
+  if (m && world.bigEvent) {
+    const n = Number(m[1]), how = m[2];
+    const picked = how === 'wave'
+      ? pickMarshals(world, n, (c) => waveOneVolume?.get(c.i) ?? 0, false)
+      : pickMarshals(world, n, (c) => c.side, how === 'bad');
+    world.bigEvent.marshals = picked;
+    const W = world.grid.width;
+    info[fix] = { what: picked.map((i) => `${i % W},${Math.floor(i / W)}`), cost: 0, pc: 0 };
+    return;
+  }
+  const money = world.budget.money, pc = world.budget.politicalCapital;
+  world.budget.politicalCapital = 1e6;   // clearing homes for a road costs PC: let the fix through, and say what it took
+  let what: unknown;
+  if (fix === 'widen') what = widen(world);
+  else if (fix === 'line') what = line(world, 0);
+  else if (fix === 'line2') what = line(world, 1);
+  else if (fix === 'ring') what = ring(world, false);
+  else if (fix === 'half') what = ring(world, true);
+  else if (fix === 'parallel') what = parallel(world);
+  else what = 'unknown fix';
+  info[fix] = { what, cost: Math.round(money - world.budget.money), pc: Math.round(1e6 - world.budget.politicalCapital) };
+  world.budget.politicalCapital = pc;
+}
+
+/** One whole race on the save, with the fixes; the medals and numbers of each wave. */
+export function runMarathon(saveText: string, opt: MarathonRunOptions): MarathonRunResult {
+  const t0 = Date.now();
+  setBigEventDebug(true);
+  const shipped = JSON.parse(JSON.stringify(MARATHON.medals)), shippedMin = MARATHON_DEF.minPopulation;
+  if (opt.minPopulation !== undefined) MARATHON_DEF.minPopulation = opt.minPopulation;
+  if (opt.medals) Object.assign(MARATHON.medals, JSON.parse(JSON.stringify(opt.medals)));
+  try {
+    const world = load(saveText);
+    const sim = startSim(world);
+    const saved = world.budget.money;
+    world.budget.money = Math.max(world.budget.money, 1e8);
+    world.budget.politicalCapital = Math.max(world.budget.politicalCapital, pcCap(world));
+    sim.tick(16);   // traffic settles
+    const money = saved;
+    const out: MarathonRunResult = { pop: world.stats.population, money, route: opt.route, tiles: 0, load: 0, waves: [], medal: null, pc: 0, pcCap: pcCap(world), fixes: {}, ms: 0 };
+    if (!bidBigEvent(world, 'marathon', opt.route)) {
+      const why = bidBlocker(world, 'marathon');
+      const error = why === 'population' ? `${Math.round(world.stats.population)} residents, under the marathon's ${MARATHON_DEF.minPopulation} (try --minpop)` : why ?? (marathonOffers(world).some((r) => r.size === opt.route) ? 'bid refused' : 'no route of that size');
+      return { ...out, error, ms: Date.now() - t0 };
+    }
+    out.tiles = world.bigEvent!.course!.tiles.length;
+    out.load = world.bigEvent!.course!.load ?? 0;
+    const before = opt.fixes.filter((f) => !f.endsWith('@break')), inBreak = opt.fixes.filter((f) => f.endsWith('@break')).map((f) => f.slice(0, -6));
+    for (const f of before) applyFix(world, f, out.fixes);
+    sim.tick(2 * BALANCE.transit.flowInterval);   // the city takes the fixes in before the gun
+    startBigEvent(world);
+    const e = world.bigEvent!;
+    let fixed = inBreak.length === 0, guard = 0;
+    waveOneVolume = null;
+    while (world.bigEvent === e && e.phase === 'running' && guard++ < 5000) {
+      // While wave 1 runs, keep its traffic on each course tile (the last pass's): where marshals would help most.
+      if (e.session === 0 && e.tallies[0].start >= 0 && world.traffic && world.tick % BALANCE.transit.flowInterval === 0) {
+        const t = world.traffic, vol = new Map<number, number>();
+        for (const i of courseOf(world) ?? []) vol.set(i, trafficVolume(t, i) - t.event.volume[i]);
+        waveOneVolume = vol;
+      }
+      if (!fixed && e.session === 1 && e.tallies[1].start < 0) { for (const f of inBreak) applyFix(world, f, out.fixes); fixed = true; }
+      sim.tick(1);
+    }
+    out.waves = e.tallies.map((t) => ({ medal: t.medal, fill: tallyShare(t), held: tallyHeld(t), cross: tallyCross(t), jam: tallyStreetJam(t) }));
+    out.medal = e.medal; out.cause = e.cause; out.pc = e.pcReward; out.ms = Date.now() - t0;
+    return out;
+  } finally {
+    Object.assign(MARATHON.medals, shipped);
+    MARATHON_DEF.minPopulation = shippedMin;
+  }
+}
