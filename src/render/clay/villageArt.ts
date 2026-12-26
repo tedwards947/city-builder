@@ -125,14 +125,16 @@ function fountain(ctx: CanvasRenderingContext2D, L: number, T: number, tile: num
 
 /** The Games' fountain: low jets around the basin's edge, leaning in to the fire bowl's column. */
 function jets(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number): void {
-  const f = VILLAGE_PLACE.fountain, x = L + f.x * tile, y = T + (f.y - 0.035) * tile, was = ctx.globalAlpha;
+  const { fountain: f, fire: b } = VILLAGE_PLACE, x = L + f.x * tile, y = T + (f.y - 0.035) * tile, bowlY = T + b.y * tile, was = ctx.globalAlpha;
   ctx.fillStyle = '#eef7fa';
   for (let j = 0; j < 10; j++) {
     const a = (j + 0.5) / 10 * Math.PI * 2;
     for (let i = 0; i < 6; i++) {
       const u = (sec * 0.9 + i / 6 + j * 0.37) % 1, r = (0.235 - 0.12 * u) * tile;
+      const dx = Math.cos(a) * r, dy = Math.sin(a) * r * 0.95 - 0.5 * u * (1 - u) * tile;
+      if (Math.hypot(dx, y + dy - bowlY) < b.r * 1.12 * tile) continue; // behind the bowl
       ctx.globalAlpha = was * 0.8 * (1 - u * 0.5);
-      ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.95 - 0.5 * u * (1 - u) * tile, tile * 0.012, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + dx, y + dy, tile * 0.012, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.globalAlpha = was;
