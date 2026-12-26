@@ -206,6 +206,26 @@ export function trafficHeld(world: World): boolean {
   return holdProvider?.(world) ?? false;
 }
 
+// ── After each whole round ──────────────────────────────────────────────────
+// A round is spread over frames on a big city (TransitSystem.steps), and a limited market's doors are emptied and
+// refilled in pieces: read between two pieces, a crowd count misses the trips still to come (up to a third of a
+// stadium's fans for a frame or two). Counts for the screen are taken here instead, after every market's round is
+// whole, and read from there. Display only: nothing the sim decides reads them.
+
+export type RoundListener = (world: World, data: TrafficData) => void;
+const roundListeners: RoundListener[] = [];
+
+/** Call `f` after every whole round of the traffic pass. Returns a function that removes it again (for tests). */
+export function onTrafficRound(f: RoundListener): () => void {
+  roundListeners.push(f);
+  return () => { const k = roundListeners.indexOf(f); if (k >= 0) roundListeners.splice(k, 1); };
+}
+
+/** The traffic system, at the end of each round: every market's doors and volumes are whole. */
+export function trafficRoundDone(world: World, data: TrafficData): void {
+  for (const f of roundListeners) f(world, data);
+}
+
 // ── Origins that are not zones ──────────────────────────────────────────────
 //
 // A market's trips normally start at developed zone tiles of `def.origin`. A
