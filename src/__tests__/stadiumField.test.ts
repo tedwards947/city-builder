@@ -38,11 +38,14 @@ describe('football plays', () => {
         expect(p.secs).toBeGreaterThan(2);
         expect(p.secs).toBeLessThan(13);
         expect(p.players.every(Number.isFinite) && p.ball.every(Number.isFinite)).toBe(true);
+        let outX = 0, outY = 0;   // the furthest from the middle; one expect a play, as one a player a frame took seconds
         for (let f = 0; f < frames; f++) for (let i = 0; i < PLAYERS; i++) {
           const o = f * N + i * 3;
-          expect(Math.abs(p.players[o] - 50) <= 59.6 && Math.abs(p.players[o + 1]) <= 26.1).toBe(true);
+          outX = Math.max(outX, Math.abs(p.players[o] - 50)); outY = Math.max(outY, Math.abs(p.players[o + 1]));
           if (f > 0) { const v = Math.hypot(p.players[o] - p.players[o - N], p.players[o + 1] - p.players[o - N + 1]) * RATE; if (v > fastest) { fastest = v; who = `${p.kind} side ${p.side} player ${i} frame ${f}/${frames}`; } }
         }
+        expect(outX).toBeLessThanOrEqual(59.6);
+        expect(outY).toBeLessThanOrEqual(26.1);
         const end = (frames - 1) * N, down = Array.from({ length: PLAYERS }, (_, i) => i).filter((i) => p.players[end + i * 3 + 2] === DOWN);
         if (down.length) {
           const b = p.ball.length - 3;
