@@ -6,6 +6,8 @@ export const ARENA_PLACE = {
   eye: { x: 2, y: 1.07953, r: 1.14706 },
   court: { x0: 1.32353, x1: 2.67647, y0: 1.28282, y1: 2.01812 },
   stage: { x0: 1.44118, x1: 2.55882, y0: 0.96812, y1: 1.35047 },
+  /** The balcony in the play's set: where its player stands. */
+  balcony: { x: 1.70588, y: 1.06706 },
   screen: { x: 1.64706, y: 0.71059, w: 0.70588, h: 0.224 },
   rig: { x0: 1.50588, x1: 2.49412, y: 0.96494 },
 } as const;

@@ -1,5 +1,6 @@
 // The Herculean Games' arena, 4×4 (the owner's pick G, 2026-12-25): a ring of marble arches with a striped awning.
-// `sport` the court laid for the Games; `concert` what the city keeps, with a stage. Metres from the plot's north-west corner.
+// `sport` the court laid for the Games. What the city keeps, in its own awning: `concert`, `theatre`, `match` (the court
+// again; its people are `sport`'s) and `quiet`, with nothing on. Metres from the plot's north-west corner.
 import { G, paint, CROWD_A, CROWD_B } from '../fair/clay.js';
 import { M, M2, CR, GOLD, RED, BLU, GR, PAVE } from './calm.js';
 import { q, arch, wreath, banner, cypress, pave } from './parts.js';
@@ -32,8 +33,28 @@ const stage=(g)=>{const{x,z,w,d,y}=PLACE.stage,S=PLACE.screen,Q=PLACE.rig,DK='#3
   for(const[a,b,r,c]of[[0,-1.2,1,RED],[-1.3,-.7,.65,CR],[1.3,-.7,.65,CR]])g.cyl(x+a,z+b,r,1.1,c,{y,n:12,top:CR});for(const s of[-1,1])g.cyl(x+s*2.1,z-1.3,.8,.12,GOLD,{y:y+2,n:10});g.box(x-5,z-.4,2.8,1,.35,'#26282e',{y:y+1.2,top:'#f4f0e6'});
   // the floor crowd, its backs to the viewer
   const t=g.tag;for(let r=0;r<9;r++)for(let i=0;i<20;i++){const px=X-14+i*1.45+(r%2)*.7+(g.rnd()-.5)*.5,pz=26.6+r*1.75+(g.rnd()-.5)*.6;if(Math.hypot(px-X,pz-Z)>13.6||g.rnd()>.82)continue;g.tag=(i*7+r*3)%5<3?CROWD_A:CROWD_B;g.person(px,pz)}g.tag=t};
+/** A play: a painted night sky, red curtains, a tower with a balcony, and rows of chairs before the stage. */
+const theatre=(g)=>{const{x,z,w,d,y}=PLACE.stage,b=17.9,F=z+d/2,RD='#a5383a',RD2='#8c2c33';g.box(x,z,w,d,y,'#5b4030',{top:'#a87a4c'});for(let k=1;k<6;k++)g.box(x,z-d/2+k*d/6,w,.07,.03,'#8a6038',{y});
+  g.box(x,b-.4,w,.5,9.2,'#4a3527',{y});q(g,x,y,b,w-1,8.6,'#2f4a78');q(g,x,y,b+.03,w-1,3.4,'#4b6a94');
+  for(const[a,h,v]of[[-5,2.6,3],[-1,3.4,3.6],[4,2.9,3.4]])g.tri([x+a-v,y,b+.06],[x+a+v,y,b+.06],[x+a,y+h,b+.06],'#3d6150');
+  for(let i=0;i<14;i++){const a=i*Math.PI/7,c=a+Math.PI/7;g.tri([x+1.6,y+5.3,b+.08],[x+1.6+1.05*Math.cos(a),y+5.3+1.05*Math.sin(a),b+.08],[x+1.6+1.05*Math.cos(c),y+5.3+1.05*Math.sin(c),b+.08],'#f6ecc4')}
+  for(const[a,h]of[[-2.4,6.4],[-1,5],[3.4,6.6],[-.2,6.7],[3.6,4.6]])q(g,x+a,y+h,b+.08,.28,.28,'#f6ecc4');
+  // the tower and its balcony, and a tree
+  g.box(x-5,z-1.6,3.6,2,5.6,'#a79c8c',{y});for(const k of[-1.4,0,1.4])g.box(x-5+k,z-1.6,.8,2,.7,'#a79c8c',{y:y+5.6});arch(g,x-5,y+2.7,z-.57,1.5,2.3,'#4a3a34');g.box(x-5,z,3,1.2,.35,'#8d8272',{y:y+2.2});g.box(x-5,z+.55,3,.15,.8,'#8d8272',{y:y+2.5});arch(g,x-5,y+.05,z-.55,1.3,1.8,'#4a3a34');
+  g.cyl(x+5.6,z-1.4,.35,2.4,'#6d4a30',{y});g.ball(x+5.6,y+3.5,z-1.4,1.7,'#4f8a45',{n:9,m:6});
+  // curtains drawn to the sides, and the pelmet
+  for(const s of[-1,1])for(let k=0;k<5;k++)g.cyl(x+s*(w/2-.4-k*.55),b+.75,.36,8.4,k%2?RD:RD2,{y,n:7});
+  for(let k=0;k<12;k++){const px=x-w/2+w*(k+.5)/12;g.box(px,b+1.1,w/12,.3,1.5+.5*Math.abs(Math.sin(k*1.571+.785)),k%2?RD:RD2,{y:y+8})}g.box(x,b+1.15,w+.6,.6,.5,GOLD,{y:y+9.5});
+  for(let k=0;k<11;k++)g.ball(x-w/2+1+k*(w-2)/10,y+.12,F-.25,.22,'#ffe39a',{n:6,m:4});
+  const t=g.tag;for(let r=0;r<7;r++)for(let i=0;i<20;i++){const px=X-13.8+i*1.45,pz=27+r*1.95;if(Math.abs(px-X)<1.1||Math.hypot(px-X,pz-Z)>13.8)continue;g.tag=t;g.box(px,pz,1.05,.9,.7,'#8d3f3e',{y:.3});g.box(px,pz+.5,1.05,.2,1.55,'#8d3f3e',{y:.3});
+    if(g.rnd()>.88)continue;g.tag=(i*7+r*3)%5<3?CROWD_A:CROWD_B;g.box(px,pz,.85,.7,1.35,SHIRTS[g.rnd()*7|0],{y:.9});g.ball(px,2.7,pz,.42,['#e8b993','#8c5f42','#c99069'][g.rnd()*3|0],{n:6,m:4})}g.tag=t};
+/** Nothing on: swept boards, the mats rolled up, a few crates and a ladder. */
+const quiet=(g)=>{g.cyl(X,Z,15.4,.12,'#a8875a',{y:.3,n:32});for(let k=-7;k<=7;k++){const l=Math.sqrt(15.2**2-(k*2)**2);g.box(X,Z+k*2,2*l,.08,.02,'#8f7048',{y:.42})}
+  for(const[a,b,c]of[[-9,-7.5,BLU],[-9,-6,BLU],[-9,-6.8,RED]])g.tube([X+a-2.4,c==RED?2.2:.95,Z+b],[X+a+2.4,c==RED?2.2:.95,Z+b],.62,c,9);
+  for(const[a,b,s]of[[7.6,-8,2],[10,-7.4,1.7]])g.box(X+a,Z+b,s,s,s,'#9b7650',{y:.4});g.box(X+7.8,Z-8,1.5,1.5,1.4,'#a98560',{y:2.4});
+  for(const s of[-1,1]){g.tube([X+1.5+s*.6,.4,Z-7],[X+1.5+s*.4,6.4,Z-9],.13,'#d9c08a',5);g.tube([X+1.5+s*.6,.4,Z-10.6],[X+1.5+s*.4,6.4,Z-9],.1,'#b89a64',5)}for(let k=1;k<6;k++)g.tube([X+1,.4+k,Z-7-k/3],[X+2,.4+k,Z-7-k/3],.1,'#d9c08a',4)};
 const yard=(g,games)=>{arch(g,X,0,Z+R+.75,8,7,'#3e3732');q(g,X,7.3,Z+R+.8,9,1.5,games?BLU:'#7d3f66');if(games)wreath(g,X,8.3,Z+R+.95,.9,GOLD);
   g.crowd(X,64.6,42,3.4,48);for(const x of[5,63])for(const z of[57,62.5])cypress(g,x,z,.85);for(const x of[5,63])cypress(g,x,6,.7);
   const c=games?[BLU,GOLD,RED,BLU]:['#7d3f66','#2f8f8a','#7d3f66','#2f8f8a'];[14,22,44,52].forEach((x,i)=>banner(g,x,65.4,c[i],8,games))};
-const make=(games)=>()=>{const g=new G,p=paint(4,4,GR);g.front=1;pave(p,1.5,1.5,65,65,PAVE);wall(g);bowl(g,!games);if(games)court(g);else stage(g);awning(g,games?RED:'#3b807c',CR);yard(g,games);return[g,p]};
-export const MODEL={sport:make(true),concert:make(false)};
+const make=(on,games=false)=>()=>{const g=new G,p=paint(4,4,GR);g.front=1;pave(p,1.5,1.5,65,65,PAVE);wall(g);bowl(g,on==stage||on==theatre);on(g);awning(g,games?RED:'#3b807c',CR);yard(g,games);return[g,p]};
+export const MODEL={sport:make(court,true),concert:make(stage),theatre:make(theatre),match:make(court),quiet:make(quiet)};
