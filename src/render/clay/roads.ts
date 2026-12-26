@@ -24,6 +24,8 @@ type Ctx = CanvasRenderingContext2D;
 
 /** Carriageway width and pavement (for a highway: barrier) width, in tiles, by road class. */
 const WIDTH = [0, 0.5, 0.84, 0.9];
+/** The carriageway's width, for what stands beside it (clay/marathonArt.ts). */
+export const ROAD_WIDTH: readonly number[] = WIDTH;
 const KERB = [0, 0.1, 0.08, 0.035];
 const ASPHALT = ['', '#63676e', '#585c63', '#42464d'];
 const C = {
@@ -278,6 +280,7 @@ export function trafficSpeed(cls: number, load: number): number {
 const FILL_AT_CAPACITY = 0.62;
 /** Lane centres, in tiles from the road's centre line, by road class. */
 const LANES: readonly (readonly number[])[] = [[], [0.12], [0.15, 0.31], [0.16, 0.34]];
+export const laneCentres = (cls: number): readonly number[] => LANES[cls] ?? [];
 
 const hash = (a: number, b: number, c: number): number => {
   let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647)) | 0;
