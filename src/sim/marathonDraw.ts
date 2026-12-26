@@ -3,14 +3,16 @@
 // (marathonRoutes: the same roads, costs and rules as the finder's), and the last back to the first closes the loop.
 //
 // Rules, as for the finder's routes: usable roads only (no bridge, level crossing or freeway, not by a hospital's or
-// fire station's door, on the main network); the loop never uses a tile twice; it isn't thin; its length is within
-// [lengthMin, lengthMax]. A refusal says why (`refusal`) and where (`refusedAt`, map tiles).
+// fire station's door, on the main network); the loop never uses a tile twice; it never runs alongside itself within
+// 2 tiles (a neck: the finder's side-by-side rule); its length is within [lengthMin, lengthMax]. The finder's rule on
+// the area inside doesn't apply: an out-and-back two streets a block apart is the player's choice (PM, 2026-12-26).
+// A refusal says why (`refusal`) and where (`refusedAt`, map tiles in order along the stretch).
 //
 // The draft (the points and their undo history) is the card's, not the city's: it isn't saved, and nothing here runs
 // in a tick. Joining is a few searches over the roads per edit, cached until the points or the map change.
 
 import type { World } from './World';
-import { courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, thinLoop, type RoadRefusal, type RouteSize } from './marathonRoutes';
+import { courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, thinLoop, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
 
 export const MARATHON_DRAW = {
   /** A drawn loop's length in road tiles: at least this (about today's short route)… */
@@ -31,8 +33,59 @@ export const MARATHON_DRAW = {
 
 const D = MARATHON_DRAW;
 
-/** Why a point or loop isn't allowed: a tile a route may not use, or the loop's own rules. */
-export type DrawRefusal = RoadRefusal | 'fewPoints' | 'noWay' | 'crosses' | 'thin' | 'short' | 'long';
+/**
+ * Why a point or loop isn't allowed: a tile a route may not use, a dead end (no loop can pass it: in and out would be
+ * the same way), or the loop's own rules.
+ */
+export type DrawRefusal = RoadRefusal | 'deadEnd' | 'fewPoints' | 'noWay' | 'crosses' | 'thin' | 'short' | 'long';
+
+/**
+ * Per usable road tile, 1 when some loop can pass it: it has a road link that isn't a bridge of the road graph (one
+ * whose loss would cut the network in two). A cul-de-sac, a spur and the road out to one are 0. Cached per map edit.
+ */
+const loopCache = new WeakMap<Ctx, Uint8Array>();
+export function loopable(c: Ctx): Uint8Array {
+  let out = loopCache.get(c);
+  if (out) return out;
+  const { W, N, ok } = c;
+  out = new Uint8Array(N);
+  // Tarjan's bridges, without recursion: discovery order and low link per tile.
+  const disc = new Int32Array(N).fill(-1), low = new Int32Array(N), parent = new Int32Array(N).fill(-1), next = new Uint8Array(N);
+  let time = 0;
+  const nb = (i: number, k: number): number => {
+    const x = i % W;
+    const n = k === 0 ? (x < W - 1 ? i + 1 : -1) : k === 1 ? (x > 0 ? i - 1 : -1) : k === 2 ? i - W : i + W;
+    return n >= 0 && n < N && ok[n] ? n : -1;
+  };
+  const stack: number[] = [];
+  for (let s = 0; s < N; s++) {
+    if (!ok[s] || disc[s] >= 0) continue;
+    disc[s] = low[s] = time++; stack.push(s);
+    while (stack.length) {
+      const u = stack[stack.length - 1];
+      if (next[u] < 4) {
+        const v = nb(u, next[u]++);
+        if (v < 0) continue;
+        if (disc[v] < 0) { parent[v] = u; disc[v] = low[v] = time++; stack.push(v); }
+        else if (v !== parent[u]) low[u] = Math.min(low[u], disc[v]);
+      } else {
+        stack.pop();
+        const p = parent[u];
+        if (p >= 0) {
+          low[p] = Math.min(low[p], low[u]);
+          if (low[u] <= disc[p]) { out[u] = 1; out[p] = 1; }   // the link p–u is on a cycle (not a bridge)
+        }
+      }
+    }
+  }
+  // Links back up the tree (u to an earlier tile, not its parent) are on cycles too: mark both ends.
+  for (let u = 0; u < N; u++) {
+    if (!ok[u]) continue;
+    for (let k = 0; k < 4; k++) { const v = nb(u, k); if (v >= 0 && v !== parent[u] && parent[v] !== u) { out[u] = 1; out[v] = 1; } }
+  }
+  loopCache.set(c, out);
+  return out;
+}
 
 export interface DrawnRoute {
   points: readonly number[];
@@ -64,11 +117,11 @@ export function sizeOfLength(len: number): RouteSize {
 }
 
 /** The nearest tile a route may use within `snap` of `tile` (itself first), or the reason `tile` can't take a point. */
-export function snapPoint(world: World, tile: number): { tile: number } | { refusal: RoadRefusal } {
+export function snapPoint(world: World, tile: number): { tile: number } | { refusal: RoadRefusal | 'deadEnd' } {
   const c = routeContext(world);
   const { width: W, height: H } = world.grid;
   if (tile < 0 || tile >= W * H) return { refusal: 'noRoad' };
-  if (c?.ok[tile]) return { tile };
+  if (c?.ok[tile]) return loopable(c)[tile] ? { tile } : { refusal: 'deadEnd' };
   if (c) {
     const x = tile % W, y = (tile - x) / W;
     let best = -1, bd = Infinity;
@@ -76,7 +129,7 @@ export function snapPoint(world: World, tile: number): { tile: number } | { refu
       const xx = x + dx, yy = y + dy;
       if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
       const j = yy * W + xx, d = dx * dx + dy * dy;
-      if (c.ok[j] && d < bd) { bd = d; best = j; }
+      if (c.ok[j] && loopable(c)[j] && d < bd) { bd = d; best = j; }
     }
     // A tap on a road that isn't allowed says why, rather than jumping to the road beside it.
     const own = roadRefusal(world, tile);
@@ -98,37 +151,62 @@ export function joinPoints(world: World, pointsIn: readonly number[]): DrawnRout
     return { ...base, tiles, ok: false, refusal, refusedAt, ...(refusedPoint !== undefined ? { refusedPoint } : {}), length: tiles.length, size: tiles.length >= D.lengthMin ? sizeOfLength(tiles.length) : null, ...(s ? { scenic: s.scenic, industrial: s.industrial, scenery: s.score } : {}) };
   };
   if (!c) return refuse('noRoad', [], [...points], 0);
+  const loop = loopable(c);
   for (let k = 0; k < points.length; k++) {
     if (!c.ok[points[k]]) return refuse(roadRefusal(world, points[k]) ?? 'noRoad', [], [points[k]], pointsIn.indexOf(points[k]));
+    if (!loop[points[k]]) return refuse('deadEnd', [], [points[k]], pointsIn.indexOf(points[k]));
   }
   if (points.length < 2) return refuse('fewPoints', [...points], []);
   const { W, H, N, ok, cost, search } = c;
-  const block = new Uint8Array(N);
-  for (const p of points) block[p] = 1;   // a leg never runs through a later point
-  const tiles = [points[0]];
-  for (let k = 0; k < points.length; k++) {
-    const a = points[k], b = points[(k + 1) % points.length], closing = k === points.length - 1;
-    block[b] = 0;
-    search.flood(a, W, H, ok, block, cost, Infinity, b);
-    if (!search.reached(b)) {
-      // Is there a way at all? Then the only ways run over the loop drawn so far: mark where.
-      search.flood(a, W, H, ok, null, cost, Infinity, b);
-      if (search.reached(b)) {
-        const on = new Set(tiles);
-        const over = search.path(b).filter((t) => t !== a && t !== b && (on.has(t) || points.includes(t)));
-        return refuse('crosses', tiles, over);
-      }
-      return refuse('noWay', tiles, [a, b]);
+  const n = points.length;
+  // The legs, each the quickest way from its point to the next that uses no tile of a leg found before it and runs
+  // through no other point. Legs found first take the quickest roads, so the order matters: from leg 0 first, and if
+  // one has no way left, from each other leg first in turn (cheap: only when the first order fails). The loop is
+  // refused only when no order joins it.
+  const legsFrom = (first: number): { legs: number[][] } | { fail: number } => {
+    const block = new Uint8Array(N);
+    for (const p of points) block[p] = 1;
+    const legs: number[][] = new Array(n);
+    for (let j = 0; j < n; j++) {
+      const k = (first + j) % n, a = points[k], b = points[(k + 1) % n];
+      block[a] = 0; block[b] = 0;
+      search.flood(a, W, H, ok, block, cost, Infinity, b);
+      block[a] = 1; block[b] = 1;
+      if (!search.reached(b)) return { fail: k };
+      legs[k] = search.path(b);
+      for (const t of legs[k]) block[t] = 1;
     }
-    const p = search.path(b);
-    for (const t of p.slice(1, closing ? -1 : undefined)) tiles.push(t);
-    for (const t of p) block[t] = 1;
+    return { legs };
+  };
+  let got = legsFrom(0);
+  const firstFail = 'fail' in got ? got.fail : -1;
+  for (let first = 1; 'fail' in got && first < n && n <= 12; first++) got = legsFrom(first);
+  if ('fail' in got) {
+    // Leg 0 first, as drawn: the legs joined before the one with no way, and that leg's way over the loop (in order).
+    const tiles = [points[0]];
+    const block = new Uint8Array(N);
+    for (const p of points) block[p] = 1;
+    for (let k = 0; k < firstFail; k++) {
+      const a = points[k], b = points[k + 1];
+      block[a] = 0; block[b] = 0;
+      search.flood(a, W, H, ok, block, cost, Infinity, b);
+      block[a] = 1; block[b] = 1;
+      const p = search.path(b);
+      for (const t of p.slice(1)) tiles.push(t);
+      for (const t of p) block[t] = 1;
+    }
+    const a = points[firstFail], b = points[(firstFail + 1) % n];
+    search.flood(a, W, H, ok, null, cost, Infinity, b);
+    if (search.reached(b)) return refuse('crosses', tiles, search.path(b));
+    return refuse('noWay', tiles, [a, b]);
   }
+  const tiles = [points[0]];
+  for (let k = 0; k < n; k++) for (const t of got.legs[k].slice(1, k === n - 1 ? -1 : undefined)) tiles.push(t);
   const s = courseScenery(c, tiles);
   const done = { ...base, tiles, length: tiles.length, size: tiles.length >= D.lengthMin ? sizeOfLength(tiles.length) : null, scenic: s.scenic, industrial: s.industrial, scenery: s.score, load: courseLoad(world, tiles) };
   if (tiles.length < D.lengthMin) return { ...done, ok: false, refusal: 'short', refusedAt: [] };
   if (tiles.length > D.lengthMax) return { ...done, ok: false, refusal: 'long', refusedAt: [] };
-  const thin = thinLoop(tiles, W);
+  const thin = thinLoop(tiles, W, false);
   if (thin) return { ...done, ok: false, refusal: 'thin', refusedAt: thin.neck };
   return { ...done, ok: true };
 }
@@ -137,7 +215,12 @@ export function joinPoints(world: World, pointsIn: readonly number[]): DrawnRout
 
 interface Draft { points: number[]; undo: number[][] }
 const drafts = new WeakMap<World, Draft>();
-const joined = new WeakMap<World, { points: number[]; edits: number; route: DrawnRoute }>();
+/** The joined loops, the draft's and a dragged point's apart, so the drop or a cancel needs no new join. */
+const joined = new WeakMap<World, { base?: Joined; drag?: Joined }>();
+interface Joined { points: readonly number[]; edits: number; route: DrawnRoute }
+/** A point being dragged: point k shown at `tile` (snapped) until the drop. */
+const drags = new WeakMap<World, { k: number; tile: number; points: number[] }>();
+const flashes = new WeakMap<World, number>();
 
 /** The points drawn so far (empty with no draft). The same array until they change. */
 export function draftPoints(world: World): readonly number[] {
@@ -157,7 +240,7 @@ function setPoints(world: World, points: number[]): void {
  * Add a point at `tile` (snapped to a road within `snap`), at the end or before point `at`. Refused with the reason
  * when no road a route may use is there, or the draft is full.
  */
-export function addDraftPoint(world: World, tile: number, at?: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal | 'full' } {
+export function addDraftPoint(world: World, tile: number, at?: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal | 'deadEnd' | 'full' } {
   const pts = draftPoints(world);
   if (pts.length >= D.maxPoints) return { ok: false, refusal: 'full' };
   const s = snapPoint(world, tile);
@@ -168,7 +251,7 @@ export function addDraftPoint(world: World, tile: number, at?: number): { ok: tr
 }
 
 /** Move point `k` to `tile` (snapped); refused as for adding. */
-export function moveDraftPoint(world: World, k: number, tile: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal } {
+export function moveDraftPoint(world: World, k: number, tile: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal | 'deadEnd' } {
   const pts = draftPoints(world);
   if (k < 0 || k >= pts.length) return { ok: false, refusal: 'noRoad' };
   const s = snapPoint(world, tile);
@@ -192,20 +275,50 @@ export function undoDraft(world: World): boolean {
   return true;
 }
 
-/** Forget the draft (the card closed, or the bid made). */
+/** Forget the draft and its undo (the bid made). */
 export function clearDraft(world: World): void {
   drafts.delete(world);
   joined.delete(world);
+  drags.delete(world);
 }
 
-/** The draft's loop, joined once per change of the points or the map. Null with no points. */
+/** Remove every point, as one step Undo takes back (the Clear button). */
+export function clearDraftPoints(world: World): void {
+  if (draftPoints(world).length > 0) setPoints(world, []);
+}
+
+/**
+ * While point `k` is dragged, the loop is shown as if it stood at `tile` (snapped; where no road a route may use is
+ * near, where it was). Null ends the drag; the drop is moveDraftPoint.
+ */
+export function setDraftDrag(world: World, drag: { k: number; tile: number } | null): void {
+  const pts = draftPoints(world);
+  if (!drag || drag.k < 0 || drag.k >= pts.length) { drags.delete(world); return; }
+  const s = snapPoint(world, drag.tile), at = 'tile' in s ? s.tile : pts[drag.k];
+  const was = drags.get(world);
+  if (was && was.k === drag.k && was.points[drag.k] === at && was.points.length === pts.length) return;   // the same array: no new join
+  drags.set(world, { k: drag.k, tile: drag.tile, points: pts.map((p, j) => (j === drag.k ? at : p)) });
+}
+
+/** A refused tap to mark on the map for a moment (the input clears it): `tile`, or null. */
+export function setDraftFlash(world: World, tile: number | null): void {
+  if (tile === null) flashes.delete(world); else flashes.set(world, tile);
+}
+/** The refused tap shown now, or −1. */
+export function draftFlash(world: World): number {
+  return flashes.get(world) ?? -1;
+}
+
+/** The draft's loop (with a point being dragged where it is now), joined once per change of the points or the map. Null with no points. */
 export function drawnRoute(world: World): DrawnRoute | null {
-  const pts = drafts.get(world)?.points;
+  const d = drags.get(world), base = drafts.get(world)?.points;
+  const dragging = !!(d && base && d.points.length === base.length);
+  const pts = dragging ? d!.points : base;
   if (!pts || pts.length === 0) return null;
-  const j = joined.get(world);
+  const all = joined.get(world) ?? {}, j = dragging ? all.drag : all.base;
   if (j && j.points === pts && j.edits === world.grid.edits) return j.route;
   const route = joinPoints(world, pts);
-  joined.set(world, { points: pts, edits: world.grid.edits, route });
+  joined.set(world, { ...all, [dragging ? 'drag' : 'base']: { points: pts, edits: world.grid.edits, route } });
   return route;
 }
 

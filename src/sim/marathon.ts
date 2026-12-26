@@ -22,7 +22,7 @@ import { DAYS_PER_YEAR } from './established';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
 import { setRoadClosure, setTrafficHold, setWalkVenues, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
 import { courseIntact, courseLoad, courseScenery, findMarathonRoutes, marathonOffers, mendCourse, routeContext, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
-import { clearDraft, draftPoints, drawnRoute, joinPoints, MARATHON_DRAW, type DrawnRoute } from './marathonDraw';
+import { clearDraft, draftFlash, drawnRoute, joinPoints, MARATHON_DRAW, type DrawnRoute } from './marathonDraw';
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
@@ -106,10 +106,14 @@ export const MARATHON = {
   loadMax: 1.5,
   /**
    * A drawn route's prize (2026-12-26): the load's multiplier × the length's (lengthMult.min at lengthMin up to
-   * lengthMult.max at lengthMax, straight between) × (1 + scenery × the course's scenery, −1 to 1).
+   * lengthMult.max at lengthMax, straight between) × (1 + scenery × the course's scenery, −1 to 1). The length's
+   * part is 1 as shipped: in ENG3's races (five cities, 8 drawn routes each, 5 finish spots) a long route was no
+   * harder than a short one, and the load already grows with length (PM: length is a choice, not the answer).
    */
-  lengthMult: { min: 0.8, max: 1.2 },
+  lengthMult: { min: 1, max: 1 },
   scenery: 0.3,
+  /** …at most this: gold (30% of the PC cap) then pays at most 60% of the cap (PM, 2026-12-26). */
+  prizeMax: 2,
 };
 
 const M = MARATHON;
@@ -192,7 +196,7 @@ export function sceneryMult(scenery: number): number {
 
 /** A route's prize multiplier from its load, length and scenery (a course bid before scenery: its load alone). */
 export function routePrize(load: number, len: number, scenery: number | undefined): number {
-  return scenery === undefined ? loadMult(load) : loadMult(load) * lengthMult(len) * sceneryMult(scenery);
+  return scenery === undefined ? loadMult(load) : Math.min(M.prizeMax, loadMult(load) * lengthMult(len) * sceneryMult(scenery));
 }
 
 function coursePrize(course: { tiles: readonly number[]; load?: number; scenery?: number } | undefined): number {
@@ -203,7 +207,7 @@ function coursePrize(course: { tiles: readonly number[]; load?: number; scenery?
 export function drawnPrize(route: DrawnRoute | null): { load: number; length: number; scenery: number; total: number } | null {
   if (!route || route.tiles.length === 0) return null;
   const load = loadMult(route.load), length = lengthMult(route.length), scenery = sceneryMult(route.scenery);
-  return { load, length, scenery, total: load * length * scenery };
+  return { load, length, scenery, total: Math.min(M.prizeMax, load * length * scenery) };
 }
 
 registerBigEvent(MARATHON_DEF);
@@ -819,8 +823,9 @@ export interface MarathonView {
    * points[0] the start/finish); `loop` the course so far in running order (closed when `ok`: the last tile joins the
    * first; otherwise the legs joined up to the refused one); `refused` the tiles to mark where it isn't allowed (a
    * point, the stretch that would cross the loop, a thin loop's neck; empty when the whole loop is too short or long);
-   * `scenic` the loop's tiles by a sight or water, `industrial` those beside industry. A new object whenever anything
-   * in it changes, the same otherwise.
+   * `scenic` the loop's tiles by a sight or water, `industrial` those beside industry. A tap the sim refused (no road
+   * a route may use there) is in `refused` for a moment too. While a point is dragged, points and loop show it where
+   * it is now. A new object whenever anything in it changes, the same otherwise.
    */
   draw?: { points: readonly number[]; loop: readonly number[]; ok: boolean; refused: readonly number[]; scenic: readonly number[]; industrial: readonly number[] };
   /** Race day: a wave is running (the course closed), or not (the break). */
@@ -848,9 +853,9 @@ export function marathonView(world: World): MarathonView | null {
   if (!e || (e.kind !== 'marathon' && e.phase === 'done')) {   // another event that is over doesn't stop the next bid
     const c = choosing.get(world);
     if (!c?.open || !bigEventDef('marathon')) return null;
+    // The route is drawn (2026-12-26): nothing on the map until the first point; the offers are gone.
     const draw = drawView(world);
-    if (draw) return { phase: 'choosing', routes: [], picked: -1, draw };
-    return { phase: 'choosing', routes: marathonOffers(world).map((r) => ({ tiles: r.tiles, name: r.size, slot: ROUTE_SIZES.indexOf(r.size) })), picked: c.picked };
+    return { phase: 'choosing', routes: [], picked: -1, ...(draw ? { draw } : {}) };
   }
   if (e.kind !== 'marathon' || !e.course || e.phase === 'done') return null;
   const routes = [{ tiles: e.course.tiles, name: e.course.size, slot: ROUTE_SIZES.indexOf(e.course.size) }];
@@ -868,15 +873,16 @@ export function marathonView(world: World): MarathonView | null {
 }
 const shownCrowd = new WeakMap<World, number>();
 
-const drawCache = new WeakMap<World, { route: DrawnRoute; view: NonNullable<MarathonView['draw']> }>();
+const drawCache = new WeakMap<World, { route: DrawnRoute | null; flash: number; view: NonNullable<MarathonView['draw']> }>();
 function drawView(world: World): MarathonView['draw'] | undefined {
-  if (draftPoints(world).length === 0) return undefined;
-  const route = drawnRoute(world);
-  if (!route) return undefined;
+  const route = drawnRoute(world), flash = draftFlash(world);
+  if (!route && flash < 0) return undefined;
   const c = drawCache.get(world);
-  if (c && c.route === route) return c.view;
-  const view = { points: route.points, loop: route.tiles, ok: route.ok, refused: route.refusedAt ?? [], scenic: route.scenic, industrial: route.industrial };
-  drawCache.set(world, { route, view });
+  if (c && c.route === route && c.flash === flash) return c.view;
+  // A refused tap is marked with the loop's own refusal (the tile tapped, for a moment: the input clears it).
+  const refused = [...(route?.refusedAt ?? []), ...(flash >= 0 ? [flash] : [])];
+  const view = { points: route?.points ?? [], loop: route?.tiles ?? [], ok: route?.ok ?? false, refused, scenic: route?.scenic ?? [], industrial: route?.industrial ?? [] };
+  drawCache.set(world, { route, flash, view });
   return view;
 }
 

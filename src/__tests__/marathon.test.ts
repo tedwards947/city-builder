@@ -7,7 +7,7 @@ import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND, BUILDING_SUBWAY_STATION, BUILDING_STADIUM_SMALL } from '../sim/constants';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, cleanLoadedBigEvent, setBigEventDebug, heldForEvent } from '../sim/bigEvents';
-import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, setMarathonPicked, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots,
+import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots,
   finishSpots, finishIndex, finishTile, finishDoors, moveFinish, canMoveFinish, snapFinish, finishStations, finishPreview, finishReach, fewReached, setFinishDrag, marathonSeats } from '../sim/marathon';
 import { walkVenues } from '../sim/TrafficData';
 import type { SessionTally } from '../sim/bigEvents';
@@ -150,17 +150,14 @@ describe('marathon bid', () => {
     expect(marathonView(w)!.finish?.tile).toBe(courseOf(w)![finishIndex(w)]);
   });
 
-  it('the art sees the choice open while the card shows the offers', () => {
+  it('the art sees the choice open while the card shows the offer (the route is drawn: no offers on the map)', () => {
     town();
     expect(marathonView(w)).toBe(null);
     setMarathonChoosing(w, true);
     const view = marathonView(w)!;
     expect(view.phase).toBe('choosing');
-    expect(view.routes.map((r) => r.name)).toEqual(['short', 'medium', 'long']);
-    expect(view.routes[0].tiles).toEqual(findMarathonRoutes(w)[0].tiles);
+    expect(view.routes).toEqual([]);
     expect(view.picked).toBe(-1);
-    setMarathonPicked(w, 2);
-    expect(marathonView(w)!.picked).toBe(2);
     setMarathonChoosing(w, false);
     expect(marathonView(w)).toBe(null);
   });

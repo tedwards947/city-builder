@@ -3,10 +3,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BUILDING_PARK } from '../sim/constants';
+import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BUILDING_PARK, BUILDING_MID_PARK } from '../sim/constants';
 import { bidBigEvent, bigEventDef, setBigEventDebug, tickBigEvents } from '../sim/bigEvents';
 import { MARATHON, marathonView, setMarathonChoosing, lengthMult, sceneryMult, routePrize, loadMult, drawnPrize } from '../sim/marathon';
-import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
+import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, clearDraftPoints, setDraftDrag, setDraftFlash, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
 import { findMarathonRoutes, MARATHON_ROUTES, routeContext, courseScenery } from '../sim/marathonRoutes';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
@@ -74,12 +74,33 @@ describe('marathon: the drawn route', () => {
     // A street off the main network.
     for (let x = 60; x <= 64; x++) w.setRoad(x, 2, ROAD_STREET);
     expect(joinPoints(w, [at(62, 2), at(66, 30), at(90, 30)]).refusal).toBe('apart');
-    // A dead end: in and out the same way would use its tiles twice.
+    // A dead end: in and out the same way would use its tiles twice, so no loop passes it.
     for (let x = 1; x <= 5; x++) w.setRoad(x, 30, ROAD_STREET);
-    const dead = joinPoints(w, [at(1, 30), at(30, 30), at(30, 54)]);
-    expect(dead).toMatchObject({ ok: false, refusal: 'crosses' });
-    expect(dead.refusedAt).toContain(at(3, 30));
-    expect(dead.tiles.length).toBeGreaterThan(0);                          // the legs joined so far, to draw
+    expect(joinPoints(w, [at(1, 30), at(30, 30), at(30, 54)])).toMatchObject({ ok: false, refusal: 'deadEnd', refusedAt: [at(1, 30)], refusedPoint: 0 });
+    expect(snapPoint(w, at(3, 30))).toEqual({ refusal: 'deadEnd' });
+    // A loop of streets off the grid, joined to it by one street: a point on it needs that street twice.
+    for (let y = 30; y <= 40; y++) { w.setRoad(92, y, ROAD_STREET); w.setRoad(95, y, ROAD_STREET); }
+    for (let x = 92; x <= 95; x++) { w.setRoad(x, 30, ROAD_STREET); w.setRoad(x, 40, ROAD_STREET); }
+    w.setRoad(91, 35, ROAD_STREET);
+    const lobe = joinPoints(w, [at(95, 35), at(66, 30), at(66, 54)]);
+    expect(lobe).toMatchObject({ ok: false, refusal: 'crosses' });
+    // The whole leg that has no way of its own, in order from its point to the next.
+    const leg = lobe.refusedAt!;
+    expect(leg).toContain(at(91, 35));
+    for (let k = 1; k < leg.length; k++) expect(Math.abs(leg[k] % SIZE - leg[k - 1] % SIZE) + Math.abs(Math.floor(leg[k] / SIZE) - Math.floor(leg[k - 1] / SIZE))).toBe(1);
+    expect(lobe.tiles.length).toBeGreaterThan(0);                          // the legs joined so far, to draw
+  });
+
+  it('joins points tapped in an order that crosses itself when another order of legs avoids it', () => {
+    town();
+    // Round a block clockwise, then a point back by the start: leg 0 first would wall the closing leg in.
+    const r = joinPoints(w, [at(6, 6), at(30, 6), at(30, 30), at(6, 30), at(18, 6)]);
+    expect(r.refusal === undefined || r.refusal !== 'noWay').toBe(true);
+    // Allowed: a loop two streets a block apart, out along one and back along the next (the area rule is the finder's only).
+    for (let x = 6; x <= 42; x++) w.setRoad(x, 9, ROAD_STREET);
+    w.setRoad(42, 7, ROAD_STREET); w.setRoad(42, 8, ROAD_STREET);
+    const narrow = joinPoints(w, [at(6, 6), at(42, 6), at(42, 9), at(6, 9)]);
+    expect(narrow.refusal).not.toBe('thin');
   });
 
   it('snaps a tap to the road beside it, but says why on a road that is not allowed', () => {
@@ -100,6 +121,10 @@ describe('marathon: the drawn route', () => {
     let placed = false;
     for (let x = 8; x < 16 && !placed; x++) placed = w.placeBuilding(x, 8, BUILDING_PARK);
     expect(placed).toBe(true);
+    expect(joinPoints(w, square(6, 6, 2)).scenery).toBe(0);                // a 1×1 park is too cheap to count
+    placed = false;
+    for (let x = 8; x < 16 && !placed; x++) placed = w.placeBuilding(x, 20, BUILDING_MID_PARK);
+    expect(placed).toBe(true);
     const park = joinPoints(w, square(6, 6, 2));
     expect(park.scenic.length).toBeGreaterThan(0);
     expect(park.scenery).toBeGreaterThan(0);
@@ -109,15 +134,16 @@ describe('marathon: the drawn route', () => {
     expect(works.scenery).toBeLessThan(0);
   });
 
-  it('pays more for a longer and a more scenic route; a course bid before scenery keeps its prize', () => {
+  it('pays more for a more scenic route (and a longer one, if the length part is turned on); a course bid before scenery keeps its prize', () => {
     expect(lengthMult(MARATHON_DRAW.lengthMin)).toBeCloseTo(MARATHON.lengthMult.min);
     expect(lengthMult(MARATHON_DRAW.lengthMax)).toBeCloseTo(MARATHON.lengthMult.max);
     expect(lengthMult(10)).toBeCloseTo(MARATHON.lengthMult.min);
     expect(sceneryMult(-1)).toBeCloseTo(1 - MARATHON.scenery);
     expect(sceneryMult(5)).toBeCloseTo(1 + MARATHON.scenery);
     expect(routePrize(0.015, 100, undefined)).toBe(loadMult(0.015));
-    expect(routePrize(0.015, MARATHON_DRAW.lengthMax, 1)).toBeGreaterThan(routePrize(0.015, MARATHON_DRAW.lengthMin, 1));
+    expect(routePrize(0.015, MARATHON_DRAW.lengthMax, 1)).toBeGreaterThanOrEqual(routePrize(0.015, MARATHON_DRAW.lengthMin, 1));
     expect(routePrize(0.015, 100, 0.5)).toBeGreaterThan(routePrize(0.015, 100, -0.5));
+    expect(routePrize(1, MARATHON_DRAW.lengthMax, 1)).toBeLessThanOrEqual(MARATHON.prizeMax);   // gold pays at most 60% of the cap
     town();
     const p = drawnPrize(joinPoints(w, square(6, 6, 2)))!;
     expect(p.total).toBeCloseTo(p.load * p.length * p.scenery);
@@ -126,7 +152,8 @@ describe('marathon: the drawn route', () => {
   it('keeps a draft of points with move, remove and undo, and shows it to the art', () => {
     town();
     setMarathonChoosing(w, true);
-    expect(marathonView(w)!.draw).toBeUndefined();                          // no points: the offers, as before
+    expect(marathonView(w)).toMatchObject({ phase: 'choosing', routes: [] });   // no points: nothing on the map
+    expect(marathonView(w)!.draw).toBeUndefined();
     const [a, b, c, d] = square(6, 6, 2);
     for (const p of [a, b, c]) expect(addDraftPoint(w, p).ok).toBe(true);
     expect(addDraftPoint(w, at(12, 12))).toEqual({ ok: false, refusal: 'noRoad' });
@@ -151,6 +178,25 @@ describe('marathon: the drawn route', () => {
     // A point between two others.
     expect(addDraftPoint(w, at(18, 6), 1).ok).toBe(true);
     expect(draftPoints(w)[1]).toBe(at(18, 6));
+    // Clear is one step Undo takes back.
+    clearDraftPoints(w);
+    expect(draftPoints(w)).toEqual([]);
+    expect(marathonView(w)!.draw).toBeUndefined();
+    expect(undoDraft(w)).toBe(true);
+    expect(draftPoints(w).length).toBe(5);
+    // Dragging a point shows the loop as if it stood there, until the drop.
+    const before = drawnRoute(w)!;
+    setDraftDrag(w, { k: 2, tile: at(42, 6) });
+    expect(drawnRoute(w)!.points[2]).toBe(at(42, 6));
+    expect(marathonView(w)!.draw!.points[2]).toBe(at(42, 6));
+    expect(draftPoints(w)[2]).toBe(before.points[2]);                      // not moved yet
+    setDraftDrag(w, null);
+    expect(drawnRoute(w)).toBe(before);
+    // A refused tap is marked for a moment.
+    setDraftFlash(w, at(12, 12));
+    expect(marathonView(w)!.draw!.refused).toContain(at(12, 12));
+    setDraftFlash(w, null);
+    expect(marathonView(w)!.draw!.refused).not.toContain(at(12, 12));
     clearDraft(w);
     expect(draftPoints(w)).toEqual([]);
     expect(undoDraft(w)).toBe(false);

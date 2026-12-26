@@ -71,6 +71,11 @@ export const MARATHON_ROUTES = {
   industryCost: 1,
   /** A course tile within this many tiles of water has a waterfront view (scenery). */
   waterReach: 2,
+  /**
+   * For scenery, a sight must cover at least this many tiles: a 1×1 park ($300) doesn't count, or lining a route
+   * with them would buy the scenery prize for about $12k (ENG3, 2026-12-26). A 2×2 park, plaza or bigger does.
+   */
+  scenicTiles: 4,
 };
 
 const R = MARATHON_ROUTES;
@@ -206,6 +211,7 @@ export interface Ctx {
   industryAt: Uint8Array;   // per tile: 1 within industryReach of a built industrial lot
   waterAt: Uint8Array;      // per tile: 1 within waterReach of water (a land road with a view)
   sightAt: Int32Array;   // per tile: index into sights of one sight within reach, or −1
+  scenicAt: Uint8Array;  // per tile: 1 within reach of a sight of scenicTiles or more (the scenery's sights)
   sights: { tx: number; ty: number; kind: number }[];
   search: Search;
   homes: number[];       // home tiles with residents
@@ -227,17 +233,19 @@ function context(world: World): Ctx | null {
   }
   // Sights: the stadium, landmarks, parks and other leisure buildings, the fairground.
   const sights: Ctx['sights'] = [];
-  const sightAt = new Int32Array(N).fill(-1);
+  const sightAt = new Int32Array(N).fill(-1), scenicAt = new Uint8Array(N);
   for (const b of world.buildings) {
     if (!(isStadiumKind(b.kind) || isLandmarkKind(b.kind) || isLeisureKind(b.kind) || b.kind === BUILDING_FAIRGROUND)) continue;
     const id = sights.length;
     sights.push({ tx: b.tx, ty: b.ty, kind: b.kind });
-    for (const t of world.buildingTilesAt(b.tx, b.ty)) {
+    const own = world.buildingTilesAt(b.tx, b.ty), big = own.length >= R.scenicTiles;
+    for (const t of own) {
       const x = t % W, y = (t - x) / W;
       for (let yy = Math.max(0, y - R.sightReach); yy <= Math.min(H - 1, y + R.sightReach); yy++) {
         for (let xx = Math.max(0, x - R.sightReach); xx <= Math.min(W - 1, x + R.sightReach); xx++) {
           const j = yy * W + xx;
           if (ok[j] && sightAt[j] < 0) sightAt[j] = id;
+          if (ok[j] && big) scenicAt[j] = 1;
         }
       }
     }
@@ -264,7 +272,7 @@ function context(world: World): Ctx | null {
   let any = false;
   for (let i = 0; i < N && !any; i++) if (ok[i]) any = true;
   if (!any) return null;
-  return { world, W, H, N, ok, cost, pop, total, industryAt, waterAt, sightAt, sights, search: new Search(N), homes };
+  return { world, W, H, N, ok, cost, pop, total, industryAt, waterAt, sightAt, scenicAt, sights, search: new Search(N), homes };
 }
 
 const ctxCache = new WeakMap<World, { edits: number; ctx: Ctx | null }>();
@@ -295,11 +303,11 @@ export function roadRefusal(world: World, i: number): RoadRefusal | null {
   return 'apart';
 }
 
-/** A course's scenery: tiles by a sight (a park, landmark, stadium, the fairground) or water, and tiles beside industry. */
+/** A course's scenery: tiles by a sight of scenicTiles or more (a park, landmark, stadium, the fairground) or water, and tiles beside industry. */
 export function courseScenery(c: Ctx, tiles: readonly number[]): { scenic: number[]; industrial: number[]; score: number } {
   const scenic: number[] = [], industrial: number[] = [];
   for (const t of tiles) {
-    if (c.sightAt[t] >= 0 || c.waterAt[t]) scenic.push(t);
+    if (c.scenicAt[t] || c.waterAt[t]) scenic.push(t);
     if (c.industryAt[t]) industrial.push(t);
   }
   const n = Math.max(1, tiles.length);
@@ -390,8 +398,8 @@ export function isThinLoop(tiles: readonly number[], W: number): boolean {
  * Null if the loop isn't thin; otherwise where: `neck` the tiles that run beside another stretch of it (empty when
  * the loop is thin all over, too little inside for its length).
  */
-export function thinLoop(tiles: readonly number[], W: number): { neck: number[] } | null {
-  if (loopArea(tiles, W) < R.thinArea * (tiles.length / 4) ** 2) return { neck: [] };
+export function thinLoop(tiles: readonly number[], W: number, area = true): { neck: number[] } | null {
+  if (area && loopArea(tiles, W) < R.thinArea * (tiles.length / 4) ** 2) return { neck: [] };
   const at = new Map<number, number>();
   tiles.forEach((t, k) => at.set(t, k));
   const n = tiles.length;
