@@ -18,14 +18,14 @@ export function marathonView(world: World): MarathonView | null {
   return v && { ...v, routes: v.routes.map((r) => ({ ...r, name: r.name && t('ui.marathon.size.' + r.name) })) };
 }
 
-let laid: { route: readonly number[]; edits: number; course: Course } | null = null;
+let laid: { route: readonly number[]; edits: number; finish: number | undefined; course: Course } | null = null;
 /** The course of the marathon's one route, laid again only when the route or the roads change. */
 export function marathonCourse(world: World, view: MarathonView): Course | null {
   const route = view.routes[0]?.tiles;
   if (!route || route.length < 4) return null;
-  if (laid?.route !== route || laid.edits !== world.grid.edits) {
+  if (laid?.route !== route || laid.edits !== world.grid.edits || laid.finish !== view.finish) {
     const g = world.grid;
-    laid = { route, edits: g.edits, course: layCourse(route, g.width, (x, y) => (x < 0 || y < 0 || x >= g.width || y >= g.height ? 0 : drawnRoadAt(world, x, y))) };
+    laid = { route, edits: g.edits, finish: view.finish, course: layCourse(route, g.width, (x, y) => (x < 0 || y < 0 || x >= g.width || y >= g.height ? 0 : drawnRoadAt(world, x, y)), view.finish) };
   }
   return laid.course;
 }

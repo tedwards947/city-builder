@@ -18,6 +18,10 @@ export interface MarathonView {
   wave?: boolean;
   /** Race day: how many spectators are out, 0–1 (the runners are there whenever a wave is on). */
   crowd?: number;
+  /** The map tile the player put the finish on; left out, the course picks one itself. Most of the crowd gathers there. */
+  finish?: number;
+  /** The finish in the player's hand: the course tile it is over, and whether the crowd could get there. */
+  drag?: { tile: number; good: boolean } | null;
 }
 
 /** N, E, S, W as [dx, dy]; a side's opposite is (k + 2) % 4. */
@@ -42,14 +46,16 @@ export interface Course {
   at: Map<number, number>;
   /** The tiles just outside a side road's end: map tile → course tile and the side it lies on. */
   approach: Map<number, { k: number; side: number }>;
-  /** Where the start line and its arch stand (an index into `tiles`): on a straight stretch by the route's first tile. */
+  /** Where the finish line and its arch stand (an index into `tiles`): where the player put it, or a straight stretch by the route's first tile. */
   start: number;
+  /** The player put the finish there: the crowd gathers round it. */
+  placed: boolean;
   /** A pack and the gap behind it, in tiles; a whole number of them goes round the loop. */
   pack: number;
 }
 
 /** The course along `route` on a map `width` tiles wide; `road(x, y)` is the drawn road class of a tile. */
-export function layCourse(route: readonly number[], width: number, road: (x: number, y: number) => number): Course {
+export function layCourse(route: readonly number[], width: number, road: (x: number, y: number) => number, finish?: number): Course {
   const n = route.length, at = new Map<number, number>(), approach = new Map<number, { k: number; side: number }>();
   route.forEach((i, k) => at.set(i, k));
   const side = (a: number, b: number): number => {
@@ -65,7 +71,7 @@ export function layCourse(route: readonly number[], width: number, road: (x: num
     for (let d = 0; d < Math.min(n, 9) && t.corner > d; d++) if ([k + d, k - d + n].some((q) => tiles[q % n].arms.some((a) => a !== ROAD_NONE))) t.corner = d;
     t.arms.forEach((a, s) => { if (a !== ROAD_NONE) approach.set(t.i + SIDES[s][0] + SIDES[s][1] * width, { k, side: s }); });
   });
-  return { tiles, at, approach, start: startOf(tiles), pack: n / Math.max(1, Math.round(n / PACK)) };
+  return { tiles, at, approach, start: at.get(finish ?? -1) ?? startOf(tiles), placed: at.has(finish ?? -1), pack: n / Math.max(1, Math.round(n / PACK)) };
 }
 
 /**
@@ -80,6 +86,21 @@ function startOf(tiles: readonly CourseTile[]): number {
     if ((t.from + 2) % 4 === t.to && t.corner > 0 && c < cost) { best = k; cost = c; }
   }
   return best;
+}
+
+/** How far course tile `k` is from the finish, in tiles along the course. */
+export function fromFinish(c: Course, k: number): number { const n = c.tiles.length, d = mod(k - c.start, n); return Math.min(d, n - d); }
+
+/**
+ * Where on tile `t` the arch stands: its middle (in tiles from the tile's corner) and whether the road runs up and down
+ * there. On a plain straight tile, the tile's middle. At a junction or on a bend it stands at the tile's edge, where the
+ * road is straight again and no car turns into its legs; on a bend, on the side where it faces us.
+ */
+export function archPlace(t: CourseTile): { x: number; y: number; upright: boolean } {
+  const straight = (t.from + 2) % 4 === t.to, up = (s: number): boolean => SIDES[s][0] === 0;
+  if (straight && t.arms.every((a) => a === ROAD_NONE)) return { x: 0.5, y: 0.5, upright: up(t.to) };
+  const s = straight ? (up(t.to) ? 0 : t.from) : up(t.from) ? t.from : t.to;
+  return { x: 0.5 + SIDES[s][0] * 0.45, y: 0.5 + SIDES[s][1] * 0.45, upright: up(s) };
 }
 
 /** Runners' pace (tiles a second), about how long a pack and its gap are, and the gap (tiles). */
