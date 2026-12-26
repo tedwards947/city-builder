@@ -792,7 +792,7 @@ export interface MarathonView {
 /** What to draw, or null with no marathon (and none being chosen). */
 export function marathonView(world: World): MarathonView | null {
   const e = world.bigEvent;
-  if (!e) {
+  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) {   // another event that is over doesn't stop the next bid
     const c = choosing.get(world);
     if (!c?.open || !bigEventDef('marathon')) return null;
     return { phase: 'choosing', routes: marathonOffers(world).map((r) => ({ tiles: r.tiles, name: r.size, slot: ROUTE_SIZES.indexOf(r.size) })), picked: c.picked };

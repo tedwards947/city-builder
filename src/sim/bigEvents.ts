@@ -198,7 +198,11 @@ export interface BigEventState {
 export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed' | 'reach';
 
 /** The last event of a kind the city held: when it ended and how it went. */
-export interface BigEventRecord { tick: number; medal: Medal | null; held: number }
+export interface BigEventRecord {
+  tick: number; medal: Medal | null; held: number;
+  /** What was left of its payoff (BigEventState.payoffUntil and its lift) when the city bid for another kind: it runs on. */
+  payoff?: { until: number; liftX: number; liftY: number; lift: boolean };
+}
 
 const ticksPerDay = () => BALANCE.ticksPerDay;
 const defs = new Map<BigEventKind, BigEventDef>();
@@ -232,7 +236,7 @@ export function bidBlocker(world: World, kind: BigEventKind): BidBlocker | null 
   const def = defs.get(kind);
   if (!def || (def.debugOnly && !debugOn)) return 'unknown';
   if (world.tutorial) return 'tutorial';
-  if (world.bigEvent) return 'running';
+  if (world.bigEvent && world.bigEvent.phase !== 'done') return 'running';   // one that is over only has its payoff left: it runs on (keepPayoff)
   if (world.stats.population < def.minPopulation) return 'population';
   if (repeatWaitDays(world, def) > 0) return 'wait';
   if (world.budget.money < def.bidMoney(world)) return 'money';
@@ -254,9 +258,17 @@ export function bidBigEvent(world: World, kind: BigEventKind, choice?: unknown):
   if (def.onBid && !def.onBid(world, state, choice)) return false;
   world.budget.money -= money;
   changePc(world, -pc, 'bigEvent');
+  keepPayoff(world);
   world.bigEvent = state;
   world.events.emit('bigEventBid', { kind, deadlineTick: world.bigEvent.deadlineTick, money, pc });
   return true;
+}
+
+/** The event that is over makes room for the next: the rest of its payoff moves to its record, so nothing won is lost. */
+function keepPayoff(world: World): void {
+  const e = world.bigEvent, rec = e && world.bigEventLog[e.kind];
+  if (!e || !rec || e.phase !== 'done' || e.medal === null || world.tick >= e.payoffUntil) return;
+  rec.payoff = { until: e.payoffUntil, liftX: e.liftX, liftY: e.liftY, lift: e.lift !== false };
 }
 
 // ── Venues ───────────────────────────────────────────────────────────────────
@@ -697,21 +709,36 @@ function holdStadium(world: World, def: BigEventDef): void {
 
 // ── Rewards ──────────────────────────────────────────────────────────────────
 
-/** Visitor spending × this: exactly 1 with no event payoff running. */
-export function bigEventSpendingMult(world: World): number {
+interface Payoff { def: BigEventDef; medal: Medal; x: number; y: number; lift: boolean }
+
+/** The payoffs running now: the event that just ended, and any before it that still had time left at the next bid. */
+function payoffs(world: World): Payoff[] {
+  const out: Payoff[] = [];
   const e = world.bigEvent;
-  if (!e || e.phase !== 'done' || e.medal === null || world.tick >= e.payoffUntil) return 1;
-  return defs.get(e.kind)?.rewards[e.medal].spending ?? 1;
+  if (e && e.phase === 'done' && e.medal !== null && world.tick < e.payoffUntil) {
+    const def = defs.get(e.kind);
+    if (def) out.push({ def, medal: e.medal, x: e.liftX, y: e.liftY, lift: e.lift !== false });   // false: no venue when it ended, so no lift (never on the map's corner)
+  }
+  for (const kind in world.bigEventLog) {
+    const rec = world.bigEventLog[kind as BigEventKind]!, def = defs.get(kind as BigEventKind), p = rec.payoff;
+    if (def && p && rec.medal !== null && world.tick < p.until) out.push({ def, medal: rec.medal, x: p.liftX, y: p.liftY, lift: p.lift });
+  }
+  return out;
 }
 
-/** The land value lift round the venue while the payoff runs, or null. */
+/** Visitor spending × this: exactly 1 with no event payoff running; with two, the better one (they don't add up). */
+export function bigEventSpendingMult(world: World): number {
+  return payoffs(world).reduce((best, p) => Math.max(best, p.def.rewards[p.medal].spending), 1);
+}
+
+/** The land value lift round the venue while the payoff runs (with two, the bigger), or null. */
 export function bigEventLift(world: World): { x: number; y: number; amount: number; radius: number } | null {
-  const e = world.bigEvent;
-  if (!e || e.phase !== 'done' || e.medal === null || world.tick >= e.payoffUntil) return null;
-  const def = defs.get(e.kind);
-  const amount = def?.rewards[e.medal].lift ?? 0;
-  if (e.lift === false) return null;   // no venue when it ended: no lift (never on the map's corner)
-  return def && amount > 0 ? { x: e.liftX, y: e.liftY, amount, radius: def.liftRadius } : null;
+  let best: { x: number; y: number; amount: number; radius: number } | null = null;
+  for (const p of payoffs(world)) {
+    const amount = p.lift ? p.def.rewards[p.medal].lift : 0;
+    if (amount > (best?.amount ?? 0)) best = { x: p.x, y: p.y, amount, radius: p.def.liftRadius };
+  }
+  return best;
 }
 
 /** The lift at tile (x, y): `amount` at the venue's middle, fading to 0 at `radius`. */

@@ -54,7 +54,7 @@ export function marathonCardSig(world: World, debug: boolean): string {
   if (!marathonCardShown(world, debug)) return '';
   const def = bigEventDef('marathon')!;
   const e = world.bigEvent;
-  if (!e) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${Math.floor(world.grid.edits / 1)}`;
+  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${Math.floor(world.grid.edits / 1)}`;
   if (e.kind !== 'marathon') return `busy:${bidBlocker(world, 'marathon')}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const near = canMoveFinish(world) ? finishLines(finishPreview(world, shownSpot(world)), cityHasStations(world)).join('|') : '';

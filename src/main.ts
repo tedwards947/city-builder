@@ -2096,7 +2096,7 @@ function updatePanels(now: number): void {
   requestLogState.open = state.world.politics.requests.length;
   requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world, DEBUG);
   // The marathon's route choice is open while its offer shows in the open Requests panel (the art draws the offers then).
-  const choosingNow = requestLog.isOpen && !state.world.bigEvent && marathonCardShown(state.world, DEBUG);
+  const choosingNow = requestLog.isOpen && (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world, DEBUG);
   setMarathonChoosing(state.world, choosingNow);
   // The card just opened on the offers: show all three beside the panel. Closed: the zoom limit goes back.
   if (choosingNow && !marathonChoosing) queueMicrotask(() => showRoutes(marathonOffers(state.world).map((r) => r.tiles), true));
