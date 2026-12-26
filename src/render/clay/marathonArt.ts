@@ -162,13 +162,13 @@ function runnerAtlas(size: number): { canvas: HTMLCanvasElement; cell: number } 
 interface Runner { x: number; y: number; look: number; head: number; step: number }
 const pool: Runner[] = [];
 
-/** The runners on course tile `k` now, into `pool`; returns how many. `crowd` 0–1 thins the field as it sets out and comes home. */
-function runnersOn(c: Course, k: number, sec: number, crowd: number, thin: number): number {
+/** The runners on course tile `k` now, into `pool`; returns how many. `share` of them are drawn: fewer where they are small. */
+function runnersOn(c: Course, k: number, sec: number, share: number): number {
   const t = c.tiles[k], n = c.tiles.length, total = n * RUNNERS, wide = Math.max(0.1, ROAD_WIDTH[t.cls] / 2 - inset(t.cls, true) - 0.08), run = PACE * sec;
   let count = 0;
   for (let m = Math.ceil((k - run) * RUNNERS); m < (k + 1 - run) * RUNNERS; m++) {
     const id = ((m % total) + total) % total, s = m / RUNNERS + run;
-    if (hash(id * 3 + 5) >= crowd * thin || !inPack(c, s, sec)) continue;
+    if (hash(id * 3 + 5) >= share || !inPack(c, s, sec)) continue;
     const f = s - k, off = (((id * 0.618034) % 1) * 2 - 1) * wide + Math.sin(sec * 0.7 + id) * 0.01, p = courseAt(t.from, t.to, f, off);
     const r = pool[count] ??= { x: 0, y: 0, look: 0, head: 0, step: 0 };
     r.x = p.x; r.y = p.y + H * 0.35;
@@ -258,7 +258,7 @@ export function drawRaceTile(ctx: Ctx, r: RaceDay, i: number, x: number, y: numb
   if (r.wave && t.arms[0] !== ROAD_NONE) gate(ctx, t, 0, x, y, T, open);
   if (r.wave && t.crossing) { ctx.globalAlpha = was; drawTrafficCars(ctx, cars, crossingCars(r, k, -1, busy), x, y, T); ctx.globalAlpha = was * alpha; }
   if (r.wave) {
-    const a = runnerAtlas(size), n = runnersOn(course, k, now, Math.min(1, r.crowd * 1.3), T < 26 ? 0.55 : 1), z = a.cell * T / size;
+    const a = runnerAtlas(size), n = runnersOn(course, k, now, T < 26 ? 0.55 : 1), z = a.cell * T / size;
     for (let q = 0; q < n; q++) { const p = pool[q]; ctx.drawImage(a.canvas, p.look * a.cell, (p.head * FRAMES + p.step) * a.cell, a.cell, a.cell, x + p.x * T - z / 2, y + p.y * T - z * 0.8, z, z); }
   }
   ctx.globalAlpha = was;

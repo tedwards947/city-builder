@@ -16,7 +16,7 @@ export interface MarathonView {
   picked?: number;
   /** Race day: a wave is running (the course is closed), or not (before, between and after the waves). */
   wave?: boolean;
-  /** Race day: how many spectators and runners are out, 0–1. */
+  /** Race day: how many spectators are out, 0–1 (the runners are there whenever a wave is on). */
   crowd?: number;
 }
 
