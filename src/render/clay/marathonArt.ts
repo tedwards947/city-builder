@@ -18,7 +18,7 @@ import { ROAD_NONE } from '../../sim/constants';
 import { noteMotion, MOTION_FPS } from '../frameReport';
 import { RACE_FROM, RACE_FULL } from '../marathonRoute';
 import { ROAD_WIDTH, laneCentres, drawTrafficCars, CAR_COLOURS, type TrafficCar } from './roads';
-import { SIDES, PACE, archPlace, courseAt, crossingCar, crossingTurn, fromFinish, inPack, type Course, type CourseTile } from './marathonCourse';
+import { SIDES, PACE, archPlace, courseAt, crossingCar, crossingTurn, inPack, type Course, type CourseTile } from './marathonCourse';
 
 type Ctx = CanvasRenderingContext2D;
 const RED = '#d8483e', CREAM = '#f8f2e2', BLUE = '#3f78c4', GOLD = '#e3b23c';
@@ -67,10 +67,10 @@ const PAD = 0.5;
 interface Still { under: HTMLCanvasElement; over: HTMLCanvasElement; size: number }
 const stills = new Map<string, Still>();
 
-/** How full a tile's pavement is, 0–3: all of it by a side road, a few elsewhere, as far as the crowd has come. Up to 5 by a finish
- * the player placed, `finish` tiles away along the course (99: none placed). */
+/** How full a tile's pavement is, 0–3: all of it by a side road, a few elsewhere, as far as the crowd has come. Up to 5 where a
+ * crowd gathers for the finish, `finish` tiles away along the course (−1: the crowd is spread evenly). */
 function fullness(t: CourseTile, crowd: number, finish: number): number {
-  if (crowd > 0.02 && finish < 99) {
+  if (crowd > 0.02 && finish >= 0) {
     // Most of them are at the finish: five deep there, thinning out over a few tiles, and a few at the corners elsewhere.
     const most = finish <= 2 ? 5 : finish <= 4 ? 4 : finish <= 6 ? 3 : t.corner === 0 ? 1.4 : 0.6;
     return Math.round(Math.max(finish <= 6 ? 1 : 0, most * Math.min(1, crowd * 1.15)));
@@ -79,8 +79,8 @@ function fullness(t: CourseTile, crowd: number, finish: number): number {
   return crowd <= 0.02 ? 0 : Math.max(1, Math.round(3 * near * Math.min(1, crowd * 1.15)));
 }
 
-function still(t: CourseTile, k: number, crowd: number, cheer: number, size: number, wave: boolean, finish: number): Still {
-  const full = fullness(t, crowd, finish), look = k % 4, strings = (k % 5 === 2 || (finish < 6 && finish % 2 === 0)) && finish > 0 && t.corner > 0 && (t.from + 2) % 4 === t.to ? 1 : 0;
+function still(t: CourseTile, k: number, crowd: number, cheer: number, size: number, wave: boolean, finish: number, at: number): Still {
+  const full = fullness(t, crowd, finish), look = k % 4, strings = (k % 5 === 2 || (finish > 0 && finish < 6 && finish % 2 === 0)) && k !== at && t.corner > 0 && (t.from + 2) % 4 === t.to ? 1 : 0;
   const key = [t.from, t.to, t.cls, t.arms.map((a) => (a === ROAD_NONE ? 0 : 1)).join(''), full, look, full ? cheer : 0, strings, size, wave ? 1 : 0].join();
   let s = stills.get(key);
   if (s) { stills.delete(key); stills.set(key, s); return s; }
@@ -255,7 +255,7 @@ export function drawRaceTile(ctx: Ctx, r: RaceDay, i: number, x: number, y: numb
     return n > 0;
   }
   const t = course.tiles[k], was = ctx.globalAlpha, moving = !reduced?.matches, now = moving ? sec : 0;
-  const size = sizeFor(T * r.dpr), s = still(t, k, r.crowd, moving ? Math.floor(sec * 2 + k * 0.7) % 2 : 0, size, r.wave, course.placed ? fromFinish(course, k) : 99), d = T * (1 + 2 * PAD);
+  const size = sizeFor(T * r.dpr), s = still(t, k, r.crowd, moving ? Math.floor(sec * 2 + k * 0.7) % 2 : 0, size, r.wave, course.gather ? course.gather[k] : -1, course.start), d = T * (1 + 2 * PAD);
   ctx.globalAlpha = was * alpha;
   const turn = t.crossing ? crossingTurn(course, k, now) : null, open = !!turn && turn.since < turn.clear;
   if (r.wave && t.crossing) box(ctx, t, x, y, T);

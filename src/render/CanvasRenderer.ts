@@ -454,7 +454,7 @@ export class CanvasRenderer {
       const c = marathon.phase === 'choosing' ? null : marathonCourse(world, marathon), s = c?.tiles[c.start];
       const ox = camera.worldToScreenX(Projection.tileToWorldX(0)), oy = camera.worldToScreenY(Projection.tileToWorldY(0));
       drawMarathonRoute(ctx, marathon, world.grid.width, ox, oy, ts, s?.i);
-      if (c && marathon.drag) drawFinishDrag(ctx, c, marathon.drag, ox, oy, ts);
+      if (c && marathon.finish?.moving) drawFinishDrag(ctx, c, marathon.finish, ox, oy, ts);
       else if (c && s) {
         const p = marathonPinAt(c);
         keepFairPin(world, ox + p.x * ts, oy + Math.min(p.y * ts, (s.y + 0.5) * ts - flagTop(marathon, ts)), ts);

@@ -5,7 +5,7 @@ import type { World } from '../sim/World';
 import { marathonView as simView } from '../sim/marathon';
 import { t } from '../i18n';
 import { drawnRoadAt } from './drawnRoads';
-import { layCourse, type Course, type MarathonView } from './clay/marathonCourse';
+import { layCourse, type Course, type Finish, type MarathonView } from './clay/marathonCourse';
 
 let handMade: MarathonView | null = null;
 /** For looking at the art (dev scripts): shows this marathon on any city; null: none. */
@@ -18,14 +18,18 @@ export function marathonView(world: World): MarathonView | null {
   return v && { ...v, routes: v.routes.map((r) => ({ ...r, name: r.name && t('ui.marathon.size.' + r.name) })) };
 }
 
-let laid: { route: readonly number[]; edits: number; finish: number | undefined; course: Course } | null = null;
-/** The course of the marathon's one route, laid again only when the route or the roads change. */
+let laid: { route: readonly number[]; edits: number; finish: Finish | undefined; course: Course } | null = null;
+/**
+ * The course of the marathon's one route, laid again only when the route, the finish or the roads change. While the
+ * finish is being dragged the course stays as it was, with the arch and its crowd where they were.
+ */
 export function marathonCourse(world: World, view: MarathonView): Course | null {
   const route = view.routes[0]?.tiles;
   if (!route || route.length < 4) return null;
-  if (laid?.route !== route || laid.edits !== world.grid.edits || laid.finish !== view.finish) {
+  const same = laid?.route === route && laid.edits === world.grid.edits, finish = same && view.finish?.moving ? laid!.finish : view.finish;
+  if (!laid || !same || laid.finish !== finish) {
     const g = world.grid;
-    laid = { route, edits: g.edits, finish: view.finish, course: layCourse(route, g.width, (x, y) => (x < 0 || y < 0 || x >= g.width || y >= g.height ? 0 : drawnRoadAt(world, x, y)), view.finish) };
+    laid = { route, edits: g.edits, finish, course: layCourse(route, g.width, (x, y) => (x < 0 || y < 0 || x >= g.width || y >= g.height ? 0 : drawnRoadAt(world, x, y)), finish) };
   }
   return laid.course;
 }

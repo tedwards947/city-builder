@@ -18,10 +18,22 @@ export interface MarathonView {
   wave?: boolean;
   /** Race day: how many spectators are out, 0–1 (the runners are there whenever a wave is on). */
   crowd?: number;
-  /** The map tile the player put the finish on; left out, the course picks one itself. Most of the crowd gathers there. */
-  finish?: number;
-  /** The finish in the player's hand: the course tile it is over, and whether the crowd could get there. */
-  drag?: { tile: number; good: boolean } | null;
+  /** Where the finish is; left out, the art picks a straight stretch by the route's first tile. */
+  finish?: Finish;
+}
+
+/** The finish the player can move, as sim/marathon.ts gives it. The same object while nothing changes. */
+export interface Finish {
+  /** The course tile the arch stands on. */
+  tile: number;
+  /** The side roads' tiles where most of the crowd gathers. */
+  doors: readonly number[];
+  /** The player is dragging it: `tile` is where it would land. */
+  moving?: boolean;
+  /** Dragging: false where it can't be put down (it goes back to `tile`). */
+  ok?: boolean;
+  /** Dragging: few of the crowd could get here. */
+  hard?: boolean;
 }
 
 /** N, E, S, W as [dx, dy]; a side's opposite is (k + 2) % 4. */
@@ -48,14 +60,14 @@ export interface Course {
   approach: Map<number, { k: number; side: number }>;
   /** Where the finish line and its arch stand (an index into `tiles`): where the player put it, or a straight stretch by the route's first tile. */
   start: number;
-  /** The player put the finish there: the crowd gathers round it. */
-  placed: boolean;
+  /** How far each tile is, along the course, from where the crowd gathers (the finish and its doors); null: it is spread evenly. */
+  gather: readonly number[] | null;
   /** A pack and the gap behind it, in tiles; a whole number of them goes round the loop. */
   pack: number;
 }
 
 /** The course along `route` on a map `width` tiles wide; `road(x, y)` is the drawn road class of a tile. */
-export function layCourse(route: readonly number[], width: number, road: (x: number, y: number) => number, finish?: number): Course {
+export function layCourse(route: readonly number[], width: number, road: (x: number, y: number) => number, finish?: Finish): Course {
   const n = route.length, at = new Map<number, number>(), approach = new Map<number, { k: number; side: number }>();
   route.forEach((i, k) => at.set(i, k));
   const side = (a: number, b: number): number => {
@@ -71,7 +83,7 @@ export function layCourse(route: readonly number[], width: number, road: (x: num
     for (let d = 0; d < Math.min(n, 9) && t.corner > d; d++) if ([k + d, k - d + n].some((q) => tiles[q % n].arms.some((a) => a !== ROAD_NONE))) t.corner = d;
     t.arms.forEach((a, s) => { if (a !== ROAD_NONE) approach.set(t.i + SIDES[s][0] + SIDES[s][1] * width, { k, side: s }); });
   });
-  return { tiles, at, approach, start: at.get(finish ?? -1) ?? startOf(tiles), placed: at.has(finish ?? -1), pack: n / Math.max(1, Math.round(n / PACK)) };
+  return { tiles, at, approach, start: at.get(finish?.tile ?? -1) ?? startOf(tiles), gather: finish ? gathering(n, [at.get(finish.tile), ...finish.doors.map((d) => approach.get(d)?.k)]) : null, pack: n / Math.max(1, Math.round(n / PACK)) };
 }
 
 /**
@@ -88,8 +100,12 @@ function startOf(tiles: readonly CourseTile[]): number {
   return best;
 }
 
-/** How far course tile `k` is from the finish, in tiles along the course. */
-export function fromFinish(c: Course, k: number): number { const n = c.tiles.length, d = mod(k - c.start, n); return Math.min(d, n - d); }
+/** For each of a loop's `n` tiles, how far the nearest of `spots` is. */
+function gathering(n: number, spots: readonly (number | undefined)[]): number[] {
+  const out = new Array<number>(n).fill(99);
+  for (const s of spots) if (s !== undefined) for (let d = -8; d <= 8; d++) { const k = mod(s + d, n); out[k] = Math.min(out[k], Math.abs(d)); }
+  return out;
+}
 
 /**
  * Where on tile `t` the arch stands: its middle (in tiles from the tile's corner) and whether the road runs up and down
