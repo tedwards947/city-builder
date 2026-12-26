@@ -13,6 +13,11 @@
 //           outside the loop on either side of the course.
 //   parallel the nearest street outside the course alongside it (within `PARALLEL_REACH` tiles), widened to an
 //           avenue all along: the bypass a player can build without clearing a home.
+//   highway every avenue within WIDEN_REACH tiles of the course (not on it) raised to a highway: what a player whose
+//           streets are already avenues might try (highways give no frontage: homes on them are cut off).
+//   open    the new avenue of `ring` only where the land is open (no home or building cleared): no PC for clearing.
+//   swapX   (in the break: `swaplong@break`) wave 2 runs on another offered route instead, `X` its size; plain `swap`
+//           takes the next size up (long → short). A trial for letting the player move the course in the break.
 //   mN      N marshals (a trial: no tool yet) at the busiest crossings before the race: course tiles where a side road
 //           meets it, ranked by that side road's traffic, at least MARSHAL_GAP course tiles apart. Crossing there costs
 //           MARATHON.marshalCost instead of closureCost.
@@ -28,12 +33,12 @@ import { deserialize } from '../persistence/Serializer';
 import { decodeSaveFile } from '../persistence/SaveFile';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
-import { ROAD_AVENUE, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
+import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
 import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyShare } from '../sim/bigEvents';
 import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam } from '../sim/marathon';
 import { marathonOffers } from '../sim/marathonRoutes';
 import { pcCap } from '../sim/politics';
-import type { RouteSize } from '../sim/marathonRoutes';
+import { MARATHON_ROUTES, type RouteSize } from '../sim/marathonRoutes';
 import { trafficVolume } from '../sim/TrafficData';
 import type { World } from '../sim/World';
 
@@ -111,7 +116,7 @@ function insideLoop(tiles: readonly number[], W: number, x: number, y: number): 
 }
 
 /** A new avenue RING_GAP tiles outside the course (on the half nearest the city's middle with `half`). Returns tiles built. */
-function ring(world: World, half: boolean): { band: number; built: number; already: number; refused: Record<string, number> } {
+function ring(world: World, half: boolean, openOnly = false): { band: number; built: number; already: number; refused: Record<string, number> } {
   const tiles = courseOf(world) ?? [];
   const W = world.grid.width, H = world.grid.height, L = world.layers, on = new Set(tiles);
   let cx = 0, cy = 0, n = 0;
@@ -140,7 +145,9 @@ function ring(world: World, half: boolean): { band: number; built: number; alrea
   for (const i of want) {
     const x = i % W, y = Math.floor(i / W);
     if (L.roadClass[i] >= ROAD_AVENUE) { already++; continue; }
-    if (L.building[i] !== 0 || (L.zone[i] !== 0 && L.devLevel[i] > 0)) new BulldozeCommand(x, y).execute(world);
+    const occupied = L.building[i] !== 0 || (L.zone[i] !== 0 && L.devLevel[i] > 0);
+    if (occupied && openOnly) { refused.occupied = (refused.occupied ?? 0) + 1; continue; }   // open land only: no home cleared
+    if (occupied) new BulldozeCommand(x, y).execute(world);
     const cmd = new BuildRoadCommand(x, y, ROAD_AVENUE);
     if (cmd.execute(world)) built++;
     else { const why = String((cmd as unknown as { failReason?: string }).failReason ?? (L.rail[i] ? 'rail' : L.terrain[i] === 1 ? 'water' : L.freeway?.[i] ? 'freeway' : 'other')); refused[why] = (refused[why] ?? 0) + 1; }
@@ -156,6 +163,13 @@ export interface MarathonRunOptions {
   medals?: typeof MARATHON.medals;
   /** Let a smaller city bid (to try a city just under the marathon's minimum). */
   minPopulation?: number;
+  /** Trials for a harder race: the route finder's preference for courses that carry more traffic (MARATHON_ROUTES.weight.load), and wave 2's size (spectators × this). */
+  loadWeight?: number;
+  wave2?: number;
+  /** Trial: the route finder's shut-in and only-road judges × this (they push courses onto quiet roads). */
+  shutInWeight?: number;
+  /** Trial: route legs follow busy roads (MARATHON_ROUTES.busy). */
+  busy?: number;
 }
 
 export interface MarathonWave { medal: string | null; fill: number; held: number; cross: number; jam: number }
@@ -170,6 +184,35 @@ export interface MarathonRunResult {
 /** Load a save's text (a .citysave.json) as a world. */
 function load(text: string): World {
   return deserialize(decodeSaveFile(text).snapshot);
+}
+
+/** Run the rest of the race on another of the offered routes (a trial: no tool lets the player do this). */
+function swap(world: World, to: RouteSize | null): Record<string, unknown> {
+  const e = world.bigEvent;
+  if (!e?.course) return { error: 'no course' };
+  const sizes: RouteSize[] = ['short', 'medium', 'long'];
+  const want = to ?? sizes[(sizes.indexOf(e.course.size) + 1) % 3];
+  const r = marathonOffers(world).find((x) => x.size === want);
+  if (!r) return { error: 'no route of that size' };
+  e.course = { size: r.size, tiles: [...r.tiles], load: e.course.load };
+  return { to: r.size, tiles: r.tiles.length };
+}
+
+/** Raise the avenues near the course to highways. Returns how many tiles. */
+function highway(world: World): number {
+  const tiles = courseOf(world) ?? [];
+  const on = new Set(tiles), W = world.grid.width, H = world.grid.height, L = world.layers;
+  let n = 0;
+  const near = new Set<number>();
+  for (const t of tiles) {
+    const x = t % W, y = Math.floor(t / W);
+    for (let dy = -WIDEN_REACH; dy <= WIDEN_REACH; dy++) for (let dx = -WIDEN_REACH; dx <= WIDEN_REACH; dx++) {
+      const xx = x + dx, yy = y + dy, i = yy * W + xx;
+      if (xx >= 0 && yy >= 0 && xx < W && yy < H && !on.has(i) && L.roadClass[i] === ROAD_AVENUE) near.add(i);
+    }
+  }
+  for (const i of near) if (new BuildRoadCommand(i % W, Math.floor(i / W), ROAD_HIGHWAY).execute(world)) n++;
+  return n;
 }
 
 /** Widen the streets near the course. Returns how many tiles. */
@@ -202,11 +245,13 @@ function line(world: World, axis: 0 | 1): Record<string, unknown> {
   const cx = Math.round((x0 + x1) / 2), cy = Math.round((y0 + y1) / 2);
   const access = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && (L.roadClass[y * W + x] === ROAD_STREET || L.roadClass[y * W + x] === ROAD_AVENUE);
   const on = new Set(tiles);
+  // A station on open land if there is any within R (no home cleared, no PC), else on the nearest lot.
   const place = (px: number, py: number, R: number): { x: number; y: number } | null => {
-    for (let r = 0; r <= R; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
+    for (const open of [true, false]) for (let r = 0; r <= R; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) {
       if (Math.max(Math.abs(x - px), Math.abs(y - py)) !== r || x < 3 || y < 3 || x >= W - 3 || y >= H - 3) continue;
       const i = y * W + x;
-      if (L.roadClass[i] !== 0 || L.building[i] !== 0 || L.zone[i] === 0 || on.has(i)) continue;
+      if (L.roadClass[i] !== 0 || L.building[i] !== 0 || on.has(i) || (L.rail[i] & RAIL_SUBWAY)) continue;
+      if (open ? L.devLevel[i] > 0 || L.terrain[i] === 1 : L.zone[i] === 0) continue;
       if (!(access(x + 1, y) || access(x - 1, y) || access(x, y + 1) || access(x, y - 1))) continue;
       let clear = true;
       for (let d = -2; d <= 2; d++) { const j = axis === 0 ? y * W + x + d : (y + d) * W + x; if (j < 0 || j >= W * H || (L.rail[j] & RAIL_SUBWAY)) clear = false; }
@@ -292,6 +337,9 @@ function applyFix(world: World, fix: string, info: Record<string, unknown>): voi
   else if (fix === 'ring') what = ring(world, false);
   else if (fix === 'half') what = ring(world, true);
   else if (fix === 'parallel') what = parallel(world);
+  else if (fix === 'highway') what = highway(world);
+  else if (fix === 'open') what = ring(world, false, true);
+  else if (fix === 'swap' || fix === 'swapshort' || fix === 'swapmedium' || fix === 'swaplong') what = swap(world, fix === 'swap' ? null : fix.slice(4) as RouteSize);
   else what = 'unknown fix';
   info[fix] = { what, cost: Math.round(money - world.budget.money), pc: Math.round(1e6 - world.budget.politicalCapital) };
   world.budget.politicalCapital = pc;
@@ -302,6 +350,13 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
   const t0 = Date.now();
   setBigEventDebug(true);
   const shipped = JSON.parse(JSON.stringify(MARATHON.medals)), shippedMin = MARATHON_DEF.minPopulation;
+  const shippedLoad = MARATHON_ROUTES.weight.load, shippedSessions = MARATHON_DEF.sessions;
+  const shippedInside = MARATHON_ROUTES.weight.inside, shippedOnly = MARATHON_ROUTES.weight.onlyRoad;
+  const shippedBusy = MARATHON_ROUTES.busy;
+  if (opt.busy !== undefined) MARATHON_ROUTES.busy = opt.busy;
+  if (opt.shutInWeight !== undefined) { MARATHON_ROUTES.weight.inside = shippedInside * opt.shutInWeight; MARATHON_ROUTES.weight.onlyRoad = shippedOnly * opt.shutInWeight; }
+  if (opt.loadWeight !== undefined) MARATHON_ROUTES.weight.load = opt.loadWeight;
+  if (opt.wave2 !== undefined) (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions.map((s, k) => (k === 1 ? { ...s, size: opt.wave2 } : s));
   if (opt.minPopulation !== undefined) MARATHON_DEF.minPopulation = opt.minPopulation;
   if (opt.medals) Object.assign(MARATHON.medals, JSON.parse(JSON.stringify(opt.medals)));
   try {
@@ -343,5 +398,9 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
   } finally {
     Object.assign(MARATHON.medals, shipped);
     MARATHON_DEF.minPopulation = shippedMin;
+    MARATHON_ROUTES.weight.load = shippedLoad;
+    MARATHON_ROUTES.weight.inside = shippedInside; MARATHON_ROUTES.weight.onlyRoad = shippedOnly;
+    MARATHON_ROUTES.busy = shippedBusy;
+    (MARATHON_DEF as { sessions: typeof shippedSessions }).sessions = shippedSessions;
   }
 }

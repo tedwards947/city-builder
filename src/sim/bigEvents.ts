@@ -139,6 +139,8 @@ export interface SessionTally {
   crossNow?: number;
   /** The marathon: the share of the traffic on the streets round the course over capacity, summed over the judged passes. */
   streetJamSum?: number;
+  /** The marathon: spectators in as a share of those who could have a place, summed over the judged passes. */
+  fillSum?: number;
   medal: Medal | null;
 }
 

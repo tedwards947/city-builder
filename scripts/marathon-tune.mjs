@@ -14,12 +14,19 @@
 //                          ring          a new avenue 2 tiles outside the course, all the way round
 //                          half          the same on the half of the loop nearest the city's middle (a bypass)
 //                          parallel      the nearest street outside the course alongside it widened to an avenue
+//                          highway       every avenue within 3 tiles of the course raised to a highway
+//                          open          a new avenue 2 tiles outside the course, on open land only (no home cleared)
+//                          swapX@break   trial: wave 2 on the offered route of size X instead (swap: the next size)
 //                          mN            N marshals (a trial, no tool yet) at the busiest crossings: crossing costs 6, not 24
 //                          mNbad         N marshals bunched together by the busiest crossing
 //                          mNwave@break  in the break, N marshals moved to the crossings wave 1 used most (after mN, or alone)
 //                          name@break    the fix in the break between the waves instead of before the race
 //   --medals <json>      medal limits to try, as sim/marathon.ts MARATHON.medals
 //   --minpop N           let a city under the marathon's minimum bid (to try one near 50k)
+//   --loadweight W       trial: prefer routes that carry more traffic (score − W per % of the city's road travel)
+//   --wave2 S            trial: wave 2's spectators × S (as the fair's days grow)
+//   --shutin K           trial: the route finder's shut-in and only-road judges × K (0: off)
+//   --busy B             trial: route legs follow busy roads (a road's cost ÷ (1 + B × its load))
 //   --jobs N             races at once (default: cores − 1, at most 6)
 //   --out <file>         also write the results as JSON
 //
@@ -40,7 +47,7 @@ if (args[0] === '--one') {
   const server = await createServer({ root, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
     const mod = await server.ssrLoadModule('/src/balance/marathonRun.ts');
-    const r = mod.runMarathon(readFileSync(job.save, 'utf8'), { route: job.route, fixes: job.fixes, medals: job.medals, minPopulation: job.minPopulation });
+    const r = mod.runMarathon(readFileSync(job.save, 'utf8'), { route: job.route, fixes: job.fixes, medals: job.medals, minPopulation: job.minPopulation, loadWeight: job.loadWeight, wave2: job.wave2, shutInWeight: job.shutInWeight, busy: job.busy });
     process.send?.({ ...job, result: r });
   } catch (e) {
     process.send?.({ ...job, result: { error: String(e?.stack ?? e) } });
@@ -58,10 +65,14 @@ const routes = opt('--route', 'all') === 'all' ? ['short', 'medium', 'long'] : o
 const fixSets = opt('--fixes', 'none;widen;line;widen,line,line2').split(';').map((s) => s.split(',').filter((f) => f && f !== 'none'));
 const medals = opt('--medals') ? JSON.parse(opt('--medals')) : undefined;
 const minPopulation = opt('--minpop') ? Number(opt('--minpop')) : undefined;
+const loadWeight = opt('--loadweight') ? Number(opt('--loadweight')) : undefined;
+const wave2 = opt('--wave2') ? Number(opt('--wave2')) : undefined;
+const shutInWeight = opt('--shutin') !== undefined ? Number(opt('--shutin')) : undefined;
+const busy = opt('--busy') !== undefined ? Number(opt('--busy')) : undefined;
 const jobsAtOnce = Math.max(1, Number(opt('--jobs', Math.min(6, Math.max(1, cpus().length - 1)))));
 
 const jobs = [];
-for (const save of saves) for (const route of routes) for (const fixes of fixSets) jobs.push({ save, route, fixes, medals, minPopulation });
+for (const save of saves) for (const route of routes) for (const fixes of fixSets) jobs.push({ save, route, fixes, medals, minPopulation, loadWeight, wave2, shutInWeight, busy });
 
 const results = [];
 const pct = (x, d = 0) => (x === undefined ? '-' : (100 * x).toFixed(d) + '%');

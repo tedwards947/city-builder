@@ -25,7 +25,7 @@ import { isLevelCrossing } from './rail';
 import { serviceBaseKind } from './capstones';
 import { isLandmarkKind } from './landmarks';
 import { isLeisureKind } from './leisure';
-import { trafficVolume } from './TrafficData';
+import { trafficVolume, roadCapacity } from './TrafficData';
 
 export type RouteSize = 'short' | 'medium' | 'long';
 export const ROUTE_SIZES: readonly RouteSize[] = ['short', 'medium', 'long'];
@@ -52,12 +52,14 @@ export const MARATHON_ROUTES = {
   sideBySide: 0.08,
   /** A candidate sharing more than this share of the shorter loop's tiles with a route already offered is not offered. */
   maxOverlap: 0.5,
+  /** A tuning trial (0 as shipped): route legs follow busy roads (see context). */
+  busy: 0,
   /** Candidates a length (the best by length, turns, wide roads and sights) judged on the residents they shut in. */
   closureJudged: 10,
   /** Starts tried in all (the middle first) when a length has no route. */
   starts: 6,
   /** The judge's weights (score: lower is better). */
-  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5 },
+  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5, load: 0 },
   /** At most this many sights count towards a route's score (more would pull every route long). */
   sightsCounted: 4,
 };
@@ -228,6 +230,11 @@ function context(world: World): Ctx | null {
   }
   const cost = new Float32Array(N);
   for (let i = 0; i < N; i++) if (ok[i]) cost[i] = (L.roadClass[i] === ROAD_STREET ? R.streetCost : 1) * (sightAt[i] >= 0 ? R.sightDiscount : 1);
+  // `busy` (a tuning trial, 0 as shipped): legs follow the roads that carry traffic, a road's cost ÷ (1 + busy × its load).
+  if (R.busy > 0 && world.traffic) {
+    const t = world.traffic;
+    for (let i = 0; i < N; i++) if (ok[i]) { const cap = roadCapacity(L.roadClass[i]); if (cap > 0) cost[i] /= 1 + R.busy * Math.min(2, trafficVolume(t, i) / cap); }
+  }
   let any = false;
   for (let i = 0; i < N && !any; i++) if (ok[i]) any = true;
   if (!any) return null;
@@ -391,7 +398,9 @@ function judge(c: Ctx, size: RouteSize, tiles: number[]): MarathonRoute | null {
   const seen = new Set<number>();
   for (const t of tiles) { if (rc[t] !== ROAD_STREET) wide++; if (c.sightAt[t] >= 0) seen.add(c.sightAt[t]); }
   const turns = turnsOf(tiles), len = tiles.length, w = R.weight;
-  const score = w.length * Math.abs(len - target) / target + w.turn * turns + w.narrow * (1 - wide / len) - w.sight * Math.min(R.sightsCounted, seen.size);
+  // `load` (a tuning trial, 0 as shipped): prefer a course that carries more of the city's traffic, per % of its road travel.
+  const load = w.load > 0 ? w.load * 100 * courseLoad(c.world, tiles) : 0;
+  const score = w.length * Math.abs(len - target) / target + w.turn * turns + w.narrow * (1 - wide / len) - w.sight * Math.min(R.sightsCounted, seen.size) - load;
   return { size, tiles, start: tiles[0], inside: 0, onlyRoad: 0, wide: wide / len, turns, sights: [...seen].map((k) => c.sights[k]), score };
 }
 

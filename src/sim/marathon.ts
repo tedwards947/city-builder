@@ -14,7 +14,7 @@
 // PR 1 of 3 (route finding, the choice, the closure and the holds). Spectators, the scoring and the scoreboard come
 // in PR 2: until then the waves have no crowd (`seats` 0) and the medal is the shared system's placeholder.
 
-import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShown, type BigEventDef, type BigEventCause, type Medal, type SessionTally } from './bigEvents';
+import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShown, visitorsIn, type BigEventDef, type BigEventCause, type Medal, type SessionTally } from './bigEvents';
 import { DAYS_PER_YEAR } from './established';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
 import { setRoadClosure, setTrafficHold, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
@@ -141,8 +141,8 @@ function courseSet(world: World): Set<number> {
 const doorCache = new WeakMap<World, { tiles: readonly number[]; edits: number; doors: number[] }>();
 
 /**
- * The spectators' doors: a street or avenue off the course that touches it, about one every `doorEvery` course
- * tiles (spectators stand at the corners and never drive onto the course).
+ * The spectators' doors: the streets and avenues off the course that touch it, at a corner about every `doorEvery`
+ * course tiles, on both sides (spectators stand at the corners and never drive onto the course or across it).
  */
 export function courseDoors(world: World): number[] {
   const tiles = courseOf(world);
@@ -157,10 +157,10 @@ export function courseDoors(world: World): number[] {
     since++;
     if (since < M.doorEvery) continue;
     const x = t % W;
+    // Every side road meeting the course here, on either side: spectators never have to cross the course to their corner.
     for (const n of [x > 0 ? t - 1 : -1, x < W - 1 ? t + 1 : -1, t >= W ? t - W : -1, t < W * (H - 1) ? t + W : -1]) {
       if (n < 0 || on.has(n) || taken.has(n) || rc[n] === ROAD_NONE || rc[n] === ROAD_HIGHWAY) continue;
       doors.push(n); taken.add(n); since = 0;
-      break;
     }
   }
   c = { tiles, edits: world.grid.edits, doors };
@@ -326,6 +326,9 @@ function judgeWave(world: World, tally: SessionTally): void {
   const rc = L.roadClass;
   for (const i of streetsNear(world)) { const v = trafficVolume(data, i), cap = roadCapacity(rc[i]); if (!(v > 0) || !(cap > 0)) continue; near += v; over += Math.max(0, v - cap); }
   tally.streetJamSum = (tally.streetJamSum ?? 0) + (near > 0 ? over / near : 0);
+  // Spectators in on this pass, against those who set out or were turned back, up to the places.
+  const field = data.event.field, seatable = Math.min(field.demand + field.stranded, sessionSeats(world, MARATHON_DEF));
+  tally.fillSum = (tally.fillSum ?? 0) + (seatable > 0 ? Math.min(1, visitorsIn(world) / seatable) : 1);
   tally.heldNow = held;
   tally.heldSum = (tally.heldSum ?? 0) + held;
   tally.crossNow = cross;
@@ -364,7 +367,13 @@ export function tallyHeld(t: SessionTally): number { const n = judgedPasses(t); 
 /** The mean share of the course's traffic from before the race still crossing it. */
 export function tallyCross(t: SessionTally): number { const n = judgedPasses(t); return n > 0 ? (t.crossSum ?? 0) / n : 0; }
 /** Spectators in, as a share of those who could be seated (as the fair's visitors). */
-export function tallyFill(t: SessionTally): number { const seatable = Math.min(t.wanted, t.seats); return seatable > 0 ? Math.min(1, t.arrived / seatable) : 1; }
+/** Spectators in, as a share of those who could have a place: the mean over the judged passes (not the best pass, which can be one before the crowd is sized). */
+export function tallyFill(t: SessionTally): number {
+  const n = judgedPasses(t);
+  if (n > 0 && t.fillSum !== undefined) return t.fillSum / n;
+  const seatable = Math.min(t.wanted, t.seats);
+  return seatable > 0 ? Math.min(1, t.arrived / seatable) : 1;
+}
 
 /** A wave's medal so far. */
 export function waveMedal(t: SessionTally): Medal {
