@@ -252,6 +252,8 @@ if (DEBUG) {
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
     /** The marathon's finish arch: its map tile (−1 with none), and the drawn tile size (for finding it on screen). */
     finishTile: () => finishTile(state.world),
+    /** The marathon's drawn route: its points and the joined loop (sim/marathonDraw.ts), and whether drawing is on. */
+    draft: () => ({ points: [...draftPoints(state.world)], route: drawnRoute(state.world), drawing: marathonDrawing }),
     tileSize: TILE_SIZE,
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
     mergeLot: (tx: number, ty: number, shape: LotShape = 'square') => mergeLot(state.world, tx, ty, true, shape),
@@ -975,7 +977,7 @@ function showFinishTip(): void {
 // anywhere else pans and two fingers zoom as ever. A refused point says why beside it for a moment.
 let marathonDrawing = false;
 const drawBarEl = document.createElement('div');
-drawBarEl.className = 'toast info mara-draw-bar';
+drawBarEl.className = 'mara-draw-bar';
 drawBarEl.hidden = true;
 document.body.appendChild(drawBarEl);
 let drawBarShown = '';

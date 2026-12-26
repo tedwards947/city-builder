@@ -369,6 +369,7 @@ export interface TranslationSchema {
         noLoop: string;
         scenery: string;
         prize: string;
+        prizeWhy: string;
         ready: string;
         undo: string;
         clear: string;

@@ -266,6 +266,11 @@ export function removeDraftPoint(world: World, k: number): void {
   if (k >= 0 && k < pts.length) setPoints(world, pts.filter((_, j) => j !== k));
 }
 
+/** Whether Undo has a change to take back. */
+export function canUndoDraft(world: World): boolean {
+  return (drafts.get(world)?.undo.length ?? 0) > 0;
+}
+
 /** Undo the last change to the points (false: nothing to undo). */
 export function undoDraft(world: World): boolean {
   const d = drafts.get(world);
