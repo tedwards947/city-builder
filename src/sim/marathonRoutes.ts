@@ -25,7 +25,7 @@ import { isLevelCrossing } from './rail';
 import { serviceBaseKind } from './capstones';
 import { isLandmarkKind } from './landmarks';
 import { isLeisureKind } from './leisure';
-import { trafficVolume } from './TrafficData';
+import { trafficVolume, roadCapacity } from './TrafficData';
 
 export type RouteSize = 'short' | 'medium' | 'long';
 export const ROUTE_SIZES: readonly RouteSize[] = ['short', 'medium', 'long'];
@@ -52,12 +52,14 @@ export const MARATHON_ROUTES = {
   sideBySide: 0.08,
   /** A candidate sharing more than this share of the shorter loop's tiles with a route already offered is not offered. */
   maxOverlap: 0.5,
+  /** A tuning trial (0 as shipped): route legs follow busy roads (see context). */
+  busy: 0,
   /** Candidates a length (the best by length, turns, wide roads and sights) judged on the residents they shut in. */
   closureJudged: 10,
   /** Starts tried in all (the middle first) when a length has no route. */
   starts: 6,
   /** The judge's weights (score: lower is better). */
-  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5 },
+  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5, load: 0 },
   /** At most this many sights count towards a route's score (more would pull every route long). */
   sightsCounted: 4,
 };
@@ -130,10 +132,10 @@ function forNeighbours(i: number, W: number, H: number, f: (n: number) => void):
 
 /** A binary-heap Dijkstra over usable road tiles, reused between calls. */
 class Search {
-  dist: Float32Array; par: Int32Array; seen: Uint32Array; run = 0;
+  dist: Float32Array; par: Int32Array; seen: Uint32Array; steps: Int32Array; run = 0;
   private hk: Float32Array; private hi: Int32Array; private hn = 0;
   constructor(n: number) {
-    this.dist = new Float32Array(n); this.par = new Int32Array(n); this.seen = new Uint32Array(n);
+    this.dist = new Float32Array(n); this.par = new Int32Array(n); this.seen = new Uint32Array(n); this.steps = new Int32Array(n);
     this.hk = new Float32Array(1024); this.hi = new Int32Array(1024);
   }
   reached(i: number): boolean { return this.seen[i] === this.run; }
@@ -158,7 +160,7 @@ class Search {
   flood(from: number, W: number, H: number, ok: Uint8Array, block: Uint8Array | null, cost: Float32Array, limit = Infinity, target = -1): void {
     this.run++; this.hn = 0;
     const run = this.run, dist = this.dist, par = this.par, seen = this.seen;
-    seen[from] = run; dist[from] = 0; par[from] = -1;
+    seen[from] = run; dist[from] = 0; par[from] = -1; this.steps[from] = 0;
     this.push(0, from);
     const done = new Set<number>();
     while (this.hn > 0) {
@@ -175,7 +177,7 @@ class Search {
         if (n < 0 || n >= W * H || !ok[n] || (block && block[n])) continue;
         const turn = pc >= 0 && c - pc !== n - c ? R.turn : 0;
         const nd = dist[c] + cost[n] + turn;
-        if (seen[n] !== run || nd < dist[n] - 1e-6) { seen[n] = run; dist[n] = nd; par[n] = c; this.push(nd, n); }
+        if (seen[n] !== run || nd < dist[n] - 1e-6) { seen[n] = run; dist[n] = nd; par[n] = c; this.steps[n] = this.steps[c] + 1; this.push(nd, n); }
       }
     }
   }
@@ -228,6 +230,11 @@ function context(world: World): Ctx | null {
   }
   const cost = new Float32Array(N);
   for (let i = 0; i < N; i++) if (ok[i]) cost[i] = (L.roadClass[i] === ROAD_STREET ? R.streetCost : 1) * (sightAt[i] >= 0 ? R.sightDiscount : 1);
+  // `busy` (a tuning trial, 0 as shipped): legs follow the roads that carry traffic, a road's cost ÷ (1 + busy × its load).
+  if (R.busy > 0 && world.traffic) {
+    const t = world.traffic;
+    for (let i = 0; i < N; i++) if (ok[i]) { const cap = roadCapacity(L.roadClass[i]); if (cap > 0) cost[i] /= 1 + R.busy * Math.min(2, trafficVolume(t, i) / cap); }
+  }
   let any = false;
   for (let i = 0; i < N && !any; i++) if (ok[i]) any = true;
   if (!any) return null;
@@ -339,7 +346,8 @@ function candidates(c: Ctx, S: number, target: number, out: number[][]): void {
   // From the start, every tile within reach of the first leg.
   search.flood(S, W, H, ok, null, cost, leg * 1.4);
   const reach: { i: number; d: number }[] = [];
-  for (let i = 0; i < N; i++) if (search.reached(i)) reach.push({ i, d: search.dist[i] });
+  const far = (i: number) => (R.busy > 0 ? search.steps[i] : search.dist[i]);   // how far along a leg: tiles when legs follow busy roads
+  for (let i = 0; i < N; i++) if (search.reached(i)) reach.push({ i, d: far(i) });
   const sx = S % W, sy = Math.floor(S / W);
   const firstLegs = new Map<number, number[]>();
   for (let a = 0; a < R.directions; a++) {
@@ -362,7 +370,7 @@ function candidates(c: Ctx, S: number, target: number, out: number[][]): void {
       search.flood(w1, W, H, ok, block, cost, leg * 1.4);
       let w2 = -1, bq = -Infinity;
       for (let i = 0; i < N; i++) {
-        if (!search.reached(i) || Math.abs(search.dist[i] - leg) > leg * 0.25) continue;
+        if (!search.reached(i) || Math.abs(far(i) - leg) > leg * 0.25) continue;
         // To the chosen side of the first leg, and not back towards the start.
         const rx = i % W - sx, ry = Math.floor(i / W) - sy;
         const q = (rx * -uy + ry * ux) * side;
@@ -391,7 +399,9 @@ function judge(c: Ctx, size: RouteSize, tiles: number[]): MarathonRoute | null {
   const seen = new Set<number>();
   for (const t of tiles) { if (rc[t] !== ROAD_STREET) wide++; if (c.sightAt[t] >= 0) seen.add(c.sightAt[t]); }
   const turns = turnsOf(tiles), len = tiles.length, w = R.weight;
-  const score = w.length * Math.abs(len - target) / target + w.turn * turns + w.narrow * (1 - wide / len) - w.sight * Math.min(R.sightsCounted, seen.size);
+  // `load` (a tuning trial, 0 as shipped): prefer a course that carries more of the city's traffic, per % of its road travel.
+  const load = w.load > 0 ? w.load * 100 * courseLoad(c.world, tiles) : 0;
+  const score = w.length * Math.abs(len - target) / target + w.turn * turns + w.narrow * (1 - wide / len) - w.sight * Math.min(R.sightsCounted, seen.size) - load;
   return { size, tiles, start: tiles[0], inside: 0, onlyRoad: 0, wide: wide / len, turns, sights: [...seen].map((k) => c.sights[k]), score };
 }
 

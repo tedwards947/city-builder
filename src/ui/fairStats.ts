@@ -31,6 +31,8 @@ export interface FairStats {
   stuck?: string;
   /** The day so far as it is judged: "In 80% · stuck 0.4% · streets jammed 12%". */
   score?: string;
+  /** Numbers shown for information, not judged (the marathon: residents held up, traffic crossing). */
+  info?: string;
   /** The days judged so far, in words, and their medals (to colour the words). */
   medals?: { text: string; won: Medal[] };
   /** The day so far (in a break: the day just over), as three gauges. */
