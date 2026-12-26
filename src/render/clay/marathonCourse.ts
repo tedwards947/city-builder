@@ -18,6 +18,22 @@ export interface MarathonView {
   wave?: boolean;
   /** Race day: how many spectators are out, 0–1 (the runners are there whenever a wave is on). */
   crowd?: number;
+  /** Where the finish is; left out, the art picks a straight stretch by the route's first tile. */
+  finish?: Finish;
+}
+
+/** The finish the player can move, as sim/marathon.ts gives it. The same object while nothing changes. */
+export interface Finish {
+  /** The course tile the arch stands on. */
+  tile: number;
+  /** The side roads' tiles where most of the crowd gathers. */
+  doors: readonly number[];
+  /** The player is dragging it: `tile` is where it would land. */
+  moving?: boolean;
+  /** Dragging: false where it can't be put down (it goes back to `tile`). */
+  ok?: boolean;
+  /** Dragging: few of the crowd could get here. */
+  hard?: boolean;
 }
 
 /** N, E, S, W as [dx, dy]; a side's opposite is (k + 2) % 4. */
@@ -42,14 +58,16 @@ export interface Course {
   at: Map<number, number>;
   /** The tiles just outside a side road's end: map tile → course tile and the side it lies on. */
   approach: Map<number, { k: number; side: number }>;
-  /** Where the start line and its arch stand (an index into `tiles`): on a straight stretch by the route's first tile. */
+  /** Where the finish line and its arch stand (an index into `tiles`): where the player put it, or a straight stretch by the route's first tile. −1: in the player's hand, and not known where it was. */
   start: number;
+  /** How far each tile is, along the course, from where the crowd gathers (the finish and its doors); null: it is spread evenly. */
+  gather: readonly number[] | null;
   /** A pack and the gap behind it, in tiles; a whole number of them goes round the loop. */
   pack: number;
 }
 
 /** The course along `route` on a map `width` tiles wide; `road(x, y)` is the drawn road class of a tile. */
-export function layCourse(route: readonly number[], width: number, road: (x: number, y: number) => number): Course {
+export function layCourse(route: readonly number[], width: number, road: (x: number, y: number) => number, finish?: Finish): Course {
   const n = route.length, at = new Map<number, number>(), approach = new Map<number, { k: number; side: number }>();
   route.forEach((i, k) => at.set(i, k));
   const side = (a: number, b: number): number => {
@@ -65,7 +83,7 @@ export function layCourse(route: readonly number[], width: number, road: (x: num
     for (let d = 0; d < Math.min(n, 9) && t.corner > d; d++) if ([k + d, k - d + n].some((q) => tiles[q % n].arms.some((a) => a !== ROAD_NONE))) t.corner = d;
     t.arms.forEach((a, s) => { if (a !== ROAD_NONE) approach.set(t.i + SIDES[s][0] + SIDES[s][1] * width, { k, side: s }); });
   });
-  return { tiles, at, approach, start: startOf(tiles), pack: n / Math.max(1, Math.round(n / PACK)) };
+  return { tiles, at, approach, start: finish?.moving ? -1 : at.get(finish?.tile ?? -1) ?? startOf(tiles), gather: finish && !finish.moving ? gathering(n, [at.get(finish.tile), ...finish.doors.map((d) => approach.get(d)?.k)]) : null, pack: n / Math.max(1, Math.round(n / PACK)) };
 }
 
 /**
@@ -80,6 +98,25 @@ function startOf(tiles: readonly CourseTile[]): number {
     if ((t.from + 2) % 4 === t.to && t.corner > 0 && c < cost) { best = k; cost = c; }
   }
   return best;
+}
+
+/** For each of a loop's `n` tiles, how far the nearest of `spots` is. */
+function gathering(n: number, spots: readonly (number | undefined)[]): number[] {
+  const out = new Array<number>(n).fill(99);
+  for (const s of spots) if (s !== undefined) for (let d = -8; d <= 8; d++) { const k = mod(s + d, n); out[k] = Math.min(out[k], Math.abs(d)); }
+  return out;
+}
+
+/**
+ * Where on tile `t` the arch stands: its middle (in tiles from the tile's corner) and whether the road runs up and down
+ * there. On a plain straight tile, the tile's middle. At a junction or on a bend it stands at the tile's edge, where the
+ * road is straight again and no car turns into its legs; on a bend, on the side where it faces us.
+ */
+export function archPlace(t: CourseTile): { x: number; y: number; upright: boolean } {
+  const straight = (t.from + 2) % 4 === t.to, up = (s: number): boolean => SIDES[s][0] === 0;
+  if (straight && t.arms.every((a) => a === ROAD_NONE)) return { x: 0.5, y: 0.5, upright: up(t.to) };
+  const s = straight ? (up(t.to) ? 0 : t.from) : up(t.from) ? t.from : t.to;
+  return { x: 0.5 + SIDES[s][0] * 0.45, y: 0.5 + SIDES[s][1] * 0.45, upright: up(s) };
 }
 
 /** Runners' pace (tiles a second), about how long a pack and its gap are, and the gap (tiles). */
