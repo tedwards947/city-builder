@@ -7,7 +7,7 @@
 
 import type { World } from '../sim/World';
 import {
-  bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, visitorsIn, bigSessionOn,
+  bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, visitorsShown, bigSessionOn,
   tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats,
 } from '../sim/bigEvents';
 import { t } from '../i18n';
@@ -49,7 +49,7 @@ export function fairCardSig(world: World): string {
   if (!e) return `o:${bidBlocker(world, 'fair')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const tal = e.tallies[e.session];
-  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${tal ? `${tal.start}:${tal.judged}:${Math.round(visitorsIn(world))}:${tal.stuckNow}` : ''}:${e.medal}:${Math.floor(world.tick / 20)}`;
+  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${tal ? `${tal.start}:${tal.judged}:${Math.round(visitorsShown(world))}:${tal.stuckNow}` : ''}:${e.medal}:${Math.floor(world.tick / 20)}`;
 }
 
 /** The card, or null with nothing to show. */
@@ -100,7 +100,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     const on = bigSessionOn(world);
     if (tal && tal.start >= 0 && on) {
       line(t('ui.fair.day', { n: e.session + 1, of: def.sessions.length }));
-      line(t('ui.fair.visitors', { n: Math.round(visitorsIn(world)), seats: sessionSeats(world, def) }));
+      line(t('ui.fair.visitors', { n: Math.round(visitorsShown(world)), seats: sessionSeats(world, def) }));
       line(t('ui.fair.stuck', { n: Math.round(tal.stuckNow) }));
       const left = Math.max(0, Math.ceil((tal.start + def.sessions[e.session].ticks - world.tick) / 2));
       right.append(el('span', 'rq-days', t('ui.fair.secondsLeft', { n: left })));

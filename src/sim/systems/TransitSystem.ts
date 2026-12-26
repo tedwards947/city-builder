@@ -105,7 +105,7 @@ import {
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
   neighbourIndex, roadCapacity, trafficVolume, travelTime,
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
-  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, type MarketDef } from '../TrafficData';
+  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, trafficRoundDone, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
@@ -1319,6 +1319,7 @@ export class TransitSystem {
     this._data.rail.eventWalkIn = this._walkFans;
     this._walkOn = false;
     this._firstIteration = false;
+    trafficRoundDone(world, this._data);   // the counts for the screen, now that every market's round is whole
     return moved > SETTLED_LOAD || this._railEasing;
   }
 
