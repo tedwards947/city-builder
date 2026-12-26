@@ -62,7 +62,7 @@ Times are at 1×; at 3× they take a third as long.
 |---|---|---|---|
 | Main stadium | 6×6 | Opening and closing. **The city's football stadium counts,** if it has one | Football stadium |
 | Aquatics center | 5×4 | Swimming | A big public pool (leisure) |
-| Arena | 4×4 | Gymnastics, basketball | A concert arena (leisure) |
+| Arena | 4×4 | Gymnastics, basketball | An arena (leisure) that changes for variety: concert, theatre, sports, empty, about 5 game days (20 s at 1×) each. Looks only (owner, 2026-12-26) |
 | Athletes' village | 8×6 | Athletes' homes; needs power, water and services | **A new neighborhood of about 5,000 residents** |
 
 The venues also cost money to build and run, and that is the real price of the Games: about 30–45 days of a city's gross income in all, as a first guess. (The bid alone is only 8–11 days.) ENG3 sets each one's cost and upkeep.
