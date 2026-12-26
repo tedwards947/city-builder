@@ -135,7 +135,7 @@ import { ToolHint } from './ui/ToolHint';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
 import { brightKeys, streetPath, streetGrid, PRACTICE_STEPS } from './tutorial/steps';
 import { ChecklistCard } from './ui/ChecklistCard';
-import { Tips } from './ui/Tips';
+import { Tips, type TipId } from './ui/Tips';
 import { giveChecklist } from './tutorial/checklist';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
 import { BALANCE } from './data/balance';
@@ -488,9 +488,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
-  // A big event (the county fair: debug only until the owner approves it) saved in a debug session and loaded without
-  // ?debug is dropped quietly: no toasts, rewards or boost, the fairground stays as a park. With ?debug it carries on.
-  if (world.bigEvent) { if (DEBUG) cleanLoadedBigEvent(world); else world.bigEvent = null; }
+  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event (the county fair) under way in the save carries on
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
@@ -635,9 +633,13 @@ const tutorial = new Tutorial({
   onBack: () => void backToMyCity(),
 });
 const checklist = new ChecklistCard(titleStore);
-// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked.
-const tips = new Tips(titleStore, (id) => toastPanel.showToast(t('ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
-  { ms: 20000, full: true, keep: true, ...(id === 'jam' ? { onClick: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); } } : {}) }), () => !titleUp);
+// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked, the fair one the Requests panel it is in.
+const TIP_CLICK: Partial<Record<TipId, () => void>> = {
+  jam: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); },
+  fair: () => { if (!requestLog.isOpen) togglePanel('requests'); },
+};
+const tips = new Tips(titleStore, (id) => toastPanel.showToast(t(id === 'fair' ? 'ui.fair.title' : 'ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
+  { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp);
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
 // The city the zone setting was last chosen for. Checked each frame: the first city starts before the toolbar exists.
@@ -909,8 +911,8 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 }
 toastPanel.onGo = focusArea;
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
-// ?debug=true only, until the owner approves it: the county fair's card in the quest log (ui/FairCard.ts, sim/countyFair.ts).
-if (DEBUG) requestLog.extraCard = {
+// The county fair's card in the quest log (ui/FairCard.ts, sim/countyFair.ts).
+requestLog.extraCard = {
   sig: (w) => fairCardSig(w),
   card: (w) => fairCard(w, {
     bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
@@ -1957,7 +1959,7 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.extra = DEBUG && fairCardShown(state.world);
+  requestLogState.extra = fairCardShown(state.world);
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();

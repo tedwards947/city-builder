@@ -1,5 +1,5 @@
-// The county fair (EVENTS_DESIGN.md §1; built on sim/bigEvents.ts, design note docs/EVENT_SYSTEM.md). DEBUG ONLY
-// until the owner approves it: the offer and the bid are on the ?debug=true card.
+// The county fair (EVENTS_DESIGN.md §1; built on sim/bigEvents.ts, design note docs/EVENT_SYSTEM.md). Live for
+// everyone since 2026-12-25: the offer and the bid are on its card in the Requests panel (ui/FairCard.ts).
 //
 //   Small and friendly: it teaches bidding, targets and crowds. At `minPopulation` residents the city may bid
 //   (money: `bidMoneyMin`, or `bidMoneyPerResident` a resident if that is more; and `bidPcShare` of the PC cap),
