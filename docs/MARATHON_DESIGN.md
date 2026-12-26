@@ -16,6 +16,17 @@
 - **Too easy:** the 154k city was never below silver; limits need tuning.
 - **Numbers above are from bots.** The owner's play decides.
 
+## Revised 2026-12-26 (later): the player draws the route
+*Approved by the owner; debug only until they have played it. The movable finish, the waves, the crowd and the medal stay as they are.*
+
+- **Drawing, before the bid:** tap or click points on roads; each new point is joined to the last by the quickest allowed way, and the loop closes by itself back to the first. Points can be moved, removed and undone. No freehand tracing: it is too fiddly on a phone.
+- **What is allowed** stays as in section 1 (never a bridge, a level crossing, a freeway or beside a hospital or fire station; no thin loops). When a point or loop isn't allowed, say why in a few words and show where.
+- **Length:** a minimum (start near today's short route) and a maximum (start near today's long one). Short, medium and long become names for ranges. Longer pays more.
+- **Scenery:** a share of the route near parks, landmarks, the stadium and water, less the share beside industry. It changes the prize, never the medal, and is shown live in plain words with its effect on the prize.
+- **Suggest a route:** today's finder, with industry as a cost, puts an ordinary set of points on the map that the player can then change.
+- **After the bid** the route is fixed, as now (the finish still moves; a broken stretch is still mended).
+- **To check:** a drawn route must not be an easy gold every time; the best-paid route should not also be the easiest; a city of 50k with little scenery must still have a worthwhile route.
+
 ## Summary: what I'd change in the plan
 1. **Close the route in the traffic system only, and softly.** The road tiles stay roads. Cars can still cross the course, at a high cost. Then nothing is ever cut off, and power, water, service cover and abandonment don't change at all, because none of them reads traffic.
 2. **A hard closure doesn't work.** Every loop the finder made shuts people inside it: 860 to 10,000 residents in the cities tested. With no way out, their trips vanish instead of jamming, which is neither fair nor a puzzle.

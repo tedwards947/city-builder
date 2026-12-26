@@ -18,8 +18,25 @@ export interface MarathonView {
   wave?: boolean;
   /** Race day: how many spectators are out, 0–1 (the runners are there whenever a wave is on). */
   crowd?: number;
+  /** Choosing: the route the player is drawing, once it has a point; `routes` is then empty. */
+  draw?: RouteDraw;
   /** Where the finish is; left out, the art picks a straight stretch by the route's first tile. */
   finish?: Finish;
+}
+
+/** A route being drawn, as sim/marathon.ts gives it: map tiles throughout. The same object while nothing changes. */
+export interface RouteDraw {
+  /** The points tapped, in order; the first is the start and finish. */
+  points: readonly number[];
+  /** The course so far, in running order: a closed loop, or the legs joined up to the one that was refused. */
+  loop: readonly number[];
+  /** The loop is allowed. */
+  ok: boolean;
+  /** What to mark as not allowed; empty when the loop is only too short or too long. */
+  refused: readonly number[];
+  /** Tiles of the loop near a sight or water, and beside industry (a tile can be both). */
+  scenic: readonly number[];
+  industrial: readonly number[];
 }
 
 /** The finish the player can move, as sim/marathon.ts gives it. The same object while nothing changes. */
