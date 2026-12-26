@@ -26,8 +26,8 @@ let laid: { route: readonly number[]; edits: number; finish: Finish | undefined;
 export function marathonCourse(world: World, view: MarathonView): Course | null {
   const route = view.routes[0]?.tiles;
   if (!route || route.length < 4) return null;
-  const same = laid?.route === route && laid.edits === world.grid.edits, finish = same && view.finish?.moving ? laid!.finish : view.finish;
-  if (!laid || !same || laid.finish !== finish) {
+  const same = laid?.route === route, finish = same && view.finish?.moving ? laid!.finish : view.finish;
+  if (!laid || !same || laid.edits !== world.grid.edits || laid.finish !== finish) {
     const g = world.grid;
     laid = { route, edits: g.edits, finish, course: layCourse(route, g.width, (x, y) => (x < 0 || y < 0 || x >= g.width || y >= g.height ? 0 : drawnRoadAt(world, x, y)), finish) };
   }

@@ -58,7 +58,7 @@ export interface Course {
   at: Map<number, number>;
   /** The tiles just outside a side road's end: map tile → course tile and the side it lies on. */
   approach: Map<number, { k: number; side: number }>;
-  /** Where the finish line and its arch stand (an index into `tiles`): where the player put it, or a straight stretch by the route's first tile. */
+  /** Where the finish line and its arch stand (an index into `tiles`): where the player put it, or a straight stretch by the route's first tile. −1: in the player's hand, and not known where it was. */
   start: number;
   /** How far each tile is, along the course, from where the crowd gathers (the finish and its doors); null: it is spread evenly. */
   gather: readonly number[] | null;
@@ -83,7 +83,7 @@ export function layCourse(route: readonly number[], width: number, road: (x: num
     for (let d = 0; d < Math.min(n, 9) && t.corner > d; d++) if ([k + d, k - d + n].some((q) => tiles[q % n].arms.some((a) => a !== ROAD_NONE))) t.corner = d;
     t.arms.forEach((a, s) => { if (a !== ROAD_NONE) approach.set(t.i + SIDES[s][0] + SIDES[s][1] * width, { k, side: s }); });
   });
-  return { tiles, at, approach, start: at.get(finish?.tile ?? -1) ?? startOf(tiles), gather: finish ? gathering(n, [at.get(finish.tile), ...finish.doors.map((d) => approach.get(d)?.k)]) : null, pack: n / Math.max(1, Math.round(n / PACK)) };
+  return { tiles, at, approach, start: finish?.moving ? -1 : at.get(finish?.tile ?? -1) ?? startOf(tiles), gather: finish && !finish.moving ? gathering(n, [at.get(finish.tile), ...finish.doors.map((d) => approach.get(d)?.k)]) : null, pack: n / Math.max(1, Math.round(n / PACK)) };
 }
 
 /**

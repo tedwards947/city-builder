@@ -39,6 +39,8 @@ describe('the marathon course', () => {
     expect([c.gather![k], c.gather![k + 3], c.gather![k + 20]]).toEqual([0, 3, 99]);
     expect(c.gather![loop.indexOf(17 * W + 12)]).toBe(0);                         // the crowd is at a door further round, too
     expect(course.gather).toBeNull();
+    // Seen first in the player's hand (a load in mid-drag): no arch stands anywhere until it is put down.
+    expect(layCourse(loop, W, road, { tile: loop[k], doors: [], moving: true })).toMatchObject({ start: -1, gather: null });
   });
   it('joins up from tile to tile, bends included', () => {
     course.tiles.forEach((t, k) => {
