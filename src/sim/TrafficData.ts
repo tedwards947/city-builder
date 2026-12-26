@@ -172,6 +172,40 @@ export function extraDoors(world: World, market: MarketKey, add: (roadTile: numb
   for (const provider of doorProviders) provider(world, market, add);
 }
 
+// ── Closed roads and held results (the marathon: docs/MARATHON_DESIGN.md §2) ──
+// A closure is soft: its road tiles stay roads, and a car entering one pays `cost` × a street tile's time on top of
+// the usual (marshals wave cars across, slowly; nobody drives along it). Nothing that reads the road tiles changes.
+// While traffic is held, what the race would unfairly change is held at its value from before: growth's
+// accessibility and congestion, late students, the goods shortage and traffic requests. With no provider, or one
+// that returns null, none of this does anything.
+
+export interface RoadClosure { tiles: readonly number[]; cost: number }
+let closureProvider: ((world: World) => RoadClosure | null) | null = null;
+let holdProvider: ((world: World) => boolean) | null = null;
+
+/** Register the closed roads (one provider: the marathon's). Returns a function that removes it again (for tests). */
+export function setRoadClosure(f: (world: World) => RoadClosure | null): () => void {
+  closureProvider = f;
+  return () => { if (closureProvider === f) closureProvider = null; };
+}
+
+/** The roads closed now, or null. */
+export function roadClosure(world: World): RoadClosure | null {
+  const c = closureProvider?.(world) ?? null;
+  return c && c.tiles.length > 0 && c.cost > 0 ? c : null;
+}
+
+/** Register when traffic results are held (one provider: the marathon's, from its first wave to its end). */
+export function setTrafficHold(f: (world: World) => boolean): () => void {
+  holdProvider = f;
+  return () => { if (holdProvider === f) holdProvider = null; };
+}
+
+/** Whether results the race would unfairly change are held at their value from before it. */
+export function trafficHeld(world: World): boolean {
+  return holdProvider?.(world) ?? false;
+}
+
 // ── After each whole round ──────────────────────────────────────────────────
 // A round is spread over frames on a big city (TransitSystem.steps), and a limited market's doors are emptied and
 // refilled in pieces: read between two pieces, a crowd count misses the trips still to come (up to a third of a

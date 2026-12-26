@@ -94,9 +94,11 @@ import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
+import { marathonCard, marathonCardSig, marathonCardShown } from './ui/MarathonCard';
+import { setMarathonChoosing } from './sim/marathon';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
-import { bidBigEvent, startBigEvent, cleanLoadedBigEvent } from './sim/bigEvents';
+import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
@@ -224,6 +226,7 @@ if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadD
 if (ANNEX) Object.assign(BALANCE.annex, { enabled: true });
 
 // Developer tools, only with ?debug=true.
+setBigEventDebug(DEBUG);   // debug-only events (the marathon) are offered, and kept on a load, only with ?debug=true
 const trafficTuning = DEBUG
   ? new TrafficTuningPanel(() => state.world, () => { state.scheduler.finishTick(); state.transit.recompute(state.world); })
   : null;
@@ -488,7 +491,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
-  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event (the county fair) under way in the save carries on
+  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event under way in the save carries on (a debug-only one only with ?debug=true)
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
@@ -911,14 +914,26 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 }
 toastPanel.onGo = focusArea;
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
-// The county fair's card in the quest log (ui/FairCard.ts, sim/countyFair.ts).
+// The big events' cards in the quest log: the county fair (ui/FairCard.ts, sim/countyFair.ts) and, with ?debug=true
+// only, the marathon (ui/MarathonCard.ts, sim/marathon.ts).
 requestLog.extraCard = {
-  sig: (w) => fairCardSig(w),
-  card: (w) => fairCard(w, {
-    bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
-    place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
-    start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
-  }),
+  sig: (w) => fairCardSig(w) + '#' + marathonCardSig(w, DEBUG),
+  card: (w) => {
+    const fair = fairCard(w, {
+      bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
+      place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
+      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+    });
+    const marathon = marathonCard(w, {
+      bid: (size) => { state.scheduler.finishTick(); bidBigEvent(state.world, 'marathon', size); },
+      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+    }, DEBUG);
+    if (!marathon) return fair;
+    if (!fair) return marathon;
+    const both = document.createElement('div');
+    both.append(fair, marathon);
+    return both;
+  },
 };
 
 // Where the pointer is over the map, for outlining the request whose badge it is on.
@@ -1959,7 +1974,9 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.extra = fairCardShown(state.world);
+  requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world, DEBUG);
+  // The marathon's route choice is open while its offer shows in the open Requests panel (the art draws the offers then).
+  setMarathonChoosing(state.world, requestLog.isOpen && !state.world.bigEvent && marathonCardShown(state.world, DEBUG));
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();
