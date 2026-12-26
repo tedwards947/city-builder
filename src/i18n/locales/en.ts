@@ -450,7 +450,7 @@ export const en: TranslationSchema = {
     },
     marathon: {
       title: "Marathon",
-      offer: "Runners take over a loop of your roads for two waves, and most spectators gather at the finish. Pick a route, then you have {days} days to choose where the finish goes.",
+      offer: "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Pick a route, then you have {days} days to choose where the finish goes.",
       route: "{size}: {n} tiles, carrying {pct} of the city's traffic",
       size: { short: "Short", medium: "Medium", long: "Long" },
       noRoute: "No loop of roads to run on yet.",
@@ -469,6 +469,7 @@ export const en: TranslationSchema = {
       spectators: "{n} of {seats} spectators out",
       held: "{n} residents held up",
       breakHead: "Break: the course is open · wave {n} in {s} s",
+      waitGame: "The race starts when the stadium game ends.",
       score: "Spectators {fill} · jam at the finish {jam}",
       info: "For information: {held} of residents held up · {cross} of the course's traffic crossing",
       waveMedal: "Wave {n}: {medal}",

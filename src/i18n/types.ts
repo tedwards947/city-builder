@@ -353,6 +353,7 @@ export interface TranslationSchema {
       spectators: string;
       held: string;
       breakHead: string;
+      waitGame: string;
       score: string;
       info: string;
       waveMedal: string;

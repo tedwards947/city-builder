@@ -9,6 +9,7 @@
 import type { World } from '../sim/World';
 import { bigEventDef, bigSessionOn, sessionSeats, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
 import { MARATHON, tallyCross, tallyCrowdJam, tallyFill, tallyHeld, waveMedal } from '../sim/marathon';
+import { eventOn } from '../sim/eventDays';
 import { BALANCE } from '../data/balance';
 import { t } from '../i18n';
 import { gauge, type FairGauge, type FairStats } from './fairStats';
@@ -45,6 +46,8 @@ export function marathonStats(world: World): FairStats | null {
     out.visitors = t('ui.marathon.spectators', { n: num(visitorsShown(world)), seats: num(sessionSeats(world, def)) });
     if (Math.round(tal.heldNow ?? 0) > 0) out.stuck = t('ui.marathon.held', { n: num(tal.heldNow ?? 0) });
     out.progress = Math.min(1, 1 - left / ticks);
+  } else if (e.session === 0 && world.tick >= e.nextStart && eventOn(world)) {
+    out.head = t('ui.marathon.waitGame');   // wave 1 is due but waits for the stadium game under way
   } else {
     out.head = t('ui.marathon.breakHead', { n: e.session + 1, s: Math.max(0, Math.ceil((e.nextStart - world.tick) / TICKS_PER_SECOND)) });
   }
