@@ -13,6 +13,7 @@ import { walkVenues, railNode } from '../sim/TrafficData';
 import { stationPlatform } from '../sim/buildingShapes';
 import type { SessionTally } from '../sim/bigEvents';
 import { fairStats } from '../ui/fairStats';
+import { jamLine } from '../ui/jamInfo';
 import { newEventClock, eventOn } from '../sim/eventDays';
 import { t } from '../i18n';
 import { fairResult } from '../ui/fairResult';
@@ -485,6 +486,24 @@ describe('marathon finish', () => {
     const back = deserialize(serialize(w));
     expect(back.bigEvent!.finish).toBe(w.bigEvent!.finish);
     expect(finishTile(back)).toBe(finishTile(w));
+  });
+
+  it('a jam its crowd makes is called the marathon\'s, never the fair\'s', () => {
+    town();
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    startBigEvent(w);
+    run(24);
+    const d = w.traffic!, lines: string[] = [];
+    for (const i of finishDoors(w)) {                 // fill the roads at the finish with the crowd alone, so the line names it
+      for (const m of d.markets) m.volume[i] = 0;
+      d.event.volume[i] = 1e6;
+      const l = jamLine(w, i % SIZE, Math.floor(i / SIZE));
+      if (l) lines.push(l);
+    }
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.some((l) => l.includes('the marathon finish'))).toBe(true);
+    expect(lines.join(' ')).not.toMatch(/fair/);
   });
 
   it('names the stations in walking distance of its doors, the rule the walking links use', () => {

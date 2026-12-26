@@ -72,8 +72,8 @@ export interface TranslationSchema {
       costs: string;
       jam: {
         one: string; two: string; and: string; at: string; entrance: string;
-        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; students: string; campus: string };
-        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; students: string; campus: string };
+        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string };
+        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
       cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
@@ -281,6 +281,7 @@ export interface TranslationSchema {
     };
     fair: {
       title: string;
+      afterMarathon: string;
       offer: string;
       price: string;
       bid: string;
@@ -334,6 +335,7 @@ export interface TranslationSchema {
     };
     marathon: {
       title: string;
+      afterFair: string;
       offer: string;
       route: string;
       size: { short: string; medium: string; long: string };
@@ -388,6 +390,7 @@ export interface TranslationSchema {
       fairBronzeTitle: string;
       fairOffTitle: string;
       fairOffMsg: string;
+      raceOn: string;
       marathonBidTitle: string;
       marathonBidMsg: string;
       marathonStartTitle: string;
