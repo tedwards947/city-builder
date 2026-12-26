@@ -2,7 +2,7 @@
 // pane (TileInfoPanel.ts), so nobody has to keep the quest log open. The same strings as the quest log's card.
 
 import type { World } from '../sim/World';
-import { bigEventDef, bigSessionOn, sessionMedal, sessionSeats, tallyJam, tallyShare, tallyStuck, visitorsIn, type BigEventDef, type Medal, type SessionTally } from '../sim/bigEvents';
+import { bigEventDef, bigSessionOn, sessionMedal, sessionSeats, tallyJam, tallyShare, tallyStuck, visitorsShown, type BigEventDef, type Medal, type SessionTally } from '../sim/bigEvents';
 import { eventOn } from '../sim/eventDays';
 import { BALANCE } from '../data/balance';
 import { t } from '../i18n';
@@ -69,7 +69,7 @@ export function fairStats(world: World): FairStats | null {
   if (tal && tal.start >= 0 && bigSessionOn(world)) {
     const ticks = def.sessions[e.session].ticks, left = Math.max(0, tal.start + ticks - world.tick);
     out.head = t('ui.fair.day', { n: e.session + 1, of: def.sessions.length }) + ' · ' + t('ui.fair.secondsLeft', { n: Math.ceil(left / TICKS_PER_SECOND) });
-    out.visitors = t('ui.fair.visitors', { n: num(visitorsIn(world)), seats: num(sessionSeats(world, def)) });
+    out.visitors = t('ui.fair.visitors', { n: num(visitorsShown(world)), seats: num(sessionSeats(world, def)) });
     if (Math.round(tal.stuckNow) > 0) out.stuck = t('ui.fair.stuck', { n: num(tal.stuckNow) });
     out.progress = Math.min(1, 1 - left / ticks);
   } else {

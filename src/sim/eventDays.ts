@@ -54,7 +54,7 @@ import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, isStadiumKind } from './constants';
 import { hasPlatforms } from './buildingShapes';
-import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
+import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume, onTrafficRound } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { doorTile } from './lots';
 import { changePc, pcCap } from './politics';
@@ -236,6 +236,16 @@ function fansArrived(world: World): number {
   return servedAtDoors(eventVenue(world).roads, world.traffic.event.field, eventSeats(world));
 }
 
+// The fans for the screen (eventStatus): taken after each whole traffic round, so a read while a round is spread
+// over frames never sees the seats half filled (the stadium's crowd flashed, #1065). The sim's own reads (tickets,
+// fares, judging) run after the round in the tick and stay on fansArrived.
+const shownFans = new WeakMap<World, { fans: number; byTrain: number }>();
+onTrafficRound((world, data) => {
+  if (!eventOn(world)) { shownFans.set(world, { fans: 0, byTrain: 0 }); return; }
+  const fans = servedAtDoors(eventVenue(world).roads, data.event.field, eventSeats(world));
+  shownFans.set(world, { fans, byTrain: Math.min(data.rail.eventWalkIn ?? 0, fans) });
+});
+
 /** Money per tick from event tickets: `ticket` for every fan in the seats. 0 between events. */
 export function eventTicketIncome(world: World): number {
   const ticket = cfg().ticket;
@@ -306,6 +316,7 @@ export function eventStatus(world: World): EventStatus | null {
   const t = elapsed(world);
   const ticksToEvent = t >= 0 ? 0 : clock ? Math.max(0, clock.start - world.tick) : c.firstGap;
   const on = eventOn(world);
+  const shown = shownFans.get(world);   // the last whole round's, not one half done
   return {
     ticksToEvent,
     ticksLeft: t >= 0 ? c.duration - t : 0,
@@ -314,8 +325,8 @@ export function eventStatus(world: World): EventStatus | null {
     phase: t >= 0 ? t / c.duration : 0,
     intensity: on ? intensityAt(t) : 0,
     daysToEvent: Math.ceil(ticksToEvent / BALANCE.ticksPerDay),
-    fans: fansArrived(world), seats: eventSeats(world),
-    byTrain: fansByTrain(world), fares: t >= 0 && clock ? clock.fares ?? 0 : 0, stationNear: stationNearVenue(world),
+    fans: on ? shown?.fans ?? fansArrived(world) : 0, seats: eventSeats(world),
+    byTrain: on ? shown?.byTrain ?? fansByTrain(world) : 0, fares: t >= 0 && clock ? clock.fares ?? 0 : 0, stationNear: stationNearVenue(world),
     stuckResidents: on && clock ? clock.stuckNow : 0,
     pc: t >= 0 && clock ? clock.pc : 0,
     connected: roads.length > 0,
