@@ -1,6 +1,20 @@
 # The marathon: design note
 
-*ENGINE, 2026-12-25. For [EVENTS_DESIGN.md](../EVENTS_DESIGN.md) section 2, on top of [EVENT_SYSTEM.md](EVENT_SYSTEM.md). Nothing is built. A throwaway route finder was run on five real cities to check the route rules; it is not in the repo. Every number is a placeholder.*
+*ENGINE, 2026-12-25. For [EVENTS_DESIGN.md](../EVENTS_DESIGN.md) section 2, on top of [EVENT_SYSTEM.md](EVENT_SYSTEM.md). The sections below were written before anything was built. A throwaway route finder was run on five real cities to check the route rules; it is not in the repo. Every number is a placeholder.*
+
+## Revised 2026-12-26: the finish line is the puzzle
+*This replaces sections 3 and 4 below where they differ. Routes, the soft closure and the held values stay as built.*
+
+**Why:** as first built, nothing the player could afford changed the medal. In test races in five real cities, wider roads, more open streets, marshals and swapping the route in the break all failed. Sending most of the crowd to the finish worked: on one loop in the 235k city, the second wave's crowd jam ranged from 1% to 63% depending on where the finish stood, and moving it in the break took the short route from 53% to 19%, bronze to silver.
+
+- **The crowd:** about 80% goes to the finish (trial value), the rest along the course.
+- **Moving the finish:** free, anywhere on the course where the finish has open doors, while preparing and in the break; never during a wave.
+- **Stations:** walking distance is measured from the finish's doors, not from the arch tile. The trial measured the two differently, so some stations shown as near carried nobody.
+- **Before committing, the player sees** the stations in walking distance and a warning when few could reach the spot. A low jam only because few got in must never look like success.
+- **Medal:** the finish crowd's jam, with spectators in as a minimum. Residents held up and cars crossing are information only.
+- **Small cities:** the crowd is scaled down. A 41k city was bronze almost whatever it did.
+- **Too easy:** the 154k city was never below silver; limits need tuning.
+- **Numbers above are from bots.** The owner's play decides.
 
 ## Summary: what I'd change in the plan
 1. **Close the route in the traffic system only, and softly.** The road tiles stay roads. Cars can still cross the course, at a high cost. Then nothing is ever cut off, and power, water, service cover and abandonment don't change at all, because none of them reads traffic.
