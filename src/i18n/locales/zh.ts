@@ -664,10 +664,10 @@ export const zh: DeepPartial<TranslationSchema> = {
       waveMedal: "第 {n} 轮：{medal}",
       pays: "奖励 ×{x}",
       finish: {
-        breakMove: "现在可以移动终点拱门：沿赛道拖动它，为下一轮换个位置。",
+        breakMove: "现在可以移动终点拱门：沿赛道拖动即可。",
         stations: "终点步行范围内的车站：{n} 个",
         noStation: "终点步行范围内没有车站。",
-        idle: "其中 {n} 个没有列车停靠。",
+        stationsIdle: "终点步行范围内的车站：{n} 个（其中 {idle} 个无人使用）",
         few: "能到达这个终点的人很少。",
         noSpot: "这里不能放置：拱门保持原位。",
         show: "查看终点",

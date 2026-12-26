@@ -362,7 +362,7 @@ export interface TranslationSchema {
         breakMove: string;
         stations: string;
         noStation: string;
-        idle: string;
+        stationsIdle: string;
         few: string;
         noSpot: string;
         show: string;

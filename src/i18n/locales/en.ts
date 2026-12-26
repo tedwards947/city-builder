@@ -475,10 +475,10 @@ export const en: TranslationSchema = {
       waveMedal: "Wave {n}: {medal}",
       pays: "pays ×{x}",
       finish: {
-        breakMove: "You can move the finish arch now: drag it along the course for the next wave.",
+        breakMove: "You can move the finish arch now: drag it along the course.",
         stations: "Stations in walking distance of the finish: {n}",
         noStation: "No station in walking distance of the finish.",
-        idle: "{n} of them have no trains calling.",
+        stationsIdle: "Stations in walking distance of the finish: {n} ({idle} not in use)",
         few: "Few could reach this finish.",
         noSpot: "No spot here: the arch stays where it was.",
         show: "Show the finish",

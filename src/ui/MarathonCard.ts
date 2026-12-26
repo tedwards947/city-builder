@@ -68,7 +68,7 @@ function shownSpot(world: World): number {
 }
 
 /**
- * What is near an arch, in words: the stations in walking distance (and how many of them no train calls at), and a
+ * What is near an arch, in words: the stations in walking distance (and how many of them nobody boards at now), and a
  * warning when few could reach it. For the card and the label that follows the arch while it is dragged.
  */
 export function finishLines(p: FinishPreview | null, rail = true): string[] {
@@ -76,7 +76,7 @@ export function finishLines(p: FinishPreview | null, rail = true): string[] {
   const out: string[] = [];
   const n = p.stations.length, idle = p.stations.filter((s) => !s.carries).length;
   // A city with no station hears nothing about stations (it is won by road).
-  if (n > 0) out.push(t('ui.marathon.finish.stations', { n }) + (idle > 0 ? ' ' + t('ui.marathon.finish.idle', { n: idle }) : ''));
+  if (n > 0) out.push(idle > 0 ? t('ui.marathon.finish.stationsIdle', { n, idle }) : t('ui.marathon.finish.stations', { n }));
   else if (rail) out.push(t('ui.marathon.finish.noStation'));
   if (p.few) out.push('⚠ ' + t('ui.marathon.finish.few'));
   return out;
