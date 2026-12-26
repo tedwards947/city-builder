@@ -1,0 +1,203 @@
+// The marathon's drawn route (sim/marathonDraw.ts): points joined into a loop by the route rules, the reasons for a
+// refusal, length and scenery, the prize, the draft with undo, Suggest, the bid and saving. Debug-only event.
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import type { World } from '../sim/World';
+import { TransitSystem } from '../sim/systems/TransitSystem';
+import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BUILDING_PARK } from '../sim/constants';
+import { bidBigEvent, bigEventDef, setBigEventDebug, tickBigEvents } from '../sim/bigEvents';
+import { MARATHON, marathonView, setMarathonChoosing, lengthMult, sceneryMult, routePrize, loadMult, drawnPrize } from '../sim/marathon';
+import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
+import { findMarathonRoutes, MARATHON_ROUTES, routeContext, courseScenery } from '../sim/marathonRoutes';
+import { serialize, deserialize } from '../persistence/Serializer';
+import { landWorld } from './pcTestWorld';
+
+const SIZE = 96, STEP = 12;
+let w: World;
+let transit: TransitSystem;
+
+/** Avenues every STEP tiles (6, 18, … 90) both ways; homes west, shops north-east, industry south-east. */
+function town(pop = MARATHON.minPopulation): void {
+  w = landWorld(SIZE);
+  for (let k = 6; k <= 90; k += STEP) for (let t = 6; t <= 90; t++) { w.setRoad(k, t, ROAD_AVENUE); w.setRoad(t, k, ROAD_AVENUE); }
+  for (let y = 7; y < 90; y++) for (let x = 7; x < 90; x++) {
+    const onEdge = (x - 6) % STEP === 1 || (x - 6) % STEP === STEP - 1 || (y - 6) % STEP === 1 || (y - 6) % STEP === STEP - 1;
+    if (!onEdge || w.layers.roadClass[w.grid.idx(x, y)] !== 0) continue;
+    const i = w.grid.idx(x, y);
+    w.layers.zone[i] = x < 48 ? ZONE_R : (y < 48 ? ZONE_C : ZONE_I);
+    w.layers.devLevel[i] = 2;
+  }
+  w.stats.population = pop;
+  w.budget.money = 10_000_000;
+  w.budget.politicalCapital = 1000;
+  w.tick = 80;
+  transit = new TransitSystem();
+}
+function run(n: number): void { for (let k = 0; k < n; k++) { w.tick++; transit.update(w); tickBigEvents(w); } }
+const at = (x: number, y: number) => w.grid.idx(x, y);
+/** The four corners of a square of avenues from (x, y), `n` blocks a side, clockwise. */
+const square = (x: number, y: number, n: number) => [at(x, y), at(x + n * STEP, y), at(x + n * STEP, y + n * STEP), at(x, y + n * STEP)];
+
+beforeEach(() => setBigEventDebug(true));
+afterEach(() => setBigEventDebug(false));
+
+describe('marathon: the drawn route', () => {
+  it('joins the points into a closed loop by the quickest way, from the first point', () => {
+    town();
+    const pts = square(6, 6, 2);
+    const r = joinPoints(w, pts);
+    expect(r.ok).toBe(true);
+    expect(r.length).toBe(4 * 2 * STEP);                                   // round the square's edge
+    expect(r.tiles[0]).toBe(pts[0]);
+    expect(new Set(r.tiles).size).toBe(r.tiles.length);                     // no tile twice
+    for (let k = 0; k < r.tiles.length; k++) {                              // each tile beside the next, the last beside the first
+      const a = r.tiles[k], b = r.tiles[(k + 1) % r.tiles.length];
+      expect(Math.abs(a % SIZE - b % SIZE) + Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE))).toBe(1);
+    }
+    for (const p of pts) expect(r.tiles).toContain(p);
+    expect(r.size).toBe(sizeOfLength(r.length));
+    expect(r.size).toBe('medium');
+  });
+
+  it('says why a point or loop is refused, and where', () => {
+    town();
+    // Too short and too long: the whole loop.
+    expect(joinPoints(w, square(6, 6, 1))).toMatchObject({ ok: false, refusal: 'short', refusedAt: [] });
+    expect(joinPoints(w, square(6, 6, 7))).toMatchObject({ ok: false, refusal: 'long' });
+    expect(MARATHON_DRAW.lengthMin).toBeGreaterThan(4 * STEP);
+    // One point is not a loop.
+    expect(joinPoints(w, [at(6, 6)]).refusal).toBe('fewPoints');
+    // By a hospital's door.
+    expect(w.placeBuilding(43, 43, BUILDING_HOSPITAL)).toBe(true);
+    const door = w.buildingAccessRoads(43, 43)[0];
+    const r = joinPoints(w, [door, at(66, 6), at(66, 30)]);
+    expect(r).toMatchObject({ ok: false, refusal: 'service', refusedAt: [door], refusedPoint: 0 });
+    // A street off the main network.
+    for (let x = 60; x <= 64; x++) w.setRoad(x, 2, ROAD_STREET);
+    expect(joinPoints(w, [at(62, 2), at(66, 30), at(90, 30)]).refusal).toBe('apart');
+    // A dead end: in and out the same way would use its tiles twice.
+    for (let x = 1; x <= 5; x++) w.setRoad(x, 30, ROAD_STREET);
+    const dead = joinPoints(w, [at(1, 30), at(30, 30), at(30, 54)]);
+    expect(dead).toMatchObject({ ok: false, refusal: 'crosses' });
+    expect(dead.refusedAt).toContain(at(3, 30));
+    expect(dead.tiles.length).toBeGreaterThan(0);                          // the legs joined so far, to draw
+  });
+
+  it('snaps a tap to the road beside it, but says why on a road that is not allowed', () => {
+    town();
+    expect(snapPoint(w, at(7, 8))).toEqual({ tile: at(6, 8) });
+    expect(snapPoint(w, at(30, 30))).toEqual({ tile: at(30, 30) });
+    expect(snapPoint(w, at(12, 12))).toEqual({ refusal: 'noRoad' });
+    expect(w.placeBuilding(43, 43, BUILDING_HOSPITAL)).toBe(true);
+    expect(snapPoint(w, w.buildingAccessRoads(43, 43)[0])).toEqual({ refusal: 'service' });
+  });
+
+  it('scores scenery: by a park or water raises it, beside industry lowers it', () => {
+    town();
+    const plain = joinPoints(w, square(6, 6, 2));
+    expect(plain.scenic.length).toBe(0);
+    expect(plain.industrial.length).toBe(0);
+    expect(plain.scenery).toBe(0);
+    let placed = false;
+    for (let x = 8; x < 16 && !placed; x++) placed = w.placeBuilding(x, 8, BUILDING_PARK);
+    expect(placed).toBe(true);
+    const park = joinPoints(w, square(6, 6, 2));
+    expect(park.scenic.length).toBeGreaterThan(0);
+    expect(park.scenery).toBeGreaterThan(0);
+    const works = joinPoints(w, square(54, 54, 2));                         // the industrial quarter
+    expect(works.ok).toBe(true);
+    expect(works.industrial.length).toBeGreaterThan(works.length / 2);
+    expect(works.scenery).toBeLessThan(0);
+  });
+
+  it('pays more for a longer and a more scenic route; a course bid before scenery keeps its prize', () => {
+    expect(lengthMult(MARATHON_DRAW.lengthMin)).toBeCloseTo(MARATHON.lengthMult.min);
+    expect(lengthMult(MARATHON_DRAW.lengthMax)).toBeCloseTo(MARATHON.lengthMult.max);
+    expect(lengthMult(10)).toBeCloseTo(MARATHON.lengthMult.min);
+    expect(sceneryMult(-1)).toBeCloseTo(1 - MARATHON.scenery);
+    expect(sceneryMult(5)).toBeCloseTo(1 + MARATHON.scenery);
+    expect(routePrize(0.015, 100, undefined)).toBe(loadMult(0.015));
+    expect(routePrize(0.015, MARATHON_DRAW.lengthMax, 1)).toBeGreaterThan(routePrize(0.015, MARATHON_DRAW.lengthMin, 1));
+    expect(routePrize(0.015, 100, 0.5)).toBeGreaterThan(routePrize(0.015, 100, -0.5));
+    town();
+    const p = drawnPrize(joinPoints(w, square(6, 6, 2)))!;
+    expect(p.total).toBeCloseTo(p.load * p.length * p.scenery);
+  });
+
+  it('keeps a draft of points with move, remove and undo, and shows it to the art', () => {
+    town();
+    setMarathonChoosing(w, true);
+    expect(marathonView(w)!.draw).toBeUndefined();                          // no points: the offers, as before
+    const [a, b, c, d] = square(6, 6, 2);
+    for (const p of [a, b, c]) expect(addDraftPoint(w, p).ok).toBe(true);
+    expect(addDraftPoint(w, at(12, 12))).toEqual({ ok: false, refusal: 'noRoad' });
+    expect(draftPoints(w)).toEqual([a, b, c]);
+    expect(addDraftPoint(w, d).ok).toBe(true);
+    const r1 = drawnRoute(w)!;
+    expect(r1.ok).toBe(true);
+    expect(drawnRoute(w)).toBe(r1);                                          // joined once per change
+    const v1 = marathonView(w)!;
+    expect(v1).toMatchObject({ phase: 'choosing', routes: [] });
+    expect(v1.draw).toMatchObject({ points: [a, b, c, d], ok: true, refused: [] });
+    expect(v1.draw!.loop).toBe(r1.tiles);
+    expect(marathonView(w)!.draw).toBe(v1.draw);                            // the same object while nothing changes
+    expect(moveDraftPoint(w, 2, at(42, 42)).ok).toBe(true);                  // the far corner out a block
+    expect(drawnRoute(w)!.length).toBeGreaterThan(r1.length);
+    expect(marathonView(w)!.draw).not.toBe(v1.draw);
+    removeDraftPoint(w, 3);
+    expect(draftPoints(w)).toEqual([a, b, at(42, 42)]);
+    expect(undoDraft(w)).toBe(true);
+    expect(undoDraft(w)).toBe(true);
+    expect(draftPoints(w)).toEqual([a, b, c, d]);
+    // A point between two others.
+    expect(addDraftPoint(w, at(18, 6), 1).ok).toBe(true);
+    expect(draftPoints(w)[1]).toBe(at(18, 6));
+    clearDraft(w);
+    expect(draftPoints(w)).toEqual([]);
+    expect(undoDraft(w)).toBe(false);
+  });
+
+  it('suggests the finder\'s route as points the player can change', () => {
+    town();
+    expect(suggestDraft(w, 'medium')).toBe(true);
+    const r = drawnRoute(w)!;
+    expect(r.ok).toBe(true);
+    expect(draftPoints(w).length).toBeGreaterThanOrEqual(MARATHON_DRAW.suggestPoints);
+    expect(undoDraft(w)).toBe(true);                                        // undoable, like any edit
+    expect(draftPoints(w)).toEqual([]);
+  });
+
+  it('keeps the finder out of the industrial quarter', () => {
+    town();
+    const c = routeContext(w)!;
+    const share = () => {
+      const rs = findMarathonRoutes(w);
+      return rs.reduce((s, r) => s + courseScenery(routeContext(w)!, r.tiles).industrial.length / r.tiles.length, 0) / Math.max(1, rs.length);
+    };
+    expect(c.industryAt.some((x) => x === 1)).toBe(true);
+    const shipped = { cost: MARATHON_ROUTES.industryCost, weight: MARATHON_ROUTES.weight.industry };
+    const now = share();
+    MARATHON_ROUTES.industryCost = 0; MARATHON_ROUTES.weight.industry = 0;
+    w.grid.markDirty(0, 0);                                                  // a new map edit: the context again
+    try { expect(now).toBeLessThan(share()); } finally { MARATHON_ROUTES.industryCost = shipped.cost; MARATHON_ROUTES.weight.industry = shipped.weight; }
+  });
+
+  it('bids for a drawn route, keeps its points and scenery through a save, and refuses one not allowed', () => {
+    town();
+    run(16);
+    expect(bidBigEvent(w, 'marathon', { points: square(6, 6, 1) })).toBe(false);   // too short
+    expect(w.bigEvent).toBeFalsy();
+    const pts = square(6, 6, 2);
+    addDraftPoint(w, pts[0]);
+    expect(bidBigEvent(w, 'marathon', { points: pts })).toBe(true);
+    const course = w.bigEvent!.course!;
+    expect(course.tiles).toEqual([...joinPoints(w, pts).tiles]);
+    expect(course.points).toEqual(pts);
+    expect(course.size).toBe('medium');
+    expect(course.scenery).toBe(0);
+    expect(draftPoints(w)).toEqual([]);                                      // the draft is done with
+    const def = bigEventDef('marathon')!;
+    expect(def.pcMult!(w, w.bigEvent!)).toBeCloseTo(routePrize(course.load ?? 0, course.tiles.length, 0));
+    const back = deserialize(serialize(w));
+    expect(back.bigEvent!.course).toEqual(course);
+  });
+});

@@ -13,6 +13,9 @@
 // legs are pulled past them. Each candidate is judged and the best of each length offered, unless it is nearly
 // the same loop as one already offered. A length with no route at the first start tries the next starts.
 //
+// Industry: a road beside a factory costs a leg `industryCost` more and the judge marks a route down for its share
+// beside industry, so routes stay out of the industrial areas (owner 2026-12-26: "that wouldnt happen IRL").
+//
 // Judging (lower is better): residents inside the loop (they must cross the course to leave: soft, but every
 // crossing is a car held up), residents whose only road is the course, a wrong length, turns, narrow roads; less
 // for each sight passed. A thin loop (one street out and the next back) is ruled out: the area inside must be at
@@ -20,7 +23,7 @@
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, TERRAIN_WATER, ZONE_R, BUILDING_FIRE, BUILDING_HOSPITAL, BUILDING_FAIRGROUND, isStadiumKind } from './constants';
+import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, TERRAIN_WATER, ZONE_R, ZONE_I, BUILDING_FIRE, BUILDING_HOSPITAL, BUILDING_FAIRGROUND, isStadiumKind } from './constants';
 import { isLevelCrossing } from './rail';
 import { serviceBaseKind } from './capstones';
 import { isLandmarkKind } from './landmarks';
@@ -59,9 +62,15 @@ export const MARATHON_ROUTES = {
   /** Starts tried in all (the middle first) when a length has no route. */
   starts: 6,
   /** The judge's weights (score: lower is better). */
-  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5, load: 0 },
+  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5, load: 0, industry: 6 },
   /** At most this many sights count towards a route's score (more would pull every route long). */
   sightsCounted: 4,
+  /** A course tile within this many tiles of a built industrial lot is beside industry. */
+  industryReach: 1,
+  /** A leg's tile beside industry costs this much more (× 1 + industryCost); the judge adds weight.industry × the share beside it. */
+  industryCost: 1,
+  /** A course tile within this many tiles of water has a waterfront view (scenery). */
+  waterReach: 2,
 };
 
 const R = MARATHON_ROUTES;
@@ -82,6 +91,9 @@ export interface MarathonRoute {
   sights: { tx: number; ty: number; kind: number }[];
   score: number;
 }
+
+/** Why a route may not use a tile: no road, a freeway, a bridge, a level crossing, by a hospital's or fire station's door, or off the main network. */
+export type RoadRefusal = 'noRoad' | 'freeway' | 'bridge' | 'crossing' | 'service' | 'apart';
 
 /** Road tiles a route may use: the biggest connected part of the at-grade roads, minus bridges, level crossings and service doors. */
 function usableRoads(world: World): Uint8Array {
@@ -188,9 +200,11 @@ class Search {
   }
 }
 
-interface Ctx {
+export interface Ctx {
   world: World; W: number; H: number; N: number;
   ok: Uint8Array; cost: Float32Array; pop: Float32Array; total: number;
+  industryAt: Uint8Array;   // per tile: 1 within industryReach of a built industrial lot
+  waterAt: Uint8Array;      // per tile: 1 within waterReach of water (a land road with a view)
   sightAt: Int32Array;   // per tile: index into sights of one sight within reach, or −1
   sights: { tx: number; ty: number; kind: number }[];
   search: Search;
@@ -228,8 +242,20 @@ function context(world: World): Ctx | null {
       }
     }
   }
+  // Industry and water, near the usable roads.
+  const industryAt = new Uint8Array(N), waterAt = new Uint8Array(N);
+  const near = (i: number, r: number, f: (j: number) => boolean): boolean => {
+    const x = i % W, y = (i - x) / W;
+    for (let yy = Math.max(0, y - r); yy <= Math.min(H - 1, y + r); yy++) for (let xx = Math.max(0, x - r); xx <= Math.min(W - 1, x + r); xx++) if (f(yy * W + xx)) return true;
+    return false;
+  };
+  for (let i = 0; i < N; i++) {
+    if (!ok[i]) continue;
+    if (near(i, R.industryReach, (j) => L.zone[j] === ZONE_I && L.devLevel[j] > 0 && L.abandoned[j] === 0)) industryAt[i] = 1;
+    if (near(i, R.waterReach, (j) => L.terrain[j] === TERRAIN_WATER)) waterAt[i] = 1;
+  }
   const cost = new Float32Array(N);
-  for (let i = 0; i < N; i++) if (ok[i]) cost[i] = (L.roadClass[i] === ROAD_STREET ? R.streetCost : 1) * (sightAt[i] >= 0 ? R.sightDiscount : 1);
+  for (let i = 0; i < N; i++) if (ok[i]) cost[i] = (L.roadClass[i] === ROAD_STREET ? R.streetCost : 1) * (sightAt[i] >= 0 ? R.sightDiscount : 1) * (industryAt[i] ? 1 + R.industryCost : 1);
   // `busy` (a tuning trial, 0 as shipped): legs follow the roads that carry traffic, a road's cost ÷ (1 + busy × its load).
   if (R.busy > 0 && world.traffic) {
     const t = world.traffic;
@@ -238,7 +264,46 @@ function context(world: World): Ctx | null {
   let any = false;
   for (let i = 0; i < N && !any; i++) if (ok[i]) any = true;
   if (!any) return null;
-  return { world, W, H, N, ok, cost, pop, total, sightAt, sights, search: new Search(N), homes };
+  return { world, W, H, N, ok, cost, pop, total, industryAt, waterAt, sightAt, sights, search: new Search(N), homes };
+}
+
+const ctxCache = new WeakMap<World, { edits: number; ctx: Ctx | null }>();
+/** The finder's view of the map (usable roads, costs, sights, industry, water), worked out once per map edit. */
+export function routeContext(world: World): Ctx | null {
+  let c = ctxCache.get(world);
+  if (!c || c.edits !== world.grid.edits) { c = { edits: world.grid.edits, ctx: context(world) }; ctxCache.set(world, c); }
+  return c.ctx;
+}
+
+/** Why a route may not use `i` (null: it may). */
+export function roadRefusal(world: World, i: number): RoadRefusal | null {
+  const c = routeContext(world);
+  if (c?.ok[i]) return null;
+  const L = world.layers, rc = L.roadClass[i];
+  if (rc !== ROAD_STREET && rc !== ROAD_AVENUE && rc !== ROAD_HIGHWAY) return L.freeway[i] !== 0 ? 'freeway' : 'noRoad';
+  if (L.terrain[i] === TERRAIN_WATER) return 'bridge';
+  if (isLevelCrossing(world, i)) return 'crossing';
+  // Off the main network, or by a service door: a usable-looking road the finder dropped. Near a hospital's or fire station's door?
+  for (const b of world.buildings) {
+    const base = serviceBaseKind(b.kind);
+    if (base !== BUILDING_FIRE && base !== BUILDING_HOSPITAL) continue;
+    for (const r of world.buildingAccessRoads(b.tx, b.ty)) {
+      const W = world.grid.width;
+      if (Math.abs(r % W - i % W) + Math.abs(Math.floor(r / W) - Math.floor(i / W)) <= R.serviceClear) return 'service';
+    }
+  }
+  return 'apart';
+}
+
+/** A course's scenery: tiles by a sight (a park, landmark, stadium, the fairground) or water, and tiles beside industry. */
+export function courseScenery(c: Ctx, tiles: readonly number[]): { scenic: number[]; industrial: number[]; score: number } {
+  const scenic: number[] = [], industrial: number[] = [];
+  for (const t of tiles) {
+    if (c.sightAt[t] >= 0 || c.waterAt[t]) scenic.push(t);
+    if (c.industryAt[t]) industrial.push(t);
+  }
+  const n = Math.max(1, tiles.length);
+  return { scenic, industrial, score: (scenic.length - industrial.length) / n };
 }
 
 /** Start tiles in the order tried: the wide road nearest the middle of the residents, then wide roads further out and by the sights. */
@@ -295,7 +360,7 @@ function judgeClosure(c: Ctx, tiles: number[]): { inside: number; onlyRoad: numb
 }
 
 /** Twice the signed area of the loop through the tiles' centres (shoelace). */
-function loopArea(tiles: number[], W: number): number {
+function loopArea(tiles: readonly number[], W: number): number {
   let a = 0;
   for (let k = 0; k < tiles.length; k++) {
     const p = tiles[k], q = tiles[(k + 1) % tiles.length];
@@ -304,7 +369,7 @@ function loopArea(tiles: number[], W: number): number {
   return Math.abs(a) / 2;
 }
 
-function turnsOf(tiles: number[]): number {
+export function turnsOf(tiles: readonly number[]): number {
   let turns = 0;
   const n = tiles.length;
   for (let k = 0; k < n; k++) { const a = tiles[(k + n - 1) % n], b = tiles[(k + 1) % n]; if (tiles[k] - a !== b - tiles[k]) turns++; }
@@ -317,12 +382,21 @@ function turnsOf(tiles: number[]): number {
  */
 const NECK = 2;   // tiles: two stretches of course this close run side by side
 
-export function isThinLoop(tiles: number[], W: number): boolean {
-  if (loopArea(tiles, W) < R.thinArea * (tiles.length / 4) ** 2) return true;
+export function isThinLoop(tiles: readonly number[], W: number): boolean {
+  return thinLoop(tiles, W) !== null;
+}
+
+/**
+ * Null if the loop isn't thin; otherwise where: `neck` the tiles that run beside another stretch of it (empty when
+ * the loop is thin all over, too little inside for its length).
+ */
+export function thinLoop(tiles: readonly number[], W: number): { neck: number[] } | null {
+  if (loopArea(tiles, W) < R.thinArea * (tiles.length / 4) ** 2) return { neck: [] };
   const at = new Map<number, number>();
   tiles.forEach((t, k) => at.set(t, k));
   const n = tiles.length;
   let beside = 0;
+  const neck: number[] = [];
   for (let k = 0; k < n; k++) {
     const t = tiles[k], x = t % W;
     let near = false;
@@ -335,9 +409,9 @@ export function isThinLoop(tiles: number[], W: number): boolean {
         if (Math.min((j - k + n) % n, (k - j + n) % n) > 3 * NECK) near = true;
       }
     }
-    if (near) beside++;
+    if (near) { beside++; neck.push(t); }
   }
-  return beside > R.sideBySide * n;
+  return beside > R.sideBySide * n ? { neck } : null;
 }
 
 function candidates(c: Ctx, S: number, target: number, out: number[][]): void {
@@ -397,11 +471,12 @@ function judge(c: Ctx, size: RouteSize, tiles: number[]): MarathonRoute | null {
   const rc = c.world.layers.roadClass, target = R.lengths[size];
   let wide = 0;
   const seen = new Set<number>();
-  for (const t of tiles) { if (rc[t] !== ROAD_STREET) wide++; if (c.sightAt[t] >= 0) seen.add(c.sightAt[t]); }
+  let industry = 0;
+  for (const t of tiles) { if (rc[t] !== ROAD_STREET) wide++; if (c.sightAt[t] >= 0) seen.add(c.sightAt[t]); if (c.industryAt[t]) industry++; }
   const turns = turnsOf(tiles), len = tiles.length, w = R.weight;
   // `load` (a tuning trial, 0 as shipped): prefer a course that carries more of the city's traffic, per % of its road travel.
   const load = w.load > 0 ? w.load * 100 * courseLoad(c.world, tiles) : 0;
-  const score = w.length * Math.abs(len - target) / target + w.turn * turns + w.narrow * (1 - wide / len) - w.sight * Math.min(R.sightsCounted, seen.size) - load;
+  const score = w.length * Math.abs(len - target) / target + w.turn * turns + w.narrow * (1 - wide / len) - w.sight * Math.min(R.sightsCounted, seen.size) - load + w.industry * industry / len;
   return { size, tiles, start: tiles[0], inside: 0, onlyRoad: 0, wide: wide / len, turns, sights: [...seen].map((k) => c.sights[k]), score };
 }
 
@@ -421,7 +496,7 @@ function overlap(a: number[], b: Set<number>): number {
 
 /** Up to three routes, one a length, in the order short, medium, long. Empty when the city has no roads to run on. */
 export function findMarathonRoutes(world: World): MarathonRoute[] {
-  const c = context(world);
+  const c = routeContext(world);
   if (!c) return [];
   const best: Partial<Record<RouteSize, MarathonRoute>> = {};
   const chosen: Set<number>[] = [];
@@ -487,7 +562,7 @@ export function courseIntact(world: World, tiles: readonly number[]): boolean {
  * the routes again). The start/finish moves to the first tile left if it was on a broken stretch.
  */
 export function mendCourse(world: World, tiles: readonly number[]): number[] | null {
-  const c = context(world);
+  const c = routeContext(world);
   if (!c) return null;
   const n = tiles.length;
   const good = tiles.map((t) => c.ok[t] === 1);
