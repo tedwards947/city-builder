@@ -179,7 +179,13 @@ export function extraDoors(world: World, market: MarketKey, add: (roadTile: numb
 // accessibility and congestion, late students, the goods shortage and traffic requests. With no provider, or one
 // that returns null, none of this does anything.
 
-export interface RoadClosure { tiles: readonly number[]; cost: number }
+export interface RoadClosure {
+  tiles: readonly number[];
+  cost: number;
+  /** Tiles of `tiles` where crossing is cheaper (the marathon's marshalled crossings, a tuning trial): `cheapCost` instead. */
+  cheap?: readonly number[];
+  cheapCost?: number;
+}
 let closureProvider: ((world: World) => RoadClosure | null) | null = null;
 let holdProvider: ((world: World) => boolean) | null = null;
 

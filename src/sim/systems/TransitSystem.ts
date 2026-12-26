@@ -287,7 +287,9 @@ export class TransitSystem {
   private _closed: readonly number[] = [];   // road tiles closed this pass (a marathon's course: TrafficData.roadClosure)
   private _closedCost = 0;                    // what entering one adds, in cost units
   private _closedOn: number[] = [];           // the tiles the extra is on in _cost now, and how much (to take it off again)
-  private _closedAdded = 0;
+  private _closedAdded: number[] = [];
+  private _cheap: Set<number> | null = null;  // tiles of the closure that cost _cheapCost instead (TrafficData.RoadClosure.cheap)
+  private _cheapCost = 0;
   private _wasClosed = false;                 // a closure on the last pass: a change settles like a road edit
   private _accessWritten = false;             // accessibility has been worked out at least once on this map (see trafficHeld)
   private _crossSaved: number[] = [];
@@ -600,7 +602,7 @@ export class TransitSystem {
       this._firstIteration = true;
       this._lastInputHash = NaN;
       this._fresh = true;
-      this._accessWritten = false; this._wasClosed = false; this._closedOn.length = 0;
+      this._accessWritten = false; this._wasClosed = false; this._closedOn.length = 0; this._closedAdded.length = 0;
       this._nb = new Int32Array(nn * 4);
       this._nbStale = true;
       this._zoneShops = null;
@@ -657,6 +659,9 @@ export class TransitSystem {
     const closure = roadClosure(world);
     this._closed = closure ? closure.tiles : [];
     this._closedCost = closure ? closure.cost : 0;
+    this._cheap = closure?.cheap && closure.cheap.length > 0 ? new Set(closure.cheap) : null;
+    this._cheapCost = closure?.cheapCost ?? 0;
+    if (this._cheap) { for (const i of this._cheap) { h = Math.imul(h ^ (i + 0x2c1b3c6d), 0x9e3779b1); h ^= h >>> 15; } h = Math.imul(h ^ Math.round(this._cheapCost * 1000), 0x85ebca6b); }
     if (closure) {
       for (const i of closure.tiles) { h = Math.imul(h ^ (i + 0x51ed27), 0x9e3779b1); h ^= h >>> 15; }
       h = Math.imul(h ^ Math.round(closure.cost * 1000), 0x85ebca6b);
@@ -1186,8 +1191,8 @@ export class TransitSystem {
     for (let q = 0; q < crossings.length; q++) saved[q] = cost[crossings[q]];
     // Take the closure's extra off before easing, so the ease works on the road's own cost.
     if (this._closedOn.length > 0) {
-      for (const i of this._closedOn) cost[i] = Math.max(0, cost[i] - this._closedAdded);
-      this._closedOn.length = 0;
+      for (let q = 0; q < this._closedOn.length; q++) { const i = this._closedOn[q]; cost[i] = Math.max(0, cost[i] - this._closedAdded[q]); }
+      this._closedOn.length = 0; this._closedAdded.length = 0;
     }
     for (let k = 0; k < roadCount; k++) {
       const i = roads[k];
@@ -1219,13 +1224,13 @@ export class TransitSystem {
     // at the gun). Crossing it pays that once, as the cost of a step is the mean of its two tiles'; driving along it
     // pays it every tile. A home or shop whose only road it is still gets out, paying it once.
     if (this._closed.length > 0) {
-      const extra = this._closedCost * classCost[ROAD_STREET];
+      const extra = this._closedCost * classCost[ROAD_STREET], cheap = this._cheap, cheapExtra = this._cheapCost * classCost[ROAD_STREET];
       for (const i of this._closed) {
         if (roadClass[i] === ROAD_NONE || cost[i] === 0) continue;
-        cost[i] += extra;
-        this._closedOn.push(i);
+        const add = cheap && cheap.has(i) ? cheapExtra : extra;
+        cost[i] += add;
+        this._closedOn.push(i); this._closedAdded.push(add);
       }
-      this._closedAdded = extra;
     }
     this._railEasing = false;
     if (this._railCount > 0) this._updateRailCosts(world);

@@ -17,7 +17,7 @@
 import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShown, type BigEventDef, type BigEventCause, type Medal, type SessionTally } from './bigEvents';
 import { DAYS_PER_YEAR } from './established';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
-import { setRoadClosure, setTrafficHold, trafficVolume, travelTime, type TrafficData } from './TrafficData';
+import { setRoadClosure, setTrafficHold, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
 import { courseIntact, courseLoad, findMarathonRoutes, marathonOffers, mendCourse, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
@@ -40,6 +40,8 @@ export const MARATHON = {
   breakTicks: 120,
   /** A car entering a course tile while a wave is on pays this many street tiles of time on top of the usual (placeholder). */
   closureCost: 24,
+  /** …or this many at a marshalled crossing (a tuning trial: BigEventState.marshals, set by the runner only). */
+  marshalCost: 6,
   /** Spectators' doors: a side road touching the course about every this many course tiles. */
   doorEvery: 6,
   /** Spectators over all the doors: seatsScale × population^seatsPower (at least seatsMin). About 620 at 126k. */
@@ -180,7 +182,8 @@ export function marathonHolds(world: World): boolean {
 setRoadClosure((world) => {
   if (!waveOn(world)) return null;
   const tiles = courseOf(world);
-  return tiles ? { tiles, cost: M.closureCost } : null;
+  const marshals = world.bigEvent?.marshals;
+  return tiles ? { tiles, cost: M.closureCost, ...(marshals && marshals.length ? { cheap: marshals, cheapCost: M.marshalCost } : {}) } : null;
 });
 setTrafficHold(marathonHolds);
 
@@ -218,6 +221,19 @@ function homeTime(world: World, data: TrafficData, i: number): number {
     best = Math.min(best, travelTime(data.toShops, n), travelTime(data.toJobs, n));
   }
   return best;
+}
+
+/** Whether every road a home is entered from is on the course: it pays the crossing just to leave, whatever the player builds. */
+function onlyByCourse(world: World, i: number, on: Set<number>): boolean {
+  const W = world.grid.width, H = world.grid.height, rc = world.layers.roadClass;
+  const door = world.layers.lot[i] !== 0 ? doorTile(world, i) : i, x = door % W;
+  let any = false;
+  for (const n of [x > 0 ? door - 1 : -1, x < W - 1 ? door + 1 : -1, door >= W ? door - W : -1, door < W * (H - 1) ? door + W : -1]) {
+    if (n < 0 || !isAccessRoad(rc[n])) continue;
+    if (!on.has(n)) return false;
+    any = true;
+  }
+  return any;
 }
 
 /** A time in quarter street tiles in a byte (up to 63.5); 255 = none. */
@@ -263,11 +279,12 @@ function beforeTimes(world: World): Uint8Array | null {
 function keepBefore(world: World): void {
   const e = world.bigEvent, data = world.traffic, tiles = courseOf(world);
   if (!e || !data || !tiles) return;
-  const L = world.layers, bytes = new Uint8Array(world.grid.width * world.grid.height).fill(NONE);
+  const L = world.layers, bytes = new Uint8Array(world.grid.width * world.grid.height).fill(NONE), on = courseSet(world);
   const { zoned, zonedCount } = world.index;
   for (let q = 0; q < zonedCount; q++) {
     const i = zoned[q];
-    if (L.zone[i] === ZONE_R && L.devLevel[i] > 0 && L.abandoned[i] === 0) bytes[i] = toByte(homeTime(world, data, i));
+    // A home whose only road is the course gets no time: it is never counted held up (nothing the player builds helps it).
+    if (L.zone[i] === ZONE_R && L.devLevel[i] > 0 && L.abandoned[i] === 0 && !onlyByCourse(world, i, on)) bytes[i] = toByte(homeTime(world, data, i));
   }
   e.before = packTimes(bytes);
   e.courseBefore = tiles.reduce((sum, i) => sum + trafficVolume(data, i), 0);
@@ -303,12 +320,42 @@ function judgeWave(world: World, tally: SessionTally): void {
   const crowd = data.event.volume;
   for (const i of tiles) { const v = Math.max(0, trafficVolume(data, i) - crowd[i]); on += v; if (v > most) { most = v; crossing = i; } }
   const cross = (e.courseBefore ?? 0) > 0 ? Math.min(1, on / e.courseBefore!) : 0;
+  // The streets round the course (within STREET_RING tiles, off it): their traffic over capacity, as a share of their
+  // traffic. Measured for tuning (not in the medal yet).
+  let near = 0, over = 0;
+  const rc = L.roadClass;
+  for (const i of streetsNear(world)) { const v = trafficVolume(data, i), cap = roadCapacity(rc[i]); if (!(v > 0) || !(cap > 0)) continue; near += v; over += Math.max(0, v - cap); }
+  tally.streetJamSum = (tally.streetJamSum ?? 0) + (near > 0 ? over / near : 0);
   tally.heldNow = held;
   tally.heldSum = (tally.heldSum ?? 0) + held;
   tally.crossNow = cross;
   tally.crossSum = (tally.crossSum ?? 0) + cross;
   spots.set(world, { crossing, crossingCars: most, held: held > 0 ? { x: hx / held, y: hy / held } : null });
 }
+
+/** Tiles: the streets this near the course count as round it. */
+export const STREET_RING = 4;
+const nearCache = new WeakMap<World, { tiles: readonly number[]; edits: number; near: number[] }>();
+/** Road tiles at grade within STREET_RING tiles of the course, off it. */
+function streetsNear(world: World): number[] {
+  const tiles = courseOf(world) ?? [];
+  let c = nearCache.get(world);
+  if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.near;
+  const on = courseSet(world), W = world.grid.width, H = world.grid.height, rc = world.layers.roadClass, seen = new Set<number>();
+  for (const t of tiles) {
+    const x = t % W, y = Math.floor(t / W);
+    for (let dy = -STREET_RING; dy <= STREET_RING; dy++) for (let dx = -STREET_RING; dx <= STREET_RING; dx++) {
+      const xx = x + dx, yy = y + dy, i = yy * W + xx;
+      if (xx >= 0 && yy >= 0 && xx < W && yy < H && rc[i] !== ROAD_NONE && !on.has(i)) seen.add(i);
+    }
+  }
+  c = { tiles, edits: world.grid.edits, near: [...seen] };
+  nearCache.set(world, c);
+  return c.near;
+}
+
+/** The mean share of the traffic on the streets round the course that is over their capacity (measured, not judged yet). */
+export function tallyStreetJam(t: SessionTally): number { const n = judgedPasses(t); return n > 0 ? (t.streetJamSum ?? 0) / n : 0; }
 
 /** Passes judged in a wave (after the settling ones). */
 const judgedPasses = (t: SessionTally) => Math.max(0, (t.seen ?? 0) - M.settlePasses);
