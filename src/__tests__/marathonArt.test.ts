@@ -1,7 +1,7 @@
 // The marathon's course as it is drawn (render/clay/marathonCourse.ts, render/marathonRoute.ts).
 
 import { describe, it, expect } from 'vitest';
-import { courseAt, crossingCar, crossingTurn, inPack, layCourse } from '../render/clay/marathonCourse';
+import { archPlace, courseAt, crossingCar, crossingTurn, inPack, layCourse } from '../render/clay/marathonCourse';
 import { routeLine } from '../render/marathonRoute';
 import { marathonCourse, marathonView } from '../render/marathonView';
 import { bidBigEvent, setBigEventDebug, startBigEvent, tickBigEvents } from '../sim/bigEvents';
@@ -28,6 +28,19 @@ describe('the marathon course', () => {
   it('puts the start line on a straight stretch, not on a corner or a crossing', () => {
     const s = course.tiles[course.start];   // the route's first tile is the loop's corner at (5, 5)
     expect([s.x, s.y]).toEqual([5, 6]);     // the nearest is up the left side, where the arch faces us
+  });
+  it('stands the arch where the player put it, clear of turning cars, with the crowd round it and its doors', () => {
+    const k = loop.indexOf(5 * W + 12), c = layCourse(loop, W, road, { tile: loop[k], doors: [4 * W + 12, 18 * W + 12] });
+    expect(c.start).toBe(k);                                                      // a crossing: it may stand there too
+    const at = archPlace(c.tiles[k]);
+    expect(at.upright).toBe(false); expect(at.x).toBeCloseTo(0.05);               // at the edge the runners come in by
+    const bend = archPlace(c.tiles[loop.indexOf(17 * W + 25)]);
+    expect(bend.upright).toBe(true); expect(bend.y).toBeCloseTo(0.05);            // on a bend, where it faces us
+    expect([c.gather![k], c.gather![k + 3], c.gather![k + 20]]).toEqual([0, 3, 99]);
+    expect(c.gather![loop.indexOf(17 * W + 12)]).toBe(0);                         // the crowd is at a door further round, too
+    expect(course.gather).toBeNull();
+    // Seen first in the player's hand (a load in mid-drag): no arch stands anywhere until it is put down.
+    expect(layCourse(loop, W, road, { tile: loop[k], doors: [], moving: true })).toMatchObject({ start: -1, gather: null });
   });
   it('joins up from tile to tile, bends included', () => {
     course.tiles.forEach((t, k) => {
