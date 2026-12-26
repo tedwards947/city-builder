@@ -25,7 +25,7 @@
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R } from './constants';
-import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume } from './TrafficData';
+import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume, onTrafficRound } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './eventDays';
 import { changePc, pcCap } from './politics';
@@ -384,6 +384,23 @@ export function visitorsIn(world: World): number {
   if (!e || !world.traffic || !bigSessionOn(world)) return 0;
   const def = defs.get(e.kind)!;
   return servedAtDoors(bigEventVenue(world, def).roads, world.traffic.event.field, sessionSeats(world, def));
+}
+
+// Visitors for the screen (the card, the pin, Inspect): taken after each whole traffic round, so a read while a round
+// is spread over frames never sees the gates half filled. judgePass runs after the round in the tick and reads
+// visitorsIn itself.
+const shownVisitors = new WeakMap<World, number>();
+onTrafficRound((world, data) => {
+  const e = world.bigEvent;
+  if (!e || !bigSessionOn(world)) { shownVisitors.set(world, 0); return; }
+  const def = defs.get(e.kind)!;
+  shownVisitors.set(world, servedAtDoors(bigEventVenue(world, def).roads, data.event.field, sessionSeats(world, def)));
+});
+
+/** Visitors in the seats after the last whole traffic round, for the screen (0 between sessions). */
+export function visitorsShown(world: World): number {
+  if (!bigSessionOn(world)) return 0;
+  return shownVisitors.get(world) ?? visitorsIn(world);
 }
 
 function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
