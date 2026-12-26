@@ -95,7 +95,7 @@ import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
 import { marathonCard, marathonCardSig, marathonCardShown, finishLines } from './ui/MarathonCard';
-import { setMarathonChoosing, setMarathonPicked, marathonOffers, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf } from './sim/marathon';
+import { setMarathonChoosing, setMarathonPicked, marathonOffers, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations } from './sim/marathon';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
 import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
@@ -246,6 +246,9 @@ if (DEBUG) {
     /** The renderer: `renderer.structures.bytes` / `.peakBytes` is the standing layer's memory (debug, for measuring). */
     renderer,
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
+    /** The marathon's finish arch: its map tile (−1 with none), and the drawn tile size (for finding it on screen). */
+    finishTile: () => finishTile(state.world),
+    tileSize: TILE_SIZE,
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
     mergeLot: (tx: number, ty: number, shape: LotShape = 'square') => mergeLot(state.world, tx, ty, true, shape),
     /**
@@ -938,7 +941,7 @@ function showFinishTip(): void {
   if (k === null || !tiles) { finishTip.hidden = true; return; }
   const at = k >= 0 ? tiles[k] : finishTile(w), W = w.grid.width;
   if (at < 0) { finishTip.hidden = true; return; }
-  const words = k >= 0 ? finishLines(finishPreview(w, k)) : ['⚠ ' + t('ui.marathon.finish.noSpot')];
+  const words = k >= 0 ? finishLines(finishPreview(w, k), cityHasStations(w)) : ['⚠ ' + t('ui.marathon.finish.noSpot')];
   finishTip.replaceChildren(...words.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
   // Above the arch, clear of the finger; kept on the screen (below the arch if there is no room above).
   finishTip.hidden = false;

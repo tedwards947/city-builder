@@ -34,6 +34,7 @@ import { decodeSaveFile } from '../persistence/SaveFile';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { ROAD_AVENUE, ROAD_HIGHWAY, ROAD_STREET, RAIL_SUBWAY, BUILDING_SUBWAY_STATION, ZONE_R } from '../sim/constants';
+import { hasPlatforms, stationPlatform } from '../sim/buildingShapes';
 import { bidBigEvent, bidBlocker, startBigEvent, setBigEventDebug, tallyWalk } from '../sim/bigEvents';
 import { MARATHON, MARATHON_DEF, courseOf, tallyHeld, tallyCross, tallyStreetJam, tallyCrowdJam, tallyFill, finishDoors, finishSpots, finishIndex, finishPreview, moveFinish, fewReached } from '../sim/marathon';
 import { marathonOffers } from '../sim/marathonRoutes';
@@ -174,10 +175,12 @@ export interface MarathonRunOptions {
   finish?: number;
   crowd?: number;
   small?: number;
+  noRail?: boolean;
 }
 
 /** The arch as the card would show it: its course index, catchment, stations in walking distance (carrying), few could reach. */
 export interface MarathonArch { k: number; of: number; catch: number; stations: number; carrying: number; few: boolean }
+/** Trial: a rail-free copy of the city (every station, line and track removed before the race, traffic settled). */
 
 export interface MarathonWave { medal: string | null; fill: number; held: number; cross: number; jam: number; crowdJam: number; walk: number; few: boolean; arch?: MarathonArch }
 export interface MarathonRunResult {
@@ -279,11 +282,19 @@ function moveArch(world: World, k: number): Record<string, unknown> {
   return { arch: archNow(world) };
 }
 
+/** Every station (and its platforms) bulldozed, and every rail track taken up: the city as a player with no rail has it. */
+function removeRail(world: World): void {
+  for (const b of [...world.buildings]) if (hasPlatforms(b.kind) || stationPlatform(b.kind, 0).length > 0 || b.kind === BUILDING_SUBWAY_STATION) new BulldozeCommand(b.tx, b.ty).execute(world);
+  const L = world.layers, W = world.grid.width;
+  for (let i = 0; i < L.rail.length; i++) if (L.rail[i] !== 0) { L.rail[i] = 0; world.grid.markDirty(i % W, Math.floor(i / W)); }
+  world.railVersion++;
+}
+
 /** The arch now, as the card shows it. */
 export function archNow(world: World): MarathonArch | undefined {
   const k = finishIndex(world), p = finishPreview(world, k);
   if (!p) return undefined;
-  return { k, of: courseOf(world)?.length ?? 0, catch: Math.round(100 * p.catch) / 100, stations: p.stations.length, carrying: p.stations.filter((s) => s.carries).length, few: p.few };
+  return { k, of: courseOf(world)?.length ?? 0, catch: Math.round(100 * p.reach) / 100, stations: p.stations.length, carrying: p.stations.filter((s) => s.carries).length, few: p.few };
 }
 
 /**
@@ -518,6 +529,7 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
   if (opt.medals) Object.assign(MARATHON.medals, JSON.parse(JSON.stringify(opt.medals)));
   try {
     const world = load(saveText);
+    if (opt.noRail) removeRail(world);
     const sim = startSim(world);
     const saved = world.budget.money;
     world.budget.money = Math.max(world.budget.money, 1e8);
@@ -542,12 +554,19 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     let arch2: MarathonArch | undefined;
     let fixed = inBreak.length === 0, guard = 0;
     waveOneVolume = null;
+    let doorsSeen: Record<string, number> | undefined;
     while (world.bigEvent === e && e.phase === 'running' && guard++ < 5000) {
       // While wave 1 runs, keep its traffic on each course tile (the last pass's): where marshals would help most.
       if (e.session === 0 && e.tallies[0].start >= 0 && world.traffic && world.tick % BALANCE.transit.flowInterval === 0) {
         const t = world.traffic, vol = new Map<number, number>();
         for (const i of courseOf(world) ?? []) vol.set(i, trafficVolume(t, i) - t.event.volume[i]);
         waveOneVolume = vol;
+        // Where the spectators went (the last pass): the finish doors' arrivals ÷ their places, the others', and those turned back.
+        const f = t.event.field, fin = new Set(finishDoors(world));
+        let fl = 0, fc = 0, ol = 0, oc = 0;
+        for (const d of MARATHON_DEF.doors!(world)) { const l = Math.min(f.doorLoad[d], f.doorCap[d]); if (fin.has(d)) { fl += l; fc += f.doorCap[d]; } else { ol += l; oc += f.doorCap[d]; } }
+        const n = (doorsSeen?.passes ?? 0) + 1, avg = (k: string, v: number) => ((doorsSeen?.[k] ?? 0) * (n - 1) + v) / n;
+        doorsSeen = { passes: n, finishIn: avg('finishIn', fc > 0 ? fl / fc : 0), otherIn: avg('otherIn', oc > 0 ? ol / oc : 0), demand: avg('demand', f.demand), stranded: avg('stranded', f.stranded), finishLoad: avg('finishLoad', fl), places: fc + oc, finishDoors: fin.size, doors: MARATHON_DEF.doors!(world).length };
       }
       if (!fixed && e.session === 1 && e.tallies[1].start < 0) { for (const f of inBreak) applyFix(world, f, out.fixes); fixed = true; }
       if (e.session === 1 && e.tallies[1].start >= 0 && !arch2) arch2 = archNow(world);
@@ -555,6 +574,7 @@ export function runMarathon(saveText: string, opt: MarathonRunOptions): Marathon
     }
     out.waves = e.tallies.map((t, k) => ({ medal: t.medal, fill: tallyFill(t), held: tallyHeld(t), cross: tallyCross(t), jam: tallyStreetJam(t), crowdJam: tallyCrowdJam(t), walk: tallyWalk(t), few: fewReached(t), arch: k === 0 ? arch1 : arch2 }));
 
+    if (doorsSeen) out.fixes.doors = doorsSeen;
     out.medal = e.medal; out.cause = e.cause; out.pc = e.pcReward; out.ms = Date.now() - t0;
     return out;
   } finally {

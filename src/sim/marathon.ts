@@ -78,22 +78,25 @@ export const MARATHON = {
     silver: { fill: 0.5, jam: 0.4, held: 0.02, cross: 0.35 },
   },
   /**
-   * The finish crowd: `finishShare` of the places go to the finish doors, the rest spread along the course. A finish
+   * The finish crowd: `finishShare` of the places go to the finish doors, the rest spread along the course (1: all of
+   * them, so the crowd is one place, as the fair's: at 0.8 the course's doors filled first and how many reached the
+   * finish on the second try depended on which of them still had room, which nothing shown could tell). A finish
    * spot is a course tile with at least `finishDoorsMin` side roads meeting the course within `finishSpan` course tiles
    * either way of it; the `finishDoors` of those nearest the arch are its doors. Its jam is judged on the roads within
    * `finishRing` tiles of those doors. A drop snaps to the nearest spot within `finishSnap` tiles, or keeps the arch.
    */
-  finishShare: 0.8,
+  finishShare: 1,
   finishDoors: 4,
   finishDoorsMin: 2,
   finishSpan: 6,
   finishRing: 8,
   finishSnap: 8,
   /**
-   * The finish's catchment (finishCatch): the share of the homes' spectators whose nearest door is a finish door. Below
-   * `fewCatch` few could reach it (the card warns, and the default arch avoids it).
+   * The finish's reach (finishReach): the share of the homes (by level) within the event's reach of its doors by road,
+   * uncongested, the course closed, as the crowd is judged. Below `fewReach`, with no station in walking distance that
+   * a train calls at, few could reach it (the card and the arch warn, and the default arch avoids it).
    */
-  fewCatch: 0.25,
+  fewReach: 0.5,
   /** The PC reward × the course's share of the city's road travel at the bid ÷ `loadPar`, kept within [loadMin, loadMax]. */
   loadPar: 0.015,
   loadMin: 0.75,
@@ -286,9 +289,10 @@ function finishDoorsAt(world: World, k: number): number[] {
   return doors;
 }
 
-/** All the race's doors: the finish's, then the course's others. */
+/** All the race's doors: the finish's, then (with finishShare under 1) the course's others. */
 function raceDoors(world: World): number[] {
   const fin = finishDoors(world), set = new Set(fin);
+  if (M.finishShare >= 1 && fin.length > 0) return fin;
   return [...fin, ...courseDoors(world).filter((d) => !set.has(d))];
 }
 
@@ -302,7 +306,7 @@ function defaultFinish(world: World): number {
   const c = defaultCache.get(world);
   if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.k;
   let k = spots[0];
-  for (const s of spots) if (finishCatch(world, s) >= M.fewCatch) { k = s; break; }
+  for (const s of spots) if (!finishPreview(world, s)!.few) { k = s; break; }
   defaultCache.set(world, { tiles, edits: world.grid.edits, k });
   return k;
 }
@@ -341,6 +345,11 @@ function keepFinish(world: World): void {
   if (k >= 0 && tiles[k] !== e.finish) e.finish = tiles[k];
 }
 
+/** Whether the city has any station at all (the card suggests one only then). */
+export function cityHasStations(world: World): boolean {
+  return world.buildings.some((b) => stationKinds(b.kind));
+}
+
 /** A station that walkers from it could use: one with a platform on its track (as TransitSystem links them). */
 function stationKinds(kind: number): boolean {
   return hasPlatforms(kind) || stationPlatform(kind, 0).length > 0;
@@ -367,31 +376,30 @@ export function finishStations(world: World, k = finishIndex(world)): { tx: numb
   return out;
 }
 
-const catchCache = new WeakMap<World, { tiles: readonly number[]; edits: number; at: Map<number, number> }>();
+const reachCache = new WeakMap<World, { tiles: readonly number[]; edits: number; at: Map<number, number> }>();
 
 /**
- * The share of the homes' spectators whose nearest race door (by free-flow road time from their lot, the course
- * closed) is a finish door, for an arch at course index `k`: the finish's catchment. Doors farther than the event's
- * reach catch nobody. Spectators who walk in from a station that carries count as caught. Cached per spot.
+ * The share of the homes (by level) within the event's reach (leisure.event.reach) of an arch at course index `k`:
+ * the road time from their lot to its nearest door, uncongested, the course closed (MarketDef.reachUncongested: the
+ * crowd is judged so). Riders walking in from a station are not counted (finishPreview weighs the stations). Cached
+ * per spot until the roads change.
  */
-export function finishCatch(world: World, k: number): number {
+export function finishReach(world: World, k: number): number {
   const tiles = courseOf(world);
   if (!tiles || k < 0) return 0;
-  let c = catchCache.get(world);
-  if (!c || c.tiles !== tiles || c.edits !== world.grid.edits) { c = { tiles, edits: world.grid.edits, at: new Map() }; catchCache.set(world, c); }
+  let c = reachCache.get(world);
+  if (!c || c.tiles !== tiles || c.edits !== world.grid.edits) { c = { tiles, edits: world.grid.edits, at: new Map() }; reachCache.set(world, c); }
   const kept = c.at.get(k);
   if (kept !== undefined) return kept;
-  const fin = finishDoorsAt(world, k), finSet = new Set(fin);
-  const doors = [...fin, ...courseDoors(world).filter((d) => !finSet.has(d))];
-  const share = catchment(world, doors, finSet);
+  const share = reachShare(world, finishDoorsAt(world, k));
   c.at.set(k, share);
   return share;
 }
 
-/** Multi-source Dijkstra over the roads from `doors`: the share of the homes' weight nearest a door in `finish`. */
-function catchment(world: World, doors: readonly number[], finish: Set<number>): number {
+/** Dijkstra over the roads from `doors`, up to the event's reach: the share of the homes' weight within it. */
+function reachShare(world: World, doors: readonly number[]): number {
   const L = world.layers, rc = L.roadClass, W = world.grid.width, H = world.grid.height, n = W * H, on = courseSet(world);
-  const dist = new Float32Array(n).fill(Infinity), owner = new Int8Array(n).fill(-1);
+  const dist = new Float32Array(n).fill(Infinity);
   const classes = BALANCE.roadClasses;
   const cost = (i: number) => 1 / (classes[rc[i]]?.speedMult || 1) + (on.has(i) ? M.closureCost : 0);
   // A binary heap of (dist, tile).
@@ -417,7 +425,7 @@ function catchment(world: World, doors: readonly number[], finish: Set<number>):
     }
     return top;
   };
-  for (const d of doors) { dist[d] = 0; owner[d] = finish.has(d) ? 1 : 0; push(0, d); }
+  for (const d of doors) { dist[d] = 0; push(0, d); }
   const reach = BALANCE.leisure.event.reach;
   while (hd.length > 0) {
     const d0 = hd[0], t = pop();
@@ -426,34 +434,34 @@ function catchment(world: World, doors: readonly number[], finish: Set<number>):
     for (const m of [x > 0 ? t - 1 : -1, x < W - 1 ? t + 1 : -1, t >= W ? t - W : -1, t < n - W ? t + W : -1]) {
       if (m < 0 || rc[m] === ROAD_NONE) continue;
       const nd = d0 + cost(m);
-      if (nd < dist[m]) { dist[m] = nd; owner[m] = owner[t]; push(nd, m); }
+      if (nd < dist[m] && nd <= reach) { dist[m] = nd; push(nd, m); }
     }
   }
-  // Each home's weight to the owner of its nearest access road.
+  // Each home's weight, and whether its nearest access road is within the reach.
   let all = 0, caught = 0;
   const { zoned, zonedCount } = world.index;
   for (let q = 0; q < zonedCount; q++) {
     const i = zoned[q];
     if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0 || L.abandoned[i] !== 0) continue;
     const door = L.lot[i] !== 0 ? doorTile(world, i) : i, x = door % W;
-    let best = -1, bd = Infinity;
+    let bd = Infinity;
     for (const m of [x > 0 ? door - 1 : -1, x < W - 1 ? door + 1 : -1, door >= W ? door - W : -1, door < n - W ? door + W : -1]) {
-      if (m >= 0 && isAccessRoad(rc[m]) && dist[m] < bd) { bd = dist[m]; best = m; }
+      if (m >= 0 && isAccessRoad(rc[m]) && dist[m] < bd) bd = dist[m];
     }
     const w = L.devLevel[i];
     all += w;
-    if (best >= 0 && owner[best] === 1) caught += w;
+    if (bd <= reach) caught += w;
   }
   return all > 0 ? caught / all : 0;
 }
 
-/** What the card shows for an arch at course index `k`: its stations, its catchment and whether few could reach it. */
-export interface FinishPreview { k: number; tile: number; doors: readonly number[]; stations: ReturnType<typeof finishStations>; catch: number; few: boolean }
+/** What the card shows for an arch at course index `k`: its stations, its reach by road and whether few could reach it. */
+export interface FinishPreview { k: number; tile: number; doors: readonly number[]; stations: ReturnType<typeof finishStations>; reach: number; few: boolean }
 export function finishPreview(world: World, k: number): FinishPreview | null {
   const tiles = courseOf(world);
   if (!tiles || k < 0 || k >= tiles.length) return null;
-  const stations = finishStations(world, k), c = finishCatch(world, k);
-  return { k, tile: tiles[k], doors: finishDoorsAt(world, k), stations, catch: c, few: c < M.fewCatch && !stations.some((s) => s.carries) };
+  const stations = finishStations(world, k), r = finishReach(world, k);
+  return { k, tile: tiles[k], doors: finishDoorsAt(world, k), stations, reach: r, few: r < M.fewReach && !stations.some((s) => s.carries) };
 }
 
 /** Each door's share of the places: finishShare over the finish doors, the rest over the others (equal with no finish crowd). */

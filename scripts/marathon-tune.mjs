@@ -30,6 +30,7 @@
 //   --finish F           share F of the places at the finish doors (MARATHON.finishShare)
 //   --crowd X            places × X
 //   --small S            the small-city factor at the unlock (MARATHON.smallCity)
+//   --norail             a rail-free copy of each city: every station and track removed before the race
 //                          finish fixes: fwiden (streets within 8 tiles of the finish widened), fstation (a station
 //                          within walking distance of the finish on a line of its own to the densest housing),
 //                          fline (a station by the finish and 3 more in the densest housing round it, in a chain),
@@ -55,7 +56,7 @@ if (args[0] === '--one') {
   const server = await createServer({ root, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   try {
     const mod = await server.ssrLoadModule('/src/balance/marathonRun.ts');
-    const r = mod.runMarathon(readFileSync(job.save, 'utf8'), { route: job.route, fixes: job.fixes, medals: job.medals, minPopulation: job.minPopulation, loadWeight: job.loadWeight, wave2: job.wave2, shutInWeight: job.shutInWeight, busy: job.busy, finish: job.finish, crowd: job.crowd, small: job.small });
+    const r = mod.runMarathon(readFileSync(job.save, 'utf8'), { route: job.route, fixes: job.fixes, medals: job.medals, minPopulation: job.minPopulation, loadWeight: job.loadWeight, wave2: job.wave2, shutInWeight: job.shutInWeight, busy: job.busy, finish: job.finish, crowd: job.crowd, small: job.small, noRail: job.noRail });
     process.send?.({ ...job, result: r });
   } catch (e) {
     process.send?.({ ...job, result: { error: String(e?.stack ?? e) } });
@@ -80,10 +81,11 @@ const busy = opt('--busy') !== undefined ? Number(opt('--busy')) : undefined;
 const finish = opt('--finish') !== undefined ? Number(opt('--finish')) : undefined;
 const crowd = opt('--crowd') !== undefined ? Number(opt('--crowd')) : undefined;
 const small = opt('--small') !== undefined ? Number(opt('--small')) : undefined;
+const noRail = args.includes('--norail');
 const jobsAtOnce = Math.max(1, Number(opt('--jobs', Math.min(6, Math.max(1, cpus().length - 1)))));
 
 const jobs = [];
-for (const save of saves) for (const route of routes) for (const fixes of fixSets) jobs.push({ save, route, fixes, medals, minPopulation, loadWeight, wave2, shutInWeight, busy, finish, crowd, small });
+for (const save of saves) for (const route of routes) for (const fixes of fixSets) jobs.push({ save, route, fixes, medals, minPopulation, loadWeight, wave2, shutInWeight, busy, finish, crowd, small, noRail });
 
 const results = [];
 const pct = (x, d = 0) => (x === undefined ? '-' : (100 * x).toFixed(d) + '%');

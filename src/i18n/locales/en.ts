@@ -455,7 +455,8 @@ export const en: TranslationSchema = {
       size: { short: "Short", medium: "Medium", long: "Long" },
       noRoute: "No loop of roads to run on yet.",
       daysLeft: "{n} days to the race (about {min} min)",
-      hint: "Drag the finish arch along the course to move it: free, until the gun and again in the break. Spectators drive to the finish, so put it where their cars won't jam, or near a station.",
+      hint: "Drag the finish arch along the course to move it: free, until the gun and again in the break. Spectators drive to it, so put it near the homes, where several wide roads lead in.",
+      rail: "A station within walking distance helps too.",
       target: { course: "The course is clear" },
       start: "Start the race",
       result: "The marathon is over: {medal}.",
@@ -483,8 +484,8 @@ export const en: TranslationSchema = {
       },
       cause: {
         coped: "The crowd got in, and the roads round the finish kept moving.",
-        reach: "Few could reach this finish. Put it where more homes are near, or near a station.",
-        way: "The crowd jammed the roads round the finish. Try a spot on wider roads, or near a station.",
+        reach: "Few could reach this finish. Put it nearer the homes, where several roads lead in.",
+        way: "The crowd jammed the roads round the finish. Try a spot where several wide roads lead in, or widen the streets beside it.",
       },
     },
     toast: {

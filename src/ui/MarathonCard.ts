@@ -12,7 +12,7 @@
 
 import type { World } from '../sim/World';
 import { bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn } from '../sim/bigEvents';
-import { MARATHON, marathonOffers, loadMult, canMoveFinish, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
+import { MARATHON, marathonOffers, loadMult, canMoveFinish, cityHasStations, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
 import { marathonStats, realMinutes } from './marathonStats';
 import { courseLoad, type MarathonRoute } from '../sim/marathonRoutes';
 import { t } from '../i18n';
@@ -57,7 +57,7 @@ export function marathonCardSig(world: World, debug: boolean): string {
   if (!e) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${Math.floor(world.grid.edits / 1)}`;
   if (e.kind !== 'marathon') return `busy:${bidBlocker(world, 'marathon')}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
-  const near = canMoveFinish(world) ? finishLines(finishPreview(world, shownSpot(world))).join('|') : '';
+  const near = canMoveFinish(world) ? finishLines(finishPreview(world, shownSpot(world)), cityHasStations(world)).join('|') : '';
   return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${bigSessionOn(world)}:${e.medal}:${Math.floor(world.tick / 2)}:${near}`;
 }
 
@@ -71,11 +71,13 @@ function shownSpot(world: World): number {
  * What is near an arch, in words: the stations in walking distance (and how many of them no train calls at), and a
  * warning when few could reach it. For the card and the label that follows the arch while it is dragged.
  */
-export function finishLines(p: FinishPreview | null): string[] {
+export function finishLines(p: FinishPreview | null, rail = true): string[] {
   if (!p) return [];
   const out: string[] = [];
   const n = p.stations.length, idle = p.stations.filter((s) => !s.carries).length;
-  out.push(n > 0 ? t('ui.marathon.finish.stations', { n }) + (idle > 0 ? ' ' + t('ui.marathon.finish.idle', { n: idle }) : '') : t('ui.marathon.finish.noStation'));
+  // A city with no station hears nothing about stations (it is won by road).
+  if (n > 0) out.push(t('ui.marathon.finish.stations', { n }) + (idle > 0 ? ' ' + t('ui.marathon.finish.idle', { n: idle }) : ''));
+  else if (rail) out.push(t('ui.marathon.finish.noStation'));
   if (p.few) out.push('⚠ ' + t('ui.marathon.finish.few'));
   return out;
 }
@@ -127,9 +129,10 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     where.append(b);
   };
 
+  const rail = cityHasStations(world);
   // What is near the finish (or where a drag would put it), and Show the finish.
   const finishPart = (): void => {
-    for (const s of finishLines(finishPreview(world, shownSpot(world)))) line(s);
+    for (const s of finishLines(finishPreview(world, shownSpot(world)), rail)) line(s);
     const at = finishTile(world), W = world.grid.width;
     if (at >= 0) button(right, t('ui.marathon.finish.show'), () => act.show(at % W, Math.floor(at / W)));
   };
@@ -163,7 +166,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     }
   } else if (e.phase === 'preparing') {
     for (const target of bigEventTargets(world) ?? []) line((target.done ? '✓ ' : '○ ') + t('ui.marathon.target.' + target.key));
-    line(t('ui.marathon.hint'));
+    line(t('ui.marathon.hint') + (rail ? ' ' + t('ui.marathon.rail') : ''));
     finishPart();
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
     right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), t('ui.marathon.daysLeft', { n: days, min: realMinutes(days) })));
@@ -187,7 +190,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     else {
       colorMedals(line(t('ui.marathon.result', { medal: t('ui.fair.medal.' + e.medal) })), [e.medal]);
       line(t('ui.eventResult.pc', { pc: pcAmount(e.pcReward) }));
-      if (e.cause) line(t('ui.marathon.cause.' + (e.cause === 'reach' || e.cause === 'way' ? e.cause : 'coped')));
+      if (e.cause) line(t('ui.marathon.cause.' + (e.cause === 'reach' || e.cause === 'way' ? e.cause : 'coped')) + (rail && (e.cause === 'reach' || e.cause === 'way') ? ' ' + t('ui.marathon.rail') : ''));
     }
   }
   row.append(icon, text, right);

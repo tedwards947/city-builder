@@ -340,6 +340,7 @@ export interface TranslationSchema {
       noRoute: string;
       daysLeft: string;
       hint: string;
+      rail: string;
       target: { course: string };
       start: string;
       result: string;

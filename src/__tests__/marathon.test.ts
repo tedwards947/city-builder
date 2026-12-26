@@ -8,7 +8,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { ROAD_AVENUE, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, RAIL_GROUND, BUILDING_SUBWAY_STATION } from '../sim/constants';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, cleanLoadedBigEvent, setBigEventDebug, heldForEvent } from '../sim/bigEvents';
 import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, setMarathonChoosing, setMarathonPicked, waveMedal, raceCause, tallyHeld, tallyCross, loadMult, packTimes, unpackTimes, raceSpots,
-  finishSpots, finishIndex, finishTile, finishDoors, moveFinish, canMoveFinish, snapFinish, finishStations, finishPreview, finishCatch, fewReached, setFinishDrag, marathonSeats } from '../sim/marathon';
+  finishSpots, finishIndex, finishTile, finishDoors, moveFinish, canMoveFinish, snapFinish, finishStations, finishPreview, finishReach, fewReached, setFinishDrag, marathonSeats } from '../sim/marathon';
 import { walkVenues } from '../sim/TrafficData';
 import type { SessionTally } from '../sim/bigEvents';
 import { fairStats } from '../ui/fairStats';
@@ -379,7 +379,8 @@ describe('marathon finish', () => {
     expect(spots).toContain(k);                                                 // the default is a spot…
     expect(w.bigEvent!.finish).toBeUndefined();                                 // …not saved until moved
     // …and, of the spots, the first where enough could reach it (or the first spot if none).
-    const first = spots.find((s) => finishCatch(w, s) >= MARATHON.fewCatch) ?? spots[0];
+    const first = spots.find((s) => !finishPreview(w, s)!.few) ?? spots[0];
+    expect(finishReach(w, k)).toBeGreaterThan(0);
     expect(k).toBe(first);
     expect(finishTile(w)).toBe(course[k]);
     const doors = finishDoors(w);
@@ -389,6 +390,7 @@ describe('marathon finish', () => {
     const all = MARATHON_DEF.doors!(w), shares = MARATHON_DEF.doorShares!(w, all);
     expect(all.slice(0, doors.length)).toEqual(doors);
     expect(shares.slice(0, doors.length).reduce((a, b) => a + b, 0)).toBeCloseTo(MARATHON.finishShare);
+    if (MARATHON.finishShare >= 1) expect(all).toEqual(doors);                  // the whole crowd at the finish
     expect(shares.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
   });
 
