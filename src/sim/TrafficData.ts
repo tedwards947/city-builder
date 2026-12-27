@@ -185,20 +185,47 @@ export interface RoadClosure {
   /** Tiles of `tiles` where crossing is cheaper (the marathon's marshalled crossings, a tuning trial): `cheapCost` instead. */
   cheap?: readonly number[];
   cheapCost?: number;
+  /**
+   * Set only when several closures are on at once (roadClosure joins them): each tile's own cost, in step with
+   * `tiles`. It replaces `cost`, `cheap` and `cheapCost` for whoever reads the closure.
+   */
+  costs?: readonly number[];
 }
-let closureProvider: ((world: World) => RoadClosure | null) | null = null;
-let holdProvider: ((world: World) => boolean) | null = null;
 
-/** Register the closed roads (one provider: the marathon's). Returns a function that removes it again (for tests). */
+// Each hook takes several providers (the marathon's today; the Games' next): one registering never drops another's.
+const closureProviders: ((world: World) => RoadClosure | null)[] = [];
+const holdProviders: ((world: World) => boolean)[] = [];
+const walkVenueProviders: ((world: World) => readonly WalkVenue[])[] = [];
+
+function addProvider<F>(list: F[], f: F): () => void {
+  list.push(f);
+  return () => { const k = list.indexOf(f); if (k >= 0) list.splice(k, 1); };
+}
+
+/** Register closed roads. Several providers may: roadClosure joins what they close. Returns a function that removes this one again. */
 export function setRoadClosure(f: (world: World) => RoadClosure | null): () => void {
-  closureProvider = f;
-  return () => { if (closureProvider === f) closureProvider = null; };
+  return addProvider(closureProviders, f);
 }
 
-/** The roads closed now, or null. */
+/**
+ * The roads closed now, or null. One closure on: that provider's own object, as it gave it. Several on at once: one
+ * closure of every tile any of them closes, each tile at the highest cost any of them puts on it (`costs`).
+ */
 export function roadClosure(world: World): RoadClosure | null {
-  const c = closureProvider?.(world) ?? null;
-  return c && c.tiles.length > 0 && c.cost > 0 ? c : null;
+  let one: RoadClosure | null = null, many: RoadClosure[] | null = null;
+  for (const f of closureProviders) {
+    const c = f(world);
+    if (!c || c.tiles.length === 0 || !(c.cost > 0)) continue;
+    if (!one) one = c; else (many ??= [one]).push(c);
+  }
+  if (!many) return one;
+  const at = new Map<number, number>();
+  for (const c of many) {
+    const cheap = c.cheap && c.cheap.length > 0 ? new Set(c.cheap) : null, cheapCost = c.cheapCost ?? 0;
+    for (const i of c.tiles) { const cost = cheap?.has(i) ? cheapCost : c.cost; if (cost > (at.get(i) ?? -1)) at.set(i, cost); }
+  }
+  const tiles = [...at.keys()], costs = tiles.map((i) => at.get(i)!);
+  return { tiles, cost: Math.max(...costs), costs };
 }
 
 /**
@@ -206,22 +233,31 @@ export function roadClosure(world: World): RoadClosure | null {
  * roads walkers arrive at. Stations within leisure.event.walk.tiles get walking links to them, as at the stadium.
  */
 export interface WalkVenue { tiles: readonly number[]; gates: readonly number[] }
-let walkVenueProvider: ((world: World) => readonly WalkVenue[]) | null = null;
+/** Register walk-in places. Several providers may: walkVenues lists all of theirs. Returns a function that removes this one again. */
 export function setWalkVenues(f: (world: World) => readonly WalkVenue[]): () => void {
-  walkVenueProvider = f;
-  return () => { if (walkVenueProvider === f) walkVenueProvider = null; };
+  return addProvider(walkVenueProviders, f);
 }
-export function walkVenues(world: World): readonly WalkVenue[] { return walkVenueProvider?.(world) ?? []; }
+/** Every provider's walk-in places, in the order the providers registered (one provider with any: its own list). */
+export function walkVenues(world: World): readonly WalkVenue[] {
+  let one: readonly WalkVenue[] | null = null, many: WalkVenue[] | null = null;
+  for (const f of walkVenueProviders) {
+    const v = f(world);
+    if (v.length === 0) continue;
+    if (!one) one = v; else (many ??= [...one]).push(...v);
+  }
+  return many ?? one ?? NO_VENUES;
+}
+const NO_VENUES: readonly WalkVenue[] = [];
 
-/** Register when traffic results are held (one provider: the marathon's, from its first wave to its end). */
+/** Register when traffic results are held (the marathon's: from its first wave to its end). Several providers may: held if any says so. Returns a function that removes this one again. */
 export function setTrafficHold(f: (world: World) => boolean): () => void {
-  holdProvider = f;
-  return () => { if (holdProvider === f) holdProvider = null; };
+  return addProvider(holdProviders, f);
 }
 
-/** Whether results the race would unfairly change are held at their value from before it. */
+/** Whether results an event would unfairly change are held at their value from before it. */
 export function trafficHeld(world: World): boolean {
-  return holdProvider?.(world) ?? false;
+  for (const f of holdProviders) if (f(world)) return true;
+  return false;
 }
 
 // ── After each whole round ──────────────────────────────────────────────────
