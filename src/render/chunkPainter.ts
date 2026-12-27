@@ -85,11 +85,11 @@ export function chunkSignature(world: World, cx: number, cy: number): number {
   for (let tx = x0; tx < x1; tx++) ring = (Math.imul(ring, 31) + (treeAt(tx, y0 - 1) | treeAt(tx, y1) << 1)) | 0;
   for (let ty = y0; ty < y1; ty++) ring = (Math.imul(ring, 31) + (treeAt(x0 - 1, ty) | treeAt(x1, ty) << 1)) | 0;
   h = Math.imul(h ^ ring, 0x9e3779b1);
-  // The water's colour comes from how far it is from land, two tiles round the chunk (render/waterColour.ts).
+  // The water's colour comes from how far it is from land, three tiles round the chunk (render/waterColour.ts).
   const wm = waterMap(world);
-  for (let ty = Math.max(0, y0 - 2); ty < Math.min(height, y1 + 2); ty++) for (let tx = Math.max(0, x0 - 2); tx < Math.min(width, x1 + 2); tx++) {
+  for (let ty = Math.max(0, y0 - 3); ty < Math.min(height, y1 + 3); ty++) for (let tx = Math.max(0, x0 - 3); tx < Math.min(width, x1 + 3); tx++) {
     const j = ty * width + tx;
-    if (wm.kind[j] !== 0) h = Math.imul(h ^ (wm.depth[j] | wm.kind[j] << 4 | (tx - x0 + 2) << 8 | (ty - y0 + 2) << 16), 0x9e3779b1);
+    if (wm.shade[j] !== 0) h = Math.imul(h ^ (Math.round(wm.shade[j] * 255) | (tx - x0 + 3) << 8 | (ty - y0 + 3) << 16), 0x9e3779b1);
   }
   // The countryside on land not owned (render/countryside.ts) changes only when a plot is bought.
   h = Math.imul(h ^ countrysideSignature(world, cx, cy, CHUNK_SIZE), 0x85ebca6b);

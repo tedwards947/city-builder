@@ -287,6 +287,7 @@ export class TransitSystem {
   private _crossings: number[] = []; // tiles that are level crossings
   private _closed: readonly number[] = [];   // road tiles closed this pass (a marathon's course: TrafficData.roadClosure)
   private _closedCost = 0;                    // what entering one adds, in cost units
+  private _closedCosts: readonly number[] | null = null;   // several closures on at once: each tile's own (RoadClosure.costs), in step with _closed
   private _closedOn: number[] = [];           // the tiles the extra is on in _cost now, and how much (to take it off again)
   private _closedAdded: number[] = [];
   private _cheap: Set<number> | null = null;  // tiles of the closure that cost _cheapCost instead (TrafficData.RoadClosure.cheap)
@@ -679,6 +680,8 @@ export class TransitSystem {
     const closure = roadClosure(world);
     this._closed = closure ? closure.tiles : [];
     this._closedCost = closure ? closure.cost : 0;
+    this._closedCosts = closure?.costs ?? null;
+    if (this._closedCosts) for (const c of this._closedCosts) { h = Math.imul(h ^ Math.round(c * 1000), 0x27d4eb2f); h ^= h >>> 15; }
     this._cheap = closure?.cheap && closure.cheap.length > 0 ? new Set(closure.cheap) : null;
     this._cheapCost = closure?.cheapCost ?? 0;
     if (this._cheap) { for (const i of this._cheap) { h = Math.imul(h ^ (i + 0x2c1b3c6d), 0x9e3779b1); h ^= h >>> 15; } h = Math.imul(h ^ Math.round(this._cheapCost * 1000), 0x85ebca6b); }
@@ -1367,9 +1370,11 @@ export class TransitSystem {
     // pays it every tile. A home or shop whose only road it is still gets out, paying it once.
     if (this._closed.length > 0) {
       const extra = this._closedCost * classCost[ROAD_STREET], cheap = this._cheap, cheapExtra = this._cheapCost * classCost[ROAD_STREET];
-      for (const i of this._closed) {
+      const each = this._closedCosts;
+      for (let q = 0; q < this._closed.length; q++) {
+        const i = this._closed[q];
         if (roadClass[i] === ROAD_NONE || cost[i] === 0) continue;
-        const add = cheap && cheap.has(i) ? cheapExtra : extra;
+        const add = each ? each[q] * classCost[ROAD_STREET] : cheap && cheap.has(i) ? cheapExtra : extra;
         cost[i] += add;
         this._closedOn.push(i); this._closedAdded.push(add);
       }
