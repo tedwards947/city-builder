@@ -1063,6 +1063,7 @@ export const en: TranslationSchema = {
       charge: "That cost political capital (◆): people living nearby object. It refills while residents are happy.",
       jam: "A street is jammed. The Traffic view shows where; an avenue carries four times as much.",
       fair: "Your city is big enough to host a fair! See the offer in Requests.",
+      marathon: "Your city is big enough to host a marathon! Draw the route from the offer in Requests.",
     },
     tutorial: {
       label: "Tutorial",

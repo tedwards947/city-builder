@@ -19,7 +19,7 @@ Set by the owner; sessions work P0 first. The PM keeps this table current.
 | P1 | **Make vibe matter, and explain it** (DESIGN a + y). The owner isn't sure where to head; needs design help. | PM options → owner | Design set (VIBE_DESIGN.md). **Named districts + identity strength built** (engine, 2026-12-10: `sim/districts.ts`, drawn by vibe with stable saved outlines, Historic, Inspect line; debug-only; map labels and outlines are graphics'; ENGINEER 3 tunes border stability). Next: destinations, mini-events, rare buildings, style sets. Engine next: retire `sim/identity.ts`, re-base the vibe layer's Affordable / Upscale on land value, Heritage Protection per historic district |
 | P1 | **Per-tick → per-day wording** (copy items 3 and 18). | ENG2 + HAIKU1 | Done |
 | P2 | **Event framework + festival v2** (LATE_GAME_DESIGN.md §2). | Engine (+ graphics) | Prototype #740 played; owner liked it |
-| P2 | **Marathon / parade day.** | Engine | After the framework |
+| P2 | **Marathon / parade day.** | Engine | Done: the marathon is live from 50k (2026-12-27) |
 | P2 | **Company HQ moves in.** | Engine (+ art gates) | After the framework |
 | P2 | **Language switcher + Traditional Chinese** (gg). | ENG2 + HAIKU1, CITY-ONCALL QC | Switcher done (title screen); Traditional Chinese not started |
 | P2 | **Disasters** (heatwave first). | Owner to revisit | Removed for 1.0; revisit later (DISASTERS_DESIGN.md) |
@@ -105,7 +105,7 @@ Seaport G2 and the seaport art are in (picks A1, B3, D3 → E1 on `art/clay-set/
 
 ## GAME ENGINE
 
-- **Marathon: drawn routes may fold back one block away** (owner 2026-12-27; debug only). A drawn route is refused as thin only where road tiles of two stretches touch (`NECK_DRAWN` = 1 in `sim/marathonRoutes.ts`); the finder's routes and Suggest keep 2 tiles and the area rule. Known and cosmetic: on streets one block apart the one tile between two crossings is in the art's `approach` map once, so its waiting cars keep time with one pass only (GRAPHICS).
+- **Marathon: drawn routes may fold back one block away** (owner 2026-12-27). A drawn route is refused as thin only where road tiles of two stretches touch (`NECK_DRAWN` = 1 in `sim/marathonRoutes.ts`); the finder's routes and Suggest keep 2 tiles and the area rule. Known and cosmetic: on streets one block apart the one tile between two crossings is in the art's `approach` map once, so its waiting cars keep time with one pass only (GRAPHICS).
 - **Landmarks filled by train** (owner 2026-12-26; draft PR, the owner plays it before any merge). Built: walking in from a station within 6 tiles, a riders' head start trimmed to the landmark's room and held back on a full line; Inspect says how many came by train. **Open:** if the owner finds it too weak on full lines, give landmark riders their own count so they don't use up the track's 250 (one more flood a round).
 - **Freeway end against a cloverleaf** (owner 2026-12-26: "this should be allowed"). **Done:** an end squarely against a cloverleaf's side joins it with no run between; details in AGENT.md. **Open, owner's call:** two cloverleaves side by side have the same gap and still do not join.
 - **Stadium: stations pay back** (owner 2026-12-24; draft PR, not to merge until the owner has seen it on their city). Limited crowd, seats that grow with the city, walking in from stations within 6 tiles, a $2.50 game-day fare. ENG3 rechecks the smaller cities.

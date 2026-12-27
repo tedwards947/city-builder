@@ -51,8 +51,9 @@ function town(pop = MARATHON.minPopulation): void {
 function run(n: number): void { for (let k = 0; k < n; k++) { w.tick++; transit.update(w); tickBigEvents(w); } }
 const adjacent = (a: number, b: number) => Math.abs(a - b) === 1 && Math.floor(a / SIZE) === Math.floor(b / SIZE) || Math.abs(a - b) === SIZE;
 
-beforeEach(() => { registerBigEvent(MARATHON_DEF); setBigEventDebug(true); });
-afterEach(() => { setBigEventDebug(false); });
+// Live since 2026-12-27: every test runs without ?debug=true (setBigEventDebug stays off).
+beforeEach(() => { registerBigEvent(MARATHON_DEF); setBigEventDebug(false); });
+afterEach(() => { registerBigEvent(MARATHON_DEF); setBigEventDebug(false); });
 
 describe('marathon routes', () => {
   it('finds a short, a medium and a long loop on the roads, each closed, simple, near its length and not thin', () => {
@@ -117,19 +118,28 @@ describe('marathon routes', () => {
 });
 
 describe('marathon bid', () => {
-  it('is debug only: offered from 50k with ?debug=true, never without, and one saved in debug is dropped on a load without', () => {
+  it('is live: offered from 50k without ?debug=true, and one saved mid-way loads and carries on without it', () => {
+    expect(MARATHON_DEF.debugOnly).toBeFalsy();
     town(MARATHON.minPopulation - 1);
     expect(bidBlocker(w, 'marathon')).toBe('population');
     w.stats.population = MARATHON.minPopulation;
     expect(bidBlocker(w, 'marathon')).toBe(null);
-    setBigEventDebug(false);
+    expect(bidBigEvent(w, 'marathon', 'short')).toBe(true);
+    const save = serialize(w);
+    const back = deserialize(save);
+    cleanLoadedBigEvent(back);
+    expect(back.bigEvent?.kind).toBe('marathon');
+    expect(back.bigEvent?.course?.tiles).toEqual(w.bigEvent!.course!.tiles);   // the course is saved
+  });
+
+  it('keeps the debug-only switch for a later kind: offered only with ?debug=true, and dropped on a load without', () => {
+    registerBigEvent({ ...MARATHON_DEF, debugOnly: true });                    // a stand-in for a kind not yet approved
+    town();
     expect(bidBlocker(w, 'marathon')).toBe('unknown');
     expect(bidBigEvent(w, 'marathon', 'short')).toBe(false);
     setBigEventDebug(true);
     expect(bidBigEvent(w, 'marathon', 'short')).toBe(true);
-    const save = serialize(w);
-    const back = deserialize(save);
-    expect(back.bigEvent?.course?.tiles).toEqual(w.bigEvent!.course!.tiles);   // the course is saved
+    const back = deserialize(serialize(w));
     setBigEventDebug(false);
     cleanLoadedBigEvent(back);
     expect(back.bigEvent).toBe(null);

@@ -41,7 +41,7 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 
 ## After 1.0
 
-**1.1 is events** (owner, 2026-12-25): the county fair, the marathon and the Herculean Games. The plan is in EVENTS_DESIGN.md. **The county fair is live for everyone** (owner, 2026-12-25: "love the fair, ship that"). The marathon is next.
+**1.1 is events** (owner, 2026-12-25): the county fair, the marathon and the Herculean Games. The plan is in EVENTS_DESIGN.md. **The county fair is live for everyone** (owner, 2026-12-25: "love the fair, ship that"). **The marathon is live for everyone from 50k** (owner, 2026-12-27): the player draws the route, bids, moves the finish and races; a medal leaves a lasting shop-spending bonus. The Herculean Games are next.
 
 **First up:**
 - **Toolbar fixes** (ENG2): every button on screen on laptop-size windows, tool lists on screen on a sideways phone, "View" renamed "Move", and the traffic color key fitting a phone. The owner sees screenshots before it merges.

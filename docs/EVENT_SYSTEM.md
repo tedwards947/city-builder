@@ -1,6 +1,6 @@
 # The shared event system (1.1)
 
-*ENGINEER 3, 2026-12-25. How the "Rules every event shares" in [EVENTS_DESIGN.md](../EVENTS_DESIGN.md) are built. The county fair is the first event on it; the marathon and the Herculean Games come later. Everything is behind `?debug=true` until the owner approves it: a normal player never sees an offer, so `world.bigEvent` stays null and nothing changes.*
+*ENGINEER 3, 2026-12-25. How the "Rules every event shares" in [EVENTS_DESIGN.md](../EVENTS_DESIGN.md) are built. The county fair is the first event on it; the marathon and the Herculean Games come later. A kind stays behind `?debug=true` until the owner approves it (`BigEventDef.debugOnly`): a normal player never sees its offer. The fair is live since 2026-12-25, the marathon since 2026-12-27.*
 
 ## State and saving
 - **`world.bigEvent`** (`sim/bigEvents.ts`) is null, or the one event under way: its kind (`fair` for now; `marathon` and `games` later), its phase, the bid tick, the deadline, the venue, the sessions and their tallies, and the result. **`world.bigEventLog`** keeps the last result of each kind, for the repeat rules and the city's history.
@@ -189,7 +189,7 @@ What it shows:
   - Engine is running this on the owner's 235k save before it's merged.
 
 ## The marathon, part 1: routes, the closure and the holds (ENG3, 2026-12-26)
-*Debug only (`BigEventDef.debugOnly`, set from ?debug=true by main.ts). Spectators, scoring and the scoreboard come in part 2; tuning in part 3. Design: [MARATHON_DESIGN.md](MARATHON_DESIGN.md).*
+*Live for every player from 50k since 2026-12-27 (it was debug only until then). Spectators, scoring and the scoreboard come in part 2; tuning in part 3. Design: [MARATHON_DESIGN.md](MARATHON_DESIGN.md).*
 
 **What the shared system gained:** a kind with no venue building (`doors` in place of `venueKinds`), tiles held while running besides a venue's (`held`), a hook each tick while preparing (`preparing`), and a choice at the bid (`onBid`). A debug-only kind is refused without debug, and dropped by `cleanLoadedBigEvent` on a load without it.
 

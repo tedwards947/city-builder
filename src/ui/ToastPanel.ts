@@ -215,7 +215,7 @@ export class ToastPanel {
       if (toast) this.showToast(toast.title, toast.text, toast.type, tile(p.tx, p.ty));
     };
     // The county fair (sim/countyFair.ts on sim/bigEvents.ts).
-    // And the marathon (sim/marathon.ts; debug only): the same moments, its own words.
+    // And the marathon (sim/marathon.ts): the same moments, its own words.
     this.handlers['bigEventBid'] = (p: CityEvents['bigEventBid']) => {
       if (p.kind !== 'fair' && p.kind !== 'marathon') return;
       const days = this.world ? Math.max(0, Math.round((p.deadlineTick - this.world.tick) / BALANCE.ticksPerDay)) : 0;

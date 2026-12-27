@@ -230,7 +230,7 @@ if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadD
 if (ANNEX) Object.assign(BALANCE.annex, { enabled: true });
 
 // Developer tools, only with ?debug=true.
-setBigEventDebug(DEBUG);   // debug-only events (the marathon) are offered, and kept on a load, only with ?debug=true
+setBigEventDebug(DEBUG);   // debug-only events (BigEventDef.debugOnly; none now) are offered, and kept on a load, only with ?debug=true
 const trafficTuning = DEBUG
   ? new TrafficTuningPanel(() => state.world, () => { state.scheduler.finishTick(); state.transit.recompute(state.world); })
   : null;
@@ -544,7 +544,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
-  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event under way in the save carries on (a debug-only one only with ?debug=true)
+  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event under way in the save carries on (a debug-only kind only with ?debug=true)
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
@@ -689,12 +689,13 @@ const tutorial = new Tutorial({
   onBack: () => void backToMyCity(),
 });
 const checklist = new ChecklistCard(titleStore);
-// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked, the fair one the Requests panel it is in.
+// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked, the fair's and the marathon's the Requests panel they are in.
 const TIP_CLICK: Partial<Record<TipId, () => void>> = {
   jam: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); },
   fair: () => { if (!requestLog.isOpen) togglePanel('requests'); },
+  marathon: () => { if (!requestLog.isOpen) togglePanel('requests'); },
 };
-const tips = new Tips(titleStore, (id) => toastPanel.showToast(t(id === 'fair' ? 'ui.fair.title' : 'ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
+const tips = new Tips(titleStore, (id) => toastPanel.showToast(t(id === 'fair' ? 'ui.fair.title' : id === 'marathon' ? 'ui.marathon.title' : 'ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
   { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp && !marathonDrawing);   // no tips while drawing the marathon's route
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
@@ -924,7 +925,7 @@ const input = new InputController(
   () => roadMode,
   () => zoneMode,
 );
-// The marathon's finish arch (debug only, as the marathon is): pressed while it may move (preparing, the break), it
+// The marathon's finish arch: pressed while it may move (preparing, the break), it
 // follows the pointer along the course, snapping to the finish spots, with a label over it saying what is near
 // (stations in walking distance, few could reach it); it is put down where the pointer lifts, or stays put if there
 // is no spot there. Within about a finger's width of the arch (a mouse: a little less), at any zoom.
@@ -949,7 +950,7 @@ function showFinishTip(): void {
   finishTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
   finishTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
 }
-// The marathon's route drawing (debug only; sim/marathonDraw.ts, ui/MarathonDrawBar.ts). Draw a route on the card
+// The marathon's route drawing (sim/marathonDraw.ts, ui/MarathonDrawBar.ts). Draw a route on the card
 // closes the Requests panel and puts the drawing bar up: a tap on a road adds a point (on the loop's line, a point
 // there, between the two it joins), a press on a point picks it up to move it (a tap on it removes it), a drag
 // anywhere else pans and two fingers zoom as ever. A refused point says why beside it for a moment.
@@ -1177,10 +1178,10 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 }
 toastPanel.onGo = focusArea;
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
-// The big events' cards in the quest log: the county fair (ui/FairCard.ts, sim/countyFair.ts) and, with ?debug=true
-// only, the marathon (ui/MarathonCard.ts, sim/marathon.ts).
+// The big events' cards in the quest log: the county fair (ui/FairCard.ts, sim/countyFair.ts) and the marathon
+// (ui/MarathonCard.ts, sim/marathon.ts).
 requestLog.extraCard = {
-  sig: (w) => fairCardSig(w) + '#' + marathonCardSig(w, DEBUG),
+  sig: (w) => fairCardSig(w) + '#' + marathonCardSig(w),
   card: (w) => {
     const fair = fairCard(w, {
       bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
@@ -1191,7 +1192,7 @@ requestLog.extraCard = {
       draw: () => startDrawing(),
       start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
       show: (x, y) => showClear(x, y),
-    }, DEBUG);
+    });
     if (!marathon) return fair;
     if (!fair) return marathon;
     const both = document.createElement('div');
@@ -2241,10 +2242,10 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world, DEBUG);
+  requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world);
   // The marathon's route choice is open while its offer shows in the open Requests panel, and while the player draws
   // a route (the art draws the draft then).
-  const biddable = (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world, DEBUG);
+  const biddable = (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world);
   if (marathonDrawing && !biddable) stopDrawing();   // bid for, or another event came first
   const choosingNow = (requestLog.isOpen || marathonDrawing) && biddable;
   setMarathonChoosing(state.world, choosingNow);

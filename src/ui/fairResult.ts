@@ -57,7 +57,7 @@ export function fairResult(world: World, p: CityEvents['bigEventEnded']): Result
   };
 }
 
-/** The marathon's result card (debug only, as the marathon is): its waves' medals, what it paid, what cost the most. */
+/** The marathon's result card: its waves' medals, what it paid, what cost the most. */
 export function marathonResult(world: World, p: CityEvents['bigEventEnded']): ResultCardSpec | null {
   const e = world.bigEvent, def = bigEventDef('marathon');
   if (p.kind !== 'marathon' || p.medal === null || !e || !def) return null;
