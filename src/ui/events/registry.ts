@@ -7,6 +7,8 @@ import type { CityEvents } from '../../sim/EventBus';
 import type { BigEventKind, Medal } from '../../sim/bigEvents';
 import type { FairStats } from '../fairStats';
 import type { ResultCardSpec } from '../ResultCard';
+import type { TranslationSchema } from '../../i18n/types';
+import type { Tool } from '../../input/InputController';
 
 /** What a card's buttons may do to the game (main.ts). */
 export interface EventHost {
@@ -14,7 +16,7 @@ export interface EventHost {
   /** Start an event that is ready. */
   start(): void;
   /** Close the quest log and pick up the tool that places a venue. */
-  place(tool: 'fairground'): void;
+  place(tool: Tool): void;
   /** Draw a route on the map. */
   draw(): void;
   /** Look at tile (x, y). */
@@ -53,7 +55,7 @@ export interface EventUi {
     off(): EventToast;
   };
   /** The i18n key that says why a tile cannot be changed while this event holds it. */
-  heldKey: string;
+  heldKey: `ui.toast.${keyof TranslationSchema['ui']['toast'] & string}`;
 
   /** The live numbers (the pin on the map and the Inspect pane), or null with none being prepared or run. */
   stats(world: World): FairStats | null;
@@ -81,7 +83,12 @@ export interface EventUi {
 
 const registered = new Map<string, EventUi>();
 
-export function registerEventUi(ui: EventUi): void { registered.set(ui.kind, ui); }
+export function registerEventUi(ui: EventUi): void {
+  if (registered.has(ui.kind)) throw new Error(`Event UI registered twice: ${ui.kind}`);
+  registered.set(ui.kind, ui);
+}
 export function eventUi(kind: string | undefined): EventUi | undefined { return kind === undefined ? undefined : registered.get(kind); }
 /** In the order registered, which is the order the quest log shows their cards. */
 export function eventUis(): EventUi[] { return [...registered.values()]; }
+/** Why a tile cannot be changed: the event under way's own words, else the stadium game's. */
+export function heldKeyFor(kind: string | undefined): EventUi['heldKey'] { return eventUi(kind)?.heldKey ?? 'ui.toast.eventOn'; }

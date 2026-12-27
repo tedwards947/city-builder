@@ -431,7 +431,7 @@ function landmarkRows(world: World, tx: number, ty: number): string {
 }
 
 /** What the big events have to say about tile i (ui/events): the live numbers where they belong, and a line of their own. */
-function eventRows(world: World, i: number, building: number): string {
+export function eventRows(world: World, i: number, building: number): string {
   let html = "";
   for (const ui of eventUis()) {
     const at = ui.inspect?.(world, i, building);
