@@ -2108,7 +2108,7 @@ export class TransitSystem {
       to[cnt] = ni; wt[cnt] = w; st[cnt] = -1; cnt++; total += w;
     }
     let parentStation = -1, parentWalk = false;
-    const walkOn = this._walkOn, lmOn = this._lmShift > 0 && this._lmSeed === false && this._lmSlot >= 0;
+    const walkOn = this._walkOn, lmOn = walkOn && this._lmSeed === false && this._lmSlot >= 0 && ri >= n, getOff = BALANCE.landmarks.stationHeadStart.getOff;
     for (let e = this._xHead[ri]; e >= 0; e = xNext[e]) {
       const station = xStation[e] >= 0;
       if (station && !useRail) continue;   // a station's portal is for riders; a freeway join is for everyone
@@ -2118,14 +2118,16 @@ export class TransitSystem {
       // and a platform with walking links has no other way out for fans.
       if (walkT >= 0) { if (!walkOn || (this._walkTag === 0 ? this._xWalkTag[e] !== 0 : (this._xWalkTag[e] & this._walkTag) === 0) || ri < n || parent[ni] >= 0) continue; }
       else if (walkOn && this._walkTag === 0 && station && ri >= n && this._walkNode[ri] === 1) continue;
-      else if (lmOn && station && ri < n && ni >= n && this._lmNode[ni] === 1) continue;   // nobody boards at a platform with a head start (as the flood)
+      else if (this._lmShift > 0 && station && ri < n && ni >= n && this._lmNode[ni] === 1) continue;   // nobody boards at a platform with a head start (as the flood)
       if (ni === parent[ri]) { parentStation = xStation[e]; parentWalk = walkT >= 0; }
       // A walking link with a head start counts as that much shorter (so its gate, a door, need not be nearer).
-      const h = lmOn && walkT >= 0 ? this._xH[e] : 0;
+      // Also where the head start is held back (a full line): riders already passing the landmark's station weigh
+      // the walk in as `getOff` shorter, so they get off there rather than ride on. That puts nobody new on the line.
+      const h = lmOn && walkT >= 0 && this._xLm[e] >= 0 ? (this._xH[e] > getOff ? this._xH[e] : getOff) : 0;
       if (cnt >= to.length || !(dist[ni] - h < here)) continue;
       const detour = dist[ni] - h + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
       const w = detour <= 0 ? 1 : Math.exp(-ROUTE_SPREAD * detour);
-      to[cnt] = ni; wt[cnt] = w; st[cnt] = walkT >= 0 ? WALK_IN : xStation[e]; this._candLm[cnt] = h > 0 ? this._xLm[e] : -1; cnt++; total += w;
+      to[cnt] = ni; wt[cnt] = w; st[cnt] = walkT >= 0 ? WALK_IN : xStation[e]; this._candLm[cnt] = h > 0 && !(dist[ni] < here) ? this._xLm[e] : -1; cnt++; total += w;
     }
     // Walkers share the gates by the room each has left, not by which is a tile nearer: a gate given more than
     // its share would send the rest round to the next one by road (_spill), and walkers load no street.

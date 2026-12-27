@@ -272,7 +272,9 @@ export const BALANCE = {
     // the landmark is their nearest).
     // line: the head start backs off while the track at one of the landmark's platforms carries more than this
     // share of rail.capacity, so it never jams the line it relies on. A second station on another line brings more.
-    stationHeadStart: { max: 15, gain: 0.5, step: 0.5, fill: 0.95, line: 0.95 },
+    // getOff: where the head start is held back, riders already passing the landmark's station still count the walk
+    // in as this much shorter and get off there rather than ride on (no new riders, so no more load on the line).
+    stationHeadStart: { max: 15, gain: 0.5, step: 0.5, fill: 0.95, line: 0.95, getOff: 15 },
     visitorsPerTrip: 10,
     visitorIncome: 2,
     kinds: {
