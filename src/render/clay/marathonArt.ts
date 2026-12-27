@@ -236,14 +236,15 @@ function crossingCars(r: RaceDay, k: number, side: number, busy: number): number
   return count;
 }
 
-/** What waits to be drawn over the row in front: the near pavement of each tile, gates, the arch. */
-const later: (() => void)[] = [];
+/** What waits to be drawn over the low roofs in front: the near pavement of each tile, gates, the arch; `after` the map row it waits for. */
+let later: { after: number; draw: () => void }[] = [];
 
 /**
  * Draws race day on map tile `i` at (x, y): the tiles of the course and those beside its crossings. True if it drew.
- * `busy` 0–1: how much traffic the side road carries. `covered`: a tower stands in front.
+ * `busy` 0–1: how much traffic the side road carries. `after`: the map row whose buildings go under its near
+ * pavement (drawRaceFronts), or null: a tower stands right in front, and is drawn over all of it.
  */
-export function drawRaceTile(ctx: Ctx, r: RaceDay, i: number, x: number, y: number, busy: number, covered: boolean): boolean {
+export function drawRaceTile(ctx: Ctx, r: RaceDay, i: number, x: number, y: number, busy: number, after: number | null): boolean {
   const { course, tile: T, sec } = r, alpha = alphaOf(T);
   if (alpha <= 0) return false;
   const near = r.wave ? course.approach.get(i) : undefined, k = course.at.get(i);
@@ -276,13 +277,18 @@ export function drawRaceTile(ctx: Ctx, r: RaceDay, i: number, x: number, y: numb
     if (k === course.start) arch(ctx, t, x, y, T);
     ctx.globalAlpha = w;
   };
-  if (covered) front(); else later.push(front);
+  if (after === null) front(); else later.push({ after, draw: front });
   if (moving && (r.wave || r.crowd > 0)) noteMotion(MOTION_FPS);
   return true;
 }
 
-/** Draws what the tiles put off, over the roofs in the row in front. */
-export function drawRaceFronts(): void { for (const f of later) f(); later.length = 0; }
+/** Draws what the tiles put off until row `row` was drawn. Called row by row, so whatever stands further forward and reaches up here is drawn over it. */
+export function drawRaceFronts(row: number): void {
+  if (later.length === 0) return;
+  const wait: typeof later = [];
+  for (const f of later) if (f.after <= row) f.draw(); else wait.push(f);
+  later = wait;
+}
 
 /** A yellow box over a crossing: cars pass here. */
 function box(ctx: Ctx, t: CourseTile, x: number, y: number, T: number): void {
