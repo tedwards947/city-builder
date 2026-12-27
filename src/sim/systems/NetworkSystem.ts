@@ -42,6 +42,7 @@ export class NetworkSystem {
     // (The first time, with the roads not dirty, the networks as they stand are taken as right: a load marks them dirty.)
     if (!world.roadNetDirty && (this._freewayKey === null || freewayKey === this._freewayKey)) { this._freewayKey = freewayKey; return; }
     world.roadNetDirty = false;
+    world.roadNetVersion++;
     this._freewayKey = freewayKey;
     const { width, height } = world.grid;
     const roadClass = world.layers.roadClass;

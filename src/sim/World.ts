@@ -216,6 +216,9 @@ function railFits(role: string, kind: number, surface: number): boolean {
   return (surface & ~own) === 0;
 }
 
+/** growthKey's default: what grows by itself is looked at again at least this often (10 game days: 40 s at 1×). */
+export const GROWTH_REFRESH_TICKS = 80;
+
 export class World {
   readonly grid: Grid;
   readonly seed: number;
@@ -322,6 +325,25 @@ export class World {
    * With grid.edits, lets code that remembers something made from the road layer tell cheaply if it may be stale.
    */
   layoutVersion = 0;
+  /**
+   * THE KEY FOR WHAT IS REMEMBERED ABOUT THE CITY'S LAYOUT. It goes up when a road, zone or building is added or
+   * removed (every undo too), when track or a freeway changes, and when water or trees change by their own tools:
+   * layoutVersion + railVersion + freewayVersion + fieldVersion, each of which only ever goes up. It does NOT move
+   * when a lot grows, declines or is abandoned, when land value or traffic change, or when a tile is merely redrawn.
+   * Key a cache on this (not on grid.edits, which moves on nearly every tick of a big city) when what it holds is
+   * worked out from where roads, zones, buildings, track, freeways and water ARE. A cache that also reads what
+   * changes by itself must say so: growthKey() for what may be a little old, a version of its own for what may not
+   * (roadNetVersion, the annex's version, TrafficData.version). Not saved.
+   */
+  get layoutKey(): number { return this.layoutVersion + this.railVersion + this.freewayVersion + this.fieldVersion; }
+  /**
+   * layoutKey, and again every `every` ticks: for a cache that also reads what grows by itself (homes and industry
+   * growing or emptying, lots merging), where an answer up to `every` ticks old is good enough. A layout change
+   * still shows at once.
+   */
+  growthKey(every = GROWTH_REFRESH_TICKS): number { return this.layoutKey + Math.floor(this.tick / every); }
+  /** Goes up whenever NetworkSystem works the road networks out again (layers.roadNet): a tick after a road edit. Not saved. */
+  roadNetVersion = 0;
   /**
    * Goes up when trees or water change by a path that does not touch layoutVersion (the tree and water tools and
    * their undo, a freeway's undo putting trees back). With layoutVersion, railVersion and freewayVersion it covers

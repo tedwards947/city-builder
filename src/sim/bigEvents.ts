@@ -300,26 +300,27 @@ function keepPayoff(world: World): void {
 
 // ── Venues ───────────────────────────────────────────────────────────────────
 
-const venueCache = new WeakMap<World, { edits: number; kind: BigEventKind; venue: BuildingEntity | null; roads: number[] }>();
+// Kept per World.layoutKey: each reads only where buildings and roads are.
+const venueCache = new WeakMap<World, { layout: number; kind: BigEventKind; venue: BuildingEntity | null; roads: number[] }>();
 
 /** The event's venue (the first building of its venue kinds) and the streets and avenues that reach it; for an event with no venue building, its doors (BigEventDef.doors). */
 export function bigEventVenue(world: World, def: BigEventDef): { venue: BuildingEntity | null; roads: number[] } {
   if (def.doors) return { venue: null, roads: def.doors(world) };
   let c = venueCache.get(world);
-  if (!c || c.edits !== world.grid.edits || c.kind !== def.kind) {
+  if (!c || c.layout !== world.layoutKey || c.kind !== def.kind) {
     const venue = world.buildings.find((b) => def.venueKinds.includes(b.kind)) ?? null;
-    c = { edits: world.grid.edits, kind: def.kind, venue, roads: venue ? world.buildingAccessRoads(venue.tx, venue.ty) : [] };
+    c = { layout: world.layoutKey, kind: def.kind, venue, roads: venue ? world.buildingAccessRoads(venue.tx, venue.ty) : [] };
     venueCache.set(world, c);
   }
   return c;
 }
 
-const ringCache = new WeakMap<World, { edits: number; kind: BigEventKind; ring: number[] }>();
+const ringCache = new WeakMap<World, { layout: number; kind: BigEventKind; ring: number[] }>();
 
 /** Road tiles at grade within def.jamRing tiles of the venue (streets, avenues and highways, for the jam), its gates apart: they are judged with some slack. */
 export function venueRing(world: World, def: BigEventDef): number[] {
   let c = ringCache.get(world);
-  if (!c || c.edits !== world.grid.edits || c.kind !== def.kind) {
+  if (!c || c.layout !== world.layoutKey || c.kind !== def.kind) {
     const { venue, roads: gates } = bigEventVenue(world, def);
     const ring: number[] = [];
     const gate = new Set(gates);
@@ -335,7 +336,7 @@ export function venueRing(world: World, def: BigEventDef): number[] {
         for (let x = Math.max(0, x0 - R); x <= Math.min(width - 1, x1 + R); x++) if (rc[y * width + x] !== 0 && !gate.has(y * width + x)) ring.push(y * width + x);
       }
     }
-    c = { edits: world.grid.edits, kind: def.kind, ring };
+    c = { layout: world.layoutKey, kind: def.kind, ring };
     ringCache.set(world, c);
   }
   return c.ring;
@@ -822,11 +823,11 @@ export function lastingLiftOnVenue(world: World, kind: BigEventKind): number {
   return l && l.lift > 0 ? l.lift : 0;
 }
 
-/** The middle of a kind's venue standing now (its lasting lift is there), or null with none built. Cached per map edit. */
-const venueAt = new WeakMap<World, { edits: number; kind: BigEventKind; at: { x: number; y: number } | null }>();
+/** The middle of a kind's venue standing now (its lasting lift is there), or null with none built. Kept per World.layoutKey (it reads the buildings only). */
+const venueAt = new WeakMap<World, { layout: number; kind: BigEventKind; at: { x: number; y: number } | null }>();
 function standingVenue(world: World, def: BigEventDef): { x: number; y: number } | null {
   const c = venueAt.get(world);
-  if (c && c.edits === world.grid.edits && c.kind === def.kind) return c.at;
+  if (c && c.layout === world.layoutKey && c.kind === def.kind) return c.at;
   let at: { x: number; y: number } | null = null;
   const b = world.buildings.find((x) => def.venueKinds.includes(x.kind));
   if (b) {
@@ -835,7 +836,7 @@ function standingVenue(world: World, def: BigEventDef): { x: number; y: number }
     for (const i of tiles) { sx += i % W; sy += Math.floor(i / W); }
     if (tiles.length > 0) at = { x: sx / tiles.length, y: sy / tiles.length };
   }
-  venueAt.set(world, { edits: world.grid.edits, kind: def.kind, at });
+  venueAt.set(world, { layout: world.layoutKey, kind: def.kind, at });
   return at;
 }
 
