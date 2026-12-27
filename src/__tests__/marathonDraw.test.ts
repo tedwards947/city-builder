@@ -7,7 +7,7 @@ import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BU
 import { bidBigEvent, bigEventDef, setBigEventDebug, tickBigEvents } from '../sim/bigEvents';
 import { MARATHON, marathonView, setMarathonChoosing, lengthMult, sceneryMult, routePrize, loadMult, drawnPrize, busyMult } from '../sim/marathon';
 import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, clearDraftPoints, canUndoDraft, setDraftDrag, setDraftFlash, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
-import { findMarathonRoutes, MARATHON_ROUTES, routeContext, courseScenery, courseBusy } from '../sim/marathonRoutes';
+import { findMarathonRoutes, MARATHON_ROUTES, routeContext, courseScenery, courseBusy, thinLoop, isThinLoop, NECK_DRAWN } from '../sim/marathonRoutes';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
 
@@ -101,6 +101,48 @@ describe('marathon: the drawn route', () => {
     w.setRoad(42, 7, ROAD_STREET); w.setRoad(42, 8, ROAD_STREET);
     const narrow = joinPoints(w, [at(6, 6), at(42, 6), at(42, 9), at(6, 9)]);
     expect(narrow.refusal).not.toBe('thin');
+  });
+
+  it('lets a route fold back along the next street one block away, but not along the very next tiles', () => {
+    town();
+    // A street one block from the avenue on y = 6 (road, one lot, road), joined to it by the avenues on x = 6 and 42.
+    for (let x = 6; x <= 42; x++) w.setRoad(x, 8, ROAD_STREET);
+    const folded = joinPoints(w, [at(6, 6), at(42, 6), at(42, 8), at(24, 8), at(6, 8)]);
+    expect(folded.ok).toBe(true);
+    for (let x = 6; x <= 42; x++) { expect(folded.tiles).toContain(at(x, 6)); expect(folded.tiles).toContain(at(x, 8)); }
+    expect(folded.length).toBe(2 * 37 + 2);
+    // The finder's rule (2 tiles) still calls that loop thin: its own routes, and so Suggest, are as before.
+    expect(isThinLoop(folded.tiles, SIZE)).toBe(true);
+    expect(thinLoop(folded.tiles, SIZE, false)).not.toBeNull();
+    expect(thinLoop(folded.tiles, SIZE, false, NECK_DRAWN)).toBeNull();
+    // The same out and back on road tiles that touch: refused as thin, with the stretch to mark.
+    for (let x = 6; x <= 42; x++) w.setRoad(x, 7, ROAD_STREET);
+    const tight = joinPoints(w, [at(6, 6), at(42, 6), at(42, 7), at(24, 7), at(7, 7)]);
+    expect(tight).toMatchObject({ ok: false, refusal: 'thin' });
+    expect(tight.refusedAt!.length).toBeGreaterThan(60);
+    expect(tight.refusedAt).toContain(at(24, 6));
+    expect(tight.refusedAt).toContain(at(24, 7));
+  });
+
+  it('does not take corners, staircases or a one-tile jog for stretches side by side', () => {
+    const W = 64, t = (x: number, y: number) => y * W + x;
+    // A 20 × 20 square with a staircase cut across one corner and a one-tile jog out and back on one side.
+    const loop: number[] = [];
+    for (let x = 10; x <= 19; x++) loop.push(t(x, 10));
+    loop.push(t(19, 9), t(20, 9), t(20, 10));                               // the jog: up, along one, down
+    for (let x = 21; x <= 25; x++) loop.push(t(x, 10));
+    for (let k = 0; k < 5; k++) loop.push(t(25 + k, 11 + k), t(26 + k, 11 + k));   // the staircase
+    for (let y = 16; y <= 30; y++) loop.push(t(30, y));
+    for (let x = 29; x >= 10; x--) loop.push(t(x, 30));
+    for (let y = 29; y > 10; y--) loop.push(t(10, y));
+    expect(new Set(loop).size).toBe(loop.length);
+    for (let k = 0; k < loop.length; k++) { const a = loop[k], b = loop[(k + 1) % loop.length]; expect(Math.abs(a % W - b % W) + Math.abs(Math.floor(a / W) - Math.floor(b / W))).toBe(1); }
+    const thin = thinLoop(loop, W, false, NECK_DRAWN);
+    expect(thin).toBeNull();
+    // Nothing at all counted as beside another stretch: a limit of 0% would pass too.
+    const saved = MARATHON_ROUTES.sideBySide;
+    MARATHON_ROUTES.sideBySide = -1;
+    try { expect(thinLoop(loop, W, false, NECK_DRAWN)!.neck).toEqual([]); } finally { MARATHON_ROUTES.sideBySide = saved; }
   });
 
   it('snaps a tap to the road beside it, but says why on a road that is not allowed', () => {

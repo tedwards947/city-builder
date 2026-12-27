@@ -396,7 +396,9 @@ export function turnsOf(tiles: readonly number[]): number {
  * Whether a loop is thin: less inside than thinArea × a square of its length would hold, or more than `sideBySide` of
  * its tiles within 2 tiles of another stretch of the course (a neck: out along one street and back along the next).
  */
-const NECK = 2;   // tiles: two stretches of course this close run side by side
+const NECK = 2;   // tiles: two stretches of course this close run side by side (the finder's routes)
+/** For a route the player draws: only stretches right next to each other (diagonals included) run side by side. */
+export const NECK_DRAWN = 1;
 
 export function isThinLoop(tiles: readonly number[], W: number): boolean {
   return thinLoop(tiles, W) !== null;
@@ -404,9 +406,12 @@ export function isThinLoop(tiles: readonly number[], W: number): boolean {
 
 /**
  * Null if the loop isn't thin; otherwise where: `neck` the tiles that run beside another stretch of it (empty when
- * the loop is thin all over, too little inside for its length).
+ * the loop is thin all over, too little inside for its length). `reach` is how close counts as beside. "Another
+ * stretch" is one more than 3 × reach along the loop: at reach 1 that leaves corners, staircases and a one-tile jog
+ * round a block of road alone (their near tiles are at most 3 apart along the loop), while a fold onto the very next
+ * tiles is caught from its third tile on.
  */
-export function thinLoop(tiles: readonly number[], W: number, area = true): { neck: number[] } | null {
+export function thinLoop(tiles: readonly number[], W: number, area = true, reach = NECK): { neck: number[] } | null {
   if (area && loopArea(tiles, W) < R.thinArea * (tiles.length / 4) ** 2) return { neck: [] };
   const at = new Map<number, number>();
   tiles.forEach((t, k) => at.set(t, k));
@@ -416,13 +421,13 @@ export function thinLoop(tiles: readonly number[], W: number, area = true): { ne
   for (let k = 0; k < n; k++) {
     const t = tiles[k], x = t % W;
     let near = false;
-    for (let dy = -NECK; dy <= NECK && !near; dy++) {
-      for (let dx = -NECK; dx <= NECK && !near; dx++) {
+    for (let dy = -reach; dy <= reach && !near; dy++) {
+      for (let dx = -reach; dx <= reach && !near; dx++) {
         if ((dx === 0 && dy === 0) || x + dx < 0 || x + dx >= W) continue;
         const j = at.get(t + dy * W + dx);
         if (j === undefined) continue;
         // Another stretch: further along the loop than the way round between them.
-        if (Math.min((j - k + n) % n, (k - j + n) % n) > 3 * NECK) near = true;
+        if (Math.min((j - k + n) % n, (k - j + n) % n) > 3 * reach) near = true;
       }
     }
     if (near) { beside++; neck.push(t); }
