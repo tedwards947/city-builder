@@ -31,6 +31,7 @@ import type { FailReason } from './commands/Command';
 localizeHTML();
 
 import { CommandHistory } from './commands/CommandHistory';
+import { reduceAnimation, setReduceAnimation, SAVER_FPS } from './render/ambient';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import { landmarkNeedParams, landmarkToolKind, landmarkReleased, type LandmarkNeed } from './sim/landmarks';
@@ -1408,6 +1409,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'landmarks':  landmarkButton.open(); break;   // the landmark picker (its hooks: ui/Toolbar.ts landmarkButton)
       case 'underground': setUnderground(!underground); break;
       case 'lowBuildings': lowBuildings = !lowBuildings; break;
+      case 'reduceAnimation': setReduceAnimation(!reduceAnimation()); break;
     }
   },
   onRoadMode: (mode) => {
@@ -1847,7 +1849,8 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   // The rate the last draw's moving things need (render/frameReport.ts: 30 with cars in view, 10 with only
   // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay and the tutorial draw by the
   // clock outside that report: the full ambient rate for them. (The city behind the title is the renderer's.)
-  const fps = drawn.marks || overlay === 'traffic' || tutorial.active ? FRAME_RATES.ambient : renderer.frameReport.fps;
+  const asked = drawn.marks || overlay === 'traffic' || tutorial.active ? FRAME_RATES.ambient : renderer.frameReport.fps;
+  const fps = reduceAnimation() ? Math.min(asked, SAVER_FPS) : asked;   // Menu › Reduce animation
   // Stopped, and nothing else that goes by the clock: the governor lets the loop sleep (no heartbeat draws, a
   // look round a second) once the view has rested a moment. An edit waiting for its autosave keeps it awake.
   const still = state.scheduler.stopped && !titleUp && !tourPreview && !tutorial.active && !autosave.editPending;

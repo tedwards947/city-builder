@@ -297,6 +297,11 @@ function isTruck(k: number, line: number, lane: number, dir: number, axis: numbe
 /** Share of the goods traffic on even slots that shows as trucks (the rest are vans). */
 const TRUCK_SHARE = 0.7;
 
+/** Cars on one axis wait at a crossing: its middle along that axis, seconds since it was people's turn, and how long that lasts. */
+export interface CarHold { axis: number; at: number; since: number; window: number }
+/** The middle of the first waiting car, from the junction's middle; the room each takes in the queue; how much quicker they go to catch up; how long after the one in front each moves off, s. */
+const HOLD_AT = 0.58, QUEUE = 0.29, CATCH_UP = 1.8, MOVE_OFF = 0.1;
+
 /**
  * Writes the cars showing on road tile (tx, ty) at `time` seconds into `out`
  * from index 0 and returns how many. `out` is a pool: its objects are reused
@@ -307,7 +312,7 @@ const TRUCK_SHARE = 0.7;
  * of the traffic is goods, which shows as vans and trucks; `density` (0–1)
  * thins the cars, for tile sizes at which they are too small to read.
  */
-export function roadTrafficCars(tx: number, ty: number, cls: number, around: readonly number[], load: number, goodsShare: number, time: number, out: TrafficCar[], density = 1): number {
+export function roadTrafficCars(tx: number, ty: number, cls: number, around: readonly number[], load: number, goodsShare: number, time: number, out: TrafficCar[], density = 1, hold?: CarHold | null): number {
   if (cls === ROAD_NONE || !(load > 0.04)) return 0;
   const fill = Math.min(1, load * FILL_AT_CAPACITY) * density;
   let count = 0;
@@ -337,18 +342,36 @@ export function roadTrafficCars(tx: number, ty: number, cls: number, around: rea
           if (lane >= lanes.length) continue;
           if (hash(k, line * 31 + lane, dir + axis * 5 + 3) >= fill) continue;
           const h = hash(k, line, lane * 13 + dir + axis * 17);
+          // At a zebra in use: everyone who gets there after people have the crossing queues, then catches up.
+          let held = 0, stopped = false;
+          if (hold && hold.axis === axis) {
+            const stop = hold.at - dir * HOLD_AT, u = (s + along - stop) * dir, place = (k * SLOT_SPACING + shift - stop) * dir;   // place: its slot's, so all agree on who is ahead
+            if (hold.since - place / speed >= 0) {
+              let ahead = 0;
+              for (let m = 1; hold.since - (place + m * SLOT_SPACING) / speed >= 0; m++) {
+                const o = k + dir * m;   // a truck fills the slot behind it too
+                if (hash(o, line * 31 + lane, dir + axis * 5 + 3) < fill || isTruck(o + dir, line, lane, dir, axis, fill, goodsShare)) ahead++;
+              }
+              const q = -ahead * QUEUE - (truck ? QUEUE / 2 : 0), go = hold.window + ahead * MOVE_OFF;
+              // Only those who come up behind the queue before it has moved off there are held.
+              if (u + speed * (go - hold.since) > q) {
+                const to = Math.min(u, hold.since < go ? q : q + CATCH_UP * speed * (hold.since - go));
+                held = (to - u) * dir; stopped = hold.since < go && to < u;
+              }
+            }
+          }
           // Drive on the right: eastbound south of the centre line, southbound west of it.
           const off = lanes[lane] * dir * (axis === 0 ? 1 : -1);
           let car = out[count];
           if (!car) { car = { x: 0, y: 0, dx: 0, dy: 0, kind: 0, colour: 0, braking: false }; out.push(car); }
           count++;
-          car.x = axis === 0 ? s : 0.5 + off;
-          car.y = axis === 0 ? 0.5 + off : s;
+          car.x = axis === 0 ? s + held : 0.5 + off;
+          car.y = axis === 0 ? 0.5 + off : s + held;
           car.dx = axis === 0 ? dir : 0;
           car.dy = axis === 0 ? 0 : dir;
           car.kind = truck ? 2 : h < goodsShare ? 1 : h > 0.95 ? 1 : 0;
           car.colour = Math.floor(h * 977) % CAR_COLOURS.length;
-          car.braking = braking;
+          car.braking = braking || stopped;
         }
       }
     }

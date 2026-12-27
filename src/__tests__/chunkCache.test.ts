@@ -11,7 +11,7 @@ function setup() {
   const world = new World(64, 64, 1);
   const noop = vi.fn();
   const mockCtx = new Proxy({}, {
-    get: (_t, prop) => (prop === 'measureText' ? () => ({ width: 10 }) : prop === 'canvas' ? { width: 1, height: 1 } : noop),
+    get: (_t, prop) => (prop === 'measureText' ? () => ({ width: 10 }) : prop === 'getTransform' ? () => ({ a: 1, d: 1 }) : prop === 'canvas' ? { width: 1, height: 1 } : noop),
     set: () => true,
   }) as any;
   const renderer = new CanvasRenderer({ getContext: () => mockCtx, width: 800, height: 600 } as any);

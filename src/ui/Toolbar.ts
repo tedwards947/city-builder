@@ -6,6 +6,7 @@
 // click. Everything is built from TOOLBAR below: to add a tool, add an item to
 // a family; to add a family, add an entry.
 
+import { reduceAnimation } from '../render/ambient';
 import { VERSION_LABEL } from '../version';
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
@@ -38,7 +39,7 @@ import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
 export type ToolbarOverlay = 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'landValue' | 'land';
-export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings';
+export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings' | 'reduceAnimation';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
 export interface ToolbarItem {
@@ -59,6 +60,8 @@ export interface ToolbarItem {
   descKey?: () => string | undefined;
   /** If given and it returns false, the item is left out (a feature not switched on yet). */
   shown?: () => boolean;
+  /** For a switch: whether it is on now (its row is marked; its family's button stays as it is). */
+  on?: () => boolean;
   /** If given and above 0, the item is locked until the city has this many residents (shown greyed out with the number). */
   lockedAt?: () => number;
   /** If given and above 0, a small number on the tile (things waiting). */
@@ -248,6 +251,8 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'save', icon: 'save', action: 'save' },
     { key: 'load', icon: 'load', action: 'load' },
     { key: 'tutorial', icon: 'tutorial', action: 'tutorial' },
+    // The battery saver (render/ambient.ts).
+    { key: 'reduceAnimation', icon: 'reduceAnimation', action: 'reduceAnimation', on: reduceAnimation, sepBefore: true },
   ] },
 ];
 
@@ -500,7 +505,7 @@ export class Toolbar {
       }
     }
     for (const [item, row] of this.rows) {
-      row.classList.toggle('on', this.isOn(item));
+      row.classList.toggle('on', this.isOn(item) || item.on?.() === true);
       row.classList.toggle('tb-pulse', this.pulses(item));
       row.classList.toggle('tb-dim', this.isDim(item));
     }
@@ -640,7 +645,7 @@ export class Toolbar {
       if (item.shown && !item.shown()) continue;   // e.g. a debug-only tool
       if (item.sepBefore) fly.append(node('div', 'tb-fly-sep'));
       const blocked = blockedLabel(item);
-      const row = node('button', 'tb-row' + (this.isOn(item) ? ' on' : '') + (this.pulses(item) ? ' tb-pulse' : '') + (this.isDim(item) ? ' tb-dim' : '') + (blocked ? ' locked' : ''),
+      const row = node('button', 'tb-row' + (this.isOn(item) || item.on?.() ? ' on' : '') + (this.pulses(item) ? ' tb-pulse' : '') + (this.isDim(item) ? ' tb-dim' : '') + (blocked ? ' locked' : ''),
         `<span class="tb-ico${item.cls ? ' ' + item.cls : ''}">${iconSvg(item.icon)}</span>`);
       row.type = 'button';
       this.rows.set(item, row);

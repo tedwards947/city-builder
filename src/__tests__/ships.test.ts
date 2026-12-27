@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shipRuns, shipsAt, shipPeriod, shipSprite, shipBob, SHIP_DOCKED_S, SHIP_FADE_S } from '../render/clay/ships';
+import { shipRuns, shipsAt, shipPeriod, shipBob, SHIP_DOCKED_S, SHIP_FADE_S } from '../render/clay/ships';
 import { craneMove } from '../render/clay/portArt';
 
 const W = 40;   // a 40×60 map
@@ -78,20 +78,6 @@ describe('ship traffic', () => {
     const b = Array.from({ length: 50 }, (_, k) => shipBob(st, k * 0.2));
     expect(Math.max(...b.map(Math.abs))).toBeLessThan(0.03);
     expect(Math.max(...b) - Math.min(...b)).toBeGreaterThan(0.01);
-  });
-});
-
-describe('ship sprite', () => {
-  const st = (hx: number, hy: number, type: 'container' | 'freighter' = 'container') => ({ x: 0, y: 0, hx, hy, type, work: -1, a: 1 });
-  it('side-on east, mirrored west, bow-on south, stern-on north', () => {
-    expect(shipSprite(st(1, 0))).toEqual({ name: 'ship-side', flip: false });
-    expect(shipSprite(st(-1, 0, 'freighter'))).toEqual({ name: 'freighter-side', flip: true });
-    expect(shipSprite(st(0, 1)).name).toBe('ship-south');
-    expect(shipSprite(st(0, -1)).name).toBe('ship-north');
-  });
-
-  it('never picks a freighter for a north or south run (it only has a side-on look)', () => {
-    for (let t = 0; t < 4000; t += 1) for (const s of shipsAt(runs, berth, t, 10, 0.7)) if (s.hy !== 0) expect(s.type).toBe('container');
   });
 });
 

@@ -20,6 +20,8 @@ import {
 } from '../sim/constants';
 import { offMapSide } from './clay/connectionStubs';
 import type { ChunkPainter } from './ChunkCache';
+import { waterMap } from './waterMap';
+import { paintWaterGround } from './waterColour';
 import { paintCountryside, countrysideSignature } from './countryside';
 
 /** Tile size (px) from which trees are clay sprites drawn per frame; below it they are flat marks in the chunk layer. */
@@ -83,6 +85,12 @@ export function chunkSignature(world: World, cx: number, cy: number): number {
   for (let tx = x0; tx < x1; tx++) ring = (Math.imul(ring, 31) + (treeAt(tx, y0 - 1) | treeAt(tx, y1) << 1)) | 0;
   for (let ty = y0; ty < y1; ty++) ring = (Math.imul(ring, 31) + (treeAt(x0 - 1, ty) | treeAt(x1, ty) << 1)) | 0;
   h = Math.imul(h ^ ring, 0x9e3779b1);
+  // The water's colour comes from how far it is from land, two tiles round the chunk (render/waterColour.ts).
+  const wm = waterMap(world);
+  for (let ty = Math.max(0, y0 - 2); ty < Math.min(height, y1 + 2); ty++) for (let tx = Math.max(0, x0 - 2); tx < Math.min(width, x1 + 2); tx++) {
+    const j = ty * width + tx;
+    if (wm.kind[j] !== 0) h = Math.imul(h ^ (wm.depth[j] | wm.kind[j] << 4 | (tx - x0 + 2) << 8 | (ty - y0 + 2) << 16), 0x9e3779b1);
+  }
   // The countryside on land not owned (render/countryside.ts) changes only when a plot is bought.
   h = Math.imul(h ^ countrysideSignature(world, cx, cy, CHUNK_SIZE), 0x85ebca6b);
   return h ^ (h >>> 15);
@@ -104,6 +112,7 @@ export function paintChunk(chunkCtx: CanvasRenderingContext2D, world: World, cx:
   chunkCtx.fillRect(0, 0, chunkCtx.canvas.width, chunkCtx.canvas.height);
 
   chunkCtx.globalAlpha = 1.0;
+  paintWaterGround(chunkCtx, waterMap(world), world.grid.width, world.grid.height, tileX0, tileY0, CHUNK_SIZE, ts);
   chunkCtx.imageSmoothingEnabled = false;
 
   for (let ty = tileY0; ty < tileY0 + CHUNK_SIZE && ty < world.grid.height; ty++) {
@@ -129,7 +138,7 @@ export function paintChunk(chunkCtx: CanvasRenderingContext2D, world: World, cx:
       
       // Draw localized terrain
       if (terrain === TERRAIN_WATER) {
-          chunkCtx.fillStyle = localP.water;
+          continue;   // the water painted above shows
       } else if (terrain === TERRAIN_GRASS) {
           chunkCtx.fillStyle = localP.grass;
       } else {
@@ -239,19 +248,23 @@ export const GRID_MIN_TILE = 19.2;
 
 /**
  * The tile grid and the forest floor, on the ground and still, so drawn into the chunk once instead of over the
- * whole view every frame (owner, 2026-12-09: as efficient as possible). The grid's faint lines on each tile's top
+ * whole view every frame (owner, 2026-12-09: as efficient as possible). The grid's faint lines on each land tile's top
  * and left edge; then a darker floor under forests (every tree tile that touches another, outer corners rounded,
  * one fill so nothing darkens twice), where trees are clay sprites (from CLAY_TREE_MIN_TILE).
  */
 function paintGroundGuides(ctx: CanvasRenderingContext2D, world: World, tileX0: number, tileY0: number, ts: number): void {
-  const { width, height } = world.grid, W = ctx.canvas.width, H = ctx.canvas.height;
+  const { width, height } = world.grid;
   const n = Math.min(CHUNK_SIZE, width - tileX0), m = Math.min(CHUNK_SIZE, height - tileY0);
   if (ts >= GRID_MIN_TILE) {
     ctx.strokeStyle = 'rgba(0,0,0,0.15)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let k = 0; k <= m; k++) { const y = Math.floor(k * ts) + 0.5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    for (let k = 0; k <= n; k++) { const x = Math.floor(k * ts) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    // Each land tile's top and left edge: no grid on the water.
+    for (let ty = 0; ty < m; ty++) for (let tx = 0; tx < n; tx++) {
+      if (world.layers.terrain[(tileY0 + ty) * width + tileX0 + tx] === TERRAIN_WATER) continue;
+      const x = Math.floor(tx * ts) + 0.5, y = Math.floor(ty * ts) + 0.5;
+      ctx.moveTo(x, Math.floor((ty + 1) * ts)); ctx.lineTo(x, y); ctx.lineTo(Math.floor((tx + 1) * ts), y);
+    }
     ctx.stroke();
   }
   if (ts < CLAY_TREE_MIN_TILE) return;
