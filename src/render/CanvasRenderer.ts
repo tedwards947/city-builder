@@ -648,7 +648,7 @@ export class CanvasRenderer {
     };
 
     const people = ambientMoves() && walkersShow(ts) ? pavements(world, world.tick) : null;
-    const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = ctx.getTransform().a || 1;
+    const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = people ? ctx.getTransform().a || 1 : 1;
     /** A run of road tiles in this row whose cars get the standing layer put back over them (x0 −1: none). */
     const run = { x0: -1, x1: -2, tower: false };
     const flushRun = (ty: number): void => {
