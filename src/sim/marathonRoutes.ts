@@ -286,14 +286,11 @@ function context(world: World): Ctx | null {
 }
 
 /**
- * Goes up when something a route depends on may have changed: a road, zone or building added or removed (every
- * undo too: World.layoutVersion), track, a freeway, water or trees by their own tools, and every `refreshTicks` for
- * what changes by itself (homes and industry growing). What is remembered about routes is kept until it changes.
- * NOT grid.edits: growth and the districts mark tiles dirty on nearly every tick of a big city, so nothing keyed on
- * it was ever kept (a join per tick while a draft showed, the road network's pieces per tick while preparing).
+ * The key for what is remembered about routes: World.growthKey (roads, zones, buildings, track, freeways and water
+ * at once; homes and industry growing within `refreshTicks`). Never grid.edits (see its comment in sim/Grid.ts).
  */
 export function routeKey(world: World): number {
-  return world.layoutVersion + world.railVersion + world.freewayVersion + world.fieldVersion + Math.floor(world.tick / R.refreshTicks);
+  return world.growthKey(R.refreshTicks);
 }
 
 const ctxCache = new WeakMap<World, { edits: number; ctx: Ctx | null }>();

@@ -109,7 +109,9 @@ export const FAIR_DEF: BigEventDef = {
   liftRadius: F.liftRadius,
 };
 
-const joinCache = new WeakMap<World, { edits: number; roads: readonly number[]; joined: boolean }>();
+// Kept per road network (World.roadNetVersion: exact, a tick after a road edit) and per World.growthKey (which
+// network has the most homes changes as homes grow: looked at again within GROWTH_REFRESH_TICKS).
+const joinCache = new WeakMap<World, { net: number; growth: number; roads: readonly number[]; joined: boolean }>();
 
 /**
  * Whether the fairground's roads join the city: one of them is on the road network that serves the most homes (the
@@ -117,7 +119,7 @@ const joinCache = new WeakMap<World, { edits: number; roads: readonly number[]; 
  */
 export function joinsTheCity(world: World, roads: readonly number[]): boolean {
   const c = joinCache.get(world);
-  if (c && c.edits === world.grid.edits && c.roads === roads) return c.joined;
+  if (c && c.net === world.roadNetVersion && c.growth === world.growthKey() && c.roads === roads) return c.joined;
   const L = world.layers, net = L.roadNet, { width, height } = world.grid;
   const homes = new Map<number, number>();
   const { zoned, zonedCount } = world.index;
@@ -132,13 +134,15 @@ export function joinsTheCity(world: World, roads: readonly number[]): boolean {
   let best = 0, most = 0;
   for (const [id, n] of homes) if (n > most) { most = n; best = id; }
   const joined = most > 0 && roads.some((r) => net[r] === best);
-  joinCache.set(world, { edits: world.grid.edits, roads, joined });
+  joinCache.set(world, { net: world.roadNetVersion, growth: world.growthKey(), roads, joined });
   return joined;
 }
 
 if (!bigEventDef('fair')) registerBigEvent(FAIR_DEF);
 
-const siteCache = new WeakMap<World, { edits: number; free: boolean }>();
+// A scan of the whole map. Kept per World.growthKey (roads, buildings, track, freeways and water at once; a lot
+// growing on the last open spot, or emptying, within GROWTH_REFRESH_TICKS) and per plot bought (the annex's version).
+const siteCache = new WeakMap<World, { growth: number; annex: number; free: boolean }>();
 
 /**
  * Whether the city has an open spot for a fairground: a 6×6 of owned land with no road, building, rail, freeway or
@@ -147,7 +151,8 @@ const siteCache = new WeakMap<World, { edits: number; free: boolean }>();
  */
 export function fairSiteOpen(world: World): boolean {
   const c = siteCache.get(world);
-  if (c && c.edits === world.grid.edits) return c.free;
+  const annex = world.annex?.version ?? -1;
+  if (c && c.growth === world.growthKey() && c.annex === annex) return c.free;
   const { width: W, height: H } = world.grid, L = world.layers, owned = ownedMask(world);
   // Open tiles, then a summed-area table: a 6×6 is open when its sum is 36.
   const S = new Int32Array((W + 1) * (H + 1));
@@ -171,11 +176,12 @@ export function fairSiteOpen(world: World): boolean {
       }
     }
   }
-  siteCache.set(world, { edits: world.grid.edits, free });
+  siteCache.set(world, { growth: world.growthKey(), annex, free });
   return free;
 }
 
-const reachCache = new WeakMap<World, { edits: number; share: number }>();
+// Kept per World.growthKey: the fairground at once, the homes round it within GROWTH_REFRESH_TICKS.
+const reachCache = new WeakMap<World, { growth: number; share: number }>();
 
 /**
  * The share of residents who live within the crowd's reach of the fairground, roughly: by road distance (from their
@@ -184,7 +190,7 @@ const reachCache = new WeakMap<World, { edits: number; share: number }>();
  */
 export function fairReachShare(world: World): number {
   const c = reachCache.get(world);
-  if (c && c.edits === world.grid.edits) return c.share;
+  if (c && c.growth === world.growthKey()) return c.share;
   const venue = world.buildings.find((b) => b.kind === BUILDING_FAIRGROUND);
   let share = 1;
   if (venue) {
@@ -204,7 +210,7 @@ export function fairReachShare(world: World): number {
     }
     if (all > 0) share = near / all;
   }
-  reachCache.set(world, { edits: world.grid.edits, share });
+  reachCache.set(world, { growth: world.growthKey(), share });
   return share;
 }
 

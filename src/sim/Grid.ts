@@ -11,8 +11,11 @@ export class Grid {
   readonly chunkRows: number;
   readonly dirtyChunks: Set<number>;
   /**
-   * Goes up every time a tile is marked dirty, so code that remembers
-   * something derived from the map can tell cheaply whether it may be stale.
+   * Goes up every time a tile is marked dirty: it means "something needs redrawing". DO NOT KEY A CACHE ON IT.
+   * Growth, abandonment and the districts mark tiles on nearly every tick of a big city (100 of 120 ticks on a 235k
+   * city), so a cache keyed on it is worked out again almost every tick. Use World.layoutKey for what depends on
+   * where roads, zones, buildings, track, freeways and water are, World.growthKey() for what also reads growth.
+   * (Older code still keys on it; that is being moved over, not a pattern to copy.)
    */
   edits = 0;
 
