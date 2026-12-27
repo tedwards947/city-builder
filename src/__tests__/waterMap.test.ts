@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { TERRAIN_SAND, TERRAIN_WATER } from '../sim/constants';
 import { analyse, LAKE_ROUGH, POND, RIVER, SEA } from '../render/waterMap';
 
 /** A map from a rule for which tiles are water. */
@@ -30,5 +31,24 @@ describe('rivers', () => {
     expect(way(20, 21)[0]).toBeGreaterThan(1);
     expect(way(31, 30)[1]).toBeGreaterThan(1);
     for (const list of m.streaks.values()) for (const s of list) for (let k = 0; k < s.n; k++) expect(wet(Math.floor(s.pts[k * 2]), Math.floor(s.pts[k * 2 + 1]))).toBe(true);
+  });
+
+  it('deepens smoothly away from land, with no step or ring', () => {
+    const N = 48, T = new Uint8Array(N * N).fill(TERRAIN_WATER);
+    for (let y = 20; y < 26; y++) for (let x = 20; x < 27; x++) T[y * N + x] = TERRAIN_SAND;
+    const { shade } = analyse(T, N, N), row = Array.from({ length: 20 }, (_, k) => shade[23 * N + 27 + k]);
+    const steps = row.slice(1).map((v, k) => v - row[k]);
+    for (const s of steps) { expect(s).toBeGreaterThanOrEqual(-1e-6); expect(s).toBeLessThan(0.2); }
+    for (let k = 1; k < steps.length; k++) expect(Math.abs(steps[k] - steps[k - 1])).toBeLessThan(0.07);
+    expect(row[15]).toBeCloseTo(1, 3);
+    // Round, not square: off a corner the water is as deep as at the same true distance straight out.
+    expect(Math.abs(shade[(25 + 4) * N + 26 + 4] - (row[4] + row[5]) / 2)).toBeLessThan(0.08);
+  });
+
+  it('keeps the shore on the edges of the tiles', () => {
+    const N = 48, T = new Uint8Array(N * N).fill(TERRAIN_WATER);
+    for (let y = 20; y < 26; y++) for (let x = 20; x < 27; x++) T[y * N + x] = TERRAIN_SAND;
+    const [c] = analyse(T, N, N).coasts;
+    for (let k = 0; k < c.n; k++) expect(Math.min(Math.abs(c.x[k] - Math.round(c.x[k])), Math.abs(c.y[k] - Math.round(c.y[k])))).toBeLessThan(1e-4);
   });
 });
