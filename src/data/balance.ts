@@ -260,6 +260,21 @@ export const BALANCE = {
   //   visitorsPerTrip  A landmark's `visitors` capacity ÷ this = the visitor trips a tick it can take.
   //   visitorIncome    Money per visitor trip it takes, per tick (trade, not tax), as the airport's passengers pay.
   landmarks: {
+    // A station within leisure.event.walk.tiles of a landmark lets its workers, shoppers and visitors get off and walk
+    // in to its gates, loading no street (TransitSystem "Walking in"; owner 2026-12-26: fill landmarks by train, not by
+    // a pull on drivers, which jammed their districts). 1 = on, 0 = off. A landmark with no station near is unchanged.
+    stationWalk: 1,
+    // The riders' head start (TransitSystem._lmPrepare): people on a train count the platform beside a landmark as
+    // up to `max` street tiles of travel nearer than it is (a train covers about 10 tiles of track in the time of
+    // one street tile), so a line fills the landmark from far along it. Workers and shoppers only. The head start
+    // is each landmark's own: each traffic pass it moves by `gain` × (how far the landmark is from `fill` full), at
+    // most `step` either way, so it settles where the riders just fill it. max 0 = off (riders then come only if
+    // the landmark is their nearest).
+    // line: the head start backs off while the track at one of the landmark's platforms carries more than this
+    // share of rail.capacity, so it never jams the line it relies on. A second station on another line brings more.
+    // getOff: where the head start is held back, riders already passing the landmark's station still count the walk
+    // in as this much shorter and get off there rather than ride on (no new riders, so no more load on the line).
+    stationHeadStart: { max: 15, gain: 0.5, step: 0.5, fill: 0.95, line: 0.95, getOff: 15 },
     visitorsPerTrip: 10,
     visitorIncome: 2,
     kinds: {

@@ -271,6 +271,8 @@ export class World {
   eventClock: EventClock | null = null;
   /** The last event's result (sim/eventDays.ts), or null if there has been none. Saved. */
   lastEvent: EventResult | null = null;
+  /** Per landmark (anchor tile) with a station within a walk: its riders' head start for jobs and for shopping (TransitSystem._lmAdjust). Saved, so a loaded city's landmarks are as full as they were. */
+  landmarkHead: Record<number, [number, number]> | null = null;
   /** The big event under way (sim/bigEvents.ts: the county fair), or null. Saved. */
   bigEvent: BigEventState | null = null;
   /** Each big event kind's last result, for its repeat wait (sim/bigEvents.ts). Saved. */

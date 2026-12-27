@@ -160,6 +160,9 @@ export interface TranslationSchema {
       eventTrain: string;
       eventLastTrain: string;
       eventTrainHint: string;
+      landmarkByTrain: string;
+      landmarkLineFull: string;
+      landmarkNoStation: string;
       eventStrain: string;
       noLeisure: string;
       leisureCrowded: string;
