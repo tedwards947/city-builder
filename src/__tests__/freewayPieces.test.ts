@@ -76,7 +76,7 @@ describe('the pieces as buildings', () => {
     expect(place.execute(w)).toBe(true);
     expect(w.budget.money).toBe(money - BALANCE.buildings[RAMP].cost);
     expect(w.getBuilding(11, 10)).toBe(RAMP);
-    expect(freewayPieces(w)).toEqual([{ anchor: idx(10, 10), kind: RAMP, links: { lead: -1, leads: [], roads: [] } }]);
+    expect(freewayPieces(w)).toEqual([{ anchor: idx(10, 10), kind: RAMP, links: { lead: -1, leads: [], roads: [], pieces: [], reach: 0, exits: 0 } }]);
     const doze = new BulldozeCommand(11, 10);
     expect(doze.execute(w)).toBe(true);
     expect(w.getBuilding(10, 10)).toBe(0);

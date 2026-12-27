@@ -461,7 +461,7 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
   // A piece looks finished as soon as a freeway reaches it (owner, 2026-12-07), though it carries no traffic (and
   // keeps its "not joined" pin) until the sim's rule, freewayPieceJoined, is met. One touching only a road stays raw.
   // A ramp's or end's foot that meets no road yet is closed with barriers.
-  const joined = links.leads.length > 0, carries = freewayPieceJoined(links);
+  const joined = links.reach > 0, carries = freewayPieceJoined(links);
   const footOpen = joined && links.roads.length === 0 && kind !== BUILDING_FREEWAY_CLOVERLEAF;
   const traffic = world.traffic, vol = traffic ? freewayPieceVolume(traffic, ty * world.grid.width + tx) : 0;
   const busy: Busy = { load: vol / freewayPieceNumbers(kind).capacity, goods: traffic && vol > 0 ? traffic.goods.volume[freewayNode(traffic, ty * world.grid.width + tx)] / vol : 0 };
@@ -704,7 +704,8 @@ function pieceUnits(ctx: Ctx, world: World, tx: number, ty: number, kind: number
   /** Which of the cloverleaf's arms meet a freeway or a highway beyond its side: east, west, south, north. */
   const armJoined = (kind === BUILDING_FREEWAY_CLOVERLEAF ? [[6, 2], [-1, 2], [2, 6], [2, -1]] : []).map(([cu, cv]) => {
     const near = [[cu, cv], cu === 2 ? [3, cv] : [cu, 3]].map(([a, b]) => (world.grid.inBounds(tx + a, ty + b) ? (ty + b) * width + tx + a : -1));
-    return near.some((i) => i >= 0 && (links.leads.includes(i) || links.roads.includes(i)));
+    // A freeway end squarely against the side counts too (its own foot shows whether it has a road).
+    return near.some((i) => i >= 0 && (links.leads.includes(i) || links.roads.includes(i) || (isFreewayPiece(world.layers.building[i]) && links.pieces.includes(world.buildingAnchorAt(i)))));
   });
   const cloverleaf = (pass: 'shadow' | 'pier' | 'deck'): void => {
     const ew = sample((t) => [6 * t, 3, 1], 12);

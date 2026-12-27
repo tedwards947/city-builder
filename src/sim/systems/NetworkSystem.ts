@@ -18,7 +18,7 @@
 import { World } from '../World';
 import { ROAD_NONE, FREEWAY_PRESENT, FREEWAY_LINKS, isFreewayPieceKind } from '../constants';
 import { freewayUnit } from '../freeway';
-import { freewayPieceLinks } from '../freewayPieces';
+import { freewayPieceLinks, freewayPieceJoined } from '../freewayPieces';
 
 const LINK_N = 1, LINK_E = 2, LINK_S = 4, LINK_W = 8;   // as in sim/freeway.ts
 
@@ -127,6 +127,14 @@ export class NetworkSystem {
       const tie = (node: number) => { if (first < 0) first = node; else union(first, node); any = true; };
       for (const lead of links.leads) if (lead >= 0) tie(nextId + lead);
       for (const road of links.roads) if (road >= 0 && roadClass[road] !== ROAD_NONE) tie(roadNet[road]);
+      // A freeway end against a cloverleaf: what the one joins, the other reaches, if both carry traffic.
+      if (links.pieces.length > 0 && freewayPieceJoined(links)) for (const p of links.pieces) {
+        const px = p % width, py = (p - px) / width;
+        const other = freewayPieceLinks(world, px, py, world.layers.building[p], world.buildingRot[p] ?? 0);
+        if (!freewayPieceJoined(other)) continue;
+        for (const lead of other.leads) if (lead >= 0) tie(nextId + lead);
+        for (const road of other.roads) if (road >= 0 && roadClass[road] !== ROAD_NONE) tie(roadNet[road]);
+      }
     }
     if (!any) return;
     // Every road tile takes its group's lowest network number (road networks are numbered below the freeway
