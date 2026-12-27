@@ -414,6 +414,11 @@ async function marathon(d) {
     await d.note('finish dropped');
   } else d.missing('the finish arch');
   await openRequests(d);
+  const show = await p.js(`import('/src/i18n/index.ts').then((m) => m.t('ui.marathon.finish.show'))`);
+  await p.js(`(() => { __city.camera.zoom = 1; __city.camera.centerOnTile(10, 10); })()`);
+  await d.press(`[...document.querySelectorAll('#request-log .mara-card button')].find((b) => b.textContent.trim() === ${JSON.stringify(show)})`, 'show the finish');
+  await d.note('the finish shown');
+  await openRequests(d);
   await d.press(`[...document.querySelectorAll('#request-log .mara-card button')].filter((b) => !b.disabled).at(-1)`, 'start the marathon');
   const unread = await runEvent(d, 'marathon');
   await d.load(OTHER);
