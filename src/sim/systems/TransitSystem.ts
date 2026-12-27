@@ -312,8 +312,19 @@ export class TransitSystem {
   // station's ordinary way out onto its streets is closed to fans. What walks in is counted at the road gate
   // like any other fan (one pool of seats) and taken off that gate tile's traffic: walkers load no street.
   private _xWalk: number[] = [];    // per portal: ≥ 0 = a walking link, the time it adds to boardTime; −1 = not one
-  private _xWalkTag: number[] = []; // per portal: 0 = a link to the stadium or fairground, 1 = to a landmark
-  private _walkTag = 0;             // which links the market under way may use: 0 the event's, 1 the landmarks' (jobs, shopping, visitors)
+  private _xWalkTag: number[] = []; // per portal: 0 = a link to the stadium or fairground; a link to a landmark has the bits of the markets it takes (1 jobs, 2 shopping, 4 visitors)
+  private _walkTag = 0;             // which links the market under way may use: 0 the event's; 1, 2 or 4 the landmarks' for jobs, shopping or visitors
+  // The riders' head start to a landmark (BALANCE.landmarks.stationHeadStart; see _lmPrepare).
+  private _lms: { anchor: number; roads: number[]; takes: [boolean, boolean]; links: { e: number; gate: number; node: number; time: number }[] }[] = [];
+  private _lmHead = new Map<number, [number, number]>();   // per landmark (anchor tile): its head start now, for jobs and for shopping
+  private _xLm: number[] = [];      // per portal: for a walking link to a landmark, the landmark's place in _lms (-1 on every other portal)
+  private _candLm: number[] = [];   // per candidate of _handOnAtPortal: its _xLm
+  private _xH: number[] = [];       // per portal: the head start on this walking link, for the market under way (0 on every other portal)
+  private _lmNode = new Uint8Array(0);   // per node: 1 = a platform with a head start, this market (nobody boards there: _floodRun)
+  private _lmShift = 0;             // what every door's start is raised by in this market's flood, so the head start is never below 0 (taken off again after)
+  private _lmSeed = false;          // the flood under way is the market's own (not _passOn's or a retry's)
+  private _lmSlot = -1;             // 0 jobs, 1 shopping, -1 any other market
+  private _sweepLoad: Float32Array | null = null;   // the doorLoad of the sweep under way
   private _lmLinks = 0;             // how many landmark walking links there are
   private _lmAt = new Float32Array(0);       // per gate road: trips that walked in to a landmark there, this iteration (all three markets)
   private _walkOn = false;          // the market under way may use walking links (the stadium's fans; or a landmark's workers, shoppers and visitors)
@@ -580,7 +591,7 @@ export class TransitSystem {
       this._railJam = new Float32Array(RAIL_SLOTS * n);
       this._railRamp = new Uint8Array(RAIL_SLOTS * n);
       this._xHead = new Int32Array(nn).fill(-1);
-      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xWalkTag.length = 0; this._xCount = 0;
+      this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xWalkTag.length = 0; this._xH.length = 0; this._xLm.length = 0; this._xCount = 0;
       this._stationPortals = 0; this._fwJoins = 0;
       this._crossings.length = 0;
       this._railCount = 0;
@@ -955,7 +966,7 @@ export class TransitSystem {
     const nb = this._nb, kind = this._railKind, cap = this._railCap;
     const data = this._data;
     if (this._xCount > 0 || this._railCount > 0) { this._xHead.fill(-1); kind.fill(0); cap.fill(0); this._railExtra.fill(0); this._railRamp.fill(0); }
-    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xWalkTag.length = 0; this._xCount = 0;
+    this._xNext.length = 0; this._xTo.length = 0; this._xStation.length = 0; this._xTime.length = 0; this._xWalk.length = 0; this._xWalkTag.length = 0; this._xH.length = 0; this._xLm.length = 0; this._xCount = 0;
     this._stationPortals = 0;
     this._xTransfers.length = 0;
     this._crossings.length = 0;
@@ -1062,23 +1073,27 @@ export class TransitSystem {
     for (const node of this._walkNodes) this._walkNode[node] = 0;
     this._walkNodes.length = 0;
     this._lmLinks = 0;
+    this._lms.length = 0;
+    this._lmNode.fill(0); this._lmShift = 0;
     const lmWalk = BALANCE.landmarks.stationWalk > 0;
-    const places: { tiles: readonly number[]; gates: readonly number[]; landmark: boolean }[] = [];
+    const places: { tiles: readonly number[]; gates: readonly number[]; landmark: number; anchor: number }[] = [];
     if (walk.tiles > 0 && platforms.length > 0) {
       for (const venue of world.buildings) {
         // A landmark too (BALANCE.landmarks.stationWalk): its workers, shoppers and visitors who get off at a station
         // within walk.tiles walk in to its gates and load no street. Unlike fans they may also leave the station by road.
         // Only a landmark people travel to: one that holds homes alone (the Garden Tower) has no doors to walk in at.
         const lmCap = lmWalk ? landmarkRow(venue.kind)?.capacity : undefined;
-        const landmark = lmCap !== undefined && ((lmCap.jobs ?? 0) > 0 || (lmCap.shoppers ?? 0) > 0 || (lmCap.visitors ?? 0) > 0);
-        if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND && !landmark) continue;
-        places.push({ tiles: world.buildingTilesAt(venue.tx, venue.ty), gates: world.buildingAccessRoads(venue.tx, venue.ty), landmark });
+        const landmark = lmCap === undefined ? 0 : ((lmCap.jobs ?? 0) > 0 ? 1 : 0) | ((lmCap.shoppers ?? 0) > 0 ? 2 : 0) | ((lmCap.visitors ?? 0) > 0 ? 4 : 0);
+        if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND && landmark === 0) continue;
+        places.push({ tiles: world.buildingTilesAt(venue.tx, venue.ty), gates: world.buildingAccessRoads(venue.tx, venue.ty), landmark, anchor: venue.ty * width + venue.tx });
       }
-      for (const v of walkVenues(world)) places.push({ ...v, landmark: false });
+      for (const v of walkVenues(world)) places.push({ ...v, landmark: 0, anchor: -1 });
     }
-    for (const { tiles, gates, landmark } of places) {
+    for (const { tiles, gates, landmark, anchor } of places) {
+      const lm = landmark !== 0 && gates.length > 0 ? { anchor, roads: [...gates], takes: [(landmark & 1) !== 0, (landmark & 2) !== 0] as [boolean, boolean], links: [] as { e: number; gate: number; node: number; time: number }[] } : null;
       if (gates.length > 0) {
         if (this._lmAt.length !== n) this._lmAt = new Float32Array(n);
+        if (this._lmNode.length !== NODES_PER_TILE * n) this._lmNode = new Uint8Array(NODES_PER_TILE * n);
         if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
         for (const [station, sx, sy, node] of platforms) {
           let d = Infinity;
@@ -1086,18 +1101,98 @@ export class TransitSystem {
           if (!(d <= walk.tiles)) continue;
           const away = (g: number): number => Math.abs(g % width - sx) + Math.abs(((g / width) | 0) - sy);
           const nearest = [...gates].sort((a, b) => away(a) - away(b) || a - b).slice(0, Math.max(1, walk.gates));
-          if (!landmark) { this._walkNode[node] = 1; this._walkNodes.push(node); }
+          if (landmark === 0) { this._walkNode[node] = 1; this._walkNodes.push(node); }
           for (const g of nearest) {
-            const time = walk.timePerTile * away(g), tag = landmark ? 1 : 0;
+            const time = walk.timePerTile * away(g), tag = landmark;
             this._addPortal(g, node, station); this._xWalk[this._xCount - 1] = time; this._xWalkTag[this._xCount - 1] = tag;
             this._addPortal(node, g, station); this._xWalk[this._xCount - 1] = time; this._xWalkTag[this._xCount - 1] = tag;
-            if (landmark) this._lmLinks++;
+            if (lm) { this._lmLinks++; lm.links.push({ e: this._xCount - 1, gate: g, node, time }); }
           }
         }
       }
+      if (lm && lm.links.length > 0) { for (const l of lm.links) this._xLm[l.e] = this._lms.length; this._lms.push(lm); }
     }
+    // A landmark that is gone, or has no station near any more, forgets its head start.
+    if (this._lmHead.size > 0) for (const a of [...this._lmHead.keys()]) if (!this._lms.some((L) => L.anchor === a)) this._lmHead.delete(a);
     this._stBoard = new Float32Array(data.rail.stations.length);
     this._stationPortals = this._xCount;
+  }
+
+  /**
+   * The riders' head start to a landmark, for the market under way (jobs or shopping). A landmark's doors are no
+   * nearer than anyone else's, so alone it fills only from the streets round it. People on a train count the
+   * platform beside it as `h` nearer than it is, so the line brings them from further off, and they walk in and
+   * load no street. Drivers gain nothing. `h` is the landmark's own and moves a step a pass (_lmAdjust): up while
+   * the landmark has room, down when more arrive than it holds; that is what keeps riders to its room.
+   */
+  private _lmPrepare(): void {
+    const H = BALANCE.landmarks.stationHeadStart, slot = this._lmSlot;
+    this._lmShift = 0;
+    for (const L of this._lms) for (const l of L.links) { this._xH[l.e] = 0; this._lmNode[l.node] = 0; }   // (a pass cut short may have left some set)
+    if (!(H.max > 0)) return;
+    for (const L of this._lms) {
+      if (!L.takes[slot]) continue;
+      const h = Math.min(H.max, this._lmHead.get(L.anchor)?.[slot] ?? 0);
+      if (!(h > 0)) continue;
+      for (const l of L.links) { this._xH[l.e] = h; this._lmNode[l.node] = 1; }
+      this._lmShift = H.max;
+    }
+  }
+
+  /**
+   * `amount` of riders with a head start walk in to landmark `lm` from a platform: they go in at whichever of its
+   * doors have room, in proportion (they are on foot and load no street, so they are not tied to the gate nearest
+   * the platform). What the landmark has no room for stands at `gate` and goes on like any door's excess.
+   */
+  private _lmArrive(route: TrafficField, lm: number, gate: number, amount: number, perTrip: number): void {
+    const room = this._room, load = this._sweepLoad!, L = this._lms[lm];
+    let rest = amount;
+    if (L) {
+      const { doorCap, parent } = route;
+      let rr = 0;
+      for (const r of L.roads) if (doorCap[r] > 0 && parent[r] < 0 && room[r] > 0) rr += room[r];
+      if (rr > 0) {
+        const part = amount < rr ? amount : rr;
+        for (const r of L.roads) {
+          if (!(doorCap[r] > 0 && parent[r] < 0 && room[r] > 0)) continue;
+          const a = part * room[r] / rr;
+          load[r] += a; room[r] -= a; this._walkAt[r] += a; this._lmAt[r] += a * perTrip;
+        }
+        rest -= part;
+      }
+    }
+    if (rest > 1e-9) { load[gate] += rest; room[gate] -= rest; this._walkAt[gate] += rest; this._lmAt[gate] += rest * perTrip; }
+  }
+
+  /** After the market's sweep: move each landmark's head start by how full it is, and put the links back to plain ones for what follows (_passOn, _spill). */
+  private _lmAdjust(field: TrafficField): void {
+    const H = BALANCE.landmarks.stationHeadStart, slot = this._lmSlot, room = this._room, doorCap = field.doorCap;
+    const scale = Math.max(1, field.demandRatio), railCap = this._data.rail.capacity;
+    for (const L of this._lms) {
+      for (const l of L.links) { this._xH[l.e] = 0; this._lmNode[l.node] = 0; }
+      if (!L.takes[slot] || !(H.max > 0)) continue;
+      let cap = 0, spare = 0;
+      for (const r of L.roads) { cap += doorCap[r] * scale; spare += room[r]; }
+      if (!(cap > 0)) continue;
+      const fill = 1 - spare / cap;
+      let head = this._lmHead.get(L.anchor);
+      if (!head) this._lmHead.set(L.anchor, head = [0, 0]);
+      // A step in proportion to how far from full it is, and never a big one: a landmark's catchment along a line
+      // grows steeply with the head start, and a coarse step swung it between a sixth full and full day by day.
+      // Nor more riders than its stations' lines can bring: once the track at one of its platforms is `line` full
+      // the head start backs off. Past full a line jams, the riders leave it, it clears and they come back, round
+      // after round (_updateRailCosts), and the landmark would swing between nearly empty and full.
+      let line = 0;
+      for (const l of L.links) {
+        const v = trafficVolume(this._data, l.node) / (railCap[l.node - this._n] > 0 ? railCap[l.node - this._n] : 1);
+        if (v > line) line = v;
+      }
+      let short = H.fill - fill;
+      if (line > H.line) short = Math.min(short, H.line - line);
+      const step = H.gain * short;
+      head[slot] = Math.max(0, Math.min(H.max, head[slot] + (step > H.step ? H.step : step < -H.step ? -H.step : step)));
+    }
+    this._lmShift = 0;
   }
 
   /** A way from node `from` to node `to` that is not in the neighbour table: a station's portal (`station` ≥ 0, riders only, rail.boardTime), or a freeway join (`station` −1, everyone, `time`). */
@@ -1108,6 +1203,8 @@ export class TransitSystem {
     this._xTime[e] = time;
     this._xWalk[e] = -1;
     this._xWalkTag[e] = 0;
+    this._xH[e] = 0;
+    this._xLm[e] = -1;
     this._xNext[e] = this._xHead[from];
     this._xHead[from] = e;
   }
@@ -1364,11 +1461,15 @@ export class TransitSystem {
       // People take a train when it is faster; freight never does.
       this._ride(def.rides === true);
       const lmMarket = this._lmLinks > 0 && def.rides === true && (def.key === 'jobs' || def.key === 'shopping' || def.key === 'visitors');
-      this._walkTag = lmMarket ? 1 : 0;
+      this._walkTag = !lmMarket ? 0 : def.key === 'jobs' ? 1 : def.key === 'shopping' ? 2 : 4;
       this._walkOn = lmMarket || (def.key === 'event' && this._walkNodes.length > 0);
       if (this._walkOn) this._walkAt.fill(0);
       this._curWeight = marketWeight(def);
+      this._lmSlot = !lmMarket ? -1 : def.key === 'jobs' ? 0 : def.key === 'shopping' ? 1 : -1;
+      if (this._lmSlot >= 0) this._lmPrepare();
+      this._lmSeed = true;
       yield* this._floodSteps(world, def.dest, field, marketCapacity(def), def.key);
+      this._lmSeed = false;
       // A pause between the pieces of a market's round (a round was 46–74 ms on a full Large map,
       // docs/TICK_SPREAD_LAB.md). The market's way (field) is whole here and its traffic (volume) is the last
       // round's until _merge; the scratch arrays between the pieces are this system's own, and nothing else
@@ -1382,6 +1483,7 @@ export class TransitSystem {
       const demand = limited ? this._limitToRoom(field, this._flow, true) : wanted;
       this._openDoors(field, demand);
       this._sweep(field, this._flow, field.doorLoad, true);
+      if (this._lmSlot >= 0) this._lmAdjust(field);
       yield;
       if (limited && wanted - demand > 1e-6) { this._retry(world, def, field, wanted - demand); yield; }
       if (def.dest !== NO_ZONE && this._extraDoorCount[k] > 0) { this._passOn(world, def.dest, marketCapacity(def), field); yield; }
@@ -1453,6 +1555,9 @@ export class TransitSystem {
     const { dist, parent, order, doorCap } = spare ?? field;
     const roads = this._roads, roadCount = this._roadCount;
     const lots = this._lots, lotCount = this._lotCount;
+    // The riders' head start to a landmark (_lmPrepare): every door starts `shift` later and the platforms beside
+    // the landmark are seeded below; `shift` is taken off every time again once the map is whole.
+    const shift = this._lmSeed && shut === undefined ? this._lmShift : 0;
 
     const nodes = this._nodes, nodeCount = this._nodeCount;
     for (let k = 0; k < nodeCount; k++) { const ri = nodes[k]; dist[ri] = Infinity; doorCap[ri] = 0; }
@@ -1513,7 +1618,7 @@ export class TransitSystem {
     for (let k = 0; k < roadCount; k++) {
       const ri = roads[k];
       if (doorCap[ri] === 0) continue;
-      const start = handicapped ? doorStart[ri] : 0;
+      const start = (handicapped ? doorStart[ri] : 0) + shift;
       dist[ri] = start;
       parent[ri] = -1;
       this._qPush(ri, start);
@@ -1522,9 +1627,20 @@ export class TransitSystem {
     for (let k = 0; k < fwEntry.length; k++) {
       const node = FREEWAY_SLOT * this._n + fwEntry[k];
       if (doorCap[node] === 0) continue;
-      dist[node] = 0;
+      dist[node] = shift;
       parent[node] = -1;
-      this._qPush(node, 0);
+      this._qPush(node, shift);
+    }
+    if (shift > 0) {
+      // A platform within a walk of a landmark that takes this market: riders are there `h` sooner than the walk
+      // from it to the gate would make it. Only people already on a train gain (nobody boards there: _floodRun).
+      const cost = this._cost, xH = this._xH, boardTime = this._boardTime;
+      for (const L of this._lms) for (const l of L.links) {
+        const h = xH[l.e];
+        if (!(h > 0) || doorCap[l.gate] === 0) continue;
+        const d = Math.fround(dist[l.gate] + boardTime + l.time + (cost[l.gate] + cost[l.node]) * 0.5 - h);
+        if (d < dist[l.node]) { dist[l.node] = d; parent[l.node] = l.gate; this._qPush(l.node, d); }
+      }
     }
     let count = 0;
     for (;;) {
@@ -1551,6 +1667,7 @@ export class TransitSystem {
         key[j + 1] = d; order[j + 1] = node;
       }
     }
+    if (shift > 0) { for (let k = 0; k < count; k++) dist[order[k]] -= shift; handicapped = true; }   // doors are no longer first in `order`
     if (spare) {
       // Whole: swap it in. What the field held becomes the spare for the next flood.
       spare.dist = field.dist; spare.parent = field.parent; spare.order = field.order; spare.doorCap = field.doorCap;
@@ -1567,6 +1684,7 @@ export class TransitSystem {
     const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
     const bHead = this._bHead;
     const xWalk = this._xWalk, xTag = this._xWalkTag, walkTag = this._walkTag, walkOn = this._walkOn, walkNode = this._walkNode, n = this._n;
+    const lmNode = this._lmNode, lmOn = this._lmShift > 0;
     for (;;) {
       let key: number, cur: number;
       if (this._bLive > 0) {
@@ -1607,9 +1725,11 @@ export class TransitSystem {
           const ni = xTo[e];
           const walkT = xWalk[e];
           // A walking link: fans only, off the train (ni is the platform) and in at a gate that is a door.
-          if (walkT >= 0) { if (!walkOn || xTag[e] !== walkTag || cur >= n || parent[cur] >= 0) continue; }
+          if (walkT >= 0) { if (!walkOn || (walkTag === 0 ? xTag[e] !== 0 : (xTag[e] & walkTag) === 0) || cur >= n || parent[cur] >= 0) continue; }
           // Fans who get off at a station with walking links walk: its ordinary way out is closed to them.
           else if (walkOn && walkTag === 0 && station && cur < n && walkNode[ni] === 1) continue;
+          // A platform with a head start to a landmark: nobody boards there, or a driver would gain the riders' head start by passing through the station.
+          else if (lmOn && station && cur >= n && ni < n && lmNode[cur] === 1) continue;
           const nd = Math.fround(key + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (curCost + cost[ni]) * 0.5);
           if (nd < dist[ni]) {
             dist[ni] = nd;
@@ -1695,7 +1815,8 @@ export class TransitSystem {
       const i = order[k], p = parent[i];
       if (p < 0) { out[i] = dist[i]; continue; }
       const extra = dist[i] - dist[p] - (cost[p] + cost[i]) * 0.5;
-      out[i] = out[p] + (free[p] + free[i]) * 0.5 + (extra > 0 ? extra : 0);
+      // A door's own value is its time (it may come later in `order` than a platform with a head start to it).
+      out[i] = (parent[p] < 0 ? dist[p] : out[p]) + (free[p] + free[i]) * 0.5 + (extra > 0 ? extra : 0);
     }
     return out;
   }
@@ -1917,6 +2038,7 @@ export class TransitSystem {
     if (reset) for (let k = 0; k < roadCount; k++) raw[roads[k]] = 0;
     const usePortals = this._usePortals, xHead = this._xHead;
     const walkOn = this._walkOn, walkIn = this._walkIn;
+    this._sweepLoad = doorLoad;
 
     // Farthest first: every tile a stream is handed to is nearer, so it is
     // handled later.
@@ -1931,7 +2053,7 @@ export class TransitSystem {
         doorLoad[ri] += f;
         room[ri] -= f;
         // Fans who walked in from a platform are in the seats but were never on this tile's road.
-        if (walkOn && walkIn[ri] > 0) { raw[ri] -= Math.min(raw[ri], walkIn[ri]); this._walkAt[ri] += walkIn[ri]; if (this._walkTag === 1) this._lmAt[ri] += walkIn[ri] / this._curWeight; walkIn[ri] = 0; }
+        if (walkOn && walkIn[ri] > 0) { raw[ri] -= Math.min(raw[ri], walkIn[ri]); this._walkAt[ri] += walkIn[ri]; if (this._walkTag !== 0) this._lmAt[ri] += walkIn[ri] / this._curWeight; walkIn[ri] = 0; }
         continue;
       }
 
@@ -1986,7 +2108,7 @@ export class TransitSystem {
       to[cnt] = ni; wt[cnt] = w; st[cnt] = -1; cnt++; total += w;
     }
     let parentStation = -1, parentWalk = false;
-    const walkOn = this._walkOn;
+    const walkOn = this._walkOn, lmOn = this._lmShift > 0 && this._lmSeed === false && this._lmSlot >= 0;
     for (let e = this._xHead[ri]; e >= 0; e = xNext[e]) {
       const station = xStation[e] >= 0;
       if (station && !useRail) continue;   // a station's portal is for riders; a freeway join is for everyone
@@ -1994,13 +2116,16 @@ export class TransitSystem {
       const walkT = this._xWalk[e];
       // The same rules as the flood's: a walking link is for fans getting off, into a gate that is a door;
       // and a platform with walking links has no other way out for fans.
-      if (walkT >= 0) { if (!walkOn || this._xWalkTag[e] !== this._walkTag || ri < n || parent[ni] >= 0) continue; }
+      if (walkT >= 0) { if (!walkOn || (this._walkTag === 0 ? this._xWalkTag[e] !== 0 : (this._xWalkTag[e] & this._walkTag) === 0) || ri < n || parent[ni] >= 0) continue; }
       else if (walkOn && this._walkTag === 0 && station && ri >= n && this._walkNode[ri] === 1) continue;
+      else if (lmOn && station && ri < n && ni >= n && this._lmNode[ni] === 1) continue;   // nobody boards at a platform with a head start (as the flood)
       if (ni === parent[ri]) { parentStation = xStation[e]; parentWalk = walkT >= 0; }
-      if (cnt >= to.length || !(dist[ni] < here)) continue;
-      const detour = dist[ni] + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
+      // A walking link with a head start counts as that much shorter (so its gate, a door, need not be nearer).
+      const h = lmOn && walkT >= 0 ? this._xH[e] : 0;
+      if (cnt >= to.length || !(dist[ni] - h < here)) continue;
+      const detour = dist[ni] - h + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (hereCost + cost[ni]) * 0.5 - here;
       const w = detour <= 0 ? 1 : Math.exp(-ROUTE_SPREAD * detour);
-      to[cnt] = ni; wt[cnt] = w; st[cnt] = walkT >= 0 ? WALK_IN : xStation[e]; cnt++; total += w;
+      to[cnt] = ni; wt[cnt] = w; st[cnt] = walkT >= 0 ? WALK_IN : xStation[e]; this._candLm[cnt] = h > 0 ? this._xLm[e] : -1; cnt++; total += w;
     }
     // Walkers share the gates by the room each has left, not by which is a tile nearer: a gate given more than
     // its share would send the rest round to the next one by road (_spill), and walkers load no street.
@@ -2021,6 +2146,12 @@ export class TransitSystem {
     const share = f / total;
     for (let k = 0; k < cnt; k++) {
       const amount = share * wt[k];
+      if (st[k] === WALK_IN && !(dist[to[k]] < here)) {
+        // A gate reached by a head start is not nearer, so its turn in the sweep has passed: the walkers arrive
+        // at its door here (as _sweep does at a door; they were never on its road).
+        this._lmArrive(route, this._candLm[k], to[k], amount, perTrip);
+        continue;
+      }
       flow[to[k]] += amount;
       if (st[k] === WALK_IN) { this._walkIn[to[k]] += amount; if (this._walkTag === 0) this._walkFans += amount * perTrip; }
       else if (boarding && st[k] >= 0) this._stBoard[st[k]] += amount * perTrip;
@@ -2042,7 +2173,7 @@ export class TransitSystem {
     let any = false;
     for (let k = 0; k < count; k++) {
       const door = order[k];
-      if (parent[door] >= 0) break;          // doors come first in `order` (travel time 0)
+      if (parent[door] >= 0) { if (field.handicapped) continue; break; }   // doors come first in `order` (travel time 0) unless some have a handicap
       if (bldCap[door] > 0 && -room[door] > 1e-6) { any = true; break; }
     }
     if (!any) return;
@@ -2055,7 +2186,7 @@ export class TransitSystem {
     for (let k = 0; k < roadCount; k++) onward[roads[k]] = 0;
     for (let k = 0; k < count; k++) {
       const door = order[k];
-      if (parent[door] >= 0) break;
+      if (parent[door] >= 0) { if (field.handicapped) continue; break; }
       const excess = -room[door];
       if (!(bldCap[door] > 0) || !(excess > 1e-6)) continue;
       if (!(route.dist[door] < Infinity) || route.parent[door] < 0) continue;   // no zone door to go on to, or this is one
