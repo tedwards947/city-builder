@@ -470,7 +470,7 @@ export const en: TranslationSchema = {
     marathon: {
       title: "Marathon",
       afterFair: "Waiting for the fair to end.",
-      offer: "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Pick a route, then you have {days} days to choose where the finish goes.",
+      offer: "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Draw a route, then you have {days} days to choose where the finish goes.",
       route: "{size}: {n} tiles, carrying {pct} of the city's traffic",
       size: { short: "Short", medium: "Medium", long: "Long" },
       noRoute: "No loop of roads to run on yet.",
@@ -1065,6 +1065,7 @@ export const en: TranslationSchema = {
       charge: "That cost political capital (◆): people living nearby object. It refills while residents are happy.",
       jam: "A street is jammed. The Traffic view shows where; an avenue carries four times as much.",
       fair: "Your city is big enough to host a fair! See the offer in Requests.",
+      marathon: "Your city is big enough to host a marathon! Draw the route from the offer in Requests.",
     },
     tutorial: {
       label: "Tutorial",

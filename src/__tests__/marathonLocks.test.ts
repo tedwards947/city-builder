@@ -61,7 +61,7 @@ function ring(): number[] {
   return [at(100, 20), at(120, 20), at(120, 40), at(100, 40)];
 }
 
-beforeEach(() => { registerBigEvent(MARATHON_DEF); setBigEventDebug(true); });
+beforeEach(() => { registerBigEvent(MARATHON_DEF); setBigEventDebug(false); });   // live: no debug (#1108)
 afterEach(() => { setBigEventDebug(false); });
 
 describe('a finish needs side roads', () => {

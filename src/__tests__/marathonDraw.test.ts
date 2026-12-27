@@ -37,7 +37,8 @@ const at = (x: number, y: number) => w.grid.idx(x, y);
 /** The four corners of a square of avenues from (x, y), `n` blocks a side, clockwise. */
 const square = (x: number, y: number, n: number) => [at(x, y), at(x + n * STEP, y), at(x + n * STEP, y + n * STEP), at(x, y + n * STEP)];
 
-beforeEach(() => setBigEventDebug(true));
+// Live since 2026-12-27: no ?debug=true needed.
+beforeEach(() => setBigEventDebug(false));
 afterEach(() => setBigEventDebug(false));
 
 describe('marathon: the drawn route', () => {

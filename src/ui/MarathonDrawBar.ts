@@ -1,4 +1,4 @@
-// The marathon's drawing bar (sim/marathonDraw.ts). DEBUG ONLY, as the marathon is. While the player draws a route
+// The marathon's drawing bar (sim/marathonDraw.ts). While the player draws a route
 // on the map, it says how (tap roads; drag, tap or add on the line), what the loop is now (its length and the range
 // allowed, its scenery, the prize and its parts), why it isn't allowed when it isn't, and has Undo, Clear, Suggest a
 // route, Bid and Done. The map shows the points and the loop (graphics, marathonView().draw).

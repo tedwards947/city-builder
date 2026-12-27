@@ -38,7 +38,7 @@ Times are at 1×; at 3× they take a third as long.
 - **Afterwards:** the fairground is a park. It can host again a year later for just the bid. Repeat fairs pay half the PC, so it isn't a PC farm.
 
 ## 2. Marathon (50k)
-*A puzzle about reading your own city: where should the finish line go? It needs no new buildings. Revised 2026-12-26 after test races in five cities; the owner approved building this version, debug only, and will judge it by playing. How it works in detail: docs/MARATHON_DESIGN.md.*
+*A puzzle about reading your own city: where should the finish line go? It needs no new buildings. Revised 2026-12-26 after test races in five cities; the owner approved building this version and, after playing it, shipped it to every player from 50k (2026-12-27). How it works in detail: docs/MARATHON_DESIGN.md.*
 
 - **Start:** 10% of the PC cap, and the player **draws the route** (owner, 2026-12-26: "i'd actually maybe like the player to pick a route"): tap points on the roads, and the game joins them along the streets and closes the loop. A **Suggest a route** button is there for anyone who doesn't want to draw.
 - **Length** follows from the drawing: short, medium or long, shown live, with a minimum and a maximum. Length alone doesn't change the prize: in test races a long route was no harder than a short one. Busy roads raise it (how busy the route's roads are per tile, against the city's average main road).
@@ -120,7 +120,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 3. Marathon. The owner plays it.
 4. The Games, starting with placeholder venues. The owner plays it, then the art goes in.
 
-Now that other people play the live game, each event stays behind `?debug=true` until the owner approves it. The fair can ship to everyone before the Games are ready.
+Now that other people play the live game, each event stays behind `?debug=true` until the owner approves it (`BigEventDef.debugOnly`). The fair shipped to everyone on 2026-12-25 and the marathon on 2026-12-27; the Games stay behind it.
 
 ## What to check early
 - **Several crowds at once:** use one shared event market with doors at every venue, not one market per venue. ENG3's estimate: 2–3 crowds then cost about the same as one (0.1 ms a tick), while a market each risks a stutter on a MacBook Air. Visitors then go to the nearest venue with room, which is fine.

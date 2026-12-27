@@ -11,6 +11,7 @@ import { tallyShare, tallyStuck } from '../sim/bigEvents';
 import { tallyCrowdJam, tallyFill } from '../sim/marathon';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { farmsteadAt } from '../sim/farmland';
+import { eventOn } from '../sim/eventDays';
 import { BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawsTourists, hasGateway } from '../sim/leisureTraffic';
 
@@ -186,6 +187,7 @@ export class ToastPanel {
 
     this.world = world;
     this.line.waiting = [];   // they were about the city before
+    this.startWaiting = null;
 
     // Subscribe to new world
     for (const [type, handler] of Object.entries(this.handlers)) {
@@ -195,6 +197,8 @@ export class ToastPanel {
 
   /** Whether the no-road farmstead toast has been shown (once a session). */
   private farmWarned = false;
+  /** A fair or marathon started during a stadium game: its start toast waits for the first session. */
+  private startWaiting: string | null = null;
 
   private setupHandlers(): void {
     this.handlers['buildingPlaced'] = (p: { tx: number; ty: number; kind: number }) => {
@@ -215,18 +219,32 @@ export class ToastPanel {
       if (toast) this.showToast(toast.title, toast.text, toast.type, tile(p.tx, p.ty));
     };
     // The county fair (sim/countyFair.ts on sim/bigEvents.ts).
-    // And the marathon (sim/marathon.ts; debug only): the same moments, its own words.
+    // And the marathon (sim/marathon.ts): the same moments, its own words.
     this.handlers['bigEventBid'] = (p: CityEvents['bigEventBid']) => {
       if (p.kind !== 'fair' && p.kind !== 'marathon') return;
       const days = this.world ? Math.max(0, Math.round((p.deadlineTick - this.world.tick) / BALANCE.ticksPerDay)) : 0;
       const k = p.kind === 'fair' ? 'fair' : 'marathon';
       this.showToast(t(`ui.toast.${k}BidTitle`), t(`ui.toast.${k}BidMsg`, { days }), 'info');
     };
+    // Started while a stadium game is on, the first day or wave waits for it (sim/bigEvents.ts tickBigEvents): say so,
+    // and save "they're off" for when it really begins.
+    const startToast = (kind: string, tx: number, ty: number): void => {
+      if (kind === 'fair') this.showToast(t('ui.toast.fairStartTitle'), t('ui.toast.fairStartMsg'), 'info', tile(tx, ty));
+      else if (kind === 'marathon') this.showToast(t('ui.toast.marathonStartTitle'), t('ui.toast.marathonStartMsg'), 'info', tile(tx, ty));
+    };
     this.handlers['bigEventStarted'] = (p: CityEvents['bigEventStarted']) => {
-      if (p.kind === 'fair') this.showToast(t('ui.toast.fairStartTitle'), t('ui.toast.fairStartMsg'), 'info', tile(p.tx, p.ty));
-      else if (p.kind === 'marathon') this.showToast(t('ui.toast.marathonStartTitle'), t('ui.toast.marathonStartMsg'), 'info', tile(p.tx, p.ty));
+      if (p.kind !== 'fair' && p.kind !== 'marathon') return;
+      if (this.world && eventOn(this.world)) {
+        this.startWaiting = p.kind;
+        if (p.kind === 'fair') this.showToast(t('ui.fair.title'), t('ui.fair.waitingGame'), 'info', tile(p.tx, p.ty));
+        else this.showToast(t('ui.marathon.title'), t('ui.marathon.waitGame'), 'info', tile(p.tx, p.ty));
+        return;
+      }
+      this.startWaiting = null;
+      startToast(p.kind, p.tx, p.ty);
     };
     this.handlers['bigEventSession'] = (p: CityEvents['bigEventSession']) => {
+      if (p.start && p.session === 0 && this.startWaiting === p.kind) { this.startWaiting = null; startToast(p.kind, p.tx, p.ty); return; }
       if (p.kind === 'marathon' && !p.start && p.medal && p.session + 1 < p.of) {
         // The first wave's medal, and that the finish may move in the break.
         const tal = this.world?.bigEvent?.tallies[p.session];

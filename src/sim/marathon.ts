@@ -1,9 +1,9 @@
-// The marathon (EVENTS_DESIGN.md §2; engine's design note docs/MARATHON_DESIGN.md), on sim/bigEvents.ts. DEBUG ONLY
-// until the owner approves it (BigEventDef.debugOnly): offered and biddable only with ?debug=true, and one saved in
-// a debug session is dropped on a load without it.
+// The marathon (EVENTS_DESIGN.md §2; engine's design note docs/MARATHON_DESIGN.md), on sim/bigEvents.ts. Live for
+// every player from `minPopulation` (owner, 2026-12-27).
 //
-//   OFFERED    At `minPopulation` the card offers three routes (sim/marathonRoutes.ts): short, medium and long.
-//   PREPARING  The bid pays and stores the chosen route as its tiles. `prepDays` to add a way round (a bypass, a
+//   OFFERED    At `minPopulation` the card offers it: the player draws the route on the map (sim/marathonDraw.ts) or
+//              takes a suggested one, and bids from the drawing bar.
+//   PREPARING  The bid pays and stores the drawn route as its tiles. `prepDays` to add a way round (a bypass, a
 //              freeway, rail). A course the player breaks is mended by the quickest way round, or found again.
 //   RUNNING    Two waves with a break. During a wave the course is closed SOFTLY (TrafficData.roadClosure): its
 //              tiles stay roads, and a car entering one pays `closureCost` street tiles of time, so any short detour
@@ -158,7 +158,6 @@ export const MARATHON_DEF: BigEventDef = {
   },
   boostDays: M.boostDays,
   liftRadius: 0,
-  debugOnly: true,
   doors: (world) => raceDoors(world),
   doorShares: (world, doors) => doorShares(world, doors),
   held: (world, i) => world.bigEvent?.phase === 'running' && courseSet(world).has(i),

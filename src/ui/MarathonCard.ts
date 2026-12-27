@@ -1,4 +1,4 @@
-// The marathon's card in the quest log (sim/marathon.ts on sim/bigEvents.ts). DEBUG ONLY, as the marathon is.
+// The marathon's card in the quest log (sim/marathon.ts on sim/bigEvents.ts), from `minPopulation`, as the fair's.
 //
 //   Offered    what it is, the price, and Draw a route (the drawing bar, ui/MarathonDrawBar.ts, takes over: the player
 //              draws the route on the map and bids from there), with the drawn route's length and prize if there is one.
@@ -9,7 +9,7 @@
 //   Done       the result line and, short of gold, what cost the medal.
 
 import type { World } from '../sim/World';
-import { bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn, lastingBonus, type Medal } from '../sim/bigEvents';
+import { bidBlocker, bidPcCost, bigEventDebug, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn, lastingBonus, type Medal } from '../sim/bigEvents';
 import { MARATHON, drawnPrize, canMoveFinish, cityHasStations, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
 import { marathonStats, realMinutes } from './marathonStats';
 import { draftPoints, drawnRoute } from '../sim/marathonDraw';
@@ -37,15 +37,19 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
 
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 
-/** Whether the marathon has anything to show: debug only, the city is big enough, or a marathon is under way. */
-export function marathonCardShown(world: World, debug: boolean): boolean {
-  if (!debug || !bigEventDef('marathon')) return false;
+/**
+ * Whether the marathon has anything to show: the city is big enough (never the practice town), or a marathon is under
+ * way. Nothing while its rules are debug-only (BigEventDef.debugOnly) and this is no debug session.
+ */
+export function marathonCardShown(world: World): boolean {
+  const def = bigEventDef('marathon');
+  if (!def || (def.debugOnly && !bigEventDebug())) return false;
   return world.bigEvent?.kind === 'marathon' || (!world.tutorial && world.stats.population >= MARATHON.minPopulation);
 }
 
 /** A string that changes whenever the card would draw differently. Cheap: it never works out the routes. */
-export function marathonCardSig(world: World, debug: boolean): string {
-  if (!marathonCardShown(world, debug)) return '';
+export function marathonCardSig(world: World): string {
+  if (!marathonCardShown(world)) return '';
   const def = bigEventDef('marathon')!;
   const e = world.bigEvent;
   if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${lastingBonus(world, 'marathon')?.medal}:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${draftPoints(world).join(',')}`;
@@ -94,8 +98,8 @@ export function lastingLines(world: World): string[] {
 }
 
 /** The card, or null with nothing to show. */
-export function marathonCard(world: World, act: MarathonActions, debug: boolean): HTMLElement | null {
-  if (!marathonCardShown(world, debug)) return null;
+export function marathonCard(world: World, act: MarathonActions): HTMLElement | null {
+  if (!marathonCardShown(world)) return null;
   const def = bigEventDef('marathon')!;
   const e = world.bigEvent;
   const row = el('div', 'rq-row fair-card mara-card');

@@ -84,7 +84,7 @@ describe('the marathon course', () => {
 
 describe('the marathon view', () => {
   it('follows a bid from the choice to race day, and shows nothing without one', () => {
-    setBigEventDebug(true);
+    setBigEventDebug(false);   // live since 2026-12-27: no ?debug=true needed
     const w = landWorld(96);
     for (let k = 0; k < 3; k++) for (let i = 8; i <= 80; i++) { w.setRoad(i, 10 + k * 25, ROAD_AVENUE); w.setRoad(8 + k * 30, Math.min(60, i), ROAD_AVENUE); }
     for (let x = 14; x < 66; x += 6) for (let y = 11; y < 60; y++) if (w.layers.roadClass[y * 96 + x] === 0) w.setRoad(x, y, ROAD_STREET);
