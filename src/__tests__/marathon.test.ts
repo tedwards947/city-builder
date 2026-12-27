@@ -339,6 +339,8 @@ describe('marathon race day', () => {
 
   it('runs two waves with spectators, judges them, pays, and shows the scoreboard; a save mid-race gives the same race', () => {
     town();
+    let ended: Parameters<typeof fairResult>[1] | null = null;
+    w.events.on('bigEventEnded', (p) => { ended = p as Parameters<typeof fairResult>[1]; });
     run(16);
     bidBigEvent(w, 'marathon', 'medium');
     expect(w.bigEvent!.course!.load).toBeGreaterThan(0);
@@ -383,9 +385,12 @@ describe('marathon race day', () => {
     expect(w.bigEventLog.marathon).toMatchObject({ best: w.bigEvent!.medal });
     expect(w.bigEventLog.marathon).not.toHaveProperty('course');
     expect(back.bigEventLog.marathon).toEqual(w.bigEventLog.marathon);
-    const card = fairResult(w, { kind: 'marathon', medal: w.bigEvent!.medal, pc: w.bigEvent!.pcReward, boostDays: MARATHON.boostDays, tx: 0, ty: 0 })!;
+    // The end's event carries the best medal from before this race (none), though the log already has the new one.
+    expect(ended).toMatchObject({ kind: 'marathon', medal: w.bigEvent!.medal, wasBest: null, pc: w.bigEvent!.pcReward });
+    const card = fairResult(w, ended!)!;
     expect(card.sessions.length).toBe(2);
     expect(card.medal).toBe(w.bigEvent!.medal);
+    expect(card.lasting?.text).toBe(t('ui.marathon.lastingWon.first', { pct: Math.round((MARATHON_DEF.rewards[w.bigEvent!.medal!].lasting!.shops! - 1) * 100) + '%', was: '', medal: t('ui.fair.medal.' + w.bigEvent!.medal) }));
   });
 });
 

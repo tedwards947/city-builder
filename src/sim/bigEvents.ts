@@ -672,8 +672,9 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
   } else {
     e.payoffUntil = world.tick;
   }
+  const wasBest = bestMedal(world.bigEventLog[e.kind]);   // before this medal is recorded
   recordMedal(world, e.kind, medal);
-  world.events.emit('bigEventEnded', { kind: e.kind, medal, pc: e.pcReward, boostDays: medal !== null ? def.boostDays : 0, tx: e.tx, ty: e.ty });
+  world.events.emit('bigEventEnded', { kind: e.kind, medal, wasBest, pc: e.pcReward, boostDays: medal !== null ? def.boostDays : 0, tx: e.tx, ty: e.ty });
 }
 
 /**

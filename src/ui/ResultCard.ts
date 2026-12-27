@@ -14,6 +14,8 @@ export interface ResultCardSpec {
   /** One sentence naming the medal. */
   result: string;
   sessions: readonly { label: string; medal: Medal }[];
+  /** The bonus for good, set apart above the rest of what was won: its label and one line. */
+  lasting?: { label: string; text: string };
   /** What was won, a line each. */
   won: readonly string[];
   /** What cost the most, and a word of encouragement (bronze). */
@@ -87,6 +89,11 @@ export class ResultCard {
       days.append(chip);
     }
     card.append(days);
+    if (spec.lasting) {
+      const box = el('div', 'result-lasting');
+      box.append(el('div', 'result-lasting-label', spec.lasting.label), el('div', 'result-lasting-text', spec.lasting.text));
+      card.append(box);
+    }
     for (const line of spec.won) card.append(el('div', 'result-won', line));
     if (spec.tip) card.append(el('div', 'result-tip', spec.tip));
     if (spec.cheer) card.append(el('div', 'result-cheer', spec.cheer));

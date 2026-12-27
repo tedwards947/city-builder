@@ -582,6 +582,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       allWater: "整块都是水面，无法建造。",
     },
     eventResult: {
+      forGood: "永久奖励",
       pc: "+◆ {pc}",
       spending: "{days} 天内游客消费增加。",
       spendingAndLand: "{days} 天内游客消费增加，周边地价上升。",
@@ -597,6 +598,12 @@ export const zh: DeepPartial<TranslationSchema> = {
         now: "你最好的集市成绩：{medal}奖。你每天获得的政治资本永久增加 {pct}。",
         next: "获得{medal}奖可提高到 {pct}。",
         none: "获得奖牌可带来永久奖励：每天获得更多政治资本（金牌 {gold}，银牌 {silver}，铜牌 {bronze}）。",
+      },
+      lastingWon: {
+        first: "每天获得的政治资本 +{pct}，集市场地还在时，周边地价也略有上升。",
+        better: "每天获得的政治资本从 +{was} 提高到 +{pct}，集市场地周边的地价也升得更多。",
+        same: "你保留每天 +{pct} 的政治资本。再得一次{medal}奖不会叠加。",
+        worse: "你保留{medal}奖带来的每天 +{pct} 政治资本。",
       },
       offer: "三天热闹的集市。建一座集市场地，把交通接好，再开幕。",
       price: "申办：{money} 和 ◆ {pc}。申办一定成功。",
@@ -680,6 +687,12 @@ export const zh: DeepPartial<TranslationSchema> = {
         now: "你最好的马拉松成绩：{medal}奖。全市商店的消费（包括游客）永久增加 {pct}。",
         next: "获得{medal}奖可提高到 {pct}。",
         none: "获得奖牌可带来永久奖励：全市商店的消费（包括游客）增加（金牌 {gold}，银牌 {silver}，铜牌 {bronze}）。",
+      },
+      lastingWon: {
+        first: "全市商店的消费（包括游客）增加 {pct}。",
+        better: "全市商店的消费（包括游客）增幅从 {was} 提高到 {pct}。",
+        same: "你保留全市商店消费 {pct} 的增幅。再得一次{medal}奖不会叠加。",
+        worse: "你保留{medal}奖带来的全市商店消费 {pct} 增幅。",
       },
       draw: {
         start: "绘制路线",
