@@ -47,16 +47,21 @@ export function marathonCardShown(world: World): boolean {
   return world.bigEvent?.kind === 'marathon' || (!world.tutorial && world.stats.population >= MARATHON.minPopulation);
 }
 
-/** A string that changes whenever the card would draw differently. Cheap: it never works out the routes. */
+/** A string that changes whenever the card would draw differently. Cheap: it never searches for routes (a draft is joined once per change). */
 export function marathonCardSig(world: World): string {
   if (!marathonCardShown(world)) return '';
   const def = bigEventDef('marathon')!;
   const e = world.bigEvent;
-  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${lastingBonus(world, 'marathon')?.medal}:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${draftPoints(world).join(',')}`;
-  if (e.kind !== 'marathon') return `busy:${bidBlocker(world, 'marathon')}`;
+  // No marathon yet (or another event under way, when the offer shows blocked): the price, the lasting medal and the
+  // drafted route's summary, which a bulldozed road changes with the clock stopped.
+  if (!e || e.kind !== 'marathon') {
+    const r = drawnRoute(world);
+    const route = r ? `${r.length},${r.size},${r.ok},${r.refusal},${drawnPrize(r)?.total.toFixed(2)}` : '';
+    return `o:${lastingBonus(world, 'marathon')?.medal}:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${draftPoints(world).join(',')}:${route}`;
+  }
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const near = canMoveFinish(world) ? finishLines(finishPreview(world, shownSpot(world)), cityHasStations(world)).join('|') : '';
-  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${bigSessionOn(world)}:${e.medal}:${Math.floor(world.tick / 2)}:${near}`;
+  return `${e.phase}:${day}:${cityHasStations(world)}:${finishTile(world)}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${bigSessionOn(world)}:${e.medal}:${Math.floor(world.tick / 2)}:${near}`;
 }
 
 /** The spot the card speaks of: where a drag would put the arch, else where it stands. */
