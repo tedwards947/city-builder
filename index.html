@@ -590,7 +590,12 @@
     .mara-draw-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .mara-draw-buttons .rq-show { min-height: 34px; padding: 4px 12px; }
     .mara-draw-bid:not(:disabled) { background: #2f7d5b; color: #fff; }
-    body.hud-touch .mara-draw-bar { bottom: 84px; }   /* above the music bar */
+    .mara-draw-slim .mara-draw-line { margin: 1px 0; }
+    .mara-draw-slim .mara-draw-buttons { flex-wrap: nowrap; gap: 4px; margin-top: 5px; }
+    .mara-draw-slim .mara-draw-buttons .rq-show { min-height: 34px; padding: 2px 8px; flex: 1 1 auto; white-space: nowrap; }
+    .mara-draw-slim .mara-draw-more { flex: 0 0 34px; font-weight: 700; }
+    .mara-draw-slim .mara-draw-more.on { background: rgba(125,216,192,0.25); }
+    body.hud-touch .mara-draw-bar { bottom: 84px; left: 8px; right: 8px; padding: 6px 8px; }   /* above the music bar */
     body.hud-touch.mara-drawing #toast-container { display: none; }   /* a phone: toasts would cover the bar's buttons */
     @media (max-width: 600px) {
       .rq-row.fair-card { grid-template-columns: 1fr; }

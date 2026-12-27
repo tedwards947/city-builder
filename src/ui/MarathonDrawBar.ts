@@ -10,6 +10,8 @@ import { canUndoDraft, draftPoints, drawnRoute, MARATHON_DRAW, type DrawRefusal 
 import { t } from '../i18n';
 
 export interface MarathonDrawActions {
+  /** Show or hide the details (a phone's slim bar). */
+  details?(): void;
   undo(): void;
   clear(): void;
   suggest(): void;
@@ -26,9 +28,9 @@ export function drawWhy(r: DrawRefusal | 'full'): string {
 }
 
 /** A string that changes whenever the bar would draw differently. */
-export function drawBarSig(world: World): string {
+export function drawBarSig(world: World, look: DrawBarLook = {}): string {
   const r = drawnRoute(world);
-  return `${draftPoints(world).join(',')}|${canUndoDraft(world)}|${r?.ok}|${r?.refusal}|${r?.length}|${r ? Math.round(1000 * r.scenery) : ''}|${r ? Math.round(10000 * r.load) : ''}|${bidBlocker(world, 'marathon')}`;
+  return `${look.slim}|${look.details}|${draftPoints(world).join(',')}|${canUndoDraft(world)}|${r?.ok}|${r?.refusal}|${r?.length}|${r ? Math.round(1000 * r.scenery) : ''}|${r ? Math.round(10000 * r.load) : ''}|${bidBlocker(world, 'marathon')}`;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -38,8 +40,15 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
   return e;
 }
 
+/**
+ * How the bar looks: `slim` on a phone (about 130 px: the length and prize on one line, the reason or "ready" on the
+ * next, then the buttons; how to draw, the scenery and the prize's parts behind "?"), `details` with those shown.
+ */
+export interface DrawBarLook { slim?: boolean; details?: boolean }
+
 /** The bar's contents. */
-export function drawBar(world: World, act: MarathonDrawActions): HTMLElement {
+export function drawBar(world: World, act: MarathonDrawActions, look: DrawBarLook = {}): HTMLElement {
+  if (look.slim) return slimBar(world, act, look.details === true);
   const box = el('div', 'mara-draw-body');
   const line = (s: string, cls = '') => box.appendChild(el('div', 'mara-draw-line' + (cls ? ' ' + cls : ''), s));
   const r = drawnRoute(world), pts = draftPoints(world);
@@ -69,6 +78,50 @@ export function drawBar(world: World, act: MarathonDrawActions): HTMLElement {
   button(t('ui.marathon.draw.suggest'), act.suggest);
   button(t('ui.marathon.draw.bid'), act.bid, !!r?.ok && why === null, true);
   button(t('ui.marathon.draw.done'), act.done);
+  box.append(buttons);
+  return box;
+}
+
+/** A phone's bar: two lines and one row of buttons, the rest behind "?". */
+function slimBar(world: World, act: MarathonDrawActions, details: boolean): HTMLElement {
+  const box = el('div', 'mara-draw-body mara-draw-slim');
+  const line = (s: string, cls = '') => box.appendChild(el('div', 'mara-draw-line' + (cls ? ' ' + cls : ''), s));
+  const r = drawnRoute(world), pts = draftPoints(world), p = drawnPrize(r);
+  const loop = r && r.tiles.length > 1 && r.refusal !== 'fewPoints';
+  // Line 1: what the loop is (before the first point, how to start).
+  if (pts.length === 0) line(t('ui.marathon.draw.intro'));
+  else if (!loop) line(t('ui.marathon.draw.noLoop'));
+  else line(t('ui.marathon.draw.slim', { n: r!.length, size: t('ui.marathon.size.' + (r!.size ?? 'short')), x: p ? mult(p.total) : '–' }));
+  // Line 2: why not, or ready.
+  const why = bidBlocker(world, 'marathon');
+  if (r && !r.ok && r.refusal && r.refusal !== 'fewPoints') line('⚠ ' + drawWhy(r.refusal), 'mara-draw-why');
+  else if (r?.ok) line(why === null ? t('ui.marathon.draw.ready') : t('ui.fair.blocked.' + why));
+  if (details) {
+    if (pts.length > 0) line(t('ui.marathon.draw.help'), 'mara-draw-help');
+    if (loop) {
+      line(t('ui.marathon.draw.length', { n: r!.length, size: t('ui.marathon.size.' + (r!.size ?? 'short')), min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax }), 'mara-draw-help');
+      line(t('ui.marathon.draw.scenery', { nice: pct(r!.scenic.length / Math.max(1, r!.length)), works: pct(r!.industrial.length / Math.max(1, r!.length)) }), 'mara-draw-help');
+      if (p) line(t('ui.marathon.draw.prize', { x: mult(p.total), load: mult(p.load), sc: mult(p.scenery) }), 'mara-draw-help');
+      line(t('ui.marathon.draw.prizeWhy'), 'mara-draw-help');
+    }
+  }
+  const buttons = el('div', 'mara-draw-buttons');
+  const button = (label: string, on: () => void, enabled = true, cls = '') => {
+    const b = el('button', 'rq-show' + (cls ? ' ' + cls : ''), label);
+    b.type = 'button';
+    b.disabled = !enabled;
+    b.addEventListener('click', on);
+    buttons.append(b);
+    return b;
+  };
+  button(t('ui.marathon.draw.undo'), act.undo, canUndoDraft(world));
+  button(t('ui.marathon.draw.clear'), act.clear, pts.length > 0);
+  button(t('ui.marathon.draw.suggestShort'), act.suggest);
+  button(t('ui.marathon.draw.bidShort'), act.bid, !!r?.ok && why === null, 'mara-draw-bid');
+  button(t('ui.marathon.draw.done'), act.done);
+  const more = button('?', () => act.details?.(), true, 'mara-draw-more' + (details ? ' on' : ''));
+  more.setAttribute('aria-label', t('ui.marathon.draw.details'));
+  more.setAttribute('aria-pressed', String(details));
   box.append(buttons);
   return box;
 }

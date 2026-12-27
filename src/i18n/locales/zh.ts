@@ -681,6 +681,10 @@ export const zh: DeepPartial<TranslationSchema> = {
         suggest: "推荐一条路线",
         bid: "申办这条路线",
         summary: "你的路线：{n} 格，{size}，奖励 ×{x}。",
+        slim: "{n} 格，{size} · 奖励 ×{x}",
+        suggestShort: "推荐",
+        bidShort: "申办",
+        details: "详情：绘制方法、风景和奖励",
         done: "完成",
         why: {
           noRoad: "这里没有道路。",

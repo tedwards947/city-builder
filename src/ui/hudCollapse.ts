@@ -51,6 +51,9 @@ export class HudCollapse {
   private toolsForced = false;
   /** A tool was picked for the map: on a phone the toolbar is out of the way until its button is tapped (not remembered). */
   private folded = false;
+  /** The marathon's route is being drawn: on a phone the toolbar folds away (its button brings it back; a tool ends drawing). */
+  private drawing = false;
+  private drawForced = false;
   private phoneQuery: MediaQueryList | null | undefined;
   /** Called when the player brings the toolbar back over an open pane (the pane folds out of its way). */
   onToolsBack: (() => void) | null = null;
@@ -65,6 +68,7 @@ export class HudCollapse {
     this.statsCompact = this.touch && load(STATS_KEY, true);
     document.body.classList.toggle('hud-touch', this.touch);
     toggle.addEventListener('click', () => {
+      if (this.drawing && this.phone()) { this.drawForced = !this.drawForced; this.apply(); return; }
       if (this.paneFolds()) { this.folded = false; this.toolsForced = !this.toolsForced; if (this.toolsForced) this.onToolsBack?.(); this.apply(); return; }
       if (this.folded) { this.folded = false; if (this.toolsHidden) this.setToolsHidden(false); else this.apply(); return; }
       this.setToolsHidden(!this.toolsHidden);
@@ -89,6 +93,17 @@ export class HudCollapse {
   private paneFolds(): boolean {
     return this.paneOpen && !this.toolsHidden && this.phone();
   }
+
+  /** While the marathon's route is drawn: on a phone the toolbar folds away, and comes back after. */
+  setDrawing(on: boolean): void {
+    if (on === this.drawing) return;
+    this.drawing = on;
+    this.drawForced = false;
+    this.apply();
+  }
+
+  /** A phone-sized touch screen (the marathon's drawing bar is slimmer there). */
+  phoneSized(): boolean { return this.phone(); }
 
   /** A phone-sized touch screen. */
   private phone(): boolean {
@@ -121,7 +136,7 @@ export class HudCollapse {
 
   private apply(): void {
     const body = document.body.classList;
-    const hidden = this.toolsHidden || this.folded || (this.paneFolds() && !this.toolsForced);
+    const hidden = this.toolsHidden || this.folded || (this.paneFolds() && !this.toolsForced) || (this.drawing && this.phone() && !this.drawForced);
     body.toggle('tools-hidden', hidden);
     body.toggle('stats-compact', this.statsCompact);
     const icon = hidden ? (toolIcon(this.tool) ?? 'menu') : null;
