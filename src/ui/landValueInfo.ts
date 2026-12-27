@@ -4,6 +4,7 @@
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, ZONE_C, ZONE_I } from '../sim/constants';
+import { lastingLiftAt } from '../sim/bigEvents';
 
 /** The land value band's lowest value for "good": below this a tile is held back by something. */
 export const GOOD_LAND_VALUE = 110;
@@ -59,6 +60,14 @@ export function landValueEffect(world: World, tx: number, ty: number): { mult: n
     mult: zone === ZONE_I ? null : landValueTaxMult(lv),
     drag: zone !== ZONE_I && lv < GOOD_LAND_VALUE ? landValueDrag(world, tx, ty) : null,
   };
+}
+
+/** A home or shop's land value points from the county fair's lasting lift (its best medal, while the fairground stands), or null. */
+export function landValueFair(world: World, tx: number, ty: number): { points: number; medal: string } | null {
+  const i = ty * world.grid.width + tx, L = world.layers;
+  if (L.zone[i] !== ZONE_R && L.zone[i] !== ZONE_C) return null;
+  const l = lastingLiftAt(world, tx, ty);
+  return l && l.kind === 'fair' && l.points >= 1 ? { points: Math.round(l.points), medal: l.medal } : null;
 }
 
 /**

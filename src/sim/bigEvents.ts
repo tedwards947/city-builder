@@ -28,7 +28,7 @@ import { ZONE_R } from './constants';
 import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume, onTrafficRound } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './eventDays';
-import { changePc, pcCap } from './politics';
+import { setRegenBonus, changePc, pcCap } from './politics';
 import { DAYS_PER_YEAR } from './established';
 
 export type BigEventKind = 'fair' | 'marathon';
@@ -44,11 +44,12 @@ export interface BigEventReward {
   lift: number;
   /**
    * For good, from the city's BEST medal in this kind (owner 2026-12-26: "permanent" event prizes): visitor spending
-   * × `spending`, tax from shops × `shops`, and land value + `lift` round the venue (while it stands). The short boom
+   * × `spending`, tax from shops × `shops`, the passive political capital gain × `pc`, and land value + `lift` round
+   * the venue (while it stands), fading to 0 at `radius` tiles (the kind's liftRadius if left out). The short boom
    * above runs first; the bigger of the two counts while it does. Repeats never stack; different kinds add up. Left
    * out: nothing lasting.
    */
-  lasting?: { spending: number; lift: number; shops?: number };
+  lasting?: { spending: number; lift: number; shops?: number; pc?: number; radius?: number };
 }
 
 export interface BigEventTarget { key: string; done: boolean; n?: number; need?: number }
@@ -671,10 +672,7 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
   } else {
     e.payoffUntil = world.tick;
   }
-  const rec = world.bigEventLog[e.kind];
-  const was = rec ? bestMedal(rec) : null;
-  const best = medal !== null && (was === null || MEDAL_POINTS[medal] >= MEDAL_POINTS[was]) ? medal : was;
-  world.bigEventLog[e.kind] = { tick: world.tick, medal, held: (rec?.held ?? 0) + (medal !== null ? 1 : 0), ...(best ? { best } : {}) };
+  recordMedal(world, e.kind, medal);
   world.events.emit('bigEventEnded', { kind: e.kind, medal, pc: e.pcReward, boostDays: medal !== null ? def.boostDays : 0, tx: e.tx, ty: e.ty });
 }
 
@@ -752,16 +750,58 @@ function payoffs(world: World): Payoff[] {
   return out;
 }
 
+/**
+ * Log a finished event of `kind`: its medal (null: called off), one more held if it won one, and the best medal so
+ * far, which a worse medal or a call-off never lowers (it sets the lasting bonus).
+ */
+export function recordMedal(world: World, kind: BigEventKind, medal: Medal | null): void {
+  const rec = world.bigEventLog[kind];
+  const was = bestMedal(rec);
+  const best = medal !== null && (was === null || MEDAL_POINTS[medal] >= MEDAL_POINTS[was]) ? medal : was;
+  world.bigEventLog[kind] = { tick: world.tick, medal, held: (rec?.held ?? 0) + (medal !== null ? 1 : 0), ...(best ? { best } : {}) };
+}
+
 /** The city's best medal in a kind: the record's `best`, or for a save from before it, its last medal. */
 export function bestMedal(rec: BigEventRecord | undefined): Medal | null {
   return rec ? rec.best ?? rec.medal : null;
 }
 
 /** A kind's lasting bonus now: from its best medal (nothing for a kind with no medal or no lasting prize). */
-export function lastingBonus(world: World, kind: BigEventKind): { medal: Medal; spending: number; lift: number; shops: number } | null {
+export function lastingBonus(world: World, kind: BigEventKind): { medal: Medal; spending: number; lift: number; shops: number; pc: number } | null {
   const def = defs.get(kind), medal = bestMedal(world.bigEventLog[kind]);
   const l = medal && def?.rewards[medal].lasting;
-  return medal && l ? { medal, spending: l.spending, lift: l.lift, shops: l.shops ?? 1 } : null;
+  return medal && l ? { medal, spending: l.spending, lift: l.lift, shops: l.shops ?? 1, pc: l.pc ?? 1 } : null;
+}
+
+/**
+ * The passive political capital gain × this (politics.ts regenPerTick, gains only): 1 + each kind's lasting `pc` − 1.
+ * Exactly 1 with no lasting PC bonus. It belongs to the medal: no venue needed.
+ */
+export function bigEventPcMult(world: World): number {
+  let m = 1;
+  for (const kind in world.bigEventLog) { const l = lastingBonus(world, kind as BigEventKind); if (l) m += l.pc - 1; }
+  return m;
+}
+setRegenBonus(bigEventPcMult);
+
+/** The lasting land value lift at tile (x, y) and the kind it comes from (Inspect's reason), or null with none there. */
+export function lastingLiftAt(world: World, x: number, y: number): { kind: BigEventKind; medal: Medal; points: number } | null {
+  let best: { kind: BigEventKind; medal: Medal; points: number } | null = null;
+  for (const kind in world.bigEventLog) {
+    const k = kind as BigEventKind, l = lastingBonus(world, k), def = defs.get(k);
+    if (!l || !def || !(l.lift > 0)) continue;
+    const at = standingVenue(world, def);
+    if (!at) continue;
+    const points = liftAt({ x: at.x, y: at.y, amount: l.lift, radius: def.rewards[l.medal].lasting?.radius ?? def.liftRadius }, x, y);
+    if (points > (best?.points ?? 0)) best = { kind: k, medal: l.medal, points };
+  }
+  return best;
+}
+
+/** Whether a kind's lasting lift would go with its venue (it has one now, and the venue stands): for a warning before a demolition. */
+export function lastingLiftOnVenue(world: World, kind: BigEventKind): number {
+  const l = lastingBonus(world, kind);
+  return l && l.lift > 0 ? l.lift : 0;
 }
 
 /** The middle of a kind's venue standing now (its lasting lift is there), or null with none built. Cached per map edit. */
@@ -797,7 +837,7 @@ function bonuses(world: World): { spending: number; shops: number; lift: Lift | 
     const k = kind as BigEventKind, l = lastingBonus(world, k), def = defs.get(k);
     if (!l || !def) continue;
     const had = per.get(k), at = l.lift > 0 ? standingVenue(world, def) : null;
-    const lift = at ? { x: at.x, y: at.y, amount: l.lift, radius: def.liftRadius } : null;
+    const lift = at ? { x: at.x, y: at.y, amount: l.lift, radius: def.rewards[l.medal].lasting?.radius ?? def.liftRadius } : null;
     per.set(k, { spending: Math.max(had?.spending ?? 1, l.spending), shops: Math.max(had?.shops ?? 1, l.shops), lift: (lift?.amount ?? 0) > (had?.lift?.amount ?? 0) ? lift : had?.lift ?? null });
   }
   return [...per.values()];

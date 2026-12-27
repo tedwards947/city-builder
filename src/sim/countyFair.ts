@@ -98,9 +98,12 @@ export const FAIR_DEF: BigEventDef = {
   medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
   jamRing: 8,
   rewards: {
-    gold: { pcShare: 0.3, spending: 1.5, lift: 20 },
-    silver: { pcShare: 0.2, spending: 1.25, lift: 12 },
-    bronze: { pcShare: 0.1, spending: 1.1, lift: 0 },
+    // `lasting`: for good, from the best medal (owner 2026-12-26): political capital earned a day (the passive gain)
+    // × pc, and a small land value lift within `radius` tiles of the fairground while it stands. ENG3's runs: a land
+    // lift alone changed no growth and almost no income, so the PC is the prize and the lift a visible extra.
+    gold: { pcShare: 0.3, spending: 1.5, lift: 20, lasting: { spending: 1, pc: 1.06, lift: 15, radius: 16 } },
+    silver: { pcShare: 0.2, spending: 1.25, lift: 12, lasting: { spending: 1, pc: 1.04, lift: 10, radius: 16 } },
+    bronze: { pcShare: 0.1, spending: 1.1, lift: 0, lasting: { spending: 1, pc: 1.02, lift: 5, radius: 16 } },
   },
   boostDays: F.boostDays,
   liftRadius: F.liftRadius,

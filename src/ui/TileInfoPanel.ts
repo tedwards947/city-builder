@@ -85,7 +85,9 @@ import {developedYears, isEstablished, establishedAfterYears} from "../sim/estab
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
 import {courseOf} from "../sim/marathon";
-import {landValueEffect, landValueServices} from "./landValueInfo";
+import {landValueEffect, landValueServices, landValueFair} from "./landValueInfo";
+import { lastingBonus } from '../sim/bigEvents';
+import { FAIR_DEF } from '../sim/countyFair';
 import {roadBusyText, roadFeelRows, roadFeelText, waterfrontRow, waterfrontText} from "./roadFeelInfo";
 import {studentsBuildingText, studentsHomeText, studentsLateRow} from "./studentInfo";
 
@@ -995,6 +997,11 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if (isLandmarkKind(building)) html += landmarkRows(world, tx, ty);
       if (isStadiumKind(building)) html += stadiumRows(world);
       if (building === BUILDING_FAIRGROUND && world.bigEvent?.kind === 'fair') html += fairRows(world);
+      if (building === BUILDING_FAIRGROUND) {
+        // Its lasting lift goes with it if it is demolished; the political capital stays (it belongs to the medal).
+        const fair = lastingBonus(world, 'fair');
+        if (fair && fair.lift > 0) html += `<div class="ti-detail">${t("ui.tileInfo.fairKeeps", { lift: fair.lift, r: FAIR_DEF.rewards[fair.medal].lasting?.radius ?? FAIR_DEF.liftRadius, medal: t('ui.fair.medal.' + fair.medal) })}</div>`;
+      }
       if (building === BUILDING_FARMSTEAD) html += farmsteadRows(world, tx, ty);
       if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 
@@ -1119,6 +1126,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       else det += `<div class="ti-detail">${t("ui.tileInfo.landValue", lvParams)}</div>`;
       const lvServices = landValueServices(world, tx, ty);
       if (lvServices) det += `<div class="ti-detail">${t(lvServices.points > 0 ? "ui.tileInfo.landValueServices" : "ui.tileInfo.servicesCovering", lvServices)}</div>`;
+      const lvFair = landValueFair(world, tx, ty);
+      if (lvFair) det += `<div class="ti-detail">${t("ui.tileInfo.landValueFair", { points: lvFair.points, medal: t('ui.fair.medal.' + lvFair.medal) })}</div>`;
       if (lvEffect?.drag) det += `<div class="ti-detail" style="color:#c9a">${t(`ui.tileInfo.landValueHeldBack.${lvEffect.drag}`)}</div>`;
       // What the roads and the water add to it (road hierarchy, waterfront).
       for (const row of roadFeelRows(world, tx, ty)) det += `<div class="ti-detail">${row}</div>`;

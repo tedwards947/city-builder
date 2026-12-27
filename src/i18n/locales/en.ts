@@ -70,6 +70,8 @@ export const en: TranslationSchema = {
         "Distress: {distress}/{threshold} — conditions unmet, risk of abandonment",
       landValue: "Land value: {value} ({label})",
       landValueTax: "Land value: {value} ({label}), pays {mult}× tax",
+      landValueFair: "+{points} land value from your {medal} county fair",
+      fairKeeps: "Homes and shops within {r} tiles keep +{lift} land value while it stands (your {medal} fair). Demolish it and that goes; the political capital bonus stays.",
       landValueServices: "Services covering this lot: {n} of 4 (+{points} land value)",
       servicesCovering: "Services covering this lot: {n} of 4",
       landValueIndustry: "Land value: {value} ({label}). Industry pays a fixed rate",
@@ -402,6 +404,11 @@ export const en: TranslationSchema = {
     fair: {
       title: "County fair",
       afterMarathon: "Waiting for the marathon to end.",
+      lasting: {
+        now: "Your best fair: {medal}. For good, you earn {pct} more political capital every day.",
+        next: "A {medal} medal would make it {pct}.",
+        none: "A medal brings a bonus for good: more political capital every day (gold {gold}, silver {silver}, bronze {bronze}).",
+      },
       offer: "Three busy fair days. Build a fairground, connect it well, then open the fair.",
       price: "Bid: {money} and ◆ {pc}. A bid always wins.",
       bid: "Bid",
@@ -678,6 +685,7 @@ export const en: TranslationSchema = {
       polCapital: "Political capital",
       polCapitalShort: "Pol. Capital",
       pcFull: "full",
+      pcFair: "Includes {pct} more from your {medal} county fair, for good.",
       pcSplit: "{gain} before upkeep, {upkeep} ordinance upkeep",
       pcOver: "Above the cap: {rate}",
       pcShort: "not enough political capital",

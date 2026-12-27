@@ -34,6 +34,8 @@ export interface TranslationSchema {
       distress: string;
       landValue: string;
       landValueTax: string;
+      landValueFair: string;
+      fairKeeps: string;
       landValueServices: string;
       servicesCovering: string;
       landValueIndustry: string;
@@ -286,6 +288,11 @@ export interface TranslationSchema {
     fair: {
       title: string;
       afterMarathon: string;
+      lasting: {
+        now: string;
+        next: string;
+        none: string;
+      };
       offer: string;
       price: string;
       bid: string;
@@ -557,6 +564,7 @@ export interface TranslationSchema {
       polCapital: string;
       polCapitalShort: string;
       pcFull: string;
+      pcFair: string;
       pcSplit: string;
       pcOver: string;
       pcShort: string;
