@@ -12,7 +12,7 @@
 // in a tick. Joining is a few searches over the roads per edit, cached until the points or the map change.
 
 import type { World } from './World';
-import { courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, thinLoop, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
+import { courseBusy, courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, thinLoop, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
 
 export const MARATHON_DRAW = {
   /** A drawn loop's length in road tiles: at least this (about today's short route)… */
@@ -107,8 +107,10 @@ export interface DrawnRoute {
   scenic: readonly number[];
   industrial: readonly number[];
   scenery: number;
-  /** The course's share of the city's road travel on the last traffic pass (the prize's difficulty part). */
+  /** The course's share of the city's road travel on the last traffic pass. */
   load: number;
+  /** How busy its roads are per tile against the city's average main road (the prize's busy-roads part). */
+  busy: number;
 }
 
 /** The name for a loop of `len` tiles. */
@@ -145,7 +147,7 @@ export function joinPoints(world: World, pointsIn: readonly number[]): DrawnRout
   // Repeated taps on one tile count once.
   const points = pointsIn.filter((p, k) => k === 0 || p !== pointsIn[k - 1]);
   if (points.length > 1 && points[points.length - 1] === points[0]) points.pop();
-  const base = { points: pointsIn, scenic: [] as number[], industrial: [] as number[], scenery: 0, load: 0 };
+  const base = { points: pointsIn, scenic: [] as number[], industrial: [] as number[], scenery: 0, load: 0, busy: 0 };
   const refuse = (refusal: DrawRefusal, tiles: number[], refusedAt: number[], refusedPoint?: number): DrawnRoute => {
     const s = c ? courseScenery(c, tiles) : null;
     return { ...base, tiles, ok: false, refusal, refusedAt, ...(refusedPoint !== undefined ? { refusedPoint } : {}), length: tiles.length, size: tiles.length >= D.lengthMin ? sizeOfLength(tiles.length) : null, ...(s ? { scenic: s.scenic, industrial: s.industrial, scenery: s.score } : {}) };
@@ -203,7 +205,7 @@ export function joinPoints(world: World, pointsIn: readonly number[]): DrawnRout
   const tiles = [points[0]];
   for (let k = 0; k < n; k++) for (const t of got.legs[k].slice(1, k === n - 1 ? -1 : undefined)) tiles.push(t);
   const s = courseScenery(c, tiles);
-  const done = { ...base, tiles, length: tiles.length, size: tiles.length >= D.lengthMin ? sizeOfLength(tiles.length) : null, scenic: s.scenic, industrial: s.industrial, scenery: s.score, load: courseLoad(world, tiles) };
+  const done = { ...base, tiles, length: tiles.length, size: tiles.length >= D.lengthMin ? sizeOfLength(tiles.length) : null, scenic: s.scenic, industrial: s.industrial, scenery: s.score, load: courseLoad(world, tiles), busy: courseBusy(world, tiles) };
   if (tiles.length < D.lengthMin) return { ...done, ok: false, refusal: 'short', refusedAt: [] };
   if (tiles.length > D.lengthMax) return { ...done, ok: false, refusal: 'long', refusedAt: [] };
   const thin = thinLoop(tiles, W, false);

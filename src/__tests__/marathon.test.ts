@@ -478,8 +478,8 @@ describe('marathon finish', () => {
     const k = finishIndex(w);
     expect(finishSpots(w)).toContain(k);
     expect(w.bigEvent!.finish).toBe(now[k]);                                    // written back while preparing
-    const d = Math.abs(now[k] % SIZE - at % SIZE) + Math.abs(Math.floor(now[k] / SIZE) - Math.floor(at / SIZE));
-    expect(d).toBeLessThanOrEqual(MARATHON.finishSpan + 2);
+    const dist = (t: number) => Math.abs(t % SIZE - at % SIZE) + Math.abs(Math.floor(t / SIZE) - Math.floor(at / SIZE));
+    expect(dist(now[k])).toBe(Math.min(...finishSpots(w).map((j) => dist(now[j]))));   // the nearest spot on the mended course
     const back = deserialize(serialize(w));
     expect(back.bigEvent!.finish).toBe(w.bigEvent!.finish);
     expect(finishTile(back)).toBe(finishTile(w));

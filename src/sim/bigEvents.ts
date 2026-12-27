@@ -184,9 +184,11 @@ export interface BigEventState {
   /**
    * The marathon's course: its length's name, its tiles, the share of the city's road travel it carried at the bid.
    * Drawn routes (2026-12-26) also keep the player's points and the course's scenery at the bid (−1 to 1); a course
-   * without `scenery` was bid before them and keeps the prize it was bid for.
+   * without `scenery` was bid before them and keeps the prize it was bid for. `busy` (from 2026-12-26 later): how busy
+   * its roads were per tile against the city's average main road; the prize's busy-roads part reads it (a course
+   * without it keeps the share of all traffic, `load`).
    */
-  course?: { size: 'short' | 'medium' | 'long'; tiles: number[]; load?: number; points?: number[]; scenery?: number };
+  course?: { size: 'short' | 'medium' | 'long'; tiles: number[]; load?: number; points?: number[]; scenery?: number; busy?: number };
   /**
    * The crowd rule the event was bid under (the fair: 1 = in proportion to the city, from 2026-12-26). Left out for one
    * bid before that, which keeps the crowd it was bid with, so a fair in a save never changes halfway.

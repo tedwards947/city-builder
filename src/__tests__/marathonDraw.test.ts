@@ -5,9 +5,9 @@ import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BUILDING_PARK, BUILDING_MID_PARK } from '../sim/constants';
 import { bidBigEvent, bigEventDef, setBigEventDebug, tickBigEvents } from '../sim/bigEvents';
-import { MARATHON, marathonView, setMarathonChoosing, lengthMult, sceneryMult, routePrize, loadMult, drawnPrize } from '../sim/marathon';
+import { MARATHON, marathonView, setMarathonChoosing, lengthMult, sceneryMult, routePrize, loadMult, drawnPrize, busyMult } from '../sim/marathon';
 import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, clearDraftPoints, canUndoDraft, setDraftDrag, setDraftFlash, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
-import { findMarathonRoutes, MARATHON_ROUTES, routeContext, courseScenery } from '../sim/marathonRoutes';
+import { findMarathonRoutes, MARATHON_ROUTES, routeContext, courseScenery, courseBusy } from '../sim/marathonRoutes';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
 
@@ -149,6 +149,28 @@ describe('marathon: the drawn route', () => {
     expect(p.total).toBeCloseTo(p.load * p.length * p.scenery);
   });
 
+  it('pays for busy roads by how busy they are per tile, not by the share of the whole city, so any city size can move it', () => {
+    expect(busyMult(0.5)).toBeCloseTo(0.75);                                  // half as busy as a typical main road
+    expect(busyMult(1)).toBeCloseTo(1);
+    expect(busyMult(2)).toBeCloseTo(1.5);
+    expect(busyMult(0)).toBeCloseTo(MARATHON.loadMin);
+    expect(busyMult(9)).toBeCloseTo(MARATHON.loadMax);
+    expect(routePrize(0, 100, 0, 2)).toBeCloseTo(1.5);                         // the share of all traffic no longer matters…
+    expect(routePrize(0.2, 100, 0, 0.5)).toBeCloseTo(0.75);
+    expect(routePrize(0.2, 100, 0)).toBeCloseTo(loadMult(0.2));                // …except for a course bid before busyness
+    expect(routePrize(1, MARATHON_DRAW.lengthMax, 1, 99)).toBeLessThanOrEqual(MARATHON.prizeMax);
+    town();
+    run(16);
+    const r = joinPoints(w, square(6, 6, 2));
+    expect(r.busy).toBeCloseTo(courseBusy(w, r.tiles));
+    expect(r.busy).toBeGreaterThan(0);
+    expect(drawnPrize(r)!.load).toBeCloseTo(busyMult(r.busy));
+    expect(bidBigEvent(w, 'marathon', { points: square(6, 6, 2) })).toBe(true);
+    const course = w.bigEvent!.course!;
+    expect(course.busy).toBeCloseTo(r.busy);
+    expect(bigEventDef('marathon')!.pcMult!(w, w.bigEvent!)).toBeCloseTo(routePrize(course.load ?? 0, course.tiles.length, course.scenery, course.busy));
+  });
+
   it('keeps a draft of points with move, remove and undo, and shows it to the art', () => {
     town();
     setMarathonChoosing(w, true);
@@ -243,7 +265,7 @@ describe('marathon: the drawn route', () => {
     expect(course.scenery).toBe(0);
     expect(draftPoints(w)).toEqual([]);                                      // the draft is done with
     const def = bigEventDef('marathon')!;
-    expect(def.pcMult!(w, w.bigEvent!)).toBeCloseTo(routePrize(course.load ?? 0, course.tiles.length, 0));
+    expect(def.pcMult!(w, w.bigEvent!)).toBeCloseTo(routePrize(course.load ?? 0, course.tiles.length, 0, course.busy));
     const back = deserialize(serialize(w));
     expect(back.bigEvent!.course).toEqual(course);
   });
