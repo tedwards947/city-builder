@@ -225,7 +225,7 @@ function coastLines(T: Uint8Array, kind: Uint8Array, rough: Float32Array, W: num
     for (let k = 0; k < n; k++) if (kind[pt[k]] !== SEA) { fx[k] = X[k]; fy[k] = Y[k]; }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < n; k++) {
-      const a = at(k - 3), b = at(k + 3), dx = X[b] - X[a], dy = Y[b] - Y[a], l = Math.hypot(dx, dy) || 1;
+      const a = at(k - 2), b = at(k + 2), dx = X[b] - X[a], dy = Y[b] - Y[a], l = Math.hypot(dx, dy) || 1;
       nx[k] = -dy / l; ny[k] = dx / l;
       s[k] = k === 0 ? 0 : s[k - 1] + Math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1]);
       x0 = Math.min(x0, X[k]); y0 = Math.min(y0, Y[k]); x1 = Math.max(x1, X[k]); y1 = Math.max(y1, Y[k]);
