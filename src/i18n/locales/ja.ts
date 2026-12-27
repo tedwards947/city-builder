@@ -553,7 +553,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         stationsIdle: "ゴールから歩ける距離の駅：{n}（うち{idle}駅は利用者なし）",
         few: "このゴールにたどり着ける人はわずかです。",
         noSpot: "ここには置けません。アーチは元の場所のままです。",
-        none: "ゴールを置ける場所がありません：コースには近くに脇道が2本必要です。ない場合、観客は渋滞として扱われます。",
+        none: "ゴールを置ける場所がありません：コースには近くに脇道が2本必要です。それがないと、観客は渋滞として扱われます。",
         show: "ゴールを見る",
       },
       cause: {
@@ -589,7 +589,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       marathonOffTitle: "マラソン中止",
       marathonOffMsg: "観客が立てる脇道がありませんでした。招致費は戻りません。",
       eventOn: "祭り開催中：会場と入口の道路は終了まで撤去できません。",
-      raceOn: "マラソン開催中：コースは終了まで、ゴール付近の道路はウェーブ中、撤去できません。",
+      raceOn: "マラソン開催中：コースは終了まで撤去できず、ゴール付近の道路もウェーブ中は撤去できません。",
       eventDayFans: "{wanted} 人中 {arrived} 人のファンが試合に来ました。",
       eventDayStuck: " {n} 人の住民が渋滞に巻き込まれました（◆{pc} の損失）。",
       eventDayDeclined: " {n} 軒の住宅がレベルを 1 下げました。",
