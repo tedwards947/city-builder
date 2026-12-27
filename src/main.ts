@@ -3,6 +3,7 @@ import { isAccessRoad } from './sim/roadRules';
 import { KeyPan, panKeyOf, panStep, TAP_TILES } from './input/keyPan';
 import { TILE_SIZE, Projection } from './render/Projection';
 import { isLargeBuilding } from './sim/buildingShapes';
+import { cityChanged, defineMode, onCityChange } from './app/cityScope';
 import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
@@ -255,7 +256,7 @@ if (DEBUG) {
     /** The marathon's finish arch: its map tile (−1 with none), and the drawn tile size (for finding it on screen). */
     finishTile: () => finishTile(state.world),
     /** The marathon's drawn route: its points and the joined loop (sim/marathonDraw.ts), and whether drawing is on. */
-    draft: () => ({ points: [...draftPoints(state.world)], route: drawnRoute(state.world), drawing: marathonDrawing }),
+    draft: () => ({ points: [...draftPoints(state.world)], route: drawnRoute(state.world), drawing: drawing.on }),
     tileSize: TILE_SIZE,
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
     mergeLot: (tx: number, ty: number, shape: LotShape = 'square') => mergeLot(state.world, tx, ty, true, shape),
@@ -386,6 +387,8 @@ function showClear(x: number, y: number): void {
 /** The camera as it was before the Land view, to put back on leaving (and what a save records meanwhile). */
 let beforeLand: { world: World; view: SavedView } | null = null;
 const playerView = (): SavedView => (beforeLand?.world === state.world ? beforeLand.view : viewOfCamera(camera));
+// The next city does not open in the Land view, and is not given this one's camera back.
+onCityChange(() => { beforeLand = null; landPanel.setView(false); });
 /**
  * Turning the Land view on: zoom out (if need be) to take in the land the player owns and the plots touching it,
  * so the plots on sale and their prices are on screen. A phone opens a city close in, inside the one plot owned.
@@ -519,7 +522,7 @@ if (titleUp) {
   markTitleSeen(titleStore, new Date());
 }
 /** ?debug=true only: the tour is running over the city in play, as a preview (ui/MarkerPanel.ts). */
-let tourPreview = false;
+const preview = defineMode({ stop: () => tour.stop() });
 function closeTitle(): void {
   titleUp = false;
   showcase = null;
@@ -532,23 +535,13 @@ function closeTitle(): void {
 
 /** Start playing `world`. `behindTitle`: it is only the backdrop of the title screen, which stays up. */
 /**
- * Drop a touch plan waiting for ✓ (its undo step is still open). Anything that runs a command, or swaps the city,
- * calls this first, so the plan is never folded into someone else's step or taken back against another city.
- * Set once the input controller exists (startGame runs before that, with nothing waiting).
- */
-let dropAim: () => void = () => {};
-/** Ends drawing the marathon's route (set where the drawing is; a no-op before): a city loaded mid-draw starts with no drawing mode on. */
-let endDrawing: () => void = () => {};
-/**
  * `view`: the camera view the city was saved with (persistence/savedView.ts), for the player's own loaded cities
  * only; none (a new city, the tutorial, the showcase, an old save) centres the map as before.
  */
 function startGame(world: World, behindTitle = false, view: SavedView | null = null): void {
-  dropAim();
-  endDrawing();
+  cityChanged();                                // every mode stops while the old city is still the one in play (app/cityScope.ts)
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
-  if (tourPreview) { tourPreview = false; tour.stop(); }
   if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event under way in the save carries on (a debug-only kind only with ?debug=true)
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
@@ -593,7 +586,6 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
     const end = roadEnds.get(world);
     if (end !== undefined) requestAnimationFrame(() => { if (state.world === world) showRoadEnd(world, end); });
   }
-  landPanel.setView(false);
   tutorial.attach(world, camera);
   document.getElementById('hint')?.classList.remove('hidden');
   if (!behindTitle) {
@@ -701,7 +693,7 @@ const TIP_CLICK: Partial<Record<TipId, () => void>> = {
   marathon: () => { if (!requestLog.isOpen) togglePanel('requests'); },
 };
 const tips = new Tips(titleStore, (id) => toastPanel.showToast(t(id === 'fair' ? 'ui.fair.title' : id === 'marathon' ? 'ui.marathon.title' : 'ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
-  { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp && !marathonDrawing);   // no tips while drawing the marathon's route
+  { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp && !drawing.on);   // no tips while drawing the marathon's route
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
 // The city the zone setting was last chosen for. Checked each frame: the first city starts before the toolbar exists.
@@ -959,7 +951,14 @@ function showFinishTip(): void {
 // closes the Requests panel and puts the drawing bar up: a tap on a road adds a point (on the loop's line, a point
 // there, between the two it joins), a press on a point picks it up to move it (a tap on it removes it), a drag
 // anywhere else pans and two fingers zoom as ever. A refused point says why beside it for a moment.
-let marathonDrawing = false;
+const drawing = defineMode({ stop: () => {
+  document.body.classList.remove('mara-drawing');
+  hudCollapse.setDrawing(false);
+  drawBarEl.hidden = true;
+  drawTip.hidden = true;
+  setDraftDrag(state.world, null);
+  setDraftFlash(state.world, null);
+} });
 const drawBarEl = document.createElement('div');
 drawBarEl.className = 'mara-draw-bar';
 drawBarEl.id = 'mara-draw-bar';
@@ -991,7 +990,7 @@ let suggestNext = 0;
 function startDrawing(): void {
   requestLog.close();
   setTool('none');
-  marathonDrawing = true;
+  drawing.start();
   document.body.classList.add('mara-drawing');
   hudCollapse.setDrawing(true);
   drawBarShown = '';
@@ -1036,16 +1035,6 @@ function showDrawn(tiles: readonly number[]): void {
   camera.y = at.y - (area.top + area.bottom) / (2 * camera.zoom);
   state.world.grid.markDirty(0, 0);
 }
-function stopDrawing(): void {
-  marathonDrawing = false;
-  document.body.classList.remove('mara-drawing');
-  hudCollapse.setDrawing(false);
-  drawBarEl.hidden = true;
-  drawTip.hidden = true;
-  setDraftDrag(state.world, null);
-  setDraftFlash(state.world, null);
-}
-endDrawing = () => { if (marathonDrawing) stopDrawing(); };
 const drawActions = {
   details: () => { drawDetails = !drawDetails; },
   undo: () => { undoDraft(state.world); },
@@ -1056,13 +1045,13 @@ const drawActions = {
   },
   bid: () => {
     state.scheduler.finishTick();
-    if (bidBigEvent(state.world, 'marathon', { points: [...draftPoints(state.world)] })) stopDrawing();
+    if (bidBigEvent(state.world, 'marathon', { points: [...draftPoints(state.world)] })) drawing.stop();
   },
-  done: () => stopDrawing(),
+  done: () => drawing.stop(),
 };
 /** The drawing bar, redrawn when what it says changes. */
 function updateDrawBar(): void {
-  if (!marathonDrawing) return;
+  if (!drawing.on) return;
   const look = { slim: hudCollapse.phoneSized(), details: drawDetails };
   const sig = drawBarSig(state.world, look);
   if (sig !== drawBarShown) { drawBarShown = sig; drawBarEl.replaceChildren(drawBar(state.world, drawActions, look)); }
@@ -1080,7 +1069,7 @@ function drawPointAt(sx: number, sy: number, touch: boolean): number {
   return best;
 }
 input.tapHook = (tile) => {
-  if (!marathonDrawing) return false;
+  if (!drawing.on) return false;
   const w = state.world, W = w.grid.width, at = tile.ty * W + tile.tx;
   // On the loop's line (within a tile): a point there, between the two points it joins.
   const r = drawnRoute(w);
@@ -1102,7 +1091,7 @@ input.tapHook = (tile) => {
 };
 input.grab = (sx, sy, touch) => {
   const w = state.world;
-  if (marathonDrawing) {
+  if (drawing.on) {
     const k = drawPointAt(sx, sy, touch);
     if (k < 0) return null;   // a tap adds a point, a drag pans
     const W = w.grid.width, H = w.grid.height, start = draftPoints(w)[k];
@@ -1156,15 +1145,14 @@ const markerPanel = DEBUG ? new MarkerPanel({
   camera,
   placing: () => currentTool === 'focus',
   setPlacing: (on) => setTool(on ? 'focus' : 'none'),
-  touring: () => tourPreview,
+  touring: () => preview.on,
   setTouring: (on) => {
-    tourPreview = on;
-    if (on) tour.start(performance.now()); else tour.stop();
+    if (on) { preview.start(); tour.start(performance.now()); } else { preview.stop(); tour.stop(); }
   },
 }) : null;
 if (DEBUG) {
   input.markerZoom = () => markerZoomOf(camera);
-  const stopPreview = (): void => { if (tourPreview) { tourPreview = false; tour.stop(); } };
+  const stopPreview = (): void => preview.stop();
   canvas.addEventListener('pointerdown', stopPreview, true);
   canvas.addEventListener('wheel', stopPreview, { capture: true, passive: true });
 }
@@ -1190,6 +1178,7 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
   arrival = { x0: place.x0, y0: place.y0, x1: place.x1, y1: place.y1, at: performance.now(), tiles: clusterTiles(place, state.world.grid.width) ?? undefined };
 }
 toastPanel.onGo = focusArea;
+onCityChange(() => { arrival = null; });   // the place jumped to is in the old city
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
 // The big events' cards in the quest log: the county fair (ui/FairCard.ts, sim/countyFair.ts) and the marathon
 // (ui/MarathonCard.ts, sim/marathon.ts).
@@ -1223,6 +1212,7 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerleave', () => { pointer.inside = false; });
 // The tutorial's run-the-clock card: since when the game has been paused (null: running).
 let pausedSince: number | null = null;
+onCityChange(() => { pausedSince = null; });
 // The tutorial's "click a home" step: a click (not a drag) with Inspect on a home tile.
 let pressAt: { x: number; y: number } | null = null;
 canvas.addEventListener('pointerdown', (e) => { pressAt = { x: e.clientX, y: e.clientY }; });
@@ -1283,7 +1273,7 @@ function areaHighlights(now: number): AreaHighlight[] {
 // Touch (mobile audit A2): every pane gets a 44 px ×, and a tap on the map closes the open Budget, Ordinances or
 // Requests pane and does nothing else (it must not place or paint what is under the finger).
 // Touch: a tap with a building tool, or a finished drag, only aims; ✓ places it, ✗ drops it (input.aim, src/ui/AimConfirm.ts).
-dropAim = () => { input.cancelAim(); };
+onCityChange(() => { input.cancelAim(); });   // before the swap: the plan is taken back from the city it was painted on
 // Touches anywhere on the page (a finger on ✓, ✗, a pane): a finger on the map while one is down is half of a two-finger
 // gesture. The set is cleared whenever a lost "up" could have left an entry behind (src/input/pageTouches.ts).
 {
@@ -1303,6 +1293,11 @@ dropAim = () => { input.cancelAim(); };
 }
 // ✗ drops the aim and an Auto road's start with it (the start's marker is part of the same plan).
 const aimConfirm = new AimConfirm(document.body, () => input.confirmAim(), () => { input.cancelAim(); input.cancelAutoRoad(); });
+/**
+ * Drop a touch plan waiting for ✓ (its undo step is still open). Anything that runs a command calls this first, so the
+ * plan is never folded into someone else's step. (A city change drops it too, above.)
+ */
+function dropAim(): void { input.cancelAim(); }
 /** Undo and redo first drop a plan waiting for ✓ (that is the "undo" a finger expects of it). */
 function undo(): void { if (input.cancelAim()) return; sfx.undo(state.history.canUndo); const why = state.history.undo(); if (why) notifyRejected(why); }
 function redoStep(): void { input.cancelAim(); sfx.redo(state.history.canRedo); redo(); }
@@ -1488,7 +1483,7 @@ function setUnderground(on: boolean): void {
 
 function setTool(tool: Tool): void {
   { const lm = landmarkToolKind(tool); if (!DEBUG && lm !== undefined && !landmarkReleased(lm)) return; }   // unreleased landmarks: ?debug=true only
-  if (tool !== 'none' && marathonDrawing) stopDrawing();   // a tool ends drawing the marathon's route (the draft stays: Keep drawing)
+  if (tool !== 'none') drawing.stop();   // a tool ends drawing the marathon's route (the draft stays: Keep drawing)
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
@@ -1601,7 +1596,7 @@ window.addEventListener('keydown', (e) => {
   // started in auto mode is abandoned, and with nothing left to cancel the
   // tool goes back to View.
   if (key === 'escape') {
-    if (marathonDrawing) { stopDrawing(); return; }
+    if (drawing.on) { drawing.stop(); return; }
     if (toolbar.closeFlyout()) return;
     if (closeOpenPane()) return;
     if (landPanel.view) { landPanel.setView(false); return; }
@@ -1627,7 +1622,7 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (key === 'z' && !e.altKey) {
       e.preventDefault();
-      if (marathonDrawing && !e.shiftKey) undoDraft(state.world);   // drawing a route: undo the last point
+      if (drawing.on && !e.shiftKey) undoDraft(state.world);   // drawing a route: undo the last point
       else if (e.shiftKey) redoStep();
       else undo();
     } else if (key === 'y' && e.ctrlKey && !e.shiftKey && !e.altKey) {
@@ -1839,7 +1834,7 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   if (governor.live(now) || now - coveredAt > 250) { coveredAt = now; covered = !!document.querySelector('.modal:not(.hidden)'); }
   // Also while the renderer has pictures left to make (hasWork): they are made a few a frame.
   const moving = keyPanning || camera.x !== drawn.x || camera.y !== drawn.y || camera.zoom !== drawn.zoom
-    || ((titleUp || tourPreview) && tour.gliding(now)) || renderer.hasWork();   // the tour rests still for seconds at each spot: only its flights are live
+    || ((titleUp || preview.on) && tour.gliding(now)) || renderer.hasWork();   // the tour rests still for seconds at each spot: only its flights are live
   // Chunks the simulation dirtied count only once no tick is in hand: a tick spread over several frames would
   // otherwise draw the map 2–4 times a tick, each time partway through (ENGINEER 3's 1× audit, 2026-12-14: a
   // 100k city went from 8.6 to 6.3 draws a second, CPU from 52 to 42%). Growth shows when its tick ends (w.tick
@@ -1853,7 +1848,7 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   const fps = reduceAnimation() ? Math.min(asked, SAVER_FPS) : asked;   // Menu › Reduce animation
   // Stopped, and nothing else that goes by the clock: the governor lets the loop sleep (no heartbeat draws, a
   // look round a second) once the view has rested a moment. An edit waiting for its autosave keeps it awake.
-  const still = state.scheduler.stopped && !titleUp && !tourPreview && !tutorial.active && !autosave.editPending;
+  const still = state.scheduler.stopped && !titleUp && !preview.on && !tutorial.active && !autosave.editPending;
   return { moving, changed, fps, covered, still };
 }
 
@@ -1966,7 +1961,7 @@ function runFrame(now: number): void {
     state.seenChanges = state.history.changes;
     if (state.scheduler.stopped) refreshCoverage(state.world, state.sim);
   }
-  if (titleUp || tourPreview) tour.update(now);
+  if (titleUp || preview.on) tour.update(now);
   if (titleUp && showcase) keepShowcase();
   if ((tutorial.active || isPractice(state.world)) && !titleUp) {
     // "Press ▶" is for someone left paused a while, not for a pause to build.
@@ -2154,18 +2149,6 @@ function runFrame(now: number): void {
       }
     }
   }
-  // A street that would end at a freeway's way in looks joined and is not: while it is locked, say so before it is paid for.
-  if (hoverTile && roadClassForTool(currentTool) !== undefined && !allUnowned) {
-    const opens = (roadPreview?.tiles ?? [hoverTile]).map((p) => lockedMouthBeside(state.world, p.tx, p.ty)).find((n) => n > 0);
-    if (opens) {
-      const note = t('ui.toast.freewayLockedShort', { n: opens.toLocaleString('en-US') });
-      if (roadPreview) { if (!roadPreview.pc?.note) roadPreview.pc = { ...(roadPreview.pc ?? { text: '', ok: true }), note }; }
-      else if (!pcPreview?.note) {
-        pcPreview ??= { at: hoverTile, rings: [], tints: [], label: '', ok: true, money: toolPrice(currentTool).cost };
-        Object.assign(pcPreview, { note, warning: true });
-      }
-    }
-  }
   // Seats and beds on the map while placing a school or hospital, or looking at one.
   let seatView: { kind: number; gained: readonly number[] } | null = null;
   if (serviceKind !== undefined && hasCapacity(serviceKind)) {
@@ -2191,7 +2174,7 @@ function runFrame(now: number): void {
   // Behind the title: the city alone, with no pointer marks, badges or guides.
   if (titleUp) renderer.render(state.world, camera, { now, bare: true, smooth: tour.active });
   else renderer.render(state.world, camera, {
-    smooth: tourPreview && tour.active, speed: state.scheduler.stopped ? 0 : state.scheduler.speed,
+    smooth: preview.on && tour.active, speed: state.scheduler.stopped ? 0 : state.scheduler.speed,
     seatView,
     pcPreview,
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
@@ -2262,8 +2245,8 @@ function updatePanels(now: number): void {
   // The marathon's route choice is open while its offer shows in the open Requests panel, and while the player draws
   // a route (the art draws the draft then).
   const biddable = (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world);
-  if (marathonDrawing && !biddable) stopDrawing();   // bid for, or another event came first
-  const choosingNow = (requestLog.isOpen || marathonDrawing) && biddable;
+  if (!biddable) drawing.stop();   // bid for, or another event came first
+  const choosingNow = (requestLog.isOpen || drawing.on) && biddable;
   setMarathonChoosing(state.world, choosingNow);
   updateDrawBar();
   if (!choosingNow && marathonChoosing && overlay !== 'land') camera.zoomFloor = 0.25;

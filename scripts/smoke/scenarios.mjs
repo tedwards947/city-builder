@@ -48,7 +48,7 @@ const PROBE = `(() => {
 
 /** The driving helpers for one page. */
 function driver(p, ctx, lang) {
-  const note = async (name) => { await p.wait(900); ctx.log.push('## ' + name, await p.js('__probe()')); };
+  const note = async (name, ms = 900) => { await p.wait(ms); ctx.log.push('## ' + name, await p.js('__probe()')); };
   const missing = (what) => ctx.log.push('MISSING ' + what);
   const rectOf = (expr) => p.js(`(() => { const e = ${expr}; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect();
     return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })()`);
@@ -89,7 +89,7 @@ function driver(p, ctx, lang) {
     return false;
   };
   /** Load a save file the way the player does (the Load dialog's file input), saying yes to replacing the city. */
-  const load = async (file) => {
+  const load = async (file, ms = 1500) => {
     const replaced = `__city.world !== window.__was`, asked = `!document.getElementById('tutorial-modal').classList.contains('hidden')`;
     await p.setFile('#save-load-modal input[type=file]', join(ctx.repo, file));
     await settle(`${replaced} || ${asked}`);
@@ -97,7 +97,7 @@ function driver(p, ctx, lang) {
     if (!await settle(replaced)) missing('load ' + file);
     await p.js(`void (window.__was = __city.world)`);
     await sleep(200);
-    await p.wait(1500);
+    await p.wait(ms);
   };
   const start = async () => {
     await p.goto(`${ctx.url}?debug=true&music=off&sfx=off&lang=${lang}`);
@@ -241,15 +241,17 @@ async function loadInTheMiddle(d) {
       if (!p.touch) { await p.key('2'); const [x, y] = await d.centre(); await p.click(x, y); await p.move(x + 90, y + 40); }
     },
     'a plan waiting': async () => { await d.toolbar('clear'); const [x, y] = await d.centre(); await p.click(x, y); },
-    'an outline after a jump': async () => { await d.toolbar('requests'); await d.press(`document.querySelector('#request-log .rq-row')`, 'a request row'); },
+    'an outline after a jump': async () => { await d.toolbar('requests'); await d.press(`document.querySelector('#request-log .rq-row:not(.fair-card) .rq-show')`, 'a request to show on the map'); },
   };
   let n = 0;
   for (const [name, enter] of Object.entries(modes)) {
     await d.load(n % 2 ? OTHER : SMALL);
     await enter();
-    await d.note('in the middle of ' + name);
-    await d.load(n % 2 ? SMALL : OTHER);
-    await d.note('another city loaded: after ' + name);
+    // The outline fades in under three seconds: no time to spare on either side of the load.
+    const brief = name.startsWith('an outline');
+    await d.note('in the middle of ' + name, brief ? 100 : 900);
+    await d.load(n % 2 ? SMALL : OTHER, brief ? 100 : 1500);
+    await d.note('another city loaded: after ' + name, brief ? 100 : 900);
     const [x, y] = await d.centre();
     await p.move(x + 30, y + 30);
     await d.note('pointer moved: after ' + name);
