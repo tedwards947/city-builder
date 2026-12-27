@@ -95,14 +95,13 @@ import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
-import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
-import { marathonCard, marathonCardSig, marathonCardShown, finishLines } from './ui/MarathonCard';
+import { marathonCardShown, finishLines } from './ui/MarathonCard';
+import { anyEventCardShown, eventCards, eventCardsSig, eventResult, eventUi, heldKeyFor, type EventHost } from './ui/events';
 import { drawBar, drawBarSig, drawWhy } from './ui/MarathonDrawBar';
 import { addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, draftPoints, drawnRoute, suggestDraft, setDraftDrag, setDraftFlash, clearDraftPoints, snapPoint, MARATHON_DRAW } from './sim/marathonDraw';
 import type { RouteSize } from './sim/marathonRoutes';
 import { setMarathonChoosing, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations, marathonView } from './sim/marathon';
 import { dragHeight } from './render/clay/marathonDrag';
-import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
 import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
@@ -422,7 +421,7 @@ const unlockNews = new UnlockNews();
 const resultCard = new ResultCard();
 let resultsOf: World | null = null;
 const onEventEnded = (p: unknown): void => {
-  const spec = resultsOf && !toastPanel.quiet ? fairResult(resultsOf, p as CityEvents['bigEventEnded']) : null;
+  const spec = resultsOf && !toastPanel.quiet ? eventResult(resultsOf, p as CityEvents['bigEventEnded']) : null;
   if (spec) resultCard.show(spec);
 };
 function watchResults(world: World): void {
@@ -686,14 +685,13 @@ const tutorial = new Tutorial({
   onBack: () => void backToMyCity(),
 });
 const checklist = new ChecklistCard(titleStore);
-// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked, the fair's and the marathon's the Requests panel they are in.
-const TIP_CLICK: Partial<Record<TipId, () => void>> = {
-  jam: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); },
-  fair: () => { if (!requestLog.isOpen) togglePanel('requests'); },
-  marathon: () => { if (!requestLog.isOpen) togglePanel('requests'); },
-};
-const tips = new Tips(titleStore, (id) => toastPanel.showToast(t(id === 'fair' ? 'ui.fair.title' : id === 'marathon' ? 'ui.marathon.title' : 'ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
-  { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp && !drawing.on);   // no tips while drawing the marathon's route
+// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked, an event's the Requests panel it is in.
+const openRequestLog = (): void => { if (!requestLog.isOpen) togglePanel('requests'); };
+const tipClick = (id: TipId): (() => void) | undefined => id === 'jam' ? () => { if (overlay !== 'traffic') toggleOverlay('traffic'); } : eventUi(id) && openRequestLog;
+const tips = new Tips(titleStore, (id) => {
+  const event = eventUi(id)?.tip;
+  toastPanel.showToast(event ? event.title() : t('ui.tips.title'), event ? event.text() : t('ui.tips.' + id), 'info', undefined, { ms: 20000, full: true, keep: true, onClick: tipClick(id) });
+}, () => !titleUp && !drawing.on);   // no tips while drawing the marathon's route
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
 // The city the zone setting was last chosen for. Checked each frame: the first city starts before the toolbar exists.
@@ -899,7 +897,7 @@ function notifyRejected(reason: FailReason): void {
   }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? (state.world.bigEvent?.kind === 'marathon' ? 'ui.toast.raceOn' : 'ui.toast.eventOn') : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
+    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
     'warning',
   );
 }
@@ -1180,28 +1178,15 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 toastPanel.onGo = focusArea;
 onCityChange(() => { arrival = null; });   // the place jumped to is in the old city
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
-// The big events' cards in the quest log: the county fair (ui/FairCard.ts, sim/countyFair.ts) and the marathon
-// (ui/MarathonCard.ts, sim/marathon.ts).
-requestLog.extraCard = {
-  sig: (w) => fairCardSig(w) + '#' + marathonCardSig(w),
-  card: (w) => {
-    const fair = fairCard(w, {
-      bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
-      place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
-      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
-    });
-    const marathon = marathonCard(w, {
-      draw: () => startDrawing(),
-      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
-      show: (x, y) => showClear(x, y),
-    });
-    if (!marathon) return fair;
-    if (!fair) return marathon;
-    const both = document.createElement('div');
-    both.append(fair, marathon);
-    return both;
-  },
+// The big events' cards in the quest log (ui/events).
+const eventHost: EventHost = {
+  bid: (kind, choice) => { state.scheduler.finishTick(); bidBigEvent(state.world, kind, choice); },
+  start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+  place: (tool) => { requestLog.close(); setTool(tool); hudCollapse.toolInUse(); },
+  draw: () => startDrawing(),
+  show: (x, y) => showClear(x, y),
 };
+requestLog.extraCard = { sig: eventCardsSig, card: (w) => eventCards(w, eventHost) };
 
 // Where the pointer is over the map, for outlining the request whose badge it is on.
 const pointer = { x: 0, y: 0, inside: false };
@@ -2241,7 +2226,7 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world);
+  requestLogState.extra = anyEventCardShown(state.world);
   // The marathon's route choice is open while its offer shows in the open Requests panel, and while the player draws
   // a route (the art draws the draft then).
   const biddable = (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world);

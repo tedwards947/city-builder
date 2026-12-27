@@ -32,9 +32,8 @@ function lastingResult(def: BigEventDef, key: 'fair' | 'marathon', medal: Medal,
 }
 const share = (k: number) => Math.round((k - 1) * 100) + '%';
 
-/** Null for another event, or a fair called off (its toast says why). The marathon's card: marathonResult. */
+/** Null for another event, or a fair called off (its toast says why). The marathon's card: marathonResult. Both reached through ui/events. */
 export function fairResult(world: World, p: CityEvents['bigEventEnded']): ResultCardSpec | null {
-  if (p.kind === 'marathon') return marathonResult(world, p);
   const e = world.bigEvent, def = bigEventDef('fair');
   if (p.kind !== 'fair' || p.medal === null || !e || !def) return null;
   const medal = p.medal as keyof typeof def.rewards;

@@ -32,7 +32,7 @@ import { farmsteadAt } from '../sim/farmland';
 import { ownedMask, plotAt, plotPrice } from '../sim/annex';
 import { groundAt, GROUND_FARMLAND, GROUND_FOREST, GROUND_DESERT, GROUND_GRASS, GROUND_SCRUB } from '../sim/countryside';
 import { countryside, C_ROAD, C_YARD, C_FIELD, C_DULL, C_PASTURE, C_SAND, C_SCRUB, C_LANE, C_DRIVE, FARM_KINDS, FIELD } from '../render/countryside';
-import { fairStats } from './fairStats';
+import { eventStats, eventUis } from './events';
 import type { Medal } from '../sim/bigEvents';
 import { medalParts } from './medalText';
 import { attractionAt, hasGateway, lacksLeisure, leisureReachAt } from '../sim/leisureTraffic';
@@ -84,10 +84,7 @@ import {districtPlainLine} from "./districtLine";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
-import {courseOf} from "../sim/marathon";
-import {landValueEffect, landValueServices, landValueFair} from "./landValueInfo";
-import { lastingBonus } from '../sim/bigEvents';
-import { FAIR_DEF } from '../sim/countyFair';
+import {landValueEffect, landValueServices} from "./landValueInfo";
 import {roadBusyText, roadFeelRows, roadFeelText, waterfrontRow, waterfrontText} from "./roadFeelInfo";
 import {studentsBuildingText, studentsHomeText, studentsLateRow} from "./studentInfo";
 
@@ -433,9 +430,20 @@ function landmarkRows(world: World, tx: number, ty: number): string {
   return html;
 }
 
-/** A big event's live rows (the county fair on its fairground, the marathon on its course): the day or wave, the crowd, the score so far and the medals won. */
-function fairRows(world: World): string {
-  const s = fairStats(world);
+/** What the big events have to say about tile i (ui/events): the live numbers where they belong, and a line of their own. */
+export function eventRows(world: World, i: number, building: number): string {
+  let html = "";
+  for (const ui of eventUis()) {
+    const at = ui.inspect?.(world, i, building);
+    if (at?.live) html += liveRows(world);
+    if (at?.note) html += `<div class="ti-detail">${at.note}</div>`;
+  }
+  return html;
+}
+
+/** A big event's live rows: the day or wave, the crowd, the score so far and the medals won. */
+function liveRows(world: World): string {
+  const s = eventStats(world);
   if (!s) return "";
   const inColour = (text: string, won: readonly Medal[]): string => medalParts(text, won, (m) => t("ui.fair.medal." + m)).map((p) => p.medal ? `<span class="medal-word medal-${p.medal}">${p.text}</span>` : p.text).join("");
   let html = `<div class="ti-detail" style="color:#e8b030;font-weight:bold">${s.head}</div>`;
@@ -996,12 +1004,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       html += attractionRows(world, tx, ty, building);
       if (isLandmarkKind(building)) html += landmarkRows(world, tx, ty);
       if (isStadiumKind(building)) html += stadiumRows(world);
-      if (building === BUILDING_FAIRGROUND && world.bigEvent?.kind === 'fair') html += fairRows(world);
-      if (building === BUILDING_FAIRGROUND) {
-        // Its lasting lift goes with it if it is demolished; the political capital stays (it belongs to the medal).
-        const fair = lastingBonus(world, 'fair');
-        if (fair && fair.lift > 0) html += `<div class="ti-detail">${t("ui.tileInfo.fairKeeps", { lift: fair.lift, r: FAIR_DEF.rewards[fair.medal].lasting?.radius ?? FAIR_DEF.liftRadius, medal: t('ui.fair.medal.' + fair.medal) })}</div>`;
-      }
+      html += eventRows(world, world.grid.idx(tx, ty), building);
       if (building === BUILDING_FARMSTEAD) html += farmsteadRows(world, tx, ty);
       if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 
@@ -1040,7 +1043,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
             ? "roads.avenue"
             : "roads.highway";
       html += `<div class="ti-type">${t(roadKey)}</div>`;
-      if (courseOf(world)?.includes(i)) html += fairRows(world);   // the marathon's course: the race's live numbers (ui/fairStats.ts)
+      html += eventRows(world, i, 0);
       html += `<div class="ti-detail">${t("ui.tileInfo.network", {id: netId})}</div>`;
       html += `<div class="ti-detail" style="color:${congColor}">${t("ui.tileInfo.congestion", throughLoadParams(cars, carCap))}</div>`;
       // A road over capacity says who is on it and where they are going (ui/jamInfo.ts).
@@ -1126,8 +1129,10 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       else det += `<div class="ti-detail">${t("ui.tileInfo.landValue", lvParams)}</div>`;
       const lvServices = landValueServices(world, tx, ty);
       if (lvServices) det += `<div class="ti-detail">${t(lvServices.points > 0 ? "ui.tileInfo.landValueServices" : "ui.tileInfo.servicesCovering", lvServices)}</div>`;
-      const lvFair = landValueFair(world, tx, ty);
-      if (lvFair) det += `<div class="ti-detail">${t("ui.tileInfo.landValueFair", { points: lvFair.points, medal: t('ui.fair.medal.' + lvFair.medal) })}</div>`;
+      for (const ui of eventUis()) {
+        const line = ui.landValueLine?.(world, tx, ty);
+        if (line) det += `<div class="ti-detail">${line}</div>`;
+      }
       if (lvEffect?.drag) det += `<div class="ti-detail" style="color:#c9a">${t(`ui.tileInfo.landValueHeldBack.${lvEffect.drag}`)}</div>`;
       // What the roads and the water add to it (road hierarchy, waterfront).
       for (const row of roadFeelRows(world, tx, ty)) det += `<div class="ti-detail">${row}</div>`;

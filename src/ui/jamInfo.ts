@@ -7,7 +7,7 @@
 
 import type { World } from '../sim/World';
 import { ROAD_NONE } from '../sim/constants';
-import { bigEventDef, bigEventVenue } from '../sim/bigEvents';
+import { bigEventDef, bigEventVenue, type BigEventKind } from '../sim/bigEvents';
 import { eventOn } from '../sim/eventDays';
 import { shownRoadLoad, type TrafficData, type TrafficMarket } from '../sim/TrafficData';
 import { t } from '../i18n';
@@ -21,7 +21,7 @@ const ENTRANCE_STEPS = 3;
 /** The share of the trips that must reach their door that close for "this entrance is full". */
 const ENTRANCE_SHARE = 0.5;
 
-type MarketName = 'jobs' | 'shopping' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event' | 'fair' | 'marathon' | 'students' | 'campus';
+type MarketName = 'jobs' | 'shopping' | 'goods' | 'exports' | 'visitors' | 'leisure' | 'event' | BigEventKind | 'students' | 'campus';
 type Dir = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw' | 'here';
 
 const DIRS: Dir[] = ['e', 'se', 's', 'sw', 'w', 'nw', 'n', 'ne'];   // by sector, clockwise from east on a screen (y grows down)
@@ -50,7 +50,7 @@ function doorOf(d: TrafficData, m: TrafficMarket, i: number): { door: number; st
 }
 
 /** Whose crowd an event trip to this door is: the fair's or the marathon's at its own doors, else the stadium's ('event'). They share one market. */
-function crowdAt(world: World, door: number): 'fair' | 'marathon' | 'event' {
+function crowdAt(world: World, door: number): BigEventKind | 'event' {
   const e = world.bigEvent, def = e && bigEventDef(e.kind);
   return e && def && !eventOn(world) && bigEventVenue(world, def).roads.includes(door) ? e.kind : 'event';
 }

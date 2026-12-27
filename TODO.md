@@ -536,3 +536,5 @@ jj. **New commercial tower art** (owner, 2026-12-09; GRAPHICS, backlog). From th
    - **Title theme** (owner, later): the music session writes a short title theme for this screen.
 
 - _Done_ (2026-12-24): Land view fits your land and its neighbors on phones; landscape card at the left.
+
+**For the Herculean Games (event UI, #1117):** the jam line in Inspect names a crowd by its kind, so a new kind needs `ui.tileInfo.jam.who.<kind>` and `ui.tileInfo.jam.where.<kind>` strings (a missing one shows the raw key).

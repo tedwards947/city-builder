@@ -1,6 +1,8 @@
 // What the smoke run does (scripts/smoke/run.mjs). Real mouse, touch and key events; the few things reached through the
 // page are the ?debug=true hook (__city) and the event rules, lowered so a small test city can hold a fair and a marathon.
-import { join } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { sleep } from './harness.mjs';
 
 const DESKTOP = { width: 1440, height: 900, touch: false };
@@ -91,7 +93,7 @@ function driver(p, ctx, lang) {
   /** Load a save file the way the player does (the Load dialog's file input), saying yes to replacing the city. */
   const load = async (file, ms = 1500) => {
     const replaced = `__city.world !== window.__was`, asked = `!document.getElementById('tutorial-modal').classList.contains('hidden')`;
-    await p.setFile('#save-load-modal input[type=file]', join(ctx.repo, file));
+    await p.setFile('#save-load-modal input[type=file]', resolve(ctx.repo, file));
     await settle(`${replaced} || ${asked}`);
     if (await p.js(asked)) await press($('#tutorial-start'), 'replace city');
     if (!await settle(replaced)) missing('load ' + file);
@@ -106,7 +108,17 @@ function driver(p, ctx, lang) {
     await sleep(1000);   // the boot's own reading of storage, before any game time passes
     await p.wait(3000);
   };
-  return { p, note, missing, press, $, unfold, toolbar, tileAt, look, centre, load, start };
+  /** The city now, as the text of a save file (the game's own writer). */
+  const saveText = () => p.js(`import('/src/persistence/SaveManager.ts').then((m) => new m.SaveManager({}, 'local').exportGame(__city.world, 'smoke'))`);
+  /** Load a save made with saveText, the way the player loads a file. */
+  const loadText = async (text) => {
+    const dir = mkdtempSync(join(tmpdir(), 'concretta-smoke-save-'));
+    try {
+      writeFileSync(join(dir, 'smoke.citysave.json'), text);
+      await load(join(dir, 'smoke.citysave.json'));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  return { p, note, missing, press, $, unfold, toolbar, tileAt, look, centre, load, saveText, loadText, start };
 }
 
 /** Every button of every toolbar family: armed, held over two places, and used once. */
@@ -280,16 +292,25 @@ const openRequests = async (d) => { if (!await shown(d, '#request-log')) await d
 /** Run the clock until the event is over, writing down each change of day or wave. */
 async function runEvent(d, name) {
   const { p } = d;
-  let seen = '';
+  let seen = '', reloaded = false;
   for (let i = 0; i < 60; i++) {
     const at = await p.js(`(() => { const e = __city.world.bigEvent; return e ? e.phase + ' ' + e.session : 'none'; })()`);
     if (at !== seen) { seen = at; await d.note(`${name}: ${at}`); }
+    if (!reloaded && at.startsWith('running')) {   // saved in the middle of it, another city in between, and carried on from the save
+      reloaded = true;
+      await p.js(`__city.tick(10)`);
+      const save = await d.saveText();
+      await d.load(OTHER);
+      await d.loadText(save);
+      await d.note(`${name}: its save from the middle loaded`);
+    }
     if (at.startsWith('done') || at === 'none') break;
     await p.js(`__city.tick(25)`);
     await p.wait(400);
   }
   if (!seen.startsWith('done')) d.missing(name + ' did not finish');
   if (!await shown(d, '.result-card')) d.missing(name + ' result card');
+  return d.saveText();   // made with the result still waiting to be read
 }
 
 async function fair(d) {
@@ -337,12 +358,14 @@ async function fair(d) {
   await d.note('fairground placed');
   await openRequests(d);
   await d.press(cardButton('.fair-card:not(.mara-card)'), 'open the fair');
-  await runEvent(d, 'fair');
+  const unread = await runEvent(d, 'fair');
   await d.press(d.$('.result-button'), 'close the result');
   await openRequests(d);
   await d.note('after the fair');
   await d.load(OTHER);
   await d.note('another city loaded after the fair');
+  await d.loadText(unread);
+  await d.note('the save with the fair result waiting, loaded');
 }
 
 async function marathon(d) {
@@ -392,9 +415,11 @@ async function marathon(d) {
   } else d.missing('the finish arch');
   await openRequests(d);
   await d.press(`[...document.querySelectorAll('#request-log .mara-card button')].filter((b) => !b.disabled).at(-1)`, 'start the marathon');
-  await runEvent(d, 'marathon');
+  const unread = await runEvent(d, 'marathon');
   await d.load(OTHER);
   await d.note('another city loaded with the result card up');
+  await d.loadText(unread);
+  await d.note('the save with the marathon result waiting, loaded');
 }
 
 const scenario = (name, device, lang, steps) => ({ name, device, run: (page, ctx) => steps(driver(page, ctx, lang)) });
