@@ -54,6 +54,68 @@ describe('closed roads', () => {
   });
 });
 
+describe('closures that could break the roads', () => {
+  it('a cost that is not a real number closes nothing (it could never be taken off the road again)', () => {
+    for (const bad of [Infinity, NaN, -Infinity]) {
+      const off = setRoadClosure(() => ({ tiles: [5, 6], cost: bad }));
+      expect(roadClosure(w)).toBeNull();
+      off();
+    }
+    const off = setRoadClosure(() => ({ tiles: [5, 6], cost: 24, cheap: [6], cheapCost: Infinity }));
+    expect(roadClosure(w)).toBeNull();
+    off();
+    // Beside a good one, the bad one is left out and the good one comes back as it was given.
+    const good: RoadClosure = { tiles: [9], cost: 3 };
+    undo.push(setRoadClosure(() => ({ tiles: [5], cost: Infinity })), setRoadClosure(() => good));
+    expect(roadClosure(w)).toBe(good);
+  });
+
+  it('after an infinite closure comes and goes, the road carries its cars again', () => {
+    const t = landWorld(48);
+    for (let x = 4; x <= 44; x++) { t.setRoad(x, 10, ROAD_AVENUE); t.setRoad(x, 20, ROAD_AVENUE); }
+    for (let y = 10; y <= 20; y++) { t.setRoad(4, y, ROAD_AVENUE); t.setRoad(44, y, ROAD_AVENUE); }
+    for (let x = 6; x <= 14; x++) { t.setZone(x, 9, ZONE_R); t.layers.devLevel[t.grid.idx(x, 9)] = 3; }
+    for (let x = 34; x <= 42; x++) { t.setZone(x, 9, ZONE_C); t.layers.devLevel[t.grid.idx(x, 9)] = 3; }
+    const transit = new TransitSystem(), probe = t.grid.idx(24, 10);
+    const cars = () => { let c = 0; for (const m of t.traffic!.markets) c += m.volume[probe]; return c; };
+    const run = (n: number) => { for (let k = 0; k < n; k++) { t.tick++; transit.update(t); } };
+    run(80);
+    const before = cars();
+    expect(before).toBeGreaterThan(0);
+    const off = setRoadClosure(() => ({ tiles: Array.from({ length: 9 }, (_, k) => 10 * 48 + 20 + k), cost: Infinity }));
+    run(40);
+    off();
+    run(120);
+    expect(Number.isFinite(cars())).toBe(true);
+    expect(cars()).toBe(before);
+  });
+
+  it('two very long closures join without overflowing the stack', () => {
+    const n = 200_000;
+    const a: RoadClosure = { tiles: Array.from({ length: n }, (_, k) => k), cost: 5 };
+    const b: RoadClosure = { tiles: Array.from({ length: n }, (_, k) => k + n / 2), cost: 9 };
+    undo.push(setRoadClosure(() => a), setRoadClosure(() => b));
+    const c = roadClosure(w)!;
+    expect(c.tiles.length).toBe(n * 1.5);
+    expect(c.cost).toBe(9);
+    expect(c.costs![0]).toBe(5);
+    expect(c.costs![c.tiles.indexOf(n - 1)]).toBe(9);
+  });
+
+  it('the same function registered twice: one remover, called twice, takes one registration away', () => {
+    let calls = 0;
+    const f = () => { calls++; return null; };
+    const offA = setRoadClosure(f), offB = setRoadClosure(f);
+    undo.push(offA, offB);
+    offA(); offA();
+    calls = 0; roadClosure(w);
+    expect(calls).toBe(1);
+    offB();
+    calls = 0; roadClosure(w);
+    expect(calls).toBe(0);
+  });
+});
+
 describe('held results and walk-in places', () => {
   it('held if any provider holds', () => {
     expect(trafficHeld(w)).toBe(false);

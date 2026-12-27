@@ -199,7 +199,19 @@ const walkVenueProviders: ((world: World) => readonly WalkVenue[])[] = [];
 
 function addProvider<F>(list: F[], f: F): () => void {
   list.push(f);
-  return () => { const k = list.indexOf(f); if (k >= 0) list.splice(k, 1); };
+  // Once only: the same function registered twice has two removers, and calling one twice must not take both away.
+  let on = true;
+  return () => { if (!on) return; on = false; const k = list.lastIndexOf(f); if (k >= 0) list.splice(k, 1); };
+}
+
+/**
+ * Whether a closure closes anything: tiles, and a cost above 0 that is a real number. One with a cost that is not
+ * finite (or a marshalled crossing's that is not) is refused whole: added to a road's cost it could never be taken
+ * off again (Infinity − Infinity is NaN, and the road stayed dead until a reload).
+ */
+function closes(c: RoadClosure | null): c is RoadClosure {
+  if (!c || c.tiles.length === 0 || !(c.cost > 0) || !Number.isFinite(c.cost)) return false;
+  return !(c.cheap && c.cheap.length > 0) || (Number.isFinite(c.cheapCost ?? 0) && (c.cheapCost ?? 0) >= 0);
 }
 
 /** Register closed roads. Several providers may: roadClosure joins what they close. Returns a function that removes this one again. */
@@ -210,12 +222,15 @@ export function setRoadClosure(f: (world: World) => RoadClosure | null): () => v
 /**
  * The roads closed now, or null. One closure on: that provider's own object, as it gave it. Several on at once: one
  * closure of every tile any of them closes, each tile at the highest cost any of them puts on it (`costs`).
+ * A TILE MUST NOT BE LISTED TWICE IN ONE CLOSURE: alone, TransitSystem adds its cost once for each time it is listed;
+ * joined with another closure, once. The marathon's course never repeats a tile (a drawn loop and the finder's routes
+ * use no tile twice, and mendCourse gives null rather than a course that does), so nothing depends on which.
  */
 export function roadClosure(world: World): RoadClosure | null {
   let one: RoadClosure | null = null, many: RoadClosure[] | null = null;
   for (const f of closureProviders) {
     const c = f(world);
-    if (!c || c.tiles.length === 0 || !(c.cost > 0)) continue;
+    if (!closes(c)) continue;
     if (!one) one = c; else (many ??= [one]).push(c);
   }
   if (!many) return one;
@@ -225,7 +240,9 @@ export function roadClosure(world: World): RoadClosure | null {
     for (const i of c.tiles) { const cost = cheap?.has(i) ? cheapCost : c.cost; if (cost > (at.get(i) ?? -1)) at.set(i, cost); }
   }
   const tiles = [...at.keys()], costs = tiles.map((i) => at.get(i)!);
-  return { tiles, cost: Math.max(...costs), costs };
+  let most = 0;
+  for (const c of costs) if (c > most) most = c;   // a loop: Math.max(...costs) overflows the stack on a very long list
+  return { tiles, cost: most, costs };
 }
 
 /**
