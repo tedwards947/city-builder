@@ -535,12 +535,15 @@ function closeTitle(): void {
  * Set once the input controller exists (startGame runs before that, with nothing waiting).
  */
 let dropAim: () => void = () => {};
+/** Ends drawing the marathon's route (set where the drawing is; a no-op before): a city loaded mid-draw starts with no drawing mode on. */
+let endDrawing: () => void = () => {};
 /**
  * `view`: the camera view the city was saved with (persistence/savedView.ts), for the player's own loaded cities
  * only; none (a new city, the tutorial, the showcase, an old save) centres the map as before.
  */
 function startGame(world: World, behindTitle = false, view: SavedView | null = null): void {
   dropAim();
+  endDrawing();
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
@@ -834,7 +837,7 @@ const capstoneClear = new CapstoneClearDialog(() => { dropAim(); return state.hi
 if (DEBUG) (window as unknown as { layTestFreeway: (x?: number, y?: number) => number }).layTestFreeway = (x, y) =>
   layTestFreeway(state.world, x ?? Math.floor(state.world.grid.width / 2), y ?? Math.floor(state.world.grid.height / 2));
 let redoing = false;
-const redo = (): void => { redoing = true; try { state.history.redo(); } finally { redoing = false; } };
+const redo = (): void => { redoing = true; try { const why = state.history.redo(); if (why) notifyRejected(why); } finally { redoing = false; } };
 const onCapstonePlaced = (p: { kind: number }): void => {
   if (redoing || !isCapstone(p.kind)) return;
   const w = state.world;
@@ -1032,6 +1035,7 @@ function stopDrawing(): void {
   setDraftDrag(state.world, null);
   setDraftFlash(state.world, null);
 }
+endDrawing = () => { if (marathonDrawing) stopDrawing(); };
 const drawActions = {
   details: () => { drawDetails = !drawDetails; },
   undo: () => { undoDraft(state.world); },

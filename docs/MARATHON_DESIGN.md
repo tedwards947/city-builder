@@ -126,3 +126,11 @@ So four things are held for the race, and each is one check of "is a marathon ru
 Not to cut: the soft closure, and holding the four things in section 2. Those are what make it safe.
 
 **Size:** M, as the plan says, if the closure is soft. A hard closure would be L and risky: it changes which tiles are in the road network, which every part of the traffic system assumes is fixed between road edits.
+
+## 8. Locks (2026-12-27, after an independent review before the launch)
+
+- **A finish needs side roads.** A drawn loop with no finish spot (two side roads within 6 course tiles of one tile) is refused before the bid, and the drawing bar says why. A loop joined to the city by one road used to be accepted with no arch at all.
+- **No finish door is never a free-flowing crowd.** A pass with no finish doors (the side roads went) is judged as the worst jam. It used to read as no jam at all, which is gold: in a test town, bulldozing all but one side road during the race turned bronze into gold for $95.
+- **The course and the finish's side roads stay.** The course's roads for the whole race, and the finish's side roads while a wave is on, survive every command, undo and redo (the check is in `CommandHistory`, so it also holds the fair's ground and gates). In the break and while preparing the side roads are the player's to change; if no spot is left the card says so and the rule above applies.
+- **The arch never moves during a wave.** Its tile is saved at each wave's gun.
+

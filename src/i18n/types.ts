@@ -418,6 +418,7 @@ export interface TranslationSchema {
           service: string;
           apart: string;
           deadEnd: string;
+          noFinish: string;
           fewPoints: string;
           noWay: string;
           crosses: string;
@@ -434,6 +435,7 @@ export interface TranslationSchema {
         stationsIdle: string;
         few: string;
         noSpot: string;
+        none: string;
         show: string;
       };
       cause: {

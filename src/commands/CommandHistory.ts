@@ -5,6 +5,26 @@ import { BatchCommand } from './BatchCommand';
 import { PlaceBuildingCommand } from './PlaceBuildingCommand';
 import { requestBuilding, takeBackReward } from '../sim/requests';
 import { roadSnapshot, cutOffSince, type RoadSnapshot, type CutOffBuilding } from '../sim/roadCutoff';
+import { heldTiles } from '../sim/bigEvents';
+import { ROAD_NONE, BUILDING_NONE } from '../sim/constants';
+
+/**
+ * What a big event under way holds (sim/bigEvents.ts heldTiles: the fair's ground and gate roads, the marathon's
+ * course and finish roads), as it is now; null with nothing held, which is nearly always.
+ */
+type Held = { i: number; road: number; building: number }[];
+function heldNow(world: World): Held | null {
+  if (world.bigEvent?.phase !== 'running') return null;
+  const tiles = heldTiles(world);
+  if (tiles.length === 0) return null;
+  const L = world.layers;
+  return tiles.map((i) => ({ i, road: L.roadClass[i], building: L.building[i] }));
+}
+/** Whether a held road is no longer a road, or a held building no longer that building. */
+function heldBroken(world: World, held: Held): boolean {
+  const L = world.layers;
+  return held.some((h) => (h.road !== ROAD_NONE && L.roadClass[h.i] === ROAD_NONE) || (h.building !== BUILDING_NONE && L.building[h.i] !== h.building));
+}
 
 const MAX_STACK = 200;
 
@@ -93,7 +113,7 @@ export class CommandHistory {
     this.beforeChange?.();
     if (!this.batch) this._pcReset();
     const before = this.batch ? null : roadSnapshot(this.world);
-    const ok = cmd.execute(this.world);
+    const ok = this._execute(cmd);
     if (ok && before) this._roadReport(before);
     if (ok) {
       this.changes++;
@@ -104,6 +124,26 @@ export class CommandHistory {
       }
     }
     if (!this.batch) this._pcReport(false);
+    return ok;
+  }
+
+  /**
+   * Execute `cmd`, unless it would take away something a big event under way holds (whatever the command: a
+   * building placed on a course road, a cloverleaf over it, a redo). Then it is taken back at once and fails with
+   * 'eventOn', and nothing it emitted is heard.
+   */
+  private _execute(cmd: Command): boolean {
+    const held = heldNow(this.world);
+    if (!held) return cmd.execute(this.world);
+    this.world.events.hold();
+    let ok = false, refused = false;
+    try {
+      ok = cmd.execute(this.world);
+      if (ok && heldBroken(this.world, held)) { cmd.undo(this.world); refused = true; ok = false; }
+    } finally {
+      this.world.events.release(!refused);
+    }
+    if (refused) { cmd.failReason = 'eventOn'; this.changes++; }
     return ok;
   }
 
@@ -147,9 +187,11 @@ export class CommandHistory {
 
   /**
    * Undo the last step. Does nothing while a stroke is open (it would split the rest of the drag into steps).
-   * Returns 'politicalCapital' if the step displaces residents who moved in since and the city can't pay for it.
+   * Returns 'politicalCapital' if the step displaces residents who moved in since and the city can't pay for it,
+   * 'eventOn' if it would take away something a big event under way holds (a road built earlier that the marathon
+   * now runs on). A refused step stays where it was on the stack.
    */
-  undo(): 'politicalCapital' | null {
+  undo(): 'politicalCapital' | 'eventOn' | null {
     if (this.batch) return null;
     this.beforeChange?.();
     const cmd = this.stack[this.stack.length - 1];
@@ -157,9 +199,21 @@ export class CommandHistory {
     const rewards = this.earned.get(cmd) ?? [];
     const owed = cmd.undoPcCost(this.world) + rewards.reduce((s, r) => s + r.reward, 0);
     if (owed > 0 && owed > this.world.budget.politicalCapital) return 'politicalCapital';
-    this.stack.pop();
     this._pcReset();
-    cmd.undo(this.world);
+    const held = heldNow(this.world);
+    if (held) {
+      // Tried, and put back as it was if it broke what is held (as redo would put it back): nothing it emitted is heard.
+      this.world.events.hold();
+      let back = false;
+      try {
+        cmd.undo(this.world);
+        back = heldBroken(this.world, held) && cmd.execute(this.world);
+      } finally {
+        this.world.events.release(!back);
+      }
+      if (back) { this.changes++; this._pcReset(); return 'eventOn'; }
+    } else cmd.undo(this.world);
+    this.stack.pop();
     for (const r of rewards) takeBackReward(this.world, r.kind, r.reward);
     this.earned.delete(cmd);
     this.changes++;
@@ -168,23 +222,30 @@ export class CommandHistory {
     return null;
   }
 
-  redo(): void {
-    if (this.batch) return;
+  /** Redo the last undone step. 'eventOn' if a big event under way holds what it would take away (the step stays to redo later). */
+  redo(): 'eventOn' | null {
+    if (this.batch) return null;
     this.beforeChange?.();
     const cmd = this.redoStack.pop();
-    if (!cmd) return;
+    if (!cmd) return null;
     // Re-execute against the current world. If it no longer applies
     // (e.g. funds ran out since), the step is dropped.
     this._pcReset();
     const before = roadSnapshot(this.world);
-    if (cmd.execute(this.world)) {
+    cmd.failReason = null;
+    if (this._execute(cmd)) {
       this.changes++;
       this._roadReport(before);
       this.stack.push(cmd);
       this.madeAt.set(cmd, this.world.tick);
       if (this.stack.length > MAX_STACK) this.earned.delete(this.stack.shift()!);
+    } else if (cmd.failReason === 'eventOn') {
+      this.redoStack.push(cmd);
+      this._pcReset();
+      return 'eventOn';
     }
     this._pcReport(false);
+    return null;
   }
 
   /**

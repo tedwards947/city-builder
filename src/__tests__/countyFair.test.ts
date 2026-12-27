@@ -4,12 +4,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_FAIRGROUND, ROAD_STREET, ROAD_HIGHWAY, ZONE_R } from '../sim/constants';
+import { BUILDING_FAIRGROUND, BUILDING_PARK, ROAD_STREET, ROAD_HIGHWAY, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { COUNTY_FAIR, FAIR_DEF, fairSiteOpen, fairSeats } from '../sim/countyFair';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigEventTargets, readyToStart, bigSessionOn, visitorsIn, bigEventLift, sessionMedal, cleanLoadedBigEvent } from '../sim/bigEvents';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
+import { BuildRoadCommand } from '../commands/BuildRoadCommand';
+import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
+import { CommandHistory } from '../commands/CommandHistory';
 import { footprintTiles } from '../sim/buildingShapes';
 import { countsAsPark } from '../sim/leisure';
 import { jamLine } from '../ui/jamInfo';
@@ -224,6 +227,28 @@ describe('county fair', () => {
     expect(onFair.failReason).toBe('eventOn');
     expect(onGate.execute(w)).toBe(false);                               // the street along its south edge
     expect(elsewhere.execute(w)).toBe(true);
+  });
+
+  // The hold is on every command (CommandHistory), not the bulldozer alone: a park placed on a gate road took the road.
+  it('a building placed on a gate road while the fair runs is refused, and an undo that would take the road too', () => {
+    town(8);
+    expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
+    nets();
+    const gate = w.grid.idx(42, 30), h = new CommandHistory(w);
+    // The player relays that stretch of street by command before the fair.
+    expect(w.clearTile(42, 30)).toBe(true);
+    expect(h.run(new BuildRoadCommand(42, 30, ROAD_STREET))).toBe(true);
+    bidBigEvent(w, 'fair'); startBigEvent(w);
+    run(10);
+    const money = w.budget.money, park = new PlaceBuildingCommand(42, 30, BUILDING_PARK);
+    expect(h.run(park)).toBe(false);
+    expect(park.failReason).toBe('eventOn');
+    expect(w.layers.roadClass[gate]).toBe(ROAD_STREET);
+    expect(w.budget.money).toBe(money);
+    expect(h.undo()).toBe('eventOn');
+    expect(w.layers.roadClass[gate]).toBe(ROAD_STREET);
+    expect(h.canUndo).toBe(true);
+    expect(h.run(new PlaceBuildingCommand(80, 40, BUILDING_PARK))).toBe(true);   // elsewhere: as ever
   });
 
   it('a day with no judged pass, or whose venue went, is never better than bronze; no lift without a venue', () => {

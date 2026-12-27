@@ -34,6 +34,8 @@ export type RouteSize = 'short' | 'medium' | 'long';
 export const ROUTE_SIZES: readonly RouteSize[] = ['short', 'medium', 'long'];
 
 export const MARATHON_ROUTES = {
+  /** What is remembered about the routes is worked out again at least every this many ticks (10 game days; routeKey). */
+  refreshTicks: 80,
   /** Target lengths in road tiles. */
   lengths: { short: 60, medium: 110, long: 180 } as Record<RouteSize, number>,
   /** A route's length may be this share of its target… */
@@ -283,11 +285,22 @@ function context(world: World): Ctx | null {
   return { world, W, H, N, ok, cost, pop, total, industryAt, waterAt, sightAt, scenicAt, sights, search: new Search(N), homes };
 }
 
+/**
+ * Goes up when something a route depends on may have changed: a road, zone or building added or removed (every
+ * undo too: World.layoutVersion), track, a freeway, water or trees by their own tools, and every `refreshTicks` for
+ * what changes by itself (homes and industry growing). What is remembered about routes is kept until it changes.
+ * NOT grid.edits: growth and the districts mark tiles dirty on nearly every tick of a big city, so nothing keyed on
+ * it was ever kept (a join per tick while a draft showed, the road network's pieces per tick while preparing).
+ */
+export function routeKey(world: World): number {
+  return world.layoutVersion + world.railVersion + world.freewayVersion + world.fieldVersion + Math.floor(world.tick / R.refreshTicks);
+}
+
 const ctxCache = new WeakMap<World, { edits: number; ctx: Ctx | null }>();
-/** The finder's view of the map (usable roads, costs, sights, industry, water), worked out once per map edit. */
+/** The finder's view of the map (usable roads, costs, sights, industry, water), worked out once per routeKey. */
 export function routeContext(world: World): Ctx | null {
   let c = ctxCache.get(world);
-  if (!c || c.edits !== world.grid.edits) { c = { edits: world.grid.edits, ctx: context(world) }; ctxCache.set(world, c); }
+  if (!c || c.edits !== routeKey(world)) { c = { edits: routeKey(world), ctx: context(world) }; ctxCache.set(world, c); }
   return c.ctx;
 }
 
@@ -549,10 +562,10 @@ export function findMarathonRoutes(world: World): MarathonRoute[] {
 
 const offerCache = new WeakMap<World, { edits: number; routes: MarathonRoute[] }>();
 
-/** The three offers (fewer if a length has none), worked out once per map edit. */
+/** The three offers (fewer if a length has none), worked out once per routeKey. */
 export function marathonOffers(world: World): MarathonRoute[] {
   let c = offerCache.get(world);
-  if (!c || c.edits !== world.grid.edits) { c = { edits: world.grid.edits, routes: findMarathonRoutes(world) }; offerCache.set(world, c); }
+  if (!c || c.edits !== routeKey(world)) { c = { edits: routeKey(world), routes: findMarathonRoutes(world) }; offerCache.set(world, c); }
   return c.routes;
 }
 
