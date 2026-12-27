@@ -219,6 +219,7 @@ export interface TranslationSchema {
       ordinances: string;
       lostFares: string;
       visitorSpending: string;
+      eventBonus: string;
       farms: string;
       satisfaction: string;
       growth: string;
@@ -360,6 +361,11 @@ export interface TranslationSchema {
       info: string;
       waveMedal: string;
       pays: string;
+      lasting: {
+        now: string;
+        next: string;
+        none: string;
+      };
       draw: {
         start: string;
         resume: string;

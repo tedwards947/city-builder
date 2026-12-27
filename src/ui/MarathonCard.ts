@@ -9,7 +9,7 @@
 //   Done       the result line and, short of gold, what cost the medal.
 
 import type { World } from '../sim/World';
-import { bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn } from '../sim/bigEvents';
+import { bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn, lastingBonus, type Medal } from '../sim/bigEvents';
 import { MARATHON, drawnPrize, canMoveFinish, cityHasStations, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
 import { marathonStats, realMinutes } from './marathonStats';
 import { draftPoints, drawnRoute } from '../sim/marathonDraw';
@@ -47,7 +47,7 @@ export function marathonCardSig(world: World, debug: boolean): string {
   if (!marathonCardShown(world, debug)) return '';
   const def = bigEventDef('marathon')!;
   const e = world.bigEvent;
-  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${draftPoints(world).join(',')}`;
+  if (!e || (e.kind !== 'marathon' && e.phase === 'done')) return `o:${lastingBonus(world, 'marathon')?.medal}:${bidBlocker(world, 'marathon')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${draftPoints(world).join(',')}`;
   if (e.kind !== 'marathon') return `busy:${bidBlocker(world, 'marathon')}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const near = canMoveFinish(world) ? finishLines(finishPreview(world, shownSpot(world)), cityHasStations(world)).join('|') : '';
@@ -72,6 +72,23 @@ export function finishLines(p: FinishPreview | null, rail = true): string[] {
   if (n > 0) out.push(idle > 0 ? t('ui.marathon.finish.stationsIdle', { n, idle }) : t('ui.marathon.finish.stations', { n }));
   else if (rail) out.push(t('ui.marathon.finish.noStation'));
   if (p.few) out.push('⚠ ' + t('ui.marathon.finish.few'));
+  return out;
+}
+
+/**
+ * The lasting bonus in words: what the city has for good from its best marathon and what the next medal would give,
+ * or, with no medal yet, what each medal gives. Null if marathons give nothing lasting.
+ */
+export function lastingLines(world: World): string[] {
+  const def = bigEventDef('marathon');
+  if (!def) return [];
+  const pct = (m: Medal) => '+' + Math.round(((def.rewards[m].lasting?.shops ?? 1) - 1) * 100) + '%';
+  if (!def.rewards.gold.lasting) return [];
+  const now = lastingBonus(world, 'marathon');
+  if (!now) return [t('ui.marathon.lasting.none', { gold: pct('gold'), silver: pct('silver'), bronze: pct('bronze') })];
+  const out = [t('ui.marathon.lasting.now', { medal: t('ui.fair.medal.' + now.medal), pct: pct(now.medal).slice(1) })];   // "25%" in this line, "+25%" in the others
+  const next: Medal | null = now.medal === 'bronze' ? 'silver' : now.medal === 'silver' ? 'gold' : null;
+  if (next) out.push(t('ui.marathon.lasting.next', { medal: t('ui.fair.medal.' + next), pct: pct(next) }));
   return out;
 }
 
@@ -104,6 +121,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
 
   if (!e || e.kind !== 'marathon') {
     line(t('ui.marathon.offer', { days: def.prepDays }));
+    for (const s of lastingLines(world)) line(s);
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'marathon');
     if (why !== null && why !== 'money' && why !== 'pc') {
@@ -142,6 +160,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     else {
       colorMedals(line(t('ui.marathon.result', { medal: t('ui.fair.medal.' + e.medal) })), [e.medal]);
       line(t('ui.eventResult.pc', { pc: pcAmount(e.pcReward) }));
+      for (const s of lastingLines(world)) line(s);
       if (e.cause) line(t('ui.marathon.cause.' + (e.cause === 'reach' || e.cause === 'way' ? e.cause : 'coped')) + (rail && (e.cause === 'reach' || e.cause === 'way') ? ' ' + t('ui.marathon.rail') : ''));
     }
   }

@@ -16,7 +16,7 @@ import { connectionExportIncome, visitorSpendingIncome } from '../connectionTraf
 import { buildingTripIncome } from '../buildingTraffic';
 import { leisureTicketIncome } from '../leisureTraffic';
 import { eventTicketIncome, collectEventRailIncome } from '../eventDays';
-import { bigEventSpendingMult } from '../bigEvents';
+import { bigEventSpendingMult, bigEventShopMult, noteEventShopTax } from '../bigEvents';
 import { headcountCost } from '../runningCost';
 import { farmIncome } from '../farmland';
 import { sprawlMult, noteRoadUpkeep } from '../sprawl';
@@ -36,7 +36,11 @@ export class EconomySystem {
     const { taxRates } = world.budget;
     // Ordinances (Curfew, Business Incentives) scale tax income from shops and industry.
     // Shops short of goods earn less (sim/goods.ts; no effect while its penalty is 0).
-    const shopIncome = ordinanceModifier(world, 'commercialIncome') * goodsIncomeMult(world);
+    const shopBase = ordinanceModifier(world, 'commercialIncome') * goodsIncomeMult(world);
+    // A lasting event bonus (sim/bigEvents.ts: the marathon's best medal) scales it too, on top: exactly ×1 with none.
+    const eventShops = bigEventShopMult(world);
+    const shopIncome = eventShops !== 1 ? shopBase * eventShops : shopBase;
+    let shopTax = 0;
     const industryIncome = ordinanceModifier(world, 'industrialIncome');
     // Homes and shops: lvMult = floor + (1 − floor) × lv/128 (floor 0 = plain lv/128, shipped).
     const lvFloor = BALANCE.tax.landValueFloor;
@@ -72,11 +76,16 @@ export class EconomySystem {
           sickMult = 1.0 - (sick / 255) * BALANCE.healthcare.taxPenalty;
         }
         const ordinance = zone[i] === ZONE_C ? shopIncome : zone[i] === ZONE_I ? industryIncome : 1;
-        income += levelWeight(dev[i]) * baseRate * lvMult * eduMult * sickMult * ordinance;
+        const tax = levelWeight(dev[i]) * baseRate * lvMult * eduMult * sickMult * ordinance;
+        income += tax;
+        if (zone[i] === ZONE_C) shopTax += tax;
       }
     }
     // Landmarks (sim/landmarkCapacity.ts): their residents, and tax on their homes, jobs and shops. Nothing with none.
-    income += landmarkTax(world, shopIncome, industryIncome);
+    const lmTax = landmarkTax(world, shopIncome, industryIncome);
+    income += lmTax;
+    // The event's part of shop tax (before the tax level), for the money breakdown's own line.
+    noteEventShopTax(world, eventShops !== 1 ? shopTax * (1 - 1 / eventShops) + (lmTax - landmarkTax(world, shopBase, industryIncome)) : 0);
     population += landmarkResidents(world);
     // The city's tax level scales all tax income (exactly 1 at the neutral level).
     const taxBase = income;

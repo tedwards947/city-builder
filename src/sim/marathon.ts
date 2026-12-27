@@ -146,9 +146,11 @@ export const MARATHON_DEF: BigEventDef = {
   medals: { gold: { fill: M.medals.gold.fill, stuck: 1, jam: 1 }, silver: { fill: M.medals.silver.fill, stuck: 1, jam: 1 } },   // unused: medalOf decides
   jamRing: 0,
   rewards: {
-    gold: { pcShare: 0.3, spending: 1.5, lift: 0 },
-    silver: { pcShare: 0.2, spending: 1.25, lift: 0 },
-    bronze: { pcShare: 0.1, spending: 1.1, lift: 0 },
+    // `lasting`: for good, from the best medal (owner 2026-12-26): shops and visitors spend more across the city. Shop
+    // tax is 8-18% of income in every city ENG3 tried, visitor spending 0-1.7%, so it is mostly the shops.
+    gold: { pcShare: 0.3, spending: 1.5, lift: 0, lasting: { spending: 1.25, shops: 1.25, lift: 0 } },
+    silver: { pcShare: 0.2, spending: 1.25, lift: 0, lasting: { spending: 1.15, shops: 1.15, lift: 0 } },
+    bronze: { pcShare: 0.1, spending: 1.1, lift: 0, lasting: { spending: 1.07, shops: 1.07, lift: 0 } },
   },
   boostDays: M.boostDays,
   liftRadius: 0,

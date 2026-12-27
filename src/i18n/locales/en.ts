@@ -291,6 +291,7 @@ export const en: TranslationSchema = {
       ordinances: "Ordinances",
       lostFares: "Lost fares (Free Transit)",
       visitorSpending: "Visitor spending",
+      eventBonus: "Event bonuses",
       farms: "Farms",
       satisfaction: "Satisfaction",
       growth: "Growth",
@@ -476,6 +477,11 @@ export const en: TranslationSchema = {
       info: "For information: {held} of residents held up · {cross} of the course's traffic crossing",
       waveMedal: "Wave {n}: {medal}",
       pays: "pays ×{x}",
+      lasting: {
+        now: "Your best marathon: {medal}. For good, people spend {pct} more in shops across the city, visitors too.",
+        next: "A {medal} medal would make it {pct}.",
+        none: "A medal brings a bonus for good: people spend more in shops across the city, visitors too (gold {gold}, silver {silver}, bronze {bronze}).",
+      },
       draw: {
         start: "Draw a route",
         resume: "Keep drawing",

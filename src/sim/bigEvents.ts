@@ -42,6 +42,13 @@ export interface BigEventReward {
   spending: number;
   /** Land value + this at the venue, fading to 0 at `liftRadius` tiles, for `boostDays`. */
   lift: number;
+  /**
+   * For good, from the city's BEST medal in this kind (owner 2026-12-26: "permanent" event prizes): visitor spending
+   * × `spending`, tax from shops × `shops`, and land value + `lift` round the venue (while it stands). The short boom
+   * above runs first; the bigger of the two counts while it does. Repeats never stack; different kinds add up. Left
+   * out: nothing lasting.
+   */
+  lasting?: { spending: number; lift: number; shops?: number };
 }
 
 export interface BigEventTarget { key: string; done: boolean; n?: number; need?: number }
@@ -212,6 +219,11 @@ export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'hel
 /** The last event of a kind the city held: when it ended and how it went. */
 export interface BigEventRecord {
   tick: number; medal: Medal | null; held: number;
+  /**
+   * The best medal the city ever won in this kind (it sets the lasting bonus; a called-off event never lowers it).
+   * Left out in a save from before lasting bonuses: the last medal (`medal`) stands for it.
+   */
+  best?: Medal;
   /** What was left of its payoff (BigEventState.payoffUntil and its lift) when the city bid for another kind: it runs on. */
   payoff?: { until: number; liftX: number; liftY: number; lift: boolean };
 }
@@ -660,7 +672,9 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
     e.payoffUntil = world.tick;
   }
   const rec = world.bigEventLog[e.kind];
-  world.bigEventLog[e.kind] = { tick: world.tick, medal, held: (rec?.held ?? 0) + (medal !== null ? 1 : 0) };
+  const was = rec ? bestMedal(rec) : null;
+  const best = medal !== null && (was === null || MEDAL_POINTS[medal] >= MEDAL_POINTS[was]) ? medal : was;
+  world.bigEventLog[e.kind] = { tick: world.tick, medal, held: (rec?.held ?? 0) + (medal !== null ? 1 : 0), ...(best ? { best } : {}) };
   world.events.emit('bigEventEnded', { kind: e.kind, medal, pc: e.pcReward, boostDays: medal !== null ? def.boostDays : 0, tx: e.tx, ty: e.ty });
 }
 
@@ -738,18 +752,84 @@ function payoffs(world: World): Payoff[] {
   return out;
 }
 
-/** Visitor spending × this: exactly 1 with no event payoff running; with two, the better one (they don't add up). */
-export function bigEventSpendingMult(world: World): number {
-  return payoffs(world).reduce((best, p) => Math.max(best, p.def.rewards[p.medal].spending), 1);
+/** The city's best medal in a kind: the record's `best`, or for a save from before it, its last medal. */
+export function bestMedal(rec: BigEventRecord | undefined): Medal | null {
+  return rec ? rec.best ?? rec.medal : null;
 }
 
-/** The land value lift round the venue while the payoff runs (with two, the bigger), or null. */
+/** A kind's lasting bonus now: from its best medal (nothing for a kind with no medal or no lasting prize). */
+export function lastingBonus(world: World, kind: BigEventKind): { medal: Medal; spending: number; lift: number; shops: number } | null {
+  const def = defs.get(kind), medal = bestMedal(world.bigEventLog[kind]);
+  const l = medal && def?.rewards[medal].lasting;
+  return medal && l ? { medal, spending: l.spending, lift: l.lift, shops: l.shops ?? 1 } : null;
+}
+
+/** The middle of a kind's venue standing now (its lasting lift is there), or null with none built. Cached per map edit. */
+const venueAt = new WeakMap<World, { edits: number; kind: BigEventKind; at: { x: number; y: number } | null }>();
+function standingVenue(world: World, def: BigEventDef): { x: number; y: number } | null {
+  const c = venueAt.get(world);
+  if (c && c.edits === world.grid.edits && c.kind === def.kind) return c.at;
+  let at: { x: number; y: number } | null = null;
+  const b = world.buildings.find((x) => def.venueKinds.includes(x.kind));
+  if (b) {
+    const tiles = world.buildingTilesAt(b.tx, b.ty), W = world.grid.width;
+    let sx = 0, sy = 0;
+    for (const i of tiles) { sx += i % W; sy += Math.floor(i / W); }
+    if (tiles.length > 0) at = { x: sx / tiles.length, y: sy / tiles.length };
+  }
+  venueAt.set(world, { edits: world.grid.edits, kind: def.kind, at });
+  return at;
+}
+
+/**
+ * Each kind's bonus now: the bigger of its short boom (if running) and its lasting level, for spending and for the
+ * lift (the boom's lift at the venue as it was; the lasting one at the venue standing now, none if it was demolished).
+ */
+type Lift = { x: number; y: number; amount: number; radius: number };
+function bonuses(world: World): { spending: number; shops: number; lift: Lift | null }[] {
+  const per = new Map<BigEventKind, { spending: number; shops: number; lift: Lift | null }>();
+  for (const p of payoffs(world)) {
+    const r = p.def.rewards[p.medal], had = per.get(p.def.kind);
+    const lift = p.lift && r.lift > 0 ? { x: p.x, y: p.y, amount: r.lift, radius: p.def.liftRadius } : null;
+    per.set(p.def.kind, { spending: Math.max(had?.spending ?? 1, r.spending), shops: had?.shops ?? 1, lift: (lift?.amount ?? 0) > (had?.lift?.amount ?? 0) ? lift : had?.lift ?? null });
+  }
+  for (const kind in world.bigEventLog) {
+    const k = kind as BigEventKind, l = lastingBonus(world, k), def = defs.get(k);
+    if (!l || !def) continue;
+    const had = per.get(k), at = l.lift > 0 ? standingVenue(world, def) : null;
+    const lift = at ? { x: at.x, y: at.y, amount: l.lift, radius: def.liftRadius } : null;
+    per.set(k, { spending: Math.max(had?.spending ?? 1, l.spending), shops: Math.max(had?.shops ?? 1, l.shops), lift: (lift?.amount ?? 0) > (had?.lift?.amount ?? 0) ? lift : had?.lift ?? null });
+  }
+  return [...per.values()];
+}
+
+/**
+ * Tax from shops × this (EconomySystem, on top of the shop ordinances): exactly 1 with no lasting shop bonus; kinds
+ * add up as for spending.
+ */
+export function bigEventShopMult(world: World): number {
+  if (Object.keys(world.bigEventLog).length === 0) return 1;
+  return bonuses(world).reduce((sum, b) => sum + (b.shops - 1), 1);
+}
+
+/** What the events' shop bonus added to tax this tick, before the tax level (EconomySystem notes it; the money breakdown shows it). */
+const shopExtra = new WeakMap<World, number>();
+export function noteEventShopTax(world: World, extra: number): void { shopExtra.set(world, extra); }
+export function eventShopTax(world: World): number { return shopExtra.get(world) ?? 0; }
+
+/**
+ * Visitor spending × this: exactly 1 with no event ever won. Each kind gives the bigger of its boom and its lasting
+ * level; different kinds add up (a fair's and a marathon's +10% are +20%), repeats of one kind never do.
+ */
+export function bigEventSpendingMult(world: World): number {
+  if (!world.bigEvent && Object.keys(world.bigEventLog).length === 0) return 1;
+  return bonuses(world).reduce((sum, b) => sum + (b.spending - 1), 1);
+}
+
+/** The land value lift round a venue (the biggest of the kinds'), or null. */
 export function bigEventLift(world: World): { x: number; y: number; amount: number; radius: number } | null {
   let best: { x: number; y: number; amount: number; radius: number } | null = null;
-  for (const p of payoffs(world)) {
-    const amount = p.lift ? p.def.rewards[p.medal].lift : 0;
-    if (amount > (best?.amount ?? 0)) best = { x: p.x, y: p.y, amount, radius: p.def.liftRadius };
-  }
+  for (const b of bonuses(world)) if (b.lift && b.lift.amount > (best?.amount ?? 0)) best = b.lift;
   return best;
 }
 
