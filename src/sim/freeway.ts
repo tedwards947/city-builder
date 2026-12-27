@@ -374,14 +374,25 @@ function removeUnit(world: World, unit: number[]): void {
  *   freeway  deck tiles in its footprint that it takes over: straight pairs of a run that crosses (or ends in)
  *            the block along its MIDDLE two rows or its middle two columns, where a side takes a run's end.
  *            Once they are gone, what is left of the run ends at the block's side, in line, and joins it.
+ *            A freeway BEND too (owner, 2026-12-27): a corner block standing exactly on the block's middle 2×2
+ *            goes with the straight pairs of its two arms, and what is left of each arm ends at its side.
  *   highway  highway road tiles on those middle rows or columns: the road is cut to the block's sides, which
  *            each take a highway, so its traffic passes through the cloverleaf.
- * Any other freeway (off the middle, a corner block) or road in the footprint is not replaceable: it blocks.
+ * Any other freeway (off the middle, a corner block anywhere but the exact middle) or road in the footprint is
+ * not replaceable: it blocks.
  */
 export function cloverleafReplaces(world: World, tx: number, ty: number, size: number): { freeway: number[]; highway: number[] } {
   const out = { freeway: [] as number[], highway: [] as number[] };
   const { width } = world.grid, L = world.layers, m = size / 2 - 1;
   const mid = (d: number): boolean => d === m || d === m + 1;
+  // A bend: one corner block exactly on the middle 2×2 (all four tiles, and the same block).
+  if (world.grid.inBounds(tx + m, ty + m) && world.grid.inBounds(tx + m + 1, ty + m + 1)) {
+    const c = (ty + m) * width + tx + m, block = [c, c + 1, c + width, c + width + 1];
+    if (block.every((i) => isFreewayCorner(world, i))) {
+      const unit = freewayUnit(world, c);
+      if (unit.length === 4 && block.every((i) => unit.includes(i))) out.freeway.push(...block);
+    }
+  }
   for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
     if (!world.grid.inBounds(tx + dx, ty + dy) || !(mid(dx) || mid(dy))) continue;
     const i = (ty + dy) * width + tx + dx;

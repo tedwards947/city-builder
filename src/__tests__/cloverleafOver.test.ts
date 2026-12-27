@@ -99,7 +99,7 @@ describe('a cloverleaf over a freeway run', () => {
     expect(Array.from(w.layers.freeway)).toEqual(before);
   });
 
-  it('must be centred on the run: a row off, or over a corner, it is refused and nothing changes', () => {
+  it('must be centred on the run: a row off, or over a corner off its middle, it is refused and nothing changes', () => {
     runEast(10, 40, 32);
     const before = Array.from(w.layers.freeway), money = w.budget.money;
     for (const y of [29, 31, 28]) {
@@ -109,8 +109,9 @@ describe('a cloverleaf over a freeway run', () => {
       expect(new PlaceBuildingCommand(22, y, CLOVER).execute(w)).toBe(false);
     }
     expect(w.layFreeway(44, 50, { kind: 'corner', inner: 0, leadInner: true })).toBe(true);
-    expect(w.canPlaceBuilding(42, 48, CLOVER)).toBe(false);               // the corner block is on its middle tiles
-    expect(cloverleafReplaces(w, 42, 48, CLOVERLEAF_SIZE).freeway).toEqual([]);
+    expect(w.canPlaceBuilding(43, 48, CLOVER)).toBe(false);               // the corner block is a tile off its middle
+    expect(cloverleafReplaces(w, 43, 48, CLOVERLEAF_SIZE).freeway).toEqual([]);
+    expect(w.canPlaceBuilding(42, 48, CLOVER)).toBe(true);                // exactly on its middle 2×2: a bend is taken over (cloverleafBend.test.ts)
     expect(Array.from(w.layers.freeway)).toEqual(before.map((v, i) => w.layers.freeway[i] !== 0 && v === 0 ? w.layers.freeway[i] : v));
     expect(w.budget.money).toBe(money);
   });
