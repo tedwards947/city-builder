@@ -398,6 +398,7 @@ async function marathon(d) {
     await p.up(h[0] + 45, h[1] + 30);
     await d.note('point dropped');
   } else d.missing('a route point');
+  if (!p.touch) { await p.key('t'); await d.note('traffic view on while drawing'); await p.key('t'); await d.note('traffic view off again'); }
   if (!p.touch) { await p.key('z', 2); await d.note('undo while drawing'); await p.key('Escape'); await d.note('Escape while drawing'); await draw(); }
   await d.press(await barText('suggest', 'suggestShort'), 'suggest a third');
   await d.press(await barText('bid', 'bidShort'), 'bid for the marathon');

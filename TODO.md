@@ -186,6 +186,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 9. **1.0 copy cleanup** (PM, owner picks 2026-12-24): _Done_ (#956, #961, and the HUD label "◆ Political capital", sized to the screen).
 10. **Annexing on phones** (PM, 2026-12-24): _Checked_ at 320 / 375 / 430 px. Fixed: a double tap on Buy bought the plot; the HUD fold arrow overlapped the ◆. Reported to the PM: Land view price visibility on narrow screens, coverage legend and price label under the open toolbar.
 12. **New city's opening view** (PM, 2026-12-24): _Done:_ opens with the highway's end (an island's landing) clear of the HUD, toolbar and first toast.
+13. **Splitting `main.ts`: what is left** (after the Herculean Games; about 2,230 lines now). _Done before them:_ the browser smoke run (#1115), `app/cityScope` (#1116), the big events' UI by registration (#1117), `app/marathonDrawing` (#1118). _Left, in order, moving code as it is into `src/app/`, each proven by the smoke run:_ map previews and price tags (pure, with unit tests; M), debug buttons (S), the HUD update (M), the Land view (S), panes and keyboard (M), saves, title, start-up and `startGame` (L, last). Watch for: `startGame` runs at import, before the input and toolbar exist; listener order and capture flags; the frame loop's order. Leave the pre-draw loop sequence and the boot, leave-save and crash paths as they are.
 
 ## ENGINEER 3
 
