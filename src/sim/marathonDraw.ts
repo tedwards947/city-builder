@@ -3,16 +3,18 @@
 // (marathonRoutes: the same roads, costs and rules as the finder's), and the last back to the first closes the loop.
 //
 // Rules, as for the finder's routes: usable roads only (no bridge, level crossing or freeway, not by a hospital's or
-// fire station's door, on the main network); the loop never uses a tile twice; it never runs alongside itself within
-// 2 tiles (a neck: the finder's side-by-side rule); its length is within [lengthMin, lengthMax]. The finder's rule on
-// the area inside doesn't apply: an out-and-back two streets a block apart is the player's choice (PM, 2026-12-26).
+// fire station's door, on the main network); the loop never uses a tile twice; no more than 8% of it runs right alongside
+// itself, on road tiles that touch (diagonals included: NECK_DRAWN); its length is within [lengthMin, lengthMax].
+// Streets one block apart (road, one lot, road) are fine: the owner's city is built that way and their route folded
+// back along the next street (owner, 2026-12-27). The finder's own routes keep its stricter rules (2 tiles, and the
+// area inside): an out-and-back is the player's choice (PM, 2026-12-26).
 // A refusal says why (`refusal`) and where (`refusedAt`, map tiles in order along the stretch).
 //
 // The draft (the points and their undo history) is the card's, not the city's: it isn't saved, and nothing here runs
 // in a tick. Joining is a few searches over the roads per edit, cached until the points or the map change.
 
 import type { World } from './World';
-import { courseBusy, courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, thinLoop, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
+import { courseBusy, courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, thinLoop, NECK_DRAWN, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
 
 export const MARATHON_DRAW = {
   /** A drawn loop's length in road tiles: at least this (about today's short route)… */
@@ -208,7 +210,7 @@ export function joinPoints(world: World, pointsIn: readonly number[]): DrawnRout
   const done = { ...base, tiles, length: tiles.length, size: tiles.length >= D.lengthMin ? sizeOfLength(tiles.length) : null, scenic: s.scenic, industrial: s.industrial, scenery: s.score, load: courseLoad(world, tiles), busy: courseBusy(world, tiles) };
   if (tiles.length < D.lengthMin) return { ...done, ok: false, refusal: 'short', refusedAt: [] };
   if (tiles.length > D.lengthMax) return { ...done, ok: false, refusal: 'long', refusedAt: [] };
-  const thin = thinLoop(tiles, W, false);
+  const thin = thinLoop(tiles, W, false, NECK_DRAWN);
   if (thin) return { ...done, ok: false, refusal: 'thin', refusedAt: thin.neck };
   return { ...done, ok: true };
 }
