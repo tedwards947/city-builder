@@ -21,7 +21,7 @@ import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShow
 import { DAYS_PER_YEAR } from './established';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
 import { setRoadClosure, setTrafficHold, setWalkVenues, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
-import { courseIntact, courseLoad, courseScenery, findMarathonRoutes, marathonOffers, mendCourse, routeContext, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
+import { courseBusy, courseIntact, courseLoad, courseScenery, findMarathonRoutes, marathonOffers, mendCourse, routeContext, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
 import { clearDraft, draftFlash, drawnRoute, joinPoints, MARATHON_DRAW, type DrawnRoute } from './marathonDraw';
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
@@ -115,6 +115,14 @@ export const MARATHON = {
   scenery: 0.3,
   /** …at most this: gold (30% of the PC cap) then pays at most 60% of the cap (PM, 2026-12-26). */
   prizeMax: 2,
+  /**
+   * The busy-roads part for a drawn route (from 2026-12-26 later): busyBase + busySlope × how busy its roads are per
+   * tile against the city's average main road (courseBusy), within [loadMin, loadMax]: half as busy ×0.75, a typical
+   * main road ×1, twice as busy ×1.5, at any city size. It replaced the share of all traffic, which read ×0.75 on
+   * every route of a 154k city and ×1.5 on every one of a 20k.
+   */
+  busyBase: 0.5,
+  busySlope: 0.5,
 };
 
 const M = MARATHON;
@@ -155,7 +163,7 @@ export const MARATHON_DEF: BigEventDef = {
       const points = ((choice as { points: unknown[] }).points).filter((p): p is number => Number.isInteger(p));
       const drawn = joinPoints(world, points);
       if (!drawn.ok || !drawn.size) return false;
-      state.course = { size: drawn.size, tiles: [...drawn.tiles], load: courseLoad(world, drawn.tiles), points, scenery: drawn.scenery };
+      state.course = { size: drawn.size, tiles: [...drawn.tiles], load: courseLoad(world, drawn.tiles), points, scenery: drawn.scenery, busy: courseBusy(world, drawn.tiles) };
       clearDraft(world);
       return true;
     }
@@ -163,7 +171,7 @@ export const MARATHON_DEF: BigEventDef = {
     const route = marathonOffers(world).find((r) => r.size === size) ?? null;
     if (!route) return false;
     const c = routeContext(world);
-    state.course = { size: route.size, tiles: [...route.tiles], load: courseLoad(world, route.tiles), scenery: c ? courseScenery(c, route.tiles).score : 0 };
+    state.course = { size: route.size, tiles: [...route.tiles], load: courseLoad(world, route.tiles), scenery: c ? courseScenery(c, route.tiles).score : 0, busy: courseBusy(world, route.tiles) };
     return true;
   },
   onSessionStart: (world, k) => { if (k === 0) keepBefore(world); },
@@ -184,6 +192,11 @@ export function loadMult(load: number): number {
   return Math.max(M.loadMin, Math.min(M.loadMax, load / M.loadPar));
 }
 
+/** The busy-roads part for a course whose roads are `busy` × as busy per tile as the city's average main road. */
+export function busyMult(busy: number): number {
+  return Math.max(M.loadMin, Math.min(M.loadMax, M.busyBase + M.busySlope * busy));
+}
+
 /** The length's part of the prize: lengthMult.min at the shortest loop allowed, .max at the longest. */
 export function lengthMult(len: number): number {
   const t = Math.max(0, Math.min(1, (len - MARATHON_DRAW.lengthMin) / (MARATHON_DRAW.lengthMax - MARATHON_DRAW.lengthMin)));
@@ -195,19 +208,24 @@ export function sceneryMult(scenery: number): number {
   return 1 + M.scenery * Math.max(-1, Math.min(1, scenery));
 }
 
-/** A route's prize multiplier from its load, length and scenery (a course bid before scenery: its load alone). */
-export function routePrize(load: number, len: number, scenery: number | undefined): number {
-  return scenery === undefined ? loadMult(load) : Math.min(M.prizeMax, loadMult(load) * lengthMult(len) * sceneryMult(scenery));
+/**
+ * A route's prize multiplier from its busy-roads part, length and scenery. The busy-roads part is busyMult(busy); a
+ * course bid before `busy` keeps loadMult(load), and one bid before scenery its load alone.
+ */
+export function routePrize(load: number, len: number, scenery: number | undefined, busy?: number): number {
+  if (scenery === undefined) return loadMult(load);
+  const roads = busy === undefined ? loadMult(load) : busyMult(busy);
+  return Math.min(M.prizeMax, roads * lengthMult(len) * sceneryMult(scenery));
 }
 
-function coursePrize(course: { tiles: readonly number[]; load?: number; scenery?: number } | undefined): number {
-  return course ? routePrize(course.load ?? 0, course.tiles.length, course.scenery) : loadMult(0);
+function coursePrize(course: { tiles: readonly number[]; load?: number; scenery?: number; busy?: number } | undefined): number {
+  return course ? routePrize(course.load ?? 0, course.tiles.length, course.scenery, course.busy) : loadMult(0);
 }
 
 /** The drawn route's prize as the card shows it: the three parts and the whole (null with no loop). */
 export function drawnPrize(route: DrawnRoute | null): { load: number; length: number; scenery: number; total: number } | null {
   if (!route || route.tiles.length === 0) return null;
-  const load = loadMult(route.load), length = lengthMult(route.length), scenery = sceneryMult(route.scenery);
+  const load = busyMult(route.busy), length = lengthMult(route.length), scenery = sceneryMult(route.scenery);
   return { load, length, scenery, total: Math.min(M.prizeMax, load * length * scenery) };
 }
 

@@ -62,13 +62,19 @@ export const MARATHON_ROUTES = {
   /** Starts tried in all (the middle first) when a length has no route. */
   starts: 6,
   /** The judge's weights (score: lower is better). */
-  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5, load: 0, industry: 6 },
+  weight: { inside: 100, onlyRoad: 200, length: 20, turn: 0.15, narrow: 5, sight: 1.5, load: 0, industry: 40 },
   /** At most this many sights count towards a route's score (more would pull every route long). */
   sightsCounted: 4,
   /** A course tile within this many tiles of a built industrial lot is beside industry. */
   industryReach: 1,
-  /** A leg's tile beside industry costs this much more (× 1 + industryCost); the judge adds weight.industry × the share beside it. */
-  industryCost: 1,
+  /**
+   * A leg's tile beside industry costs this much more (× 1 + industryCost); the judge adds weight.industry × the share
+   * beside it. Strong (PM, 2026-12-26: Suggest's loop on the 235k city crossed an industrial strip): on five cities,
+   * 6 and 40 took Suggest's routes from up to 50% beside industry to 0–11% where another start allowed it.
+   */
+  industryCost: 6,
+  /** While a length's best route runs more than this share beside industry, the finder tries the next starts too. */
+  industryRetry: 0.1,
   /** A course tile within this many tiles of water has a waterfront view (scenery). */
   waterReach: 2,
   /**
@@ -91,6 +97,8 @@ export interface MarathonRoute {
   onlyRoad: number;
   /** Share of the course on avenues or highways. */
   wide: number;
+  /** Share of the course beside industry. */
+  industry: number;
   turns: number;
   /** Sights within sightReach of the course: building anchors (tx, ty). */
   sights: { tx: number; ty: number; kind: number }[];
@@ -485,7 +493,7 @@ function judge(c: Ctx, size: RouteSize, tiles: number[]): MarathonRoute | null {
   // `load` (a tuning trial, 0 as shipped): prefer a course that carries more of the city's traffic, per % of its road travel.
   const load = w.load > 0 ? w.load * 100 * courseLoad(c.world, tiles) : 0;
   const score = w.length * Math.abs(len - target) / target + w.turn * turns + w.narrow * (1 - wide / len) - w.sight * Math.min(R.sightsCounted, seen.size) - load + w.industry * industry / len;
-  return { size, tiles, start: tiles[0], inside: 0, onlyRoad: 0, wide: wide / len, turns, sights: [...seen].map((k) => c.sights[k]), score };
+  return { size, tiles, start: tiles[0], inside: 0, onlyRoad: 0, wide: wide / len, industry: industry / len, turns, sights: [...seen].map((k) => c.sights[k]), score };
 }
 
 /** Add the residents the candidate shuts in to its score (a labelling of the whole road network: the costly part). */
@@ -506,28 +514,30 @@ function overlap(a: number[], b: Set<number>): number {
 export function findMarathonRoutes(world: World): MarathonRoute[] {
   const c = routeContext(world);
   if (!c) return [];
-  const best: Partial<Record<RouteSize, MarathonRoute>> = {};
-  const chosen: Set<number>[] = [];
+  let best: Partial<Record<RouteSize, MarathonRoute>> = {};
   const pool: Record<RouteSize, MarathonRoute[]> = { short: [], medium: [], long: [] };
   const closedJudged = new Set<MarathonRoute>();
+  // A length is done once its pick runs at most industryRetry beside industry; until then each start adds candidates.
+  const done = (s: RouteSize) => best[s] !== undefined && best[s]!.industry <= R.industryRetry;
   for (const S of starts(c)) {
     for (const size of ROUTE_SIZES) {
-      if (best[size]) continue;
+      if (done(size)) continue;
       const raw: number[][] = [];
       candidates(c, S, R.lengths[size], raw);
       for (const tiles of raw) { const r = judge(c, size, tiles); if (r) pool[size].push(r); }
-    }
-    // Pick in order, each not nearly the same loop as one already picked.
-    for (const size of ROUTE_SIZES) {
-      if (best[size]) continue;
       // The closure is judged on the best few by the cheap measures only.
       const fresh = pool[size].filter((r) => !closedJudged.has(r)).sort((a, b) => a.score - b.score).slice(0, R.closureJudged);
       for (const r of fresh) { judgeClosed(c, r); closedJudged.add(r); }
+    }
+    // Pick in order from all the candidates so far, each not nearly the same loop as one already picked.
+    const chosen: Set<number>[] = [], picks: typeof best = {};
+    for (const size of ROUTE_SIZES) {
       const sorted = pool[size].filter((r) => closedJudged.has(r)).sort((a, b) => a.score - b.score);
       const pick = sorted.find((r) => chosen.every((s) => overlap(r.tiles, s) <= R.maxOverlap));
-      if (pick) { best[size] = pick; chosen.push(new Set(pick.tiles)); }
+      if (pick) { picks[size] = pick; chosen.push(new Set(pick.tiles)); }
     }
-    if (ROUTE_SIZES.every((s) => best[s])) break;
+    best = picks;
+    if (ROUTE_SIZES.every(done)) break;
   }
   return ROUTE_SIZES.map((s) => best[s]).filter((r): r is MarathonRoute => r !== undefined);
 }
@@ -555,6 +565,39 @@ export function courseLoad(world: World, tiles: readonly number[]): number {
   let on = 0;
   for (const i of tiles) on += trafficVolume(t, i);
   return on / all;
+}
+
+/**
+ * How busy the course's roads are: its mean traffic per tile ÷ the city's mean on a main road (avenues and highways;
+ * all roads if it has none), on the last traffic pass. 1 is a typical main road at any city size and any length (the
+ * share of all the city's traffic, courseLoad, shrinks as the city grows: every route on a 154k city read ×0.75).
+ * 0 before any pass.
+ */
+export function courseBusy(world: World, tiles: readonly number[]): number {
+  const t = world.traffic;
+  if (!t || tiles.length === 0) return 0;
+  const avg = mainRoadMean(world, t);
+  if (!(avg > 0)) return 0;
+  let on = 0;
+  for (const i of tiles) on += trafficVolume(t, i);
+  return on / tiles.length / avg;
+}
+
+/** The city's mean traffic on a main road tile (all roads if it has none), once per traffic pass and map edit. */
+const mainCache = new WeakMap<object, { version: number; edits: number; avg: number }>();
+function mainRoadMean(world: World, t: NonNullable<World['traffic']>): number {
+  const c = mainCache.get(t);
+  if (c && c.version === t.version && c.edits === world.grid.edits) return c.avg;
+  const rc = world.layers.roadClass, { roads, roadCount } = world.index;
+  let main = 0, nMain = 0, all = 0;
+  for (let k = 0; k < roadCount; k++) {
+    const i = roads[k], v = trafficVolume(t, i);
+    all += v;
+    if (rc[i] === ROAD_AVENUE || rc[i] === ROAD_HIGHWAY) { main += v; nMain++; }
+  }
+  const avg = nMain > 0 ? main / nMain : all / Math.max(1, roadCount);
+  mainCache.set(t, { version: t.version, edits: world.grid.edits, avg });
+  return avg;
 }
 
 /** Whether every tile is still a road a route may use (a tile bulldozed, made a crossing or a bridge breaks the course). */
