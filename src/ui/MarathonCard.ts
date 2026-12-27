@@ -18,6 +18,7 @@ import { t } from '../i18n';
 import { colorMedals } from './medalText';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
+import { finishDoors } from '../sim/marathon';
 
 export interface MarathonActions {
   /** Draw a route on the map (the drawing bar takes over from the card). */
@@ -117,6 +118,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     for (const s of finishLines(finishPreview(world, shownSpot(world)), rail)) line(s);
     const at = finishTile(world), W = world.grid.width;
     if (at >= 0) button(right, t('ui.marathon.finish.show'), () => act.show(at % W, Math.floor(at / W)));
+    else line('⚠ ' + t('ui.marathon.finish.none'));
   };
 
   if (!e || e.kind !== 'marathon') {
@@ -155,6 +157,7 @@ export function marathonCard(world: World, act: MarathonActions, debug: boolean)
     }
     // The break (or before the first wave): the finish may move for the next wave.
     if (canMoveFinish(world)) { line(t('ui.marathon.finish.breakMove')); finishPart(); }
+    else if (finishDoors(world).length === 0) line('⚠ ' + t('ui.marathon.finish.none'));   // a wave with no finish door: judged as jammed
   } else {
     if (e.medal === null) line(t('ui.marathon.calledOff'));
     else {

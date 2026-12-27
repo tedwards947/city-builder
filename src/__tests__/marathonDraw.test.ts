@@ -288,7 +288,7 @@ describe('marathon: the drawn route', () => {
     const shipped = { cost: MARATHON_ROUTES.industryCost, weight: MARATHON_ROUTES.weight.industry };
     const now = share();
     MARATHON_ROUTES.industryCost = 0; MARATHON_ROUTES.weight.industry = 0;
-    w.grid.markDirty(0, 0);                                                  // a new map edit: the context again
+    w.invalidateIndex();                                                     // the layout changed (routeKey): the context again
     try { expect(now).toBeLessThan(share()); } finally { MARATHON_ROUTES.industryCost = shipped.cost; MARATHON_ROUTES.weight.industry = shipped.weight; }
   });
 

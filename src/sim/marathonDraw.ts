@@ -8,13 +8,15 @@
 // Streets one block apart (road, one lot, road) are fine: the owner's city is built that way and their route folded
 // back along the next street (owner, 2026-12-27). The finder's own routes keep its stricter rules (2 tiles, and the
 // area inside): an out-and-back is the player's choice (PM, 2026-12-26).
+// A loop with no place for the finish arch (two side roads near each other) is refused too.
 // A refusal says why (`refusal`) and where (`refusedAt`, map tiles in order along the stretch).
 //
 // The draft (the points and their undo history) is the card's, not the city's: it isn't saved, and nothing here runs
-// in a tick. Joining is a few searches over the roads per edit, cached until the points or the map change.
+// in a tick. Joining is a few searches over the roads per edit, cached until the points or the roads change
+// (marathonRoutes' routeKey: not every redrawn tile).
 
 import type { World } from './World';
-import { courseBusy, courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, thinLoop, NECK_DRAWN, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
+import { courseBusy, courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, routeKey, thinLoop, NECK_DRAWN, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
 
 export const MARATHON_DRAW = {
   /** A drawn loop's length in road tiles: at least this (about today's short route)… */
@@ -39,7 +41,14 @@ const D = MARATHON_DRAW;
  * Why a point or loop isn't allowed: a tile a route may not use, a dead end (no loop can pass it: in and out would be
  * the same way), or the loop's own rules.
  */
-export type DrawRefusal = RoadRefusal | 'deadEnd' | 'fewPoints' | 'noWay' | 'crosses' | 'thin' | 'short' | 'long';
+export type DrawRefusal = RoadRefusal | 'deadEnd' | 'fewPoints' | 'noWay' | 'crosses' | 'thin' | 'short' | 'long' | 'noFinish';
+
+/**
+ * Whether a loop has anywhere for the finish arch (sim/marathon.ts courseHasFinish, which sets this: the finish's
+ * rules are there). A loop with none is refused as 'noFinish': it would have no arch to see or drag.
+ */
+let finishCheck: ((world: World, tiles: readonly number[]) => boolean) | null = null;
+export function setFinishCheck(fn: typeof finishCheck): void { finishCheck = fn; }
 
 /**
  * Per usable road tile, 1 when some loop can pass it: it has a road link that isn't a bridge of the road graph (one
@@ -212,6 +221,7 @@ export function joinPoints(world: World, pointsIn: readonly number[]): DrawnRout
   if (tiles.length > D.lengthMax) return { ...done, ok: false, refusal: 'long', refusedAt: [] };
   const thin = thinLoop(tiles, W, false, NECK_DRAWN);
   if (thin) return { ...done, ok: false, refusal: 'thin', refusedAt: thin.neck };
+  if (finishCheck && !finishCheck(world, tiles)) return { ...done, ok: false, refusal: 'noFinish', refusedAt: [] };
   return { ...done, ok: true };
 }
 
@@ -325,9 +335,9 @@ export function drawnRoute(world: World): DrawnRoute | null {
   const pts = dragging ? d!.points : base;
   if (!pts || pts.length === 0) return null;
   const all = joined.get(world) ?? {}, j = dragging ? all.drag : all.base;
-  if (j && j.points === pts && j.edits === world.grid.edits) return j.route;
+  if (j && j.points === pts && j.edits === routeKey(world)) return j.route;
   const route = joinPoints(world, pts);
-  joined.set(world, { ...all, [dragging ? 'drag' : 'base']: { points: pts, edits: world.grid.edits, route } });
+  joined.set(world, { ...all, [dragging ? 'drag' : 'base']: { points: pts, edits: routeKey(world), route } });
   return route;
 }
 
