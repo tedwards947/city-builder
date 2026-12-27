@@ -124,7 +124,23 @@ export class EventBus {
     if (idx !== -1) ls.splice(idx, 1);
   }
 
+  private kept: [string, EventPayload][] | null = null;
+
+  /**
+   * Keep back whatever is emitted from now until release(). For an action that may have to be taken back
+   * (commands/CommandHistory.ts, while a big event holds tiles): nobody hears of what did not happen.
+   */
+  hold(): void { this.kept ??= []; }
+
+  /** End hold(): send what was kept back, in order (`deliver`), or drop it. */
+  release(deliver: boolean): void {
+    const kept = this.kept;
+    this.kept = null;
+    if (deliver && kept) for (const [type, payload] of kept) this.emit(type, payload);
+  }
+
   emit(type: string, payload: EventPayload): void {
+    if (this.kept) { this.kept.push([type, payload]); return; }
     const ls = this.listeners.get(type);
     if (ls) for (const fn of ls) fn(payload);
   }

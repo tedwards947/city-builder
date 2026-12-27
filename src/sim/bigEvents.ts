@@ -101,6 +101,8 @@ export interface BigEventDef {
   doorShares?: (world: World, doors: readonly number[]) => number[];
   /** Tiles the bulldozer must leave while the event is running, besides a venue's (the marathon's course). */
   held?: (world: World, i: number) => boolean;
+  /** The same tiles as a list (heldTiles: what every command, undo and redo is checked against). */
+  heldTiles?: (world: World) => readonly number[];
   /** Each tick while preparing (the marathon mends a course the player broke). */
   preparing?: (world: World) => void;
   /** At the bid, with what the player chose (the marathon's route): false refuses the bid, changing nothing. */
@@ -367,10 +369,25 @@ export function heldForEvent(world: World, i: number): boolean {
   if (!e || e.phase !== 'running') return false;
   const def = defs.get(e.kind);
   if (!def) return false;
-  if (def.held?.(world, i)) return true;
+  if (def.held?.(world, i) || def.heldTiles?.(world).includes(i)) return true;
   const { venue } = bigEventVenue(world, def);
   if (!venue) return false;
   return gateSet(world, def).has(i) || world.buildingTilesAt(venue.tx, venue.ty).includes(i);
+}
+
+/**
+ * Every tile held for the event under way (heldForEvent's, as a list); empty with none running. CommandHistory
+ * checks each action against it: a held road must still be a road afterwards, a held building the same building.
+ */
+export function heldTiles(world: World): number[] {
+  const e = world.bigEvent;
+  if (!e || e.phase !== 'running') return [];
+  const def = defs.get(e.kind);
+  if (!def) return [];
+  const out = [...(def.heldTiles?.(world) ?? [])];
+  const { venue, roads } = bigEventVenue(world, def);
+  if (venue) out.push(...roads, ...world.buildingTilesAt(venue.tx, venue.ty));
+  return out;
 }
 
 /** Make a loaded event safe for this build: an unknown kind is dropped; the session index is clamped to the sessions there are. */

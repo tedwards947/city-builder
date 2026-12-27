@@ -9,20 +9,24 @@
 //              tiles stay roads, and a car entering one pays `closureCost` street tiles of time, so any short detour
 //              is better, but nobody is ever cut off. The course is open in the break. From the first wave to the
 //              end, what the race would unfairly change is held (TrafficData.trafficHeld): growth's accessibility and
-//              congestion, late students, the goods shortage and traffic requests. The course can't be bulldozed.
+//              congestion, late students, the goods shortage and traffic requests. The course's roads stay roads
+//              until the race ends, and the finish's side roads during a wave, whatever the command (a bulldozer, a
+//              building placed on one, an undo: commands/CommandHistory.ts checks every action against heldTiles).
 //
 //   THE FINISH (owner 2026-12-26, docs/MARATHON_DESIGN.md "the finish line is the puzzle"): most spectators
 //              (`finishShare`) go to the doors round the finish arch, the rest along the course. The player drags
 //              the arch along the course, free, while preparing and in the break (never during a wave), to one of
 //              its finish spots. A wave's medal is that crowd's own jam round the finish, with spectators in as a
-//              minimum; residents held up and traffic crossing the course are information only.
+//              minimum; residents held up and traffic crossing the course are information only. A finish needs side
+//              roads: a loop with no spot can't be bid for, the arch never moves during a wave, and a pass with no
+//              finish door at all is judged as the worst jam (never as a free-flowing crowd).
 
 import { registerBigEvent, bigEventDef, bigSessionOn, sessionSeats, visitorsShown, visitorsIn, type BigEventDef, type BigEventCause, type Medal, type SessionTally } from './bigEvents';
 import { DAYS_PER_YEAR } from './established';
 import { ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from './constants';
 import { setRoadClosure, setTrafficHold, setWalkVenues, trafficVolume, travelTime, roadCapacity, type TrafficData } from './TrafficData';
-import { courseBusy, courseIntact, courseLoad, courseScenery, findMarathonRoutes, marathonOffers, mendCourse, routeContext, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
-import { clearDraft, draftFlash, drawnRoute, joinPoints, MARATHON_DRAW, type DrawnRoute } from './marathonDraw';
+import { courseBusy, courseIntact, courseLoad, courseScenery, findMarathonRoutes, marathonOffers, mendCourse, routeContext, routeKey, ROUTE_SIZES, MARATHON_ROUTES, type MarathonRoute, type RouteSize } from './marathonRoutes';
+import { clearDraft, draftFlash, drawnRoute, joinPoints, setFinishCheck, MARATHON_DRAW, type DrawnRoute } from './marathonDraw';
 import { isAccessRoad } from './roadRules';
 import { doorTile } from './lots';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
@@ -170,16 +174,18 @@ export const MARATHON_DEF: BigEventDef = {
     }
     const size = typeof choice === 'string' && (ROUTE_SIZES as readonly string[]).includes(choice) ? choice as RouteSize : null;
     const route = marathonOffers(world).find((r) => r.size === size) ?? null;
-    if (!route) return false;
+    if (!route || !courseHasFinish(world, route.tiles)) return false;
     const c = routeContext(world);
     state.course = { size: route.size, tiles: [...route.tiles], load: courseLoad(world, route.tiles), scenery: c ? courseScenery(c, route.tiles).score : 0, busy: courseBusy(world, route.tiles) };
     return true;
   },
-  onSessionStart: (world, k) => { if (k === 0) keepBefore(world); },
+  onSessionStart: (world, k) => { if (k === 0) keepBefore(world); pinFinish(world); },
   judge: (world, tally) => judgeWave(world, tally),
   medalOf: (tally) => waveMedal(tally),
   causeOf: (tallies) => raceCause(tallies),
   pcMult: (_world, state) => coursePrize(state.course),
+  // The course for the whole race (as `held`); the finish's side roads while a wave is on (editable in the break).
+  heldTiles: (world) => [...(courseOf(world) ?? []), ...(waveOn(world) ? finishDoors(world) : [])],
 };
 
 /** The places over all the doors for a city of `pop` (before a wave's size). */
@@ -256,7 +262,7 @@ export function courseDoors(world: World): number[] {
   const tiles = courseOf(world);
   if (!tiles) return [];
   let c = doorCache.get(world);
-  if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.doors;
+  if (c && c.tiles === tiles && c.edits === routeKey(world)) return c.doors;
   const on = courseSet(world), rc = world.layers.roadClass, W = world.grid.width, H = world.grid.height;
   const doors: number[] = [];
   const taken = new Set<number>();
@@ -271,7 +277,7 @@ export function courseDoors(world: World): number[] {
       doors.push(n); taken.add(n); since = 0;
     }
   }
-  c = { tiles, edits: world.grid.edits, doors };
+  c = { tiles, edits: routeKey(world), doors };
   doorCache.set(world, c);
   return doors;
 }
@@ -287,13 +293,22 @@ function sideRoads(world: World, t: number, on: Set<number>, out: number[]): voi
 }
 
 /** The doors an arch at course index `k` would have: the side roads within finishSpan course tiles of it, nearest first. */
-function doorsAtIndex(world: World, tiles: readonly number[], k: number): number[] {
-  const on = courseSet(world), n = tiles.length, W = world.grid.width, out: number[] = [];
+function doorsAtIndex(world: World, tiles: readonly number[], k: number, on: Set<number> = courseSet(world)): number[] {
+  const n = tiles.length, W = world.grid.width, out: number[] = [];
   for (let d = -M.finishSpan; d <= M.finishSpan; d++) sideRoads(world, tiles[((k + d) % n + n) % n], on, out);
   const f = tiles[k], fx = f % W, fy = Math.floor(f / W);
   const away = (i: number) => Math.abs(i % W - fx) + Math.abs(Math.floor(i / W) - fy);
   return out.sort((a, b) => away(a) - away(b) || a - b).slice(0, M.finishDoors);
 }
+
+/** Whether a loop of `tiles` (a course, or one being drawn) has any spot for the finish arch. */
+export function courseHasFinish(world: World, tiles: readonly number[]): boolean {
+  const on = new Set(tiles);
+  for (let k = 0; k < tiles.length; k++) if (doorsAtIndex(world, tiles, k, on).length >= M.finishDoorsMin) return true;
+  return false;
+}
+// A drawn loop with no spot is refused before the bid (marathonDraw's 'noFinish').
+setFinishCheck(courseHasFinish);
 
 const spotCache = new WeakMap<World, { tiles: readonly number[]; edits: number; spots: number[] }>();
 
@@ -302,10 +317,10 @@ export function finishSpots(world: World): number[] {
   const tiles = courseOf(world);
   if (!tiles) return [];
   let c = spotCache.get(world);
-  if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.spots;
+  if (c && c.tiles === tiles && c.edits === routeKey(world)) return c.spots;
   const spots: number[] = [];
   for (let k = 0; k < tiles.length; k++) if (doorsAtIndex(world, tiles, k).length >= M.finishDoorsMin) spots.push(k);
-  c = { tiles, edits: world.grid.edits, spots };
+  c = { tiles, edits: routeKey(world), spots };
   spotCache.set(world, c);
   return spots;
 }
@@ -326,14 +341,23 @@ function nearestSpot(world: World, tile: number, within = Infinity): number {
 /**
  * Where the arch stands (an index into the course), or −1 with no spot at all. The saved tile if it is still a spot;
  * else the spot nearest it (the course was mended under it); else, never placed, the default (defaultFinish).
+ * During a wave the saved tile stands whatever became of its side roads: the arch never moves under the crowd.
  */
 export function finishIndex(world: World): number {
   const tiles = courseOf(world), e = world.bigEvent;
   if (!tiles || !e) return -1;
   if (e.finish === undefined) return defaultFinish(world);
   const k = tiles.indexOf(e.finish);
-  if (k >= 0 && finishSpots(world).includes(k)) return k;
+  if (k >= 0 && ((e.phase === 'running' && !canMoveFinish(world)) || finishSpots(world).includes(k))) return k;   // not waveOn: it asks for the doors
   return nearestSpot(world, e.finish);
+}
+
+/** At each wave's gun: the arch's tile is saved where it stands, so nothing that changes during the wave moves it. */
+function pinFinish(world: World): void {
+  const e = world.bigEvent, tiles = courseOf(world);
+  if (!e || !tiles) return;
+  const k = finishIndex(world);
+  if (k >= 0) e.finish = tiles[k];
 }
 
 /** The arch's map tile, or −1. */
@@ -342,19 +366,24 @@ export function finishTile(world: World): number {
   return k >= 0 && tiles ? tiles[k] : -1;
 }
 
-/** The finish doors (where finishShare of the spectators go), nearest the arch first; none with no spot. */
+/**
+ * The finish doors (where finishShare of the spectators go), nearest the arch first; none with no spot, or when the
+ * arch (which stands through a wave whatever happens) has fewer than finishDoorsMin side roads left: no finish.
+ */
 export function finishDoors(world: World): number[] {
   const k = finishIndex(world), tiles = courseOf(world);
-  return k >= 0 && tiles ? finishDoorsAt(world, k) : [];
+  const doors = k >= 0 && tiles ? finishDoorsAt(world, k) : [];
+  return doors.length >= M.finishDoorsMin ? doors : NO_DOORS;
 }
+const NO_DOORS: number[] = [];
 
 const finishDoorCache = new WeakMap<World, { tiles: readonly number[]; edits: number; k: number; doors: number[] }>();
 function finishDoorsAt(world: World, k: number): number[] {
   const tiles = courseOf(world)!;
   const c = finishDoorCache.get(world);
-  if (c && c.tiles === tiles && c.edits === world.grid.edits && c.k === k) return c.doors;
+  if (c && c.tiles === tiles && c.edits === routeKey(world) && c.k === k) return c.doors;
   const doors = doorsAtIndex(world, tiles, k);
-  finishDoorCache.set(world, { tiles, edits: world.grid.edits, k, doors });
+  finishDoorCache.set(world, { tiles, edits: routeKey(world), k, doors });
   return doors;
 }
 
@@ -373,10 +402,10 @@ function defaultFinish(world: World): number {
   const spots = finishSpots(world), tiles = courseOf(world);
   if (spots.length === 0 || !tiles) return -1;
   const c = defaultCache.get(world);
-  if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.k;
+  if (c && c.tiles === tiles && c.edits === routeKey(world)) return c.k;
   let k = spots[0];
   for (const s of spots) if (!finishPreview(world, s)!.few) { k = s; break; }
-  defaultCache.set(world, { tiles, edits: world.grid.edits, k });
+  defaultCache.set(world, { tiles, edits: routeKey(world), k });
   return k;
 }
 const defaultCache = new WeakMap<World, { tiles: readonly number[]; edits: number; k: number }>();
@@ -455,7 +484,7 @@ export function finishReach(world: World, k: number): number {
   const tiles = courseOf(world);
   if (!tiles || k < 0) return 0;
   let c = reachCache.get(world);
-  if (!c || c.tiles !== tiles || c.edits !== world.grid.edits) { c = { tiles, edits: world.grid.edits, at: new Map() }; reachCache.set(world, c); }
+  if (!c || c.tiles !== tiles || c.edits !== routeKey(world)) { c = { tiles, edits: routeKey(world), at: new Map() }; reachCache.set(world, c); }
   const kept = c.at.get(k);
   if (kept !== undefined) return kept;
   const share = reachShare(world, finishDoorsAt(world, k));
@@ -477,7 +506,7 @@ const partsCache = new WeakMap<World, { edits: number; part: Int32Array; homes: 
 /** The road network's connected pieces (numbered from 1), and the homes' weight on each (a home on its access roads' piece). Once per road edit. */
 function roadParts(world: World): { part: Int32Array; homes: number[]; all: number } {
   const kept = partsCache.get(world);
-  if (kept && kept.edits === world.grid.edits) return kept;
+  if (kept && kept.edits === routeKey(world)) return kept;
   const L = world.layers, rc = L.roadClass, W = world.grid.width, n = W * world.grid.height;
   const part = new Int32Array(n), stack: number[] = [];
   let next = 0;
@@ -504,7 +533,7 @@ function roadParts(world: World): { part: Int32Array; homes: number[]; all: numb
       if (m >= 0 && isAccessRoad(rc[m]) && part[m] > 0 && !seen.includes(part[m])) { seen.push(part[m]); homes[part[m]] = (homes[part[m]] ?? 0) + w; }
     }
   }
-  const c = { edits: world.grid.edits, part, homes, all };
+  const c = { edits: routeKey(world), part, homes, all };
   partsCache.set(world, c);
   return c;
 }
@@ -556,8 +585,8 @@ const keptAt = new WeakMap<World, number>();
 /** While preparing: a course the player broke is mended by the quickest way round, or the route of its size found again. */
 function keepCourse(world: World): void {
   const e = world.bigEvent;
-  if (!e?.course || keptAt.get(world) === world.grid.edits) return;
-  keptAt.set(world, world.grid.edits);
+  if (!e?.course || keptAt.get(world) === routeKey(world)) return;
+  keptAt.set(world, routeKey(world));
   if (courseIntact(world, e.course.tiles)) return;
   const mended = mendCourse(world, e.course.tiles);
   if (mended && mended.length >= MARATHON_ROUTES.lengths[e.course.size] * MARATHON_ROUTES.minLen) { e.course = { ...e.course, tiles: mended }; return; }
@@ -720,6 +749,9 @@ function judgeWave(world: World, tally: SessionTally): void {
     }
     const roadJam = crowd > 0 ? jammed / crowd : 0, railJam = crowdRail > 0 ? railOver / crowdRail : 0;
     tally.crowdJamSum = (tally.crowdJamSum ?? 0) + roadJam * (1 - walkShare) + railJam * walkShare;
+  } else {
+    // No finish door at all (the side roads were taken away): never a free-flowing crowd. The worst jam.
+    tally.crowdJamSum = (tally.crowdJamSum ?? 0) + 1;
   }
   // Spectators in on this pass, against those who set out or were turned back, up to the places.
   const field = data.event.field, seatable = Math.min(field.demand + field.stranded, sessionSeats(world, MARATHON_DEF));
@@ -734,7 +766,7 @@ function judgeWave(world: World, tally: SessionTally): void {
 const finishCache = new WeakMap<World, { key: string; tiles: number[] }>();
 /** Road tiles within finishRing tiles of the finish doors. */
 function finishRingTiles(world: World): number[] {
-  const fin = finishDoors(world), key = `${fin.join(',')}:${world.grid.edits}`;
+  const fin = finishDoors(world), key = `${fin.join(',')}:${routeKey(world)}`;
   const c = finishCache.get(world);
   if (c && c.key === key) return c.tiles;
   const W = world.grid.width, H = world.grid.height, rc = world.layers.roadClass, R = M.finishRing, out = new Set<number>();
@@ -757,7 +789,7 @@ const nearCache = new WeakMap<World, { tiles: readonly number[]; edits: number; 
 function streetsNear(world: World): number[] {
   const tiles = courseOf(world) ?? [];
   let c = nearCache.get(world);
-  if (c && c.tiles === tiles && c.edits === world.grid.edits) return c.near;
+  if (c && c.tiles === tiles && c.edits === routeKey(world)) return c.near;
   const on = courseSet(world), W = world.grid.width, H = world.grid.height, rc = world.layers.roadClass, seen = new Set<number>();
   for (const t of tiles) {
     const x = t % W, y = Math.floor(t / W);
@@ -766,7 +798,7 @@ function streetsNear(world: World): number[] {
       if (xx >= 0 && yy >= 0 && xx < W && yy < H && rc[i] !== ROAD_NONE && !on.has(i)) seen.add(i);
     }
   }
-  c = { tiles, edits: world.grid.edits, near: [...seen] };
+  c = { tiles, edits: routeKey(world), near: [...seen] };
   nearCache.set(world, c);
   return c.near;
 }
