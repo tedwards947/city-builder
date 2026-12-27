@@ -181,7 +181,7 @@ export const en: TranslationSchema = {
       eventLastTrain: "Last game by train: {n} fans walked in, paying ${money} in game-day fares",
       eventTrainHint: "A station within {tiles} tiles lets fans walk in: they stay off the streets and pay a game-day fare.",
       landmarkByTrain: "By train: {n} walked in from a station nearby today",
-      landmarkLineFull: "The line at its station is full, so few more can come by train. Another line with a station nearby would help.",
+      landmarkLineFull: "The track at its station is {pct}% full, so few more can come by train. Another line from where people live would help.",
       landmarkNoStation: "No station within a short walk. One nearby would let people come by train and walk in.",
       eventStrain: "Stuck in traffic {n} of {max} times. It will drop a level.",
       noLeisure: "No leisure in reach: grows slowly. Build a park nearby.",

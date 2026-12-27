@@ -418,10 +418,9 @@ function landmarkRows(world: World, tx: number, ty: number): string {
     const rail = world.traffic?.rail, line = rail?.landmarkLine?.get(b.ty * world.grid.width + b.tx);
     if (line === undefined) html += `<div class="ti-detail">${t("ui.tileInfo.landmarkNoStation")}</div>`;
     else {
-      let came = 0;
-      if (rail?.landmarkWalkAt) for (const r of world.buildingAccessRoads(b.tx, b.ty)) came += rail.landmarkWalkAt[r];
+      const came = rail?.landmarkByTrain?.get(b.ty * world.grid.width + b.tx) ?? 0;
       html += `<div class="ti-detail">${t("ui.tileInfo.landmarkByTrain", {n: Math.round(came).toLocaleString("en-US")})}</div>`;
-      if (line >= BALANCE.landmarks.stationHeadStart.line) html += `<div class="ti-detail" style="color:#e0b050">${t("ui.tileInfo.landmarkLineFull")}</div>`;
+      if (line >= BALANCE.landmarks.stationHeadStart.line) html += `<div class="ti-detail" style="color:#e0b050">${t("ui.tileInfo.landmarkLineFull", {pct: Math.round(line * 100)})}</div>`;
     }
   }
   const lvKey = n.landValue < 60 ? "landValue.low" : n.landValue < 110 ? "landValue.medium" : n.landValue < 160 ? "landValue.good" : "landValue.prime";

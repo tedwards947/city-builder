@@ -326,6 +326,8 @@ export class TransitSystem {
   private _lmSlot = -1;             // 0 jobs, 1 shopping, -1 any other market
   private _sweepLoad: Float32Array | null = null;   // the doorLoad of the sweep under way
   private _lmLinks = 0;             // how many landmark walking links there are
+  private _lmDone = new Float32Array(0);     // _lmAt as it stood at the end of the last whole round
+  private _lmWorld: World | null = null;     // the world _lmHead was read from
   private _lmAt = new Float32Array(0);       // per gate road: trips that walked in to a landmark there, this iteration (all three markets)
   private _walkOn = false;          // the market under way may use walking links (the stadium's fans; or a landmark's workers, shoppers and visitors)
   private _walkNode = new Uint8Array(0);     // 1 = a platform node with walking links
@@ -1455,7 +1457,11 @@ export class TransitSystem {
     const stBoard = this._stBoard;
     if (stBoard.length > 0) stBoard.fill(0);
     this._walkFans = 0;
-    if (this._lmLinks > 0) this._lmAt.fill(0);
+    if (this._lmLinks > 0) {
+      this._lmAt.fill(0);
+      // The head starts are kept in the save (World.landmarkHead), so a loaded city's landmarks are as full as they were.
+      if (this._lmWorld !== world) { this._lmWorld = world; this._lmHead.clear(); if (world.landmarkHead) for (const k in world.landmarkHead) this._lmHead.set(Number(k), [world.landmarkHead[k][0], world.landmarkHead[k][1]]); }
+    }
     for (let k = 0; k < markets.length; k++) {
       const m = markets[k];
       const def = m.def;
@@ -1512,7 +1518,24 @@ export class TransitSystem {
     }
 
     this._data.rail.eventWalkIn = this._walkFans;
-    this._data.rail.landmarkWalkAt = this._lmLinks > 0 ? this._lmAt : undefined;
+    // What Inspect and the tests read is a finished copy: _lmAt is emptied and refilled over several frames each round.
+    if (this._lmLinks > 0) {
+      if (this._lmDone.length !== this._lmAt.length) this._lmDone = new Float32Array(this._lmAt.length);
+      this._lmDone.set(this._lmAt);
+      this._data.rail.landmarkWalkAt = this._lmDone;
+      const shown = this._data.rail.landmarkByTrain ??= new Map<number, number>();
+      for (const a of [...shown.keys()]) if (!this._lms.some((L) => L.anchor === a)) shown.delete(a);
+      let heads: Record<number, [number, number]> | null = null;
+      for (const L of this._lms) {
+        let now = 0;
+        for (const r of L.roads) now += this._lmAt[r];
+        const was = shown.get(L.anchor);
+        shown.set(L.anchor, was === undefined ? now : was + (now - was) * 0.25);   // the count swings 10–20% round to round
+        const h = this._lmHead.get(L.anchor);
+        if (h && (h[0] > 0 || h[1] > 0)) (heads ??= {})[L.anchor] = [Math.round(h[0] * 100) / 100, Math.round(h[1] * 100) / 100];
+      }
+      world.landmarkHead = heads;
+    } else { this._data.rail.landmarkWalkAt = undefined; this._data.rail.landmarkByTrain = undefined; if (world.landmarkHead) world.landmarkHead = null; }
     if (this._lmLinks > 0) { const m = this._data.rail.landmarkLine ??= new Map<number, number>(); m.clear(); const cap = this._data.rail.capacity; for (const L of this._lms) { let line = 0; for (const l of L.links) { const v = trafficVolume(this._data, l.node) / (cap[l.node - this._n] > 0 ? cap[l.node - this._n] : 1); if (v > line) line = v; } m.set(L.anchor, line); } }
     else this._data.rail.landmarkLine = undefined;
     this._walkOn = false;

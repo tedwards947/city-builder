@@ -9,6 +9,7 @@ import { BUILDING_SUBWAY_STATION, RAIL_SUBWAY, ROAD_STREET, ZONE_R, ZONE_I } fro
 import { BALANCE } from '../data/balance';
 import { landmarkKinds, landmarkRow } from '../sim/landmarks';
 import { landWorld } from './pcTestWorld';
+import { saveCityText, loadCityText } from '../bench/harness';
 
 const L = BALANCE.landmarks as { stationWalk: number; stationHeadStart: { max: number; getOff: number } };
 const shipped = L.stationWalk, shippedHead = { ...L.stationHeadStart };
@@ -84,6 +85,21 @@ describe('walking in to a landmark from a station', () => {
     expect(load).toBeLessThanOrEqual(cap * Math.max(1, t.jobs.field.demandRatio) * 1.1);
     // Inspect's reading: the landmark has a station within a walk, and its line is not full.
     expect(t.rail.landmarkLine?.get(idx(60, 31))).toBeLessThan(L.stationHeadStart.max);
+  });
+
+  it('the head start is saved: a loaded city brings as many by train at once', () => {
+    const jobsByHome = () => { for (let k = 0; k < 12; k++) { w.layers.zone[idx(26 + k, ROW - 1)] = ZONE_I; w.layers.devLevel[idx(26 + k, ROW - 1)] = 3; } };
+    town(); jobsByHome();
+    for (let k = 1; k <= 40; k++) { w.tick = 8 * k; transit.update(w); }
+    const before = walked(w.traffic!), head = w.landmarkHead;
+    expect(head).not.toBeNull();
+    expect(w.traffic!.rail.landmarkByTrain?.get(idx(60, 31))).toBeGreaterThan(0);
+    w = loadCityText(saveCityText(w, 'landmark'));
+    expect(w.landmarkHead).toEqual(head);
+    { const Ly = w.layers; for (const layer of [Ly.power, Ly.water, Ly.sewage, Ly.services, Ly.school, Ly.hospital, Ly.police, Ly.fireStation]) layer.fill(1); }   // (cover is worked out by other systems, not saved)
+    transit = new TransitSystem();
+    for (let k = 41; k <= 44; k++) { w.tick = 8 * k; transit.update(w); }
+    expect(walked(w.traffic!)).toBeGreaterThan(before * 0.7);
   });
 
   it('with no station within a walk there is no reading for Inspect', () => {
