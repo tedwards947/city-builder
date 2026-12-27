@@ -244,6 +244,11 @@ export class InputController {
    * while it may move) instead of using the tool or panning; null for nothing there.
    */
   grab: ((sx: number, sy: number, touch: boolean) => MapGrab | null) | null = null;
+  /**
+   * Set by main: a tap on the map (not a drag, which pans) goes here first; true when it was used (the marathon's
+   * route drawing: a point on a road), and the tool then does nothing.
+   */
+  tapHook: ((tile: TilePos) => boolean) | null = null;
   private held: MapGrab | null = null;
   /** Touch: a tap with a building (or fill, or an auto road's end) tool aims here and waits for ✓; nothing is placed yet. */
   private aimTap: { tool: Tool; world: World; tile: TilePos } | null = null;
@@ -428,7 +433,8 @@ export class InputController {
       } else if (this.gesture === 'tap' && !this.isDragging) {
         const at = this.touchGesture && this.downPos ? this.downPos : p, tile = this.camera.screenToTile(at.sx, at.sy);
         if (this.getWorld().grid.inBounds(tile.tx, tile.ty)) {
-          if (this.touchGesture && this._needsConfirm(this.getTool())) this.aimTap = { tool: this.getTool(), world: this.getWorld(), tile };
+          if (this.tapHook?.(tile)) { /* used: the tool does nothing */ }
+          else if (this.touchGesture && this._needsConfirm(this.getTool())) this.aimTap = { tool: this.getTool(), world: this.getWorld(), tile };
           else this._tapAction(tile);
         }
       } else if (this.gesture === 'pan' && !this.isDragging && this.downButton === 2) {

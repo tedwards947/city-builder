@@ -6,7 +6,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BUILDING_PARK, BUILDING_MID_PARK } from '../sim/constants';
 import { bidBigEvent, bigEventDef, setBigEventDebug, tickBigEvents } from '../sim/bigEvents';
 import { MARATHON, marathonView, setMarathonChoosing, lengthMult, sceneryMult, routePrize, loadMult, drawnPrize } from '../sim/marathon';
-import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, clearDraftPoints, setDraftDrag, setDraftFlash, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
+import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, clearDraftPoints, canUndoDraft, setDraftDrag, setDraftFlash, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
 import { findMarathonRoutes, MARATHON_ROUTES, routeContext, courseScenery } from '../sim/marathonRoutes';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
@@ -182,6 +182,7 @@ describe('marathon: the drawn route', () => {
     clearDraftPoints(w);
     expect(draftPoints(w)).toEqual([]);
     expect(marathonView(w)!.draw).toBeUndefined();
+    expect(canUndoDraft(w)).toBe(true);                                     // the bar's Undo stays on
     expect(undoDraft(w)).toBe(true);
     expect(draftPoints(w).length).toBe(5);
     // Dragging a point shows the loop as if it stood there, until the drop.
