@@ -379,6 +379,10 @@ describe('marathon race day', () => {
     expect(w.bigEvent!.pcReward).toBeGreaterThan(0);
     expect(w.budget.politicalCapital).toBeGreaterThan(pc);
     expect(['reach', 'way', 'coped']).toContain(w.bigEvent!.cause);
+    // The best medal is kept in the log for good (the lasting bonus); the course is not (owner: no lasting route).
+    expect(w.bigEventLog.marathon).toMatchObject({ best: w.bigEvent!.medal });
+    expect(w.bigEventLog.marathon).not.toHaveProperty('course');
+    expect(back.bigEventLog.marathon).toEqual(w.bigEventLog.marathon);
     const card = fairResult(w, { kind: 'marathon', medal: w.bigEvent!.medal, pc: w.bigEvent!.pcReward, boostDays: MARATHON.boostDays, tx: 0, ty: 0 })!;
     expect(card.sessions.length).toBe(2);
     expect(card.medal).toBe(w.bigEvent!.medal);

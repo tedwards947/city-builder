@@ -7,6 +7,7 @@ import { BALANCE } from '../data/balance';
 import { ordinanceMoneyPerTick } from '../sim/ordinances';
 import { lostFareIncome } from '../sim/rail';
 import { visitorSpendingIncome } from '../sim/connectionTraffic';
+import { bigEventSpendingMult, eventShopTax } from '../sim/bigEvents';
 import { farmIncome } from '../sim/farmland';
 import { taxLevelRange, setTaxLevel, taxEffect } from '../sim/tax';
 import { headcountCost } from '../sim/runningCost';
@@ -41,7 +42,7 @@ function demandColor(d: number): string {
  * money does (budget.income − budget.expenses once the tax level is the one last collected at). `tax`
  * and `net` follow the tax `level` (default: the current one), so the slider previews the whole sum.
  */
-export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; visitors: number; farms: number; other: number; upkeep: number; sprawl: number; running: number; ordinances: number; net: number } {
+export function budgetLines(world: World, level: number = world.budget.taxLevel): { tax: number; visitors: number; events: number; farms: number; other: number; upkeep: number; sprawl: number; running: number; ordinances: number; net: number } {
   const e = taxEffect(world, level);
   const ordinances = Math.min(ordinanceMoneyPerTick(world), world.budget.expenses);
   const running = Math.min(headcountCost(world).total, world.budget.expenses - ordinances);
@@ -50,9 +51,14 @@ export function budgetLines(world: World, level: number = world.budget.taxLevel)
   const upkeep = world.budget.expenses - ordinances - running - sprawl;
   // Visitor spending is part of the income that is not tax, shown on its own line.
   const visitors = Math.min(visitorSpendingIncome(world), e.otherIncome);
+  // What lasting event bonuses add (sim/bigEvents.ts), on a line of their own: their part of shop tax (at this tax
+  // level) and of visitor spending. Taken off the tax and other lines, so the sum still holds.
+  const eventTax = Math.min(eventShopTax(world) * e.incomeMult, e.income);
+  const eventVisitors = Math.min(visitorSpendingIncome(world) * (bigEventSpendingMult(world) - 1), e.otherIncome - visitors);
+  const events = eventTax + Math.max(0, eventVisitors);
   // Farm income too (fields of farmsteads with a road, sim/farmland.ts).
-  const farms = Math.min(farmIncome(world), e.otherIncome - visitors);
-  return { tax: e.income, visitors, farms, other: e.otherIncome - visitors - farms, upkeep, sprawl, running, ordinances, net: e.net };
+  const farms = Math.min(farmIncome(world), e.otherIncome - visitors - Math.max(0, eventVisitors));
+  return { tax: e.income - eventTax, visitors, events, farms, other: e.otherIncome - visitors - Math.max(0, eventVisitors) - farms, upkeep, sprawl, running, ordinances, net: e.net };
 }
 
 export class EconPanel {
@@ -93,6 +99,8 @@ export class EconPanel {
     set('econ-tax-income', perDay(lines.tax));
     show('econ-visitors-line', lines.visitors > 0);
     set('econ-visitors', perDay(lines.visitors));
+    show('econ-events-line', lines.events > 0);
+    set('econ-events', perDay(lines.events));
     show('econ-farms-line', lines.farms > 0);
     set('econ-farms', perDay(lines.farms));
     set('econ-other-income', perDay(lines.other));

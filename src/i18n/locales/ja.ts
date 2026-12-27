@@ -292,6 +292,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       ordinances: "条例",
       lostFares: "失われた運賃（無料交通）",
       visitorSpending: "観光客の消費",
+      eventBonus: "イベントの特典（永続）",
       farms: "農地",
       satisfaction: "満足度",
       growth: "成長",
@@ -478,6 +479,11 @@ export const ja: DeepPartial<TranslationSchema> = {
       info: "参考：住民の{held}が足止め · コースの交通の{cross}が横断",
       waveMedal: "ウェーブ{n}：{medal}",
       pays: "報酬 ×{x}",
+      lasting: {
+        now: "マラソンの最高成績：{medal}。街じゅうの店と観光客の消費がずっと {pct} 増えます。",
+        next: "{medal}なら {pct} になります。",
+        none: "メダルを取ると永続の特典：街じゅうの店と観光客の消費が増えます（金 {gold}、銀 {silver}、銅 {bronze}）。",
+      },
       draw: {
         start: "ルートを描く",
         resume: "描き続ける",
