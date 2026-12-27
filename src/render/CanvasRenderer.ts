@@ -41,8 +41,7 @@ import { buildingKindForPlacing } from '../input/InputController';
 import { placementFor } from '../input/placement';
 import { openWater } from '../sim/openWater';
 import { seaports, portTrade, shipRoute } from '../sim/seaport';
-import { shipRuns, shipsAt, shipSprite, shipBob, drawShipWater, SHIP_LENGTH, type Run, type Berth, type ShipState } from './clay/ships';
-import { drawPortSprite } from './clay/portArt';
+import { shipRuns, shipsAt, SHIP_LENGTH, type Run, type Berth, type ShipState } from './clay/ships';
 import { drawAirport, airportArtReady, drawAirportNoRoad } from './clay/airport';
 import { t as tr } from '../i18n';
 import { buildingTripsAt } from '../sim/buildingTraffic';
@@ -73,9 +72,9 @@ import { drawRaceFronts, drawRaceTile, marathonPinAt, raceArms, raceShows, type 
 import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
 import { drawWalkers, walkersShow } from './walkers';
-import { drawNewShip } from './clay/shipArt';
+import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
-import { ambient, ambientClock, ambientMoves } from './ambient';
+import { ambientClock, ambientMoves } from './ambient';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar, type CarHold } from './clay/roads';
@@ -444,7 +443,7 @@ export class CanvasRenderer {
 
     // 1a''. The water moves (render/waterArt.ts).
     this._ambientSec = ambientClock(now, this._speed);
-    if (ambient.water) drawWater(ctx, world, ox0, oy0, ts, this._ambientSec, ambientMoves(), bounds);
+    drawWater(ctx, world, ox0, oy0, ts, this._ambientSec, this._speed > 0 && ambientMoves(), bounds);
 
     // 1b. Ships, on the water and under everything that stands (cranes reach over them).
     this._drawShips(ctx, world, camera, bounds, now);
@@ -648,7 +647,7 @@ export class CanvasRenderer {
       frontFix(ax + box.minX, ax + box.maxX, ay + box.minY, ay + box.maxY);
     };
 
-    const people = ambient.people && ambientMoves() && walkersShow(ts) ? pavements(world, world.tick) : null;
+    const people = ambientMoves() && walkersShow(ts) ? pavements(world, world.tick) : null;
     const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = ctx.getTransform().a || 1;
     /** A run of road tiles in this row whose cars get the standing layer put back over them (x0 −1: none). */
     const run = { x0: -1, x1: -2, tower: false };
@@ -798,11 +797,11 @@ export class CanvasRenderer {
           // Cars only a few pixels long are thinned by half: they cost as much to draw and say no more.
           const around = drawnRoadsAround(world, tx, ty);
           let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? around, congestion > 8 ? load : 0,
-            volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, tx, ty, now / 1000) : null);
+            volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           if (count > 0) noteMotion(MOTION_FPS);
           // People on its pavements and crossings (render/walkers.ts).
-          if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, true)) count = Math.max(1, count);
+          if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, this._speed > 0)) count = Math.max(1, count);
           // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
           if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), this._raceFrontAfter(world, camera, tx, ty, now, structured))) count = Math.max(1, count);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
@@ -939,7 +938,7 @@ export class CanvasRenderer {
     }
   }
 
-  /** One painted ship, faded by its `a` and clipped out of bridge tiles so it passes under. */
+  /** One ship (clay/shipArt.ts), faded by its `a` and clipped out of bridge tiles so it passes under. */
   private _drawOneShip(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, st: ShipState,
     ox: number, oy: number, tile: number, t: number): void {
     const { width, height } = world.grid, { terrain, roadClass } = world.layers;
@@ -959,12 +958,8 @@ export class CanvasRenderer {
     }
     if (clipped) ctx.clip('evenodd');
     const sx = ox + st.x * tile, sy = oy + st.y * tile;
-    if (ambient.ships) { ctx.globalAlpha = st.a; drawNewShip(ctx, st, sx, sy, tile, t); ctx.restore(); return; }
-    drawShipWater(ctx, st, sx, sy, tile, t);
     ctx.globalAlpha = st.a;
-    // Side-on, the hull's near side sits a little in front of the ship's middle. It bobs on the swell.
-    const { name, flip } = shipSprite(st), side = st.hx !== 0;
-    drawPortSprite(ctx, name, sx, sy + ((side ? 0.18 : 0) + shipBob(st, t)) * tile, tile, flip, !side);
+    drawShip(ctx, st, sx, sy, tile, t);
     ctx.restore();
   }
 
@@ -1996,12 +1991,11 @@ export class CanvasRenderer {
 }
 
 /** Whether the cars on tile `i` answer to a crossing in use nearby. */
-function carHold(p: Pavements, i: number, tx: number, ty: number, time: number): CarHold | null {
+function carHold(p: Pavements, i: number, time: number): CarHold | null {
   for (const axis of [0, 1]) {
     const z = p.stops.get(i * 2 + axis);
     if (z) return { axis, at: (axis === 0 ? z.x : z.y) + 0.5, since: zebraTurn(z, time).since, window: z.window };
   }
-  void tx; void ty;
   return null;
 }
 

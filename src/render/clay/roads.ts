@@ -299,8 +299,8 @@ const TRUCK_SHARE = 0.7;
 
 /** Cars on one axis wait at a crossing: its middle along that axis, seconds since it was people's turn, and how long that lasts. */
 export interface CarHold { axis: number; at: number; since: number; window: number }
-/** The middle of the first waiting car, from the junction's middle; the room each takes in the queue; how much quicker they go to catch up. */
-const HOLD_AT = 0.58, QUEUE = 0.31, CATCH_UP = 1.8;
+/** The middle of the first waiting car, from the junction's middle; the room each takes in the queue; how much quicker they go to catch up; how long after the one in front each moves off, s. */
+const HOLD_AT = 0.58, QUEUE = 0.29, CATCH_UP = 1.8, MOVE_OFF = 0.1;
 
 /**
  * Writes the cars showing on road tile (tx, ty) at `time` seconds into `out`
@@ -345,13 +345,19 @@ export function roadTrafficCars(tx: number, ty: number, cls: number, around: rea
           // At a zebra in use: everyone who gets there after people have the crossing queues, then catches up.
           let held = 0, stopped = false;
           if (hold && hold.axis === axis) {
-            const stop = hold.at - dir * HOLD_AT, u = (s + along - stop) * dir, got = hold.since - u / speed;   // got: since the turn began, when it reaches the line
-            if (got >= 0) {
+            const stop = hold.at - dir * HOLD_AT, u = (s + along - stop) * dir, place = (k * SLOT_SPACING + shift - stop) * dir;   // place: its slot's, so all agree on who is ahead
+            if (hold.since - place / speed >= 0) {
               let ahead = 0;
-              for (let m = 1; hold.since - (u + m * SLOT_SPACING) / speed >= 0; m++) if (hash(k + dir * m, line * 31 + lane, dir + axis * 5 + 3) < fill) ahead++;
-              const q = -ahead * QUEUE - (truck ? 0.1 : 0), go = hold.window + ahead * 0.3;
-              const to = Math.min(u, hold.since < go ? q : q + CATCH_UP * speed * (hold.since - go));
-              held = (to - u) * dir; stopped = hold.since < go && to < u;
+              for (let m = 1; hold.since - (place + m * SLOT_SPACING) / speed >= 0; m++) {
+                const o = k + dir * m;   // a truck fills the slot behind it too
+                if (hash(o, line * 31 + lane, dir + axis * 5 + 3) < fill || isTruck(o + dir, line, lane, dir, axis, fill, goodsShare)) ahead++;
+              }
+              const q = -ahead * QUEUE - (truck ? QUEUE / 2 : 0), go = hold.window + ahead * MOVE_OFF;
+              // Only those who come up behind the queue before it has moved off there are held.
+              if (u + speed * (go - hold.since) > q) {
+                const to = Math.min(u, hold.since < go ? q : q + CATCH_UP * speed * (hold.since - go));
+                held = (to - u) * dir; stopped = hold.since < go && to < u;
+              }
             }
           }
           // Drive on the right: eastbound south of the centre line, southbound west of it.

@@ -793,6 +793,7 @@ export interface TranslationSchema {
       subwayCross: string;
       undergroundView: string;
       lowBuildings: string;
+      reduceAnimation: string;
       police: string;
       fireStation: string;
       school: string;
@@ -975,6 +976,7 @@ export interface TranslationSchema {
       undergroundView: string;
       undergroundViewTouch: string;
       lowBuildings: string;
+      reduceAnimation: string;
       police: string;
       fireStation: string;
       school: string;

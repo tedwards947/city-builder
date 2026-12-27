@@ -8,6 +8,7 @@ const SEA_COLOURS = [0, 0.14, 0.42, 0.64, 0.82, 0.93, 1].map(mix), RIVER_COLOURS
 let small: HTMLCanvasElement | null = null;
 /** Paints the water under `n`×`n` tiles from (x0, y0) into `ctx`, one soft wash of colour: the land is drawn over it. */
 export function paintWaterGround(ctx: CanvasRenderingContext2D, m: WaterMap, W: number, H: number, x0: number, y0: number, n: number, ts: number): void {
+  if (typeof document === 'undefined') return;   // tests
   const S = n + 4;
   small ??= document.createElement('canvas');
   small.width = small.height = S;

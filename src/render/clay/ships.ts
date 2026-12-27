@@ -1,10 +1,10 @@
-// Ships on the sea lanes of seaports: painted clay ships (art/clay-set/raw-port/sheet-4.png,
-// cut by port-sheet.mjs), drawn as traffic like the cars on roads.
+// Ships on the sea lanes of seaports, drawn in code (clay/shipArt.ts) as traffic like the cars on roads. (The painted
+// ones went on 2026-12-27: the owner did not like their look.)
 //
 // The owner's picks from art/clay-set/ships.html: ships 2.25 tiles long (A3+),
 // passing only out at sea (B4), a wake, a gentle bob and ripples (C3), and rare:
-// one ship about a port at a time (D1). The camera never turns and a painted
-// ship has only four looks, so a ship never turns where you can see it: it fades
+// one ship about a port at a time (D1). The camera never turns and a ship
+// has only four looks, so a ship never turns where you can see it: it fades
 // in on a long straight run of the port's shipRoute (sim/seaport.ts) well away
 // from the port, sails along it and fades out before the run ends. Or it lies at
 // the docks a while, under the cranes, while they work. Nothing is simulated: what is about is worked
@@ -32,7 +32,7 @@ export interface ShipState {
 /** A straight stretch of a sea lane, walked from (x, y) for `len` tiles along (dx, dy). */
 export interface Run { x: number; y: number; dx: number; dy: number; len: number }
 
-/** A ship's length in tiles; the sprites are baked at this size (port-sheet.mjs). */
+/** A ship's length in tiles. */
 export const SHIP_LENGTH = 2.25;
 /** Tiles a second, the time a ship lies at the docks, a fade, and the most of a run one ship sails. */
 export const SHIP_SPEED = 0.8;
@@ -80,8 +80,7 @@ export function shipPeriod(shipsPerDay: number): number {
 export function shipsAt(runs: readonly Run[], berth: Berth, t: number, shipsPerDay: number, seed: number, sent = -1): ShipState[] {
   const sd = Math.floor(seed * 1e6);
   const fade = (c: number, life: number) => clamp(Math.min(c, life - c) / SHIP_FADE_S, 0, 1);
-  // The freighter only has a side-on look, so it only sails east or west or lies at a quay running that way.
-  const type = (n: number, side: boolean): ShipType => side && hash(n * 11 + sd + 1) < 0.4 ? 'freighter' : 'container';
+  const type = (n: number): ShipType => hash(n * 11 + sd + 1) < 0.4 ? 'freighter' : 'container';
   const passing = (n: number, c: number, inward: boolean): ShipState | null => {
     if (runs.length === 0) return null;
     const r = runs[Math.floor(hash(n * 5 + sd + 4) * runs.length)];
@@ -91,12 +90,12 @@ export function shipsAt(runs: readonly Run[], berth: Berth, t: number, shipsPerD
     const s = inward ? r.len - start - c * SHIP_SPEED : start + c * SHIP_SPEED;
     const hx = inward ? -r.dx : r.dx, hy = inward ? -r.dy : r.dy;
     // Keep to the right of the lane.
-    return { x: r.x + r.dx * s - hy * 0.25, y: r.y + r.dy * s + hx * 0.25, hx, hy, type: type(n, hx !== 0), work: -1, a: fade(c, life) };
+    return { x: r.x + r.dx * s - hy * 0.25, y: r.y + r.dy * s + hx * 0.25, hx, hy, type: type(n), work: -1, a: fade(c, life) };
   };
   const docked = (n: number, c: number): ShipState | null => {
     if (c >= SHIP_DOCKED_S) return null;
     const f = hash(n * 13 + sd + 3) < 0.5 ? 1 : -1;
-    return { x: berth.x, y: berth.y, hx: berth.qx * f, hy: berth.qy * f, type: type(n, berth.qx !== 0), work: c, a: fade(c, SHIP_DOCKED_S) };
+    return { x: berth.x, y: berth.y, hx: berth.qx * f, hy: berth.qy * f, type: type(n), work: c, a: fade(c, SHIP_DOCKED_S) };
   };
   if (sent >= 0) return [passing(-1, sent, true), docked(-2, sent)].filter((x): x is ShipState => x !== null);
   if (!(shipsPerDay > 0)) return [];
@@ -110,43 +109,4 @@ export function shipsAt(runs: readonly Run[], berth: Berth, t: number, shipsPerD
 /** How far a ship bobs up and down at time `t`, as a share of a tile: a gentle swell, out of step from ship to ship. */
 export function shipBob(st: ShipState, t: number): number {
   return Math.sin(t * 1.6 + st.x * 1.7 + st.y * 1.3) * 0.018;
-}
-
-/**
- * The water round a ship, drawn under it: a wake spreading from the stern while
- * it sails, ripples round the hull while it lies at the docks. (x, y) is the
- * ship's middle on screen; `tile` the tile size in pixels.
- */
-export function drawShipWater(ctx: CanvasRenderingContext2D, st: ShipState, x: number, y: number, tile: number, t: number): void {
-  if (tile < 6) return;
-  ctx.save();
-  ctx.strokeStyle = '#ffffff'; ctx.fillStyle = '#ffffff';
-  if (st.work < 0) {
-    const half = SHIP_LENGTH * 0.42 * tile, bx = x - st.hx * half, by = y - st.hy * half;
-    const px = -st.hy, py = st.hx, len = 1.6 * tile, spread = 0.5 * tile;
-    ctx.globalAlpha = st.a * 0.5; ctx.lineWidth = Math.max(1, tile * 0.04);
-    ctx.beginPath();
-    ctx.moveTo(bx, by); ctx.lineTo(bx - st.hx * len + px * spread, by - st.hy * len + py * spread);
-    ctx.moveTo(bx, by); ctx.lineTo(bx - st.hx * len - px * spread, by - st.hy * len - py * spread);
-    ctx.stroke();
-    ctx.globalAlpha = st.a * 0.3;
-    ctx.beginPath(); ctx.ellipse(bx - st.hx * 0.45 * tile, by - st.hy * 0.45 * tile, st.hx ? 0.5 * tile : 0.13 * tile, st.hy ? 0.5 * tile : 0.13 * tile, 0, 0, Math.PI * 2); ctx.fill();
-  } else {
-    // Two rings slowly widening round the hull.
-    const along = st.hx !== 0;
-    ctx.lineWidth = Math.max(1, tile * 0.03);
-    for (let k = 0; k < 2; k++) {
-      const f = ((t * 0.25 + k * 0.5) % 1);
-      ctx.globalAlpha = st.a * 0.3 * (1 - f);
-      const rx = (along ? SHIP_LENGTH * 0.55 : 0.35) * tile * (1 + f * 0.25), ry = (along ? 0.35 : SHIP_LENGTH * 0.55) * tile * (1 + f * 0.25);
-      ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-/** The painted sprite for a ship, and whether to mirror it (the side-on pictures face east). */
-export function shipSprite(st: ShipState): { name: string; flip: boolean } {
-  if (st.hx !== 0) return { name: st.type === 'freighter' ? 'freighter-side' : 'ship-side', flip: st.hx < 0 };
-  return { name: st.hy > 0 ? 'ship-south' : 'ship-north', flip: false };
 }

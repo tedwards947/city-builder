@@ -1,7 +1,7 @@
 // Ships drawn in code, to sit in the moving water: seen as everything on the map is, from the south and above, so tops
 // and south faces show. A ship is made of boxes on a pointed hull, given along (bow +) and across the ship, in tiles.
 
-import type { ShipState } from './ships';
+import { shipBob, type ShipState } from './ships';
 
 type Ctx = CanvasRenderingContext2D;
 /** Heights are drawn at this share of a ground length (docs/SCALE.md). */
@@ -13,10 +13,10 @@ const tone = (hex: string, k: number): string => '#' + [1, 3, 5].map((i) => Math
 
 interface Block { a0: number; a1: number; b0: number; b1: number; z0: number; z1: number; colour: string; ribs?: number; windows?: boolean }
 
-export function drawNewShip(ctx: Ctx, st: ShipState, x: number, y: number, T: number, t: number): void {
+export function drawShip(ctx: Ctx, st: ShipState, x: number, y: number, T: number, t: number): void {
   const { hx, hy } = st, sail = st.work < 0, cargo = st.type === 'container';
   const at = (a: number, b: number): [number, number] => [x + (hx * a - hy * b) * T, y + (hy * a + hx * b) * T];
-  const roll = Math.sin(t * 1.1 + st.x) * 0.012 * T;
+  const roll = shipBob(st, t) * 0.7 * T;
   water(ctx, st, at, T, t, sail);
   ctx.save(); ctx.translate(0, roll);
   // The hull: its outline stacked up from the waterline, a red band at the foot.

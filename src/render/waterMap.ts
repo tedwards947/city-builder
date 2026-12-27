@@ -1,11 +1,16 @@
 // What the moving water needs to know about the map's water (render/waterArt.ts): how far each tile is from land, which
-// water is open sea, river or pond, which way each river runs, and the coast as smooth lines. Worked out from the terrain
+// water is open, river or pond, how rough it is, which way each river runs, and the coast as smooth lines. Worked out from the terrain
 // alone, and again only when the terrain changes.
 
 import type { World } from '../sim/World';
 import { TERRAIN_SAND, TERRAIN_WATER } from '../sim/constants';
 
 export const LAND = 0, SEA = 1, RIVER = 2, POND = 3;
+/**
+ * How rough a lake is (owner, 2026-12-27): up to LAKE_CALM tiles it has no waves at all, then they grow with it, up to
+ * LAKE_ROUGH of the sea's at LAKE_BIG tiles. The sea is water that runs off the map.
+ */
+export const LAKE_CALM = 90, LAKE_BIG = 900, LAKE_ROUGH = 0.55;
 /** How far from land the sea stops getting deeper, in tiles. */
 export const DEEP = 6;
 /** Water this far from land is open; what lies within OPEN_REACH of it belongs to the sea too. */
@@ -15,9 +20,9 @@ const RIVER_MIN = 7;
 
 /** One streak's way down a river: points a third of a tile apart. */
 export interface Streak { pts: Float32Array; n: number; seed: number }
-/** A stretch of coast: x, y, and the way inland (nx, ny) of each point; `s` along it; the water tile beside it; whether the land is sand. */
-export interface Coast { n: number; x: Float32Array; y: Float32Array; nx: Float32Array; ny: Float32Array; s: Float32Array; tile: Int32Array; sand: Uint8Array; sea: Uint8Array; closed: boolean; x0: number; y0: number; x1: number; y1: number }
-export interface WaterMap { kind: Uint8Array; depth: Uint8Array; streaks: Map<number, Streak[]>; coasts: Coast[]; terrain: Uint8Array; edits: number; version: number }
+/** A stretch of coast: x, y, and the way inland (nx, ny) of each point; `s` along it; the water and the land tile beside it; whether the land is sand; how strong the surf is (0 for rivers and ponds). */
+export interface Coast { n: number; x: Float32Array; y: Float32Array; nx: Float32Array; ny: Float32Array; s: Float32Array; tile: Int32Array; land: Int32Array; sand: Uint8Array; surf: Float32Array; closed: boolean; x0: number; y0: number; x1: number; y1: number }
+export interface WaterMap { kind: Uint8Array; depth: Uint8Array; rough: Float32Array; streaks: Map<number, Streak[]>; coasts: Coast[]; terrain: Uint8Array; edits: number; version: number }
 
 export const hash01 = (n: number): number => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -61,9 +66,23 @@ export function analyse(T: Uint8Array, W: number, H: number, edits = 0, version 
   const near = spread(open, OPEN_REACH, wet);
   for (let i = 0; i < N; i++) if (wet(i)) kind[i] = near[i] >= 0 ? SEA : POND;
 
+  // Bodies of water: how rough each is.
+  const rough = new Float32Array(N), body = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!wet(i) || body[i]) continue;
+    const q = [i]; body[i] = 1; let edge = false;
+    for (let h = 0; h < q.length; h++) {
+      const a = q[h], x = a % W, y = (a - x) / W;
+      if (x === 0 || y === 0 || x === W - 1 || y === H - 1) edge = true;
+      for (const j of [x > 0 ? a - 1 : -1, x < W - 1 ? a + 1 : -1, a - W, a + W]) if (j >= 0 && j < N && !body[j] && wet(j)) { body[j] = 1; q.push(j); }
+    }
+    const n = q.length, r = n <= LAKE_CALM ? 0 : edge ? 1 : 0.15 + (LAKE_ROUGH - 0.15) * Math.min(1, (n - LAKE_CALM) / (LAKE_BIG - LAKE_CALM));
+    for (const a of q) { rough[a] = r; if (kind[a] === SEA && r === 0) kind[a] = POND; }
+  }
+
   // Rivers: narrow water joined to the sea, or to the map's edge. `down` counts the tiles left to run.
   const mouths: number[] = [];
-  for (let i = 0; i < N; i++) if (near[i] === OPEN_REACH) mouths.push(i);
+  for (let i = 0; i < N; i++) if (near[i] === OPEN_REACH && kind[i] === SEA) mouths.push(i);
   let down = spread(mouths, 32000, (i) => kind[i] === POND);
   const edge: number[] = [];
   for (let i = 0; i < N; i++) { const x = i % W, y = (i - x) / W; if (kind[i] === POND && down[i] < 0 && y === H - 1) edge.push(i); }
@@ -76,7 +95,7 @@ export function analyse(T: Uint8Array, W: number, H: number, edits = 0, version 
       const a = q[h], x = a % W; far = Math.max(far, down[a]);
       for (const j of [x > 0 ? a - 1 : -1, x < W - 1 ? a + 1 : -1, a - W, a + W]) if (j >= 0 && j < N && !seen[j] && kind[j] === POND && down[j] >= 0) { seen[j] = 1; q.push(j); }
     }
-    for (const a of q) kind[a] = far >= RIVER_MIN ? RIVER : SEA;
+    for (const a of q) kind[a] = far >= RIVER_MIN ? RIVER : rough[a] > 0 ? SEA : POND;
   }
 
   // The way each river tile runs: down the slope of `down`, evened out so streaks take the bends smoothly.
@@ -119,11 +138,11 @@ export function analyse(T: Uint8Array, W: number, H: number, edits = 0, version 
     }
     if (list.length) streaks.set(i, list);
   }
-  return { kind, depth, streaks, coasts: coastLines(T, kind, W, H), terrain: T.slice(), edits, version };
+  return { kind, depth, rough, streaks, coasts: coastLines(T, kind, rough, W, H), terrain: T.slice(), edits, version };
 }
 
 /** The edges between sea and land joined into lines with the water on their left, their corners cut. */
-function coastLines(T: Uint8Array, kind: Uint8Array, W: number, H: number): Coast[] {
+function coastLines(T: Uint8Array, kind: Uint8Array, rough: Float32Array, W: number, H: number): Coast[] {
   // An edge: from a corner going E, S, W or N (0-3), sea on its left-hand side, land on its right.
   const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1], C = W + 1, edges = new Map<number, number>();
   const sea = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && kind[y * W + x] !== LAND;
@@ -148,12 +167,12 @@ function coastLines(T: Uint8Array, kind: Uint8Array, W: number, H: number): Coas
     const run: number[] = [];
     let e = from;
     while (e >= 0 && !done.has(e)) { done.add(e); run.push(e); e = next(e); }
-    const closed = e === from, px: number[] = [], py: number[] = [], pt: number[] = [], ps: number[] = [];
+    const closed = e === from, px: number[] = [], py: number[] = [], pt: number[] = [], pl: number[] = [], ps: number[] = [];
     for (const g of run) {
       const d = g & 3, c = g >> 2, x = c % C, y = (c - x) / C, w = edges.get(g)!, wx = w % W, wy = (w - wx) / W;
       // The land is on the right of the way we go.
       const lx = wx - DY[d], ly = wy + DX[d], sand = T[ly * W + lx] === TERRAIN_SAND ? 1 : 0;
-      for (const f of [0.2, 0.4, 0.6, 0.8]) { px.push(x + DX[d] * f); py.push(y + DY[d] * f); pt.push(w); ps.push(sand); }
+      for (const f of [0.2, 0.4, 0.6, 0.8]) { px.push(x + DX[d] * f); py.push(y + DY[d] * f); pt.push(w); pl.push(ly * W + lx); ps.push(sand); }
     }
     const n = px.length;
     if (n < 6) return;
@@ -165,7 +184,7 @@ function coastLines(T: Uint8Array, kind: Uint8Array, W: number, H: number): Coas
       for (let k = 0; k < n; k++) { ax[k] = (X[at(k - 1)] + X[k] * 2 + X[at(k + 1)]) / 4; ay[k] = (Y[at(k - 1)] + Y[k] * 2 + Y[at(k + 1)]) / 4; }
       X = ax; Y = ay;
     }
-    // Only the sea smooths its shore: a river keeps to its banks.
+    // Only the sea smooths its shore: a river or pond keeps to its banks.
     for (let k = 0; k < n; k++) if (kind[pt[k]] !== SEA) { X[k] = px[k]; Y[k] = py[k]; }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < n; k++) {
@@ -174,7 +193,7 @@ function coastLines(T: Uint8Array, kind: Uint8Array, W: number, H: number): Coas
       s[k] = k === 0 ? 0 : s[k - 1] + Math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1]);
       x0 = Math.min(x0, X[k]); y0 = Math.min(y0, Y[k]); x1 = Math.max(x1, X[k]); y1 = Math.max(y1, Y[k]);
     }
-    out.push({ n, x: X, y: Y, nx, ny, s, tile: Int32Array.from(pt), sand: Uint8Array.from(ps), sea: Uint8Array.from(pt, (i) => (kind[i] === SEA ? 1 : 0)), closed, x0, y0, x1, y1 });
+    out.push({ n, x: X, y: Y, nx, ny, s, tile: Int32Array.from(pt), land: Int32Array.from(pl), sand: Uint8Array.from(ps), surf: Float32Array.from(pt, (i) => (kind[i] === SEA ? rough[i] : 0)), closed, x0, y0, x1, y1 });
   };
   for (const e of edges.keys()) if (!into.has(e)) walk(e);
   for (const e of edges.keys()) if (!done.has(e)) walk(e);
