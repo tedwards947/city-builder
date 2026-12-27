@@ -363,6 +363,8 @@ export interface RailTraffic {
   eventWalkIn?: number;
   /** Per road tile: trips (jobs, shopping and visitors together) that got off at a station near a landmark and walked in at this gate, on the last iteration (BALANCE.landmarks.stationWalk). Undefined with no such station. */
   landmarkWalkAt?: Float32Array;
+  /** Per landmark with a station within a walk (its anchor tile): how full the track at its fullest platform is (1 = rail.capacity). Absent with no such landmark. */
+  landmarkLine?: Map<number, number>;
 }
 
 export interface TrafficData {

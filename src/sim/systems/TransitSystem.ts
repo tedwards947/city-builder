@@ -315,7 +315,7 @@ export class TransitSystem {
   private _xWalkTag: number[] = []; // per portal: 0 = a link to the stadium or fairground; a link to a landmark has the bits of the markets it takes (1 jobs, 2 shopping, 4 visitors)
   private _walkTag = 0;             // which links the market under way may use: 0 the event's; 1, 2 or 4 the landmarks' for jobs, shopping or visitors
   // The riders' head start to a landmark (BALANCE.landmarks.stationHeadStart; see _lmPrepare).
-  private _lms: { anchor: number; roads: number[]; takes: [boolean, boolean]; links: { e: number; gate: number; node: number; time: number }[] }[] = [];
+  private _lms: { anchor: number; roads: number[]; tiles: readonly number[]; share: [number[], number[]]; takes: [boolean, boolean]; links: { e: number; gate: number; node: number; time: number }[] }[] = [];
   private _lmHead = new Map<number, [number, number]>();   // per landmark (anchor tile): its head start now, for jobs and for shopping
   private _xLm: number[] = [];      // per portal: for a walking link to a landmark, the landmark's place in _lms (-1 on every other portal)
   private _candLm: number[] = [];   // per candidate of _handOnAtPortal: its _xLm
@@ -1090,7 +1090,7 @@ export class TransitSystem {
       for (const v of walkVenues(world)) places.push({ ...v, landmark: 0, anchor: -1 });
     }
     for (const { tiles, gates, landmark, anchor } of places) {
-      const lm = landmark !== 0 && gates.length > 0 ? { anchor, roads: [...gates], takes: [(landmark & 1) !== 0, (landmark & 2) !== 0] as [boolean, boolean], links: [] as { e: number; gate: number; node: number; time: number }[] } : null;
+      const lm = landmark !== 0 && gates.length > 0 ? { anchor, roads: [...gates], tiles, share: [[], []] as [number[], number[]], takes: [(landmark & 1) !== 0, (landmark & 2) !== 0] as [boolean, boolean], links: [] as { e: number; gate: number; node: number; time: number }[] } : null;
       if (gates.length > 0) {
         if (this._lmAt.length !== n) this._lmAt = new Float32Array(n);
         if (this._lmNode.length !== NODES_PER_TILE * n) this._lmNode = new Uint8Array(NODES_PER_TILE * n);
@@ -1111,6 +1111,18 @@ export class TransitSystem {
         }
       }
       if (lm && lm.links.length > 0) { for (const l of lm.links) this._xLm[l.e] = this._lms.length; this._lms.push(lm); }
+    }
+    // Landmarks beside each other (within two walks) share the riders who get off for any of them, by the room each
+    // has: else the one whose own line is full, and so has no head start, loses its train-borne workers to its neighbour.
+    for (const L of this._lms) for (let slot = 0; slot < 2; slot++) {
+      const doors = L.share[slot] = [...L.roads];
+      if (!L.takes[slot]) continue;
+      for (const M of this._lms) {
+        if (M === L || !M.takes[slot]) continue;
+        let d = Infinity;
+        for (const a of L.tiles) for (const b of M.tiles) { const v = Math.abs(a % width - b % width) + Math.abs(((a / width) | 0) - ((b / width) | 0)); if (v < d) d = v; }
+        if (d <= 2 * walk.tiles) for (const r of M.roads) if (!doors.includes(r)) doors.push(r);
+      }
     }
     // A landmark that is gone, or has no station near any more, forgets its head start.
     if (this._lmHead.size > 0) for (const a of [...this._lmHead.keys()]) if (!this._lms.some((L) => L.anchor === a)) this._lmHead.delete(a);
@@ -1145,15 +1157,15 @@ export class TransitSystem {
    * the platform). What the landmark has no room for stands at `gate` and goes on like any door's excess.
    */
   private _lmArrive(route: TrafficField, lm: number, gate: number, amount: number, perTrip: number): void {
-    const room = this._room, load = this._sweepLoad!, L = this._lms[lm];
+    const room = this._room, load = this._sweepLoad!, L = this._lms[lm], doors = L ? L.share[this._lmSlot] : [];
     let rest = amount;
     if (L) {
       const { doorCap, parent } = route;
       let rr = 0;
-      for (const r of L.roads) if (doorCap[r] > 0 && parent[r] < 0 && room[r] > 0) rr += room[r];
+      for (const r of doors) if (doorCap[r] > 0 && parent[r] < 0 && room[r] > 0) rr += room[r];
       if (rr > 0) {
         const part = amount < rr ? amount : rr;
-        for (const r of L.roads) {
+        for (const r of doors) {
           if (!(doorCap[r] > 0 && parent[r] < 0 && room[r] > 0)) continue;
           const a = part * room[r] / rr;
           load[r] += a; room[r] -= a; this._walkAt[r] += a; this._lmAt[r] += a * perTrip;
@@ -1501,6 +1513,8 @@ export class TransitSystem {
 
     this._data.rail.eventWalkIn = this._walkFans;
     this._data.rail.landmarkWalkAt = this._lmLinks > 0 ? this._lmAt : undefined;
+    if (this._lmLinks > 0) { const m = this._data.rail.landmarkLine ??= new Map<number, number>(); m.clear(); const cap = this._data.rail.capacity; for (const L of this._lms) { let line = 0; for (const l of L.links) { const v = trafficVolume(this._data, l.node) / (cap[l.node - this._n] > 0 ? cap[l.node - this._n] : 1); if (v > line) line = v; } m.set(L.anchor, line); } }
+    else this._data.rail.landmarkLine = undefined;
     this._walkOn = false;
     this._firstIteration = false;
     trafficRoundDone(world, this._data);   // the counts for the screen, now that every market's round is whole

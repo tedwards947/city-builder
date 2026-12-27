@@ -5,14 +5,14 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_SUBWAY_STATION, RAIL_SUBWAY, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BUILDING_SUBWAY_STATION, RAIL_SUBWAY, ROAD_STREET, ZONE_R, ZONE_I } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { landmarkKinds, landmarkRow } from '../sim/landmarks';
 import { landWorld } from './pcTestWorld';
 
-const L = BALANCE.landmarks as { stationWalk: number };
-const shipped = L.stationWalk;
-afterEach(() => { L.stationWalk = shipped; });
+const L = BALANCE.landmarks as { stationWalk: number; stationHeadStart: { max: number; getOff: number } };
+const shipped = L.stationWalk, shippedHead = { ...L.stationHeadStart };
+afterEach(() => { L.stationWalk = shipped; Object.assign(L.stationHeadStart, shippedHead); });
 const OFFICE = landmarkKinds().find((k) => landmarkRow(k)!.id === 'officeTower')!;
 const ROW = 30;
 let w: World, transit: TransitSystem;
@@ -66,5 +66,28 @@ describe('walking in to a landmark from a station', () => {
     const last = walked(settle());
     expect(first).toBeGreaterThan(0);
     expect(last).toBeGreaterThan(first * 0.9);   // the same links; the passes before the tower stood leave the routes a little differently settled
+  });
+
+  it('riders get a head start: with work nearer home too, the line still brings them to the tower, and never more than it holds', () => {
+    // Industry beside the homes: by travel time alone, nobody would ride the length of the line to the tower.
+    const jobsByHome = () => { for (let k = 0; k < 12; k++) { w.layers.zone[idx(26 + k, ROW - 1)] = ZONE_I; w.layers.devLevel[idx(26 + k, ROW - 1)] = 3; } };
+    const long = () => { for (let k = 1; k <= 40; k++) { w.tick = 8 * k; transit.update(w); } return w.traffic!; };
+    L.stationHeadStart.max = 0; L.stationHeadStart.getOff = 0; town(); jobsByHome();
+    const plain = walked(long());
+    Object.assign(L.stationHeadStart, shippedHead); town(); jobsByHome();
+    const t = long(), head = walked(t);
+    expect(head).toBeGreaterThan(plain + 1);
+    expect(head).toBeGreaterThan(plain * 1.5);
+    // Its doors hold what arrived: no more than their room (a little slack for the round the trim is behind by).
+    let load = 0, cap = 0;
+    for (const r of w.buildingAccessRoads(60, 31)) { load += t.jobs.field.doorLoad[r]; cap += t.jobs.field.doorCap[r]; }
+    expect(load).toBeLessThanOrEqual(cap * Math.max(1, t.jobs.field.demandRatio) * 1.1);
+    // Inspect's reading: the landmark has a station within a walk, and its line is not full.
+    expect(t.rail.landmarkLine?.get(idx(60, 31))).toBeLessThan(L.stationHeadStart.max);
+  });
+
+  it('with no station within a walk there is no reading for Inspect', () => {
+    town(40);
+    expect(settle().rail.landmarkLine?.get(idx(60, 31))).toBeUndefined();
   });
 });

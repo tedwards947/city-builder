@@ -412,6 +412,18 @@ function landmarkRows(world: World, tx: number, ty: number): string {
     const all = s.seated >= s.residents - 1e-6;
     html += `<div class="ti-detail" style="color:${all ? "#7dd87d" : "#e0b050"}">${t("ui.tileInfo.landmarkSeated", {service: t(BUILDING_NAME[s.kind]), seated: Math.round(s.seated).toLocaleString("en-US"), n: Math.round(s.residents).toLocaleString("en-US")})}</div>`;
   }
+  // Coming by train (sim/systems/TransitSystem.ts "Walking in"): how many walked in from a station today; or why few can.
+  const cap = landmarkRow(b.kind)!.capacity;
+  if ((cap.jobs ?? 0) > 0 || (cap.shoppers ?? 0) > 0 || (cap.visitors ?? 0) > 0) {
+    const rail = world.traffic?.rail, line = rail?.landmarkLine?.get(b.ty * world.grid.width + b.tx);
+    if (line === undefined) html += `<div class="ti-detail">${t("ui.tileInfo.landmarkNoStation")}</div>`;
+    else {
+      let came = 0;
+      if (rail?.landmarkWalkAt) for (const r of world.buildingAccessRoads(b.tx, b.ty)) came += rail.landmarkWalkAt[r];
+      html += `<div class="ti-detail">${t("ui.tileInfo.landmarkByTrain", {n: Math.round(came).toLocaleString("en-US")})}</div>`;
+      if (line >= BALANCE.landmarks.stationHeadStart.line) html += `<div class="ti-detail" style="color:#e0b050">${t("ui.tileInfo.landmarkLineFull")}</div>`;
+    }
+  }
   const lvKey = n.landValue < 60 ? "landValue.low" : n.landValue < 110 ? "landValue.medium" : n.landValue < 160 ? "landValue.good" : "landValue.prime";
   html += `<div class="ti-detail">${t("ui.tileInfo.landValue", {value: n.landValue, label: t(lvKey)})}</div>`;
   const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
