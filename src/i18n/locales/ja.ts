@@ -472,7 +472,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     marathon: {
       title: "マラソン",
       afterFair: "祭りの終了を待っています。",
-      offer: "ランナーが2回のウェーブで道路の周回コースを使い、観客はゴールに集まります。ルートを選んだら、{days}日以内にゴールの場所を決めましょう。",
+      offer: "ランナーが2回のウェーブで道路の周回コースを使い、観客はゴールに集まります。ルートを描いたら、{days}日以内にゴールの場所を決めましょう。",
       route: "{size}：{n}マス、市内の交通の{pct}が通るコース",
       size: { short: "ショート", medium: "ミドル", long: "ロング" },
       noRoute: "まだ周回できる道路がありません。",

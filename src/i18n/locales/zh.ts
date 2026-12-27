@@ -659,7 +659,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     marathon: {
       title: "马拉松",
       afterFair: "等待集市结束。",
-      offer: "跑者将在两轮比赛中占用一圈道路，观众会聚集在终点。选好路线后，你有 {days} 天时间决定终点设在哪里。",
+      offer: "跑者将在两轮比赛中占用一圈道路，观众会聚集在终点。画好路线后，你有 {days} 天时间决定终点设在哪里。",
       route: "{size}：{n} 格，承载全市 {pct} 的交通",
       size: { short: "短程", medium: "中程", long: "长程" },
       noRoute: "还没有可供比赛的环形道路。",

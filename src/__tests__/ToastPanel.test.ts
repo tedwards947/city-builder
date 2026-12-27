@@ -1,4 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+// Whether a stadium game is on, for the big events' start toast.
+const stadium = vi.hoisted(() => ({ on: false }));
+vi.mock('../sim/eventDays', async (orig) => {
+  const m = await orig<typeof import('../sim/eventDays')>();
+  return { ...m, eventOn: (w: Parameters<typeof m.eventOn>[0]) => stadium.on || m.eventOn(w) };
+});
 import { ToastLine, ToastPanel, abandonedText, fireReportText } from '../ui/ToastPanel';
 import { World } from '../sim/World';
 
@@ -66,6 +73,29 @@ describe('ToastPanel', () => {
     toastPanel.setWorld(world);
     expect(onSpy).toHaveBeenCalledWith('powerShortage', expect.any(Function));
     expect(onSpy).toHaveBeenCalledWith('crimeSpike', expect.any(Function));
+  });
+
+  it('says a race or fair started during a stadium game waits for it, and "they\'re off" when it begins', () => {
+    const show = vi.spyOn(toastPanel, 'showToast');
+    const at = { x0: 2, y0: 3, x1: 2, y1: 3 };
+    for (const [kind, name, wait, off] of [['marathon', 'Marathon', 'The race starts when the stadium game ends.', "And they're off!"], ['fair', 'County fair', 'Waiting for the stadium game to end', 'The fair is open']] as const) {
+      show.mockClear();
+      stadium.on = true;
+      world.events.emit('bigEventStarted', { kind, sessions: 2, tx: 2, ty: 3 });
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(show).toHaveBeenCalledWith(name, wait, 'info', at);
+      stadium.on = false;
+      world.events.emit('bigEventSession', { kind, session: 0, of: 2, start: true, medal: null, tx: 2, ty: 3 });
+      expect(show).toHaveBeenCalledTimes(2);
+      expect(show.mock.calls[1]![0]).toBe(off);
+      world.events.emit('bigEventSession', { kind, session: 1, of: 2, start: true, medal: null, tx: 2, ty: 3 });
+      expect(show).toHaveBeenCalledTimes(2);   // once only
+    }
+    // With no game on, "they're off" at once and nothing more when the first wave begins.
+    show.mockClear();
+    world.events.emit('bigEventStarted', { kind: 'marathon', sessions: 2, tx: 2, ty: 3 });
+    world.events.emit('bigEventSession', { kind: 'marathon', session: 0, of: 2, start: true, medal: null, tx: 2, ty: 3 });
+    expect(show.mock.calls.map((c) => c[0])).toEqual(["And they're off!"]);
   });
 
   it('shows toast when powerShortage occurs', () => {

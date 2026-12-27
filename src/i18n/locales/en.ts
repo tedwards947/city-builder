@@ -470,7 +470,7 @@ export const en: TranslationSchema = {
     marathon: {
       title: "Marathon",
       afterFair: "Waiting for the fair to end.",
-      offer: "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Pick a route, then you have {days} days to choose where the finish goes.",
+      offer: "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Draw a route, then you have {days} days to choose where the finish goes.",
       route: "{size}: {n} tiles, carrying {pct} of the city's traffic",
       size: { short: "Short", medium: "Medium", long: "Long" },
       noRoute: "No loop of roads to run on yet.",

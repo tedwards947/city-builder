@@ -634,7 +634,7 @@
  "ui.fair.cause.trains": "The trains were full. A second line to the fairground would carry more.",
  "ui.marathon.title": "Marathon",
  "ui.marathon.afterFair": "Waiting for the fair to end.",
- "ui.marathon.offer": "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Pick a route, then you have {days} days to choose where the finish goes.",
+ "ui.marathon.offer": "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Draw a route, then you have {days} days to choose where the finish goes.",
  "ui.marathon.route": "{size}: {n} tiles, carrying {pct} of the city's traffic",
  "ui.marathon.size.short": "Short",
  "ui.marathon.size.medium": "Medium",

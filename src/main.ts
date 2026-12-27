@@ -107,6 +107,7 @@ import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
 import { REQUEST_COLOUR } from './render/clay/requestBadges';
+import { handleRadius } from './render/marathonDraw';
 import type { PcPreview } from './ui/pcPreview';
 import type { PcQuote } from './sim/politics';
 import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, landmarkButton } from './ui/Toolbar';
@@ -1007,6 +1008,8 @@ function drawFreeArea(): { left: number; top: number; right: number; bottom: num
   const rect = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; };
   const stats = rect(document.getElementById('citystats')), bar = rect(drawBarEl.hidden ? null : drawBarEl), tools = rect(document.getElementById('hud-right'));
   if (stats && stats.width > c.width / 2) area.top = Math.max(area.top, stats.bottom - c.top + m);
+  // On a phone the toolbar is a full-width block over the top (stats, then the pan and menu buttons): below all of it.
+  if (tools && tools.width > c.width / 2) area.top = Math.max(area.top, tools.bottom - c.top + m);
   if (bar) area.bottom = Math.min(area.bottom, bar.top - c.top - m);
   if (tools && tools.width < c.width / 2 && tools.left > c.width / 2) area.right = Math.min(area.right, tools.left - c.left - m);
   return area;
@@ -1014,6 +1017,11 @@ function drawFreeArea(): { left: number; top: number; right: number; bottom: num
 /** Show a drawn loop: all of it if it fits at the zoom allowed, else its start in the middle and as much as fits. */
 function showDrawn(tiles: readonly number[]): void {
   const W = state.world.grid.width, area = drawFreeArea();
+  // The handles, the start's flag and its tick keep their size on screen whatever the zoom (render/marathonDraw.ts):
+  // leave room for them, or on a phone the route fits but point 1 and the start hang off the edge. Only on a narrow
+  // screen: a wide one has the room already and frames as before.
+  const room = area.right - area.left < 600 ? Math.round(handleRadius() * 2.5) : 0;
+  area.left += room; area.right -= room; area.top += room; area.bottom -= room;
   if (area.right - area.left < 60 || area.bottom - area.top < 60 || tiles.length === 0) return;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const i of tiles) { const x = i % W, y = Math.floor(i / W); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
