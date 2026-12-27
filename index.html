@@ -591,6 +591,7 @@
     .mara-draw-buttons .rq-show { min-height: 34px; padding: 4px 12px; }
     .mara-draw-bid:not(:disabled) { background: #2f7d5b; color: #fff; }
     body.hud-touch .mara-draw-bar { bottom: 84px; }   /* above the music bar */
+    body.hud-touch.mara-drawing #toast-container { display: none; }   /* a phone: toasts would cover the bar's buttons */
     @media (max-width: 600px) {
       .rq-row.fair-card { grid-template-columns: 1fr; }
       .fair-card .rq-right { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; max-width: none; text-align: left; }

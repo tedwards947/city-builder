@@ -717,7 +717,7 @@ const TIP_CLICK: Partial<Record<TipId, () => void>> = {
   fair: () => { if (!requestLog.isOpen) togglePanel('requests'); },
 };
 const tips = new Tips(titleStore, (id) => toastPanel.showToast(t(id === 'fair' ? 'ui.fair.title' : 'ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
-  { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp);
+  { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp && !marathonDrawing);   // no tips while drawing the marathon's route
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
 // The city the zone setting was last chosen for. Checked each frame: the first city starts before the toolbar exists.
@@ -1006,6 +1006,7 @@ function startDrawing(): void {
   requestLog.close();
   setTool('none');
   marathonDrawing = true;
+  document.body.classList.add('mara-drawing');
   drawBarShown = '';
   const r = drawnRoute(state.world);
   if (r && r.tiles.length > 1) queueMicrotask(() => showDrawn(r.tiles));
@@ -1019,6 +1020,7 @@ function showDrawn(tiles: readonly number[]): void {
 }
 function stopDrawing(): void {
   marathonDrawing = false;
+  document.body.classList.remove('mara-drawing');
   drawBarEl.hidden = true;
   drawTip.hidden = true;
   setDraftDrag(state.world, null);
@@ -1463,6 +1465,7 @@ function setUnderground(on: boolean): void {
 
 function setTool(tool: Tool): void {
   { const lm = landmarkToolKind(tool); if (!DEBUG && lm !== undefined && !landmarkReleased(lm)) return; }   // unreleased landmarks: ?debug=true only
+  if (tool !== 'none' && marathonDrawing) stopDrawing();   // a tool ends drawing the marathon's route (the draft stays: Keep drawing)
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
