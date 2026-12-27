@@ -5,7 +5,8 @@
 
 import type { World } from '../../sim/World';
 import type { Medal } from '../../sim/bigEvents';
-import { fairStats, type FairStats } from '../../ui/fairStats';
+import type { FairStats } from '../../ui/fairStats';
+import { eventStats, eventUi } from '../../ui/events';
 import { LABEL_FPS, noteMotion } from '../frameReport';
 import { CJK_SANS } from '../canvasFont';
 import { runningShoe } from './marathonIcon';
@@ -14,9 +15,9 @@ let pending: { x: number; y: number; tile: number; stats: FairStats; marathon: b
 
 /** Keep this frame's pin, its point at (x, y). */
 export function keepFairPin(world: World, x: number, y: number, tile: number): void {
-  const stats = fairStats(world);
+  const stats = eventStats(world);
   if (!stats) return;
-  pending = { x, y, tile, stats, marathon: world.bigEvent?.kind === 'marathon' };
+  pending = { x, y, tile, stats, marathon: eventUi(world.bigEvent?.kind)?.pin === 'arch' };
   noteMotion(LABEL_FPS);
 }
 

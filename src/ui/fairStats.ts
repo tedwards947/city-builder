@@ -1,4 +1,4 @@
-// The county fair's live numbers in words (and the marathon's, from ui/marathonStats.ts, in the same shape), for the pin over the fairground (render/clay/fairPin.ts) and its Inspect
+// The county fair's live numbers in words (the marathon's, ui/marathonStats.ts, have the same shape), for the pin over the fairground (render/clay/fairPin.ts) and its Inspect
 // pane (TileInfoPanel.ts), so nobody has to keep the quest log open. The same strings as the quest log's card.
 
 import type { World } from '../sim/World';
@@ -6,7 +6,6 @@ import { bigEventDef, bigSessionOn, sessionMedal, sessionSeats, tallyJam, tallyS
 import { eventOn } from '../sim/eventDays';
 import { BALANCE } from '../data/balance';
 import { t } from '../i18n';
-import { marathonStats } from './marathonStats';
 
 const TICKS_PER_SECOND = 2;   // at 1×
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
@@ -63,9 +62,8 @@ function gaugesOf(def: BigEventDef, tal: SessionTally): FairGauge[] {
   ];
 }
 
-/** A big event's numbers now (the fair's, or the marathon's from ui/marathonStats.ts), or null with none being prepared or run. */
+/** The fair's numbers now, or null with none being prepared or run. Any event's: eventStats (ui/events). */
 export function fairStats(world: World): FairStats | null {
-  if (world.bigEvent?.kind === 'marathon') return marathonStats(world);   // the same scoreboard, the marathon's numbers
   const e = world.bigEvent, def = e && bigEventDef(e.kind);
   if (!e || !def || e.kind !== 'fair' || e.phase === 'done') return null;
   if (e.phase === 'preparing') return { head: t('ui.fair.daysLeft', { n: Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay)) }) };

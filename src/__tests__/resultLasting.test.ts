@@ -8,7 +8,8 @@ import type { BigEventKind, BigEventState, Medal } from '../sim/bigEvents';
 import { recordMedal } from '../sim/bigEvents';
 import { FAIR_DEF } from '../sim/countyFair';
 import { MARATHON_DEF } from '../sim/marathon';
-import { fairResult, lastingCase } from '../ui/fairResult';
+import { lastingCase } from '../ui/fairResult';
+import { eventResult as fairResult } from '../ui/events';
 import { landWorld } from './pcTestWorld';
 import { setLocale, t } from '../i18n';
 

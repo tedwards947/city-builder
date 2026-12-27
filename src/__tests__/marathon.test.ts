@@ -12,11 +12,11 @@ import { MARATHON, MARATHON_DEF, courseOf, courseDoors, marathonView, waveOn, se
 import { walkVenues, railNode } from '../sim/TrafficData';
 import { stationPlatform } from '../sim/buildingShapes';
 import type { SessionTally } from '../sim/bigEvents';
-import { fairStats } from '../ui/fairStats';
+import { eventStats as fairStats } from '../ui/events';
 import { jamLine } from '../ui/jamInfo';
 import { newEventClock, eventOn } from '../sim/eventDays';
 import { t } from '../i18n';
-import { fairResult } from '../ui/fairResult';
+import { eventResult as fairResult } from '../ui/events';
 import { findMarathonRoutes, isThinLoop, mendCourse, courseIntact, MARATHON_ROUTES } from '../sim/marathonRoutes';
 import { roadClosure, trafficHeld, trafficVolume } from '../sim/TrafficData';
 import { goodsShortage } from '../sim/goods';
