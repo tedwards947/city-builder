@@ -4,7 +4,7 @@
 import type { World } from '../sim/World';
 import { BUILDING_NONE, ROAD_NONE, ZONE_NONE } from '../sim/constants';
 import { noteMotion, MOTION_FPS, STEPPED_FPS } from './frameReport';
-import { DEEP, RIVER, SEA, POND, hash01, waterMap } from './waterMap';
+import { DEEP, LAND, RIVER, SEA, POND, hash01, waterMap } from './waterMap';
 
 type Ctx = CanvasRenderingContext2D;
 /** Tile size (px) from which water moves, and where it is all there. */
@@ -50,6 +50,9 @@ export function drawWater(ctx: Ctx, world: World, ox: number, oy: number, ts: nu
       if (step < 0) continue;
       const len = (k === POND ? 0.16 + 0.12 * hash01(n) : (0.3 + 0.55 * hash01(n)) * (0.45 + 0.55 * g)) * long * ts * (0.7 + 0.3 * rise), w = Math.max(0.7, ts * (k === POND ? 0.014 : 0.016 + 0.018 * g) * (0.6 + 0.6 * band)), tilt = len * 0.07;
       const x = ox + (tx + 0.1 + hash01(n + 1) * 0.8 + p * 0.2 * g) * ts, y = oy + (ty + hash01(n + 2) * 0.7 + p * (0.06 + 0.39 * g)) * ts;
+      // Not over the shore: both its ends must be on open water too.
+      const row = Math.floor((y - oy) / ts), dry = (px: number): boolean => { const X = Math.floor((px - ox) / ts); return X >= 0 && row >= 0 && X < W && row < H && (m.kind[row * W + X] === LAND || !clear(row * W + X)); };
+      if (dry(x - len) || dry(x + len)) continue;
       crest(dark[step], x + len * 0.05, y + w * 2.2, len * 0.95, w * 1.9, len * 0.05, tilt);
       crest(swell[step], x, y, len, w, len * 0.07, tilt);
       any++;
@@ -87,6 +90,8 @@ export function drawWater(ctx: Ctx, world: World, ox: number, oy: number, ts: nu
     }
   }
   ctx.save();
+  // Nothing pokes out past the map's edge.
+  if (b.x0 <= 0 || b.y0 <= 0 || b.x1 >= W - 1 || b.y1 >= H - 1) { ctx.beginPath(); ctx.rect(ox, oy, W * ts, H * ts); ctx.clip(); }
   ctx.globalAlpha = fade * 0.16; ctx.fillStyle = '#0c2c48'; ctx.fill(shade);
   for (let s = 0; s < STEPS; s++) {
     const a = ((s + 1) / STEPS) * fade;
@@ -119,7 +124,7 @@ function drawSurf(ctx: Ctx, coasts: ReturnType<typeof waterMap>['coasts'], clear
     for (let k = z.length - 2; k >= 0; k -= 2) q.lineTo(z[k], z[k + 1]);
     q.closePath();
   };
-  const step = ts < 14 ? 2 : 1;
+  const step = ts < 9 ? 2 : 1;
   for (const c of coasts) {
     if (c.x1 < b.x0 - 1 || c.x0 > b.x1 + 2 || c.y1 < b.y0 - 1 || c.y0 > b.y1 + 2) continue;
     for (let line = 0; line < 2; line++) {
@@ -150,14 +155,17 @@ function drawSurf(ctx: Ctx, coasts: ReturnType<typeof waterMap>['coasts'], clear
           on = false; continue;
         }
         // A stretch of a few tiles comes in together, the next a little later.
-        const turn = sec / SURF_S + line * 0.5 + Math.sin(x * 0.31 + y * 0.17) * 0.16 + Math.sin(x * 0.13 - y * 0.37 + 2) * 0.2, lap = Math.floor(turn), p = turn - lap;
+        const turn = sec / SURF_S + line * 0.5 + Math.sin(x * 0.17 + y * 0.09) * 0.16 + Math.sin(x * 0.07 - y * 0.19 + 2) * 0.2, lap = Math.floor(turn), p = turn - lap;
         const reach = sand ? (0.16 + 0.09 * Math.sin(x * 0.9 + y * 1.1 + lap * 2.3) + 0.03 * Math.sin((x + y) * 3.1 + lap)) * g : -0.04;
-        const o = run(p, reach, 0.7 * g) + 0.025 * g * Math.sin((x - y) * 2.6 + lap * 1.7), a = foamy(p) * (sand ? 1 : 0.55) * (0.25 + 0.75 * g);
-        if (on && Math.abs(o - po) > 0.3) cut();
+        const o = run(p, reach, 0.42 * g) + 0.025 * g * Math.sin((x - y) * 2.6 + lap * 1.7), a = Math.max(0, foamy(p) - 0.12) * 1.14 * (sand ? 1 : 0.55) * (0.25 + 0.75 * g);
+        // Out at sea a wave takes the coast's general line; as it comes in it fits itself to the shore.
+        const out = smooth(Math.min(1, Math.max(0, -o / 0.4))), wx = sx + (c.fx[k] - x) * out * ts, wy = sy + (c.fy[k] - y) * out * ts;
         // Foam is as thick as the wave is strong: it thins away to nothing at the ends of a stretch and as it runs back.
-        const w = a * (0.03 + 0.018 * Math.sin((x + y) * 5.3 + sec * 0.7) + 0.012 * Math.sin((x - y) * 11)), back = a * (0.13 + 0.05 * Math.sin((x * 2.2 - y * 1.9) + sec * 0.4));
-        fa.push(sx + nx * (o + w) * ts, sy + ny * (o + w) * ts); fz.push(sx + nx * (o - w) * ts, sy + ny * (o - w) * ts);
-        la.push(sx + nx * o * ts, sy + ny * o * ts); lz.push(sx + nx * (o - back) * ts, sy + ny * (o - back) * ts);
+        const w = Math.max(0.35 / ts * Math.min(1, a * 2.5), a * (0.03 + 0.014 * Math.sin((x + y) * 3.1 + sec * 0.7) + 0.008 * Math.sin((x - y) * 5.7))), back = a * (0.13 + 0.05 * Math.sin((x * 2.2 - y * 1.9) + sec * 0.4));
+        // No hairlines, nor dashes: a wave shows once it has some strength, and is never thinner than can be seen.
+        if (a < 0.12 || (on && Math.abs(o - po) > 0.3)) { cut(); on = false; if (a < 0.12) continue; }
+        fa.push(wx + nx * (o + w) * ts, wy + ny * (o + w) * ts); fz.push(wx + nx * (o - w) * ts, wy + ny * (o - w) * ts);
+        la.push(wx + nx * o * ts, wy + ny * o * ts); lz.push(wx + nx * (o - back) * ts, wy + ny * (o - back) * ts);
         if (sand && o > 0) { wa.push(sx + nx * o * ts, sy + ny * o * ts); wz.push(sx - nx * 0.03 * ts, sy - ny * 0.03 * ts); } else if (wa.length) { shape(wash, wa, wz); wa = []; wz = []; }
         po = o; on = true; drawn++;
       }
