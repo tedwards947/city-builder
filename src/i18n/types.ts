@@ -277,6 +277,7 @@ export interface TranslationSchema {
     paused: { chip: string; chipTouch: string; inspect: string; coverage: string };
     land: { view: string; hint: string; hintTouch: string; buyConfirm: string; owned: string; forSale: string; notYet: string; contents: string; ground: string; price: string; buy: string; noUndo: string; raises: string; allWater: string };
     eventResult: {
+      forGood: string;
       won: string;
       wonBronze: string;
       pc: string;
@@ -292,6 +293,12 @@ export interface TranslationSchema {
         now: string;
         next: string;
         none: string;
+      };
+      lastingWon: {
+        first: string;
+        better: string;
+        same: string;
+        worse: string;
       };
       offer: string;
       price: string;
@@ -375,6 +382,12 @@ export interface TranslationSchema {
         now: string;
         next: string;
         none: string;
+      };
+      lastingWon: {
+        first: string;
+        better: string;
+        same: string;
+        worse: string;
       };
       draw: {
         start: string;

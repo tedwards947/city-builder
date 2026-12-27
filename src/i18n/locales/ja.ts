@@ -395,6 +395,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       allWater: "すべて水面で、何も建てられません。",
     },
     eventResult: {
+      forGood: "永続の特典",
       pc: "+◆ {pc}",
       spending: "{days} 日間、来訪者の消費が増えます。",
       spendingAndLand: "{days} 日間、来訪者の消費が増え、周辺の地価が上がります。",
@@ -410,6 +411,12 @@ export const ja: DeepPartial<TranslationSchema> = {
         now: "祭りの最高成績：{medal}賞。毎日得られる政治資本がずっと {pct} 増えます。",
         next: "{medal}賞なら {pct} になります。",
         none: "メダルを取ると永続の特典：毎日得られる政治資本が増えます（金 {gold}、銀 {silver}、銅 {bronze}）。",
+      },
+      lastingWon: {
+        first: "毎日得られる政治資本が +{pct}。祭り会場が建っている間、周辺の地価も少し上がります。",
+        better: "毎日得られる政治資本が +{was} から +{pct} に。祭り会場周辺の地価もさらに上がります。",
+        same: "毎日の政治資本 +{pct} が続いています。もう一度{medal}賞を取っても重なりません。",
+        worse: "{medal}賞による毎日の政治資本 +{pct} が続いています。",
       },
       offer: "3 日間のにぎやかな市。祭り会場を建て、交通の便をよくしてから開催します。",
       price: "招致費：{money} と ◆ {pc}。招致は必ず成功します。",
@@ -493,6 +500,12 @@ export const ja: DeepPartial<TranslationSchema> = {
         now: "マラソンの最高成績：{medal}賞。街じゅうの店での消費（観光客も含む）がずっと {pct} 増えます。",
         next: "{medal}賞なら {pct} になります。",
         none: "メダルを取ると永続の特典：街じゅうの店での消費（観光客も含む）が増えます（金 {gold}、銀 {silver}、銅 {bronze}）。",
+      },
+      lastingWon: {
+        first: "街じゅうの店での消費（観光客も含む）が {pct} 増えます。",
+        better: "街じゅうの店での消費（観光客も含む）の増加が {was} から {pct} に。",
+        same: "街じゅうの店での消費が {pct} 増えたまま。もう一度{medal}賞を取っても重なりません。",
+        worse: "{medal}賞による街じゅうの店での消費 {pct} 増が続いています。",
       },
       draw: {
         start: "ルートを描く",

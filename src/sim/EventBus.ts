@@ -62,7 +62,8 @@ export type CityEvents = {
   bigEventBid:      { kind: string; deadlineTick: number; money: number; pc: number };
   bigEventStarted:  { kind: string; sessions: number; tx: number; ty: number };
   bigEventSession:  { kind: string; session: number; of: number; start: boolean; medal: string | null; tx: number; ty: number };
-  bigEventEnded:    { kind: string; medal: string | null; pc: number; boostDays: number; tx: number; ty: number };
+  /** `wasBest`: the city's best medal in this kind from before this event (null: none), so the result can tell a better medal from a repeat. */
+  bigEventEnded:    { kind: string; medal: string | null; wasBest: string | null; pc: number; boostDays: number; tx: number; ty: number };
   eventDayEnded:    { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number };
   // Political capital changed by one command (emitted by changePc in
   // sim/politics.ts; passive regeneration does not emit). `delta` is signed.

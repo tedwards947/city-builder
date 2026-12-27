@@ -393,6 +393,7 @@ export const en: TranslationSchema = {
       allWater: "All water: nothing to build on.",
     },
     eventResult: {
+      forGood: "For good",
       pc: "+◆ {pc}",
       spending: "Visitors spend more for {days} days.",
       spendingAndLand: "Visitors spend more and land nearby is worth more for {days} days.",
@@ -408,6 +409,12 @@ export const en: TranslationSchema = {
         now: "Your best fair: {medal}. For good, you earn {pct} more political capital every day.",
         next: "A {medal} medal would make it {pct}.",
         none: "A medal brings a bonus for good: more political capital every day (gold {gold}, silver {silver}, bronze {bronze}).",
+      },
+      lastingWon: {
+        first: "+{pct} political capital every day, and land near the fairground is worth a little more while it stands.",
+        better: "Up from +{was} to +{pct} political capital every day, and a bigger land lift near the fairground.",
+        same: "You keep +{pct} political capital every day. Another {medal} doesn't add to it.",
+        worse: "You keep your {medal} medal's +{pct} political capital every day.",
       },
       offer: "Three busy fair days. Build a fairground, connect it well, then open the fair.",
       price: "Bid: {money} and ◆ {pc}. A bid always wins.",
@@ -491,6 +498,12 @@ export const en: TranslationSchema = {
         now: "Your best marathon: {medal}. For good, people spend {pct} more in shops across the city, visitors too.",
         next: "A {medal} medal would make it {pct}.",
         none: "A medal brings a bonus for good: people spend more in shops across the city, visitors too (gold {gold}, silver {silver}, bronze {bronze}).",
+      },
+      lastingWon: {
+        first: "People spend {pct} more in shops across the city, visitors too.",
+        better: "People spend more in shops across the city, visitors too: up from {was} to {pct}.",
+        same: "You keep {pct} more shop spending across the city. Another {medal} doesn't add to it.",
+        worse: "You keep your {medal} medal's {pct} more shop spending across the city.",
       },
       draw: {
         start: "Draw a route",
