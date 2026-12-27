@@ -177,6 +177,25 @@ describe('stadium events', () => {
     expect(eventTicketIncome(w)).toBeCloseTo(t.event.field.demand * EV.ticket);
   });
 
+  it('shows the fans of the last whole round: never a count read while a round is half done', () => {
+    town(20);
+    expect(EV.ramp).toBeGreaterThan(3 * FLOW);
+    EV.seats = 2;                                                   // fewer seats than fans: the doors fill in two tries
+    at(START + FLOW);
+    w.tick = START + 2 * FLOW;                                     // the crowd still growing: a new pass
+    const whole = eventStatus(w)!.fans;
+    expect(whole).toBeGreaterThan(0);
+    // Step the pass by hand, reading at every pause as a frame would.
+    const seen: number[] = [];
+    const raw: number[] = [];
+    for (const _ of transit.steps(w)) { seen.push(eventStatus(w)!.fans); raw.push(eventTicketIncome(w) / EV.ticket); }
+    expect(seen.length).toBeGreaterThan(2);
+    const after = eventStatus(w)!.fans;
+    expect(after).toBeCloseTo(eventTicketIncome(w) / EV.ticket);   // the sim's own count, once the pass is done
+    for (const f of seen) expect([whole, after].some((v) => Math.abs(v - f) < 1e-3)).toBe(true);
+    expect(Math.min(...raw)).toBeLessThan(after - 0.5);            // read raw mid-round, the seats look half empty
+  });
+
   it('gives the pin the time to kick-off, the progress of the event and the last result', () => {
     town(20);
     w.tick = START - 100;

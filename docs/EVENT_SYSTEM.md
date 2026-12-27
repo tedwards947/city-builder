@@ -39,7 +39,7 @@ Each session earns a medal:
 
 | Medal | Visitors in (minimum) | Residents stuck (mean) | Crowd over capacity (mean) |
 |---|---|---|---|
-| Gold | 75% | 0.5% or less | 15% or less |
+| Gold | 75% | 0.5% or less | 20% or less (was 15%: engine, the owner's 235k city — a separate second line reached 14%, a road alone 18–21%; no careless or no-change row at 19k–154k turns gold at 20%) |
 | Silver | 50% | 2% or less | 40% or less |
 | Bronze | anything else (it always goes ahead) | | |
 
@@ -150,3 +150,115 @@ Rerun with the same players and thresholds (gold 15% or less of the crowd over c
   - 49k: the careless site happens to be beside a station (65% walk in, gold), and the careful E site scores 15% (just over gold), so silver. A lucky spot.
   - 126k: the careless site scores 14% against the sensible sites' 16%. That's within run-to-run noise.
 - **The 101k lab city still can't do better than bronze** (55% over capacity, no station near any free site).
+
+## County fair: the owner's play, and bigger days
+The owner played it on a 235k city: "i mostly just watched. it didn't break at all". The result was gold on all three days, 600 of 600 in, nothing jammed, with a flat 600 places. The changes:
+- **30 game days to open it** (was a year). The card's "soon" colour comes on in the last 7 days.
+- **Each day is bigger than the last:** 1×, 1.5×, 2× day 1's places. Homes send that many more visitors.
+  - During a break the card says how many are coming next ("Tomorrow: about 900 visitors").
+  - Before the bid, and while preparing, it shows the final day's size.
+- **Day 1's places are in proportion to the city, up to a gentle curve** (the owner, 2026-12-26: "make the crowd commensurate with the size of city"): the smaller of 0.81 × population^0.59 and 0.51% of the population (the curve's own share at 235k), at least 50. That gives about 110 at 21k, 200 at 40k, 510 at 100k, 640 at 126k and 1,200 at 235k (unchanged from there up). Day 3 is about 2,400 at 235k. That's engine's measure on the owner's city: gold holds at about 1,200 visitors there, and silver starts at about 2,400.
+  - **Why:** with the curve alone (300 at 20k, 420 at 40k), every rail-free 21k–32k city was bronze at every site, widened or not (Balance Lab, 2026-12-26). The fair's jam counts a visitor's car as jammed on any road over capacity, and in a small town the crowd comes in on roads commuters already fill. With the smaller crowd, a site with roads on two sides, or the streets round it widened, reaches silver; a careless site stays bronze. In two suburban towns (27k, 32k) it stays bronze: one new straight road in, street or avenue, even with the streets round it widened, didn't reach silver, because it joins roads that are already full.
+  - **A fair bid before the rule** keeps the curve's crowd (`BigEventState.crowdRule` is stamped at the bid), so a fair in a save never changes halfway.
+- **Every road at grade counts in the jam, highways too.** In the owner's city the visitors came by highway, and the score read 0% with the highway at 13× capacity. A gate counts once it carries more than 2× its capacity: a crowd at the door is expected up to there.
+- **No open spot, said before the bid:** if no 6×6 of open, owned land by a road exists, the card says "No open 6×6 spot by a road: you'll need to clear one".
+- Unchanged: the trains fill up. The owner's station carried 86% of 600 visitors, but only 35% of 4,800.
+
+**One round on the lab cities.** Players:
+- A: careless.
+- B: a decent site, no changes.
+- X: B, with new streets on the fairground's sides in the first break and the streets near it widened in the second.
+- G: both fixes before the fair.
+- E: a site with a station near.
+
+| City | A careless | B decent, no changes | X fixes in the breaks | G fixes before | E station near |
+|---|---|---|---|---|---|
+| 19k | bronze | silver (s s b) | silver (s s s) | silver (g s s) | silver |
+| 35k | silver | silver (29/29/33% over capacity) | **gold** (29 → 2 → 3%) | gold | silver |
+| 49k | gold | gold | gold | gold | gold |
+| 101k lab | bronze | bronze | bronze | bronze | bronze |
+| Owner's 126k | silver | bronze (s b b) | bronze | silver | bronze |
+| Owner's 154k | gold | bronze | bronze | bronze | silver |
+| 250k lab | bronze | bronze | bronze | bronze | bronze |
+
+What it shows:
+- **Mid cities (35k):** the feel the owner asked for. Day 1 is fine, days 2 and 3 jam, and a player who builds in the breaks gets gold. One fix in a 50 s break is enough for the sim: the next day's jam fell from 29% to 2%. A player building by hand will want to pause, which the game allows during a break.
+- **Big cities:** the result depends on the site.
+  - In the 101k and 250k lab cities the only free 6×6 sites are 65 and 165 tiles from the middle. At 250k, visitors can't reach the far site in time (625 of 1,979 in on day 2).
+  - In the 154k city the careless site is beside two cross stations (90% walk in, gold). The "decent" one is not, and its highway jams (86%).
+  - Engine is running this on the owner's 235k save before it's merged.
+
+## The marathon, part 1: routes, the closure and the holds (ENG3, 2026-12-26)
+*Debug only (`BigEventDef.debugOnly`, set from ?debug=true by main.ts). Spectators, scoring and the scoreboard come in part 2; tuning in part 3. Design: [MARATHON_DESIGN.md](MARATHON_DESIGN.md).*
+
+**What the shared system gained:** a kind with no venue building (`doors` in place of `venueKinds`), tiles held while running besides a venue's (`held`), a hook each tick while preparing (`preparing`), and a choice at the bid (`onBid`). A debug-only kind is refused without debug, and dropped by `cleanLoadedBigEvent` on a load without it.
+
+**Routes** (sim/marathonRoutes.ts) follow engine's note, with these changes found on five real cities (49k–267k):
+- Legs of a quarter of the length (out, across, then back to the start), not a third: the way back closes the rectangle, so thirds made every loop about 1.4× too long.
+- At most 4 sights count towards a route's score; with no cap, the sights pulled every route to the longest allowed.
+- A loop is thin if the area inside is under 0.3 × (length ÷ 4)², or if more than 8% of its tiles lie within 2 tiles of another stretch of it (a neck: out along one street and back along the next).
+- Only the best 10 candidates of each length (by length, turns, wide roads and sights) are judged on the residents they shut in, the costly part.
+- Two offers may share at most half of the shorter loop.
+
+| City | Short | Medium | Long | Time to find all three |
+|---|---|---|---|---|
+| 49k (fullcity) | 86 | 130 | 206 | 0.04 s |
+| ENG3's lab city, 101k | 64 | 100 | 172 | 0.19 s |
+| Owner's 126k | 72 | 110 | 232 | 0.16 s |
+| 154k (bad stadium) | 82 | 108 | 178 | 0.14 s |
+| Lab city, 267k | 58 | 98 | 174 | 0.29 s |
+
+They are worked out when the card is drawn (cached until the map changes), never in a tick.
+
+**The closure** (TrafficData `setRoadClosure`, TransitSystem `_updateCosts`): while a wave is on, each course tile costs `closureCost` (24) street tiles more to enter. It is added after the easing and taken off before the next one, as the rail jam is, so it takes effect at the gun. A step costs the mean of its two tiles, so crossing the course pays the penalty once and driving along it pays it every tile. The closure is in the pass's input hash, and closing or opening the course settles as after a road edit. On real cities, a wave leaves 11–34% of the course's traffic on it (the crossings), and tick cost doesn't change within noise:
+
+| City | Route | Share of all road travel on the course before | Left on it during a wave |
+|---|---|---|---|
+| Owner's 126k | short / medium / long | 0.8% / 1.1% / 2.8% | 33% / 34% / 18% |
+| Lab 101k | short / medium / long | 0.5% / 1.3% / 3.7% | 24% / 11% / 17% |
+
+**Held from the first wave to the end** (`trafficHeld`):
+- Growth reads the accessibility and congestion from before the race. Accessibility isn't saved, so after a load mid-race it is worked out once with the course closed.
+- No students are marked late (the debug-only prototype).
+- The goods shortage stays at its value from before the race.
+- Traffic-jam requests take no readings.
+
+**While preparing**, a course the player breaks is mended by the quickest way round, or found again at the same size. While running, the bulldozer leaves it alone ('eventOn').
+
+## The marathon, part 2: spectators, scoring and the scoreboard (ENG3, 2026-12-26)
+**Spectators:** the shared `event` market, with a door every 6 course tiles on the side roads touching it. Places: 0.6 × population^0.59, at least 200, which is about 540 at 101k and 620 at 126k. They don't walk in from stations yet (engine's note, §7, cut 1).
+
+**Each wave is judged on every traffic pass after the first 2,** which are traffic settling:
+- **Residents held up:** a home's quickest trip (to shops or jobs) against its time when the first wave started. It counts if it is longer by more than its old time or 12 street tiles, whichever is more, or if it now reaches the longest commute (48).
+  - The old times are saved with the event, one byte per home, packed: a load mid-race gives the same race (tested).
+- **Traffic crossing:** the city's own traffic on the course, as a share of what the course carried before the race. The spectators' cars to their corners are left out; with them in, the short routes read 98%.
+- **Spectators in:** a minimum only, as at the fair.
+
+**Medal limits (placeholders for part 3):**
+
+| Medal | Spectators in | Residents held up | Traffic crossing |
+|---|---|---|---|
+| Gold | at least 75% | at most 0.5% | at most 15% |
+| Silver | at least 50% | at most 2% | at most 35% |
+| Bronze | anything else | | |
+
+- **What cost the most:** held up or crossing, each against its silver limit.
+- **Reward:** the fair's PC shares × the course's share of all road travel at the bid ÷ 1.5%, kept between 0.75 and 1.5. The card shows it as "pays ×1.2".
+
+**With no changes by the player:**
+
+| City | Route | Waves | Held up | Crossing | Medal |
+|---|---|---|---|---|---|
+| Owner's 126k | short / medium / long | ss / ss / bb | 1.2% / 1.2% / 5.5% | 34% / 33% / 18% | silver / silver / bronze |
+| Lab 101k | short / medium / long | ss / ss / ss | 0.4% / 0.5% / 1.0% | 24% / 12% / 17% | silver |
+
+**The scoreboard:**
+- `fairStats` hands a marathon to `ui/marathonStats.ts`, which has the same shape. So the pin at graphics' arch (with their running shoe) and the Inspect rows on any course tile show it:
+  - the wave and seconds left;
+  - spectators out and residents held up;
+  - "On track for silver";
+  - three gauges.
+- In the break, the gauges stay on the wave just over.
+- The card adds the busiest crossing and where the held-up homes are, each with a button to look at it: what to fix in the break.
+
+**Choosing a route:** the view moves so the offers (and a route tapped on its map, or hovered and partly hidden) fit in the largest part of the screen clear of the Requests panel, the debug dock, the stats and the toolbar. On a phone that's the space above the sheet.

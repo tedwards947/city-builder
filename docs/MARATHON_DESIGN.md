@@ -1,6 +1,31 @@
 # The marathon: design note
 
-*ENGINE, 2026-12-25. For [EVENTS_DESIGN.md](../EVENTS_DESIGN.md) section 2, on top of [EVENT_SYSTEM.md](EVENT_SYSTEM.md). Nothing is built. A throwaway route finder was run on five real cities to check the route rules; it is not in the repo. Every number is a placeholder.*
+*ENGINE, 2026-12-25. For [EVENTS_DESIGN.md](../EVENTS_DESIGN.md) section 2, on top of [EVENT_SYSTEM.md](EVENT_SYSTEM.md). The sections below were written before anything was built. A throwaway route finder was run on five real cities to check the route rules; it is not in the repo. Every number is a placeholder.*
+
+## Revised 2026-12-26: the finish line is the puzzle
+*This replaces sections 3 and 4 below where they differ. Routes, the soft closure and the held values stay as built.*
+
+**Why:** as first built, nothing the player could afford changed the medal. In test races in five real cities, wider roads, more open streets, marshals and swapping the route in the break all failed. Sending most of the crowd to the finish worked: on one loop in the 235k city, the second wave's crowd jam ranged from 1% to 63% depending on where the finish stood, and moving it in the break took the short route from 53% to 19%, bronze to silver.
+
+- **The crowd:** about 80% goes to the finish (trial value), the rest along the course.
+- **Moving the finish:** free, anywhere on the course where the finish has open doors, while preparing and in the break; never during a wave.
+- **Stations:** walking distance is measured from the finish's doors, not from the arch tile. The trial measured the two differently, so some stations shown as near carried nobody.
+- **Before committing, the player sees** the stations in walking distance and a warning when few could reach the spot. A low jam only because few got in must never look like success.
+- **Medal:** the finish crowd's jam, with spectators in as a minimum. Residents held up and cars crossing are information only.
+- **Small cities:** the crowd is scaled down. A 41k city was bronze almost whatever it did.
+- **Too easy:** the 154k city was never below silver; limits need tuning.
+- **Numbers above are from bots.** The owner's play decides.
+
+## Revised 2026-12-26 (later): the player draws the route
+*Approved by the owner; debug only until they have played it. The movable finish, the waves, the crowd and the medal stay as they are.*
+
+- **Drawing, before the bid:** tap or click points on roads; each new point is joined to the last by the quickest allowed way, and the loop closes by itself back to the first. Points can be moved, removed and undone. No freehand tracing: it is too fiddly on a phone.
+- **What is allowed** stays as in section 1 (never a bridge, a level crossing, a freeway or beside a hospital or fire station; no thin loops). When a point or loop isn't allowed, say why in a few words and show where.
+- **Length:** a minimum (start near today's short route) and a maximum (start near today's long one). Short, medium and long become names for ranges. Longer pays more.
+- **Scenery:** a share of the route near parks, landmarks, the stadium and water, less the share beside industry. It changes the prize, never the medal, and is shown live in plain words with its effect on the prize.
+- **Suggest a route:** today's finder, with industry as a cost, puts an ordinary set of points on the map that the player can then change.
+- **After the bid** the route is fixed, as now (the finish still moves; a broken stretch is still mended).
+- **To check:** a drawn route must not be an easy gold every time; the best-paid route should not also be the easiest; a city of 50k with little scenery must still have a worthwhile route.
 
 ## Summary: what I'd change in the plan
 1. **Close the route in the traffic system only, and softly.** The road tiles stay roads. Cars can still cross the course, at a high cost. Then nothing is ever cut off, and power, water, service cover and abandonment don't change at all, because none of them reads traffic.

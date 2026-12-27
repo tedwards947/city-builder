@@ -11,6 +11,7 @@
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
+import { trafficHeld } from './TrafficData';
 
 /**
  * How short of goods the city's shops are, 0–1, from the last traffic pass:
@@ -19,6 +20,16 @@ import { BALANCE } from '../data/balance';
  * the sources reached have room for. 0 with no shops, or before any pass.
  */
 export function goodsShortage(world: World): number {
+  // During a marathon the deliveries held up by the course don't count: the shortage from before the race stands.
+  if (trafficHeld(world)) return heldShortage.get(world) ?? 0;
+  const now = liveShortage(world);
+  heldShortage.set(world, now);
+  return now;
+}
+
+const heldShortage = new WeakMap<World, number>();
+
+function liveShortage(world: World): number {
   const goods = world.traffic?.goods.field;
   if (!goods) return 0;
   const wanted = goods.demand + goods.stranded;

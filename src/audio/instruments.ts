@@ -107,6 +107,17 @@ export function playInstrument(ctx: Ctx, out: AudioNode, inst: Instrument, f: nu
       tone(ctx, out, { t, f: f * 2, a: 0.002, d: 0.05, peak: 0.05 * v });
       return;
     }
+    case 'accordion': return accordion(ctx, out, f, t, dur, v);
+    case 'rubboard': {
+      // Rubboard (frottoir): a corrugated steel vest scraped with spoons. Each stroke is a few quick ticks as
+      // the spoon crosses the ridges, brightening on the way, over a faint ring of sheet metal.
+      const ridges = clamp(Math.round(dur / 0.045), 2, 4), gap = 0.013;
+      for (let i = 0; i < ridges; i++) {
+        noise(ctx, out, { t: t + i * gap, a: 0.001, d: 0.02 + 0.008 * i, peak: 0.42 * v * (0.7 + 0.3 * i / ridges), f: 3000 + 450 * i, Q: 1.6 });
+      }
+      tone(ctx, out, { t, f: 1870, a: 0.001, d: 0.05, peak: 0.018 * v });
+      return;
+    }
     case 'snare':
       // A tight, dry snare: a short body tone and a burst of rattle.
       tone(ctx, out, { t, f: 200, f2: 160, glide: 0.05, a: 0.001, d: 0.07, peak: 0.22 * v });
@@ -127,6 +138,20 @@ function khaen(ctx: Ctx, out: AudioNode, f: number, t: number, dur: number, v: n
   tone(ctx, out, { t, f: f * 0.99, f2: f, glide: 0.03, type: 'sawtooth', a, hold, d: 0.07, peak: 0.08 * v, lp, lp2, Q: 1.2, vib });
   tone(ctx, out, { t, f: f * 0.99, f2: f, glide: 0.03, type: 'square', detune: 5, a, hold, d: 0.07, peak: 0.045 * v, lp: lp * 0.8, Q: 0.8, vib });
   noise(ctx, out, { t, a: 0.02, hold: hold * 0.5, d: 0.1, peak: 0.018 * v, f: Math.min(f * 2, 5000), Q: 3 }); // breath on the reed
+}
+
+/**
+ * Accordion: free reeds in pairs, one tuned a little sharp so the two beat against each other, with a softer
+ * reed an octave down for the boxy chest of a zydeco squeezebox. It speaks fast, swells a touch with the
+ * bellows and lets go before the next note, so repeated notes on one pitch stay separate.
+ */
+function accordion(ctx: Ctx, out: AudioNode, f: number, t: number, dur: number, v: number): void {
+  const a = 0.014, hold = Math.max(0.01, dur * 0.86 - a), d = 0.06;
+  const lp = Math.min(f * 7, 4600), lp2 = Math.min(f * 5, 3400);
+  tone(ctx, out, { t, f, type: 'sawtooth', detune: -4, a, hold, d, peak: 0.08 * v, lp, lp2, Q: 0.8 });
+  tone(ctx, out, { t, f, type: 'sawtooth', detune: 8, a: a * 1.5, hold, d, peak: 0.063 * v, lp, lp2, Q: 0.8 });
+  tone(ctx, out, { t, f: f / 2, type: 'square', a, hold, d, peak: 0.025 * v, lp: Math.min(f * 3, 1800), Q: 0.7 });
+  noise(ctx, out, { t, d: 0.012, peak: 0.03 * v, f: 1800, Q: 1.2 }); // the button's click
 }
 
 /** Steel pan: a strong fundamental with the octave blooming in a moment late and a quick third partial. */

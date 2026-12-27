@@ -49,7 +49,7 @@ export function placementScore(c: PlacementCheck): number {
  */
 export function meetsTrack(world: World, kind: number, tx: number, ty: number, rot: number): boolean {
   // A freeway piece (sim/freewayPieces.ts) turns the same way, to stand at a freeway as its kind needs.
-  if (isFreewayPiece(kind)) return freewayPieceLinks(world, tx, ty, kind, rot).lead >= 0;
+  if (isFreewayPiece(kind)) { const l = freewayPieceLinks(world, tx, ty, kind, rot); return l.lead >= 0 || l.pieces.length > 0; }   // at a run, or a freeway end squarely against a cloverleaf
   const rail = world.layers.rail;
   const has = (dx: number, dy: number, level = RAIL_GROUND) => world.grid.inBounds(tx + dx, ty + dy) && (rail[world.grid.idx(tx + dx, ty + dy)] & level) !== 0;
   const level = rampLevel(kind);

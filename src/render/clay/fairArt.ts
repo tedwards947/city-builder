@@ -14,6 +14,7 @@ import type { World } from '../../sim/World';
 import { sessionIntensity } from '../../sim/bigEvents';
 import { artImage, noteMotion, MOTION_FPS } from '../frameReport';
 import { drawClaySprite, plainClaySprite, type ClaySprite } from './ClaySprites';
+import { keepFairPin } from './fairPin';
 import { FAIR_META, FAIR_WHEEL } from './fairData';
 
 /** Whether the fair's visitors are drawn. */
@@ -61,6 +62,7 @@ export function drawFairground(ctx: CanvasRenderingContext2D, world: World, L: n
   const look = fairLook(world), ground = sprites.get(look.state);
   if (!ground) return false;
   const side = 6 * tile;
+  keepFairPin(world, L + side / 2, T - tile * 0.1, tile);
   drawClaySprite(ctx, ground, L, T, side);
   if (look.state !== 'open') return true;
   if (FAIR_PEOPLE && look.crowd > 0 && tile > PEOPLE_FROM) {

@@ -96,7 +96,7 @@ import { isLandmarkKind, landmarkRow } from '../landmarks';
 import { runSteps, type Steps } from '../Scheduler';
 import { isEntryTile, openFreeways, freewayEntryLead, connectionLocked } from '../connections';
 import { isRailEntryTile } from '../connectionRail';
-import { ROAD_NONE, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS, BUILDING_FAIRGROUND, isStadiumKind } from '../constants';
+import { ROAD_NONE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, BUILDING_SUBWAY_CROSS, BUILDING_FAIRGROUND, isStadiumKind } from '../constants';
 import { railLinks, rampOther, isLevelCrossing, LINK_N, LINK_E, LINK_S, LINK_W } from '../rail';
 import { hasPlatforms, platformLevel, rampLevel, shapeRoles, stationPlatform } from '../buildingShapes';
 import { BALANCE } from '../../data/balance';
@@ -106,7 +106,7 @@ import {
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
   neighbourIndex, roadCapacity, trafficVolume, travelTime,
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
-  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, type MarketDef } from '../TrafficData';
+  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, roadClosure, trafficHeld, trafficRoundDone, walkVenues, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
@@ -285,6 +285,14 @@ export class TransitSystem {
   private _railJam!: Float32Array;   // the jam time that is part of its cost now
   private _railRamp!: Uint8Array;    // 1 = the high or deep end of a ramp: passing it takes rail.rampTime longer
   private _crossings: number[] = []; // tiles that are level crossings
+  private _closed: readonly number[] = [];   // road tiles closed this pass (a marathon's course: TrafficData.roadClosure)
+  private _closedCost = 0;                    // what entering one adds, in cost units
+  private _closedOn: number[] = [];           // the tiles the extra is on in _cost now, and how much (to take it off again)
+  private _closedAdded: number[] = [];
+  private _cheap: Set<number> | null = null;  // tiles of the closure that cost _cheapCost instead (TrafficData.RoadClosure.cheap)
+  private _cheapCost = 0;
+  private _wasClosed = false;                 // a closure on the last pass: a change settles like a road edit
+  private _accessWritten = false;             // accessibility has been worked out at least once on this map (see trafficHeld)
   private _crossSaved: number[] = [];
   private _fwEntry: number[] = [];             // the lead tiles of open freeway points' pairs: doors and trips may be on their freeway nodes
   // Portals: station access road ↔ platform node, both ways, as linked lists per node.
@@ -491,7 +499,7 @@ export class TransitSystem {
       if (rails) h = Math.imul(h ^ world.railVersion, 0x9e3779b1);
       const width = world.grid.width;
       for (const b of world.buildings) {
-        // The stadium and the fairground too (sim/countyFair.ts, debug only): the stations near one get their walking
+        // The stadium and the fairground too (sim/countyFair.ts): the stations near one get their walking
         // links when it is placed and lose them when it is cleared (a stadium built after its station had none until the next road edit).
         if (!(rails && (platformLevel(b.kind) !== 0 || rampLevel(b.kind) !== 0 || isStadiumKind(b.kind) || b.kind === BUILDING_FAIRGROUND || isLandmarkKind(b.kind))) && !(freeways && isFreewayPiece(b.kind))) continue;
         h = Math.imul(h ^ (b.ty * width + b.tx), 0x9e3779b1);
@@ -499,6 +507,8 @@ export class TransitSystem {
         h ^= h >>> 15;
       }
     }
+    // Walk-in places that are not buildings (the marathon's finish, a trial): their gates link stations like a venue's.
+    if (rails) for (const v of walkVenues(world)) for (const g of v.gates) { h = Math.imul(h ^ (g + 0x6a09e667), 0x9e3779b1); h ^= h >>> 15; }
     // Freeways, and what joins them to the roads.
     if (world.freewayVersion !== 0) {
       h = Math.imul(h ^ world.freewayVersion, 0x85ebca6b);
@@ -599,6 +609,7 @@ export class TransitSystem {
       this._firstIteration = true;
       this._lastInputHash = NaN;
       this._fresh = true;
+      this._accessWritten = false; this._wasClosed = false; this._closedOn.length = 0; this._closedAdded.length = 0;
       this._nb = new Int32Array(nn * 4);
       this._nbStale = true;
       this._zoneShops = null;
@@ -650,6 +661,17 @@ export class TransitSystem {
     for (let k = 0; k < data.markets.length; k++) {
       const s = marketScale(world, data.markets[k].def.key);
       if (s !== 1) { h = Math.imul(h ^ (Math.round(s * 1000) * 8 + k), 0x9e3779b1); h ^= h >>> 15; }
+    }
+    // So are closed roads (a marathon's course while a wave is on).
+    const closure = roadClosure(world);
+    this._closed = closure ? closure.tiles : [];
+    this._closedCost = closure ? closure.cost : 0;
+    this._cheap = closure?.cheap && closure.cheap.length > 0 ? new Set(closure.cheap) : null;
+    this._cheapCost = closure?.cheapCost ?? 0;
+    if (this._cheap) { for (const i of this._cheap) { h = Math.imul(h ^ (i + 0x2c1b3c6d), 0x9e3779b1); h ^= h >>> 15; } h = Math.imul(h ^ Math.round(this._cheapCost * 1000), 0x85ebca6b); }
+    if (closure) {
+      for (const i of closure.tiles) { h = Math.imul(h ^ (i + 0x51ed27), 0x9e3779b1); h ^= h >>> 15; }
+      h = Math.imul(h ^ Math.round(closure.cost * 1000), 0x85ebca6b);
     }
     // So are the trips buildings send (arrivals at an airport).
     if (hasTripProviders()) {
@@ -714,6 +736,12 @@ export class TransitSystem {
         this._wasOpen[k] = open;
         if (data.markets[k].def.occasional && rounds < ITERATIONS_AFTER_EDIT) this._catchUp = Math.ceil(ITERATIONS_AFTER_EDIT / ITERATIONS_PER_PASS) - 1;
       }
+    }
+    // The course closed or opened: every trip that used it moves at once, so settle as after a road edit.
+    const closedNow = this._closed.length > 0;
+    if (closedNow !== this._wasClosed) {
+      this._wasClosed = closedNow;
+      if (rounds < ITERATIONS_AFTER_EDIT) this._catchUp = Math.max(this._catchUp, Math.ceil(ITERATIONS_AFTER_EDIT / ITERATIONS_PER_PASS) - 1);
     }
     this._iterLeft = this._fresh ? ITERATIONS_FIRST_PASS : rounds;
     this._fresh = false;
@@ -787,10 +815,13 @@ export class TransitSystem {
     // (TODO.md: let commerce also need industry, via the goods market's map.)
     const accessibility = world.layers.accessibility;
     const commuteMax = T.commuteMax;
+    // Held during a marathon: growth keeps the accessibility from before the race (it is worked out once if the city
+    // was loaded mid-race, as the layer is not saved).
+    const holdAccess = this._accessWritten && trafficHeld(world);
 
-    accessibility.fill(0);
+    if (!holdAccess) accessibility.fill(0);
     const lotLayer = world.layers.lot;
-    for (let q = 0; q < zonedCount; q++) {
+    for (let q = 0; !holdAccess && q < zonedCount; q++) {
       const zi = zoned[q];
       const zoneType = zone[zi];
 
@@ -810,6 +841,7 @@ export class TransitSystem {
 
       accessibility[zi] = best < commuteMax ? Math.round(255 * (1 - best / commuteMax)) : 0;
     }
+    this._accessWritten = true;
 
     data.version++;
     world.traffic = data;
@@ -1031,18 +1063,23 @@ export class TransitSystem {
     this._walkNodes.length = 0;
     this._lmLinks = 0;
     const lmWalk = BALANCE.landmarks.stationWalk > 0;
-    if (walk.tiles > 0 && platforms.length > 0) for (const venue of world.buildings) {
-      // A landmark too (BALANCE.landmarks.stationWalk): its workers, shoppers and visitors who get off at a station
-      // within walk.tiles walk in to its gates and load no street. Unlike fans they may also leave the station by road.
-      // Only a landmark people travel to: one that holds homes alone (the Garden Tower) has no doors to walk in at.
-      const lmCap = lmWalk ? landmarkRow(venue.kind)?.capacity : undefined;
-      const landmark = lmCap !== undefined && ((lmCap.jobs ?? 0) > 0 || (lmCap.shoppers ?? 0) > 0 || (lmCap.visitors ?? 0) > 0);
-      if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND && !landmark) continue;
-      const gates = world.buildingAccessRoads(venue.tx, venue.ty);
+    const places: { tiles: readonly number[]; gates: readonly number[]; landmark: boolean }[] = [];
+    if (walk.tiles > 0 && platforms.length > 0) {
+      for (const venue of world.buildings) {
+        // A landmark too (BALANCE.landmarks.stationWalk): its workers, shoppers and visitors who get off at a station
+        // within walk.tiles walk in to its gates and load no street. Unlike fans they may also leave the station by road.
+        // Only a landmark people travel to: one that holds homes alone (the Garden Tower) has no doors to walk in at.
+        const lmCap = lmWalk ? landmarkRow(venue.kind)?.capacity : undefined;
+        const landmark = lmCap !== undefined && ((lmCap.jobs ?? 0) > 0 || (lmCap.shoppers ?? 0) > 0 || (lmCap.visitors ?? 0) > 0);
+        if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND && !landmark) continue;
+        places.push({ tiles: world.buildingTilesAt(venue.tx, venue.ty), gates: world.buildingAccessRoads(venue.tx, venue.ty), landmark });
+      }
+      for (const v of walkVenues(world)) places.push({ ...v, landmark: false });
+    }
+    for (const { tiles, gates, landmark } of places) {
       if (gates.length > 0) {
         if (this._lmAt.length !== n) this._lmAt = new Float32Array(n);
         if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
-        const tiles = world.buildingTilesAt(venue.tx, venue.ty);
         for (const [station, sx, sy, node] of platforms) {
           let d = Infinity;
           for (const t of tiles) { const tx = t % width, ty = (t - tx) / width; d = Math.min(d, Math.abs(tx - sx) + Math.abs(ty - sy)); }
@@ -1110,11 +1147,13 @@ export class TransitSystem {
     // An interchange piece that stands at a freeway and at a road is one node (on its anchor tile,
     // which holds no freeway), tied to the lead tile and to each of its roads. Its own cost and
     // capacity (_updateCosts) are what passing through it takes, so the ties themselves take no time.
+    let against: number[] | null = null;   // (anchor, anchor) of each freeway end against a cloverleaf, both carrying
     for (const b of world.buildings) {
       if (!isFreewayPiece(b.kind)) continue;
       const links = freewayPieceLinks(world, b.tx, b.ty, b.kind, b.rot ?? 0);
       if (!freewayPieceJoined(links)) continue;
       const anchor = b.ty * width + b.tx, node = base + anchor;
+      for (const p of links.pieces) if (p > anchor) (against ??= []).push(anchor, p);
       pieceKind[anchor] = b.kind;
       this._pieceTiles.push(anchor);
       push(node);
@@ -1122,6 +1161,13 @@ export class TransitSystem {
       for (const l of links.leads) { this._addPortal(node, base + l, -1, 0); this._addPortal(base + l, node, -1, 0); }
       for (const r of links.roads) { this._addPortal(node, r, -1, 0); this._addPortal(r, node, -1, 0); }
       this._fwJoins++;
+    }
+    // A freeway end squarely against a cloverleaf: their two nodes are tied, if both carry (an end with no road
+    // has no node; a cloverleaf with no run carries nothing, and then nor does the end).
+    if (against) for (let k = 0; k < against.length; k += 2) {
+      const a = against[k], b = against[k + 1];
+      if (pieceKind[a] === 0 || pieceKind[b] === 0) continue;
+      this._addPortal(base + a, base + b, -1, 0); this._addPortal(base + b, base + a, -1, 0);
     }
     for (let q = 0; q < this._fwLeads; q++) {
       const node = nodes[q], i = node - base, links = fw[i] & FREEWAY_LINKS;
@@ -1174,6 +1220,11 @@ export class TransitSystem {
     // A level crossing's road tile is costed again below, from what it cost before this loop.
     const crossings = this._crossings, saved = this._crossSaved;
     for (let q = 0; q < crossings.length; q++) saved[q] = cost[crossings[q]];
+    // Take the closure's extra off before easing, so the ease works on the road's own cost.
+    if (this._closedOn.length > 0) {
+      for (let q = 0; q < this._closedOn.length; q++) { const i = this._closedOn[q]; cost[i] = Math.max(0, cost[i] - this._closedAdded[q]); }
+      this._closedOn.length = 0; this._closedAdded.length = 0;
+    }
     for (let k = 0; k < roadCount; k++) {
       const i = roads[k];
       const rc = roadClass[i];
@@ -1198,6 +1249,18 @@ export class TransitSystem {
         const over = Math.min(trafficVolume(data, node) / room, CONGESTION_CAP) - T.freeFlow;
         const target = time * (over > 0 ? 1 + T.congestionDelay * over : 1);
         cost[node] = cost[node] === 0 || this._firstIteration ? target : cost[node] + (target - cost[node]) * COST_EASE;
+      }
+    }
+    // A closed road (the marathon's course): entering it costs _closedCost more, at once (not eased: the course closes
+    // at the gun). Crossing it pays that once, as the cost of a step is the mean of its two tiles'; driving along it
+    // pays it every tile. A home or shop whose only road it is still gets out, paying it once.
+    if (this._closed.length > 0) {
+      const extra = this._closedCost * classCost[ROAD_STREET], cheap = this._cheap, cheapExtra = this._cheapCost * classCost[ROAD_STREET];
+      for (const i of this._closed) {
+        if (roadClass[i] === ROAD_NONE || cost[i] === 0) continue;
+        const add = cheap && cheap.has(i) ? cheapExtra : extra;
+        cost[i] += add;
+        this._closedOn.push(i); this._closedAdded.push(add);
       }
     }
     this._railEasing = false;
@@ -1338,6 +1401,7 @@ export class TransitSystem {
     this._data.rail.landmarkWalkAt = this._lmLinks > 0 ? this._lmAt : undefined;
     this._walkOn = false;
     this._firstIteration = false;
+    trafficRoundDone(world, this._data);   // the counts for the screen, now that every market's round is whole
     return moved > SETTLED_LOAD || this._railEasing;
   }
 

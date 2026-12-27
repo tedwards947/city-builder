@@ -1,20 +1,23 @@
-// The county fair (EVENTS_DESIGN.md §1; built on sim/bigEvents.ts, design note docs/EVENT_SYSTEM.md). DEBUG ONLY
-// until the owner approves it: the offer and the bid are on the ?debug=true card.
+// The county fair (EVENTS_DESIGN.md §1; built on sim/bigEvents.ts, design note docs/EVENT_SYSTEM.md). Live for
+// everyone since 2026-12-25: the offer and the bid are on its card in the Requests panel (ui/FairCard.ts).
 //
 //   Small and friendly: it teaches bidding, targets and crowds. At `minPopulation` residents the city may bid
 //   (money: `bidMoneyMin`, or `bidMoneyPerResident` a resident if that is more; and `bidPcShare` of the PC cap),
 //   then build a fairground (6×6, BUILDING_FAIRGROUND, a park between fairs) with a street or avenue beside it,
 //   and open the fair when ready, within `prepDays`. A station within leisure.event.walk.tiles lets visitors walk
 //   in, as at the stadium. Three busy days of `dayTicks` (100 s at 1×) with `breakTicks` between them.
-//   Visitors: `seatsPerResident` of the population (at least `seatsMin`); homes send `fanScale` × the stadium's
+//   Visitors: day 1's places are the smaller of a gentle curve and `seatsShare` × the population (at least
+//   `seatsMin`), × `daySizes`; homes send `fanScale` × the stadium's
 //   fans a level. The medal pays PC, more visitor spending and a land value lift for `boostDays`; a repeat pays
 //   half the PC, and the fairground can host again `repeatDays` after a fair ends.
 //
 // Numbers: first tuning on 19k–56k cities (Balance Lab, 2026-12-25; docs/EVENT_SYSTEM.md "County fair: first tuning").
 
 import { registerBigEvent, bigEventVenue, bigEventDef, type BigEventDef } from './bigEvents';
-import { BUILDING_FAIRGROUND, ZONE_R } from './constants';
+import { BUILDING_FAIRGROUND, ZONE_R, TERRAIN_WATER } from './constants';
+import { ownedMask } from './annex';
 import { DAYS_PER_YEAR } from './established';
+import { BALANCE } from '../data/balance';
 import type { World } from './World';
 
 export const COUNTY_FAIR = {
@@ -22,7 +25,7 @@ export const COUNTY_FAIR = {
   bidMoneyMin: 25_000,
   bidMoneyPerResident: 1.5,
   bidPcShare: 0.1,
-  prepDays: DAYS_PER_YEAR,
+  prepDays: 30,   // the owner, 2026-12-25 ("it should be 30 days"): 2 real minutes at 1×
   repeatDays: DAYS_PER_YEAR,
   repeatPcMult: 0.5,
   days: 3,
@@ -30,19 +33,44 @@ export const COUNTY_FAIR = {
   ramp: 40,
   drain: 40,
   breakTicks: 100,
-  seatsMin: 400,
-  /** At most this many places, whatever the city's size: what the streets round a 6×6 can take with good planning. */
-  seatsMax: 600,
+  /**
+   * Day 1's places: the smaller of seatsScale × population^seatsPower (engine on the owner's 235k city: gold holds at
+   * about 1,200, silver from about 2,400; so day 1 ≈ 1,200 and day 3 ≈ 2,400 there) and `seatsShare` × the
+   * population, at least `seatsMin`. Each day is `daySizes` × that: comfortable, then a visible jam, then the day
+   * that costs the medal unless the breaks were used to fix it.
+   *
+   * The share (the owner, 2026-12-26: "make the crowd commensurate with the size of city") is the curve's places a
+   * resident at 235k, so cities from there up are unchanged; below, the crowd is in proportion to the city: about
+   * 110 at 21k, 250 at 50k, 640 at 126k (the curve alone gave 300, 480 and 830). On rail-free 21k–32k cities the
+   * curve's crowd was bronze at every site, widened or not (Balance Lab, 2026-12-26); this one gives silver at a site
+   * with roads on two sides or with the streets round it widened, and still bronze at a careless one.
+   */
+  seatsMin: 50,
+  seatsScale: 0.81,
+  seatsPower: 0.59,
+  seatsShare: 0.81 * Math.pow(235_000, 0.59 - 1),
+  /** Day 1's places by the curve alone (the rule before 2026-12-26), for a fair bid before then (BigEventState.crowdRule). */
+  seatsMinBefore: 300,
+  daySizes: [1, 1.5, 2],
   /** About this many set out for each place (the rest stay home instead of filling the streets). */
   wantShare: 1.1,
-  seatsPerResident: 0.02,   // Balance Lab 2026-12-25: at 3% a 55k city's fair stuck 8–9% of its residents; at 2% gold is reachable at 19k–49k with a good site
-  fanScale: 1.5,
+  /** The most a home sends, × the stadium's fans a level (a small city's fair may come in under its places). */
+  fanScale: 3,
   touristFans: 60,
   boostDays: 120,
   liftRadius: 12,
 };
 
 const F = COUNTY_FAIR;
+
+/**
+ * Day 1's places for a city of `pop`: in proportion to the city up to the curve (COUNTY_FAIR.seatsShare). `before`:
+ * the curve alone, for a fair bid before the rule (it keeps the crowd it was bid with).
+ */
+export function fairSeats(pop: number, before = false): number {
+  const p = Math.max(0, pop), curve = F.seatsScale * Math.pow(p, F.seatsPower);
+  return before ? Math.max(F.seatsMinBefore, Math.round(curve)) : Math.max(F.seatsMin, Math.round(Math.min(curve, F.seatsShare * p)));
+}
 
 export const FAIR_DEF: BigEventDef = {
   kind: 'fair',
@@ -52,10 +80,11 @@ export const FAIR_DEF: BigEventDef = {
   prepDays: F.prepDays,
   repeatDays: F.repeatDays,
   repeatPcMult: F.repeatPcMult,
-  sessions: Array.from({ length: F.days }, () => ({ ticks: F.dayTicks, ramp: F.ramp, drain: F.drain })),
+  sessions: Array.from({ length: F.days }, (_, k) => ({ ticks: F.dayTicks, ramp: F.ramp, drain: F.drain, size: F.daySizes[k] ?? 1 })),
   breakTicks: F.breakTicks,
   venueKinds: [BUILDING_FAIRGROUND],
-  seats: (world) => Math.min(F.seatsMax, Math.max(F.seatsMin, Math.round(F.seatsPerResident * world.stats.population))),
+  seats: (world) => fairSeats(world.stats.population, world.bigEvent?.kind === 'fair' && world.bigEvent.crowdRule === undefined),
+  onBid: (_world, state) => { state.crowdRule = 1; return true; },
   wantShare: F.wantShare,
   fanScale: F.fanScale,
   touristFans: F.touristFans,
@@ -66,7 +95,7 @@ export const FAIR_DEF: BigEventDef = {
       { key: roads.length > 0 && !joinsTheCity(world, roads) ? 'roadJoin' : 'road', done: roads.length > 0 && joinsTheCity(world, roads) },
     ];
   },
-  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.15 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
+  medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
   jamRing: 8,
   rewards: {
     gold: { pcShare: 0.3, spending: 1.5, lift: 20 },
@@ -105,3 +134,76 @@ export function joinsTheCity(world: World, roads: readonly number[]): boolean {
 }
 
 if (!bigEventDef('fair')) registerBigEvent(FAIR_DEF);
+
+const siteCache = new WeakMap<World, { edits: number; free: boolean }>();
+
+/**
+ * Whether the city has an open spot for a fairground: a 6×6 of owned land with no road, building, rail, freeway or
+ * water on it, beside a road. (Zoned lots count as open only while empty.) The card says so before a bid when there
+ * is none, so nobody pays for a fair they can't place (engine: the owner's 235k city had just one).
+ */
+export function fairSiteOpen(world: World): boolean {
+  const c = siteCache.get(world);
+  if (c && c.edits === world.grid.edits) return c.free;
+  const { width: W, height: H } = world.grid, L = world.layers, owned = ownedMask(world);
+  // Open tiles, then a summed-area table: a 6×6 is open when its sum is 36.
+  const S = new Int32Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) {
+    let row = 0;
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const open = L.roadClass[i] === 0 && L.building[i] === 0 && L.rail[i] === 0 && L.freeway[i] === 0 && L.terrain[i] !== TERRAIN_WATER
+        && L.devLevel[i] === 0 && L.lot[i] === 0 && (owned === null || owned[i] === 1);
+      row += open ? 1 : 0;
+      S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row;
+    }
+  }
+  const sum = (x0: number, y0: number, x1: number, y1: number) => S[y1 * (W + 1) + x1] - S[y0 * (W + 1) + x1] - S[y1 * (W + 1) + x0] + S[y0 * (W + 1) + x0];
+  let free = false;
+  for (let y = 0; y + 6 <= H && !free; y++) for (let x = 0; x + 6 <= W && !free; x++) {
+    if (sum(x, y, x + 6, y + 6) !== 36) continue;
+    for (let k = 0; k < 6 && !free; k++) {
+      for (const [xx, yy] of [[x + k, y - 1], [x + k, y + 6], [x - 1, y + k], [x + 6, y + k]]) {
+        if (xx >= 0 && yy >= 0 && xx < W && yy < H && L.roadClass[yy * W + xx] !== 0) { free = true; break; }
+      }
+    }
+  }
+  siteCache.set(world, { edits: world.grid.edits, free });
+  return free;
+}
+
+const reachCache = new WeakMap<World, { edits: number; share: number }>();
+
+/**
+ * The share of residents who live within the crowd's reach of the fairground, roughly: by road distance (from their
+ * home to its nearest tile, in tiles) no more than the event market's reach at avenue speed. Visitors further than
+ * that set out but never arrive in time (the 250k lab city: 625 of 1,979 in). 1 with no fairground or no homes.
+ */
+export function fairReachShare(world: World): number {
+  const c = reachCache.get(world);
+  if (c && c.edits === world.grid.edits) return c.share;
+  const venue = world.buildings.find((b) => b.kind === BUILDING_FAIRGROUND);
+  let share = 1;
+  if (venue) {
+    const { width: W } = world.grid, L = world.layers, pop = BALANCE.growth.popPerLevel;
+    const tiles = world.buildingTilesAt(venue.tx, venue.ty);
+    let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+    for (const i of tiles) { const x = i % W, y = (i - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const reach = BALANCE.leisure.event.reach * (BALANCE.roadClasses[2]?.speedMult ?? 1);
+    let all = 0, near = 0;
+    const { zoned, zonedCount } = world.index;
+    for (let q = 0; q < zonedCount; q++) {
+      const i = zoned[q];
+      if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0) continue;
+      const x = i % W, y = (i - x) / W, p = pop[L.devLevel[i]] ?? 0;
+      all += p;
+      if (Math.max(x0 - x, 0, x - x1) + Math.max(y0 - y, 0, y - y1) <= reach) near += p;
+    }
+    if (all > 0) share = near / all;
+  }
+  reachCache.set(world, { edits: world.grid.edits, share });
+  return share;
+}
+
+/** Below this share of residents within reach, the card warns that the fairground is too far for most of the crowd. */
+export const FAIR_REACH_WARN = 0.6;

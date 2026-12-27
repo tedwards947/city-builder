@@ -72,8 +72,8 @@ export interface TranslationSchema {
       costs: string;
       jam: {
         one: string; two: string; and: string; at: string; entrance: string;
-        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
-        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; students: string; campus: string };
+        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string };
+        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
       cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
@@ -249,7 +249,7 @@ export interface TranslationSchema {
     };
     music: {
       nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
-      styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical', string>;
+      styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical' | 'zydeco', string>;
     };
     saveLoad: {
       saveGame: string;
@@ -281,6 +281,7 @@ export interface TranslationSchema {
     };
     fair: {
       title: string;
+      afterMarathon: string;
       offer: string;
       price: string;
       bid: string;
@@ -299,6 +300,10 @@ export interface TranslationSchema {
         roadJoin: string;
       };
       walkHint: string;
+      noSite: string;
+      tooFar: string;
+      tomorrow: string;
+      lastDay: string;
       byTrain: string;
       daysLeft: string;
       place: string;
@@ -311,6 +316,8 @@ export interface TranslationSchema {
       waitingGame: string;
       dayMedal: string;
       score: string;
+      onTrack: string;
+      gauge: { in: string; stuck: string; jam: string };
       medal: {
         gold: string;
         silver: string;
@@ -323,6 +330,83 @@ export interface TranslationSchema {
         gate: string;
         way: string;
         stuck: string;
+        trains: string;
+      };
+    };
+    marathon: {
+      title: string;
+      afterFair: string;
+      offer: string;
+      route: string;
+      size: { short: string; medium: string; long: string };
+      noRoute: string;
+      daysLeft: string;
+      hint: string;
+      rail: string;
+      target: { course: string };
+      start: string;
+      result: string;
+      calledOff: string;
+      gauge: {
+        in: string;
+        jam: string;
+      };
+      waveHead: string;
+      spectators: string;
+      held: string;
+      breakHead: string;
+      waitGame: string;
+      score: string;
+      info: string;
+      waveMedal: string;
+      pays: string;
+      draw: {
+        start: string;
+        resume: string;
+        intro: string;
+        help: string;
+        length: string;
+        noLoop: string;
+        scenery: string;
+        prize: string;
+        prizeWhy: string;
+        ready: string;
+        undo: string;
+        clear: string;
+        suggest: string;
+        bid: string;
+        summary: string;
+        done: string;
+        why: {
+          noRoad: string;
+          freeway: string;
+          bridge: string;
+          crossing: string;
+          service: string;
+          apart: string;
+          deadEnd: string;
+          fewPoints: string;
+          noWay: string;
+          crosses: string;
+          thin: string;
+          short: string;
+          long: string;
+          full: string;
+        };
+      };
+      finish: {
+        breakMove: string;
+        stations: string;
+        noStation: string;
+        stationsIdle: string;
+        few: string;
+        noSpot: string;
+        show: string;
+      };
+      cause: {
+        coped: string;
+        reach: string;
+        way: string;
       };
     };
     toast: {
@@ -340,6 +424,18 @@ export interface TranslationSchema {
       fairBronzeTitle: string;
       fairOffTitle: string;
       fairOffMsg: string;
+      raceOn: string;
+      marathonBidTitle: string;
+      marathonBidMsg: string;
+      marathonStartTitle: string;
+      marathonStartMsg: string;
+      marathonWaveTitle: string;
+      marathonWaveMsg: string;
+      marathonGoldTitle: string;
+      marathonSilverTitle: string;
+      marathonBronzeTitle: string;
+      marathonOffTitle: string;
+      marathonOffMsg: string;
       eventOn: string;
       eventDayFans: string;
       eventDayStuck: string;
@@ -747,7 +843,7 @@ export interface TranslationSchema {
     replaceCity: { newTitle: string; newBody: string; newStart: string; loadTitle: string; loadBody: string; loadStart: string };
     /** The crash screen (ui/CrashScreen.ts); saved / kept / failed say what became of the city. */
     crash: { title: string; saving: string; saved: string; kept: string; failed: string; report: string; link: string; copy: string; copied: string; fileFailed: string; reload: string; toast: string; };
-    tips: { title: string; request: string; charge: string; jam: string };
+    tips: { title: string; request: string; charge: string; jam: string; fair: string };
     tutorial: {
       label: string; count: string; skip: string; back: string; next: string; skipAll: string; startCity: string; keepPractising: string; askCancel: string;
       note: { undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string; roomForPlants: string };

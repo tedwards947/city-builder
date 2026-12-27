@@ -6,7 +6,7 @@
 
 | Event | Unlocks | The puzzle | Prepare | The event itself |
 |---|---|---|---|---|
-| **County fair** | 20k (City) | Bring one crowd to one place | 1 game year (24 min at 1×) | 3 busy days, about 7 min |
+| **County fair** | 20k (City) | Bring one crowd to one place | 30 game days (2 min at 1×) | 3 busy days, each bigger than the last, about 7 min |
 | **Marathon** | 50k (Big City) | Keep the city moving with roads closed | 60 game days (4 min) | 2 waves, about 5 min |
 | **The Herculean Games** | 100k (Metropolis) | Build venues, then move huge crowds around the whole city | 2 game years (48 min) | 4 sessions, about 14 min |
 
@@ -30,20 +30,26 @@ Times are at 1×; at 3× they take a third as long.
 - **Bid:** $25k or $1.50 per resident, whichever is more, and 10% of the PC cap.
 - **Build:** a fairground, 6×6, anywhere on a road. No power or water needed.
 - **Get ready:** connect it well. A station within 6 tiles lets visitors walk in, as at the stadium. A good avenue works too. (The older draft asked for bus stops and parking lots; the game has neither.)
-- **Start when ready:** the year is a deadline, not a wait. Once the fairground is built, the player can open the fair whenever they like.
-- **Fair days:** three busy days of about 100 seconds each, with 50-second breaks.
+- **Start when ready:** 30 game days to open it (the owner, after playing it). It's a deadline, not a wait: once the fairground is built the player can open the fair whenever they like. If the city has no open 6×6 spot by a road, the card says so before the bid.
+- **Fair days:** three busy days of about 100 seconds each, with 50-second breaks. Each day is bigger than the last (1×, 1.5×, 2×): day 1 is comfortable, day 2 shows a jam, and day 3 costs the medal unless the player used the breaks to fix it. During a break the card says how many are coming next, and before the bid it shows the final day's size. Day 1 grows gently with the city: about 300 at 20k, 420 at 40k, 730 at 100k and 1,200 at 235k, so day 3 is 2,400 there.
 - **Reward:** PC (gold 30% of the cap, bronze 10%), more visitor spending for 120 days, and higher land value nearby for the same time.
 - **Afterwards:** the fairground is a park. It can host again a year later for just the bid. Repeat fairs pay half the PC, so it isn't a PC farm.
 
 ## 2. Marathon (50k)
-*A new kind of puzzle: the obstacle is the event. It needs no new buildings. How it works in detail: docs/MARATHON_DESIGN.md (engine, #1045).*
+*A puzzle about reading your own city: where should the finish line go? It needs no new buildings. Revised 2026-12-26 after test races in five cities; the owner approved building this version, debug only, and will judge it by playing. How it works in detail: docs/MARATHON_DESIGN.md.*
 
-- **Start:** 10% of the PC cap, and the player picks one of **three routes** the game suggests: short, medium or long. A route that carried more traffic before the race is harder and pays more. Routes should pass sights where they can (the stadium, landmarks, parks), and a thin loop up and down one street doesn't count.
-- **Get ready:** 60 days with the route drawn on the map, to add a way round: a bypass road, a freeway or a rail link.
-- **Race day:** two waves of about 2 minutes with a break of about a minute, so there's time to see a jam and fix it, even at 3×. Runners fill the route and spectators gather at the corners. Trains and freeways stay open.
-- **Marshals let cars across, slowly.** The route is never a wall: crossing it costs a car a long wait, so any short detour is better. A real wall would shut in up to 10,000 people in the cities tested.
+- **Start:** 10% of the PC cap, and the player **draws the route** (owner, 2026-12-26: "i'd actually maybe like the player to pick a route"): tap points on the roads, and the game joins them along the streets and closes the loop. A **Suggest a route** button is there for anyone who doesn't want to draw. Until this is built, the game offers three routes.
+- **Length** follows from the drawing: short, medium or long, shown live, with a minimum. A longer race closes more streets and pays more.
+- **Scenery** changes the prize, shown live: parks, landmarks, the stadium and the waterfront raise it; industry lowers it. Real marathons avoid factories, and so do suggested routes.
+- **The finish line:** the player **drags it to anywhere along the route**, free, while preparing and again in the break. Most of the crowd heads there, so a spot that's hard to reach jams the streets around it.
+- **The game shows what a spot is like before the player commits:** which train stations are close enough to help, and a warning when too few people could reach it.
+- **Get ready:** 60 days with the route drawn on the map.
+- **Race day:** two waves of about 2 minutes with a break of about a minute. See how the first wave went, move the finish or build something nearby, and do better in the second.
+- **The medal is how badly the crowd jams,** as long as enough spectators get in.
+- **Shown, but not judged:** residents held up, and cars crossing the route. In the tests almost nothing affordable changed them, so they made some routes impossible to win.
+- **Marshals let cars across, slowly.** The route is never a wall.
 - **Fair to residents:** nothing loses power, water, cover or its road, and nothing is abandoned or loses growth because of the race.
-- **Scored on** how many residents' trips take far longer than before the race, and how many cars had to cross the route. Spectators are only a minimum.
+- **Smaller cities get a smaller crowd,** so 50k is playable. If that doesn't work, the unlock moves to about 80k.
 - **Reward:** PC and money in proportion to the bid, about like the fair's, and busy shops along the route for a while.
 - **Again:** once a game year.
 
@@ -58,7 +64,7 @@ Times are at 1×; at 3× they take a third as long.
 |---|---|---|---|
 | Main stadium | 6×6 | Opening and closing. **The city's football stadium counts,** if it has one | Football stadium |
 | Aquatics center | 5×4 | Swimming | A big public pool (leisure) |
-| Arena | 4×4 | Gymnastics, basketball | A concert arena (leisure) |
+| Arena | 4×4 | Gymnastics, basketball | An arena (leisure) that changes for variety: concert, theatre, sports, empty, about 5 game days (20 s at 1×) each. Looks only (owner, 2026-12-26) |
 | Athletes' village | 8×6 | Athletes' homes; needs power, water and services | **A new neighborhood of about 5,000 residents** |
 
 The venues also cost money to build and run, and that is the real price of the Games: about 30–45 days of a city's gross income in all, as a first guess. (The bid alone is only 8–11 days.) ENG3 sets each one's cost and upkeep.

@@ -37,7 +37,7 @@ export class RequestLog {
   private readonly onShow: (req: OpenRequest) => void;
   private visible = false;
   private drawn = '';
-  /** A card above the requests (the county fair's, ui/FairCard.ts; set by main.ts with ?debug=true only), or null. */
+  /** A card above the requests (the county fair's, ui/FairCard.ts; set by main.ts), or null. */
   extraCard: { sig(world: World): string; card(world: World): HTMLElement | null } | null = null;
 
   /** `onShow` is called when the player asks to see a request on the map. */

@@ -271,7 +271,7 @@ export class World {
   eventClock: EventClock | null = null;
   /** The last event's result (sim/eventDays.ts), or null if there has been none. Saved. */
   lastEvent: EventResult | null = null;
-  /** The big event under way (sim/bigEvents.ts: the county fair; debug only until the owner approves it), or null. Saved. */
+  /** The big event under way (sim/bigEvents.ts: the county fair), or null. Saved. */
   bigEvent: BigEventState | null = null;
   /** Each big event kind's last result, for its repeat wait (sim/bigEvents.ts). Saved. */
   bigEventLog: Partial<Record<BigEventKind, BigEventRecord>> = {};

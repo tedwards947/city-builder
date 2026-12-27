@@ -94,9 +94,15 @@ import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
 import { fairCard, fairCardSig, fairCardShown } from './ui/FairCard';
+import { marathonCard, marathonCardSig, marathonCardShown, finishLines } from './ui/MarathonCard';
+import { drawBar, drawBarSig, drawWhy } from './ui/MarathonDrawBar';
+import { addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, draftPoints, drawnRoute, suggestDraft, setDraftDrag, setDraftFlash, clearDraftPoints, snapPoint, MARATHON_DRAW } from './sim/marathonDraw';
+import type { RouteSize } from './sim/marathonRoutes';
+import { setMarathonChoosing, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations, marathonView } from './sim/marathon';
+import { dragHeight } from './render/clay/marathonDrag';
 import { fairResult } from './ui/fairResult';
 import { ResultCard } from './ui/ResultCard';
-import { bidBigEvent, startBigEvent, cleanLoadedBigEvent } from './sim/bigEvents';
+import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
@@ -135,7 +141,7 @@ import { ToolHint } from './ui/ToolHint';
 import { TUTORIAL_PATH, beginTutorial } from './tutorial/rules';
 import { brightKeys, streetPath, streetGrid, PRACTICE_STEPS } from './tutorial/steps';
 import { ChecklistCard } from './ui/ChecklistCard';
-import { Tips } from './ui/Tips';
+import { Tips, type TipId } from './ui/Tips';
 import { giveChecklist } from './tutorial/checklist';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
 import { BALANCE } from './data/balance';
@@ -224,6 +230,7 @@ if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadD
 if (ANNEX) Object.assign(BALANCE.annex, { enabled: true });
 
 // Developer tools, only with ?debug=true.
+setBigEventDebug(DEBUG);   // debug-only events (the marathon) are offered, and kept on a load, only with ?debug=true
 const trafficTuning = DEBUG
   ? new TrafficTuningPanel(() => state.world, () => { state.scheduler.finishTick(); state.transit.recompute(state.world); })
   : null;
@@ -243,6 +250,11 @@ if (DEBUG) {
     /** The renderer: `renderer.structures.bytes` / `.peakBytes` is the standing layer's memory (debug, for measuring). */
     renderer,
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
+    /** The marathon's finish arch: its map tile (−1 with none), and the drawn tile size (for finding it on screen). */
+    finishTile: () => finishTile(state.world),
+    /** The marathon's drawn route: its points and the joined loop (sim/marathonDraw.ts), and whether drawing is on. */
+    draft: () => ({ points: [...draftPoints(state.world)], route: drawnRoute(state.world), drawing: marathonDrawing }),
+    tileSize: TILE_SIZE,
     /** `shape`: 'square' (2×2, any zone), or for shops 'wide' (two side by side, east–west) or 'tall' (north–south). (tx, ty) is the NW tile. */
     mergeLot: (tx: number, ty: number, shape: LotShape = 'square') => mergeLot(state.world, tx, ty, true, shape),
     /**
@@ -324,6 +336,72 @@ function landArea(): { left: number; top: number; right: number; bottom: number 
     area.top = (document.getElementById('citystats')?.getBoundingClientRect().bottom ?? 0) + 8;
   }
   return area;
+}
+/** Whether the marathon's route choice was open last frame (updatePanels). */
+let marathonChoosing = false;
+/**
+ * The largest part of the screen left clear by the open Requests panel, the debug dock and the stats box and toolbar
+ * (#hud-right), for the marathon's routes while they are chosen: a strip between them from top to bottom, or the part
+ * above or below the panel (a phone's sheet).
+ */
+function requestsFreeArea(): { left: number; top: number; right: number; bottom: number } {
+  const W = camera.viewportW, H = camera.viewportH, m = 12;
+  const rectOf = (id: string) => { const r = document.getElementById(id)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; };
+  const panel = requestLog.isOpen ? rectOf('request-log') : null;
+  const others = ['debug-dock', 'hud-right'].map(rectOf).filter((r): r is DOMRect => r !== null);
+  type Area = { left: number; top: number; right: number; bottom: number };
+  const size = (a: Area) => Math.max(0, a.right - a.left) * Math.max(0, a.bottom - a.top);
+  const cands: Area[] = [];
+  // Strips from top to bottom between the panels.
+  const spans = [...(panel ? [panel] : []), ...others].map((r) => [r.left, r.right]).sort((x, y) => x[0] - y[0]);
+  let x = m;
+  for (const [l, r] of spans) { if (l - m > x) cands.push({ left: x, top: m, right: l - m, bottom: H - m }); x = Math.max(x, r + m); }
+  if (W - m > x) cands.push({ left: x, top: m, right: W - m, bottom: H - m });
+  // Above and below the Requests panel, kept clear of the others beside it.
+  if (panel) for (const a of [{ left: m, top: m, right: W - m, bottom: panel.top - m }, { left: m, top: panel.bottom + m, right: W - m, bottom: H - m }]) {
+    for (const o of others) {
+      if (o.bottom < a.top || o.top > a.bottom || o.right < a.left || o.left > a.right) continue;
+      // A wide one (a phone's stats strip) takes the top or bottom off; a narrow one (the toolbar) a side.
+      if (o.width > W / 2) { if (o.top - a.top < a.bottom - o.bottom) a.top = Math.max(a.top, o.bottom + m); else a.bottom = Math.min(a.bottom, o.top - m); }
+      else if (o.left > W / 2) a.right = Math.min(a.right, o.left - m); else a.left = Math.max(a.left, o.right + m);
+    }
+    cands.push(a);
+  }
+  return cands.reduce((best, a) => (size(a) > size(best) ? a : best), { left: m, top: m, right: m, bottom: m });
+}
+/**
+ * Move the view so the routes fit in the part of the screen the Requests panel leaves clear (zooming out if need be,
+ * never in). With `always` false (the pointer on a route), only when part of it is out of that part now.
+ */
+function showRoutes(routes: readonly (readonly number[])[], always: boolean): void {
+  const W = state.world.grid.width;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const tiles of routes) for (const i of tiles) { const x = i % W, y = Math.floor(i / W); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (!(x0 <= x1)) return;
+  const area = requestsFreeArea();
+  if (area.right - area.left < 80 || area.bottom - area.top < 80) return;   // no room beside the panel: leave the view be
+  if (!always) {
+    const inside = [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]].every(([x, y]) => {
+      const p = Projection.tileToWorld(x, y), q = camera.worldToScreen(p.x, p.y);
+      return q.sx >= area.left && q.sx <= area.right && q.sy >= area.top && q.sy <= area.bottom;
+    });
+    if (inside) return;
+  }
+  const pad = 3;
+  camera.fitInto(x0 - pad, y0 - pad, x1 + 1 + pad, y1 + 1 + pad, area);
+  state.world.grid.markDirty(0, 0);
+}
+/**
+ * Centre tile (x, y) in the part of the screen the panels and the toolbar leave clear, at the zoom as it is (the
+ * marathon's Show the finish). With too little room beside the Requests panel (a phone), the panel closes first.
+ */
+function showClear(x: number, y: number): void {
+  let area = requestsFreeArea();
+  if (area.right - area.left < 120 || area.bottom - area.top < 120) { requestLog.close(); area = requestsFreeArea(); }
+  const p = Projection.tileToWorld(x + 0.5, y + 0.5);
+  camera.x = p.x - (area.left + area.right) / (2 * camera.zoom);
+  camera.y = p.y - (area.top + area.bottom) / (2 * camera.zoom);
+  state.world.grid.markDirty(0, 0);
 }
 /** The camera as it was before the Land view, to put back on leaving (and what a save records meanwhile). */
 let beforeLand: { world: World; view: SavedView } | null = null;
@@ -488,9 +566,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
   if (tourPreview) { tourPreview = false; tour.stop(); }
-  // A big event (the county fair: debug only until the owner approves it) saved in a debug session and loaded without
-  // ?debug is dropped quietly: no toasts, rewards or boost, the fairground stays as a park. With ?debug it carries on.
-  if (world.bigEvent) { if (DEBUG) cleanLoadedBigEvent(world); else world.bigEvent = null; }
+  if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event under way in the save carries on (a debug-only one only with ?debug=true)
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
@@ -635,9 +711,13 @@ const tutorial = new Tutorial({
   onBack: () => void backToMyCity(),
 });
 const checklist = new ChecklistCard(titleStore);
-// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked.
-const tips = new Tips(titleStore, (id) => toastPanel.showToast(t('ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
-  { ms: 20000, full: true, keep: true, ...(id === 'jam' ? { onClick: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); } } : {}) }), () => !titleUp);
+// The first city's tips (ui/Tips.ts). The jam one opens the Traffic view when clicked, the fair one the Requests panel it is in.
+const TIP_CLICK: Partial<Record<TipId, () => void>> = {
+  jam: () => { if (overlay !== 'traffic') toggleOverlay('traffic'); },
+  fair: () => { if (!requestLog.isOpen) togglePanel('requests'); },
+};
+const tips = new Tips(titleStore, (id) => toastPanel.showToast(t(id === 'fair' ? 'ui.fair.title' : 'ui.tips.title'), t('ui.tips.' + id), 'info', undefined,
+  { ms: 20000, full: true, keep: true, onClick: TIP_CLICK[id] }), () => !titleUp && !marathonDrawing);   // no tips while drawing the marathon's route
 /** Never dimmed in the practice town, besides what the cards have introduced: the camera, Undo and the Menu. */
 const ALWAYS_BRIGHT = ['view', 'undo', 'new', 'save', 'load', 'tutorial'];
 // The city the zone setting was last chosen for. Checked each frame: the first city starts before the toolbar exists.
@@ -843,7 +923,7 @@ function notifyRejected(reason: FailReason): void {
   }
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? 'ui.toast.eventOn' : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
+    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? (state.world.bigEvent?.kind === 'marathon' ? 'ui.toast.raceOn' : 'ui.toast.eventOn') : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
     'warning',
   );
 }
@@ -866,6 +946,186 @@ const input = new InputController(
   () => roadMode,
   () => zoneMode,
 );
+// The marathon's finish arch (debug only, as the marathon is): pressed while it may move (preparing, the break), it
+// follows the pointer along the course, snapping to the finish spots, with a label over it saying what is near
+// (stations in walking distance, few could reach it); it is put down where the pointer lifts, or stays put if there
+// is no spot there. Within about a finger's width of the arch (a mouse: a little less), at any zoom.
+const finishTip = document.createElement('div');
+finishTip.className = 'toast info mara-drag-tip';
+finishTip.hidden = true;
+document.body.appendChild(finishTip);
+function showFinishTip(): void {
+  const w = state.world, k = finishDragAt(w), tiles = courseOf(w);
+  if (k === null || !tiles) { finishTip.hidden = true; return; }
+  const at = k >= 0 ? tiles[k] : finishTile(w), W = w.grid.width;
+  if (at < 0) { finishTip.hidden = true; return; }
+  const words = k >= 0 ? finishLines(finishPreview(w, k), cityHasStations(w)) : ['⚠ ' + t('ui.marathon.finish.noSpot')];
+  finishTip.replaceChildren(...words.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+  // Above the arch, clear of the finger; kept on the screen (below the arch if there is no room above).
+  finishTip.hidden = false;
+  // Over the drag art (render/clay/marathonDrag.ts): the badge arch at the spot, or the "can't drop" badge at the pointer.
+  const spot = k >= 0 ? at : (marathonView(w)?.finish?.pointer ?? at), ts = TILE_SIZE * camera.zoom;
+  const r = canvas.getBoundingClientRect(), p = camera.worldToScreen((spot % W + 0.5) * TILE_SIZE, (Math.floor(spot / W) + 0.5) * TILE_SIZE);
+  const tw = finishTip.offsetWidth, th = finishTip.offsetHeight, x = r.left + p.sx, y = r.top + p.sy;
+  const above = y - dragHeight(ts, k >= 0) - th, top = above >= 8 ? above : y + ts / 2 + 40;
+  finishTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
+  finishTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
+}
+// The marathon's route drawing (debug only; sim/marathonDraw.ts, ui/MarathonDrawBar.ts). Draw a route on the card
+// closes the Requests panel and puts the drawing bar up: a tap on a road adds a point (on the loop's line, a point
+// there, between the two it joins), a press on a point picks it up to move it (a tap on it removes it), a drag
+// anywhere else pans and two fingers zoom as ever. A refused point says why beside it for a moment.
+let marathonDrawing = false;
+const drawBarEl = document.createElement('div');
+drawBarEl.className = 'mara-draw-bar';
+drawBarEl.hidden = true;
+document.body.appendChild(drawBarEl);
+let drawBarShown = '';
+const drawTip = document.createElement('div');
+drawTip.className = 'toast info mara-drag-tip';
+drawTip.hidden = true;
+document.body.appendChild(drawTip);
+let drawTipTimer = 0;
+/** Say `text` above tile `at` for a moment; `refused`: mark the tile on the map too (graphics' red cross). */
+function showDrawTip(at: number, text: string, refused = false): void {
+  if (refused) setDraftFlash(state.world, at);
+  const W = state.world.grid.width, r = canvas.getBoundingClientRect();
+  const p = camera.worldToScreen((at % W + 0.5) * TILE_SIZE, (Math.floor(at / W) + 0.5) * TILE_SIZE);
+  drawTip.textContent = text;
+  drawTip.hidden = false;
+  const tw = drawTip.offsetWidth, th = drawTip.offsetHeight, x = r.left + p.sx, y = r.top + p.sy;
+  const above = y - 36 - th, top = above >= 8 ? above : y + 36;
+  drawTip.style.left = `${Math.round(Math.max(16, Math.min(window.innerWidth - 16 - tw, x - tw / 2)))}px`;
+  drawTip.style.top = `${Math.round(Math.min(window.innerHeight - 8 - th, top))}px`;
+  window.clearTimeout(drawTipTimer);
+  drawTipTimer = window.setTimeout(() => { drawTip.hidden = true; setDraftFlash(state.world, null); }, 2600);
+}
+const SUGGEST_ORDER: RouteSize[] = ['medium', 'long', 'short'];
+let suggestNext = 0;
+function startDrawing(): void {
+  requestLog.close();
+  setTool('none');
+  marathonDrawing = true;
+  document.body.classList.add('mara-drawing');
+  drawBarShown = '';
+  const r = drawnRoute(state.world);
+  if (r && r.tiles.length > 1) queueMicrotask(() => showDrawn(r.tiles));
+}
+/** Show a drawn loop: all of it if it fits at the zoom allowed, else its start in the middle and as much as fits. */
+function showDrawn(tiles: readonly number[]): void {
+  showRoutes([tiles], true);
+  const W = state.world.grid.width, s = tiles[0], r = canvas.getBoundingClientRect();
+  const p = camera.worldToScreen((s % W + 0.5) * TILE_SIZE, (Math.floor(s / W) + 0.5) * TILE_SIZE), m = 24;
+  if (p.sx < m || p.sy < m || p.sx > r.width - m || p.sy > r.height - m) showClear(s % W, Math.floor(s / W));
+}
+function stopDrawing(): void {
+  marathonDrawing = false;
+  document.body.classList.remove('mara-drawing');
+  drawBarEl.hidden = true;
+  drawTip.hidden = true;
+  setDraftDrag(state.world, null);
+  setDraftFlash(state.world, null);
+}
+const drawActions = {
+  undo: () => { undoDraft(state.world); },
+  clear: () => { clearDraftPoints(state.world); },
+  suggest: () => {
+    const w = state.world;
+    if (suggestDraft(w, SUGGEST_ORDER[suggestNext++ % SUGGEST_ORDER.length])) { const r = drawnRoute(w); if (r) showDrawn(r.tiles); }
+  },
+  bid: () => {
+    state.scheduler.finishTick();
+    if (bidBigEvent(state.world, 'marathon', { points: [...draftPoints(state.world)] })) stopDrawing();
+  },
+  done: () => stopDrawing(),
+};
+/** The drawing bar, redrawn when what it says changes. */
+function updateDrawBar(): void {
+  if (!marathonDrawing) return;
+  const sig = drawBarSig(state.world);
+  if (sig !== drawBarShown) { drawBarShown = sig; drawBarEl.replaceChildren(drawBar(state.world, drawActions)); }
+  drawBarEl.hidden = false;
+}
+/** The point under screen point (sx, sy): within about a finger's width (a mouse: less), the lower number winning. */
+function drawPointAt(sx: number, sy: number, touch: boolean): number {
+  const pts = draftPoints(state.world), W = state.world.grid.width, reach = touch ? 22 : 12;
+  let best = -1, bd = reach + 0.5;
+  for (let k = 0; k < pts.length; k++) {
+    const p = camera.worldToScreen((pts[k] % W + 0.5) * TILE_SIZE, (Math.floor(pts[k] / W) + 0.5) * TILE_SIZE);
+    const d = Math.hypot(p.sx - sx, p.sy - sy);
+    if (d < bd - 0.5) { bd = d; best = k; }   // the nearest; within half a pixel, the lower number (drawn on top)
+  }
+  return best;
+}
+input.tapHook = (tile) => {
+  if (!marathonDrawing) return false;
+  const w = state.world, W = w.grid.width, at = tile.ty * W + tile.tx;
+  // On the loop's line (within a tile): a point there, between the two points it joins.
+  const r = drawnRoute(w);
+  let insert: number | undefined;
+  if (r && r.tiles.length > 1) {
+    let best = -1, bd = 2;
+    r.tiles.forEach((t, k) => { const d = Math.max(Math.abs(t % W - tile.tx), Math.abs(Math.floor(t / W) - tile.ty)); if (d < bd) { bd = d; best = k; } });
+    if (best >= 0) {
+      const pos = draftPoints(w).map((p) => r.tiles.indexOf(p));
+      insert = pos.filter((q) => q >= 0 && q <= best).length;
+      const res = addDraftPoint(w, r.tiles[best], insert);
+      if (!res.ok) showDrawTip(r.tiles[best], drawWhy(res.refusal), true);
+      return true;
+    }
+  }
+  const res = addDraftPoint(w, at);
+  if (!res.ok) showDrawTip(at, drawWhy(res.refusal), true);
+  return true;
+};
+input.grab = (sx, sy, touch) => {
+  const w = state.world;
+  if (marathonDrawing) {
+    const k = drawPointAt(sx, sy, touch);
+    if (k < 0) return null;   // a tap adds a point, a drag pans
+    const W = w.grid.width, H = w.grid.height, start = draftPoints(w)[k];
+    const idx = (p: { tx: number; ty: number }) => Math.max(0, Math.min(H - 1, p.ty)) * W + Math.max(0, Math.min(W - 1, p.tx));
+    let moved = false;
+    canvas.style.cursor = 'grabbing';
+    const end = (): void => { setDraftDrag(w, null); canvas.style.cursor = ''; };
+    return {
+      move: (p) => {
+        const tile = idx(p);
+        if (tile !== start) moved = true;
+        if (!moved) return;
+        setDraftDrag(w, { k, tile });
+        // Words above the finger: why it can't go here, or the loop it makes.
+        const s = snapPoint(w, tile), r = drawnRoute(w);
+        if ('refusal' in s) showDrawTip(tile, drawWhy(s.refusal));
+        else if (r && !r.ok && r.refusal && r.refusal !== 'fewPoints') showDrawTip(s.tile, drawWhy(r.refusal));
+        else if (r && r.size) showDrawTip(s.tile, t('ui.marathon.draw.length', { n: r.length, size: t('ui.marathon.size.' + r.size), min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax }));
+      },
+      drop: (p) => {
+        end();
+        if (!moved) { removeDraftPoint(w, k); return; }   // a tap on a point removes it
+        const at = idx(p), res = moveDraftPoint(w, k, at);
+        if (!res.ok) showDrawTip(at, drawWhy(res.refusal), true); else drawTip.hidden = true;
+      },
+      cancel: end,
+    };
+  }
+  if (!canMoveFinish(w)) return null;
+  const at = finishTile(w);
+  if (at < 0) return null;
+  const W = w.grid.width, H = w.grid.height, { tx, ty } = camera.screenToTile(sx, sy);
+  const reach = Math.max(1, Math.ceil((touch ? 28 : 18) / (TILE_SIZE * camera.zoom)));
+  if (Math.max(Math.abs(tx - at % W), Math.abs(ty - Math.floor(at / W))) > reach) return null;
+  const idx = (p: { tx: number; ty: number }) => Math.max(0, Math.min(H - 1, p.ty)) * W + Math.max(0, Math.min(W - 1, p.tx));
+  const end = (): void => { setFinishDrag(w, null); finishTip.hidden = true; canvas.style.cursor = ''; };
+  setFinishDrag(w, at);
+  canvas.style.cursor = 'grabbing';
+  showFinishTip();
+  return {
+    move: (p) => { setFinishDrag(w, idx(p)); showFinishTip(); },
+    drop: (p) => { end(); state.scheduler.finishTick(); moveFinish(w, idx(p)); },   // no spot near: the arch stays
+    cancel: end,
+  };
+};
 // Focus markers (sim/markers.ts), ?debug=true only: the Focus tool and the bulldozer edit them,
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
 const markerPanel = DEBUG ? new MarkerPanel({
@@ -909,14 +1169,27 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 }
 toastPanel.onGo = focusArea;
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
-// ?debug=true only, until the owner approves it: the county fair's card in the quest log (ui/FairCard.ts, sim/countyFair.ts).
-if (DEBUG) requestLog.extraCard = {
-  sig: (w) => fairCardSig(w),
-  card: (w) => fairCard(w, {
-    bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
-    place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
-    start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
-  }),
+// The big events' cards in the quest log: the county fair (ui/FairCard.ts, sim/countyFair.ts) and, with ?debug=true
+// only, the marathon (ui/MarathonCard.ts, sim/marathon.ts).
+requestLog.extraCard = {
+  sig: (w) => fairCardSig(w) + '#' + marathonCardSig(w, DEBUG),
+  card: (w) => {
+    const fair = fairCard(w, {
+      bid: () => { state.scheduler.finishTick(); bidBigEvent(state.world, 'fair'); },
+      place: () => { requestLog.close(); setTool('fairground'); hudCollapse.toolInUse(); },
+      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+    });
+    const marathon = marathonCard(w, {
+      draw: () => startDrawing(),
+      start: () => { state.scheduler.finishTick(); startBigEvent(state.world); },
+      show: (x, y) => showClear(x, y),
+    }, DEBUG);
+    if (!marathon) return fair;
+    if (!fair) return marathon;
+    const both = document.createElement('div');
+    both.append(fair, marathon);
+    return both;
+  },
 };
 
 // Where the pointer is over the map, for outlining the request whose badge it is on.
@@ -1192,6 +1465,7 @@ function setUnderground(on: boolean): void {
 
 function setTool(tool: Tool): void {
   { const lm = landmarkToolKind(tool); if (!DEBUG && lm !== undefined && !landmarkReleased(lm)) return; }   // unreleased landmarks: ?debug=true only
+  if (tool !== 'none' && marathonDrawing) stopDrawing();   // a tool ends drawing the marathon's route (the draft stays: Keep drawing)
   if (tool !== currentTool) resetPlacementTurn();
   // The subway tools work underground: show it. (The player turns the view off again with U.)
   if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
@@ -1304,6 +1578,7 @@ window.addEventListener('keydown', (e) => {
   // started in auto mode is abandoned, and with nothing left to cancel the
   // tool goes back to View.
   if (key === 'escape') {
+    if (marathonDrawing) { stopDrawing(); return; }
     if (toolbar.closeFlyout()) return;
     if (closeOpenPane()) return;
     if (landPanel.view) { landPanel.setView(false); return; }
@@ -1329,7 +1604,8 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey) {
     if (key === 'z' && !e.altKey) {
       e.preventDefault();
-      if (e.shiftKey) redoStep();
+      if (marathonDrawing && !e.shiftKey) undoDraft(state.world);   // drawing a route: undo the last point
+      else if (e.shiftKey) redoStep();
       else undo();
     } else if (key === 'y' && e.ctrlKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();
@@ -1890,7 +2166,7 @@ function runFrame(now: number): void {
   // Behind the title: the city alone, with no pointer marks, badges or guides.
   if (titleUp) renderer.render(state.world, camera, { now, bare: true, smooth: tour.active });
   else renderer.render(state.world, camera, {
-    smooth: tourPreview && tour.active,
+    smooth: tourPreview && tour.active, speed: state.scheduler.stopped ? 0 : state.scheduler.speed,
     seatView,
     pcPreview,
     requestOutcomes: timedMarks(requestFeedback.outcomes(performance.now())),
@@ -1957,7 +2233,16 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.extra = DEBUG && fairCardShown(state.world);
+  requestLogState.extra = fairCardShown(state.world) || marathonCardShown(state.world, DEBUG);
+  // The marathon's route choice is open while its offer shows in the open Requests panel, and while the player draws
+  // a route (the art draws the draft then).
+  const biddable = (!state.world.bigEvent || (state.world.bigEvent.phase === 'done' && state.world.bigEvent.kind !== 'marathon')) && marathonCardShown(state.world, DEBUG);
+  if (marathonDrawing && !biddable) stopDrawing();   // bid for, or another event came first
+  const choosingNow = (requestLog.isOpen || marathonDrawing) && biddable;
+  setMarathonChoosing(state.world, choosingNow);
+  updateDrawBar();
+  if (!choosingNow && marathonChoosing && overlay !== 'land') camera.zoomFloor = 0.25;
+  marathonChoosing = choosingNow;
   toolbar.syncShown();
   requestLog.update();
   keepToastsClear();

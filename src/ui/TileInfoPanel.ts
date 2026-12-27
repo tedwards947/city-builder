@@ -32,6 +32,9 @@ import { farmsteadAt } from '../sim/farmland';
 import { ownedMask, plotAt, plotPrice } from '../sim/annex';
 import { groundAt, GROUND_FARMLAND, GROUND_FOREST, GROUND_DESERT, GROUND_GRASS, GROUND_SCRUB } from '../sim/countryside';
 import { countryside, C_ROAD, C_YARD, C_FIELD, C_DULL, C_PASTURE, C_SAND, C_SCRUB, C_LANE, C_DRIVE, FARM_KINDS, FIELD } from '../render/countryside';
+import { fairStats } from './fairStats';
+import type { Medal } from '../sim/bigEvents';
+import { medalParts } from './medalText';
 import { attractionAt, hasGateway, lacksLeisure, leisureReachAt } from '../sim/leisureTraffic';
 import { buildingTripsAt } from '../sim/buildingTraffic';
 import type {World} from "../sim/World";
@@ -81,6 +84,7 @@ import {districtPlainLine} from "./districtLine";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
+import {courseOf} from "../sim/marathon";
 import {landValueEffect, landValueServices} from "./landValueInfo";
 import {roadBusyText, roadFeelRows, roadFeelText, waterfrontRow, waterfrontText} from "./roadFeelInfo";
 import {studentsBuildingText, studentsHomeText, studentsLateRow} from "./studentInfo";
@@ -416,6 +420,20 @@ function landmarkRows(world: World, tx: number, ty: number): string {
   return html;
 }
 
+/** A big event's live rows (the county fair on its fairground, the marathon on its course): the day or wave, the crowd, the score so far and the medals won. */
+function fairRows(world: World): string {
+  const s = fairStats(world);
+  if (!s) return "";
+  const inColour = (text: string, won: readonly Medal[]): string => medalParts(text, won, (m) => t("ui.fair.medal." + m)).map((p) => p.medal ? `<span class="medal-word medal-${p.medal}">${p.text}</span>` : p.text).join("");
+  let html = `<div class="ti-detail" style="color:#e8b030;font-weight:bold">${s.head}</div>`;
+  if (s.visitors) html += `<div class="ti-detail">${s.visitors}</div>`;
+  if (s.stuck) html += `<div class="ti-detail" style="color:#f0b04c">${s.stuck}</div>`;
+  if (s.track && s.progress !== undefined) html += `<div class="ti-detail" style="font-weight:bold">${inColour(s.track.text, [s.track.medal])}</div>`;
+  if (s.score) html += `<div class="ti-detail">${s.score}</div>`;
+  if (s.medals) html += `<div class="ti-detail">${inColour(s.medals.text, s.medals.won)}</div>`;
+  return html;
+}
+
 /** The stadium's game days: when the next is, fans in the seats, and how the last went. */
 function stadiumRows(world: World): string {
   const s = eventStatus(world);
@@ -626,7 +644,7 @@ export function freewayRows(world: World, i: number): string {
     if (b) {
       const links = freewayPieceLinks(world, b.tx, b.ty, kind, b.rot ?? 0);
       const anchor = b.ty * width + b.tx;
-      if (links.lead < 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
+      if (links.reach === 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
       else if (!freewayPieceJoined(links)) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoRoad")}</div>`;
       else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", throughLoadParams(freewayPieceVolume(d, anchor), freewayPieceNumbers(kind).capacity))}</div>`;
     }
@@ -965,6 +983,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       html += attractionRows(world, tx, ty, building);
       if (isLandmarkKind(building)) html += landmarkRows(world, tx, ty);
       if (isStadiumKind(building)) html += stadiumRows(world);
+      if (building === BUILDING_FAIRGROUND && world.bigEvent?.kind === 'fair') html += fairRows(world);
       if (building === BUILDING_FARMSTEAD) html += farmsteadRows(world, tx, ty);
       if (building === BUILDING_STATION || building === BUILDING_STATION_L || building === BUILDING_STATION_ELEVATED || building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) html += stationRows(world, tx, ty, building);
 
@@ -1003,6 +1022,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
             ? "roads.avenue"
             : "roads.highway";
       html += `<div class="ti-type">${t(roadKey)}</div>`;
+      if (courseOf(world)?.includes(i)) html += fairRows(world);   // the marathon's course: the race's live numbers (ui/fairStats.ts)
       html += `<div class="ti-detail">${t("ui.tileInfo.network", {id: netId})}</div>`;
       html += `<div class="ti-detail" style="color:${congColor}">${t("ui.tileInfo.congestion", throughLoadParams(cars, carCap))}</div>`;
       // A road over capacity says who is on it and where they are going (ui/jamInfo.ts).

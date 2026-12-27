@@ -10,6 +10,7 @@
 
 import { drawLandmarkArt } from './clay/landmarkArt';
 import { drawFairground } from './clay/fairArt';
+import { drawFairPin, keepFairPin } from './clay/fairPin';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { drawFireArrow, drillFireTile, fireArrowAt } from './fireArrow';
@@ -63,6 +64,12 @@ import { makeStructurePainter, chunkEmitters, mergedLotVibe } from './structureP
 import { CHUNK_SIZE } from '../sim/Grid';
 import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
+import { marathonCourse, marathonView } from './marathonView';
+import { drawMarathonRoute, flagTop } from './marathonRoute';
+import { drawRouteDraw } from './marathonDraw';
+import { drawFinishDrag } from './clay/marathonDrag';
+import { drawRaceFronts, drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
+import { gameClock } from './clay/stadiumField';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar } from './clay/roads';
@@ -110,6 +117,8 @@ export type MapOverlay = 'none' | 'vibe' | 'school' | 'health' | 'police' | 'fir
 
 /** Everything about a frame besides the world and the camera. All optional. */
 export interface RenderOptions {
+  /** The game's speed (0 paused, 1–3): the players on the stadium's field stand still while it is paused. Default 1. */
+  speed?: number;
   /** Drawn over the map and under the guides (tool previews, hover): the land view's dimming, so it never mutes a preview's red. */
   underGuides?: (ctx: CanvasRenderingContext2D) => void;
   /** The tile under the pointer: outlined, and with the inspect tool its trips are drawn. */
@@ -378,6 +387,7 @@ export class CanvasRenderer {
 
   private _renderFrame(ctx: CanvasRenderingContext2D, cw: number, ch: number, world: World, camera: Camera, options: RenderOptions): void {
     this.priceTag = null;
+    this._speed = options.speed ?? 1;
     const { hoverTile = null, tool = 'none', overlay = 'none', coveragePreview = null, now = 0, roadPreview = null, zonePreview = null, pcPreview = null, landscape = null, underground = false, bare = false } = options;
     // Annexing: the land the city does not own, for the tool previews (red there; sim/annex.ts).
     const owned = ownedMask(world), W = world.grid.width;
@@ -417,6 +427,8 @@ export class CanvasRenderer {
 
     // 2. Trees, sprites, overlay tints, cars, then smoke and fire above them.
     this._lotHover = hoverTile; this._lowBuildings = options.lowBuildings === true;
+    const marathon = underground ? null : marathonView(world), course = marathon?.phase === 'race' && raceShows(ts) ? marathonCourse(world, marathon) : null;
+    this._race = marathon && course ? { course, wave: marathon.wave === true, crowd: marathon.crowd ?? 1, sec: gameClock(now, this._speed), tile: Math.ceil(ts), dpr: ctx.getTransform().a || 1 } : null;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
     // it) and its trains; then, in the underground view, the dimmed surface, subway track and its trains.
@@ -437,8 +449,23 @@ export class CanvasRenderer {
       }
     }
 
+    // 2b. A marathon's course as a bold line (render/marathonRoute.ts), and over its start its board (none until fairStats
+    // knows the marathon).
+    if (marathon && !bare) {
+      const c = marathon.phase === 'choosing' ? null : marathonCourse(world, marathon), s = c?.tiles[c.start];
+      const ox = camera.worldToScreenX(Projection.tileToWorldX(0)), oy = camera.worldToScreenY(Projection.tileToWorldY(0));
+      if (marathon.phase === 'choosing' && marathon.draw) drawRouteDraw(ctx, marathon.draw, world.grid.width, ox, oy, ts);
+      drawMarathonRoute(ctx, marathon, world.grid.width, ox, oy, ts, s?.i);
+      if (c && marathon.finish?.moving) drawFinishDrag(ctx, c, marathon.finish, ox, oy, ts, world.grid.width);
+      else if (c && s) {
+        const p = marathonPinAt(c);
+        keepFairPin(world, ox + p.x * ts, oy + Math.min(p.y * ts, (s.y + 0.5) * ts - flagTop(marathon, ts)), ts);
+      }
+    }
+
     // 2b'. The stadium's countdown pin, over the freeway decks and trains (clay/leisureArt.ts).
     drawLeisurePins(ctx);
+    drawFairPin(ctx);
 
     // 2c'. The Vibe view: the map dimmed, each district in the colour of its character (render/districtMap.ts).
     const districtView = overlay === 'vibe' && districtViewOn() && !bare && !underground;
@@ -730,17 +757,21 @@ export class CanvasRenderer {
           else fireQueue.push(i, sxi, syi);
         }
 
-        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && congestion > 8) {
+        const race = this._race;
+        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (congestion > 8 || race?.course.at.has(i))) {
           // Each road tile shows its own load as cars in its lanes (see clay/roads.ts).
           const traffic = world.traffic;
           const volume = traffic ? trafficVolume(traffic, i) : 0;
           const load = traffic ? shownRoadLoad(traffic, i, road, (world.layers.rail[i] & RAIL_GROUND) !== 0) : congestion / 255;
           const cars = this._trafficCars;
           // Cars only a few pixels long are thinned by half: they cost as much to draw and say no more.
-          const count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), drawnRoadsAround(world, tx, ty), load,
+          const around = drawnRoadsAround(world, tx, ty);
+          let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? around, congestion > 8 ? load : 0,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           if (count > 0) noteMotion(MOTION_FPS);
+          // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
+          if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), ty + 1 < world.grid.height && world.layers.lot[(ty + 1) * world.grid.width + tx] !== 0)) count = Math.max(1, count);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
           // Joined into runs along the row (one copy per run, not per tile: ENG3 counted ~1,550 a frame).
@@ -755,6 +786,7 @@ export class CanvasRenderer {
     }
 
     flushRun(bounds.y1);
+    if (this._race) drawRaceFronts();
 
     // Merged lots whose bottom-left quarter is off screen but whose building is not (a tower reaches up).
     {
@@ -976,6 +1008,11 @@ export class CanvasRenderer {
     else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
   }
 
+  /** The game's speed this frame (RenderOptions.speed). */
+  private _speed = 1;
+  /** Race day of a marathon, as this frame draws it, or null. */
+  private _race: RaceDay | null = null;
+
   private _drawBigBuilding(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {
     const width = world.grid.width, ax = anchor % width, ay = (anchor - ax) / width;
     const rot = world.buildingRotAt(anchor);
@@ -1038,7 +1075,7 @@ export class CanvasRenderer {
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
     if (isLeisureKind(kind)) {
       const tile = camera.zoom * TILE_SIZE, status = isStadiumKind(kind) ? eventStatus(world) : null;   // exact: see the merged lots
-      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick)) return;
+      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick, this._speed)) return;
     }
     // A landmark's painted art (clay/landmarkArt.ts); one with none yet keeps its placeholder block.
     if (drawLandmarkArt(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, camera.zoom * TILE_SIZE)) return;

@@ -172,6 +172,78 @@ export function extraDoors(world: World, market: MarketKey, add: (roadTile: numb
   for (const provider of doorProviders) provider(world, market, add);
 }
 
+// ── Closed roads and held results (the marathon: docs/MARATHON_DESIGN.md §2) ──
+// A closure is soft: its road tiles stay roads, and a car entering one pays `cost` × a street tile's time on top of
+// the usual (marshals wave cars across, slowly; nobody drives along it). Nothing that reads the road tiles changes.
+// While traffic is held, what the race would unfairly change is held at its value from before: growth's
+// accessibility and congestion, late students, the goods shortage and traffic requests. With no provider, or one
+// that returns null, none of this does anything.
+
+export interface RoadClosure {
+  tiles: readonly number[];
+  cost: number;
+  /** Tiles of `tiles` where crossing is cheaper (the marathon's marshalled crossings, a tuning trial): `cheapCost` instead. */
+  cheap?: readonly number[];
+  cheapCost?: number;
+}
+let closureProvider: ((world: World) => RoadClosure | null) | null = null;
+let holdProvider: ((world: World) => boolean) | null = null;
+
+/** Register the closed roads (one provider: the marathon's). Returns a function that removes it again (for tests). */
+export function setRoadClosure(f: (world: World) => RoadClosure | null): () => void {
+  closureProvider = f;
+  return () => { if (closureProvider === f) closureProvider = null; };
+}
+
+/** The roads closed now, or null. */
+export function roadClosure(world: World): RoadClosure | null {
+  const c = closureProvider?.(world) ?? null;
+  return c && c.tiles.length > 0 && c.cost > 0 ? c : null;
+}
+
+/**
+ * Walk-in places that are not a building (the marathon's finish, a trial): `tiles` to measure the walk from, `gates` the
+ * roads walkers arrive at. Stations within leisure.event.walk.tiles get walking links to them, as at the stadium.
+ */
+export interface WalkVenue { tiles: readonly number[]; gates: readonly number[] }
+let walkVenueProvider: ((world: World) => readonly WalkVenue[]) | null = null;
+export function setWalkVenues(f: (world: World) => readonly WalkVenue[]): () => void {
+  walkVenueProvider = f;
+  return () => { if (walkVenueProvider === f) walkVenueProvider = null; };
+}
+export function walkVenues(world: World): readonly WalkVenue[] { return walkVenueProvider?.(world) ?? []; }
+
+/** Register when traffic results are held (one provider: the marathon's, from its first wave to its end). */
+export function setTrafficHold(f: (world: World) => boolean): () => void {
+  holdProvider = f;
+  return () => { if (holdProvider === f) holdProvider = null; };
+}
+
+/** Whether results the race would unfairly change are held at their value from before it. */
+export function trafficHeld(world: World): boolean {
+  return holdProvider?.(world) ?? false;
+}
+
+// ── After each whole round ──────────────────────────────────────────────────
+// A round is spread over frames on a big city (TransitSystem.steps), and a limited market's doors are emptied and
+// refilled in pieces: read between two pieces, a crowd count misses the trips still to come (up to a third of a
+// stadium's fans for a frame or two). Counts for the screen are taken here instead, after every market's round is
+// whole, and read from there. Display only: nothing the sim decides reads them.
+
+export type RoundListener = (world: World, data: TrafficData) => void;
+const roundListeners: RoundListener[] = [];
+
+/** Call `f` after every whole round of the traffic pass. Returns a function that removes it again (for tests). */
+export function onTrafficRound(f: RoundListener): () => void {
+  roundListeners.push(f);
+  return () => { const k = roundListeners.indexOf(f); if (k >= 0) roundListeners.splice(k, 1); };
+}
+
+/** The traffic system, at the end of each round: every market's doors and volumes are whole. */
+export function trafficRoundDone(world: World, data: TrafficData): void {
+  for (const f of roundListeners) f(world, data);
+}
+
 // ── Origins that are not zones ──────────────────────────────────────────────
 //
 // A market's trips normally start at developed zone tiles of `def.origin`. A

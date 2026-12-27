@@ -4,13 +4,17 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_FAIRGROUND, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BUILDING_FAIRGROUND, ROAD_STREET, ROAD_HIGHWAY, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
-import { COUNTY_FAIR, FAIR_DEF } from '../sim/countyFair';
+import { COUNTY_FAIR, FAIR_DEF, fairSiteOpen, fairSeats } from '../sim/countyFair';
+import { serialize, deserialize } from '../persistence/Serializer';
 import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigEventTargets, readyToStart, bigSessionOn, visitorsIn, bigEventLift, sessionMedal, cleanLoadedBigEvent } from '../sim/bigEvents';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { footprintTiles } from '../sim/buildingShapes';
 import { countsAsPark } from '../sim/leisure';
+import { jamLine } from '../ui/jamInfo';
+import { fairStats } from '../ui/fairStats';
+import { tileInfoHtml } from '../ui/TileInfoPanel';
 import { landWorld } from './pcTestWorld';
 import { pcCap } from '../sim/politics';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
@@ -68,8 +72,56 @@ describe('county fair', () => {
     expect(w.placeBuilding(60, 10, BUILDING_FAIRGROUND)).toBe(false);    // one per city
   });
 
+  it('Inspect on a jammed street names the fairground and its visitors, not the stadium and its fans', () => {
+    town(80);                                                             // more than one street carries
+    expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
+    nets();
+    bidBigEvent(w, 'fair');
+    expect(startBigEvent(w)).toBe(true);
+    let line: string | null = null;
+    for (let k = 0; k < 200 && !line?.includes('fair'); k++) { run(1); line = jamLine(w, 38, 30); }
+    expect(line).toContain('fairgoers');
+    expect(line).toContain('the fairground');
+    expect(line).not.toMatch(/fans|stadium/);
+  });
+
+  it('the fairground tells the fair\'s numbers, on its pin and in Inspect, without the quest log', () => {
+    town(3);
+    expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
+    nets();
+    expect(fairStats(w)).toBeNull();                                      // a park between fairs: no pin
+    bidBigEvent(w, 'fair');
+    expect(fairStats(w)!.head).toBe('30 days to open it');
+    expect(startBigEvent(w)).toBe(true);
+    run(COUNTY_FAIR.dayTicks >> 1);
+    const s = fairStats(w)!;
+    expect(s.head).toMatch(/^Fair day 1 of 3 · \d+ s left$/);
+    expect(s.visitors).toMatch(new RegExp(`^\\d+ of ${FAIR_DEF.seats(w)} visitors in$`));              // day 1's places
+    expect(s.progress).toBeGreaterThan(0.4);
+    expect(s.track).toEqual({ text: 'On track for gold', medal: 'gold' });
+    expect(s.gauges!.map((g) => g.medal)).toEqual(['gold', 'gold', 'gold']);
+    expect(s.gauges!.every((g) => g.at >= 2 / 3 && g.at <= 1)).toBe(true);
+    expect(s.days).toEqual([null, null, null]);
+    const tal = w.bigEvent!.tallies[0], jam = tal.jamSum;
+    tal.jamSum = 0.3 * tal.judged;                                        // jams alone take it to silver, and their gauge says so
+    expect(fairStats(w)!.track!.medal).toBe('silver');
+    expect(fairStats(w)!.gauges!.map((g) => g.medal)).toEqual(['gold', 'gold', 'silver']);
+    expect(fairStats(w)!.gauges![2].at).toBeCloseTo(0.5);
+    tal.jamSum = jam;
+    expect(tileInfoHtml(w, 41, 25, false, false)).toContain(s.visitors!);
+    for (let k = 0; k < COUNTY_FAIR.dayTicks && bigSessionOn(w); k++) run(1);
+    run(1);
+    expect(fairStats(w)!.head).toContain('Day 2 opens in');
+    expect(fairStats(w)!.medals!.won).toHaveLength(1);
+    expect(fairStats(w)!.days).toEqual(['gold', null, null]);
+    expect(fairStats(w)!.track!.text).toBe('Day 1: gold');
+    expect(fairStats(w)!.gauges).toHaveLength(3);                         // the day just over: what to fix
+    expect(tileInfoHtml(w, 41, 25, false, false)).toContain('medal-word');
+    expect(fairStats(w)!.progress).toBeUndefined();
+  });
+
   it('a whole fair in a quiet town: three days with breaks, then gold and its rewards', () => {
-    town(8);                                                              // a crowd one street carries
+    town(3);                                                              // a crowd one street carries, day 3 (2×) too
     expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);     // its south edge on the street
     nets();
     bidBigEvent(w, 'fair');
@@ -83,6 +135,68 @@ describe('county fair', () => {
     expect(w.bigEvent!.phase).toBe('done');
     expect(w.bigEvent!.medal).toBe('gold');
     expect(w.bigEvent!.pcReward).toBeCloseTo(0.3 * pcCap(w), 0);
+    // Each day bigger than the last (the owner, 2026-12-25: "i mostly just watched"): 1×, 1.5×, 2× the first day's places.
+    const seats = w.bigEvent!.tallies.map((t) => t.seats);
+    expect(seats[1] / seats[0]).toBeCloseTo(1.5, 1);
+    expect(seats[2] / seats[0]).toBeCloseTo(2, 1);
+    expect(seats[0]).toBe(FAIR_DEF.seats(w));
+  });
+
+  it('day 1 is in proportion to the city up to the curve: about 1,200 at 235k (unchanged), about 200 at 40k, 100 at 20k', () => {
+    town(1);
+    const at = (pop: number) => { w.stats.population = pop; return FAIR_DEF.seats(w); };
+    expect(at(235_000)).toBe(Math.round(COUNTY_FAIR.seatsScale * Math.pow(235_000, COUNTY_FAIR.seatsPower)));
+    expect(at(400_000)).toBe(Math.round(COUNTY_FAIR.seatsScale * Math.pow(400_000, COUNTY_FAIR.seatsPower)));
+    expect(at(40_000)).toBeGreaterThan(180); expect(at(40_000)).toBeLessThan(230);
+    expect(at(20_000)).toBeGreaterThan(90); expect(at(20_000)).toBeLessThan(115);
+    expect(at(1000)).toBe(COUNTY_FAIR.seatsMin);
+  });
+
+  it('a fair bid before the rule keeps the crowd it was bid with; one bid now is stamped', () => {
+    town(1);
+    w.stats.population = 40_000;
+    const now = FAIR_DEF.seats(w);
+    expect(bidBigEvent(w, 'fair')).toBe(true);
+    expect(w.bigEvent!.crowdRule).toBe(1);
+    expect(FAIR_DEF.seats(w)).toBe(now);
+    delete w.bigEvent!.crowdRule;                                        // as in a save from before the rule
+    expect(FAIR_DEF.seats(w)).toBe(fairSeats(40_000, true));
+    expect(fairSeats(40_000, true)).toBeGreaterThan(380);                // the curve alone: about 420
+    const back = deserialize(serialize(w));
+    expect(back.bigEvent!.crowdRule).toBeUndefined();
+    expect(FAIR_DEF.seats(back)).toBe(fairSeats(40_000, true));
+  });
+
+  // Engine on the owner's 235k city: visitors came by highway, and the jam score read 0% with the highway at 13× capacity.
+  it('a fairground reached by highway: the highway and an over-full gate count in the jam', () => {
+    w = landWorld(96);
+    for (let x = 2; x <= 93; x++) w.setRoad(x, 30, ROAD_HIGHWAY);
+    for (let k = 0; k < 40; k++) { const i = w.grid.idx(10 + k, 31); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+    w.stats.population = 600; w.budget.money = 1e6; w.budget.politicalCapital = 1000; w.tick = 80;
+    transit = new TransitSystem();
+    registerBigEvent({ ...FAIR_DEF, minPopulation: 0 });
+    // The homes' street runs under the fairground's lane; the fairground (x 40–45, y 20–25) is reached by a short
+    // street down to the highway, so the crowd's way in is the highway, then that lane.
+    for (let x = 2; x <= 93; x++) w.setRoad(x, 33, ROAD_STREET);
+    for (let k = 0; k < 40; k++) { const i = w.grid.idx(10 + k, 32); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+    for (let y = 26; y <= 29; y++) w.setRoad(43, y, ROAD_STREET);
+    for (let y = 31; y <= 32; y++) w.setRoad(60, y, ROAD_STREET);
+    expect(w.placeBuilding(40, 20, BUILDING_FAIRGROUND)).toBe(true);
+    nets();
+    expect(bidBigEvent(w, 'fair')).toBe(true);
+    expect(startBigEvent(w)).toBe(true);
+    expect(w.bigEvent!.phase).toBe('running');
+    run(COUNTY_FAIR.dayTicks);
+    expect(w.bigEvent!.tallies[0].judged).toBeGreaterThan(0);
+    expect(w.bigEvent!.tallies[0].jamSum).toBeGreaterThan(0);
+  });
+
+  it('says before the bid when the city has no open 6×6 spot by a road', () => {
+    town(1);
+    expect(fairSiteOpen(w)).toBe(true);
+    for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) if (w.layers.roadClass[w.grid.idx(x, y)] === 0 && (x + y) % 5 === 0) w.setRoad(x, y, ROAD_STREET);
+    w.grid.edits++;
+    expect(fairSiteOpen(w)).toBe(false);                                  // a street every few tiles: nowhere open 6×6
   });
 
   it('a crowd bigger than its one street can carry: stuck homes and jam time give bronze', () => {
