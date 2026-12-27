@@ -105,6 +105,7 @@ Seaport G2 and the seaport art are in (picks A1, B3, D3 → E1 on `art/clay-set/
 
 ## GAME ENGINE
 
+- **Cloverleaf over a freeway bend** (owner 2026-12-27). **Done:** held with its middle exactly on a corner block, a cloverleaf replaces the corner and both arms' pairs; details in AGENT.md (#654 paragraph). Not built: the placement does not pull itself to the centred spot, on a bend or on a straight run.
 - **Marathon: drawn routes may fold back one block away** (owner 2026-12-27). A drawn route is refused as thin only where road tiles of two stretches touch (`NECK_DRAWN` = 1 in `sim/marathonRoutes.ts`); the finder's routes and Suggest keep 2 tiles and the area rule. Known and cosmetic: on streets one block apart the one tile between two crossings is in the art's `approach` map once, so its waiting cars keep time with one pass only (GRAPHICS).
 - **Landmarks filled by train** (owner 2026-12-26; draft PR, the owner plays it before any merge). Built: walking in from a station within 6 tiles, a riders' head start trimmed to the landmark's room and held back on a full line; Inspect says how many came by train. **Open:** if the owner finds it too weak on full lines, give landmark riders their own count so they don't use up the track's 250 (one more flood a round).
 - **Freeway end against a cloverleaf** (owner 2026-12-26: "this should be allowed"). **Done:** an end squarely against a cloverleaf's side joins it with no run between; details in AGENT.md. **Open, owner's call:** two cloverleaves side by side have the same gap and still do not join.

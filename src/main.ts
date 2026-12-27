@@ -2086,7 +2086,8 @@ function runFrame(now: number): void {
       const base = Math.max(0, BALANCE.buildings[overKind].cost - replacedDeckRefund(check.replaces?.freeway.length ?? 0));
       const extra = freewayGapFillCost(state.world, freewayGapFill(state.world, a.tx, a.ty, overKind, a.rot).pairs);
       if (extra !== null && extra > 0 && state.world.budget.money >= base + extra) pcPreview.money = formatMoney(base + extra);
-    } else if (!check.ok && !check.offMap && check.blocked.some((i) => state.world.layers.freeway[i] !== 0)) {
+    } else if (!check.ok && !check.offMap && check.blocked.some((i) => state.world.layers.freeway[i] !== 0) && !(overKind === 37 && (check.replaces?.freeway.length ?? 0) > 0)) {
+      // (A cloverleaf that IS centred on a run or a bend, with another freeway in its way, is not told to centre itself.)
       pcPreview = { at: hoverTile, building: { kind: overKind, tx: a.tx, ty: a.ty, rot: a.rot }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(overKind === 37 ? 'ui.freeway.cloverOffCenter' : 'ui.freeway.endOffEnd') };
     }
   }
