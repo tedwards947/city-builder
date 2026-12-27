@@ -45,10 +45,12 @@ export function fairCardSig(world: World): string {
   const e = world.bigEvent?.kind === 'fair' ? world.bigEvent : null;   // another kind under way: the offer, blocked
   const def = bigEventDef('fair');
   if (!def) return '';
-  if (!e) return `o:${lastingBonus(world, 'fair')?.medal}:${bidBlocker(world, 'fair')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}`;
+  // The "no open site" warning changes with the map, not with the clock.
+  const venue = world.buildings.some((b) => def.venueKinds.includes(b.kind)), site = venue || fairSiteOpen(world);
+  if (!e) return `o:${lastingBonus(world, 'fair')?.medal}:${bidBlocker(world, 'fair')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}:${site}:${roundVisitors(biggestSessionSeats(world, def))}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const tal = e.tallies[e.session];
-  return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${tal ? `${tal.start}:${tal.judged}:${Math.round(visitorsShown(world))}:${tal.stuckNow}` : ''}:${e.medal}:${Math.floor(world.tick / 20)}`;
+  return `${e.phase}:${day}:${venue}:${site}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${tal ? `${tal.start}:${tal.judged}:${Math.round(visitorsShown(world))}:${tal.stuckNow}` : ''}:${e.medal}:${Math.floor(world.tick / 20)}`;
 }
 
 /** The card, or null with nothing to show. */
