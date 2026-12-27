@@ -10,6 +10,7 @@ import { BALANCE } from '../data/balance';
 import { registerBigEvent, bigEventSpendingMult, bigEventShopMult, bigEventLift, bestMedal, lastingBonus, eventShopTax, type BigEventDef } from '../sim/bigEvents';
 import { EconomySystem } from '../sim/systems/EconomySystem';
 import { budgetLines } from '../ui/EconPanel';
+import { visitorSpendingIncome } from '../sim/connectionTraffic';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
@@ -107,6 +108,22 @@ describe('lasting event bonuses', () => {
     expect(eventShopTax(w)).toBeGreaterThan(0);
     const lines = budgetLines(w);
     expect(lines.events).toBeCloseTo(extra, 6);                              // the line is what the bonus adds
+    expect(lines.tax + lines.visitors + lines.events + lines.farms + lines.other - lines.upkeep - lines.sprawl - lines.running - lines.ordinances).toBeCloseTo(lines.net, 6);
+  });
+
+  it('show a fair-only city\'s short boom on the events line too, with no shop bonus and the sum kept', () => {
+    town();
+    for (let x = 4; x < 40; x++) { const i = w.grid.idx(x, 31); w.layers.zone[i] = x % 2 ? ZONE_C : ZONE_R; w.layers.devLevel[i] = 2; w.layers.landValue[i] = 128; }
+    w.grid.markDirty(4, 31);
+    // A fair won with gold and its boom still running; no marathon.
+    w.bigEventLog.fair = { tick: 0, medal: 'gold', held: 1, best: 'gold', payoff: { until: w.tick + 100, liftX: 60, liftY: 25, lift: true } };
+    const eco = new EconomySystem();
+    eco.update(w);
+    expect(bigEventShopMult(w)).toBe(1);                                     // the fair's lasting prize has no shop part
+    expect(eventShopTax(w)).toBe(0);
+    expect(bigEventSpendingMult(w)).toBeCloseTo(1.5);                        // the boom
+    const lines = budgetLines(w);
+    expect(lines.events).toBeCloseTo(Math.max(0, visitorSpendingIncome(w) * 0.5), 6);
     expect(lines.tax + lines.visitors + lines.events + lines.farms + lines.other - lines.upkeep - lines.sprawl - lines.running - lines.ordinances).toBeCloseTo(lines.net, 6);
   });
 

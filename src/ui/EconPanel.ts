@@ -51,8 +51,9 @@ export function budgetLines(world: World, level: number = world.budget.taxLevel)
   const upkeep = world.budget.expenses - ordinances - running - sprawl;
   // Visitor spending is part of the income that is not tax, shown on its own line.
   const visitors = Math.min(visitorSpendingIncome(world), e.otherIncome);
-  // What lasting event bonuses add (sim/bigEvents.ts), on a line of their own: their part of shop tax (at this tax
-  // level) and of visitor spending. Taken off the tax and other lines, so the sum still holds.
+  // What event bonuses add (sim/bigEvents.ts), on a line of their own: the lasting part of shop tax (at this tax
+  // level) and the extra visitor spending, a fair's short boom included (so the line isn't called "for good"). Taken
+  // off the tax and other lines, so the sum still holds.
   const eventTax = Math.min(eventShopTax(world) * e.incomeMult, e.income);
   const eventVisitors = Math.min(visitorSpendingIncome(world) * (bigEventSpendingMult(world) - 1), e.otherIncome - visitors);
   const events = eventTax + Math.max(0, eventVisitors);

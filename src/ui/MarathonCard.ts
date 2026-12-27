@@ -86,7 +86,7 @@ export function lastingLines(world: World): string[] {
   if (!def.rewards.gold.lasting) return [];
   const now = lastingBonus(world, 'marathon');
   if (!now) return [t('ui.marathon.lasting.none', { gold: pct('gold'), silver: pct('silver'), bronze: pct('bronze') })];
-  const out = [t('ui.marathon.lasting.now', { medal: t('ui.fair.medal.' + now.medal), pct: pct(now.medal) })];
+  const out = [t('ui.marathon.lasting.now', { medal: t('ui.fair.medal.' + now.medal), pct: pct(now.medal).slice(1) })];   // "25%" in this line, "+25%" in the others
   const next: Medal | null = now.medal === 'bronze' ? 'silver' : now.medal === 'silver' ? 'gold' : null;
   if (next) out.push(t('ui.marathon.lasting.next', { medal: t('ui.fair.medal.' + next), pct: pct(next) }));
   return out;

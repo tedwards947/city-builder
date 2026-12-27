@@ -445,7 +445,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       ordinances: "法令",
       lostFares: "损失的车费（免费公交）",
       visitorSpending: "游客消费",
-      eventBonus: "活动奖励（永久）",
+      eventBonus: "活动奖励",
       farms: "农田",
       satisfaction: "满意度",
       growth: "增长",
@@ -667,9 +667,9 @@ export const zh: DeepPartial<TranslationSchema> = {
       waveMedal: "第 {n} 轮：{medal}",
       pays: "奖励 ×{x}",
       lasting: {
-        now: "你最好的马拉松成绩：{medal}。全市的商店和游客消费永久增加 {pct}。",
+        now: "你最好的马拉松成绩：{medal}。全市商店的消费（包括游客）永久增加 {pct}。",
         next: "获得{medal}可提高到 {pct}。",
-        none: "获得奖牌可带来永久奖励：全市的商店和游客消费增加（金牌 {gold}，银牌 {silver}，铜牌 {bronze}）。",
+        none: "获得奖牌可带来永久奖励：全市商店的消费（包括游客）增加（金牌 {gold}，银牌 {silver}，铜牌 {bronze}）。",
       },
       draw: {
         start: "绘制路线",
