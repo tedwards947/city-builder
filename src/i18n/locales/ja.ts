@@ -494,6 +494,10 @@ export const ja: DeepPartial<TranslationSchema> = {
         suggest: "ルートを提案",
         bid: "このルートで招致",
         summary: "あなたのルート：{n}マス、{size}、報酬 ×{x}。",
+        slim: "{n}マス、{size} · 報酬 ×{x}",
+        suggestShort: "提案",
+        bidShort: "招致",
+        details: "詳細：描き方、景観、報酬",
         done: "完了",
         why: {
           noRoad: "ここには道路がありません。",

@@ -370,28 +370,6 @@ function requestsFreeArea(): { left: number; top: number; right: number; bottom:
   return cands.reduce((best, a) => (size(a) > size(best) ? a : best), { left: m, top: m, right: m, bottom: m });
 }
 /**
- * Move the view so the routes fit in the part of the screen the Requests panel leaves clear (zooming out if need be,
- * never in). With `always` false (the pointer on a route), only when part of it is out of that part now.
- */
-function showRoutes(routes: readonly (readonly number[])[], always: boolean): void {
-  const W = state.world.grid.width;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const tiles of routes) for (const i of tiles) { const x = i % W, y = Math.floor(i / W); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  if (!(x0 <= x1)) return;
-  const area = requestsFreeArea();
-  if (area.right - area.left < 80 || area.bottom - area.top < 80) return;   // no room beside the panel: leave the view be
-  if (!always) {
-    const inside = [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]].every(([x, y]) => {
-      const p = Projection.tileToWorld(x, y), q = camera.worldToScreen(p.x, p.y);
-      return q.sx >= area.left && q.sx <= area.right && q.sy >= area.top && q.sy <= area.bottom;
-    });
-    if (inside) return;
-  }
-  const pad = 3;
-  camera.fitInto(x0 - pad, y0 - pad, x1 + 1 + pad, y1 + 1 + pad, area);
-  state.world.grid.markDirty(0, 0);
-}
-/**
  * Centre tile (x, y) in the part of the screen the panels and the toolbar leave clear, at the zoom as it is (the
  * marathon's Show the finish). With too little room beside the Requests panel (a phone), the panel closes first.
  */
@@ -978,6 +956,8 @@ function showFinishTip(): void {
 let marathonDrawing = false;
 const drawBarEl = document.createElement('div');
 drawBarEl.className = 'mara-draw-bar';
+drawBarEl.id = 'mara-draw-bar';
+let drawDetails = false;
 drawBarEl.hidden = true;
 document.body.appendChild(drawBarEl);
 let drawBarShown = '';
@@ -1007,26 +987,53 @@ function startDrawing(): void {
   setTool('none');
   marathonDrawing = true;
   document.body.classList.add('mara-drawing');
+  hudCollapse.setDrawing(true);
   drawBarShown = '';
+  drawDetails = false;
   const r = drawnRoute(state.world);
-  if (r && r.tiles.length > 1) queueMicrotask(() => showDrawn(r.tiles));
+  if (r && r.tiles.length > 1) queueMicrotask(() => { updateDrawBar(); showDrawn(r.tiles); });
+}
+/**
+ * The map left clear while drawing: below the stats box, above the drawing bar, left of the toolbar when it is out.
+ * In canvas pixels.
+ */
+function drawFreeArea(): { left: number; top: number; right: number; bottom: number } {
+  const c = canvas.getBoundingClientRect(), m = 12;
+  const area = { left: m, top: m, right: c.width - m, bottom: c.height - m };
+  const rect = (el: Element | null) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; };
+  const stats = rect(document.getElementById('citystats')), bar = rect(drawBarEl.hidden ? null : drawBarEl), tools = rect(document.getElementById('hud-right'));
+  if (stats && stats.width > c.width / 2) area.top = Math.max(area.top, stats.bottom - c.top + m);
+  if (bar) area.bottom = Math.min(area.bottom, bar.top - c.top - m);
+  if (tools && tools.width < c.width / 2 && tools.left > c.width / 2) area.right = Math.min(area.right, tools.left - c.left - m);
+  return area;
 }
 /** Show a drawn loop: all of it if it fits at the zoom allowed, else its start in the middle and as much as fits. */
 function showDrawn(tiles: readonly number[]): void {
-  showRoutes([tiles], true);
-  const W = state.world.grid.width, s = tiles[0], r = canvas.getBoundingClientRect();
-  const p = camera.worldToScreen((s % W + 0.5) * TILE_SIZE, (Math.floor(s / W) + 0.5) * TILE_SIZE), m = 24;
-  if (p.sx < m || p.sy < m || p.sx > r.width - m || p.sy > r.height - m) showClear(s % W, Math.floor(s / W));
+  const W = state.world.grid.width, area = drawFreeArea();
+  if (area.right - area.left < 60 || area.bottom - area.top < 60 || tiles.length === 0) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of tiles) { const x = i % W, y = Math.floor(i / W); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const pad = 2, a = Projection.tileToWorld(x0 - pad, y0 - pad), b = Projection.tileToWorld(x1 + 1 + pad, y1 + 1 + pad);
+  const fit = Math.min((area.right - area.left) / (b.x - a.x), (area.bottom - area.top) / (b.y - a.y));
+  // All of it if it fits at the usual zoom limit (zooming out, never in); else the start in the middle of the clear part.
+  const all = fit >= camera.minZoom;
+  camera.zoom = Math.max(camera.minZoom, Math.min(camera.zoom, fit));
+  const s = tiles[0], at = all ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : { x: (s % W + 0.5) * TILE_SIZE, y: (Math.floor(s / W) + 0.5) * TILE_SIZE };
+  camera.x = at.x - (area.left + area.right) / (2 * camera.zoom);
+  camera.y = at.y - (area.top + area.bottom) / (2 * camera.zoom);
+  state.world.grid.markDirty(0, 0);
 }
 function stopDrawing(): void {
   marathonDrawing = false;
   document.body.classList.remove('mara-drawing');
+  hudCollapse.setDrawing(false);
   drawBarEl.hidden = true;
   drawTip.hidden = true;
   setDraftDrag(state.world, null);
   setDraftFlash(state.world, null);
 }
 const drawActions = {
+  details: () => { drawDetails = !drawDetails; },
   undo: () => { undoDraft(state.world); },
   clear: () => { clearDraftPoints(state.world); },
   suggest: () => {
@@ -1042,8 +1049,9 @@ const drawActions = {
 /** The drawing bar, redrawn when what it says changes. */
 function updateDrawBar(): void {
   if (!marathonDrawing) return;
-  const sig = drawBarSig(state.world);
-  if (sig !== drawBarShown) { drawBarShown = sig; drawBarEl.replaceChildren(drawBar(state.world, drawActions)); }
+  const look = { slim: hudCollapse.phoneSized(), details: drawDetails };
+  const sig = drawBarSig(state.world, look);
+  if (sig !== drawBarShown) { drawBarShown = sig; drawBarEl.replaceChildren(drawBar(state.world, drawActions, look)); }
   drawBarEl.hidden = false;
 }
 /** The point under screen point (sx, sy): within about a finger's width (a mouse: less), the lower number winning. */

@@ -492,6 +492,10 @@ export const en: TranslationSchema = {
         suggest: "Suggest a route",
         bid: "Bid for this route",
         summary: "Your route: {n} tiles, {size}, prize ×{x}.",
+        slim: "{n} tiles, {size} · prize ×{x}",
+        suggestShort: "Suggest",
+        bidShort: "Bid",
+        details: "Details: how to draw, scenery and the prize",
         done: "Done",
         why: {
           noRoad: "No road here.",

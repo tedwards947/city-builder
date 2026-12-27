@@ -376,6 +376,10 @@ export interface TranslationSchema {
         suggest: string;
         bid: string;
         summary: string;
+        slim: string;
+        suggestShort: string;
+        bidShort: string;
+        details: string;
         done: string;
         why: {
           noRoad: string;
