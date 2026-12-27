@@ -11,6 +11,8 @@ type Ctx = CanvasRenderingContext2D;
 const FROM = 7, FULL = 12;
 /** Alpha is drawn in this many steps, so a whole view's water is a few strokes. */
 const STEPS = 6;
+/** How much the surf slants and wobbles along a straight shore (owner, 2026-12-27: 30% less than at first, so the tiles stay square). */
+const SWAY = 0.7;
 const SWELL_S = 7, SURF_S = 7.5, STREAK_S = 3.6, RING_S = 30;
 const smooth = (v: number): number => { const c = v < 0 ? 0 : v > 1 ? 1 : v; return c * c * (3 - 2 * c); };
 
@@ -155,13 +157,13 @@ function drawSurf(ctx: Ctx, coasts: ReturnType<typeof waterMap>['coasts'], clear
           on = false; continue;
         }
         // A stretch of a few tiles comes in together, the next a little later.
-        const turn = sec / SURF_S + line * 0.5 + Math.sin(x * 0.17 + y * 0.09) * 0.16 + Math.sin(x * 0.07 - y * 0.19 + 2) * 0.2, lap = Math.floor(turn), p = turn - lap;
-        const reach = sand ? (0.16 + 0.09 * Math.sin(x * 0.9 + y * 1.1 + lap * 2.3) + 0.03 * Math.sin((x + y) * 3.1 + lap)) * g : -0.04;
-        const o = run(p, reach, 0.42 * g) + 0.025 * g * Math.sin((x - y) * 2.6 + lap * 1.7), a = Math.max(0, foamy(p) - 0.12) * 1.14 * (sand ? 1 : 0.55) * (0.25 + 0.75 * g);
+        const turn = sec / SURF_S + line * 0.5 + SWAY * (Math.sin(x * 0.17 + y * 0.09) * 0.16 + Math.sin(x * 0.07 - y * 0.19 + 2) * 0.2), lap = Math.floor(turn), p = turn - lap;
+        const reach = sand ? (0.16 + SWAY * (0.09 * Math.sin(x * 0.9 + y * 1.1 + lap * 2.3) + 0.03 * Math.sin((x + y) * 3.1 + lap))) * g : -0.04;
+        const o = run(p, reach, 0.42 * g) + SWAY * 0.025 * g * Math.sin((x - y) * 2.6 + lap * 1.7), a = Math.max(0, foamy(p) - 0.12) * 1.14 * (sand ? 1 : 0.55) * (0.25 + 0.75 * g);
         // Out at sea a wave takes the coast's general line; as it comes in it fits itself to the shore.
-        const out = smooth(Math.min(1, Math.max(0, -o / 0.4))), wx = sx + (c.fx[k] - x) * out * ts, wy = sy + (c.fy[k] - y) * out * ts;
+        const out = SWAY * smooth(Math.min(1, Math.max(0, -o / 0.4))), wx = sx + (c.fx[k] - x) * out * ts, wy = sy + (c.fy[k] - y) * out * ts;
         // Foam is as thick as the wave is strong: it thins away to nothing at the ends of a stretch and as it runs back.
-        const w = Math.max(0.35 / ts * Math.min(1, a * 2.5), a * (0.03 + 0.014 * Math.sin((x + y) * 3.1 + sec * 0.7) + 0.008 * Math.sin((x - y) * 5.7))), back = a * (0.13 + 0.05 * Math.sin((x * 2.2 - y * 1.9) + sec * 0.4));
+        const w = Math.max(0.35 / ts * Math.min(1, a * 2.5), a * (0.03 + SWAY * (0.014 * Math.sin((x + y) * 3.1 + sec * 0.7) + 0.008 * Math.sin((x - y) * 5.7)))), back = a * (0.13 + SWAY * 0.05 * Math.sin((x * 2.2 - y * 1.9) + sec * 0.4));
         // No hairlines, nor dashes: a wave shows once it has some strength, and is never thinner than can be seen.
         if (a < 0.12 || (on && Math.abs(o - po) > 0.3)) { cut(); on = false; if (a < 0.12) continue; }
         fa.push(wx + nx * (o + w) * ts, wy + ny * (o + w) * ts); fz.push(wx + nx * (o - w) * ts, wy + ny * (o - w) * ts);
