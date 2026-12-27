@@ -14,6 +14,7 @@ Session ids (the `ListAgents` names) change on every restart, so go by role. Mod
 | **ENGINEER 2** | Parallel engine work, cleanup, CI | as handed out (built `src/gen/**`, CI workflows) | Opus | `../city-builder-eng2-*`, `../city-builder-play` |
 | **ENGINEER 3** | Balance lab, tuner, numbers | `src/balance/**`, `scripts/balance*.mjs` | Sonnet | `../city-builder-eng3-*` |
 | **SOUND** | Music and sound effects | `src/audio/**` | Opus | own worktree |
+| **ON-CALL** (CITY-ONCALL) | Reviews risky changes before they go live (see "Reviews"), playtests and smoke tests, checks big translation batches. Doesn't merge | nothing | as the owner sets | its own machine, own worktree |
 | **HAIKU1** | Cheap helper: status checks, small doc edits, re-running scripts, nightly summaries | nothing | Haiku | any |
 
 The main checkout (`city-builder`, branch `vibecheck`) is stale: nobody touches it without the owner's say-so.
@@ -43,6 +44,12 @@ The main checkout (`city-builder`, branch `vibecheck`) is stale: nobody touches 
 ## Standing permissions and process
 
 - **Merging:** sessions open and merge their own PRs with `gh pr merge <n> --auto --merge --delete-branch` (AGENT.md has the conditions). Still ask the owner first for: CI, settings or secrets changes; paid nanobanana images; deleting anything that isn't your own merged branch; force-pushes.
+- **Reviews (owner, 2026-12-27):** ON-CALL reads a change before it goes live if it:
+  - switches on a new feature for every player (it reads the whole feature, not just the last PR);
+  - touches saves, undo/redo, money, political capital, prizes or permanent bonuses;
+  - is a big change to traffic or the main loop.
+
+  Not needed for art, wording, docs, small fixes, or work still behind `?debug=true` (that is read once, at launch). The author messages ON-CALL and the PM with the PR number and leaves auto-merge off. ON-CALL looks for problems a player could hit (broken saves, crashes and stuck states, exploits, state left behind, slowdowns), tries to disprove each one, and reports only what holds up, with the steps to trigger it. It doesn't comment on style. The author fixes the serious ones; the PM settles disagreements. ON-CALL never reviews its own code: ENGINEER 2 does. If ON-CALL is offline, the PM runs a fresh reviewer agent instead, so a fix isn't held up. *Why: a review of the marathon just before launch found a medal exploit that the tests and playtests had missed.*
 - **No permission laundering:** never hand another session (e.g. HAIKU1) a job you were refused permission for.
 - **Fast-forwards of play trees** go through the PM: when a play-test round's PRs are on main, the PM asks the tree's owner (GRAPHICS for 5174, ENGINE for 5199) to `git fetch && git merge --ff-only origin/main`, clean tree only, no vite restart. A reload interrupts the owner's game, so ask the owner before fast-forwarding mid-session.
 - **Browser checks are muted:** Chrome with `--mute-audio`, page with `?music=off`.
