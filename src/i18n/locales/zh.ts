@@ -232,7 +232,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       eventLastTrain: "上一场比赛乘车到场：{n} 名球迷步行入场，支付比赛日车费 ${money}",
       eventTrainHint: "在 {tiles} 格以内建车站，球迷就能步行入场：他们不占用街道，还会支付比赛日车费。",
       landmarkByTrain: "乘车到达：今天有 {n} 人从附近的车站步行入场",
-      landmarkLineFull: "车站处的轨道已 {pct}% 满载，所以乘车来的人很难再增加。再建一条从居民区过来的线路会有帮助。",
+      landmarkLineFull: "车站处的轨道已 {pct}% 满载，所以乘车来的人很难再增加。再建一条从住宅过来的线路会有帮助。",
       landmarkNoStation: "步行范围内没有车站。在附近建一座车站，人们就能乘车前来并步行入场。",
       eventStrain: "{n}/{max} 次被困在交通中，将会降一级。",
       noLeisure: "范围内没有休闲场所：增长缓慢。请在附近建一座公园。",
