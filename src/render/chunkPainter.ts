@@ -20,6 +20,9 @@ import {
 } from '../sim/constants';
 import { offMapSide } from './clay/connectionStubs';
 import type { ChunkPainter } from './ChunkCache';
+import { ambient } from './ambient';
+import { waterMap } from './waterMap';
+import { paintWaterGround } from './waterColour';
 import { paintCountryside, countrysideSignature } from './countryside';
 
 /** Tile size (px) from which trees are clay sprites drawn per frame; below it they are flat marks in the chunk layer. */
@@ -104,6 +107,7 @@ export function paintChunk(chunkCtx: CanvasRenderingContext2D, world: World, cx:
   chunkCtx.fillRect(0, 0, chunkCtx.canvas.width, chunkCtx.canvas.height);
 
   chunkCtx.globalAlpha = 1.0;
+  if (ambient.water) paintWaterGround(chunkCtx, waterMap(world), world.grid.width, world.grid.height, tileX0, tileY0, CHUNK_SIZE, ts);
   chunkCtx.imageSmoothingEnabled = false;
 
   for (let ty = tileY0; ty < tileY0 + CHUNK_SIZE && ty < world.grid.height; ty++) {
@@ -129,6 +133,7 @@ export function paintChunk(chunkCtx: CanvasRenderingContext2D, world: World, cx:
       
       // Draw localized terrain
       if (terrain === TERRAIN_WATER) {
+          if (ambient.water) continue;   // the wash below shows through
           chunkCtx.fillStyle = localP.water;
       } else if (terrain === TERRAIN_GRASS) {
           chunkCtx.fillStyle = localP.grass;
@@ -250,8 +255,17 @@ function paintGroundGuides(ctx: CanvasRenderingContext2D, world: World, tileX0: 
     ctx.strokeStyle = 'rgba(0,0,0,0.15)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let k = 0; k <= m; k++) { const y = Math.floor(k * ts) + 0.5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
-    for (let k = 0; k <= n; k++) { const x = Math.floor(k * ts) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    if (ambient.water) {
+      // No grid on the water.
+      for (let ty = 0; ty < m; ty++) for (let tx = 0; tx < n; tx++) {
+        if (world.layers.terrain[(tileY0 + ty) * width + tileX0 + tx] === TERRAIN_WATER) continue;
+        const x = Math.floor(tx * ts) + 0.5, y = Math.floor(ty * ts) + 0.5;
+        ctx.moveTo(x, Math.floor((ty + 1) * ts)); ctx.lineTo(x, y); ctx.lineTo(Math.floor((tx + 1) * ts), y);
+      }
+    } else {
+      for (let k = 0; k <= m; k++) { const y = Math.floor(k * ts) + 0.5; ctx.moveTo(0, y); ctx.lineTo(W, y); }
+      for (let k = 0; k <= n; k++) { const x = Math.floor(k * ts) + 0.5; ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    }
     ctx.stroke();
   }
   if (ts < CLAY_TREE_MIN_TILE) return;
