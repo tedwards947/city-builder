@@ -1132,11 +1132,13 @@ export class TransitSystem {
     // An interchange piece that stands at a freeway and at a road is one node (on its anchor tile,
     // which holds no freeway), tied to the lead tile and to each of its roads. Its own cost and
     // capacity (_updateCosts) are what passing through it takes, so the ties themselves take no time.
+    let against: number[] | null = null;   // (anchor, anchor) of each freeway end against a cloverleaf, both carrying
     for (const b of world.buildings) {
       if (!isFreewayPiece(b.kind)) continue;
       const links = freewayPieceLinks(world, b.tx, b.ty, b.kind, b.rot ?? 0);
       if (!freewayPieceJoined(links)) continue;
       const anchor = b.ty * width + b.tx, node = base + anchor;
+      for (const p of links.pieces) if (p > anchor) (against ??= []).push(anchor, p);
       pieceKind[anchor] = b.kind;
       this._pieceTiles.push(anchor);
       push(node);
@@ -1144,6 +1146,13 @@ export class TransitSystem {
       for (const l of links.leads) { this._addPortal(node, base + l, -1, 0); this._addPortal(base + l, node, -1, 0); }
       for (const r of links.roads) { this._addPortal(node, r, -1, 0); this._addPortal(r, node, -1, 0); }
       this._fwJoins++;
+    }
+    // A freeway end squarely against a cloverleaf: their two nodes are tied, if both carry (an end with no road
+    // has no node; a cloverleaf with no run carries nothing, and then nor does the end).
+    if (against) for (let k = 0; k < against.length; k += 2) {
+      const a = against[k], b = against[k + 1];
+      if (pieceKind[a] === 0 || pieceKind[b] === 0) continue;
+      this._addPortal(base + a, base + b, -1, 0); this._addPortal(base + b, base + a, -1, 0);
     }
     for (let q = 0; q < this._fwLeads; q++) {
       const node = nodes[q], i = node - base, links = fw[i] & FREEWAY_LINKS;

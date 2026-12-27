@@ -19,7 +19,7 @@ import { BALANCE } from '../data/balance';
 import { ROAD_NONE, BUILDING_POLICE, BUILDING_FIRE, BUILDING_SCHOOL, BUILDING_HOSPITAL, FREEWAY_PRESENT, FREEWAY_LINKS } from './constants';
 import { LINK_N, LINK_E, LINK_S, LINK_W } from './rail';
 import { freewayUnit } from './freeway';
-import { freewayPieces } from './freewayPieces';
+import { freewayPieces, freewayPieceJoined } from './freewayPieces';
 import { serviceBaseKind } from './capstones';
 
 /** Node → the nodes it joins. A node is a road tile (its index) or a deck tile (tiles + its index). */
@@ -43,7 +43,7 @@ export function serviceFreewayGraph(world: World): ServiceFreewayGraph | null {
 }
 
 function build(world: World): ServiceFreewayGraph | null {
-  const pieces = freewayPieces(world).filter((p) => p.links.leads.length > 0 && p.links.leads.length + p.links.roads.length > 1);
+  const pieces = freewayPieces(world).filter((p) => freewayPieceJoined(p.links));
   if (!pieces.some((p) => p.links.roads.length > 0)) return null;   // nowhere to get on
   const { width, height } = world.grid, n = width * height;
   const adj = new Map<number, number[]>();
@@ -57,6 +57,11 @@ function build(world: World): ServiceFreewayGraph | null {
   // A piece joins everything it stands at: its runs' lead tiles and its roads.
   for (const p of pieces) {
     const nodes = [...p.links.leads.map((l) => n + l), ...p.links.roads];
+    // A freeway end against a cloverleaf: each also joins what the other stands at.
+    for (const q of p.links.pieces) {
+      const other = pieces.find((o) => o.anchor === q);
+      if (other) nodes.push(...other.links.leads.map((l) => n + l), ...other.links.roads);
+    }
     for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) join(nodes[a], nodes[b]);
   }
   // The decks: a unit's tiles (a pair's two, a corner block's four), and the tiles each line goes on to.

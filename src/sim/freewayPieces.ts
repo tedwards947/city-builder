@@ -19,6 +19,12 @@
 //                  sides are the free end of a run (joined) or a highway
 //                  (joined). The only piece that joins two or more freeways:
 //                  runs cannot cross, so each ends at one of its sides.
+//   END + CLOVERLEAF  A freeway end may stand squarely against a cloverleaf's
+//                  side (its high side on the side's middle two tiles) with no
+//                  run between them (owner 2026-12-26): the two join each
+//                  other. The end then reaches the cloverleaf's runs through
+//                  it, and counts for the cloverleaf as a way on if it has a
+//                  road. With no run at the cloverleaf neither carries anything.
 //
 // Which road classes a piece may join, and its capacity and delay, are in
 // BALANCE.freeway.pieces. In the traffic system a piece is ONE node, with that
@@ -62,6 +68,12 @@ export interface FreewayPieceLinks {
   lead: number;
   leads: number[];
   roads: number[];
+  /** Anchor tiles of the pieces it stands squarely against (a freeway end and a cloverleaf, with no run between). */
+  pieces: number[];
+  /** Freeways it reaches: its own runs, plus 1 for a freeway end whose cloverleaf stands at a run. */
+  reach: number;
+  /** Ways on to the ground: its roads, plus for a cloverleaf each freeway end against it that has a road. */
+  exits: number;
 }
 
 /** (dx, dy) turned `rot` quarter turns clockwise, as building shapes are (sim/buildingShapes.ts). */
@@ -76,7 +88,47 @@ const dirOf = (dx: number, dy: number) => (dx > 0 ? LINK_E : dx < 0 ? LINK_W : d
  * map as it is now. For any other kind: nothing.
  */
 export function freewayPieceLinks(world: World, tx: number, ty: number, kind: number, rot = 0): FreewayPieceLinks {
-  const out: FreewayPieceLinks = { lead: -1, leads: [], roads: [] };
+  const out = ownLinks(world, tx, ty, kind, rot);
+  out.reach = out.leads.length;
+  out.exits = out.roads.length;
+  const { width } = world.grid;
+  for (const p of out.pieces) {
+    const px = p % width, py = (p - px) / width;
+    const other = ownLinks(world, px, py, world.layers.building[p], world.buildingRot[p] ?? 0);
+    if (kind === BUILDING_FREEWAY_END) { if (other.leads.length > 0) out.reach++; }
+    else if (other.roads.length > 0) out.exits++;
+  }
+  return out;
+}
+
+/** The pair of tiles a and b as one number, whichever way round. */
+const pairKey = (a: readonly [number, number], b: readonly [number, number], width: number): string => {
+  const i = a[1] * width + a[0], j = b[1] * width + b[0];
+  return i < j ? `${i},${j}` : `${j},${i}`;
+};
+const STEP: Record<number, [number, number]> = { [LINK_N]: [0, -1], [LINK_E]: [1, 0], [LINK_S]: [0, 1], [LINK_W]: [-1, 0] };
+
+/**
+ * Whether a freeway end anchored at (ex, ey) and turned `erot` stands squarely against the cloverleaf anchored at
+ * (cx, cy): the end's high side (where a run would end into it) lies on the middle two tiles of one of the
+ * cloverleaf's sides. One row off, or turned any other way, it does not.
+ */
+function endMeetsCloverleaf(world: World, ex: number, ey: number, erot: number, cx: number, cy: number): boolean {
+  const { width } = world.grid;
+  const [[ea, eb, toEnd]] = freewayPieceSeats(ex, ey, BUILDING_FREEWAY_END, erot);   // the two tiles beyond the end's high side
+  const want = pairKey(ea, eb, width);
+  for (const [ca, cb, towards] of freewayPieceSeats(cx, cy, BUILDING_FREEWAY_CLOVERLEAF)) {
+    // The cloverleaf's own edge tiles on this side are one step in from its seats; the end must face out of it.
+    const [sx, sy] = STEP[towards], [ox, oy] = STEP[toEnd];
+    if (ox !== -sx || oy !== -sy) continue;
+    if (pairKey([ca[0] + sx, ca[1] + sy], [cb[0] + sx, cb[1] + sy], width) === want) return true;
+  }
+  return false;
+}
+
+/** freewayPieceLinks without `reach` and `exits` (which look at the pieces it stands against). */
+function ownLinks(world: World, tx: number, ty: number, kind: number, rot: number): FreewayPieceLinks {
+  const out: FreewayPieceLinks = { lead: -1, leads: [], roads: [], pieces: [], reach: 0, exits: 0 };
   if (!isFreewayPiece(kind)) return out;
   const { width } = world.grid;
   const at = (dx: number, dy: number): number => {
@@ -102,6 +154,11 @@ export function freewayPieceLinks(world: World, tx: number, ty: number, kind: nu
     // The block is (0, 0)–(1, 1); the run's end is the two tiles at (2, 0) and (2, 1); its lanes' roads are at (−1, 0) and (−1, 1).
     const a = at(2, 0), b = at(2, 1);
     if (a >= 0 && b >= 0 && freewayOpenEnd(world, a, toPiece) === b) out.lead = isFreewayLead(world, a) ? a : b;
+    else if (a >= 0 && b >= 0 && world.layers.building[a] === BUILDING_FREEWAY_CLOVERLEAF && world.layers.building[b] === BUILDING_FREEWAY_CLOVERLEAF) {
+      // No run, but a cloverleaf's side: joined to it if it stands squarely against the side's middle.
+      const c = world.buildingAnchorAt(a);
+      if (c >= 0 && c === world.buildingAnchorAt(b) && endMeetsCloverleaf(world, tx, ty, rot, c % width, (c - (c % width)) / width)) out.pieces.push(c);
+    }
     road(at(-1, 0)); road(at(-1, 1));
   } else {
     // The cloverleaf's block is never turned. The middle two tiles beyond each side are a freeway's free end, in
@@ -113,6 +170,11 @@ export function freewayPieceLinks(world: World, tx: number, ty: number, kind: nu
     for (const [x0, y0, x1, y1, towards] of sides) {
       const a = at(x0, y0), b = at(x1, y1);
       if (a >= 0 && b >= 0 && freewayOpenEnd(world, a, towards) === b) out.leads.push(isFreewayLead(world, a) ? a : b);
+      else if (a >= 0 && b >= 0 && world.layers.building[a] === BUILDING_FREEWAY_END && world.layers.building[b] === BUILDING_FREEWAY_END) {
+        // A freeway end squarely against this side, its high side to the cloverleaf: the two join each other.
+        const e = world.buildingAnchorAt(a);
+        if (e >= 0 && e === world.buildingAnchorAt(b) && endMeetsCloverleaf(world, e % width, (e - (e % width)) / width, world.buildingRot[e] ?? 0, tx, ty)) out.pieces.push(e);
+      }
       else { road(a); road(b); }
     }
   }
@@ -210,10 +272,11 @@ export function freewayGapFill(world: World, tx: number, ty: number, kind: numbe
 
 /**
  * Whether a piece carries traffic: it joins a freeway and something to go on to. For the ramp and the end
- * that is a road; a cloverleaf also works between two freeways with no road at all.
+ * that is a road; a cloverleaf also works between two freeways with no road at all. A freeway end against a
+ * cloverleaf reaches the cloverleaf's runs; a cloverleaf counts such an end, if it has a road, as a way on.
  */
 export function freewayPieceJoined(links: FreewayPieceLinks): boolean {
-  return links.leads.length > 0 && links.leads.length + links.roads.length >= 2;
+  return links.reach > 0 && links.reach + links.exits >= 2;
 }
 
 /**

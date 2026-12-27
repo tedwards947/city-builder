@@ -105,6 +105,7 @@ Seaport G2 and the seaport art are in (picks A1, B3, D3 → E1 on `art/clay-set/
 
 ## GAME ENGINE
 
+- **Freeway end against a cloverleaf** (owner 2026-12-26: "this should be allowed"). **Done:** an end squarely against a cloverleaf's side joins it with no run between; details in AGENT.md. **Open, owner's call:** two cloverleaves side by side have the same gap and still do not join.
 - **Stadium: stations pay back** (owner 2026-12-24; draft PR, not to merge until the owner has seen it on their city). Limited crowd, seats that grow with the city, walking in from stations within 6 tiles, a $2.50 game-day fare. ENG3 rechecks the smaller cities.
 Status as of 2026-11-17, after the landscaping tree effects. Details of every system below are in AGENT.md.
 

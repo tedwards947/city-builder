@@ -644,7 +644,7 @@ export function freewayRows(world: World, i: number): string {
     if (b) {
       const links = freewayPieceLinks(world, b.tx, b.ty, kind, b.rot ?? 0);
       const anchor = b.ty * width + b.tx;
-      if (links.lead < 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
+      if (links.reach === 0) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoFreeway")}</div>`;
       else if (!freewayPieceJoined(links)) html += `<div class="ti-detail" style="color:#e8b030">${t("ui.freeway.pieceNoRoad")}</div>`;
       else if (d) html += `<div class="ti-detail" style="color:${tone(freewayPieceLoad(d, anchor, kind))}">${t("ui.freeway.pieceTraffic", throughLoadParams(freewayPieceVolume(d, anchor), freewayPieceNumbers(kind).capacity))}</div>`;
     }
