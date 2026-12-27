@@ -107,6 +107,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       distress: "困境：{distress}/{threshold}，条件未满足，有废弃风险",
       landValue: "土地价值：{value}（{label}）",
       landValueTax: "土地价值：{value}（{label}），按 {mult}× 税率纳税",
+      landValueFair: "你的{medal}集市使地价 +{points}",
+      fairKeeps: "只要集市场地还在，{r} 格内的住宅和商店地价保持 +{lift}（你的{medal}集市）。拆除后这一加成消失；政治资本加成保留。",
       landValueServices: "覆盖此地块的服务：{n}/4（+{points} 地价）",
       servicesCovering: "覆盖此地块的服务：{n}/4",
       landValueIndustry: "土地价值：{value}（{label}）。工业按固定税率纳税。",
@@ -588,6 +590,11 @@ export const zh: DeepPartial<TranslationSchema> = {
     fair: {
       title: "县集市",
       afterMarathon: "等待马拉松结束。",
+      lasting: {
+        now: "你最好的集市成绩：{medal}。你每天获得的政治资本永久增加 {pct}。",
+        next: "获得{medal}可提高到 {pct}。",
+        none: "获得奖牌可带来永久奖励：每天获得更多政治资本（金牌 {gold}，银牌 {silver}，铜牌 {bronze}）。",
+      },
       offer: "三天热闹的集市。建一座集市场地，把交通接好，再开幕。",
       price: "申办：{money} 和 ◆ {pc}。申办一定成功。",
       bid: "申办",
@@ -857,6 +864,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       polCapital: "政治资本",
       polCapitalShort: "政治资本",
       pcFull: "已满",
+      pcFair: "其中包括你的{medal}集市带来的永久加成 {pct}。",
       pcSplit: "维护前 {gain}，法令维护 {upkeep}",
       pcOver: "超过上限时：{rate}",
       pcShort: "政治资本不足",

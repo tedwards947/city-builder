@@ -178,8 +178,16 @@ export function regenRate(
  * empty to full takes the same time at every size.
  */
 export function regenPerTick(world: World, satisfaction: number): number {
-  return regenRate(satisfaction) * (pcCap(world) / BALANCE.politicalCapital.max);
+  const r = regenRate(satisfaction) * (pcCap(world) / BALANCE.politicalCapital.max);
+  // A gain only: a lasting event bonus (the county fair's best medal) earns more, never loses faster. ×1 with none.
+  if (r <= 0) return r;
+  const m = regenBonus(world);
+  return m !== 1 ? r * m : r;
 }
+
+let regenBonus: (world: World) => number = () => 1;
+/** sim/bigEvents.ts: the multiplier on the passive gain from lasting event bonuses (exactly 1 with none). */
+export function setRegenBonus(f: (world: World) => number): void { regenBonus = f; }
 
 /**
  * Apply one tick of passive regeneration. A gain stops at the cap, and does

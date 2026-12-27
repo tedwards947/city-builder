@@ -8,8 +8,7 @@
 import type { World } from '../sim/World';
 import {
   bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, visitorsShown, bigSessionOn,
-  tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats,
-} from '../sim/bigEvents';
+  tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats, lastingBonus, type Medal } from '../sim/bigEvents';
 import { t } from '../i18n';
 import { colorMedals } from './medalText';
 import { eventOn } from '../sim/eventDays';
@@ -46,13 +45,29 @@ export function fairCardSig(world: World): string {
   const e = world.bigEvent?.kind === 'fair' ? world.bigEvent : null;   // another kind under way: the offer, blocked
   const def = bigEventDef('fair');
   if (!def) return '';
-  if (!e) return `o:${bidBlocker(world, 'fair')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}`;
+  if (!e) return `o:${lastingBonus(world, 'fair')?.medal}:${bidBlocker(world, 'fair')}:${def.bidMoney(world)}:${bidPcCost(world, def)}:${repeatWaitDays(world, def)}`;
   const day = Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay);
   const tal = e.tallies[e.session];
   return `${e.phase}:${day}:${JSON.stringify(bigEventTargets(world))}:${e.session}:${tal ? `${tal.start}:${tal.judged}:${Math.round(visitorsShown(world))}:${tal.stuckNow}` : ''}:${e.medal}:${Math.floor(world.tick / 20)}`;
 }
 
 /** The card, or null with nothing to show. */
+/**
+ * The fair's lasting bonus in words: what the city has for good from its best fair and what the next medal would give,
+ * or, before any medal, what each medal gives.
+ */
+export function fairLastingLines(world: World): string[] {
+  const def = bigEventDef('fair');
+  if (!def?.rewards.gold.lasting) return [];
+  const pct = (m: Medal) => Math.round(((def.rewards[m].lasting?.pc ?? 1) - 1) * 100) + '%';
+  const now = lastingBonus(world, 'fair');
+  if (!now) return [t('ui.fair.lasting.none', { gold: '+' + pct('gold'), silver: '+' + pct('silver'), bronze: '+' + pct('bronze') })];
+  const out = [t('ui.fair.lasting.now', { medal: t('ui.fair.medal.' + now.medal), pct: pct(now.medal) })];
+  const next: Medal | null = now.medal === 'bronze' ? 'silver' : now.medal === 'silver' ? 'gold' : null;
+  if (next) out.push(t('ui.fair.lasting.next', { medal: t('ui.fair.medal.' + next), pct: '+' + pct(next) }));
+  return out;
+}
+
 export function fairCard(world: World, act: FairActions): HTMLElement | null {
   const def = bigEventDef('fair');
   if (!def || !fairCardShown(world)) return null;
@@ -73,6 +88,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
 
   if (!e) {
     line(t('ui.fair.offer'));
+    for (const s of fairLastingLines(world)) line(s);
     line(t('ui.fair.lastDay', { n: roundVisitors(biggestSessionSeats(world, def)) }));
     // Before the bid: nobody pays for a fair they can't place. A fairground from an earlier fair needs no new spot.
     if (!world.buildings.some((b) => def.venueKinds.includes(b.kind)) && !fairSiteOpen(world)) line('⚠ ' + t('ui.fair.noSite'));
@@ -120,6 +136,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     else {
       colorMedals(line(t('ui.fair.result', { medal: t('ui.fair.medal.' + e.medal) })), [e.medal]);
       line(t('ui.eventResult.pc', { pc: pcAmount(e.pcReward) }));
+      for (const s of fairLastingLines(world)) line(s);
       line(t(def.rewards[e.medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: Math.max(0, Math.ceil((e.payoffUntil - world.tick) / BALANCE.ticksPerDay)) }));
       const walk = e.tallies.reduce((sum, x) => sum + tallyWalk(x), 0) / Math.max(1, e.tallies.length);
       if (walk >= 0.005) line(t('ui.fair.byTrain', { pct: pct(walk) }));   // the station paying off

@@ -67,6 +67,8 @@ export const ja: DeepPartial<TranslationSchema> = {
         "困窮度：{distress}/{threshold}。条件が満たされず、廃墟になるおそれがあります",
       landValue: "地価：{value}（{label}）",
       landValueTax: "地価：{value}（{label}）、{mult}倍の税を納めます",
+      landValueFair: "{medal}のお祭りで地価 +{points}",
+      fairKeeps: "祭り会場がある限り、{r}マス以内の住宅と店の地価が +{lift} のままです（{medal}のお祭り）。取り壊すとこれは消えますが、政治資本の特典は残ります。",
       landValueServices: "この区画をカバーする施設：{n}/4（地価 +{points}）",
       servicesCovering: "この区画をカバーする施設：{n}/4",
       landValueIndustry: "地価：{value}（{label}）。工業は一定の税率で納めます。",
@@ -401,6 +403,11 @@ export const ja: DeepPartial<TranslationSchema> = {
     fair: {
       title: "郡の祭り",
       afterMarathon: "マラソンの終了を待っています。",
+      lasting: {
+        now: "お祭りの最高成績：{medal}。毎日得られる政治資本がずっと {pct} 増えます。",
+        next: "{medal}なら {pct} になります。",
+        none: "メダルを取ると永続の特典：毎日得られる政治資本が増えます（金 {gold}、銀 {silver}、銅 {bronze}）。",
+      },
       offer: "3 日間のにぎやかな市。祭り会場を建て、交通の便をよくしてから開催します。",
       price: "招致費：{money} と ◆ {pc}。招致は必ず成功します。",
       bid: "招致",
@@ -677,6 +684,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       polCapital: "政治資本",
       polCapitalShort: "政治資本",
       pcFull: "最大",
+      pcFair: "{medal}のお祭りによる永続の {pct} 増しを含みます。",
       pcSplit: "維持費の前 {gain}、条例の維持費 {upkeep}",
       pcOver: "上限を超えている間：{rate}",
       pcShort: "政治資本が足りません",

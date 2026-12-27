@@ -22,7 +22,8 @@ Times are at 1×; at 3× they take a third as long.
 7. **It always goes ahead, and it's never game over.** A bad event pays less and gets a cheeky headline. It never destroys anything.
 8. **Everything built stays useful** afterwards.
 9. **Costs grow with the city,** so they still matter to a rich one. PC is the main price. **Event PC can go over the cap** (the usual fade above the cap applies), so a city with full PC still gets its reward.
-10. **Saved with the city,** in the middle of an event too. Nothing in the practice town.
+10. **Each event leaves a bonus for good** (owner, 2026-12-26: 90 days is about 6 real minutes, so the old prize was barely noticed). It comes from the city's **best** medal in that event: running it again can raise it, never lower it, and a called-off event changes nothing. Repeats never stack; different events add up. The short boom after an event still runs first, and the bigger of the two counts while it does, so nobody gets less than before. A finished event in an older save counts from its last medal.
+11. **Saved with the city,** in the middle of an event too. Nothing in the practice town.
 
 ## 1. County fair (20k)
 *Small and friendly. It teaches bidding, targets and crowds.*
@@ -33,13 +34,14 @@ Times are at 1×; at 3× they take a third as long.
 - **Start when ready:** 30 game days to open it (the owner, after playing it). It's a deadline, not a wait: once the fairground is built the player can open the fair whenever they like. If the city has no open 6×6 spot by a road, the card says so before the bid.
 - **Fair days:** three busy days of about 100 seconds each, with 50-second breaks. Each day is bigger than the last (1×, 1.5×, 2×): day 1 is comfortable, day 2 shows a jam, and day 3 costs the medal unless the player used the breaks to fix it. During a break the card says how many are coming next, and before the bid it shows the final day's size. Day 1 grows gently with the city: about 300 at 20k, 420 at 40k, 730 at 100k and 1,200 at 235k, so day 3 is 2,400 there.
 - **Reward:** PC (gold 30% of the cap, bronze 10%), more visitor spending for 120 days, and higher land value nearby for the same time.
+- **For good,** from the best fair medal: **political capital earned every day +6%** (gold), +4% (silver), +2% (bronze). It raises the daily passive gain only, not one-off payments, and the cap doesn't change. A small extra: land value **+15 / +10 / +5** within 16 tiles of the fairground while it stands. Demolish the fairground and the lift goes, and comes back with a new one; the PC bonus belongs to the medal and stays. (ENG3's 2-year runs: a land lift alone changed no growth and almost no income, so PC is the prize.)
 - **Afterwards:** the fairground is a park. It can host again a year later for just the bid. Repeat fairs pay half the PC, so it isn't a PC farm.
 
 ## 2. Marathon (50k)
 *A puzzle about reading your own city: where should the finish line go? It needs no new buildings. Revised 2026-12-26 after test races in five cities; the owner approved building this version, debug only, and will judge it by playing. How it works in detail: docs/MARATHON_DESIGN.md.*
 
-- **Start:** 10% of the PC cap, and the player **draws the route** (owner, 2026-12-26: "i'd actually maybe like the player to pick a route"): tap points on the roads, and the game joins them along the streets and closes the loop. A **Suggest a route** button is there for anyone who doesn't want to draw. Until this is built, the game offers three routes.
-- **Length** follows from the drawing: short, medium or long, shown live, with a minimum. A longer race closes more streets and pays more.
+- **Start:** 10% of the PC cap, and the player **draws the route** (owner, 2026-12-26: "i'd actually maybe like the player to pick a route"): tap points on the roads, and the game joins them along the streets and closes the loop. A **Suggest a route** button is there for anyone who doesn't want to draw.
+- **Length** follows from the drawing: short, medium or long, shown live, with a minimum and a maximum. Length alone doesn't change the prize: in test races a long route was no harder than a short one. Busy roads raise it (how busy the route's roads are per tile, against the city's average main road).
 - **Scenery** changes the prize, shown live: parks, landmarks, the stadium and the waterfront raise it; industry lowers it. Real marathons avoid factories, and so do suggested routes.
 - **The finish line:** the player **drags it to anywhere along the route**, free, while preparing and again in the break. Most of the crowd heads there, so a spot that's hard to reach jams the streets around it.
 - **The game shows what a spot is like before the player commits:** which train stations are close enough to help, and a warning when too few people could reach it.
@@ -50,7 +52,8 @@ Times are at 1×; at 3× they take a third as long.
 - **Marshals let cars across, slowly.** The route is never a wall.
 - **Fair to residents:** nothing loses power, water, cover or its road, and nothing is abandoned or loses growth because of the race.
 - **Smaller cities get a smaller crowd,** so 50k is playable. If that doesn't work, the unlock moves to about 80k.
-- **Reward:** PC and money in proportion to the bid, about like the fair's, and busy shops along the route for a while.
+- **Reward:** PC like the fair's, times the route's prize (busy roads × scenery, at most ×2), and more visitor spending for a while.
+- **For good,** from the best marathon medal: **people spend more in shops across the city, visitors too**: +25% (gold), +15% (silver), +7% (bronze) on shop tax and visitor spending. That adds about 4.5%, 2.7% and 1.2% to a city's income in 2-year runs. A struggling city stays struggling. The route itself doesn't stay on the map (owner).
 - **Again:** once a game year.
 
 ## 3. The Herculean Games (100k)
