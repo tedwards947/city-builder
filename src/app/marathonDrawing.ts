@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { defineMode, type Mode } from './cityScope';
 import { marathonCardShown, finishLines } from '../ui/MarathonCard';
 import { drawBar, drawBarSig, drawWhy } from '../ui/MarathonDrawBar';
-import { addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, draftPoints, drawnRoute, suggestDraft, setDraftDrag, setDraftFlash, clearDraftPoints, snapPoint, MARATHON_DRAW } from '../sim/marathonDraw';
+import { addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, draftPoints, drawnRoute, suggestDraft, setDraftDrag, setDraftFlash, clearDraftPoints, snapPoint, otherPoint, MARATHON_DRAW } from '../sim/marathonDraw';
 import type { RouteSize } from '../sim/marathonRoutes';
 import { setMarathonChoosing, canMoveFinish, finishTile, setFinishDrag, finishDragAt, moveFinish, finishPreview, courseOf, cityHasStations, marathonView } from '../sim/marathon';
 import { bidBigEvent } from '../sim/bigEvents';
@@ -272,7 +272,7 @@ export function createMarathonDrawing(host: MarathonDrawingHost): MarathonDrawin
           if (!moved) return;
           setDraftDrag(w, { k, tile });
           // Words above the finger: why it can't go here, or the loop it makes.
-          const s = snapPoint(w, tile), r = drawnRoute(w);
+          const s = snapPoint(w, tile, otherPoint(draftPoints(w), k)), r = drawnRoute(w);
           if ('refusal' in s) showDrawTip(tile, drawWhy(s.refusal));
           else if (r && !r.ok && r.refusal && r.refusal !== 'fewPoints') showDrawTip(s.tile, drawWhy(r.refusal));
           else if (r && r.size) showDrawTip(s.tile, t('ui.marathon.draw.length', { n: r.length, size: t('ui.marathon.size.' + r.size), min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax }));

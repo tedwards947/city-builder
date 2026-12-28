@@ -176,7 +176,7 @@ function nearestUsable(world: World, x: number, y: number, reach = 6): number {
     const xx = Math.round(x) + dx, yy = Math.round(y) + dy;
     if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
     const j = yy * W + xx, d = dx * dx + dy * dy;
-    if (c.ok[j] && d < bd) { bd = d; best = j; }
+    if (c.ok[j] && c.part[j] === c.main && d < bd) { bd = d; best = j; }
   }
   return best;
 }
