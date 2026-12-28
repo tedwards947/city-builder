@@ -101,6 +101,28 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 
 **Again:** after 4 game years (about 1½ hours). The pool and arena can be reused; a new village is needed.
 
+### Building the Games (started 2026-12-27)
+Everything stays behind `?debug=true` until the owner has played it and says to ship it.
+
+**What the fair and the marathon taught us:**
+- The owner "mostly just watched" the first fair. Every break must give the player something worth fixing, and say what comes next.
+- Preparation is a deadline, not a wait: once everything is built, the player can open the Games.
+- They must be winnable by roads alone, and with trains gold must not come free.
+- A player watching one venue misses the other. The card must say which venue is in trouble, and take the player there.
+- Look for ways to cheat a medal by editing the city mid-session (the marathon had one).
+
+**Stages:**
+| Stage | What | Who | Size |
+|---|---|---|---|
+| 1a | **Venues:** aquatics center, arena, village and monument as real buildings that can be placed, saved, bulldozed and undone. Debug only | ENGINE | M |
+| 1b | **Rules on paper, then a test:** one page (docs/GAMES_DESIGN.md) and quick runs on several cities. Are two crowds in two places fun and fair? | ENG3 | M |
+| 1c | **One way to draw things in front of buildings** (health check, item 3), before any of this art goes in | GRAPHICS | M |
+| 2 | **The event:** bid, four sessions, scores, medals, rewards. Then the card, result and tips | ENG3; ENG2 | L; M |
+| 2 | **The art goes in,** with crowds at each venue | GRAPHICS | M |
+| 3 | **The owner plays it.** Then tuning, translations, phone checks, CITY-ONCALL's review and launch | all | M |
+
+**Open, for the owner at stage 3 at the latest:** the Games' bonus for good (rule 10). The fair raises daily PC and the marathon raises shop spending, so this should be something else. ENG3 suggests one with numbers.
+
 ## What it needs
 | Piece | Who | Size |
 |---|---|---|
