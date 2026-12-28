@@ -95,7 +95,7 @@ export function drawParade(ctx: CanvasRenderingContext2D, f: { x0: number; x1: n
   if (tile <= 12) return;
   const still = !ambientMoves(), h = f.side * 0.0155, wide = f.x1 - f.x0, deep = f.near - f.far, was = ctx.globalAlpha, fade = Math.min(1, (tile - 12) / 6);
   // The fire bowl at the far end: lit once the teams are in (a third of the way through), out at the closing's end.
-  drawFireBowl(ctx, (f.x0 + f.x1) / 2, f.far - h * 0.4, h, still ? 1 : closing ? (t < 0.85 ? 1 : 0) : t > 0.33 ? 1 : 0, sec, still);
+  drawFireBowl(ctx, (f.x0 + f.x1) / 2, f.far + deep * 0.12, h * 3, still ? 1 : closing ? (t < 0.85 ? 1 : 0) : t > 0.33 ? 1 : 0, sec, still);
   // The closing: half the teams, together.
   (closing ? TEAMS.slice(0, TEAMS.length / 2) : TEAMS).forEach((colour, n) => {
     const at = still ? { u: (n + 0.5) / TEAMS.length, walking: false } : teamAt(n, t);
@@ -114,7 +114,7 @@ export function drawParade(ctx: CanvasRenderingContext2D, f: { x0: number; x1: n
   });
   ctx.globalAlpha = was;
   // Fireworks over the bowl at the end (none with Reduce animation): the opening's last tenth, the closing's last twentieth.
-  if (!still && t > (closing ? 0.93 : 0.88)) drawFireworks(ctx, f.x0, f.x1, f.far - f.side * 0.12, h, sec, closing ? 2 : 5);
+  if (!still && t > (closing ? 0.93 : 0.88)) drawFireworks(ctx, f.x0, f.x1, f.far + deep * 0.1, f.side * 0.012, sec, closing ? 2 : 5);
 }
 
 /** The fire bowl on its stand at (x, y): a dark bowl, and over it a flame that flickers (`lit` 0–1; still: steady). */
@@ -139,12 +139,12 @@ const SPARKS = ['#ffd24a', '#ff6f61', '#7fd8ff', '#c9a0ff', '#ffffff'];
 function drawFireworks(ctx: CanvasRenderingContext2D, x0: number, x1: number, top: number, h: number, sec: number, n: number): void {
   const was = ctx.globalAlpha;
   for (let i = 0; i < n; i++) {
-    const t = (sec + i * 0.47) % 2.2, x = x0 + (x1 - x0) * ((i * 0.37 + 0.15) % 1), y = top - h * (2 + (i % 3));
-    if (t < 0.5) { ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.arc(x, y + h * 2 * (1 - t / 0.5), h * 0.06, 0, Math.PI * 2); ctx.fill(); continue; }
-    const k = (t - 0.5) / 1.7, r = h * 1.6 * Math.sqrt(k);
+    const t = (sec + i * 0.47) % 2.2, x = x0 + (x1 - x0) * ((i * 0.37 + 0.15) % 1), y = top + h * (i % 3) * 1.5;
+    if (t < 0.5) { ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.arc(x, y + h * 4 * (1 - t / 0.5), h * 0.2, 0, Math.PI * 2); ctx.fill(); continue; }
+    const k = (t - 0.5) / 1.7, r = h * 3.2 * Math.sqrt(k);
     ctx.globalAlpha = was * (1 - k);
     ctx.fillStyle = SPARKS[i % SPARKS.length]!;
-    for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2; ctx.beginPath(); ctx.arc(x + Math.cos(ang) * r, y + Math.sin(ang) * r + k * k * h * 0.6, h * 0.07, 0, Math.PI * 2); ctx.fill(); }
+    for (let a = 0; a < 14; a++) { const ang = a / 14 * Math.PI * 2; ctx.beginPath(); ctx.arc(x + Math.cos(ang) * r, y + Math.sin(ang) * r + k * k * h * 0.8, h * 0.22, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = was;
   }
 }
@@ -170,8 +170,14 @@ export function drawTrackRace(ctx: CanvasRenderingContext2D, f: { x0: number; x1
     d -= straight;
     const a = d / r; return [x0 + r - Math.sin(a) * r, y0 + r - Math.cos(a) * r];
   };
+  // The lane itself, a red band round the field.
+  ctx.strokeStyle = 'rgba(196,84,58,0.85)'; ctx.lineWidth = Math.max(1, h * 0.9);
+  ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(0.5, h * 0.06);
+  ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r); ctx.stroke();
   for (let i = 0; i < 8; i++) {
-    const u = still ? 0.62 + i * 0.012 : sec / 9 - i * 0.018 + Math.sin(sec * 0.3 + i) * 0.004, [x, y] = at(u);
+    // Strung out over a third of a lap, each at its own pace.
+    const u = still ? 0.55 + i * 0.04 : sec / 9 * (1 - i * 0.012) - i * 0.04, [x, y] = at(u);
     const bob = still ? 0 : Math.abs(Math.sin(sec * 10 + i)) * h * 0.1;
     person(ctx, x, y - bob, h, i, TEAMS);
   }
