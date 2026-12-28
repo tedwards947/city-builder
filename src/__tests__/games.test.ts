@@ -7,7 +7,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, apartShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -408,28 +408,6 @@ describe('the Herculean Games', () => {
       for (let k = 0; k < 4; k++) expect(MEDAL_POINTS[withCut.medals[k]!]).toBeLessThanOrEqual(MEDAL_POINTS[without.medals[k]!]);
     });
 
-    it('a cut made BEFORE the bid: the homes that can still reach a venue send the whole city\'s crowd', () => {
-      // CITY-ONCALL's case: setRoad(50, 30) before the bid, left to the end. Without this the crowd shrank by the homes
-      // cut off and the streets emptied (B S B B → B S S B). In this one-street town the cut also takes the east homes'
-      // drive through the arena's ring away, so its jam still falls; on real cities (a third cut off before the bid,
-      // ENG3 2026-12-28) no medal rose and the city paid plainly: the 126k's income −41% and population −10% over the
-      // Games, the rail city's −$5.6k a day (TODO.md and docs/GAMES_DESIGN.md rule 7).
-      const games = (cut: boolean) => {
-        city();
-        if (cut) w.setRoad(50, ROW, ROAD_NONE);
-        bidBigEvent(w, 'games'); startBigEvent(w);
-        run(wholeGames);
-        // The crowd that could come: everyone wanting to, less those with no way within reach.
-        return w.bigEvent!.tallies.map((t) => ({ reachK: t.reachK ?? 1, came: t.wanted * (1 - (t.unreachSum ?? 0) / Math.max(1, t.gamesPasses ?? 1)) }));
-      };
-      const without = games(false), withCut = games(true);
-      expect(without.every((t) => t.reachK < 1.05)).toBe(true);
-      for (const k of [1, 2]) {   // the pool and the arena, which 41 of the 60 homes still reach
-        expect(withCut[k].reachK).toBeGreaterThan(1.3);
-        expect(withCut[k].came).toBeGreaterThanOrEqual(0.85 * without[k].came);
-      }
-    });
-
     it('only homes on the main network at the bid that lose it count: an island town, its growth and a bridge never do', () => {
       city();
       // An island town north: its own street (y = 12) and 80 homes, more than the 60 on the main street, so at the bid
@@ -453,6 +431,36 @@ describe('the Herculean Games', () => {
       expect(w.clearTile(34, 12)).toBe(true);
       w.setRoad(34, 12, 0);
       expect(cutOffShare(w)).toBeGreaterThan(0);
+    });
+
+    it('an island town that was never joined up doesn\'t lower the fill: its homes are left out of those who wanted to come', () => {
+      const fills = (island: boolean) => {
+        city();
+        if (island) {
+          // A street of its own (y = 12) and 20 homes on it, never joined to the main street.
+          for (let x = 2; x <= 30; x++) w.setRoad(x, 12, ROAD_STREET);
+          for (let x = 5; x <= 24; x++) { const i = w.grid.idx(x, 13); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+          w.invalidateIndex();
+        }
+        bidBigEvent(w, 'games'); startBigEvent(w);
+        run(10);
+        const apart = apartShare(w);
+        run(wholeGames);
+        return { apart, fills: w.bigEvent!.tallies.map((t) => Math.min(...Object.values(venueStats(t)).map((v) => v!.fill))), medals: w.bigEvent!.tallies.map((t) => t.medal) };
+      };
+      const plain = fills(false), withIsland = fills(true);
+      expect(plain.apart).toBe(0);
+      expect(withIsland.apart).toBeCloseTo(20 / 80, 2);
+      for (let k = 0; k < 4; k++) expect(withIsland.fills[k]).toBeGreaterThanOrEqual(plain.fills[k] - 0.05);
+    });
+
+    it('homes cut off after the bid are not "apart": they still count among those who wanted to come', () => {
+      city();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      w.setRoad(50, ROW, ROAD_NONE);
+      run(10);
+      expect(cutOffShare(w)).toBeGreaterThan(0);
+      expect(apartShare(w)).toBe(0);
     });
 
     it('the result names the cut as what cost the most, so the tip can say to join the homes up again', () => {

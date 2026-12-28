@@ -132,8 +132,6 @@ export interface BigEventDef {
   onFinish?: (world: World, state: BigEventState) => void;
   /** The PC reward × this (the marathon: a course that carried more traffic pays more). */
   pcMult?: (world: World, state: BigEventState) => number;
-  /** The session's crowd × this, on top of fanK (the Games: the homes that can reach a venue send the whole city's crowd). */
-  crowdScale?: (world: World, state: BigEventState) => number;
 }
 
 /** One busy session as it is judged. */
@@ -186,8 +184,8 @@ export interface SessionTally {
    */
   unreachSum?: number;
   unreachBase?: number;
-  /** The Games: the crowd × this, so the homes that can reach a venue send the whole city's crowd (1 ÷ the share that can, from the last pass). */
-  reachK?: number;
+  /** The Games: `wanted` less the homes apart from the main road network since before the bid (games.ts apartShare). */
+  gamesWanted?: number;
   /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
   roundsAt?: number;
   gamesPasses?: number;
@@ -684,7 +682,7 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   const e = world.bigEvent!;
   const now = sessionIntensity(world);
   if (e.fanK === undefined && now > 0.05) {
-    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1) * (def.crowdScale?.(world, e) ?? 1));
+    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1));
     // Measured on whatever session this is, against its places; the later, bigger sessions scale up from it (× size).
     const size = def.sessions[e.session]?.size ?? 1;
     if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * sessionSeats(world, def) / size / perScale);
@@ -1028,7 +1026,7 @@ addDoorProvider((world, market, add) => {
 setMarketScale('event', (world) => {
   if (bigSessionOn(world)) {
     const e = world.bigEvent!, def = defs.get(e.kind)!;
-    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1) * (def.crowdScale?.(world, e) ?? 1);
+    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1);
   }
   return eventIntensity(world);
 });

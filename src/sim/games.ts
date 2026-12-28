@@ -232,14 +232,6 @@ function roundsInto(world: World, tally: SessionTally): number {
 function judgeVenues(world: World, tally: SessionTally): void {
   const t = world.traffic;
   if (!t) return;
-  // Homes with no way to the session's venues (cut off, or too far) send nobody, so the homes that can reach them
-  // send the whole city's crowd: cutting homes off never makes the crowd smaller (CITY-ONCALL: one road cut before
-  // the bid, left to the end, turned B S B B into B S S B). The share is the crowd's own, so it holds once scaled.
-  {
-    const f = t.event.field, want = f.demand + f.stranded;
-    const u = want > 0 ? Math.min(1, Math.max(0, (f.unreached ?? 0) / want)) : 0;
-    tally.reachK = Math.min(G.reachKMax, 1 / Math.max(1e-9, 1 - u));
-  }
   if (roundsInto(world, tally) < 2) return;
   tally.gamesPasses = (tally.gamesPasses ?? 0) + 1;
   const k = currentSession(world), rc = world.layers.roadClass, vol = t.event.volume, field = t.event.field;
@@ -247,6 +239,9 @@ function judgeVenues(world: World, tally: SessionTally): void {
   const seats = Math.round(gamesSeats(world) * (G.sessions[k]?.size ?? 1));
   tally.venues ??= {};
   const wantNow = field.demand + field.stranded;
+  // Those who wanted to come, less the homes apart since before the bid that had no way (an island town never joined up).
+  const apartOut = Math.min(field.unreached ?? 0, apartShare(world) * wantNow);
+  tally.gamesWanted = Math.max(tally.gamesWanted ?? 0, wantNow - apartOut);
   tally.unreachSum = (tally.unreachSum ?? 0) + (wantNow > 0 ? (field.unreached ?? 0) / wantNow : 0);
   if (tally.unreachBase === undefined) {
     let j = k - 1;
@@ -374,18 +369,28 @@ export function mainNetHomes(world: World): string {
 }
 
 const bidCache = new WeakMap<World, { text: string; bytes: Uint8Array }>();
-const offCache = new WeakMap<World, { key: number; text: string; share: number }>();
+const offCache = new WeakMap<World, { key: number; text: string; off: number; apart: number }>();
 /**
  * The share of the city's residents in homes that were on the main road network at the bid and have since been cut
  * off from the rest of those homes (by the player bulldozing a road). Only those: homes built later, an island town
  * that was apart already, or two networks joined by a bridge never count, whichever piece is the biggest now. 0 with
  * no bid record. Kept per World.layoutKey.
  */
-export function cutOffShare(world: World): number {
+export function cutOffShare(world: World): number { return bidNet(world).off; }
+
+/**
+ * The share of the city's residents in homes that were apart from the main road network at the bid and still are (an
+ * island town, a street never joined up): they can't come by road and never could, so the fill leaves them out of
+ * those who wanted to come (gamesWanted). Homes cut off after the bid are not these (cutOffShare), nor homes built on
+ * the main network since. 0 with no bid record. Kept per World.layoutKey.
+ */
+export function apartShare(world: World): number { return bidNet(world).apart; }
+
+function bidNet(world: World): { off: number; apart: number } {
   const text = world.bigEvent?.kind === 'games' ? world.bigEvent.bidHomes : undefined;
-  if (!text) return 0;
+  if (!text) return NO_NET;
   const key = world.layoutKey, c = offCache.get(world);
-  if (c && c.key === key && c.text === text) return c.share;
+  if (c && c.key === key && c.text === text) return c;
   let b = bidCache.get(world);
   if (!b || b.text !== text) { b = { text, bytes: unpackTimes(text, world.grid.width * world.grid.height) }; bidCache.set(world, b); }
   const { piece, count } = roadPieces(world), by = new Float64Array(count + 1);
@@ -395,12 +400,16 @@ export function cutOffShare(world: World): number {
     if (b!.bytes[i] !== 1) return;
     bidRes += p; by[homePiece(world, piece, i)] += p;   // piece 0: no road beside it any more
   });
-  let kept = 0;
-  for (let k = 1; k <= count; k++) if (by[k] > kept) kept = by[k];
-  const share = all > 0 ? (bidRes - kept) / all : 0;
-  offCache.set(world, { key, text, share });
-  return share;
+  let kept = 0, main = 0;
+  for (let k = 1; k <= count; k++) if (by[k] > kept) { kept = by[k]; main = k; }
+  // Apart: not on the main network at the bid, and not on the piece most of those homes are on now.
+  let apart = 0;
+  eachHome(world, (i, p) => { if (b!.bytes[i] !== 1 && (main === 0 || homePiece(world, piece, i) !== main)) apart += p; });
+  const out = { key, text, off: all > 0 ? (bidRes - kept) / all : 0, apart: all > 0 ? apart / all : 0 };
+  offCache.set(world, out);
+  return out;
 }
+const NO_NET = { off: 0, apart: 0 };
 
 /** The share of the residents on the main road network now (the piece of road with the most of them). */
 export function mainNetShare(world: World): number {
@@ -418,7 +427,8 @@ export function mainNetShare(world: World): number {
  */
 export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> {
   const out: Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> = {};
-  const want = t.wanted > 0 && t.seats > 0 ? Math.min(1, t.wanted / t.seats) : 1;
+  const wanted = t.gamesWanted ?? t.wanted;
+  const want = wanted > 0 && t.seats > 0 ? Math.min(1, wanted / t.seats) : 1;
   const lost = extraStranded(t);
   for (const [k, v] of Object.entries(t.venues ?? {})) {
     const filled = v.fillPasses ? (v.fillSum ?? 0) / v.fillPasses : v.fillMax;
@@ -678,7 +688,6 @@ export const GAMES_DEF: BigEventDef = {
   onStart,
   liftPoints,
   onFinish,
-  crowdScale: (_w, e) => e.tallies[e.session]?.reachK ?? 1,
   onBid,
   onSessionStart,
   judge: judgeVenues,
