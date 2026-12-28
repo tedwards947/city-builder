@@ -3,14 +3,21 @@
 import { BALANCE } from '../../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, isStadiumKind } from '../../sim/constants';
 import { bigEventDef, type Medal } from '../../sim/bigEvents';
-import { gamesResult } from '../../sim/games';
+import { setGamesSplit } from '../../sim/games';
 import { t } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
-import { gamesCardShown, medalWord, sessionName } from '../gamesView';
+import { calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
+import { lastingCase } from '../fairResult';
 import { pcAmount } from '../pcFormat';
 import { registerEventUi } from './registry';
 
 const title = (medal: Medal): string => t(`ui.toast.games${medal === 'gold' ? 'Gold' : medal === 'silver' ? 'Silver' : 'Bronze'}Title`);
+
+/** The result's line for the monument: won, grown, or the same as the city already has. */
+function lasting(medal: Medal, wasBest: Medal | null): { label: string; text: string } {
+  const c = lastingCase(medal, wasBest), best = c === 'worse' ? wasBest! : medal;
+  return { label: t('ui.eventResult.forGood'), text: t(`ui.games.lastingWon.${c}`, { medal: medalWord(best), r: BALANCE.games.monumentLift[best].radius }) };
+}
 
 registerEventUi({
   kind: 'games',
@@ -21,25 +28,31 @@ registerEventUi({
   card: (world, host) => gamesCard(world, (a) => {
     if (a.do === 'bid') host.bid('games');
     else if (a.do === 'start') host.start();
+    else if (a.do === 'split') host.change(() => setGamesSplit(world, 'aquatics', a.share));
     else if (a.do === 'pick') host.place(a.tool);
     else host.show(a.x, a.y);
   }),
 
-  // The lasting prize is not picked yet (docs/GAMES_DESIGN.md rule 9): no line for it.
+  // For good (rule 9): the monument, which lifts land value round it by the best medal. The airport part isn't decided.
   result: (world, p) => {
     const e = world.bigEvent, def = bigEventDef('games');
-    if (p.kind !== 'games' || p.medal === null || !e || !def) return null;
-    const medal = p.medal as Medal, bronze = medal === 'bronze', missing = e.missing?.length ?? 0;
-    // Held back by what was missing: the sessions alone would have done better.
-    const capped = missing > 0 && gamesResult(e.tallies.map((x) => x.medal ?? 'bronze'), 0) !== medal;
+    if (p.kind !== 'games' || !def) return null;
+    // Called off costs the whole bid: it gets the window too, which no city alert can hold back.
+    if (p.medal === null) {
+      const words = calledOffWords(world);
+      return { event: t('ui.games.title'), headline: t('ui.toast.gamesOffTitle'), result: words.result, sessions: [], won: [], tip: words.again, button: t('ui.eventResult.button') };
+    }
+    if (!e) return null;
+    const medal = p.medal as Medal, bronze = medal === 'bronze';
     return {
       medal,
       event: t('ui.games.title'),
       headline: title(medal),
       result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: medalWord(medal) }),
+      lasting: lasting(medal, p.wasBest as Medal | null),
       sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
       won: [t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
-      tip: capped ? t('ui.games.cause.missing') : medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
+      tip: medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
       cheer: bronze ? t('ui.games.cheer') : undefined,
       button: t('ui.eventResult.button'),
     };
@@ -57,6 +70,11 @@ registerEventUi({
     off: () => ({ title: t('ui.toast.gamesOffTitle'), message: t('ui.toast.gamesOffMsg'), type: 'warning' }),
   },
   heldKey: 'ui.toast.gamesHeld',
+
+  warning: (world) => {
+    const e = world.bigEvent, text = deadlineWarning(world);
+    return e && text ? { key: String(e.deadlineTick), toast: { title: t('ui.games.title'), message: text, type: 'warning' } } : null;
+  },
 
   // No pin over one venue: the card shows both side by side.
   stats: () => null,

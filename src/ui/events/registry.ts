@@ -19,6 +19,8 @@ export interface EventHost {
   place(tool: Tool): void;
   /** Draw a route on the map. */
   draw(): void;
+  /** Change the city from a card: `apply` runs between ticks. */
+  change(apply: () => void): void;
   /** Look at tile (x, y). */
   show(x: number, y: number): void;
 }
@@ -56,6 +58,8 @@ export interface EventUi {
     /** Called off. */
     off(): EventToast;
   };
+  /** Something about to go wrong that a player with the card closed should hear of: said once per `key`. */
+  warning?(world: World): { key: string; toast: EventToast } | null;
   /** The i18n key that says why a tile cannot be changed while this event holds it. */
   heldKey: `ui.toast.${keyof TranslationSchema['ui']['toast'] & string}`;
 

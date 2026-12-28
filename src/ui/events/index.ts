@@ -9,6 +9,7 @@ import type { CityEvents } from '../../sim/EventBus';
 import type { FairStats } from '../fairStats';
 import type { ResultCardSpec } from '../ResultCard';
 import { eventUi, eventUis, type EventHost, type EventUi } from './registry';
+import type { EventToast } from './registry';
 
 export * from './registry';
 
@@ -31,6 +32,15 @@ export function eventCardsSig(world: World): string {
   if (!on) return eventUis().map((u) => u.cardSig(world)).join('#');
   // The others say one fixed line each: only which of them show can change.
   return `${on.kind}:${on.cardSig(world)}#${eventUis().filter((u) => u !== on && u.cardShown(world)).map((u) => u.kind).join(',')}`;
+}
+
+const warned = new WeakMap<World, string>();
+/** The event under way's warning, the first time it is due; null otherwise. */
+export function eventWarning(world: World): EventToast | null {
+  const due = underWay(world)?.warning?.(world);
+  if (!due || warned.get(world) === due.key) return null;
+  warned.set(world, due.key);
+  return due.toast;
 }
 
 /** Another event's offer while `on` is under way: its name and why it waits. */

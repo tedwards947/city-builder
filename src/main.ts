@@ -97,7 +97,7 @@ import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
-import { anyEventCardShown, eventCards, eventCardsSig, eventResult, eventUi, heldKeyFor, type EventHost } from './ui/events';
+import { anyEventCardShown, eventCards, eventWarning, eventCardsSig, eventResult, eventUi, heldKeyFor, type EventHost } from './ui/events';
 import { undoDraft, draftPoints, drawnRoute } from './sim/marathonDraw';
 import { finishTile } from './sim/marathon';
 import { ResultCard } from './ui/ResultCard';
@@ -944,6 +944,7 @@ const eventHost: EventHost = {
   place: (tool) => { requestLog.close(); setTool(tool); hudCollapse.toolInUse(); },
   draw: () => marathon.start(),
   show: (x, y) => marathon.show(x, y),
+  change: (apply) => { state.scheduler.finishTick(); apply(); },
 };
 requestLog.extraCard = { sig: eventCardsSig, card: (w) => eventCards(w, eventHost) };
 
@@ -1675,6 +1676,12 @@ function smallError(err: unknown, message: string, file = ''): void {
 window.addEventListener('error', (e) => smallError(e.error, e.message, e.filename));
 window.addEventListener('unhandledrejection', (e) => smallError(e.reason, String((e.reason as Error | undefined)?.message ?? e.reason)));
 setGameSpeed(() => state.scheduler.speed);
+// An event's deadline closing in is said once, for a player with the Requests panel shut.
+setInterval(() => {
+  if (crashed || titleUp) return;
+  const due = eventWarning(state.world);
+  if (due) toastPanel.showToast(due.title, due.message, due.type, undefined, { ms: 25000, full: true, keep: true, onClick: openRequestLog });
+}, 2000);
 // Once a city: say when the first plot can be paid for, since only the Land view shows the prices.
 setInterval(() => {
   const world = state.world, a = world.annex;

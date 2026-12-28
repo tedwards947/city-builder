@@ -7,7 +7,8 @@ import type { Medal } from '../sim/bigEvents';
 import { colorMedals } from './medalText';
 
 export interface ResultCardSpec {
-  medal: Medal;
+  /** Left out for an event that ended with none (called off): no medal is drawn. */
+  medal?: Medal;
   /** The event's name, and its headline for this medal. */
   event: string;
   headline: string;
@@ -74,13 +75,13 @@ export class ResultCard {
 
   show(spec: ResultCardSpec): void {
     this.close();
-    const card = el('section', 'result-card medal-card-' + spec.medal);
+    const card = el('section', 'result-card' + (spec.medal ? ' medal-card-' + spec.medal : ''));
     card.setAttribute('aria-label', spec.event);
     const art = el('div', 'result-medal');
-    art.innerHTML = medalSvg(spec.medal);
-    card.append(el('div', 'result-event', spec.event), art, el('h2', 'result-headline', spec.headline));
+    if (spec.medal) art.innerHTML = medalSvg(spec.medal);
+    card.append(el('div', 'result-event', spec.event), ...(spec.medal ? [art] : []), el('h2', 'result-headline', spec.headline));
     const result = el('div', 'result-line', spec.result);
-    colorMedals(result, [spec.medal]);
+    if (spec.medal) colorMedals(result, [spec.medal]);
     card.append(result);
     const days = el('div', 'result-sessions');
     for (const s of spec.sessions) {
