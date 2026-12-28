@@ -6,8 +6,8 @@ import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
-import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
+import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays } from '../sim/bigEvents';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, venuesSharedStreets, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -97,25 +97,44 @@ describe('the Herculean Games', () => {
     expect(w.bigEventLog.games?.medal).toBe(e.medal);
   });
 
-  it('a venue missing at the start: its part is skipped, the other keeps its own share, a medal less', () => {
+  it('all or nothing (rule 6): a venue missing at the deadline calls the Games off, no medal, no refund, the buildings kept', () => {
     city({ arena: false });
     bidBigEvent(w, 'games');
-    run(360 * BALANCE.ticksPerDay + 1);   // the deadline opens it
-    expect(w.bigEvent!.phase).toBe('running');
-    expect(w.bigEvent!.missing).toEqual(['arena']);
-    expect(sessionVenues(w, 1)).toEqual([{ v: 'aquatics', share: 0.55 }]);
-    run(wholeGames);
-    const e = w.bigEvent!;
-    expect(Object.keys(e.tallies[1].venues!)).toEqual(['aquatics']);
-    expect(e.medal).not.toBe('gold');
+    const money = w.budget.money, pc = w.budget.politicalCapital, buildings = w.buildings.length;
+    run(360 * BALANCE.ticksPerDay);   // the deadline: called off
+    expect(w.bigEvent!.calledOff).toBe(true);
+    expect(w.bigEvent!.tallies).toEqual([]);   // no sessions
+    run(1);
+    expect(w.bigEvent).toBeNull();   // no payoff to run on
+    expect(w.bigEventLog.games).toMatchObject({ medal: null, held: 0, lacked: ['arena'] });
+    expect(w.budget.money).toBe(money);
+    expect(w.budget.politicalCapital).toBe(pc);
+    expect(w.buildings.length).toBe(buildings);
+    // The wait before the next bid is its own number (calledOffDays), from the day it was called off.
+    expect(repeatWaitDays(w, GAMES_DEF)).toBe(G.calledOffDays);
+    expect(bidBlocker(w, 'games')).toBe('wait');
   });
 
-  it('a village not ready at the deadline counts as a missing venue', () => {
+  it('a village not ready at the deadline calls them off too, and says what lacked', () => {
     city();
     lacks = ['school'];
     bidBigEvent(w, 'games');
-    run(360 * BALANCE.ticksPerDay + 1);
-    expect(w.bigEvent!.missing).toEqual(['village']);
+    run(360 * BALANCE.ticksPerDay);
+    expect(w.bigEvent!.calledOff).toBe(true);
+    expect(w.bigEventLog.games).toMatchObject({ medal: null, lacked: ['village'] });
+  });
+
+  it('while preparing, the card gets each venue\'s and the village\'s lacks and the days left', () => {
+    city({ arena: false });
+    lacks = ['power', 'school'];
+    expect(gamesReadiness(w)).toBeNull();
+    bidBigEvent(w, 'games');
+    run(30 * BALANCE.ticksPerDay);
+    expect(gamesReadiness(w)).toEqual({ daysLeft: 330, lacks: { stadium: [], aquatics: [], arena: ['build'], village: ['power', 'school'] } });
+    expect(w.placeBuilding(40, 23, BUILDING_ARENA)).toBe(true);   // off the street: built, no gate on a road
+    expect(gamesReadiness(w)!.lacks.arena).toEqual(['road']);
+    lacks = null;
+    expect(gamesReadiness(w)!.lacks.village).toEqual(['build']);
   });
 
   it('no stadium: called off, no refund', () => {
@@ -140,12 +159,13 @@ describe('the Herculean Games', () => {
   });
 
   it('saved mid-session, it loads with its per-venue tallies and missing venues, as its own copy', () => {
-    city({ arena: false });
+    city();
     bidBigEvent(w, 'games'); startBigEvent(w);
     run(G.sessionTicks + G.breakTicks + 120);
+    w.bigEvent!.missing = ['village'];
     const before = w.bigEvent!.tallies[1].venues!.aquatics;
     const back = deserialize(serialize(w));
-    expect(back.bigEvent!.missing).toEqual(['arena']);
+    expect(back.bigEvent!.missing).toEqual(['village']);
     expect(back.bigEvent!.tallies[1].venues!.aquatics).toEqual(before);
     back.bigEvent!.tallies[1].venues!.aquatics.passes++;
     expect(w.bigEvent!.tallies[1].venues!.aquatics.passes).toBe(before.passes);
@@ -216,12 +236,30 @@ describe('the Herculean Games', () => {
       expect(canSplit(w)).toBe(false);   // before the closing: one venue
     });
 
-    it('not with a venue missing: the one there keeps its own share', () => {
-      city({ arena: false });
+    it('not with a venue gone since the start', () => {
+      city();
       bidBigEvent(w, 'games'); startBigEvent(w);
       run(G.sessionTicks + 2);
-      expect(canSplit(w)).toBe(false);
+      expect(canSplit(w)).toBe(true);
+      const arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
+      expect(w.clearTile(arena.tx, arena.ty)).toBe(true);
+      expect(splitBlocker(w)).toBe('venueGone');
       expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(false);
+    });
+
+    it('not when the pool and the arena share their streets: moving tickets between them can\'t lower either\'s jam', () => {
+      city({ arena: false });
+      expect(w.placeBuilding(27, 26, BUILDING_ARENA)).toBe(true);   // beside the pool
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(G.sessionTicks + 2);
+      expect(venuesSharedStreets(w)).toBeGreaterThanOrEqual(G.splitShared);
+      expect(splitBlocker(w)).toBe('shareStreets');
+      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(false);
+    });
+
+    it('the shipped town\'s pool and arena, 20 tiles apart, share too little of their streets to block it', () => {
+      city();
+      expect(venuesSharedStreets(w)).toBeLessThan(G.splitShared);
     });
   });
 
@@ -510,7 +548,7 @@ describe('the Herculean Games', () => {
     expect(s.arena!.walk).toBe(0);
   });
 
-  it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue', () => {
+  it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue (the village, once running)', () => {
     expect(gamesResult(['gold', 'gold', 'gold', 'gold'], 0)).toBe('gold');
     expect(gamesResult(['gold', 'gold', 'gold', 'silver'], 0)).toBe('gold');
     expect(gamesResult(['gold', 'gold', 'gold', 'bronze'], 0)).toBe('silver');

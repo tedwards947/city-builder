@@ -1562,6 +1562,7 @@ export const BALANCE = {
     bidPcShare: 0.3,
     prepDays: 360,                // rule 8: one game year (24 min at 1×)
     repeatDays: 1440,             // four game years
+    calledOffDays: 1440,          // the wait after Games called off (rule 6: not ready at the deadline); asked of the owner
     repeatPcMult: 0.5,
     // Rule 1: the opening's places are `crowd` × the stadium's own seats (leisure.event: 0.0125 a resident, at
     // least 500), so 875 at 100k. Each session is `size` × that; the middle two split `shares` between the pool and the arena.
@@ -1589,6 +1590,8 @@ export const BALANCE = {
     silverPoints: 6,
     // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
+    // No split when the pool and the arena share at least this share of the smaller one's streets (jamRing).
+    splitShared: 0.25,
     // The card warns at the offer and while preparing when everyday traffic already jams this share of a venue's streets.
     alreadyJammed: 0.3,
     // Stage 2c sets these; a first guess so a debug Games pays something.
