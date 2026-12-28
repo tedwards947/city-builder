@@ -445,7 +445,9 @@ export function nuisanceRings(
 export type PcQuoteAction =
   | { type: 'bulldoze'; tx: number; ty: number }
   | { type: 'zone'; tx: number; ty: number; zone: number }
-  | { type: 'building'; tx: number; ty: number; kind: number; rot?: number }
+  // `whenCleared` (sim/siteClearing.ts, a preview only; no command passes it): quote the building as if what blocks its
+  // site were gone. Its tiles are left out of the homes the building displaces (counted as already empty).
+  | { type: 'building'; tx: number; ty: number; kind: number; rot?: number; whenCleared?: ReadonlySet<number> }
   | { type: 'road'; tx: number; ty: number; roadClass: number }
   | { type: 'track'; tx: number; ty: number; level: number }
   // One freeway unit, as BuildFreewayCommand(tx, ty, shape) lays it. A drag quotes its units with pcQuoteMany.
@@ -606,7 +608,8 @@ export function pcQuote(
     }
     case 'building':
       // Building over a ruin earns nothing: only bulldozing or rezoning clears blight.
-      if (!world.canPlaceBuilding(tx, ty, action.kind, action.rot ?? 0)) return q;
+      if (!action.whenCleared && !world.canPlaceBuilding(tx, ty, action.kind, action.rot ?? 0)) return q;
+      if (action.whenCleared) { const shape = footprintTiles(grid.width, grid.height, tx, ty, action.kind, action.rot ?? 0); if (!shape) return q; for (const ci of action.whenCleared) gone.add(ci); }
       footprint = footprintTiles(grid.width, grid.height, tx, ty, action.kind, action.rot ?? 0)!;
       // Every home under the building's shape is displaced.
       for (const fi of footprint) displace(fi, false);

@@ -17,6 +17,8 @@ import { PC_SYMBOL, pcAmount } from './pcFormat';
 import { isLandmarkKind } from '../sim/landmarks';
 import { planFarmstead } from '../sim/farmland';
 import { BUILDING_FARMSTEAD, ZONE_C, ZONE_NONE, ZONE_R } from '../sim/constants';
+import { siteClearing, type SiteClearing } from '../sim/siteClearing';
+import { buildingShape } from '../sim/buildingShapes';
 
 export interface PcPreview {
   at: { tx: number; ty: number };
@@ -34,6 +36,8 @@ export interface PcPreview {
   money?: string;
   /** A second line under the price, e.g. why it is refused. */
   note?: string;
+  /** A third line, under the note. */
+  note2?: string;
   /** True when the note is a warning about something still allowed (a service building off the road network). */
   warning?: boolean;
   /** True when the note is good news (residents a new school would seat): shown green. */
@@ -167,4 +171,37 @@ export function hoverPcPreview(
         : pcNote(q, world) ?? razesNote),
     warning: farm ? farm.newFields === 0 || !farm.connected : (offRoad || razesNote !== undefined) && q.affordable,
   };
+}
+
+/** The smallest building whose blocked site is priced for clearing: 4×4 (16 tiles). */
+const SITE_CLEAR_MIN_TILES = 16;
+
+/** Whether a blocked site for `kind` gets the clearing tag: buildings of 4×4 and larger. */
+export function showsSiteClearing(kind: number): boolean {
+  return buildingShape(kind).length >= SITE_CLEAR_MIN_TILES;
+}
+
+// The last site quoted: the pointer rests on one tile for many frames, and the quote only changes with the map or the day.
+let siteCache: { key: string; q: SiteClearing | null } | null = null;
+
+/**
+ * The tag for a large building held where it does not fit because of what stands there: what clearing the site
+ * would cost ("Clearing this site: about $85, ◆ 204, 160 residents moved"), the homes that would go marked, and
+ * under it how many residents outside the site would lose their last road. Red when the city has not the
+ * political capital, or when something on the site cannot be removed at all. Null when there is nothing to clear.
+ * It only tells: the player still clears the site by hand.
+ */
+export function siteClearingPreview(world: World, kind: number, a: { tx: number; ty: number; rot?: number }, at: { tx: number; ty: number }, money?: string): PcPreview | null {
+  if (!showsSiteClearing(kind)) return null;
+  const key = [kind, a.tx, a.ty, a.rot ?? 0, world.layoutVersion, world.railVersion, world.fieldVersion, world.tick, Math.floor(world.budget.politicalCapital)].join(',');
+  if (siteCache?.key !== key) siteCache = { key, q: siteClearing(world, kind, a.tx, a.ty, a.rot ?? 0) };
+  const q = siteCache.q;
+  if (!q) return null;
+  const base = { at, building: { kind, tx: a.tx, ty: a.ty, rot: a.rot }, rings: [], label: '', money };
+  if (q.cannot) return { ...base, tints: [], ok: false, note: t(q.cannot === 'connection' ? 'ui.hud.siteCannotConnection' : 'ui.hud.siteCannotEvent') };
+  const cost = '$' + Math.round(q.money).toLocaleString('en-US'), n = Math.round(q.residents);
+  const note = q.removals === 0 && q.pc <= 0 && n === 0 ? t('ui.hud.siteFill', { money: cost })
+    : t(n === 0 ? 'ui.hud.siteClear' : n === 1 ? 'ui.hud.siteClearMovedOne' : 'ui.hud.siteClearMoved', { money: cost, pc: PC_SYMBOL + ' ' + pcAmount(Math.max(0, q.pc)), n: n.toLocaleString('en-US') });
+  const note2 = q.roadLost > 0 ? roadLostText(q.roadLost) : !q.pcOk ? t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort') : undefined;
+  return { ...base, tints: q.homes.map((p) => ({ tx: p.tx, ty: p.ty, strength: 1 })), ok: q.pcOk, note, note2, warning: q.pcOk };
 }

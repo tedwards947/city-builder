@@ -90,7 +90,7 @@ import { pcCap, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
 import { HudCollapse } from './ui/hudCollapse';
-import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance, roadLostNote, strokeRoadLostPreview } from './ui/pcPreview';
+import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance, roadLostNote, strokeRoadLostPreview, siteClearingPreview } from './ui/pcPreview';
 import { MilestoneBanner } from './ui/MilestoneBanner';
 import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
@@ -1812,6 +1812,15 @@ function runFrame(now: number): void {
         // A landmark whose site or city lacks something (sim/landmarks.ts): say what.
         else if (blocker !== null && blocker.startsWith('needs')) pcPreview = { at: hoverTile, building: { kind, tx: a.tx, ty: a.ty }, rings: [], tints: [], label: '', ok: false, money: toolPrice(currentTool).cost, note: t(`ui.hud.${blocker as LandmarkNeed}`, landmarkNeedParams(kind)) };
       }
+    }
+  }
+  // A large building held on a site that something blocks (4×4 and up): what clearing it would cost, the homes that
+  // would go, and anything that cannot be removed. It only tells; the player clears by hand (ui/pcPreview.ts).
+  if (!zonePreview && !roadPreview && hoverTile) {
+    const kind = buildingKindForTool(currentTool);
+    if (kind !== undefined && isLargeBuilding(kind)) {
+      const a = placementFor(state.world, kind, hoverTile.tx, hoverTile.ty);
+      if (state.world.placeBlocker(a.tx, a.ty, kind, a.rot) === 'blocked') pcPreview = siteClearingPreview(state.world, kind, a, hoverTile, toolPrice(currentTool).cost) ?? pcPreview;
     }
   }
   // A cloverleaf held over a freeway or a highway that crosses its middle takes those tiles over (sim/freeway.ts

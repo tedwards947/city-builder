@@ -612,6 +612,12 @@ export interface TranslationSchema {
       rezoneHome: string;
       roadLost: string;
       roadLostOne: string;
+      siteClear: string;
+      siteClearMoved: string;
+      siteClearMovedOne: string;
+      siteFill: string;
+      siteCannotConnection: string;
+      siteCannotEvent: string;
       rezoneShop: string;
       rezoneFactory: string;
       inDebt: string;
