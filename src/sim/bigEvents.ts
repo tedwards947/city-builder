@@ -126,6 +126,10 @@ export interface BigEventDef {
   onStart?: (world: World, state: BigEventState) => void;
   /** The result from the sessions, in place of their average (the Games: points, and a medal less per missing venue). */
   resultOf?: (world: World, state: BigEventState) => Medal;
+  /** Where the short boom's land value lift goes, in place of the venue's middle (the Games: each venue's). */
+  liftPoints?: (world: World) => { x: number; y: number }[];
+  /** When it has finished, its medal recorded (the Games: the village becomes homes). */
+  onFinish?: (world: World, state: BigEventState) => void;
   /** The PC reward × this (the marathon: a course that carried more traffic pays more). */
   pcMult?: (world: World, state: BigEventState) => number;
 }
@@ -211,6 +215,8 @@ export interface BigEventState {
   liftY: number;
   /** Whether the lift has a venue to stand on (false: no lift at all, never the map's corner). */
   lift?: boolean;
+  /** More lift points than one (BigEventDef.liftPoints): the lift goes round each. */
+  lifts?: { x: number; y: number }[];
   /** The crowd's scale, set from the first judged pass so that about `wantShare` × the places set out (undefined until then). */
   fanK?: number;
   /** Done: what cost the most, for the result's line. */
@@ -285,7 +291,7 @@ export interface BigEventRecord {
   /** Called off for not being ready (BigEventDef.notReady): what wasn't, for the card after the event has gone. */
   lacked?: string[];
   /** What was left of its payoff (BigEventState.payoffUntil and its lift) when the city bid for another kind: it runs on. */
-  payoff?: { until: number; liftX: number; liftY: number; lift: boolean };
+  payoff?: { until: number; liftX: number; liftY: number; lift: boolean; lifts?: { x: number; y: number }[] };
 }
 
 const ticksPerDay = () => BALANCE.ticksPerDay;
@@ -353,7 +359,7 @@ export function bidBigEvent(world: World, kind: BigEventKind, choice?: unknown):
 function keepPayoff(world: World): void {
   const e = world.bigEvent, rec = e && world.bigEventLog[e.kind];
   if (!e || !rec || e.phase !== 'done' || e.medal === null || world.tick >= e.payoffUntil) return;
-  rec.payoff = { until: e.payoffUntil, liftX: e.liftX, liftY: e.liftY, lift: e.lift !== false };
+  rec.payoff = { until: e.payoffUntil, liftX: e.liftX, liftY: e.liftY, lift: e.lift !== false, ...(e.lifts ? { lifts: e.lifts.map((p) => ({ ...p })) } : {}) };
 }
 
 // ── Venues ───────────────────────────────────────────────────────────────────
@@ -762,6 +768,8 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
       for (const i of tiles) { sx += i % width; sy += Math.floor(i / width); }
       if (tiles.length > 0) { e.liftX = sx / tiles.length; e.liftY = sy / tiles.length; e.lift = true; }
     }
+    const points = def.liftPoints?.(world);
+    if (points && points.length > 0) { e.lifts = points; e.liftX = points[0].x; e.liftY = points[0].y; e.lift = true; }
     e.cause = mainCause(def, e.tallies, medal);
     const share = pay.pcShare * (e.repeat ? def.repeatPcMult : 1) * (def.pcMult?.(world, e) ?? 1);
     e.pcReward = share > 0 ? changePc(world, share * pcCap(world), 'bigEvent', venue ? { tx: venue.tx, ty: venue.ty } : {}) : 0;
@@ -772,6 +780,7 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
   const wasBest = bestMedal(world.bigEventLog[e.kind]);   // before this medal is recorded
   recordMedal(world, e.kind, medal);
   if (medal === null && e.missing && e.missing.length > 0) world.bigEventLog[e.kind]!.lacked = [...e.missing];
+  def.onFinish?.(world, e);
   world.events.emit('bigEventEnded', { kind: e.kind, medal, wasBest, pc: e.pcReward, boostDays: medal !== null ? def.boostDays : 0, tx: e.tx, ty: e.ty });
 }
 
@@ -832,7 +841,7 @@ function holdStadium(world: World, def: BigEventDef): void {
 
 // ── Rewards ──────────────────────────────────────────────────────────────────
 
-interface Payoff { def: BigEventDef; medal: Medal; x: number; y: number; lift: boolean }
+interface Payoff { def: BigEventDef; medal: Medal; x: number; y: number; lift: boolean; lifts?: { x: number; y: number }[] }
 
 /** The payoffs running now: the event that just ended, and any before it that still had time left at the next bid. */
 function payoffs(world: World): Payoff[] {
@@ -840,11 +849,11 @@ function payoffs(world: World): Payoff[] {
   const e = world.bigEvent;
   if (e && e.phase === 'done' && e.medal !== null && world.tick < e.payoffUntil) {
     const def = defs.get(e.kind);
-    if (def) out.push({ def, medal: e.medal, x: e.liftX, y: e.liftY, lift: e.lift !== false });   // false: no venue when it ended, so no lift (never on the map's corner)
+    if (def) out.push({ def, medal: e.medal, x: e.liftX, y: e.liftY, lift: e.lift !== false, lifts: e.lifts });   // false: no venue when it ended, so no lift (never on the map's corner)
   }
   for (const kind in world.bigEventLog) {
     const rec = world.bigEventLog[kind as BigEventKind]!, def = defs.get(kind as BigEventKind), p = rec.payoff;
-    if (def && p && rec.medal !== null && world.tick < p.until) out.push({ def, medal: rec.medal, x: p.liftX, y: p.liftY, lift: p.lift });
+    if (def && p && rec.medal !== null && world.tick < p.until) out.push({ def, medal: rec.medal, x: p.liftX, y: p.liftY, lift: p.lift, lifts: p.lifts });
   }
   return out;
 }
@@ -924,20 +933,30 @@ function standingVenue(world: World, def: BigEventDef): { x: number; y: number }
  * lift (the boom's lift at the venue as it was; the lasting one at the venue standing now, none if it was demolished).
  */
 type Lift = { x: number; y: number; amount: number; radius: number };
-function bonuses(world: World): { spending: number; shops: number; lift: Lift | null }[] {
-  const per = new Map<BigEventKind, { spending: number; shops: number; lift: Lift | null }>();
+/**
+ * Each kind's bonus. Spending and shops: the bigger of its boom and its lasting level. Lifts: the boom's round each of
+ * its points, and the lasting one round the building it stands on; where they overlap a tile takes the biggest
+ * (bigEventLifts), so one kind's lifts never add up on a tile.
+ */
+function bonuses(world: World): { spending: number; shops: number; lift: Lift | null; lifts: Lift[] }[] {
+  const per = new Map<BigEventKind, { spending: number; shops: number; lift: Lift | null; lifts: Lift[] }>();
+  const best = (a: Lift | null, b: Lift | null) => ((b?.amount ?? 0) > (a?.amount ?? 0) ? b : a);
   for (const p of payoffs(world)) {
     const r = p.def.rewards[p.medal], had = per.get(p.def.kind);
-    const lift = p.lift && r.lift > 0 ? { x: p.x, y: p.y, amount: r.lift, radius: p.def.liftRadius } : null;
-    per.set(p.def.kind, { spending: Math.max(had?.spending ?? 1, r.spending), shops: had?.shops ?? 1, lift: (lift?.amount ?? 0) > (had?.lift?.amount ?? 0) ? lift : had?.lift ?? null });
+    const pts = p.lift && r.lift > 0 ? (p.lifts && p.lifts.length > 0 ? p.lifts : [{ x: p.x, y: p.y }]) : [];
+    const lifts = pts.map((q) => ({ x: q.x, y: q.y, amount: r.lift, radius: p.def.liftRadius }));
+    per.set(p.def.kind, { spending: Math.max(had?.spending ?? 1, r.spending), shops: had?.shops ?? 1, lift: best(had?.lift ?? null, lifts[0] ?? null), lifts: [...(had?.lifts ?? []), ...lifts] });
   }
   for (const kind in world.bigEventLog) {
     const k = kind as BigEventKind, l = lastingBonus(world, k), def = defs.get(k);
     if (!l || !def) continue;
     const had = per.get(k), at = l.lift > 0 ? standingVenue(world, def) : null;
     const lift = at ? { x: at.x, y: at.y, amount: l.lift, radius: def.rewards[l.medal].lasting?.radius ?? def.liftRadius } : null;
-    per.set(k, { spending: Math.max(had?.spending ?? 1, l.spending), shops: Math.max(had?.shops ?? 1, l.shops), lift: (lift?.amount ?? 0) > (had?.lift?.amount ?? 0) ? lift : had?.lift ?? null });
+    per.set(k, { spending: Math.max(had?.spending ?? 1, l.spending), shops: Math.max(had?.shops ?? 1, l.shops), lift: best(had?.lift ?? null, lift), lifts: [...(had?.lifts ?? []), ...(lift ? [lift] : [])] });
   }
+  // A kind with one lift point (the fair, the marathon) keeps one lift, the bigger of its boom and its lasting one, as
+  // always. Only a kind with several points (BigEventDef.liftPoints: the Games) keeps them all.
+  for (const [k, b] of per) if (!defs.get(k)?.liftPoints) b.lifts = b.lift ? [b.lift] : [];
   return [...per.values()];
 }
 
@@ -970,6 +989,15 @@ export function bigEventLift(world: World): { x: number; y: number; amount: numb
   for (const b of bonuses(world)) if (b.lift && b.lift.amount > (best?.amount ?? 0)) best = b.lift;
   return best;
 }
+
+/** Every lift running now, of every kind (LandValueSystem takes the biggest at each tile). Empty with none. */
+export function bigEventLifts(world: World): Lift[] {
+  if (!world.bigEvent && Object.keys(world.bigEventLog).length === 0) return NO_LIFTS;
+  const out: Lift[] = [];
+  for (const b of bonuses(world)) out.push(...b.lifts);
+  return out;
+}
+const NO_LIFTS: Lift[] = [];
 
 /** The lift at tile (x, y): `amount` at the venue's middle, fading to 0 at `radius`. */
 export function liftAt(lift: { x: number; y: number; amount: number; radius: number }, x: number, y: number): number {

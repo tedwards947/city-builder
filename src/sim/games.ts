@@ -30,7 +30,7 @@ import { packTimes, unpackTimes } from './marathon';
 import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
 import { setAttractionClosed } from './leisureTraffic';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
-import { gamesVillage } from './gamesVenues';
+import { gamesVillage, openVillage } from './gamesVenues';
 import { eventSeats } from './eventDays';
 import {
   registerBigEvent, bigEventDebug, bigSessionOn, sessionIntensity, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
@@ -613,6 +613,24 @@ function onStart(_world: World, state: BigEventState): void {
   state.missing = [];
 }
 
+/** The boom's land value lift goes round each venue standing at the end: the middles of the stadium, the pool and the arena. */
+function liftPoints(world: World): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [], W = world.grid.width;
+  for (const v of GAMES_VENUES) {
+    const site = gamesVenue(world, v);
+    if (!site || site.tiles.length === 0) continue;
+    let sx = 0, sy = 0;
+    for (const i of site.tiles) { sx += i % W; sy += Math.floor(i / W); }
+    out.push({ x: sx / site.tiles.length, y: sy / site.tiles.length });
+  }
+  return out;
+}
+
+/** At the end, with a medal: the athletes move out and the village becomes a neighborhood. Called off: it stays empty, for the next bid. */
+function onFinish(world: World, state: BigEventState): void {
+  if (state.medal !== null) openVillage(world);
+}
+
 /** Rule 7: from the start to the end, the three venues standing at the start, their gates, and the village. */
 function heldTiles(world: World): number[] {
   const out: number[] = [];
@@ -650,6 +668,8 @@ export const GAMES_DEF: BigEventDef = {
   heldTiles,
   notReady,
   onStart,
+  liftPoints,
+  onFinish,
   onBid,
   onSessionStart,
   judge: judgeVenues,
