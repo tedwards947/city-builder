@@ -13,6 +13,7 @@ registerEventUi({
 
   cardShown: marathonCardShown,
   cardSig: marathonCardSig,
+  holdsOthers: () => t('ui.fair.afterMarathon'),
   card: (world, host) => marathonCard(world, {
     draw: () => host.draw(),
     start: () => host.start(),
