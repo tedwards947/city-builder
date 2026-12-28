@@ -685,6 +685,7 @@ export const en: TranslationSchema = {
       hasNoRoad: "{venue} has no road",
       lastingWon: {
         first: "You can now place the Games monument, free. It raises land value within {r} tiles; a better medal reaches further.",
+        firstGold: "You can now place the Games monument, free. It raises land value within {r} tiles.",
         better: "Your Games monument grows with the {medal} medal: it now raises land value within {r} tiles.",
         same: "Your Games monument stays as it is: another {medal} doesn't add to it.",
         worse: "You keep your {medal} medal's monument, raising land value within {r} tiles.",

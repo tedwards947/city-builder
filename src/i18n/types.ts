@@ -539,7 +539,7 @@ export interface TranslationSchema {
       notReady: string;
       bidLost: string;
       hasNoRoad: string;
-      lastingWon: { first: string; better: string; same: string; worse: string };
+      lastingWon: { first: string; firstGold: string; better: string; same: string; worse: string };
       monumentFree: string;
       unpause: string;
     };
