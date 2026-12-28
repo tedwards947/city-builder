@@ -19,7 +19,7 @@
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
+import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
 import { villageLacks, monumentMedal } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
 import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, type WalkVenue } from './TrafficData';
@@ -28,7 +28,7 @@ import { hasPlatforms, stationPlatform } from './buildingShapes';
 import { gamesVillage } from './gamesVenues';
 import { eventSeats } from './eventDays';
 import {
-  registerBigEvent, bigEventDebug, bigSessionOn, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
+  registerBigEvent, bigEventDebug, bigSessionOn, sessionIntensity, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
   type BigEventDef, type BigEventState, type BigEventTarget, type SessionTally, type VenueTally, type Medal, type BigEventCause,
 } from './bigEvents';
 
@@ -188,6 +188,9 @@ function judgeVenues(world: World, tally: SessionTally): void {
     const before = j >= 0 ? world.bigEvent!.tallies[j] : undefined;
     tally.strandBase = before && before.judged > 0 ? (before.strandSum ?? 0) / before.judged : -1;
   }
+  const e = world.bigEvent!;
+  if (e.mainShare !== undefined) tally.cutSum = (tally.cutSum ?? 0) + Math.max(0, e.mainShare - mainNetShare(world));
+  const full = sessionIntensity(world) >= 0.999;
   for (const { v, share } of sessionVenues(world, k)) {
     const site = gamesVenue(world, v);
     if (!site) { tally.lost = true; continue; }
@@ -228,13 +231,45 @@ function judgeVenues(world: World, tally: SessionTally): void {
     vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
     vt.seats = cap;
     vt.fillMax = Math.max(vt.fillMax, cap > 0 ? served / cap : 1);
+    if (full) { vt.fillSum = (vt.fillSum ?? 0) + (cap > 0 ? served / cap : 1); vt.fillPasses = (vt.fillPasses ?? 0) + 1; }
   }
 }
 
-/** How much more of the crowd was stranded than when these venues were last used (0 on their first session). */
+/**
+ * How much of the crowd couldn't come for the player's own road cuts: the residents cut off from the main road
+ * network since the bid, or the crowd stranded beyond the last time these venues were used, whichever is more.
+ */
 export function extraStranded(t: SessionTally): number {
-  if (t.strandBase === undefined || t.strandBase < 0 || t.judged === 0) return 0;
-  return Math.max(0, (t.strandSum ?? 0) / t.judged - t.strandBase);
+  if (t.judged === 0) return 0;
+  const strand = t.strandBase === undefined || t.strandBase < 0 ? 0 : Math.max(0, (t.strandSum ?? 0) / t.judged - t.strandBase);
+  return Math.max(strand, (t.cutSum ?? 0) / t.judged);
+}
+
+const netCache = new WeakMap<World, { key: string; share: number }>();
+/** The share of the residents whose homes are on the city's main road network (the one with the most of them). */
+export function mainNetShare(world: World): number {
+  const key = `${world.roadNetVersion}|${world.growthKey()}`;
+  const c = netCache.get(world);
+  if (c && c.key === key) return c.share;
+  const L = world.layers, net = L.roadNet, pop = BALANCE.growth.popPerLevel, { width, height } = world.grid;
+  const by = new Map<number, number>();
+  let all = 0;
+  const { zoned, zonedCount } = world.index;
+  for (let q = 0; q < zonedCount; q++) {
+    const i = zoned[q];
+    if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0 || L.abandoned[i] !== 0) continue;
+    const p = pop[L.devLevel[i]] ?? 0;
+    all += p;
+    const x = i % width;
+    for (const n of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < width * (height - 1) ? i + width : -1]) {
+      if (n >= 0 && L.roadClass[n] !== 0 && net[n] !== 0) { by.set(net[n], (by.get(net[n]) ?? 0) + p); break; }
+    }
+  }
+  let most = 0;
+  for (const v of by.values()) if (v > most) most = v;
+  const share = all > 0 ? most / all : 1;
+  netCache.set(world, { key, share });
+  return share;
 }
 
 /**
@@ -246,7 +281,8 @@ export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: n
   const want = t.wanted > 0 && t.seats > 0 ? Math.min(1, t.wanted / t.seats) : 1;
   const lost = extraStranded(t);
   for (const [k, v] of Object.entries(t.venues ?? {})) {
-    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, v.fillMax / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0 };
+    const filled = v.fillPasses ? (v.fillSum ?? 0) / v.fillPasses : v.fillMax;
+    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, filled / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0 };
   }
   return out;
 }
@@ -368,10 +404,15 @@ export function streetsJammed(world: World): GamesVenue[] {
   for (const v of GAMES_VENUES) {
     if (!gamesVenue(world, v)) continue;
     const ring = ringOfKinds(world, sites.kinds[v], G.jamRing);
-    if (ring.length === 0) continue;
+    if (ring.length === 0 && gamesVenue(world, v)!.gates.length === 0) continue;
+    const jammed = (i: number) => trafficVolume(t, i) - (t.event.volume[i] ?? 0) >= roadCapacity(rc[i]);
     let full = 0;
-    for (const i of ring) if (trafficVolume(t, i) - (t.event.volume[i] ?? 0) >= roadCapacity(rc[i])) full++;
-    if (full / ring.length >= G.alreadyJammed) out.push(v);
+    for (const i of ring) if (jammed(i)) full++;
+    // Or its gates (the 235k city: 4 of the pool's 6 gates jammed before any crowd, 8% of the streets round it).
+    const gates = gamesVenue(world, v)!.gates;
+    let gatesFull = 0;
+    for (const g of gates) if (jammed(g)) gatesFull++;
+    if ((ring.length > 0 && full / ring.length >= G.alreadyJammed) || (gates.length > 0 && gatesFull / gates.length >= 0.5)) out.push(v);
   }
   return out;
 }
@@ -384,6 +425,20 @@ function targets(world: World): BigEventTarget[] {
 }
 
 /** At the start: the pool, the arena and the village not ready are missing (the stadium's absence calls it off before this). */
+/** At the bid: the share of residents on the main road network (the baseline for cuts). */
+function onBid(world: World, state: BigEventState): boolean {
+  state.mainShare = mainNetShare(world);
+  return true;
+}
+
+/** Each session's start: a village that is no longer ready (its power cut, its road gone) counts as missing from now. */
+function onSessionStart(world: World): void {
+  const e = world.bigEvent;
+  if (!e || villageReady(world)) return;
+  e.missing ??= [];
+  if (!e.missing.includes('village')) e.missing.push('village');
+}
+
 function onStart(world: World, state: BigEventState): void {
   const missing: string[] = [];
   for (const v of GAMES_VENUES) if (v !== 'stadium' && gamesVenue(world, v) === null) missing.push(v);
@@ -426,6 +481,8 @@ export const GAMES_DEF: BigEventDef = {
   doorShares,
   heldTiles,
   onStart,
+  onBid,
+  onSessionStart,
   judge: judgeVenues,
   medalOf: gamesSessionMedal,
   causeOf: (tallies) => causeOf(tallies),

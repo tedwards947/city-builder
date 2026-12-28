@@ -7,7 +7,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { walkVenues } from '../sim/TrafficData';
 import { cityPull } from '../sim/leisureTraffic';
@@ -276,6 +276,43 @@ describe('the Herculean Games', () => {
     });
   });
 
+  describe('the review\'s medal tricks', () => {
+    it('a village that stops being ready (its power cut) counts as missing from the next session on', () => {
+      city();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(10);
+      expect(w.bigEvent!.missing).toEqual([]);
+      lacks = ['power'];
+      run(G.sessionTicks + G.breakTicks);
+      expect(w.bigEvent!.session).toBe(1);
+      expect(w.bigEvent!.missing).toEqual(['village']);
+    });
+
+    it('the fill is the mean of the full-crowd passes, not the best one (a reload\'s first pass can read high)', () => {
+      const t: SessionTally = { start: 0, judged: 12, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, medal: null,
+        venues: { aquatics: { crowd: 10, jammed: 0, passes: 12, seats: 55, fillMax: 0.9, fillSum: 7.2, fillPasses: 10 } } };
+      expect(venueStats(t).aquatics!.fill).toBeCloseTo(0.72, 9);   // gold needs 0.75; the best pass alone said 0.9
+    });
+
+    it('cutting a district off the main road network costs the fill, even before the start', () => {
+      city();
+      const nets = () => { w.roadNetDirty = true; new NetworkSystem().update(w); };
+      nets();
+      expect(mainNetShare(w)).toBe(1);
+      bidBigEvent(w, 'games');
+      expect(w.bigEvent!.mainShare).toBe(1);
+      // Before opening: cut the street at x = 46, so the homes east of it (x 47–69) are on a network of their own.
+      expect(w.clearTile(46, ROW)).toBe(true);
+      nets();
+      expect(mainNetShare(w)).toBeCloseTo(36 / 60, 2);
+      startBigEvent(w);
+      run(2 * G.sessionTicks + G.breakTicks);
+      const s = w.bigEvent!.tallies[1];
+      expect(extraStranded(s)).toBeCloseTo(24 / 60, 2);
+      expect(venueStats(s).aquatics!.fill).toBeLessThan(0.75);
+    });
+  });
+
   describe('card helpers', () => {
     it('advice in a break is only about the next session\'s venues, by how each did last time; a station hint needs rail', () => {
       city();
@@ -306,6 +343,16 @@ describe('the Herculean Games', () => {
       // Jam the streets round the pool with everyday traffic.
       const pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!;
       for (let x = pool.tx - 8; x <= pool.tx + 12; x++) { const i = w.grid.idx(x, ROW); if (w.layers.roadClass[i]) t.markets[0].volume[i] = 1e6; }
+      expect(streetsJammed(w)).toContain('aquatics');
+    });
+
+    it('also when everyday traffic jams half a venue\'s gates, the streets round it clear', () => {
+      city();
+      run(FLOW * 2);
+      const t = w.traffic!;
+      for (const m of t.markets) m.volume.fill(0);
+      const pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!;
+      for (const g of w.buildingAccessRoads(pool.tx, pool.ty)) t.markets[0].volume[g] = 1e6;
       expect(streetsJammed(w)).toContain('aquatics');
     });
   });
