@@ -872,6 +872,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       onePerCity: "城市已经有一座了。每座城市只能建一座。",
       lockedBuilding: "居民达到 {n} 人后解锁。",
       noPoliticalCapital: "政治资本不足。",
+      roadLostRefused: "政治资本不足：{n} 位居民将失去最后一条道路。",
+      roadLostRefusedOne: "政治资本不足：{n} 位居民将失去最后一条道路。",
     },
     hud: {
       showTools: "显示工具",
@@ -911,7 +913,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       pcRibbon: "剪彩",
       pcClosing: "关闭它所需",
       rezoneHome: "会拆除这里的住宅（居民：{n}）",
-      roadLost: "住宅将失去最后一条道路（居民：{n}）",
+      roadLost: "{n} 位居民将失去最后一条道路",
+      roadLostOne: "{n} 位居民将失去最后一条道路",
       rezoneShop: "会拆除这里的商铺",
       rezoneFactory: "会拆除这里的工厂",
       inDebt: "负债中 · 建造已锁定",

@@ -205,7 +205,7 @@ export class InputController {
   private readonly getHistory: () => CommandHistory;
   private readonly getTool: () => Tool;
   private readonly onHover: (tile: { tx: number; ty: number }) => void;
-  private readonly onRejected: ((reason: FailReason) => void) | undefined;
+  private readonly onRejected: ((reason: FailReason, at?: { tx: number; ty: number }) => void) | undefined;
   private readonly getRoadMode: () => RoadMode;
   private readonly getZoneMode: () => ZoneMode;
 
@@ -262,7 +262,7 @@ export class InputController {
     getHistory: () => CommandHistory,
     getTool: () => Tool,
     onHover: (tile: { tx: number; ty: number }) => void,
-    onRejected?: (reason: FailReason) => void,
+    onRejected?: (reason: FailReason, at?: { tx: number; ty: number }) => void,
     getRoadMode: () => RoadMode = () => 'manual',
     getZoneMode: () => ZoneMode = () => 'drag',
   ) {
@@ -797,7 +797,7 @@ export class InputController {
       }
       const cmd = commandForTool(tool, tx, ty, this.getWorld(), this.underground, this.markerZoom?.());
       if (!cmd || history.run(cmd)) continue;
-      if (cmd.failReason) { this.onRejected?.(cmd.failReason); continue; }
+      if (cmd.failReason) { this.onRejected?.(cmd.failReason, { tx, ty }); continue; }
       const kept = s.saidReserved ? null : this._reservedFor(world, tool, i);
       if (kept) { s.saidReserved = true; this.onRejected?.(kept); }
     }

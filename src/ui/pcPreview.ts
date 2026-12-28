@@ -90,9 +90,14 @@ export function pcNote(q: PcQuote, world: World): string | undefined {
   return undefined;
 }
 
-/** "Homes would lose their last road (residents: 1,240)", or undefined when the quote cuts no home off. */
-export function roadLostNote(q: PcQuote): string | undefined {
-  return q.roadLost ? t('ui.hud.roadLost', { n: Math.round(q.displacedPopulation).toLocaleString('en-US') }) : undefined;
+/**
+ * "1,240 residents would lose their last road", or undefined when the quote cuts no home off. With `refused`, the
+ * whole reason for a refusal toast: "Not enough political capital: 1,240 residents would lose their last road."
+ */
+export function roadLostNote(q: PcQuote, refused = false): string | undefined {
+  if (!q.roadLost) return undefined;
+  const n = Math.round(q.displacedPopulation), key = refused ? 'ui.toast.roadLostRefused' : 'ui.hud.roadLost';
+  return t(n === 1 ? key + 'One' : key, { n: n.toLocaleString('en-US') });
 }
 
 /**

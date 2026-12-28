@@ -840,7 +840,7 @@ const toolView = new ToolView();
 // (a drag stroke can be refused on every tile it crosses).
 const REJECT_TOAST_MS = 4000;
 const lastRejectToast: Record<string, number> = {};
-function notifyRejected(reason: FailReason): void {
+function notifyRejected(reason: FailReason, at: { tx: number; ty: number } | null = hoverTile): void {
   sfx.refused();
   const now = performance.now();
   if (now - (lastRejectToast[reason] ?? -Infinity) < REJECT_TOAST_MS) return;
@@ -852,7 +852,8 @@ function notifyRejected(reason: FailReason): void {
     return;
   }
   // A bulldoze refused because homes beside the road would lose their last one: say that (the preview marks them).
-  const roadLost = reason === 'politicalCapital' && currentTool === 'bulldoze' && hoverTile ? roadLostNote(pcQuote(state.world, { type: 'bulldoze', tx: hoverTile.tx, ty: hoverTile.ty })) : undefined;
+  // `at` is the tile that was refused (the pointer may have moved on in a drag).
+  const roadLost = reason === 'politicalCapital' && currentTool === 'bulldoze' && at ? roadLostNote(pcQuote(state.world, { type: 'bulldoze', tx: at.tx, ty: at.ty }), true) : undefined;
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
     roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
@@ -874,7 +875,7 @@ const input = new InputController(
   () => state.history,
   () => currentTool,
   (tile) => { hoverTile = tile; if (tile) lastMapTile = tile; },
-  (reason) => notifyRejected(reason),
+  (reason, at) => notifyRejected(reason, at ?? hoverTile),
   () => roadMode,
   () => zoneMode,
 );

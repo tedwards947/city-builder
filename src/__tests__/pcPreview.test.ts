@@ -1,6 +1,6 @@
 import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
-import { hoverPcPreview, pcActionForTool, pcLabel } from '../ui/pcPreview';
+import { hoverPcPreview, pcActionForTool, pcLabel, roadLostNote } from '../ui/pcPreview';
 import { milestoneText } from '../ui/MilestoneBanner';
 import { landWorld, home, homes, residents, displacementCost, TEST_NUISANCE, withoutActionCap } from './pcTestWorld';
 import { CommandHistory } from '../commands/CommandHistory';
@@ -59,12 +59,16 @@ describe('political capital preview at the pointer', () => {
     w.setRoad(5, 5, ROAD_STREET);
     home(w, 5, 4); home(w, 5, 6);
     const p = hoverPcPreview(w, 'bulldoze', { tx: 5, ty: 5 })!;
-    expect(p.note).toBe(`Homes would lose their last road (residents: ${(2 * residents()).toLocaleString('en-US')})`);
+    expect(p.note).toBe(`${(2 * residents()).toLocaleString('en-US')} residents would lose their last road`);
     expect(p.tints).toEqual([{ tx: 5, ty: 4, strength: 1 }, { tx: 5, ty: 6, strength: 1 }]);
     // Refused for lack of PC: the same reason, not only "not enough political capital".
     w.budget.politicalCapital = 0;
     const refused = hoverPcPreview(w, 'bulldoze', { tx: 5, ty: 5 })!;
     expect([refused.ok, refused.note]).toEqual([false, p.note]);
+    // The toast gives the whole reason; one resident reads in the singular.
+    const one = { cost: 5, reward: 0, affordable: false, shortfall: 0, displacedPopulation: 1, parts: [], roadLost: [{ tx: 5, ty: 4 }] };
+    expect([roadLostNote(one), roadLostNote(one, true)]).toEqual(['1 resident would lose their last road', 'Not enough political capital: 1 resident would lose their last road.']);
+    expect(roadLostNote({ ...one, displacedPopulation: 1240 }, true)).toBe('Not enough political capital: 1,240 residents would lose their last road.');
     // The home under the bulldozer itself is a plain displacement: no road is lost.
     expect(hoverPcPreview(w, 'bulldoze', { tx: 5, ty: 4 })!.note).not.toBe(p.note);
     // A home with another road beside it keeps one: nothing to say.
