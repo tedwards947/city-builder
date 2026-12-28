@@ -5,7 +5,9 @@ import { gamesView, sessionWhy } from '../ui/gamesView';
 import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
-import '../sim/games';
+import { gamesVenue } from '../sim/games';
+import { BUILDING_STADIUM, BUILDING_STATION } from '../sim/constants';
+import { landWorld } from './pcTestWorld';
 import { t } from '../i18n';
 
 setBigEventDebug(true);
@@ -54,5 +56,34 @@ describe('the Games card', () => {
     expect(v.lines[0]).toEqual({ text: t('ui.games.next', { name: t('ui.games.session.s2'), s: 50 }), lead: true });
     expect(v.lines.at(-1)!.medals).toEqual(['silver']);
     expect(v.after!.at(-1)).toMatchObject({ medals: ['silver'] });   // one venue missing: silver at best
+  });
+
+  it('suggests a station for a jam only where one can go and none is', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
+    expect(w.placeBuilding(22, 20, BUILDING_STADIUM)).toBe(true);
+    const jammed = tally({ crowd: 100, jammed: 30, fill: 0.9 }, 'silver');
+    w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, missing: [], tallies: [jammed, jammed, jammed, { ...jammed, start: -1, medal: null }] };
+    const fix = () => gamesView(w)!.lines.find((l) => l.fix)?.text;
+    expect(gamesVenue(w, 'stadium')).not.toBeNull();
+    expect(fix()).toBeUndefined();   // no line in reach
+    for (let x = 20; x <= 30; x++) expect(w.layTrack(x, 30)).toBe(true);
+    expect(fix()).toBe(t('ui.games.hint.jam', { venue: t('ui.games.late.stadium') }));
+    expect(w.placeBuilding(24, 30, BUILDING_STATION, 0)).toBe(true);
+    expect(fix()).toBeUndefined();   // it has one
+  });
+
+  it('after the finals, sends the player to the closing at the stadium, not back to the pool', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
+    expect(w.placeBuilding(22, 20, BUILDING_STADIUM)).toBe(true);
+    const fine = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
+    const badPool: SessionTally = { ...fine, medal: 'bronze', venues: { aquatics: { crowd: 100, jammed: 60, passes: 1, seats: 100, fillMax: 1 } } };
+    w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, missing: [], tallies: [fine, badPool, badPool, { ...fine, start: -1, medal: null }] };
+    const v = gamesView(w)!;
+    expect(v.lines.some((l) => l.fix)).toBe(false);
+    expect(v.button?.label).toBe(t('ui.games.showVenue.stadium'));
   });
 });

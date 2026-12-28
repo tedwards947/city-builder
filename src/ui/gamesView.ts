@@ -8,6 +8,7 @@ import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, 
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
 import { gamesResult, gamesSessionMedal, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
 import { eventOn } from '../sim/eventDays';
+import { hasPlatforms, stationPlatform } from '../sim/buildingShapes';
 import { pcAmount } from './pcFormat';
 import { t } from '../i18n';
 
@@ -142,6 +143,18 @@ function sessionJamOf(tally: SessionTally): number {
   return crowd > 0 ? vs.reduce((s, v) => s + v.jammed, 0) / crowd : 0;
 }
 
+/** Track within walking distance of a venue's gates, and no station there yet (the walk as TransitSystem links it). */
+function roomForStation(world: World, v: GamesVenue): boolean {
+  const gates = gamesVenue(world, v)?.gates ?? [], W = world.grid.width, H = world.grid.height, walk = BALANCE.leisure.event.walk.tiles;
+  const near = (tx: number, ty: number) => gates.some((g) => Math.abs(g % W - tx) + Math.abs(Math.floor(g / W) - ty) <= walk);
+  if (world.buildings.some((b) => (hasPlatforms(b.kind) || stationPlatform(b.kind, 0).length > 0) && near(b.tx, b.ty))) return false;
+  return gates.some((g) => {
+    for (let y = Math.max(0, Math.floor(g / W) - walk); y <= Math.min(H - 1, Math.floor(g / W) + walk); y++)
+      for (let x = Math.max(0, g % W - walk); x <= Math.min(W - 1, g % W + walk); x++) if (world.layers.rail[y * W + x] && near(x, y)) return true;
+    return false;
+  });
+}
+
 /**
  * One thing worth doing in the break before session `next`: about the latest session that used the same venues, so the
  * hint is about where the crowd is going. Nothing when that went well, or when there has been none yet.
@@ -152,7 +165,10 @@ function hint(world: World, tallies: readonly SessionTally[], next: number): Gam
     if (!sessionVenues(world, k).some((x) => going.includes(x.v))) continue;
     const why = sessionWhy(tallies[k]);
     if (why.key === 'gold' || why.key === 'lost' || !why.venue || !going.includes(why.venue)) return null;
-    return { text: t('ui.games.hint.' + why.key, { venue: venueName(why.venue) }), fix: true, button: showVenue(world, why.venue) };
+    // A jam's fix is a station (wider streets barely help in a break): worth saying only where one can go and none is.
+    if (why.key === 'jam' && !roomForStation(world, why.venue)) return null;
+    const venue = why.key === 'jam' ? t('ui.games.late.' + why.venue) : venueName(why.venue);
+    return { text: t('ui.games.hint.' + why.key, { venue }), fix: true, button: showVenue(world, why.venue) };
   }
   return null;
 }

@@ -480,7 +480,7 @@ export interface TranslationSchema {
       best: string;
       bestLate: string;
       bestLateMany: string;
-      late: { aquatics: string; arena: string; village: string };
+      late: { stadium: string; aquatics: string; arena: string; village: string };
       noStadium: string;
       trains: string;
       now: string;

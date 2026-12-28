@@ -786,6 +786,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       bestLate: "如果{what}没能按时完工，最好只能拿到{medal}。",
       bestLateMany: "如果缺的建筑没能按时完工，最好只能拿到{medal}。",
       late: {
+        stadium: "足球场",
         aquatics: "水上中心",
         arena: "体育馆",
         village: "运动员村",
@@ -807,7 +808,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         jam: "街道拥堵 {pct}，最严重的是{venue}（{medal}要求不超过 {max}）。",
       },
       hint: {
-        jam: "试试在{venue}旁建一座车站。",
+        jam: "在{venue}旁建一座车站：下一场就能生效。",
         fill: "给{venue}再接一条道路。",
         stuck: "给去{venue}的人群一条两旁没有住宅的路。",
       },

@@ -599,6 +599,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       bestLate: "{what}が期限に間に合わないと、最高でも{medal}です。",
       bestLateMany: "足りない建物が期限に間に合わないと、最高でも{medal}です。",
       late: {
+        stadium: "スタジアム",
         aquatics: "水泳センター",
         arena: "アリーナ",
         village: "選手村",
@@ -620,7 +621,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         jam: "道路の渋滞{pct}、最もひどいのは{venue}（{medal}は{max}以下）。",
       },
       hint: {
-        jam: "{venue}のそばに駅を建ててみよう。",
+        jam: "{venue}のそばに駅を建てよう。次の回から効きます。",
         fill: "{venue}への道をもう1本つなごう。",
         stuck: "{venue}へ向かう人に、住宅のない道を用意しよう。",
       },

@@ -597,6 +597,7 @@ export const en: TranslationSchema = {
       bestLate: "If {what} isn't ready in time, the best you can get is {medal}.",
       bestLateMany: "If what's missing isn't ready in time, the best you can get is {medal}.",
       late: {
+        stadium: "the stadium",
         aquatics: "the aquatics center",
         arena: "the arena",
         village: "the village",
@@ -618,7 +619,7 @@ export const en: TranslationSchema = {
         jam: "Streets {pct} jammed, worst at the {venue} ({medal} needs {max} or less).",
       },
       hint: {
-        jam: "Try a station by the {venue}.",
+        jam: "Build a station by {venue}: it counts from the next session.",
         fill: "Add another road to the {venue}.",
         stuck: "Give the {venue} crowd a road with no homes on it.",
       },
