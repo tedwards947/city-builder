@@ -3,7 +3,7 @@
 // offers when the player opens it (cached until the map changes); a route the player chose is kept as its tiles.
 //
 // A route is a loop of road tiles that starts and ends at one point (the start/finish). It may run on streets,
-// avenues and highways at grade in the biggest connected part of the road network: never on a bridge, a level
+// avenues and highways at grade (the finder keeps to the biggest connected part; a drawn route may use any): never on a bridge, a level
 // crossing, or within 2 road tiles of a hospital's or fire station's door.
 //
 // Finding them: from a start (the wide road nearest the middle of the residents), for each length (short 60,
@@ -107,15 +107,30 @@ export interface MarathonRoute {
   score: number;
 }
 
-/** Why a route may not use a tile: no road, a freeway, a bridge, a level crossing, by a hospital's or fire station's door, or off the main network. */
+/**
+ * Why a route may not use a tile: no road, a freeway, a bridge, a level crossing, by a hospital's or fire station's door,
+ * or no road link to the city at all.
+ */
 export type RoadRefusal = 'noRoad' | 'freeway' | 'bridge' | 'crossing' | 'service' | 'apart';
 
-/** Road tiles a route may use: the biggest connected part of the at-grade roads, minus bridges, level crossings and service doors. */
-function usableRoads(world: World): Uint8Array {
+/** The usable roads and the pieces bridges, level crossings and service doors cut them into. */
+interface Usable {
+  ok: Uint8Array;
+  /** Per usable tile, its piece (−1 elsewhere); `size` is each piece's tiles, `main` the biggest. */
+  part: Int32Array; size: number[]; main: number;
+  /** 1 by a hospital's or fire station's door. */
+  door: Uint8Array;
+}
+
+/**
+ * Road tiles a route may use: the at-grade roads, minus level crossings and service doors, on any piece with a road
+ * link (over bridges, crossings or freeways too) to the biggest one. A loop stays on one piece.
+ */
+function usableRoads(world: World): Usable {
   const { width: W, height: H } = world.grid, N = W * H, L = world.layers;
   const rc = L.roadClass;
   const isRoad = (i: number) => rc[i] === ROAD_STREET || rc[i] === ROAD_AVENUE || rc[i] === ROAD_HIGHWAY;
-  const ok = new Uint8Array(N);
+  const ok = new Uint8Array(N), door = new Uint8Array(N);
   const { roads, roadCount } = world.index;
   for (let k = 0; k < roadCount; k++) {
     const i = roads[k];
@@ -126,27 +141,43 @@ function usableRoads(world: World): Uint8Array {
     const base = serviceBaseKind(b.kind);
     if (base !== BUILDING_FIRE && base !== BUILDING_HOSPITAL) continue;
     let front = world.buildingAccessRoads(b.tx, b.ty);
-    for (const r of front) ok[r] = 0;
+    for (const r of front) { ok[r] = 0; door[r] = 1; }
     for (let s = 0; s < R.serviceClear; s++) {
       const next: number[] = [];
-      for (const c of front) forNeighbours(c, W, H, (n) => { if (ok[n] && rc[n] !== ROAD_NONE) { ok[n] = 0; next.push(n); } });
+      for (const c of front) forNeighbours(c, W, H, (n) => { if (ok[n] && rc[n] !== ROAD_NONE) { ok[n] = 0; door[n] = 1; next.push(n); } });
       front = next;
     }
   }
-  // Only the biggest connected part.
-  const comp = new Int32Array(N).fill(-1);
-  let best = -1, bestSize = 0, id = 0;
+  const part = new Int32Array(N).fill(-1), size: number[] = [];
+  let main = -1;
   const stack: number[] = [];
   for (let k = 0; k < roadCount; k++) {
     const i = roads[k];
-    if (!ok[i] || comp[i] >= 0) continue;
-    let n = 0; comp[i] = id; stack.push(i);
-    while (stack.length) { const c = stack.pop()!; n++; forNeighbours(c, W, H, (m) => { if (ok[m] && comp[m] < 0) { comp[m] = id; stack.push(m); } }); }
-    if (n > bestSize) { bestSize = n; best = id; }
-    id++;
+    if (!ok[i] || part[i] >= 0) continue;
+    const id = size.length;
+    let n = 0; part[i] = id; stack.push(i);
+    while (stack.length) { const c = stack.pop()!; n++; forNeighbours(c, W, H, (m) => { if (ok[m] && part[m] < 0) { part[m] = id; stack.push(m); } }); }
+    size.push(n);
+    if (main < 0 || n > size[main]) main = id;
   }
-  for (let k = 0; k < roadCount; k++) { const i = roads[k]; if (ok[i] && comp[i] !== best) ok[i] = 0; }
-  return ok;
+  if (size.length > 1) {
+    // Pieces with no road link to the biggest are no part of the city. Any road tile links, and so does a freeway
+    // (the road network's pieces, L.roadNet).
+    const all = new Int32Array(N).fill(-1);
+    let groups = 0;
+    for (let k = 0; k < roadCount; k++) {
+      const i = roads[k];
+      if (rc[i] === ROAD_NONE || all[i] >= 0) continue;
+      all[i] = groups; stack.push(i);
+      while (stack.length) { const c = stack.pop()!; forNeighbours(c, W, H, (m) => { if (rc[m] !== ROAD_NONE && all[m] < 0) { all[m] = groups; stack.push(m); } }); }
+      groups++;
+    }
+    const linked = new Set<number>(), nets = new Set<number>();
+    for (let k = 0; k < roadCount; k++) { const i = roads[k]; if (part[i] === main) { linked.add(all[i]); if (L.roadNet[i]) nets.add(L.roadNet[i]); } }
+    for (let k = 0; k < roadCount; k++) { const i = roads[k]; if (all[i] >= 0 && nets.has(L.roadNet[i])) linked.add(all[i]); }
+    for (let k = 0; k < roadCount; k++) { const i = roads[k]; if (ok[i] && !linked.has(all[i])) { ok[i] = 0; part[i] = -1; } }
+  }
+  return { ok, part, size, main, door };
 }
 
 function forNeighbours(i: number, W: number, H: number, f: (n: number) => void): void {
@@ -217,6 +248,7 @@ class Search {
 
 export interface Ctx {
   world: World; W: number; H: number; N: number;
+  part: Int32Array; size: number[]; main: number; door: Uint8Array;
   ok: Uint8Array; cost: Float32Array; pop: Float32Array; total: number;
   industryAt: Uint8Array;   // per tile: 1 within industryReach of a built industrial lot
   waterAt: Uint8Array;      // per tile: 1 within waterReach of water (a land road with a view)
@@ -229,7 +261,7 @@ export interface Ctx {
 
 function context(world: World): Ctx | null {
   const { width: W, height: H } = world.grid, N = W * H, L = world.layers;
-  const ok = usableRoads(world);
+  const { ok, part, size, main, door } = usableRoads(world);
   const pp = BALANCE.growth.popPerLevel as Record<number, number>;
   const pop = new Float32Array(N);
   const homes: number[] = [];
@@ -282,7 +314,7 @@ function context(world: World): Ctx | null {
   let any = false;
   for (let i = 0; i < N && !any; i++) if (ok[i]) any = true;
   if (!any) return null;
-  return { world, W, H, N, ok, cost, pop, total, industryAt, waterAt, sightAt, scenicAt, sights, search: new Search(N), homes };
+  return { world, W, H, N, ok, part, size, main, door, cost, pop, total, industryAt, waterAt, sightAt, scenicAt, sights, search: new Search(N), homes };
 }
 
 /**
@@ -321,6 +353,22 @@ export function roadRefusal(world: World, i: number): RoadRefusal | null {
   return 'apart';
 }
 
+/** What keeps a route from getting from usable tile `a` to `b` on another piece: a station's door if that alone does, else a bridge, crossing or freeway. */
+export function separatedBy(c: Ctx, a: number, b: number): 'across' | 'acrossService' {
+  const rc = c.world.layers.roadClass;
+  const reaches = (doors: boolean): boolean => {
+    const seen = new Uint8Array(c.N), stack = [a];
+    seen[a] = 1;
+    while (stack.length) {
+      const t = stack.pop()!;
+      if (t === b) return true;
+      forNeighbours(t, c.W, c.H, (m) => { if (!seen[m] && rc[m] !== ROAD_NONE && (doors || !c.door[m])) { seen[m] = 1; stack.push(m); } });
+    }
+    return false;
+  };
+  return !reaches(false) && reaches(true) ? 'acrossService' : 'across';
+}
+
 /** A course's scenery: tiles by a sight of scenicTiles or more (a park, landmark, stadium, the fairground) or water, and tiles beside industry. */
 export function courseScenery(c: Ctx, tiles: readonly number[]): { scenic: number[]; industrial: number[]; score: number } {
   const scenic: number[] = [], industrial: number[] = [];
@@ -341,7 +389,7 @@ function starts(c: Ctx): number[] {
   const nearest = (px: number, py: number, wide: boolean): number => {
     let best = -1, bd = Infinity;
     for (let i = 0; i < c.N; i++) {
-      if (!ok[i] || (wide && rc[i] === ROAD_STREET)) continue;
+      if (!ok[i] || c.part[i] !== c.main || (wide && rc[i] === ROAD_STREET)) continue;   // the finder keeps to the biggest piece
       const d = (i % W - px) ** 2 + (Math.floor(i / W) - py) ** 2;
       if (d < bd) { bd = d; best = i; }
     }

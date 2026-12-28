@@ -36,7 +36,7 @@
 ## 1. Finding three routes
 A route is a loop of road tiles that starts and ends at one point.
 
-**Where it may run:** streets, avenues and highways on the biggest connected part of the road network. Never on a bridge, a level crossing, a freeway, or within 2 tiles of a hospital's or fire station's door.
+**Where it may run:** streets, avenues and highways. The finder keeps to the biggest connected part; a drawn route may use any part with a road link to the city and at least 50 tiles (the first point chooses it, and the loop stays on it). Never on a bridge, a level crossing, a freeway, or within 2 tiles of a hospital's or fire station's door.
 
 **How:**
 - The start is the wide road nearest the middle of the population.

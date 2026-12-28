@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BUILDING_PARK, BUILDING_MID_PARK } from '../sim/constants';
+import { ROAD_AVENUE, ROAD_STREET, ZONE_R, ZONE_C, ZONE_I, BUILDING_HOSPITAL, BUILDING_PARK, BUILDING_MID_PARK, TERRAIN_WATER } from '../sim/constants';
 import { bidBigEvent, bigEventDef, setBigEventDebug, tickBigEvents } from '../sim/bigEvents';
 import { MARATHON, marathonView, setMarathonChoosing, lengthMult, sceneryMult, routePrize, loadMult, drawnPrize, busyMult } from '../sim/marathon';
 import { MARATHON_DRAW, joinPoints, snapPoint, addDraftPoint, moveDraftPoint, removeDraftPoint, undoDraft, clearDraft, clearDraftPoints, canUndoDraft, setDraftDrag, setDraftFlash, draftPoints, drawnRoute, suggestDraft, sizeOfLength } from '../sim/marathonDraw';
@@ -40,6 +40,50 @@ const square = (x: number, y: number, n: number) => [at(x, y), at(x + n * STEP, 
 // Live since 2026-12-27: no ?debug=true needed.
 beforeEach(() => setBigEventDebug(false));
 afterEach(() => setBigEventDebug(false));
+
+describe('marathon: a district across a bridge', () => {
+  /** Water along row 48 cuts the town in two; one avenue bridges it. North is the smaller part. */
+  function river(): void {
+    town();
+    for (let x = 0; x < SIZE; x++) for (let y = 43; y <= 47; y++) { w.layers.terrain[at(x, y)] = TERRAIN_WATER; w.setRoad(x, y, 0); }
+    for (let y = 43; y <= 47; y++) w.setRoad(6, y, ROAD_AVENUE);
+    transit = new TransitSystem();
+  }
+
+  it('takes a route on either side, chosen by the first point, and says why the two can\'t be joined', () => {
+    river();
+    const c = routeContext(w)!;
+    const north = [at(18, 6), at(42, 6), at(42, 30), at(18, 30)], south = at(30, 66);
+    expect(c.part[north[0]]).not.toBe(c.part[south]);
+    expect(joinPoints(w, north).ok).toBe(true);
+    expect(joinPoints(w, [at(18, 54), at(42, 54), at(42, 78), at(18, 78)]).ok).toBe(true);
+    expect(joinPoints(w, [north[0], south])).toMatchObject({ ok: false, refusal: 'across', refusedPoint: 1 });
+    expect(addDraftPoint(w, north[0]).ok).toBe(true);
+    expect(addDraftPoint(w, south)).toEqual({ ok: false, refusal: 'across' });
+    expect(snapPoint(w, at(6, 45))).toEqual({ refusal: 'bridge' });
+    clearDraft(w);
+    // The only point moves where it likes.
+    addDraftPoint(w, north[0]);
+    expect(moveDraftPoint(w, 0, south).ok).toBe(true);
+    clearDraft(w);
+  });
+
+  it('keeps the finder to the biggest piece', () => {
+    river();
+    const c = routeContext(w)!;
+    for (const r of findMarathonRoutes(w)) for (const t of r.tiles) expect(c.part[t]).toBe(c.main);
+  });
+
+  it('says a stretch too small for a loop is that, not cut off from the city', () => {
+    river();
+    for (let y = 30; y <= 42; y++) w.setRoad(90, y, 0);
+    for (let x = 0; x <= 90; x++) w.setRoad(x, 2, 0);
+    // A short street of its own past one more bridge.
+    for (let y = 43; y <= 47; y++) w.setRoad(54, y, ROAD_AVENUE);
+    for (let y = 48; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (x !== 54 || y > 58) w.setRoad(x, y, 0);
+    expect(snapPoint(w, at(54, 52))).toEqual({ refusal: 'small' });
+  });
+});
 
 describe('marathon: the drawn route', () => {
   it('joins the points into a closed loop by the quickest way, from the first point', () => {
