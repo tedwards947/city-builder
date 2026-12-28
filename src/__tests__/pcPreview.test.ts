@@ -1,6 +1,6 @@
 import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
-import { hoverPcPreview, pcActionForTool, pcLabel, roadLostNote } from '../ui/pcPreview';
+import { hoverPcPreview, pcActionForTool, pcLabel, roadLostNote, strokeRoadLostPreview } from '../ui/pcPreview';
 import { milestoneText } from '../ui/MilestoneBanner';
 import { landWorld, home, homes, residents, displacementCost, TEST_NUISANCE, withoutActionCap } from './pcTestWorld';
 import { CommandHistory } from '../commands/CommandHistory';
@@ -69,6 +69,9 @@ describe('political capital preview at the pointer', () => {
     const one = { cost: 5, reward: 0, affordable: false, shortfall: 0, displacedPopulation: 1, parts: [], roadLost: [{ tx: 5, ty: 4 }] };
     expect([roadLostNote(one), roadLostNote(one, true)]).toEqual(['1 resident would lose their last road', 'Not enough political capital: 1 resident would lose their last road.']);
     expect(roadLostNote({ ...one, displacedPopulation: 1240 }, true)).toBe('Not enough political capital: 1,240 residents would lose their last road.');
+    // A bulldozer stroke that has already taken the road (touch: waiting for ✓ or ✗): the same tag from the stroke's tally.
+    const tag = strokeRoadLostPreview({ tiles: [{ tx: 5, ty: 4 }, { tx: 5, ty: 6 }], residents: 40, pc: 126, at: { tx: 5, ty: 5 } });
+    expect([tag.label, tag.note, tag.ok, tag.tints.length, tag.at]).toEqual(['◆ 126', '40 residents would lose their last road', true, 2, { tx: 5, ty: 5 }]);
     // The home under the bulldozer itself is a plain displacement: no road is lost.
     expect(hoverPcPreview(w, 'bulldoze', { tx: 5, ty: 4 })!.note).not.toBe(p.note);
     // A home with another road beside it keeps one: nothing to say.

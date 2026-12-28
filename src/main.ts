@@ -90,7 +90,7 @@ import { pcCap, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
 import { HudCollapse } from './ui/hudCollapse';
-import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance, roadLostNote } from './ui/pcPreview';
+import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance, roadLostNote, strokeRoadLostPreview } from './ui/pcPreview';
 import { MilestoneBanner } from './ui/MilestoneBanner';
 import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
@@ -1851,6 +1851,9 @@ function runFrame(now: number): void {
     if (pcPreview?.money && kind !== undefined && isFreewayPiece(kind)) pcPreview.upkeep = upkeepPerDayText(buildingUpkeep(kind) * BALANCE.ticksPerDay);
   }
   if (landscape) pcPreview = null;
+  // The bulldozer's stroke has taken homes' last road (the roads are gone, so the hover quote is empty): say what it cost and mark the homes, until ✓ or ✗ on touch.
+  const strokeLost = currentTool === 'bulldoze' ? input.strokeRoadLost : null;
+  if (strokeLost) pcPreview = strokeRoadLostPreview(strokeLost);
   // Annexing: a tool held over land the city has not bought is refused there. The renderer turns those tiles red;
   // the tag says why (owner 2026-12-12).
   const ownedTiles = ownedMask(state.world);

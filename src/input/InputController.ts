@@ -196,6 +196,8 @@ interface Stroke {
   planned: boolean;         // the freeway tool: nothing is laid while dragging; the whole plan is laid on release
   trail: TilePos[];         // the freeway tool: the tiles the pointer has been on, in order (the plan's jog follows it)
   released: boolean;        // touch: the finger is up and the stroke waits for ✓ (confirmAim) or ✗ (cancelAim)
+  // The bulldozer: homes this stroke has left without a road, their residents, and the PC the stroke has cost so far.
+  roadLost: { tiles: TilePos[]; residents: number; pc: number };
 }
 
 export class InputController {
@@ -559,6 +561,15 @@ export class InputController {
   }
 
   /**
+   * The bulldozer's stroke, painting or waiting for ✓, has taken some homes' last road: those homes, their residents,
+   * the PC the stroke has cost, and where the stroke is now. The roads are already gone, so no hover quote can say it.
+   */
+  get strokeRoadLost(): { tiles: readonly TilePos[]; residents: number; pc: number; at: TilePos } | null {
+    const s = this.stroke;
+    return s && s.roadLost.tiles.length > 0 ? { ...s.roadLost, at: s.last } : null;
+  }
+
+  /**
    * A stroke is being painted or waits for ✓: its tiles are in the city but may yet be taken back, so whatever
    * judges what has been built (the tutorial) should wait.
    */
@@ -708,6 +719,7 @@ export class InputController {
       planned,
       trail: [tile],
       released: false,
+      roadLost: { tiles: [], residents: 0, pc: 0 },
     };
     if (planned) return;
     if (landscape) this._brush([tile]); else this._paintTiles([tile]);
@@ -796,7 +808,12 @@ export class InputController {
         if (world.layers.zone[i] === zone) continue;
       }
       const cmd = commandForTool(tool, tx, ty, this.getWorld(), this.underground, this.markerZoom?.());
-      if (!cmd || history.run(cmd)) continue;
+      if (!cmd) continue;
+      if (history.run(cmd)) {
+        const q = cmd instanceof BulldozeCommand ? cmd.pcQuoted : null;
+        if (q) { s.roadLost.pc += q.cost; if (q.roadLost) { s.roadLost.tiles.push(...q.roadLost); s.roadLost.residents += q.displacedPopulation; } }
+        continue;
+      }
       if (cmd.failReason) { this.onRejected?.(cmd.failReason, { tx, ty }); continue; }
       const kept = s.saidReserved ? null : this._reservedFor(world, tool, i);
       if (kept) { s.saidReserved = true; this.onRejected?.(kept); }

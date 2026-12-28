@@ -95,9 +95,18 @@ export function pcNote(q: PcQuote, world: World): string | undefined {
  * whole reason for a refusal toast: "Not enough political capital: 1,240 residents would lose their last road."
  */
 export function roadLostNote(q: PcQuote, refused = false): string | undefined {
-  if (!q.roadLost) return undefined;
-  const n = Math.round(q.displacedPopulation), key = refused ? 'ui.toast.roadLostRefused' : 'ui.hud.roadLost';
+  return q.roadLost ? roadLostText(q.displacedPopulation, refused) : undefined;
+}
+
+/** The same line for a count of residents (a bulldozer stroke's tally). */
+export function roadLostText(residents: number, refused = false): string {
+  const n = Math.round(residents), key = refused ? 'ui.toast.roadLostRefused' : 'ui.hud.roadLost';
   return t(n === 1 ? key + 'One' : key, { n: n.toLocaleString('en-US') });
+}
+
+/** The tag for a bulldozer stroke that has taken homes' last road: what it has cost, how many residents, and the homes to mark. */
+export function strokeRoadLostPreview(lost: { tiles: readonly { tx: number; ty: number }[]; residents: number; pc: number; at: { tx: number; ty: number } }): PcPreview {
+  return { at: lost.at, rings: [], tints: lost.tiles.map(p => ({ tx: p.tx, ty: p.ty, strength: 1 })), label: PC_SYMBOL + ' ' + pcAmount(lost.pc), ok: true, note: roadLostText(lost.residents), warning: true };
 }
 
 /**
