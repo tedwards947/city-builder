@@ -105,8 +105,31 @@ export function mergeLot(world: World, tx: number, ty: number, force = false, sh
     world.lotStreak[i] = 0;
     world.grid.markDirty(i % width, (i - (i % width)) / width);
   }
+  if (L.zone[tiles[0]] !== ZONE_I) {
+    let list = recent.get(world);
+    if (!list) { list = []; recent.set(world, list); }
+    list.push({ tick: world.tick, x: tx, y: ty });
+  }
   world.events.emit('lotMerged', { tx, ty, zone: L.zone[tiles[0]], shape });
   return true;
+}
+
+// DRAFT: the towers of the last game year, for the area cap (BALANCE.lots.downtown.areaCap). Not saved yet: a real
+// version keeps it in the save, or a reload forgets the year's towers.
+const recent = new WeakMap<World, { tick: number; x: number; y: number }[]>();
+
+/** Whether the 16×16 (downtown.areaSize) round the block at (tx, ty) has had areaCap new home or shop towers in the last game year. */
+export function areaFull(world: World, tx: number, ty: number): boolean {
+  const cfg = BALANCE.lots.downtown, list = recent.get(world);
+  if (!list || !(cfg.areaCap > 0)) return false;
+  const since = world.tick - 360 * BALANCE.ticksPerDay, h = cfg.areaSize / 2;
+  let n = 0;
+  for (let k = list.length - 1; k >= 0; k--) {
+    const m = list[k];
+    if (m.tick < since) { list.splice(0, k + 1); break; }
+    if (Math.abs(m.x - tx) < h && Math.abs(m.y - ty) < h) n++;
+  }
+  return n >= cfg.areaCap;
 }
 
 /** The other tiles of the merged lot that tile `i` is part of; empty for an ordinary tile. For commands to snapshot before they change `i`. */
@@ -196,7 +219,7 @@ export interface JobsNearby {
   top: number;
   /** The median over the city's developed, occupied home and shop lots. */
   median: number;
-  /** Downtown (BALANCE.lots.downtown): busy stations' worth in reach of each tile, and the land value a lot needs; null while off or with no station. */
+  /** Downtown (BALANCE.lots.downtown): stations in use in reach of each tile, and the land value a lot needs; null while off or with no station. */
   downtown: { score: Float32Array; landBar: number } | null;
 }
 
@@ -255,31 +278,35 @@ export function jobsNearby(world: World): JobsNearby {
 const scoreCache = new WeakMap<World, { key: string; score: Float32Array | null }>();
 
 /**
- * Busy stations' worth in reach of every tile (BALANCE.lots.downtown): each station with a road adds
- * min(1, boardings ÷ busyRiders) to every tile within `radius` (manhattan) of its tiles. Null when off or when no
- * station has riders. Worked out again after a traffic pass or a change of track.
+ * Stations in use in reach of every tile (BALANCE.lots.downtown): a station with a road and any riders counts, but
+ * not one closer than `apart` (manhattan, anchor to anchor) to a station already counted, so stations side by side
+ * are one. Each counted station adds 1 to every tile within `radius` (manhattan) of its tiles. Null when off or with
+ * no station in use. Worked out again after a traffic pass or a change of track.
  */
 export function downtownScore(world: World): Float32Array | null {
   const cfg = BALANCE.lots.downtown, d = world.traffic;
   if (!(cfg.chanceMult > 1) || !d || d.rail.stations.length === 0) return null;
-  const key = `${d.version}:${world.railVersion}:${cfg.radius}:${cfg.busyRiders}`;
+  const key = `${d.version}:${world.railVersion}:${cfg.radius}:${cfg.apart}`;
   const hit = scoreCache.get(world);
   if (hit && hit.key === key) return hit.score;
   const { width, height } = world.grid, r = Math.floor(cfg.radius);
   let score: Float32Array | null = null;
+  const kept: number[] = [];
   for (const s of d.rail.stations) {
     if (s.roads.length === 0 || !(s.boardings > 0)) continue;
-    const w = Math.min(1, s.boardings / Math.max(1e-9, cfg.busyRiders));
+    const sx = s.anchor % width, sy = (s.anchor - sx) / width;
+    if (kept.some((a) => Math.abs(a % width - sx) + Math.abs((a - (a % width)) / width - sy) < cfg.apart)) continue;
+    kept.push(s.anchor);
     score ??= new Float32Array(width * height);
     // Each tile once per station, however many of its tiles reach it.
     const seen = new Set<number>();
-    for (const i of world.buildingTilesAt(s.anchor % width, (s.anchor - (s.anchor % width)) / width)) {
+    for (const i of world.buildingTilesAt(sx, sy)) {
       const x = i % width, y = (i - x) / width;
       for (let dy = -r; dy <= r; dy++) {
         const yy = y + dy;
         if (yy < 0 || yy >= height) continue;
         const reach = r - Math.abs(dy);
-        for (let xx = Math.max(0, x - reach); xx <= Math.min(width - 1, x + reach); xx++) { const t = yy * width + xx; if (!seen.has(t)) { seen.add(t); score[t] += w; } }
+        for (let xx = Math.max(0, x - reach); xx <= Math.min(width - 1, x + reach); xx++) { const t = yy * width + xx; if (!seen.has(t)) { seen.add(t); score[t] += 1; } }
       }
     }
   }
@@ -306,14 +333,14 @@ function downtownOf(world: World): { score: Float32Array; landBar: number } | nu
   return { score, landBar };
 }
 
-/** Busy stations' worth at lot `i` if it is downtown (a home or shop on high enough land, enough stations in reach), else 0. */
+/** Stations in reach of lot `i` if it is downtown (a home or shop on high enough land, enough stations in reach), else 0. */
 export function downtownAt(world: World, i: number, jobs: JobsNearby): number {
   const dt = jobs.downtown;
   if (!dt) return 0;
   const L = world.layers;
   if (L.zone[i] !== ZONE_R && L.zone[i] !== ZONE_C) return 0;
   const s = dt.score[i];
-  return s >= BALANCE.lots.downtown.minScore && L.landValue[i] >= dt.landBar ? s : 0;
+  return s >= BALANCE.lots.downtown.minStations && L.landValue[i] >= dt.landBar ? s : 0;
 }
 
 /** Whether something `test` accepts lies within `radius` tiles of tile `i` (a square). */
@@ -411,7 +438,9 @@ function blockDowntown(world: World, tiles: readonly number[], jobs: JobsNearby 
   let s = Infinity;
   for (const t of tiles) s = Math.min(s, downtownAt(world, t, jobs));
   if (!(s > 0)) return { gap: cfg.spacing, mult: 1 };
-  return { gap: dt.spacing, mult: 1 + (dt.chanceMult - 1) * Math.min(1, s / Math.max(1e-9, dt.fullStations)) };
+  // Some of the speed-up at minStations, all of it at fullStations.
+  const span = Math.max(1, dt.fullStations - dt.minStations + 1);
+  return { gap: dt.spacing, mult: 1 + (dt.chanceMult - 1) * Math.min(1, (s - dt.minStations + 1) / span) };
 }
 
 /**

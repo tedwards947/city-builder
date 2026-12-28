@@ -1315,12 +1315,13 @@ export const BALANCE = {
     parkRadius: 2,         // or within this of a park …
     waterRadius: 3,        // … or this of water, while at or above the city's median for jobs nearby
     // Downtown (owner, 2026-12-28: "an area of really dense train stations and high land value ... faster
-    // uplevelling"). A home or shop lot within `radius` tiles (manhattan) of stations with riders, on land worth at
-    // least the city's `landShare` point among its top-level homes and shops, is downtown: a prime spot whatever its
-    // jobs nearby, its block merges at chancePerDay × up to `chanceMult` (full at `fullStations` busy stations in
-    // reach; a station counts fully at `busyRiders` boarding, less in proportion), and it may stand `spacing` from
-    // other towers. A lot needs `minScore` busy stations' worth to count. chanceMult 1 = off.
-    downtown: { radius: 6, busyRiders: 100, fullStations: 3, minScore: 0.5, landShare: 0.5, chanceMult: 2.5, spacing: 1 },
+    // uplevelling"). A home or shop lot with at least `minStations` stations in use (a road and any riders) within
+    // `radius` tiles (manhattan), stations closer than `apart` to one already counted not counting again, on land worth
+    // at least the city's `landShare` point among its top-level homes and shops, is downtown: a prime spot whatever its
+    // jobs nearby; its block merges at chancePerDay × up to `chanceMult` (from 1 + a share at minStations to all of it
+    // at `fullStations`), and may stand `spacing` from other towers. At most `areaCap` new towers a game year in the
+    // 16×16 round a block (`areaSize`). chanceMult 1 = off.
+    downtown: { radius: 6, minStations: 2, fullStations: 4, apart: 3, landShare: 0.5, chanceMult: 2.5, spacing: 1, areaCap: 4, areaSize: 16 },
   },
 
   ticksPerDay: 8,
