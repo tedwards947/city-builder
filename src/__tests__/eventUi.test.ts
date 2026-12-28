@@ -19,6 +19,7 @@ const games: EventUi = {
   kind,
   cardShown: () => true,
   cardSig: () => 'games-sig',
+  holdsOthers: () => 'waiting for the games',
   card: (_w, host) => { host.bid(kind); return card; },
   result: (_w, p) => (p.medal ? { medal: p.medal as 'gold', event: 'Games', headline: '', result: '', sessions: [], won: [], button: '' } : null),
   toasts: { bid: (days) => ({ title: 'bid ' + days, message: '', type: 'info' }), start: toast('start'), waiting: toast('waiting'), session: () => toast('session')(), off: toast('off') },
@@ -63,6 +64,22 @@ describe('a big event registers its UI', () => {
     h.bigEventEnded({ kind, medal: null, tx: -1, ty: -1 });
     h.bigEventEnded({ kind, medal: 'gold', tx: -1, ty: -1 });   // a medal: the result card, no toast
     expect(said).toEqual(['bid 0', 'start', 'session', 'off']);
+  });
+
+  it('goes first while it is under way, with the others a line each', () => {
+    const w = world(), rows: { className: string; append(...c: unknown[]): void }[] = [];
+    w.stats.population = 500_000;   // the fair and the marathon have offers to make
+    w.bigEvent = { kind, phase: 'running' } as unknown as BigEventState;
+    const before = globalThis.document;
+    globalThis.document = { createElement: () => ({ className: '', textContent: '', append: vi.fn() }) } as unknown as Document;
+    try {
+      expect(eventCardsSig(w)).toBe(`${kind}:games-sig#fair,marathon`);
+      const all = eventCards(w, { bid: vi.fn() } as unknown as EventHost) as unknown as { append: ReturnType<typeof vi.fn> };
+      rows.push(...(all.append.mock.calls[0] as typeof rows));
+    } finally { globalThis.document = before; }
+    expect(rows[0]).toBe(card);
+    expect(rows.slice(1).map((r) => r.className)).toEqual(Array(rows.length - 1).fill('rq-row fair-card event-waiting'));
+    expect(rows.length).toBeGreaterThan(1);
   });
 
   it('cannot be registered twice', () => {
