@@ -518,6 +518,7 @@ export interface TranslationSchema {
       showVenue: { stadium: string; aquatics: string; arena: string };
       trouble: { fill: string; jam: string };
       lastLine: string;
+      lifted: string;
     };
     toast: {
       gamesBidTitle: string;

@@ -835,6 +835,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         jam: "{venue}：街道堵住了。",
       },
       lastLine: "{medal}。{why}",
+      lifted: "列车缓解了 {pct} 的拥堵",
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",

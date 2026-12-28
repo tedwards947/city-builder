@@ -780,6 +780,7 @@
  "ui.games.trouble.fill": "{venue}: too few are getting in.",
  "ui.games.trouble.jam": "{venue}: the streets are jammed.",
  "ui.games.lastLine": "{medal}. {why}",
+ "ui.games.lifted": "Trains lifted {pct} of the jam",
  "ui.toast.gamesBidTitle": "The Herculean Games are yours",
  "ui.toast.gamesBidMsg": "Build the venues and the village within {days} days.",
  "ui.toast.gamesStartTitle": "The Games are open",

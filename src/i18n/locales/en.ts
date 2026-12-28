@@ -646,6 +646,7 @@ export const en: TranslationSchema = {
         jam: "{venue}: the streets are jammed.",
       },
       lastLine: "{medal}. {why}",
+      lifted: "Trains lifted {pct} of the jam",
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",

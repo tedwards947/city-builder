@@ -182,11 +182,12 @@ function troubleLine(v: GamesVenue, tally: SessionTally): GamesText | null {
 }
 
 function column(world: World, v: GamesVenue, tally: SessionTally): GamesVenueColumn {
-  const s = venueStats(tally)[v] ?? { jam: 0, fill: 1 }, g = G.medals.gold, sv = G.medals.silver;
+  const s = venueStats(tally)[v] ?? { jam: 0, fill: 1, rawJam: 0 }, g = G.medals.gold, sv = G.medals.silver;
   const medal: Medal = s.jam <= g.jam && s.fill >= g.fill ? 'gold' : s.jam <= sv.jam && s.fill >= sv.fill ? 'silver' : 'bronze';
   return {
     name: venueName(v),
-    lines: [t('ui.games.jam', { pct: pct(s.jam) }), t('ui.games.fill', { pct: pct(s.fill) })],
+    // The share of the jam that walkers from a station took off, where it shows as a whole percent.
+    lines: [t('ui.games.jam', { pct: pct(s.jam) }), t('ui.games.fill', { pct: pct(s.fill) }), ...(s.rawJam > 0 && 1 - s.jam / s.rawJam >= 0.005 ? [t('ui.games.lifted', { pct: pct(1 - s.jam / s.rawJam) })] : [])],
     medal,
     trouble: medal !== 'gold',
     button: show(placeOf(world, gamesSites().kinds[v])),

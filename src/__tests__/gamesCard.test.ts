@@ -86,4 +86,20 @@ describe('the Games card', () => {
     expect(v.lines.some((l) => l.fix)).toBe(false);
     expect(v.button?.label).toBe(t('ui.games.showVenue.stadium'));
   });
+
+  it('says what the trains lifted at a venue, only where they did', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
+    expect(w.placeBuilding(22, 20, BUILDING_STADIUM)).toBe(true);
+    const lines = (rawJammed?: number) => {
+      const on = tally({ crowd: 100, jammed: 30, fill: 1 }, 'silver');
+      on.venues!.stadium.rawJammed = rawJammed;
+      w.bigEvent = { ...preparing(), phase: 'running', session: 0, missing: [], tallies: [{ ...on, medal: null }] };
+      w.tick = 10;
+      return gamesView(w)!.venues?.[0].lines;
+    };
+    expect(lines(40)).toContain(t('ui.games.lifted', { pct: '25%' }));
+    expect(lines()).toHaveLength(2);
+  });
 });

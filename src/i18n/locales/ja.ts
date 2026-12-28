@@ -648,6 +648,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         jam: "{venue}：道が渋滞しています。",
       },
       lastLine: "{medal}。{why}",
+      lifted: "電車で渋滞が{pct}減",
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",
