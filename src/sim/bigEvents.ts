@@ -63,6 +63,8 @@ export interface BigEventDef {
   prepDays: number;
   /** Days after an event of this kind ends before the next can be bid for, and the PC reward × for a repeat. */
   repeatDays: number;
+  /** Days before the next bid after one was called off, in place of repeatDays (the Games: their own number). */
+  calledOffDays?: number;
   repeatPcMult: number;
   /** Busy sessions in order (ticks, ramp, drain), and the ticks between them. */
   /** Each session's size: its places are `seats` × `size` (default 1), and homes send that many times the visitors. */
@@ -115,7 +117,12 @@ export interface BigEventDef {
   medalOf?: (tally: SessionTally) => Medal;
   /** What cost the most, in place of the shared rule. */
   causeOf?: (tallies: readonly SessionTally[], medal: Medal) => BigEventCause;
-  /** At the start, once it is running (the Games note which venues are missing). */
+  /**
+   * At the start, before it runs: what isn't ready (the Games: all or nothing, every venue and the village). Anything
+   * listed calls it off (no sessions, no medal, the bid kept), the list kept in the state's `missing` for the card.
+   */
+  notReady?: (world: World) => readonly string[];
+  /** At the start, once it is running. */
   onStart?: (world: World, state: BigEventState) => void;
   /** The result from the sessions, in place of their average (the Games: points, and a medal less per missing venue). */
   resultOf?: (world: World, state: BigEventState) => Medal;
@@ -232,7 +239,10 @@ export interface BigEventState {
    * Left out, or no longer a spot (the course was mended under it), the nearest spot is used (finishIndex).
    */
   finish?: number;
-  /** The Games: venues not ready at the start (their part is skipped; a medal less each). */
+  /**
+   * The Games: what wasn't ready at the deadline, when that called them off (all or nothing); once running, the
+   * village if it stops being ready (a medal less).
+   */
   missing?: string[];
   /**
    * The Games: the homes on the city's main road network at the bid (one byte a tile, 1 = such a home; packed as the
@@ -272,6 +282,8 @@ export interface BigEventRecord {
    * Left out in a save from before lasting bonuses: the last medal (`medal`) stands for it.
    */
   best?: Medal;
+  /** Called off for not being ready (BigEventDef.notReady): what wasn't, for the card after the event has gone. */
+  lacked?: string[];
   /** What was left of its payoff (BigEventState.payoffUntil and its lift) when the city bid for another kind: it runs on. */
   payoff?: { until: number; liftX: number; liftY: number; lift: boolean };
 }
@@ -300,7 +312,8 @@ export function bidPcCost(world: World, def: BigEventDef): number {
 export function repeatWaitDays(world: World, def: BigEventDef): number {
   const rec = world.bigEventLog[def.kind];
   if (!rec) return 0;
-  return Math.max(0, Math.ceil((rec.tick + def.repeatDays * ticksPerDay() - world.tick) / ticksPerDay()));
+  const days = rec.medal === null ? def.calledOffDays ?? def.repeatDays : def.repeatDays;
+  return Math.max(0, Math.ceil((rec.tick + days * ticksPerDay() - world.tick) / ticksPerDay()));
 }
 
 /** Why the city cannot bid for `kind` now, or null if it can. */
@@ -494,6 +507,8 @@ export function startBigEvent(world: World): boolean {
   const def = defs.get(e.kind)!;
   const { venue, roads } = bigEventVenue(world, def);
   if ((!venue && !def.doors) || roads.length === 0) { finish(world, def, null); return true; }
+  const lacking = def.notReady?.(world) ?? [];
+  if (lacking.length > 0) { e.missing = [...lacking]; finish(world, def, null); return true; }
   e.phase = 'running';
   if (venue) { e.tx = venue.tx; e.ty = venue.ty; }
   else { const at = e.course?.tiles[0] ?? roads[0]; e.tx = at % world.grid.width; e.ty = Math.floor(at / world.grid.width); }   // a course: its start/finish
@@ -756,6 +771,7 @@ function finish(world: World, def: BigEventDef, medal: Medal | null): void {
   }
   const wasBest = bestMedal(world.bigEventLog[e.kind]);   // before this medal is recorded
   recordMedal(world, e.kind, medal);
+  if (medal === null && e.missing && e.missing.length > 0) world.bigEventLog[e.kind]!.lacked = [...e.missing];
   world.events.emit('bigEventEnded', { kind: e.kind, medal, wasBest, pc: e.pcReward, boostDays: medal !== null ? def.boostDays : 0, tx: e.tx, ty: e.ty });
 }
 
