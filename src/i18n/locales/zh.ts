@@ -836,6 +836,19 @@ export const zh: DeepPartial<TranslationSchema> = {
       },
       lastLine: "{medal}。{why}",
       lifted: "列车缓解了 {pct} 的拥堵",
+      row: "{medal}。拥堵 {pct}",
+      rowNeeds: "{medal}。拥堵 {pct}：{next}要求不超过 {max}",
+      split: {
+        title: "分配门票",
+        visitors: "{n} 名观众",
+        lastJam: "上次拥堵 {pct}",
+        unused: "还没用过",
+        station: "附近有车站",
+      },
+      warn: {
+        jammed: "{venue}周围的街道已经堵了。",
+        noRoad: "城市里没有道路通到{venue}。",
+      },
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",

@@ -650,10 +650,11 @@ export const en: TranslationSchema = {
       row: "{medal}. Jam {pct}",
       rowNeeds: "{medal}. Jam {pct}: {next} needs {max}",
       split: {
-        title: "Tickets: aquatics center / arena",
+        title: "Share the tickets",
         visitors: "{n} visitors",
         lastJam: "Jam last time {pct}",
         unused: "Not used yet",
+        station: "Station near",
       },
       warn: {
         jammed: "The streets round {venue} are already jammed.",

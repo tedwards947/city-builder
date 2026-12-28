@@ -6,7 +6,7 @@ import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
-import { canSplit, gamesResult, gamesSessionMedal, gamesSplit, stationHint, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
+import { canSplit, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { t } from '../i18n';
@@ -115,9 +115,19 @@ function checks(world: World): NonNullable<GamesView['checks']> {
 /** Which of the pool, the arena and the village is the one not ready (the list runs stadium first). */
 const lateOne = (list: NonNullable<GamesView['checks']>): string => ['aquatics', 'arena', 'village'][list.slice(1).findIndex((c) => !c.done)];
 
+// What a missing venue costs is read here and nowhere else in the UI (rule 6 may change).
+
+/** The best result still possible: gold in every session to come, with `missing` venues or village. */
+export function bestPossible(medals: readonly Medal[], sessions: number, missing: number): Medal {
+  return gamesResult([...medals, ...Array<Medal>(Math.max(0, sessions - medals.length)).fill('gold')], missing);
+}
+
+/** Whether what was missing held the result below what the sessions alone would have won. */
+export const heldBack = (medals: readonly Medal[], result: Medal, missing: number): boolean => missing > 0 && gamesResult(medals, 0) !== result;
+
 /** The best result still possible: gold in every session to come, less a medal per missing venue. */
 function bestLine(medals: readonly Medal[], sessions: number, missing: number): GamesText {
-  const best = gamesResult([...medals, ...Array<Medal>(Math.max(0, sessions - medals.length)).fill('gold')], missing);
+  const best = bestPossible(medals, sessions, missing);
   return { text: t('ui.games.best', { medal: medalWord(best) }), medals: [best] };
 }
 
@@ -193,7 +203,7 @@ function splitView(world: World, tallies: readonly SessionTally[], k: number): G
     venues: (['aquatics', 'arena'] as const).map((v) => {
       let jam: number | null = null;
       for (let i = k - 1; i >= 0 && jam === null; i--) jam = venueStats(tallies[i])[v]?.jam ?? null;
-      return { name: venueName(v), lines: [t('ui.games.split.visitors', { n: num(seats * now[v]) }), jam === null ? t('ui.games.split.unused') : t('ui.games.split.lastJam', { pct: pct(jam) })] };
+      return { name: venueName(v), lines: [t('ui.games.split.visitors', { n: num(seats * now[v]) }), jam === null ? t(stationNear(world, v) ? 'ui.games.split.station' : 'ui.games.split.unused') : t('ui.games.split.lastJam', { pct: pct(jam) })] };
     }),
   };
 }
@@ -256,7 +266,7 @@ export function gamesView(world: World): GamesView | null {
     const list = checks(world), stadium = list[0].done;
     const missing = list.slice(1).filter((c) => !c.done).length;
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
-    const best = gamesResult(Array<Medal>(def.sessions.length).fill('gold'), missing);
+    const best = bestPossible([], def.sessions.length, missing);
     return {
       lines: [],
       checks: list,

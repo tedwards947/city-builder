@@ -3,10 +3,10 @@
 import { BALANCE } from '../../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, isStadiumKind } from '../../sim/constants';
 import { bigEventDef, type Medal } from '../../sim/bigEvents';
-import { gamesResult, setGamesSplit } from '../../sim/games';
+import { setGamesSplit } from '../../sim/games';
 import { t } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
-import { gamesCardShown, medalWord, sessionName } from '../gamesView';
+import { gamesCardShown, heldBack, medalWord, sessionName } from '../gamesView';
 import { pcAmount } from '../pcFormat';
 import { registerEventUi } from './registry';
 
@@ -32,7 +32,7 @@ registerEventUi({
     if (p.kind !== 'games' || p.medal === null || !e || !def) return null;
     const medal = p.medal as Medal, bronze = medal === 'bronze', missing = e.missing?.length ?? 0;
     // Held back by what was missing: the sessions alone would have done better.
-    const capped = missing > 0 && gamesResult(e.tallies.map((x) => x.medal ?? 'bronze'), 0) !== medal;
+    const capped = heldBack(e.tallies.map((x) => x.medal ?? 'bronze'), medal, missing);
     return {
       medal,
       event: t('ui.games.title'),

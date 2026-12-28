@@ -649,6 +649,19 @@ export const ja: DeepPartial<TranslationSchema> = {
       },
       lastLine: "{medal}。{why}",
       lifted: "電車で渋滞が{pct}減",
+      row: "{medal}。渋滞{pct}",
+      rowNeeds: "{medal}。渋滞{pct}：{next}は{max}以下",
+      split: {
+        title: "チケットを配分",
+        visitors: "来場{n}人",
+        lastJam: "前回の渋滞{pct}",
+        unused: "まだ使っていません",
+        station: "駅が近くにあります",
+      },
+      warn: {
+        jammed: "{venue}周辺の道はもう渋滞しています。",
+        noRoad: "街から{venue}へ行ける道がありません。",
+      },
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",

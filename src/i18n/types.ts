@@ -521,7 +521,7 @@ export interface TranslationSchema {
       lifted: string;
       row: string;
       rowNeeds: string;
-      split: { title: string; visitors: string; lastJam: string; unused: string };
+      split: { title: string; visitors: string; lastJam: string; unused: string; station: string };
       warn: { jammed: string; noRoad: string };
     };
     toast: {
