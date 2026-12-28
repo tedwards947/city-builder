@@ -467,6 +467,7 @@ export const en: TranslationSchema = {
         trains: "The trains were full. A second line to the fairground would carry more.",
       },
     },
+    gamesBoard: { aquatics: "Aquatics center", arena: "Arena", stadium: "Stadium", ok: "Going well", jam: "Streets jammed", fill: "Too few getting in", jamGauge: "Jam" },
     marathon: {
       title: "Marathon",
       afterFair: "Waiting for the fair to end.",
@@ -690,6 +691,8 @@ export const en: TranslationSchema = {
       plotBought: "The plot is part of the city. You can build on it.",
       noPoliticalCapital:
         "Not enough political capital for this.",
+      roadLostRefused: "Not enough political capital: {n} residents would lose their last road.",
+      roadLostRefusedOne: "Not enough political capital: {n} resident would lose their last road.",
     },
     hud: {
       showTools: "Show the tools",
@@ -729,6 +732,8 @@ export const en: TranslationSchema = {
       pcRibbon: "ribbon cutting",
       pcClosing: "for closing it",
       rezoneHome: "Removes the home here (residents: {n})",
+      roadLost: "{n} residents would lose their last road",
+      roadLostOne: "{n} resident would lose their last road",
       rezoneShop: "Removes the shop here",
       rezoneFactory: "Removes the factory here",
       inDebt: "In debt · building blocked",
