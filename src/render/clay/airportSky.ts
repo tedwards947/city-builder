@@ -2,7 +2,7 @@
 //
 // Today's flight (clay/airport.ts airportPlaneAt) keeps gate 3 and its timetable to the second. Gates 1 and 2, where a
 // plane is otherwise parked for good, each get one chance in every cycle of CYCLE_S seconds to send theirs off and take
-// another in. `boost` (0–1) is the share of those chances taken, so 1 + 2 × boost flights a cycle; at 0 none, and the
+// another in. `boost` (0–1, sim/gamesVenues.ts airportSkyBoost) is the share of those chances taken, so 1 + 2 × boost flights a cycle; at 0 none, and the
 // airport looks exactly as it did.
 //
 // THE RUNWAY, in seconds of the cycle, everything on (P today's flight, 1 and 2 the gates'):
@@ -16,9 +16,6 @@ import { CYCLE_S, DEPART_X, EXIT_X, GATES, GATE_Y, RUNWAY, TAXI_Y, TOUCH_X, appr
 
 const E = (f: number) => f * f * (3 - 2 * f), clamp = (v: number) => Math.max(0, Math.min(1, v));
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f, seg = (t: number, t0: number, t1: number) => clamp((t - t0) / (t1 - t0));
-
-/** STAND-IN for the sim's airportSkyBoost (0–1), until that is in: always 0, set by hand to look at it. */
-export const standIn = { boost: 0 };
 
 /** One gate's flight, in seconds of the cycle it starts in (gate 2's runs on into the next). */
 interface Times { start: number; push: number; tow: number; lineUp: number; touch: number; end: number }
