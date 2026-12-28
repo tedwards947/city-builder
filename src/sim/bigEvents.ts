@@ -31,7 +31,7 @@ import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './event
 import { setRegenBonus, changePc, pcCap } from './politics';
 import { DAYS_PER_YEAR } from './established';
 
-export type BigEventKind = 'fair' | 'marathon';
+export type BigEventKind = 'fair' | 'marathon' | 'games';
 export type Medal = 'gold' | 'silver' | 'bronze';
 export const MEDAL_POINTS: Record<Medal, number> = { gold: 3, silver: 2, bronze: 1 };
 
@@ -115,6 +115,10 @@ export interface BigEventDef {
   medalOf?: (tally: SessionTally) => Medal;
   /** What cost the most, in place of the shared rule. */
   causeOf?: (tallies: readonly SessionTally[], medal: Medal) => BigEventCause;
+  /** At the start, once it is running (the Games note which venues are missing). */
+  onStart?: (world: World, state: BigEventState) => void;
+  /** The result from the sessions, in place of their average (the Games: points, and a medal less per missing venue). */
+  resultOf?: (world: World, state: BigEventState) => Medal;
   /** The PC reward × this (the marathon: a course that carried more traffic pays more). */
   pcMult?: (world: World, state: BigEventState) => number;
 }
@@ -158,6 +162,8 @@ export interface SessionTally {
   skipped?: number;
   /** The marathon's finish crowd (a trial): its own jam round the finish, summed over the judged passes. */
   crowdJamSum?: number;
+  /** The Games: each venue's part of the session, by its name. */
+  venues?: Record<string, VenueTally>;
   medal: Medal | null;
 }
 
@@ -214,6 +220,19 @@ export interface BigEventState {
    * Left out, or no longer a spot (the course was mended under it), the nearest spot is used (finishIndex).
    */
   finish?: number;
+  /** The Games: venues not ready at the start (their part is skipped; a medal less each). */
+  missing?: string[];
+}
+
+/** One venue's part of a session (the Games): the crowd on its streets, the jammed part of it, and the best fill. */
+export interface VenueTally {
+  /** Crowd summed over the passes, and the jammed crowd (after the walkers' lift). */
+  crowd: number;
+  jammed: number;
+  passes: number;
+  /** Its places, and the most of them filled on any pass (a share). */
+  seats: number;
+  fillMax: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
@@ -456,6 +475,7 @@ export function startBigEvent(world: World): boolean {
   e.session = 0;
   e.nextStart = world.tick;
   e.tallies = def.sessions.map(newTally);
+  def.onStart?.(world, e);
   world.events.emit('bigEventStarted', { kind: e.kind, sessions: def.sessions.length, tx, ty });
   return true;
 }
@@ -756,7 +776,7 @@ export function tickBigEvents(world: World): void {
     e.session++;
     e.nextStart = world.tick + def.breakTicks;
   } else {
-    finish(world, def, overallMedal(e.tallies.map((x) => x.medal ?? 'bronze')));
+    finish(world, def, def.resultOf ? def.resultOf(world, e) : overallMedal(e.tallies.map((x) => x.medal ?? 'bronze')));
   }
 }
 

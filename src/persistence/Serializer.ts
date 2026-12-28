@@ -14,6 +14,16 @@ import { startCountingFromNow } from '../sim/established';
 import { cleanMarkers } from '../sim/markers';
 import { cleanConnections, generateConnections } from '../sim/connections';
 import { DERIVED_LAYERS, type WorldSnapshot } from './SaveFormat';
+import type { BigEventState } from '../sim/bigEvents';
+
+/** A big event's own copy: its tallies, the Games' per-venue tallies and missing venues aren't shared with the save. */
+function copyBigEvent(e: BigEventState): BigEventState {
+  return {
+    ...e,
+    ...(e.missing ? { missing: [...e.missing] } : {}),
+    tallies: e.tallies.map((t) => ({ ...t, ...(t.venues ? { venues: JSON.parse(JSON.stringify(t.venues)) } : {}) })),
+  };
+}
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { PowerSystem } from '../sim/systems/PowerSystem';
 import { WaterSystem } from '../sim/systems/WaterSystem';
@@ -55,7 +65,7 @@ export function serialize(world: World): WorldSnapshot {
     ...(world.eventClock ? { eventClock: { ...world.eventClock } } : {}),
     ...(world.lastEvent ? { lastEvent: { ...world.lastEvent } } : {}),
     ...(world.landmarkHead ? { landmarkHead: world.landmarkHead } : {}),
-    ...(world.bigEvent ? { bigEvent: { ...world.bigEvent, tallies: world.bigEvent.tallies.map((t) => ({ ...t })) } } : {}),
+    ...(world.bigEvent ? { bigEvent: copyBigEvent(world.bigEvent) } : {}),
     ...(Object.keys(world.bigEventLog).length > 0 ? { bigEventLog: JSON.parse(JSON.stringify(world.bigEventLog)) } : {}),
     ...(world.cutOff.size > 0 ? { cutOff: [...world.cutOff] } : {}),
     ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
@@ -163,7 +173,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.startDay = Number.isInteger(snapshot.startDay) && snapshot.startDay! >= 0 && snapshot.startDay! < 360 ? snapshot.startDay! : 0;
   world.landmarkHead = snapshot.landmarkHead ?? null;
   world.lastEvent = snapshot.lastEvent ? { smooth: false, reward: 0, ...snapshot.lastEvent } : null;   // saves before 2026-11-20 have no smooth / reward
-  world.bigEvent = snapshot.bigEvent ? { ...snapshot.bigEvent, tallies: (snapshot.bigEvent.tallies ?? []).map((t) => ({ ...t })) } : null;
+  world.bigEvent = snapshot.bigEvent ? copyBigEvent({ ...snapshot.bigEvent, tallies: snapshot.bigEvent.tallies ?? [] }) : null;
   world.bigEventLog = snapshot.bigEventLog ? JSON.parse(JSON.stringify(snapshot.bigEventLog)) : {};
   cleanLots(world);
   if (snapshot.layers.power) l.power.set(snapshot.layers.power);

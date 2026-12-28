@@ -1535,4 +1535,48 @@ export const BALANCE = {
       closureMultiplier: 1.85,
     },
   },
+  // The Herculean Games (sim/games.ts; rules 1–8 approved by the owner 2026-12-28, docs/GAMES_DESIGN.md). Debug only
+  // until the owner has played it. Numbers from ENG3's 112 stand-in runs (2026-12-27); still open to tuning.
+  games: {
+    minPopulation: 100_000,
+    bidMoneyPerResident: 20,      // $2M at 100k
+    bidPcShare: 0.3,
+    prepDays: 360,                // rule 8: one game year (24 min at 1×)
+    repeatDays: 1440,             // four game years
+    repeatPcMult: 0.5,
+    // Rule 1: the opening's places are `crowd` × the stadium's own seats (leisure.event: 0.0125 a resident, at
+    // least 500), so 875 at 100k. Each session is `size` × that; the middle two split `shares` between the pool and the arena.
+    crowd: 0.7,
+    sessions: [
+      { venues: ['stadium'], size: 1, shares: [1] },
+      { venues: ['aquatics', 'arena'], size: 1.1, shares: [0.55, 0.45] },
+      { venues: ['aquatics', 'arena'], size: 1.65, shares: [0.55, 0.45] },
+      { venues: ['stadium'], size: 2, shares: [1] },
+    ],
+    sessionTicks: 300,            // 2½ min at 1×
+    ramp: 60,
+    drain: 60,
+    breakTicks: 160,              // 80 s
+    fanScale: 3,
+    wantShare: 1.1,
+    touristFans: 100,
+    jamRing: 8,
+    // Rule 2: walkers from a station lift at most this share of a venue's jam (the fair: all of it).
+    walkLiftMax: 0.5,
+    // Rule 4: per venue, as at the fair; a session's jam is its venues' weighted by crowd, every venue must reach the fill.
+    medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
+    // Rule 3: points over the four sessions (gold 3, silver 2, bronze 1).
+    goldPoints: 11,
+    silverPoints: 6,
+    // Rule 5 (stage 2b): the most a break can move toward one venue.
+    splitMax: 0.8,
+    // Stage 2c sets these; a first guess so a debug Games pays something.
+    rewards: {
+      gold: { pcShare: 0.6, spending: 1.5, lift: 20 },
+      silver: { pcShare: 0.4, spending: 1.25, lift: 12 },
+      bronze: { pcShare: 0.2, spending: 1.1, lift: 0 },
+    },
+    boostDays: 360,
+    liftRadius: 12,
+  },
 } as const;
