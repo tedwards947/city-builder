@@ -119,6 +119,7 @@ import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
 import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
+import { awardMonument, openVillage } from './sim/gamesVenues';
 import { DEBUG, ANNEX, DISTRICTS } from './debug';
 import { startAnnex, plots as annexPlots, plotAt, buyPlot, ownedMask, firstPlotAffordable } from './sim/annex';
 import { shapeTiles } from './render/clay/bigBuildings';
@@ -248,6 +249,8 @@ if (DEBUG) {
     /** The renderer: `renderer.structures.bytes` / `.peakBytes` is the standing layer's memory (debug, for measuring). */
     renderer,
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
+    /** The Herculean Games' buildings, until the event exists (sim/gamesVenues.ts): `games.award('gold')` gives the monument's medal, `games.openVillage()` turns the empty village into homes. */
+    games: { award: (medal: 'gold' | 'silver' | 'bronze') => awardMonument(state.world, medal), openVillage: () => openVillage(state.world) },
     /** The marathon's finish arch: its map tile (−1 with none), and the drawn tile size (for finding it on screen). */
     finishTile: () => finishTile(state.world),
     /** The marathon's drawn route: its points and the joined loop (sim/marathonDraw.ts), and whether drawing is on. */

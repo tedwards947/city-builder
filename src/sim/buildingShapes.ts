@@ -27,7 +27,7 @@
 // and the offsets.
 
 import { BALANCE } from '../data/balance';
-import { BUILDING_FARMSTEAD, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_SEAPORT_SMALL, currentKind, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_MID_PARK, BUILDING_LIDO, BUILDING_FAIRGROUND, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
+import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, BUILDING_FARMSTEAD, BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT, BUILDING_SEAPORT, BUILDING_SEAPORT_SMALL, currentKind, BUILDING_AIRPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END, BUILDING_FREEWAY_CLOVERLEAF, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_MID_PARK, BUILDING_LIDO, BUILDING_FAIRGROUND, RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY, TERRAIN_WATER } from './constants';
 
 /** One tile of a shape, as an offset from the anchor. */
 export type ShapeOffset = readonly [dx: number, dy: number];
@@ -241,6 +241,12 @@ setBuildingShape(BUILDING_FARMSTEAD, block(2, 2));
 setBuildingShape(BUILDING_MUSEUM, block(2, 2));
 setBuildingShape(BUILDING_STADIUM, [...block(6, 6), [2, 6], [3, 6]]);
 setBuildingShape(BUILDING_FAIRGROUND, block(6, 6));
+// The Herculean Games' venues (sim/gamesVenues.ts). The neighborhood a village becomes (BUILDING_VILLAGE_HOMES, a
+// landmark row of the same size) must keep the village's shape: the kind is swapped tile for tile.
+setBuildingShape(BUILDING_AQUATICS, block(5, 4));
+setBuildingShape(BUILDING_ARENA, block(4, 4));
+setBuildingShape(BUILDING_VILLAGE, block(8, 6));
+setBuildingShape(BUILDING_GAMES_MONUMENT, block(2, 2));
 setBuildingShape(BUILDING_STADIUM_SMALL, [...block(4, 4), [1, 4], [2, 4]]);
 // Capstones (CAPSTONE_DESIGN.md): plain blocks of the size in BALANCE.capstones.kinds, read once here.
 // The Fire Headquarters (graphics, 2026-11-21): the row dy = 0 is its runway, the last four columns below it
@@ -399,6 +405,10 @@ setPlacementRules(BUILDING_FARMSTEAD, { noRotation: true });
 setPlacementRules(BUILDING_MUSEUM, { noRotation: true, onePerCity: true });
 setPlacementRules(BUILDING_STADIUM, { noRotation: true, onePerCity: true });
 setPlacementRules(BUILDING_FAIRGROUND, { noRotation: true, onePerCity: true });
+setPlacementRules(BUILDING_AQUATICS, { noRotation: true, onePerCity: true });
+setPlacementRules(BUILDING_ARENA, { noRotation: true, onePerCity: true });
+setPlacementRules(BUILDING_VILLAGE, { noRotation: true, onePerCity: true });   // one EMPTY village: those that became homes are another kind
+setPlacementRules(BUILDING_GAMES_MONUMENT, { noRotation: true, onePerCity: true });
 setPlacementRules(BUILDING_STADIUM_SMALL, { noRotation: true, onePerCity: true });
 
 /**

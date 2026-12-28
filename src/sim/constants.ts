@@ -102,6 +102,12 @@ export function isNuclearKind(kind: number): boolean { return kind === BUILDING_
 /** Whether `kind` is the stadium, of either size. */
 export function isStadiumKind(kind: number): boolean { return kind === BUILDING_STADIUM || kind === BUILDING_STADIUM_SMALL; }
 export const BUILDING_FAIRGROUND = 104; // 6×6, one per city: the county fair's venue (sim/countyFair.ts), a park between fairs
+// The Herculean Games' venues (sim/gamesVenues.ts; EVENTS_DESIGN.md §3). The main stadium is BUILDING_STADIUM.
+export const BUILDING_AQUATICS       = 105; // 5×4 aquatics center, one per city: a public pool (leisure) from the day it is built
+export const BUILDING_ARENA          = 106; // 4×4 arena, one per city: leisure
+export const BUILDING_VILLAGE        = 107; // 8×6 athletes' village, empty; one at a time. It BECOMES BUILDING_VILLAGE_HOMES when the Games end
+export const BUILDING_VILLAGE_HOMES  = 108; // 8×6 neighborhood a village became: a landmark row (5,000 residents). Never placed by the player
+export const BUILDING_GAMES_MONUMENT = 109; // 2×2 domed temple, one per city: placed free once the city has a Games medal, which it shows
 export const BUILDING_LIDO       = 25;  // 3×2 seaside lido at the water's edge, repeatable (owner 2026-11-20: a second beach park type)
 // Capstones (CAPSTONE_DESIGN.md; sizes, unlocks and numbers in BALANCE.capstones, rules in sim/capstones.ts):
 // one of each per city, numbered in the order they unlock.

@@ -45,7 +45,7 @@ afterEach(() => { for (const [k, json] of saved) BALANCE.landmarks.kinds[k] = JS
 
 describe('the landmark table', () => {
   it("lists the owner's 21, all ready, five of them at Big City", () => {
-    const rows = landmarkKinds().map((k) => landmarkRow(k)!);
+    const rows = landmarkKinds().map((k) => landmarkRow(k)!).filter((r) => !r.given);   // not the neighborhood a Games village becomes (gamesVenues.test.ts)
     expect(rows.length).toBe(21);
     expect(Math.min(...landmarkKinds())).toBe(39);       // 36 is retired; 1–38 are in use
     expect(rows.every((r) => r.ready)).toBe(true);
@@ -60,7 +60,7 @@ describe('the landmark table', () => {
     for (const kind of landmarkKinds()) {
       const row = landmarkRow(kind)!;
       expect(BALANCE.growthLadder.rungs.some((r) => r.id === row.rung), row.id).toBe(true);
-      expect(BALANCE.buildings[kind].cost, row.id).toBeGreaterThan(0);
+      if (!row.given) expect(BALANCE.buildings[kind].cost, row.id).toBeGreaterThan(0);   // a given one is never bought
       expect(BALANCE.buildings[kind].maintenance, row.id).toBeGreaterThan(0);
       expect(buildingShape(kind).length, row.id).toBe(row.size[0] * row.size[1]);
       expect(placementRules(kind).noRotation, row.id).toBe(true);

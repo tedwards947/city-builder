@@ -10,7 +10,7 @@ import { levelWeight } from '../sim/lots';
 import type { World } from '../sim/World';
 import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
-import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, landmarkNeedParams, landmarkPcCost, landmarkReleased, type LandmarkNeed } from '../sim/landmarks';
+import { landmarkKinds, landmarkRow, landmarkUnlocked, landmarkCount, landmarkTool, landmarkNeedParams, landmarkPcCost, landmarkReleased, landmarkGiven, type LandmarkNeed } from '../sim/landmarks';
 import { hasReachedRung, mostResidents, nextRung, cityRung, type Rung } from '../sim/growthLadder';
 import { landmarkArtUrl } from '../render/clay/landmarkArt';
 import { pcAmount } from './pcFormat';
@@ -26,7 +26,8 @@ export function openLandmarks(): void { landmarkPicker.open(); }
 
 /** The landmarks the picker lists: the released ones (BALANCE.landmarks.kinds `released`), or with `all` (?debug=true) every one. */
 function pickerKinds(all: boolean): number[] {
-  return all ? landmarkKinds() : landmarkKinds().filter(landmarkReleased);
+  const placed = landmarkKinds().filter((k) => !landmarkGiven(k));   // never one the player can't place (a village's homes)
+  return all ? placed : placed.filter(landmarkReleased);
 }
 
 /** Whether the picker has anything to show yet: the city has reached the first rung that unlocks a landmark it lists. For hiding or greying the button. */

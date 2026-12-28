@@ -1,0 +1,116 @@
+// The Herculean Games' buildings (EVENTS_DESIGN.md §3). The event itself (bid, sessions, crowds, medals) is not
+// here: this is what stands on the map, and the two things the event does to it.
+//
+//   Aquatics center  BUILDING_AQUATICS 5×4, one per city. A public pool: a leisure building from the day it is built.
+//   Arena            BUILDING_ARENA 4×4, one per city. Leisure likewise. Its changing shows are looks only.
+//   Athletes' village BUILDING_VILLAGE 8×6. EMPTY: no residents, only its upkeep. One at a time.
+//   Neighborhood     BUILDING_VILLAGE_HOMES 8×6: what a village BECOMES when its Games end (openVillage). A landmark
+//                    row (BALANCE.landmarks.kinds, `given`), so its set 5,000 residents live, shop, work, take seats
+//                    at services and draw power and water exactly as the Garden Tower's do (sim/landmarkCapacity.ts):
+//                    short of power, water or a road it stands empty; short of services it is two-thirds full.
+//                    The player never places it. Any number may stand: each Games needs a new village.
+//   Monument         BUILDING_GAMES_MONUMENT 2×2, one per city, free. It can be placed only once the city has a
+//                    Games medal, and shows the city's BEST one (monumentMedal). The medal is the event log's
+//                    (world.bigEventLog.games), not the building's: bulldoze it and place it elsewhere and it is the
+//                    same monument; a better medal at a later Games changes the one standing.
+//   Main stadium     the city's stadium (isStadiumKind), nothing new.
+//
+// NOTHING NEW IS SAVED. The village's state is its building kind (so a save, a bulldoze and an undo carry it as they
+// carry any building), and the monument's medal is the log's.
+//
+// Sizes, shapes and one-per-city: sim/buildingShapes.ts. Prices, upkeep, leisure and landmark rows: data/balance.ts
+// (placeholders until tuned). Until the Games ship the tools are in the toolbar under ?debug=true only; the sim
+// places them for anyone, so a save holding them loads and plays everywhere.
+
+import type { World, BuildingEntity } from './World';
+import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT } from './constants';
+import { recordMedal, bestMedal, type Medal } from './bigEvents';
+
+/** The venues a Games needs besides the stadium, by name. */
+export const GAMES_VENUES = { aquatics: BUILDING_AQUATICS, arena: BUILDING_ARENA, village: BUILDING_VILLAGE } as const;
+
+/** Whether `kind` is one of the Games' buildings (the neighborhood a village became too). */
+export function isGamesKind(kind: number): boolean {
+  return kind === BUILDING_AQUATICS || kind === BUILDING_ARENA || kind === BUILDING_VILLAGE || kind === BUILDING_VILLAGE_HOMES || kind === BUILDING_GAMES_MONUMENT;
+}
+
+/** The first building of `kind`, or null. */
+function first(world: World, kind: number): BuildingEntity | null {
+  return world.buildings.find((b) => b.kind === kind) ?? null;
+}
+
+/** The athletes' village waiting for its Games (the empty one), or null. */
+export function gamesVillage(world: World): BuildingEntity | null { return first(world, BUILDING_VILLAGE); }
+
+/** What the Games need of a village before athletes can move in, in the order a player would fix them. */
+export type VillageNeed = 'road' | 'power' | 'water' | 'sewage' | 'police' | 'fire' | 'school' | 'hospital';
+
+/**
+ * What the empty village still lacks ("needs power, water and services"): judged on its footprint as a landmark's
+ * needs are, any tile will do. Empty list: ready. With no village, null.
+ */
+export function villageLacks(world: World): VillageNeed[] | null {
+  const v = gamesVillage(world);
+  if (!v) return null;
+  const tiles = world.buildingTilesAt(v.tx, v.ty), L = world.layers;
+  const lacks: VillageNeed[] = [];
+  if (world.buildingAccessRoads(v.tx, v.ty).length === 0) lacks.push('road');
+  const layers: [VillageNeed, ArrayLike<number>][] = [['power', L.power], ['water', L.water], ['sewage', L.sewage], ['police', L.police], ['fire', L.fireStation], ['school', L.school], ['hospital', L.hospital]];
+  for (const [need, layer] of layers) if (!tiles.some((i) => layer[i] !== 0)) lacks.push(need);
+  return lacks;
+}
+
+/**
+ * THE VILLAGE BECOMES HOMES (for the event, when the Games end): the empty village turns into a neighborhood of
+ * 5,000, in place. False with no empty village. Its residents arrive as the landmark rules let them (at once if it
+ * has a road, power, water and services).
+ * It emits 'villageHomes' { tx, ty }: CommandHistory then forgets the step that placed the village and every older
+ * one, so an undo can neither take the homes away for the village's price nor bring the empty village back.
+ */
+export function openVillage(world: World): boolean {
+  const v = gamesVillage(world);
+  if (!v) return false;
+  world.beforeEdit?.();
+  const { width } = world.grid;
+  for (const i of world.buildingTilesAt(v.tx, v.ty)) {
+    world.layers.building[i] = BUILDING_VILLAGE_HOMES;
+    world.grid.markDirty(i % width, (i - (i % width)) / width);
+  }
+  v.kind = BUILDING_VILLAGE_HOMES;
+  world.invalidateIndex();
+  world.events.emit('villageHomes', { tx: v.tx, ty: v.ty });
+  return true;
+}
+
+/** The neighborhoods that villages became, oldest first. */
+export function villageHomes(world: World): BuildingEntity[] { return world.buildings.filter((b) => b.kind === BUILDING_VILLAGE_HOMES); }
+
+/** The medal the monument shows: the city's best at the Games, or null before it has one (no monument can be placed). */
+export function monumentMedal(world: World): Medal | null { return bestMedal(world.bigEventLog.games); }
+
+/**
+ * AWARD THE MONUMENT (for the event, with the Games' result): the player may now place it, free, and a standing one
+ * shows the best medal so far. This IS the event log's entry for the Games (bigEvents.recordMedal: one more held,
+ * best kept), so an event that finishes through the shared rules has already done it: call one or the other, not both.
+ * Returns the medal the monument shows now.
+ */
+export function awardMonument(world: World, medal: Medal): Medal {
+  recordMedal(world, 'games', medal);
+  const m = first(world, BUILDING_GAMES_MONUMENT);
+  if (m) { const { width } = world.grid; for (const i of world.buildingTilesAt(m.tx, m.ty)) world.grid.markDirty(i % width, (i - (i % width)) / width); }
+  return monumentMedal(world)!;
+}
+
+/** The monument standing, or null. */
+export function gamesMonument(world: World): BuildingEntity | null { return first(world, BUILDING_GAMES_MONUMENT); }
+
+/**
+ * FOR THE ART. What each building looks like now:
+ *   village   'empty' (built, waiting), 'games' (a Games is running: athletes in), 'homes' (a neighborhood);
+ *   monument  its medal.
+ */
+export type VillageLook = 'empty' | 'games' | 'homes';
+export function villageLook(world: World, b: BuildingEntity): VillageLook {
+  if (b.kind === BUILDING_VILLAGE_HOMES) return 'homes';
+  return world.bigEvent?.kind === 'games' && world.bigEvent.phase === 'running' ? 'games' : 'empty';
+}
