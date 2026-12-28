@@ -1,13 +1,13 @@
 // The county fair's live numbers in words (the marathon's, ui/marathonStats.ts, have the same shape), for the pin over the fairground (render/clay/fairPin.ts) and its Inspect
 // pane (TileInfoPanel.ts), so nobody has to keep the quest log open. The same strings as the quest log's card.
 
+import { gamePaused, realSeconds } from '../gameSpeed';
 import type { World } from '../sim/World';
 import { bigEventDef, bigSessionOn, sessionMedal, sessionSeats, tallyJam, tallyShare, tallyStuck, visitorsShown, type BigEventDef, type Medal, type SessionTally } from '../sim/bigEvents';
 import { eventOn } from '../sim/eventDays';
 import { BALANCE } from '../data/balance';
 import { t } from '../i18n';
 
-const TICKS_PER_SECOND = 2;   // at 1×
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
 const pct = (x: number): string => Math.round(x * 100) + '%';
 
@@ -62,21 +62,31 @@ function gaugesOf(def: BigEventDef, tal: SessionTally): FairGauge[] {
   ];
 }
 
+export const againIn = (n: number): string => t(n === 1 ? 'ui.fair.waitOne' : 'ui.fair.wait', { n });
+export const fairDaysLeft = (n: number): string => t(n === 1 ? 'ui.fair.daysLeftOne' : 'ui.fair.daysLeft', { n });
+
+/** Between days: how long until the next one, what holds it back, or that it waits on the pause. */
+export function breakLine(world: World, session: number, nextStart: number): string {
+  const wait = realSeconds(nextStart - world.tick);
+  if (wait === 0 && eventOn(world)) return t('ui.fair.waitingGame');
+  if (wait === 0 && gamePaused()) return t('ui.fair.unpause', { n: session + 1 });
+  return t('ui.fair.break', { n: session + 1, s: wait });
+}
+
 /** The fair's numbers now, or null with none being prepared or run. Any event's: eventStats (ui/events). */
 export function fairStats(world: World): FairStats | null {
   const e = world.bigEvent, def = e && bigEventDef(e.kind);
   if (!e || !def || e.kind !== 'fair' || e.phase === 'done') return null;
-  if (e.phase === 'preparing') return { head: t('ui.fair.daysLeft', { n: Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay)) }) };
+  if (e.phase === 'preparing') return { head: fairDaysLeft(Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay))) };
   const tal = e.tallies[e.session], out: FairStats = { head: '' };
   if (tal && tal.start >= 0 && bigSessionOn(world)) {
     const ticks = def.sessions[e.session].ticks, left = Math.max(0, tal.start + ticks - world.tick);
-    out.head = t('ui.fair.day', { n: e.session + 1, of: def.sessions.length }) + ' · ' + t('ui.fair.secondsLeft', { n: Math.ceil(left / TICKS_PER_SECOND) });
+    out.head = t('ui.fair.day', { n: e.session + 1, of: def.sessions.length }) + ' · ' + t('ui.fair.secondsLeft', { n: realSeconds(left) });
     out.visitors = t('ui.fair.visitors', { n: num(visitorsShown(world)), seats: num(sessionSeats(world, def)) });
     if (Math.round(tal.stuckNow) > 0) out.stuck = t('ui.fair.stuck', { n: num(tal.stuckNow) });
     out.progress = Math.min(1, 1 - left / ticks);
   } else {
-    const wait = Math.max(0, Math.ceil((e.nextStart - world.tick) / TICKS_PER_SECOND));
-    out.head = wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.fair.break', { n: e.session + 1, s: wait });
+    out.head = breakLine(world, e.session, e.nextStart);
   }
   if (tal && tal.judged > 0) out.score = t('ui.fair.score', { fill: pct(tallyShare(tal)), stuck: (tallyStuck(tal) * 100).toFixed(1) + '%', jam: pct(tallyJam(tal)) });
   const shown = out.progress !== undefined ? tal : e.tallies[e.session - 1];   // in a break, what to fix: the day just over

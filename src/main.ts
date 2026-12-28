@@ -1,3 +1,4 @@
+import { setGameSpeed } from './gameSpeed';
 import { PaneSheets, paneSheets } from './ui/paneSheet';
 import { isAccessRoad } from './sim/roadRules';
 import { KeyPan, panKeyOf, panStep, TAP_TILES } from './input/keyPan';
@@ -1673,6 +1674,7 @@ function smallError(err: unknown, message: string, file = ''): void {
 }
 window.addEventListener('error', (e) => smallError(e.error, e.message, e.filename));
 window.addEventListener('unhandledrejection', (e) => smallError(e.reason, String((e.reason as Error | undefined)?.message ?? e.reason)));
+setGameSpeed(() => state.scheduler.speed);
 // Once a city: say when the first plot can be paid for, since only the Land view shows the prices.
 setInterval(() => {
   const world = state.world, a = world.annex;
