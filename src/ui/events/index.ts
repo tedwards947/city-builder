@@ -3,6 +3,7 @@
 
 import './fair';
 import './marathon';
+import './games';
 import type { World } from '../../sim/World';
 import type { CityEvents } from '../../sim/EventBus';
 import type { FairStats } from '../fairStats';
