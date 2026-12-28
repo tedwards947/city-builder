@@ -6,7 +6,7 @@ import { bigEventDef, type Medal } from '../../sim/bigEvents';
 import { setGamesSplit } from '../../sim/games';
 import { t } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
-import { gamesCardShown, heldBack, medalWord, sessionName } from '../gamesView';
+import { deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
 import { pcAmount } from '../pcFormat';
 import { registerEventUi } from './registry';
 
@@ -30,9 +30,7 @@ registerEventUi({
   result: (world, p) => {
     const e = world.bigEvent, def = bigEventDef('games');
     if (p.kind !== 'games' || p.medal === null || !e || !def) return null;
-    const medal = p.medal as Medal, bronze = medal === 'bronze', missing = e.missing?.length ?? 0;
-    // Held back by what was missing: the sessions alone would have done better.
-    const capped = heldBack(e.tallies.map((x) => x.medal ?? 'bronze'), medal, missing);
+    const medal = p.medal as Medal, bronze = medal === 'bronze';
     return {
       medal,
       event: t('ui.games.title'),
@@ -40,7 +38,7 @@ registerEventUi({
       result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: medalWord(medal) }),
       sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
       won: [t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
-      tip: capped ? t('ui.games.cause.missing') : medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
+      tip: medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
       cheer: bronze ? t('ui.games.cheer') : undefined,
       button: t('ui.eventResult.button'),
     };
@@ -58,6 +56,11 @@ registerEventUi({
     off: () => ({ title: t('ui.toast.gamesOffTitle'), message: t('ui.toast.gamesOffMsg'), type: 'warning' }),
   },
   heldKey: 'ui.toast.gamesHeld',
+
+  warning: (world) => {
+    const e = world.bigEvent, text = deadlineWarning(world);
+    return e && text ? { key: String(e.deadlineTick), toast: { title: t('ui.games.title'), message: text, type: 'warning' } } : null;
+  },
 
   // No pin over one venue: the card shows both side by side.
   stats: () => null,

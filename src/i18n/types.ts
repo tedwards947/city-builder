@@ -447,7 +447,7 @@ export interface TranslationSchema {
     games: {
       title: string;
       offer: string;
-      build: string;
+      
       prep: string;
       show: string;
       place: string;
@@ -478,10 +478,10 @@ export interface TranslationSchema {
         s4: string;
       };
       best: string;
-      bestLate: string;
-      bestLateMany: string;
+      
+      
       late: { stadium: string; aquatics: string; arena: string; village: string };
-      noStadium: string;
+      
       trains: string;
       now: string;
       crowd: string;
@@ -507,7 +507,7 @@ export interface TranslationSchema {
       afterOther: string;
       afterGames: string;
       cause: { cutOff: string;
-        missing: string;
+        
         gate: string;
         stuck: string;
         trains: string;
@@ -521,9 +521,15 @@ export interface TranslationSchema {
       lifted: string;
       row: string;
       rowNeeds: string;
-      split: { title: string; visitors: string; lastJam: string; unused: string; station: string };
-      warn: { cutOff: string; jammed: string; noRoad: string };
+      split: { move: string; title: string; visitors: string; lastJam: string; unused: string; station: string };
+      warn: { lateOne: string; lateMany: string; cutOff: string; jammed: string; noRoad: string };
       stuckNow: string;
+      allFour: string;
+      room: string;
+      startsAlone: string;
+      calledOffPlain: string;
+      bidAgain: string;
+      listSep: string;
     };
     toast: {
       gamesBidTitle: string;

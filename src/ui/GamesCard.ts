@@ -38,7 +38,7 @@ export function gamesCard(world: World, act: (a: GamesAct) => void): HTMLElement
   text.append(el('b', '', t('ui.games.title')));
   const split = () => {
     const s = v.split!, box = el('div', 'games-split');
-    box.append(el('small', 'games-lead', s.title));
+    box.append(el('small', 'games-lead', s.title), el('small', '', s.advice));
     const steps = el('div', 'games-steps');
     for (const step of s.steps) {
       const b = button({ label: step.label, act: { do: 'split', share: step.share } });

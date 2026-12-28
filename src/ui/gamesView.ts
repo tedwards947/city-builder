@@ -6,7 +6,7 @@ import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
-import { canSplit, cutOffMean, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
+import { canSplit, splitToward, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { t } from '../i18n';
@@ -40,6 +40,7 @@ export interface GamesVenueColumn { name: string; lines: string[]; medal: Medal;
 /** The ticket split between the next session's two venues: the steps to pick from, and what each venue gets. */
 export interface GamesSplitView {
   title: string;
+  advice: string;
   steps: { label: string; share: number; on: boolean }[];
   venues: { name: string; lines: string[] }[];
 }
@@ -66,6 +67,27 @@ export function gamesCardShown(world: World): boolean {
   if (!def || (def.debugOnly && !bigEventDebug())) return false;
   return world.bigEvent?.kind === 'games' || (!world.tutorial && world.stats.population >= G.minPopulation);
 }
+
+/** The game's speed, for "about N min" (main.ts sets it). Paused counts as 1x. */
+let speedNow: () => number = () => 1;
+export function setCardSpeed(f: () => number): void { speedNow = f; }
+
+/** Real minutes `days` of game time take at the current speed. */
+const minutes = (days: number): number => Math.max(1, Math.round(days * BALANCE.ticksPerDay / (TICKS_PER_SECOND * Math.max(1, speedNow())) / 60));
+
+/** When the warning starts: this many days before the deadline, or this much real time, whichever comes first. */
+const WARN_DAYS = 75, WARN_SECONDS = 300;
+
+/** Close to the deadline with something not ready: the words that say what, and what it costs. Null otherwise. */
+export function deadlineWarning(world: World): string | null {
+  const r = gamesReadiness(world);
+  if (!r || r.daysLeft > Math.max(WARN_DAYS, Math.ceil(WARN_SECONDS * TICKS_PER_SECOND * Math.max(1, speedNow()) / BALANCE.ticksPerDay))) return null;
+  const missing = [...GAMES_VENUES, 'village' as const].filter((v) => r.lacks[v].length > 0);
+  if (!missing.length) return null;
+  return t(missing.length === 1 ? 'ui.games.warn.lateOne' : 'ui.games.warn.lateMany', { min: minutes(r.daysLeft), what: list(missing) });
+}
+
+const list = (venues: readonly string[]): string => venues.map((v) => venueName(v as GamesVenue)).join(t('ui.games.listSep'));
 
 /** The middle of a venue's building, for Show. */
 function placeOf(world: World, kinds: readonly number[]): { x: number; y: number } | null {
@@ -112,22 +134,9 @@ function checks(world: World): NonNullable<GamesView['checks']> {
   return out;
 }
 
-/** Which of the pool, the arena and the village is the one not ready (the list runs stadium first). */
-const lateOne = (list: NonNullable<GamesView['checks']>): string => ['aquatics', 'arena', 'village'][list.slice(1).findIndex((c) => !c.done)];
-
-// What a missing venue costs is read here and nowhere else in the UI (rule 6 may change).
-
-/** The best result still possible: gold in every session to come, with `missing` venues or village. */
-export function bestPossible(medals: readonly Medal[], sessions: number, missing: number): Medal {
-  return gamesResult([...medals, ...Array<Medal>(Math.max(0, sessions - medals.length)).fill('gold')], missing);
-}
-
-/** Whether what was missing held the result below what the sessions alone would have won. */
-export const heldBack = (medals: readonly Medal[], result: Medal, missing: number): boolean => missing > 0 && gamesResult(medals, 0) !== result;
-
-/** The best result still possible: gold in every session to come, less a medal per missing venue. */
-function bestLine(medals: readonly Medal[], sessions: number, missing: number): GamesText {
-  const best = bestPossible(medals, sessions, missing);
+/** The best result still possible: gold in every session to come. */
+function bestLine(medals: readonly Medal[], sessions: number): GamesText {
+  const best = gamesResult([...medals, ...Array<Medal>(Math.max(0, sessions - medals.length)).fill('gold')], 0);
   return { text: t('ui.games.best', { medal: medalWord(best) }), medals: [best] };
 }
 
@@ -195,10 +204,14 @@ const SPLIT_STEPS = [0.8, 0.65, 0.55, 0.35, 0.2];
 
 /** The split for the next session: the steps, and each venue's visitors at the split in force and its jam last time. */
 function splitView(world: World, tallies: readonly SessionTally[], k: number): GamesSplitView | undefined {
-  if (!canSplit(world)) return undefined;
+  // Offered only where moving tickets has won better medals (sim/games.ts splitBlocker), toward the venue with the station.
+  const toward = canSplit(world) ? splitToward(world) : null;
+  if (!toward) return undefined;
+  const there = t('ui.games.late.' + toward);
   const now = gamesSplit(world, k), seats = sessionSeats(world, bigEventDef('games')!, k);
   return {
     title: t('ui.games.split.title'),
+    advice: t('ui.games.split.move', { venue: there.charAt(0).toUpperCase() + there.slice(1) }),
     steps: SPLIT_STEPS.map((share) => ({ label: `${Math.round(share * 100)}/${Math.round((1 - share) * 100)}`, share, on: Math.abs(share - now.aquatics) < 0.001 })),
     venues: (['aquatics', 'arena'] as const).map((v) => {
       let jam: number | null = null;
@@ -238,6 +251,15 @@ function column(world: World, v: GamesVenue, tally: SessionTally): GamesVenueCol
   };
 }
 
+/** The last Games were called off: what was not ready, and the wait before the next bid. */
+function calledOff(world: World): GamesText[] {
+  const lacked = world.bigEventLog.games?.lacked ?? [], wait = repeatWaitDays(world, bigEventDef('games')!);
+  return [
+    { text: lacked.length ? t('ui.games.calledOff', { what: list(lacked) }) : t('ui.games.calledOffPlain') },
+    ...(wait > 0 ? [{ text: t('ui.games.bidAgain', { n: num(wait) }) }] : []),
+  ];
+}
+
 export function gamesView(world: World): GamesView | null {
   if (!gamesCardShown(world)) return null;
   const def = bigEventDef('games')!;
@@ -246,10 +268,13 @@ export function gamesView(world: World): GamesView | null {
 
   if (!e) {
     const why = bidBlocker(world, 'games'), costs = buildingCosts(world);
+    // Called off, the event is gone at once: the card says why until the city can bid again.
+    if (why === 'wait' && world.bigEventLog.games?.medal === null) return { lines: calledOff(world) };
     const v: GamesView = {
       lines: [
         line(t('ui.games.offer')),
-        line(t('ui.games.build')),
+        line(t('ui.games.allFour')),
+        line(t('ui.games.room')),
         ...(costs.stadium ? [line(t('ui.games.alsoStadium', { money: money(costs.stadium) }))] : []),
         line(t('ui.games.buildCost', { money: money(costs.all) })),
         line(t('ui.games.prep', { days: def.prepDays, min: Math.round(def.prepDays * BALANCE.ticksPerDay / TICKS_PER_SECOND / 60) })),
@@ -263,35 +288,32 @@ export function gamesView(world: World): GamesView | null {
   }
 
   if (e.phase === 'preparing') {
-    const list = checks(world), stadium = list[0].done;
-    const missing = list.slice(1).filter((c) => !c.done).length;
+    const list = checks(world), ready = list.every((c) => c.done);
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
-    const best = bestPossible([], def.sessions.length, missing);
+    const late = deadlineWarning(world);
     return {
       lines: [],
       checks: list,
       after: [
-        !stadium ? line('⚠ ' + t('ui.games.noStadium'))
-          : missing === 0 ? { text: t('ui.games.best', { medal: medalWord(best) }), medals: [best] }
-            : { text: missing === 1 ? t('ui.games.bestLate', { what: t('ui.games.late.' + lateOne(list)), medal: medalWord(best) }) : t('ui.games.bestLateMany', { medal: medalWord(best) }), medals: [best] },
+        ...(late ? [{ text: '⚠ ' + late, warn: true }] : []),
+        ...(late ? [] : [line(ready ? t('ui.games.startsAlone', { days }) : t('ui.games.allFour'))]),
         ...warnings(world),
         line(t('ui.games.trains')),
       ],
-      time: t('ui.games.daysLeft', { n: days }),
-      soon: days < 30,
+      time: t('ui.games.daysLeft', { n: days, min: minutes(days) }),
+      soon: late !== null,
       button: readyToStart(world) ? { label: t('ui.games.open'), act: { do: 'start' } } : undefined,
     };
   }
 
-  const missing = e.missing?.length ?? 0;
   if (e.phase === 'done') {
-    if (e.medal === null) return { lines: [line(t('ui.games.calledOff'))] };
+    if (e.medal === null) return { lines: calledOff(world) };
     return { lines: [{ text: t('ui.games.over', { medal: medalWord(e.medal) }), medals: [e.medal] }, ...rows(e.tallies)] };
   }
 
   const k = e.session, of = def.sessions.length, tally = e.tallies[k];
   const judged = e.tallies.map((x) => x.medal).filter((m): m is Medal => m !== null);
-  const after: GamesText[] = [...rows(e.tallies), bestLine(judged, of, missing)];
+  const after: GamesText[] = [...rows(e.tallies), bestLine(judged, of)];
 
   if (tally && tally.start >= 0 && bigSessionOn(world)) {
     const venues = sessionVenues(world, k).map((x) => column(world, x.v, tally));
@@ -318,5 +340,5 @@ export function gamesView(world: World): GamesView | null {
   const h = hint(world, e.tallies, k), at = sessionVenues(world, k)[0];
   if (h) lines.push(h);
   // With nothing to fix, the button goes to where the crowd is headed next.
-  return { lines, split: splitView(world, e.tallies, k), after: [...rows(e.tallies, k - 1), bestLine(judged, of, missing)], button: !h && at ? showVenue(world, at.v) : undefined };
+  return { lines, split: splitView(world, e.tallies, k), after: [...rows(e.tallies, k - 1), bestLine(judged, of)], button: !h && at ? showVenue(world, at.v) : undefined };
 }

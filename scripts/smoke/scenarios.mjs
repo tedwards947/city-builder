@@ -497,7 +497,8 @@ async function games(d, ctx) {
       seen.add(at); await state(at);
       // Before the pool and the arena, the first time: move the tickets.
       if (at === 'break before session 2') {
-        if (await d.press(`[...document.querySelectorAll('#request-log .games-steps button')].find((b) => b.textContent === '80/20')`, 'the 80/20 split')) await state('tickets moved');
+        const step = `[...document.querySelectorAll('#request-log .games-steps button')].find((b) => b.textContent === '80/20')`;   // offered only with a station at one of the two
+        if (await p.js(`!!(${step})`)) { await d.press(step, 'the 80/20 split'); await state('tickets moved'); }
       }
     }
   });
@@ -540,6 +541,101 @@ async function gamesWarnings(d, ctx) {
   if (process.env.SMOKE_SHOTS) writeFileSync(join(process.env.SMOKE_SHOTS, `${ctx.name}.png`), Buffer.from(await p.shot(), 'base64'));
 }
 
+/** The deadline: the warning with the card shut and open, then called off. */
+async function gamesLate(d, ctx) {
+  const { p } = d;
+  let n = 0;
+  const shot = async (name) => {
+    if (process.env.SMOKE_SHOTS) writeFileSync(join(process.env.SMOKE_SHOTS, `${ctx.name}-${++n}-${name}.png`), Buffer.from(await p.shot(), 'base64'));
+  };
+  const card = () => p.js(`document.querySelector('#request-log .games-card')?.scrollIntoView({ block: 'start' })`);
+  const state = async (name) => { await openRequests(d); await d.note(name); await card(); await shot(name.replace(/\W+/g, '-')); };
+  const build = (kinds) => p.js(`import('/src/sim/constants.ts').then((c) => (${BUILD})(${JSON.stringify(kinds)}.map((k) => c[k])))`);
+  const due = (days) => p.js(`import('/src/data/balance.ts').then(({ BALANCE }) => { __city.world.bigEvent.deadlineTick = __city.world.tick + ${days} * BALANCE.ticksPerDay; })`);
+  const bid = async () => {
+    await d.start();
+    await eventCity(d);
+    await p.js(`(async () => {
+      const [{ BALANCE }, { GAMES_DEF }] = await Promise.all(['/src/data/balance.ts', '/src/sim/games.ts'].map((m) => import(m)));
+      BALANCE.games.minPopulation = GAMES_DEF.minPopulation = 0;
+      __city.world.budget.money = 50000000;
+    })()`);
+    await openRequests(d);
+    await d.press(cardButton('.games-card'), 'bid for the Games');
+    await build(['BUILDING_STADIUM', 'BUILDING_AQUATICS']);
+  };
+  await bid();
+  await p.key('Escape');   // the Requests panel shut
+  await due(60);
+  await p.wait(14000);   // a phone shows one toast at a time: the city's own alerts go first
+  await d.note('the warning with the card shut');
+  await d.note('toasts: ' + await p.js(`document.getElementById('toast-container')?.innerText || 'none'`));
+  await shot('warning-toast');
+  await state('warning in the card');
+  await due(1);
+  await p.js(`__city.tick(40)`);
+  await p.wait(600);
+  await state('called off');
+}
+
+/** All four standing, a station by one of the two: the card before the start, and the ticket split. */
+async function gamesSplitShown(d, ctx) {
+  const { p } = d;
+  let n = 0;
+  const shot = async (name) => {
+    if (process.env.SMOKE_SHOTS) writeFileSync(join(process.env.SMOKE_SHOTS, `${ctx.name}-${++n}-${name}.png`), Buffer.from(await p.shot(), 'base64'));
+  };
+  const state = async (name) => { await openRequests(d); await d.note(name); await p.js(`document.querySelector('#request-log .games-card')?.scrollIntoView({ block: 'start' })`); await shot(name.replace(/\W+/g, '-')); };
+  const build = (kinds) => p.js(`import('/src/sim/constants.ts').then((c) => (${BUILD})(${JSON.stringify(kinds)}.map((k) => c[k])))`);
+  await d.start();
+  await eventCity(d);
+  await p.js(`(async () => {
+    const [{ BALANCE }, { GAMES_DEF }] = await Promise.all(['/src/data/balance.ts', '/src/sim/games.ts'].map((m) => import(m)));
+    BALANCE.games.minPopulation = GAMES_DEF.minPopulation = 0;
+    __city.world.budget.money = 50000000;
+  })()`);
+  await openRequests(d);
+  await d.press(cardButton('.games-card'), 'bid for the Games');
+  await build(['BUILDING_STADIUM', 'BUILDING_AQUATICS']);
+  // The arena well away from the pool, on streets of its own: venues that share streets get no split.
+  await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world, W = w.grid.width, L = w.layers;
+    for (let y = 2; y < w.grid.height - 10; y++) for (let x = 2; x < W - 10; x++) {
+      let free = true;
+      for (let j = 0; j < 8 && free; j++) for (let i = 0; i < 8; i++) { const k = (y + j) * W + x + i; if (L.roadClass[k] || L.building[k] || L.zone[k]) { free = false; break; } }
+      if (!free) continue;
+      for (let i = 1; i < 6; i++) w.setRoad(x + i, y + 6, 1);
+      if (w.placeBuilding(x + 1, y + 2, c.BUILDING_ARENA)) return;
+    }
+  })()`);
+  await build(['BUILDING_VILLAGE']);
+  await p.key(' ');
+  await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world, W = w.grid.width;
+    const v = w.buildings.find((b) => b.kind === c.BUILDING_VILLAGE);
+    // A station by the aquatics center and none by the arena, where there is room for one.
+    const a = w.buildings.find((b) => b.kind === c.BUILDING_AQUATICS);
+    for (let r = 2; r < 12; r++) for (let y = a.ty - r; y <= a.ty + r; y++) {
+      const row = [a.tx - 1, a.tx, a.tx + 1, a.tx + 2, a.tx + 3];
+      if (row.some((x) => w.layers.roadClass[y * W + x] || w.layers.building[y * W + x])) continue;
+      for (const x of row) w.layTrack(x, y);
+      if (w.placeBuilding(a.tx + 1, y, c.BUILDING_STATION, 0)) return;
+    }
+  })()`);
+  await p.key(' ');
+  await openRequests(d);
+  await d.note('before the start');
+  // The village's needs granted and the deadline reached in one go, before a running city works the services out again.
+  await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world, v = w.buildings.find((b) => b.kind === c.BUILDING_VILLAGE);
+    for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const k of ['power', 'water', 'sewage', 'police', 'fire', 'school', 'hospital']) if (w.layers[k]) w.layers[k][i] = 1;
+    w.bigEvent.deadlineTick = w.tick + 1; __city.tick(2); })()`);
+  for (let i = 0; i < 80; i++) {
+    const at = await p.js(`(() => { const e = __city.world.bigEvent; return e.phase === 'running' && e.tallies[e.session].start < 0 ? e.session : -1; })()`);
+    if (at === 1) break;
+    await p.js(`__city.tick(25)`);
+    await p.wait(300);
+  }
+  await state('the split');
+}
+
 const scenario = (name, device, lang, steps) => ({ name, device, run: (page, ctx) => steps(driver(page, ctx, lang), { ...ctx, name }) });
 const both = (name, steps, langs = ['en']) => langs.flatMap((lang) => [['desktop', DESKTOP], ['phone', PHONE]].map(([size, device]) => scenario(`${name}-${size}-${lang}`, device, lang, steps)));
 
@@ -553,4 +649,6 @@ export const SCENARIOS = [
   ...both('marathon', marathon, ['en', 'zh', 'ja']),
   ...both('games', games, ['en', 'zh', 'ja']),
   ...both('gameswarn', gamesWarnings),
+  ...both('gameslate', gamesLate),
+  ...both('gamessplit', gamesSplitShown),
 ];

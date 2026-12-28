@@ -58,6 +58,8 @@ export interface EventUi {
     /** Called off. */
     off(): EventToast;
   };
+  /** Something about to go wrong that a player with the card closed should hear of: said once per `key`. */
+  warning?(world: World): { key: string; toast: EventToast } | null;
   /** The i18n key that says why a tile cannot be changed while this event holds it. */
   heldKey: `ui.toast.${keyof TranslationSchema['ui']['toast'] & string}`;
 
