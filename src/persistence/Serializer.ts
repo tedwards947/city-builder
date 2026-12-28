@@ -21,6 +21,7 @@ function copyBigEvent(e: BigEventState): BigEventState {
   return {
     ...e,
     ...(e.missing ? { missing: [...e.missing] } : {}),
+    ...(e.split ? { split: { ...e.split } } : {}),
     tallies: e.tallies.map((t) => ({ ...t, ...(t.venues ? { venues: JSON.parse(JSON.stringify(t.venues)) } : {}) })),
   };
 }

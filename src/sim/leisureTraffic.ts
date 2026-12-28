@@ -72,11 +72,23 @@ export function leisureHandicap(kind: number): number {
 }
 
 /** Call `fn` for every attraction (a leisure kind with a capacity) that a street or avenue reaches. */
+const closers: ((world: World, b: BuildingEntity) => boolean)[] = [];
+/**
+ * Register when an attraction is closed to everyday visitors (the Herculean Games' pool and arena while one hosts a
+ * session: the crowd uses the same gates). A closed one takes no visits, draws no tourists and sells no tickets.
+ * Returns a function that removes the rule again.
+ */
+export function setAttractionClosed(f: (world: World, b: BuildingEntity) => boolean): () => void {
+  closers.push(f);
+  return () => { const k = closers.indexOf(f); if (k >= 0) closers.splice(k, 1); };
+}
+
 function eachAttraction(world: World, fn: (b: BuildingEntity, row: LeisureRow, roads: number[]) => void): void {
   const table = rows();
   for (const b of world.buildings) {
     const row = table[b.kind];
     if (!row || !(row.capacity! > 0)) continue;
+    if (closers.length > 0 && closers.some((f) => f(world, b))) continue;
     const roads = accessRoads(world, b);
     if (roads.length > 0) fn(b, row, roads);
   }
