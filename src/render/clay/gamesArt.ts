@@ -1,8 +1,8 @@
 // The Herculean Games' buildings on the map (sim/gamesVenues.ts): what each shows now, and its picture.
 //
 //                      day to day                            while the Games run
-//   aquatics center    a public pool                         races and dives (poolArt.ts)
-//   arena              its shows, one after another          the Games' basketball (arenaArt.ts, arenaShows.ts)
+//   aquatics center    a public pool                         swimming races (finals night too), diving (poolArt.ts)
+//   arena              its shows, one after another          gymnastics, volleyball (finals night too) (arenaArt.ts)
 //   athletes' village  waiting: nobody in, nothing hung up   athletes, flags and the fire (villageArt.ts)
 //   neighborhood       homes; nobody about while it stands empty for want of power, water or a road
 //   monument           the city's best medal (monumentArt.ts)
@@ -29,7 +29,7 @@ import { drawVillage, type VillageLook } from './villageArt';
 
 export type GamesLook =
   | { at: 'pool'; look: PoolLook }
-  | { at: 'arena'; /** The Games' crowd, or null for the arena's own shows. */ crowd: 0 | 1 | 2 | null; open: boolean }
+  | { at: 'arena'; /** The Games' crowd, or null for the arena's own shows. */ crowd: 0 | 1 | 2 | null; open: boolean; /** The Games' sport on its floor. */ sport?: 'gymnastics' | 'volleyball' }
   | { at: 'village'; look: VillageLook }
   | { at: 'monument'; medal: Medal };
 
@@ -47,8 +47,11 @@ export function gamesLook(world: World, kind: number, anchor: number): GamesLook
   const on = e?.kind === 'games' && e.phase === 'running';
   const full = on ? venueCrowd(world, v)?.full ?? 0 : 0, crowd = full > 0.6 ? 2 : full > 0.1 ? 1 : 0;
   const open = venueOfKinds(world, [kind]).roads.length > 0;
-  if (kind === BUILDING_ARENA) return { at: 'arena', crowd: on ? crowd : null, open };
-  return { at: 'pool', look: on ? { use: 'race', crowd } : { use: 'public', crowd: open ? 2 : 0 } };
+  // Each session its sport (BALANCE.games.sessions): the arena's gymnastics at athletics, volleyball on its own and on
+  // finals night; the pool's swimming, diving on its own.
+  const key = on ? BALANCE.games.sessions[e!.session]?.key : undefined;
+  if (kind === BUILDING_ARENA) return on ? { at: 'arena', crowd, open, sport: key === 'athletics' ? 'gymnastics' : 'volleyball' } : { at: 'arena', crowd: null, open };
+  return { at: 'pool', look: on ? { use: key === 'diving' ? 'dive' : 'race', crowd } : { use: 'public', crowd: open ? 2 : 0 } };
 }
 
 let days: SmoothDays | null = null;
@@ -71,11 +74,11 @@ export function drawGamesBuilding(ctx: CanvasRenderingContext2D, world: World, k
   if (g.at === 'village') return drawVillage(ctx, g.look, L, T, tile, sec, moving);
   if (g.at === 'pool') {
     if (!drawPool(ctx, g.look, L, T, tile, sec, moving)) return false;
-    if (g.look.use === 'race') host(ctx, world, 'aquatics', L, T, tile, sec);
+    if (g.look.use !== 'public') host(ctx, world, 'aquatics', L, T, tile, sec);
     return true;
   }
   if (g.crowd !== null) {
-    if (!drawArena(ctx, { use: 'sport', crowd: g.crowd }, L, T, tile, sec, moving)) return false;
+    if (!drawArena(ctx, { use: g.sport ?? 'volleyball', crowd: g.crowd }, L, T, tile, sec, moving)) return false;
     host(ctx, world, 'arena', L, T, tile, sec);
     return true;
   }

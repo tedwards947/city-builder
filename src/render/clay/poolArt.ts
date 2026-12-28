@@ -1,6 +1,7 @@
 // The Herculean Games' aquatics center, 5×4 (the owner's pick D, 2026-12-25): an open court of pools in a colonnade.
 // Drawn in code by art/clay-set/games (no painted art), a picture for each use:
 //   race     the Games: races in eight lanes and dives from the boards (clay/swimming.ts) while there is a crowd
+//   dive     the Games' diving: the race pool still, two divers taking turns from the boards
 //   public   what the city keeps: a public pool with loungers, umbrellas and bathers
 //
 // The people are pictures of their own laid over it (half the crowd, then the rest), so a quiet pool is empty. People
@@ -11,10 +12,10 @@ import { noteMotion, MOTION_FPS } from '../frameReport';
 import { ambientMoves } from '../ambient';
 import { drawClaySprite } from './ClaySprites';
 import { POOL_META, POOL_PLACE } from './poolData';
-import { bathersAt, cheerAt, diverAt, LANES, POOL_LENGTH, raceAt } from './swimming';
+import { bathersAt, cheerAt, diverAt, DIVE, LANES, POOL_LENGTH, raceAt } from './swimming';
 import { venueSprites } from './venueSprites';
 
-export type PoolUse = 'race' | 'public';
+export type PoolUse = 'race' | 'dive' | 'public';
 export interface PoolLook { use: PoolUse; /** How much of the crowd is in: 0 none (and nobody in the water), 1 some, 2 all. */ crowd: 0 | 1 | 2 }
 
 /** Tile sizes (px) between which the people fade in. */
@@ -31,18 +32,19 @@ const STILL = 22;
  * `moving`: it runs. False (nothing drawn) while the art loads, so the stand-in shows.
  */
 export function drawPool(ctx: CanvasRenderingContext2D, look: PoolLook, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
-  const base = sprites.base(look.use);
+  const pic = look.use === 'dive' ? 'race' : look.use;   // diving: the Games' pool and stands
+  const base = sprites.base(pic);
   if (!base) return false;
   // As a shop pair: the sprite's plot is drawn as if square and WIDE tiles a side, its foot on the plot's.
   const side = WIDE * tile, top = T + (DEEP - WIDE) * tile;
   drawClaySprite(ctx, base.sprite, L, top, side);
   if (!base.ready) return true;
   if (look.crowd === 0 || tile <= FROM) return true;
-  const still = !ambientMoves(), s = still ? STILL : sec, was = ctx.globalAlpha, race = look.use === 'race', p = POOL_PLACE;
+  const still = !ambientMoves(), s = still ? STILL : sec, was = ctx.globalAlpha, race = look.use === 'race', games = look.use !== 'public', p = POOL_PLACE;
   ctx.globalAlpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
-  const cheer = race && !still ? cheerAt(s) : 0;
+  const cheer = games && !still ? cheerAt(s) : 0;
   for (const half of look.crowd === 2 ? [0, 1] : [0]) {
-    const people = sprites.get(look.use + (half ? '-b' : '-a'));
+    const people = sprites.get(pic + (half ? '-b' : '-a'));
     if (!people) continue;
     drawClaySprite(ctx, people, L, top, side);
     // Up out of their seats as the race comes home: only the stand, which is all above the water.
@@ -65,7 +67,7 @@ export function drawPool(ctx: CanvasRenderingContext2D, look: PoolLook, L: numbe
       else if (r.is === 'stand') bather(ctx, x, y - r.up * metre * 0.68, h * 0.72, SUITS[i % 5]!, CAPS[i]!, SKIN[i % 5]!);   // crouched, ready to go
       else flat(ctx, x, y - r.up * metre * 0.68, h, 0.15, SUITS[i % 5]!, CAPS[i]!, SKIN[i % 5]!);
     });
-  } else {
+  } else if (!games) {
     bathersAt(s).forEach((b, i) => {
       if (look.crowd === 1 && i % 2) return;
       const x = x0 + b.x * w, y = y0 + b.y * d;
@@ -78,6 +80,8 @@ export function drawPool(ctx: CanvasRenderingContext2D, look: PoolLook, L: numbe
     });
   }
   drawDiver(ctx, L, T, tile, h, s);
+  // Diving: a second diver half a turn behind, so a dive is always coming.
+  if (look.use === 'dive') drawDiver(ctx, L, T, tile, h, s + DIVE / 2);
   ctx.globalAlpha = was;
   if (moving && !still) noteMotion(MOTION_FPS);
   return true;
