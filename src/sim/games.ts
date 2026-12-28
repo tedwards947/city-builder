@@ -22,7 +22,7 @@ import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
 import { villageLacks, monumentMedal } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
-import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, type WalkVenue } from './TrafficData';
+import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
 import { setAttractionClosed } from './leisureTraffic';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
 import { gamesVillage } from './gamesVenues';
@@ -172,9 +172,22 @@ function doorShares(world: World, list: readonly number[]): number[] {
 const GATE_SLACK = 2;
 
 /** Each pass: every venue of the session's jam and fill. A venue that was there at the start and went: the session is bronze. */
+// Traffic rounds finished, per world: a session is judged only once a round has run wholly inside it (the first
+// round after the start began in the break, with no crowd and the pool's and arena's stations not yet walk-in).
+const rounds = new WeakMap<World, number>();
+onTrafficRound((world) => { rounds.set(world, (rounds.get(world) ?? 0) + 1); });
+/** Rounds since the session started (a load starts the count again: the first round after it is not judged either). */
+function roundsInto(world: World, tally: SessionTally): number {
+  const now = rounds.get(world) ?? 0;
+  if (tally.roundsAt === undefined || tally.roundsAt > now) tally.roundsAt = now;
+  return now - tally.roundsAt;
+}
+
 function judgeVenues(world: World, tally: SessionTally): void {
   const t = world.traffic;
   if (!t) return;
+  if (roundsInto(world, tally) < 2) return;
+  tally.gamesPasses = (tally.gamesPasses ?? 0) + 1;
   const k = currentSession(world), rc = world.layers.roadClass, vol = t.event.volume, field = t.event.field;
   const load = BALANCE.leisure.event.jam.load;
   const seats = Math.round(gamesSeats(world) * (G.sessions[k]?.size ?? 1));
@@ -186,7 +199,8 @@ function judgeVenues(world: World, tally: SessionTally): void {
     let j = k - 1;
     while (j >= 0 && G.sessions[j].venues.join() !== G.sessions[k].venues.join()) j--;
     const before = j >= 0 ? world.bigEvent!.tallies[j] : undefined;
-    tally.strandBase = before && before.judged > 0 ? (before.strandSum ?? 0) / before.judged : -1;
+    const bn = before ? before.gamesPasses ?? before.judged : 0;
+    tally.strandBase = before && bn > 0 ? (before.strandSum ?? 0) / bn : -1;
   }
   const e = world.bigEvent!;
   if (e.mainShare !== undefined) tally.cutSum = (tally.cutSum ?? 0) + Math.max(0, e.mainShare - mainNetShare(world));
@@ -240,9 +254,10 @@ function judgeVenues(world: World, tally: SessionTally): void {
  * network since the bid, or the crowd stranded beyond the last time these venues were used, whichever is more.
  */
 export function extraStranded(t: SessionTally): number {
-  if (t.judged === 0) return 0;
-  const strand = t.strandBase === undefined || t.strandBase < 0 ? 0 : Math.max(0, (t.strandSum ?? 0) / t.judged - t.strandBase);
-  return Math.max(strand, (t.cutSum ?? 0) / t.judged);
+  const n = t.gamesPasses ?? t.judged;
+  if (n === 0) return 0;
+  const strand = t.strandBase === undefined || t.strandBase < 0 ? 0 : Math.max(0, (t.strandSum ?? 0) / n - t.strandBase);
+  return Math.max(strand, (t.cutSum ?? 0) / n);
 }
 
 const netCache = new WeakMap<World, { key: string; share: number }>();

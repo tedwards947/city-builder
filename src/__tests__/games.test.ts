@@ -288,6 +288,16 @@ describe('the Herculean Games', () => {
       expect(w.bigEvent!.missing).toEqual(['village']);
     });
 
+    it('a session is judged from its own traffic round on: the round that began in the break is not counted', () => {
+      city();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(G.sessionTicks + G.breakTicks + G.sessionTicks);
+      const t = w.bigEvent!.tallies[1];
+      expect(t.gamesPasses).toBeGreaterThan(0);
+      expect(t.gamesPasses).toBeLessThan(t.judged);
+      expect(t.venues!.aquatics.passes).toBe(t.gamesPasses);
+    });
+
     it('the fill is the mean of the full-crowd passes, not the best one (a reload\'s first pass can read high)', () => {
       const t: SessionTally = { start: 0, judged: 12, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, medal: null,
         venues: { aquatics: { crowd: 10, jammed: 0, passes: 12, seats: 55, fillMax: 0.9, fillSum: 7.2, fillPasses: 10 } } };

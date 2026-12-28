@@ -173,6 +173,9 @@ export interface SessionTally {
   strandBase?: number;
   /** The Games: residents cut off from the main road network since the bid (a share), summed over the passes. */
   cutSum?: number;
+  /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
+  roundsAt?: number;
+  gamesPasses?: number;
   medal: Medal | null;
 }
 
