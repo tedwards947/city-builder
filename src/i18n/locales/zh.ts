@@ -851,6 +851,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         jammed: "{venue}周围的街道已经堵了。",
         noRoad: "城市里没有道路通到{venue}。",
       },
+      stuckNow: "{pct} 的居民被困：{medal}要求不超过 {max}。",
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",

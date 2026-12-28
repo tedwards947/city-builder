@@ -297,7 +297,11 @@ export function gamesView(world: World): GamesView | null {
     const venues = sessionVenues(world, k).map((x) => column(world, x.v, tally));
     const lines = [line(t('ui.games.now', { n: k + 1, of, name: sessionName(k) })), line(t('ui.games.crowd', { n: num(visitorsShown(world)), seats: num(sessionSeats(world, def)) }))];
     if (Math.round(tally.stuckNow) > 0) lines.push(line(t('ui.fair.stuck', { n: num(tally.stuckNow) })));
-    if (tally.judged > 0) { const m = gamesSessionMedal(tally); lines.push({ text: t('ui.fair.onTrack', { medal: medalWord(m) }), medals: [m] }); }
+    if (tally.judged > 0) { const m = gamesSessionMedal(tally); lines.push({ text: t('ui.fair.onTrack', { medal: medalWord(m) }), medals: [m] });
+      // Residents stuck across the city hold the medal down however well each venue is doing: say so while it counts.
+      const next = m === 'bronze' ? 'silver' : 'gold', stuck = tallyStuck(tally), max = G.medals[next].stuck;
+      if (m !== 'gold' && stuck > max) lines.push({ text: '⚠ ' + t('ui.games.stuckNow', { pct: pct1(stuck), medal: medalWord(next), max: pct1(max) }), warn: true });
+    }
     const trouble = sessionVenues(world, k).map(({ v }) => troubleLine(v, tally)).filter((x): x is GamesText => x !== null);
     const left = Math.max(0, Math.ceil((tally.start + def.sessions[k].ticks - world.tick) / TICKS_PER_SECOND));
     return { lines, venues, after: [...trouble, ...after], time: t('ui.fair.secondsLeft', { n: left }) };

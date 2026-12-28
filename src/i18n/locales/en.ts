@@ -662,6 +662,7 @@ export const en: TranslationSchema = {
         jammed: "The streets round {venue} are already jammed.",
         noRoad: "No road from the city reaches {venue}.",
       },
+      stuckNow: "{pct} of residents are stuck: {medal} needs {max} or less.",
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",

@@ -523,6 +523,7 @@ export interface TranslationSchema {
       rowNeeds: string;
       split: { title: string; visitors: string; lastJam: string; unused: string; station: string };
       warn: { cutOff: string; jammed: string; noRoad: string };
+      stuckNow: string;
     };
     toast: {
       gamesBidTitle: string;

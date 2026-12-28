@@ -131,4 +131,19 @@ describe('the Games card', () => {
     expect(warned(0.4)).toBe(true);    // 4% of 5% stuck
     expect(warned(0.1)).toBe(false);   // 1% of 5%
   });
+
+  it('says during a session when the residents stuck are what hold the medal back', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
+    expect(w.placeBuilding(22, 20, BUILDING_STADIUM)).toBe(true);
+    const warned = (stuckSum: number) => {
+      const on: SessionTally = { ...tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold'), medal: null, judged: 10, pop: 1000, stuckSum };
+      w.bigEvent = { ...preparing(), phase: 'running', session: 0, missing: [], tallies: [on] };
+      w.tick = 10;
+      return gamesView(w)!.lines.some((l) => l.warn);
+    };
+    expect(warned(500)).toBe(true);    // 5%
+    expect(warned(10)).toBe(false);    // 0.1%
+  });
 });

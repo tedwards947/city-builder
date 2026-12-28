@@ -792,6 +792,7 @@
  "ui.games.warn.cutOff": "A removed road cut homes off. Connect them again before the next session.",
  "ui.games.warn.jammed": "The streets round {venue} are already jammed.",
  "ui.games.warn.noRoad": "No road from the city reaches {venue}.",
+ "ui.games.stuckNow": "{pct} of residents are stuck: {medal} needs {max} or less.",
  "ui.toast.gamesBidTitle": "The Herculean Games are yours",
  "ui.toast.gamesBidMsg": "Build the venues and the village within {days} days.",
  "ui.toast.gamesStartTitle": "The Games are open",
