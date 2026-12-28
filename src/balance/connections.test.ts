@@ -83,7 +83,7 @@ describe('balance lab: connections probe', () => {
   it('works on copies: the city and BALANCE are left as they were', () => {
     const { world } = buildLivingCity();
     const before = JSON.stringify(BALANCE), tick = world.tick, roads = world.index.roadCount, pop = world.stats.population;
-    const r = connectionsResult(world, 1);
+    const r = connectionsResult(world, 1, 1);   // a day each: nothing here reads the numbers, so no 30-day export run
     expect(JSON.stringify(BALANCE)).toBe(before);
     expect(world.tick).toBe(tick);
     expect(world.index.roadCount).toBe(roads);
