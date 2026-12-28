@@ -7,7 +7,7 @@ import { BALANCE } from '../data/balance';
 import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
 import { canSplit, splitToward, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
-import { monumentMedal } from '../sim/gamesVenues';
+import { monumentMedal, villageNeeds } from '../sim/gamesVenues';
 import { gamePaused, realSeconds } from '../gameSpeed';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
@@ -123,6 +123,12 @@ export function buildingCosts(world: World): { all: number; stadium: number } {
   return { all: stadium + rest, stadium };
 }
 
+/** A village ready for the Games that would not fill up afterwards says so (too few school, hospital or police places, or dirty air). */
+function villageReady(world: World, name: string): string {
+  const n = villageNeeds(world);
+  return n && n.residents < n.upTo ? t('ui.games.village.notFull', { name, n: num(n.residents), max: num(n.upTo) }) : name;
+}
+
 /** Stadium, pool, arena and village: built and ready, or what is wrong and where to go. */
 function checks(world: World): NonNullable<GamesView['checks']> {
   const out: NonNullable<GamesView['checks']> = GAMES_VENUES.map((v) => {
@@ -135,7 +141,7 @@ function checks(world: World): NonNullable<GamesView['checks']> {
   if (lacks === null) out.push({ done: false, text: name, button: { label: t('ui.games.place'), act: { do: 'pick', tool: 'village' } } });
   else out.push({
     done: lacks.length === 0,
-    text: lacks.length === 0 ? name : t('ui.games.needs', { name, what: lacks.map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) }),
+    text: lacks.length === 0 ? villageReady(world, name) : t('ui.games.needs', { name, what: lacks.map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) }),
     button: show(placeOf(world, [BUILDING_VILLAGE])),
   });
   return out;
@@ -363,6 +369,9 @@ export function gamesView(world: World): GamesView | null {
   if (cut && tallyStuck(cut) > G.medals.gold.stuck && cutOffMean(cut) >= 0.5 * tallyStuck(cut)) lines.push({ text: '⚠ ' + t('ui.games.warn.cutOff'), warn: true });
   const h = hint(world, e.tallies, k), at = sessionVenues(world, k)[0];
   if (h) lines.push(h);
+  // The last break: what the village will be short of once it is homes.
+  const short = k === of - 1 ? villageNeeds(world)?.short ?? [] : [];
+  if (short.length) lines.push(line(t('ui.games.village.willNeed', { what: short.map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) })));
   // With nothing to fix, the button goes to where the crowd is headed next.
   return { lines, checks: monumentRow(world), split: splitView(world, e.tallies, k), after: [...rows(e.tallies), bestLine(judged, of)], button: !h && at ? showVenue(world, at.v) : undefined };
 }

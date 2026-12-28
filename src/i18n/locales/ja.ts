@@ -590,6 +590,13 @@ export const ja: DeepPartial<TranslationSchema> = {
         arena: "アリーナ",
         village: "選手村",
       },
+      village: {
+        notFull: "{name}：準備はできていますが、満員にはなりません。入居は約{n}/{max}人です。学校・病院・警察・汚染を確認してください。",
+        willNeed: "競技会が終わると、選手村には{what}がもっと必要になります。",
+        move: "{n}人が選手村に入居します。電力・水道・下水を確認してください。",
+        movePart: "{n}人が選手村に入居します（定員{max}人）。電力・水道・下水を確認してください。",
+        nobody: "選手村にはまだ誰も入居できません。道路・電力・水道を確認してください。",
+      },
       need: {
         road: "道路",
         power: "電気",

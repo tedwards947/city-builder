@@ -467,6 +467,7 @@ export interface TranslationSchema {
         arena: string;
         village: string;
       };
+      village: { notFull: string; willNeed: string; move: string; movePart: string; nobody: string };
       need: {
         road: string;
         power: string;

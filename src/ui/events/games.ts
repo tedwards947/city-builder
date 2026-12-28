@@ -4,7 +4,7 @@ import { BALANCE } from '../../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, isStadiumKind } from '../../sim/constants';
 import { bigEventDef, type Medal } from '../../sim/bigEvents';
 import { setGamesSplit } from '../../sim/games';
-import { t } from '../../i18n';
+import { t, localeTag } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
 import { calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
 import { lastingCase } from '../fairResult';
@@ -17,6 +17,13 @@ const title = (medal: Medal): string => t(`ui.toast.games${medal === 'gold' ? 'G
 function lasting(medal: Medal, wasBest: Medal | null): { label: string; text: string } {
   const c = lastingCase(medal, wasBest), best = c === 'worse' ? wasBest! : medal;
   return { label: t('ui.eventResult.forGood'), text: t(`ui.games.lastingWon.${c === 'first' && best === 'gold' ? 'firstGold' : c}`, { medal: medalWord(best), r: BALANCE.games.monumentLift[best].radius }) };
+}
+
+/** Who moves into the athletes' village, on the result of the Games. */
+function villageLine(v: { residents: number; upTo: number } | undefined): string[] {
+  if (!v) return [];
+  const n = v.residents.toLocaleString(localeTag()), max = v.upTo.toLocaleString(localeTag());
+  return [t(v.residents === 0 ? 'ui.games.village.nobody' : v.residents < v.upTo ? 'ui.games.village.movePart' : 'ui.games.village.move', { n, max })];
 }
 
 registerEventUi({
@@ -51,7 +58,7 @@ registerEventUi({
       result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: medalWord(medal) }),
       lasting: lasting(medal, p.wasBest as Medal | null),
       sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
-      won: [t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
+      won: [...villageLine(e.village), t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
       tip: medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
       cheer: bronze ? t('ui.games.cheer') : undefined,
       button: t('ui.eventResult.button'),

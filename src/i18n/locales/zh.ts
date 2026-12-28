@@ -777,6 +777,13 @@ export const zh: DeepPartial<TranslationSchema> = {
         arena: "体育馆",
         village: "运动员村",
       },
+      village: {
+        notFull: "{name}：已就绪，但住不满。约 {n}/{max} 人会入住：请检查学校、医院、警察和污染。",
+        willNeed: "运动会结束后，运动员村需要更多{what}。",
+        move: "{n} 人搬进了运动员村。请检查电力、供水和污水处理。",
+        movePart: "{n} 人搬进了运动员村（可住 {max} 人）。请检查电力、供水和污水处理。",
+        nobody: "暂时还没有人能搬进运动员村。请检查它的道路、电力和供水。",
+      },
       need: {
         road: "道路",
         power: "电力",
