@@ -34,12 +34,12 @@ export function eventCardsSig(world: World): string {
   return `${on.kind}:${on.cardSig(world)}#${eventUis().filter((u) => u !== on && u.cardShown(world)).map((u) => u.kind).join(',')}`;
 }
 
-const warned = new WeakMap<World, string>();
-/** The event under way's warning, the first time it is due; null otherwise. */
+/** The event under way's warning, the first time it is due; null otherwise. What was said is saved with the event, so a load doesn't say it again. */
 export function eventWarning(world: World): EventToast | null {
   const due = underWay(world)?.warning?.(world);
-  if (!due || warned.get(world) === due.key) return null;
-  warned.set(world, due.key);
+  const e = world.bigEvent;
+  if (!due || !e || e.warned === due.key) return null;
+  e.warned = due.key;
   return due.toast;
 }
 

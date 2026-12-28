@@ -291,7 +291,7 @@ export function gamesView(world: World): GamesView | null {
   if (!e) {
     const why = bidBlocker(world, 'games'), costs = buildingCosts(world);
     // Called off, the event is gone at once: the card says why until the city can bid again.
-    if (why === 'wait' && world.bigEventLog.games?.medal === null) return { lines: calledOff(world) };
+    if (why === 'wait' && world.bigEventLog.games?.medal === null) return { lines: calledOff(world), checks: monumentRow(world) };
     const v: GamesView = {
       lines: [
         line(t('ui.games.offer')),
@@ -316,7 +316,7 @@ export function gamesView(world: World): GamesView | null {
     const late = deadlineWarning(world);
     return {
       lines: [],
-      checks: list,
+      checks: [...list, ...(monumentRow(world) ?? [])],   // (a monument from an earlier Games: not one of the targets)
       after: [
         ...(late ? [{ text: '⚠ ' + late, warn: true }] : []),
         ...(late ? [] : [line(ready ? t('ui.games.startsAlone', { days }) : t('ui.games.allFour'))]),
@@ -330,7 +330,7 @@ export function gamesView(world: World): GamesView | null {
   }
 
   if (e.phase === 'done') {
-    if (e.medal === null) return { lines: calledOff(world) };
+    if (e.medal === null) return { lines: calledOff(world), checks: monumentRow(world) };
     return { lines: [{ text: t('ui.games.over', { medal: medalWord(e.medal) }), medals: [e.medal] }, ...rows(e.tallies)], checks: monumentRow(world) };
   }
 
@@ -349,7 +349,7 @@ export function gamesView(world: World): GamesView | null {
     }
     const trouble = sessionVenues(world, k).map(({ v }) => troubleLine(v, tally)).filter((x): x is GamesText => x !== null);
     const left = realSeconds(tally.start + def.sessions[k].ticks - world.tick);
-    return { lines, venues, after: [...trouble, ...after], time: t('ui.fair.secondsLeft', { n: left }) };
+    return { lines, venues, checks: monumentRow(world), after: [...trouble, ...after], time: t('ui.fair.secondsLeft', { n: left }) };
   }
 
   // A break (or the wait for the opening): what comes next, the one thing to do about it, then how the last one went.
@@ -364,5 +364,5 @@ export function gamesView(world: World): GamesView | null {
   const h = hint(world, e.tallies, k), at = sessionVenues(world, k)[0];
   if (h) lines.push(h);
   // With nothing to fix, the button goes to where the crowd is headed next.
-  return { lines, split: splitView(world, e.tallies, k), after: [...rows(e.tallies), bestLine(judged, of)], button: !h && at ? showVenue(world, at.v) : undefined };
+  return { lines, checks: monumentRow(world), split: splitView(world, e.tallies, k), after: [...rows(e.tallies), bestLine(judged, of)], button: !h && at ? showVenue(world, at.v) : undefined };
 }
