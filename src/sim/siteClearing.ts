@@ -36,7 +36,9 @@ export interface SiteClearing {
   water: number;
   /** Something on the site that cannot be removed: an outside connection's point, or a tile held for an event under way. */
   cannot: 'connection' | 'eventOn' | null;
-  /** Whether the city has the political capital for the removals and then the building. */
+  /** Political capital the city must hold to do all of it: every cost, with no reward taken off. */
+  pcNeed: number;
+  /** Whether the city has the political capital for the removals and then the building (see sitePcOk). */
   pcOk: boolean;
 }
 
@@ -57,7 +59,7 @@ export function siteClearing(world: World, kind: number, tx: number, ty: number,
   if (!tiles) return null;
   const owned = ownedMask(world);
   const site = new Set(tiles);
-  const out: SiteClearing = { money: 0, pc: 0, residents: 0, homes: [], roadLost: 0, removals: 0, water: 0, cannot: null, pcOk: true };
+  const out: SiteClearing = { money: 0, pc: 0, residents: 0, homes: [], roadLost: 0, removals: 0, water: 0, cannot: null, pcNeed: 0, pcOk: true };
   const anchors = new Set<number>(), roads: number[] = [], stations = new Set<unknown>();
   let freeway = 0;
   for (const i of tiles) {
@@ -114,8 +116,13 @@ export function siteClearing(world: World, kind: number, tx: number, ty: number,
     out.residents += tileDisruption(world, p.tx, p.ty).displacedPopulation;
     out.homes.push({ tx: p.tx, ty: p.ty });
   }
-  need += placed.cost;
-  const have = world.budget.politicalCapital;
-  out.pcOk = need <= 0 || (have >= 0 && have >= need);
+  out.pcNeed = need + placed.cost;
+  out.pcOk = sitePcOk(world, out);
   return out;
+}
+
+/** Whether the city has the political capital for a quoted clearing now: the quote may be a little old, the balance is read fresh. */
+export function sitePcOk(world: World, q: SiteClearing): boolean {
+  const have = world.budget.politicalCapital;
+  return q.pcNeed <= 0 || (have >= 0 && have >= q.pcNeed);
 }

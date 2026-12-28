@@ -95,7 +95,9 @@ export class ToastLine {
     const gives = out !== null && (m.opts.now === true || rank(out) < rank(m) || (m.type === 'info' && !ToastLine.lasting(out)));
     if (!gives) { this.wait(m); return { show: false, remove: null }; }
     this.shown.splice(this.shown.indexOf(out!), 1);
-    if (ToastLine.lasting(out!)) this.waiting.unshift(out!);
+    // A pushed-out answer to a tap does not come back: it would repeat, stale, after whatever pushed it out (a newer
+    // refusal replaces an older one). Anything else that lasts waits its turn again.
+    if (ToastLine.lasting(out!) && out!.opts.now !== true) this.waiting.unshift(out!);
     this.shown.push(m);
     return { show: true, remove: out };
   }

@@ -17,7 +17,7 @@ import { PC_SYMBOL, pcAmount } from './pcFormat';
 import { isLandmarkKind } from '../sim/landmarks';
 import { planFarmstead } from '../sim/farmland';
 import { BUILDING_FARMSTEAD, ZONE_C, ZONE_NONE, ZONE_R } from '../sim/constants';
-import { siteClearing, pricesSiteClearing, type SiteClearing } from '../sim/siteClearing';
+import { siteClearing, pricesSiteClearing, sitePcOk, type SiteClearing } from '../sim/siteClearing';
 
 export interface PcPreview {
   at: { tx: number; ty: number };
@@ -172,8 +172,11 @@ export function hoverPcPreview(
   };
 }
 
-// The last site quoted: the pointer rests on one tile for many frames, and the quote only changes with the map or the day.
-let siteCache: { key: string; q: SiteClearing | null } | null = null;
+// The last site quoted: the pointer rests on one tile for many frames. A site with several services on it takes a
+// few ms to quote (each closure is valued in turn), so the quote is kept while the map is as it was and made again
+// at most once a second for what changes without an edit (homes growing); the PC balance is read fresh each frame.
+const SITE_QUOTE_MS = 1000;
+let siteCache: { key: string; world: World; at: number; q: SiteClearing | null } | null = null;
 
 /**
  * The tag for a large building held where it does not fit because of what stands there: what clearing the site
@@ -184,17 +187,18 @@ let siteCache: { key: string; q: SiteClearing | null } | null = null;
  */
 export function siteClearingPreview(world: World, kind: number, a: { tx: number; ty: number; rot?: number }, at: { tx: number; ty: number }, money?: string): PcPreview | null {
   if (!pricesSiteClearing(kind)) return null;
-  const key = [kind, a.tx, a.ty, a.rot ?? 0, world.layoutVersion, world.railVersion, world.fieldVersion, world.tick, Math.floor(world.budget.politicalCapital)].join(',');
-  if (siteCache?.key !== key) siteCache = { key, q: siteClearing(world, kind, a.tx, a.ty, a.rot ?? 0) };
+  const key = [kind, a.tx, a.ty, a.rot ?? 0, world.layoutKey, world.grid.width].join(','), now = typeof performance !== 'undefined' ? performance.now() : 0;
+  if (siteCache?.key !== key || siteCache.world !== world || now - siteCache.at > SITE_QUOTE_MS) siteCache = { key, world, at: now, q: siteClearing(world, kind, a.tx, a.ty, a.rot ?? 0) };
   const q = siteCache.q;
   if (!q) return null;
+  const pcOk = sitePcOk(world, q);
   const base = { at, building: { kind, tx: a.tx, ty: a.ty, rot: a.rot }, rings: [], label: '', money };
   if (q.cannot) return { ...base, tints: [], ok: false, note: t(q.cannot === 'connection' ? 'ui.hud.siteCannotConnection' : 'ui.hud.siteCannotEvent') };
   const cost = '$' + Math.round(q.money).toLocaleString('en-US'), n = Math.round(q.residents);
   const note = q.removals === 0 && q.pc <= 0 && n === 0 ? t('ui.hud.siteFill', { money: cost })
     : t(n === 0 ? 'ui.hud.siteClear' : n === 1 ? 'ui.hud.siteClearMovedOne' : 'ui.hud.siteClearMoved', { money: cost, pc: PC_SYMBOL + ' ' + pcAmount(Math.max(0, q.pc)), n: n.toLocaleString('en-US') });
-  const note2 = q.roadLost > 0 ? roadLostText(q.roadLost) : !q.pcOk ? t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort') : undefined;
-  return { ...base, tints: q.homes.map((p) => ({ tx: p.tx, ty: p.ty, strength: 1 })), ok: q.pcOk, note, note2, warning: q.pcOk };
+  const note2 = q.roadLost > 0 ? roadLostText(q.roadLost) : !pcOk ? t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort') : undefined;
+  return { ...base, tints: q.homes.map((p) => ({ tx: p.tx, ty: p.ty, strength: 1 })), ok: pcOk, note, note2, warning: pcOk };
 }
 
 /** The toast when such a building is refused on a blocked site: what to do first, or why the site cannot be cleared. */
