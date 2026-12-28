@@ -290,12 +290,13 @@ const shown = (d, selector) => d.p.js(`(document.querySelector(${JSON.stringify(
 const openRequests = async (d) => { if (!await shown(d, '#request-log')) await d.toolbar('requests'); };
 
 /** Run the clock until the event is over, writing down each change of day or wave. */
-async function runEvent(d, name) {
+async function runEvent(d, name, turns = 60, each = async () => {}) {
   const { p } = d;
   let seen = '', reloaded = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < turns; i++) {
     const at = await p.js(`(() => { const e = __city.world.bigEvent; return e ? e.phase + ' ' + e.session : 'none'; })()`);
     if (at !== seen) { seen = at; await d.note(`${name}: ${at}`); }
+    await each(at);
     if (!reloaded && at.startsWith('running')) {   // saved in the middle of it, another city in between, and carried on from the save
       reloaded = true;
       await p.js(`__city.tick(10)`);
@@ -428,7 +429,74 @@ async function marathon(d) {
   await d.note('the save with the marathon result waiting, loaded');
 }
 
-const scenario = (name, device, lang, steps) => ({ name, device, run: (page, ctx) => steps(driver(page, ctx, lang)) });
+/** The Games' buildings put where they fit beside a road, clearing lots for them where the city has no room. */
+const BUILD = `async (kinds) => {
+  const [{ placementFor }, { shapeTiles }] = await Promise.all(['/src/input/placement.ts', '/src/render/clay/bigBuildings.ts'].map((m) => import(m)));
+  const w = __city.world, W = w.grid.width, H = w.grid.height, L = w.layers, done = [];
+  const beside = (tiles) => tiles.some((q) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => L.roadClass[(q.y + j) * W + q.x + i] > 0));
+  for (const kind of kinds) {
+    let best = null;
+    for (const clear of [false, true]) {
+      let bd = 1e9;
+      for (let y = 8; y < H - 16; y++) for (let x = 8; x < W - 16; x++) {
+        const d = Math.hypot(x - W / 2, y - H / 2);
+        if (d >= bd) continue;
+        const a = placementFor(w, kind, x, y), tiles = shapeTiles(kind, a.tx, a.ty, a.rot);
+        if (!beside(tiles)) continue;
+        if (clear ? tiles.some((q) => L.building[q.y * W + q.x] || L.roadClass[q.y * W + q.x]) : !w.checkPlacement(a.tx, a.ty, kind, a.rot).ok) continue;
+        best = { a, tiles }; bd = d;
+      }
+      if (best) { if (clear) for (const q of best.tiles) { const i = q.y * W + q.x; L.zone[i] = 0; L.devLevel[i] = 0; L.lot[i] = 0; } break; }
+    }
+    done.push(!!best && w.placeBuilding(best.a.tx, best.a.ty, kind, best.a.rot));
+  }
+  w.grid.markDirty(0, 0);
+  return done;
+}`;
+
+async function games(d, ctx) {
+  const { p } = d;
+  let n = 0;
+  /** A numbered picture of the screen, with SMOKE_SHOTS set to a folder. */
+  const shot = async (name) => {
+    if (!process.env.SMOKE_SHOTS) return;
+    writeFileSync(join(process.env.SMOKE_SHOTS, `${ctx.name}-${String(++n).padStart(2, '0')}-${name}.png`), Buffer.from(await p.shot(), 'base64'));
+  };
+  const state = async (name) => { await openRequests(d); await d.note(name); await p.js(`document.querySelector('#request-log .games-card')?.scrollIntoView({ block: 'start' })`); await shot(name.replace(/\W+/g, '-')); };
+  const build = (kinds) => p.js(`import('/src/sim/constants.ts').then((c) => (${BUILD})(${JSON.stringify(kinds)}.map((k) => c[k])))`);
+  await d.start();
+  await eventCity(d);
+  await p.js(`(async () => {
+    const [{ BALANCE }, { GAMES_DEF }] = await Promise.all(['/src/data/balance.ts', '/src/sim/games.ts'].map((m) => import(m)));
+    BALANCE.games.minPopulation = GAMES_DEF.minPopulation = 0;
+    __city.world.budget.money = 50000000;
+  })()`);
+  await state('offered');
+  await d.press(cardButton('.games-card'), 'bid for the Games');
+  await state('preparing with nothing built');
+  if ((await build(['BUILDING_STADIUM', 'BUILDING_AQUATICS', 'BUILDING_ARENA'])).includes(false)) d.missing('room for the venues');
+  await p.wait(1000);
+  await state('preparing without a village');
+  if ((await build(['BUILDING_VILLAGE'])).includes(false)) d.missing('room for the village');
+  // The village's needs, as if its mains and services had reached it.
+  await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world; const v = w.buildings.find((b) => b.kind === c.BUILDING_VILLAGE);
+    if (v) for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const k of ['power', 'water', 'sewage', 'police', 'fire', 'school', 'hospital']) if (w.layers[k]) w.layers[k][i] = 1; })()`);
+  await state('preparing with everything built');
+  await d.press(`[...document.querySelectorAll('#request-log .games-card .rq-right button')][0]`, 'open the Games');
+  const seen = new Set();
+  await runEvent(d, 'games', 100, async () => {
+    const at = await p.js(`(() => { const w = __city.world, e = w.bigEvent; if (!e || e.phase !== 'running') return null; const t = e.tallies[e.session];
+      return (t.start >= 0 && t.judged > 0 ? 'session ' : t.start < 0 ? 'break before session ' : null) && (t.start < 0 ? 'break before session ' : 'session ') + (e.session + 1); })()`);
+    if (at && !seen.has(at)) { seen.add(at); await state(at); }
+  });
+  await shot('result');
+  await d.press(d.$('.result-button'), 'close the result');
+  await state('after the Games');
+  await d.load(OTHER);
+  await d.note('another city loaded after the Games');
+}
+
+const scenario = (name, device, lang, steps) => ({ name, device, run: (page, ctx) => steps(driver(page, ctx, lang), { ...ctx, name }) });
 const both = (name, steps, langs = ['en']) => langs.flatMap((lang) => [['desktop', DESKTOP], ['phone', PHONE]].map(([size, device]) => scenario(`${name}-${size}-${lang}`, device, lang, steps)));
 
 export const SCENARIOS = [
@@ -439,4 +507,5 @@ export const SCENARIOS = [
   ...both('midload', loadInTheMiddle),
   ...both('fair', fair, ['en', 'zh', 'ja']),
   ...both('marathon', marathon, ['en', 'zh', 'ja']),
+  ...both('games', games, ['en', 'zh', 'ja']),
 ];

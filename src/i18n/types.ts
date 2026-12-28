@@ -74,8 +74,8 @@ export interface TranslationSchema {
       costs: string;
       jam: {
         one: string; two: string; and: string; at: string; entrance: string;
-        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string };
-        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string };
+        who: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string; games: string };
+        where: { jobs: string; shopping: string; goods: string; exports: string; visitors: string; leisure: string; event: string; fair: string; marathon: string; students: string; campus: string; games: string };
         dir: { n: string; ne: string; e: string; se: string; s: string; sw: string; w: string; nw: string; here: string };
       };
       cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
@@ -444,7 +444,86 @@ export interface TranslationSchema {
         way: string;
       };
     };
+    games: {
+      title: string;
+      offer: string;
+      build: string;
+      prep: string;
+      show: string;
+      place: string;
+      open: string;
+      daysLeft: string;
+      needs: string;
+      and: string;
+      venue: {
+        stadium: string;
+        aquatics: string;
+        arena: string;
+        village: string;
+      };
+      need: {
+        road: string;
+        power: string;
+        water: string;
+        sewage: string;
+        police: string;
+        fire: string;
+        school: string;
+        hospital: string;
+      };
+      session: {
+        s1: string;
+        s2: string;
+        s3: string;
+        s4: string;
+      };
+      best: string;
+      bestNow: string;
+      noStadium: string;
+      trains: string;
+      now: string;
+      crowd: string;
+      jam: string;
+      fill: string;
+      sessionMedal: string;
+      next: string;
+      where: string;
+      why: {
+        gold: string;
+        lost: string;
+        stuck: string;
+        fill: string;
+        jam: string;
+      };
+      hint: {
+        jam: string;
+        fill: string;
+        stuck: string;
+      };
+      over: string;
+      calledOff: string;
+      afterOther: string;
+      afterGames: string;
+      cause: {
+        missing: string;
+        gate: string;
+        stuck: string;
+        trains: string;
+      };
+      cheer: string;
+    };
     toast: {
+      gamesBidTitle: string;
+      gamesBidMsg: string;
+      gamesStartTitle: string;
+      gamesStartMsg: string;
+      gamesSessionMsg: string;
+      gamesOffTitle: string;
+      gamesOffMsg: string;
+      gamesGoldTitle: string;
+      gamesSilverTitle: string;
+      gamesBronzeTitle: string;
+      gamesHeld: string;
       eventStartedTitle: string;
       eventStartedMsg: string;
       eventDayTitle: string;
@@ -886,7 +965,8 @@ export interface TranslationSchema {
     replaceCity: { newTitle: string; newBody: string; newStart: string; loadTitle: string; loadBody: string; loadStart: string };
     /** The crash screen (ui/CrashScreen.ts); saved / kept / failed say what became of the city. */
     crash: { title: string; saving: string; saved: string; kept: string; failed: string; report: string; link: string; copy: string; copied: string; fileFailed: string; reload: string; toast: string; };
-    tips: { title: string; request: string; charge: string; jam: string; fair: string; marathon: string };
+    tips: {       games: string;
+title: string; request: string; charge: string; jam: string; fair: string; marathon: string };
     tutorial: {
       label: string; count: string; skip: string; back: string; next: string; skipAll: string; startCity: string; keepPractising: string; askCancel: string;
       note: { undo: string; joinHighway: string; besideRoad: string; offRoadPower: string; offRoadWater: string; offRoadSewage: string; pressPlay: string; tooClose: string; roomForStation: string; roomForPlants: string };

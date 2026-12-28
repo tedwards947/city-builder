@@ -12,7 +12,7 @@ import { World } from '../sim/World';
 import { registerBigEvent, type BigEventKind, type BigEventState } from '../sim/bigEvents';
 import { FAIR_DEF } from '../sim/countyFair';
 
-const kind = 'games' as BigEventKind;
+const kind = 'expo' as BigEventKind;
 const card = { id: 'games-card' } as unknown as HTMLElement;
 const toast = (title: string) => () => ({ title, message: title + ' message', type: 'info' as const });
 const games: EventUi = {
@@ -36,13 +36,13 @@ describe('a big event registers its UI', () => {
   const world = () => new World(16, 16, 1);
 
   it('after the two there are, in quest log order', () => {
-    expect(eventUis().map((u) => u.kind)).toEqual(['fair', 'marathon', 'games']);
+    expect(eventUis().map((u) => u.kind)).toEqual(['fair', 'marathon', 'games', 'expo']);
   });
 
   it('gets its card, signature, result and live numbers', () => {
     const w = world(), host = { bid: vi.fn() } as unknown as EventHost;
     expect(anyEventCardShown(w)).toBe(true);
-    expect(eventCardsSig(w)).toBe('##games-sig');
+    expect(eventCardsSig(w)).toBe('###games-sig');
     expect(eventCards(w, host)).toBe(card);   // the fair and the marathon have nothing to show a small town
     expect(host.bid).toHaveBeenCalledWith(kind);
     expect(eventResult(w, { kind, medal: 'gold', pc: 1, boostDays: 1, tx: 0, ty: 0, wasBest: null })?.event).toBe('Games');

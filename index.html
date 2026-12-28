@@ -575,6 +575,14 @@
     .fair-card .fair-icon { display: none; }
     .fair-card .rq-right { white-space: normal; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 130px; }
     .fair-card .rq-show:disabled { opacity: 0.45; cursor: default; }
+    .games-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .games-check.done small { color: #7dd8c0; }
+    .games-check .rq-show { margin-top: 2px; flex: none; }
+    .games-venues { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 4px 0; }
+    .games-venue { border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 6px; }
+    .games-venue.trouble { border-color: #e89a62; }
+    .games-venue b { font-size: 11px; }
+    body.hud-touch .games-check .rq-show { min-height: 30px; }
     .mara-routes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
     .mara-route { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 96px; }
     .mara-route small { line-height: 1.25; }

@@ -1,0 +1,61 @@
+// The Herculean Games' quest log card: draws what ui/gamesView.ts says.
+
+import type { World } from '../sim/World';
+import { gamesView, type GamesAct, type GamesButton, type GamesText } from './gamesView';
+import { colorMedals } from './medalText';
+import { t } from '../i18n';
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+export function gamesCardSig(world: World): string {
+  const v = gamesView(world);
+  return v ? JSON.stringify(v) : '';
+}
+
+export function gamesCard(world: World, act: (a: GamesAct) => void): HTMLElement | null {
+  const v = gamesView(world);
+  if (!v) return null;
+  const row = el('div', 'rq-row fair-card games-card');
+  const text = el('div', 'rq-text');
+  const right = el('div', 'rq-right');
+  const button = (b: GamesButton) => {
+    const e = el('button', 'rq-show', b.label);
+    e.type = 'button';
+    e.addEventListener('click', () => act(b.act));
+    return e;
+  };
+  const line = (into: HTMLElement, l: GamesText) => {
+    const e = into.appendChild(el('small', '', l.text));
+    if (l.medals) colorMedals(e, l.medals);
+  };
+  text.append(el('b', '', t('ui.games.title')));
+  for (const l of v.lines) line(text, l);
+  if (v.checks) for (const c of v.checks) {
+    const item = el('div', 'games-check' + (c.done ? ' done' : ''));
+    item.append(el('small', '', (c.done ? '✓ ' : '○ ') + c.text));
+    if (c.button) item.append(button(c.button));
+    text.append(item);
+  }
+  if (v.venues) {
+    const cols = el('div', 'games-venues');
+    for (const c of v.venues) {
+      const col = el('div', 'games-venue' + (c.trouble ? ' trouble' : ''));
+      col.append(el('b', `medal-${c.medal}`, (c.trouble ? '⚠ ' : '') + c.name));
+      for (const s of c.lines) col.append(el('small', '', s));
+      if (c.button) col.append(button(c.button));
+      cols.append(col);
+    }
+    text.append(cols);
+  }
+  for (const l of v.after ?? []) line(text, l);
+  if (v.time) right.append(el('span', 'rq-days' + (v.soon ? ' soon' : ''), v.time));
+  if (v.button) right.append(button(v.button));
+  if (v.note) right.append(el('small', '', v.note));
+  row.append(text, right);
+  return row;
+}

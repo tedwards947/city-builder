@@ -97,7 +97,7 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'fair');
     if (why === null) button(t('ui.fair.bid'), act.bid);
-    else right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : why === 'running' ? t('ui.fair.afterMarathon') : t('ui.fair.blocked.' + why)));
+    else right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : why === 'running' ? (world.bigEvent?.kind === 'games' ? t('ui.games.afterGames') : t('ui.fair.afterMarathon')) : t('ui.fair.blocked.' + why)));
   } else if (e.phase === 'preparing') {
     for (const target of bigEventTargets(world) ?? []) line((target.done ? '✓ ' : '○ ') + t('ui.fair.target.' + target.key));
     line(t('ui.fair.walkHint', { n: BALANCE.leisure.event.walk.tiles }));

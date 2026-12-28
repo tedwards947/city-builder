@@ -149,6 +149,8 @@ export async function openPage(chromePort, { width, height, touch }) {
   };
   return {
     touch, width, height, errors, js, wait, move, down, drag, up, click, key, setFile,
+    /** The screen as a PNG, base64. */
+    async shot() { return (await tab.send('Page.captureScreenshot', { format: 'png' })).data; },
     async goto(url) {
       await tab.send('Page.navigate', { url });
       for (let i = 0; i < 300; i++) { await sleep(100); if (await js('!!window.__city?.world').catch(() => false)) return; }
