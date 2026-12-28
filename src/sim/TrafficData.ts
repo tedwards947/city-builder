@@ -290,6 +290,22 @@ export function retryReachUncongested(world: World, market: TrafficMarketKey): b
   return false;
 }
 
+const retryTryProviders: ((world: World, market: TrafficMarketKey) => number)[] = [];
+/**
+ * How many tries a limited market's turned-away trips get after the first (default 1): each further try leaves out
+ * the places that filled on the one before. The Games: one per venue past the first, so on finals night the fans the
+ * pool and the stadium turn away still reach the arena (with one try they ended at the second venue). 1 for everyone
+ * else: the fair, the marathon and leisure are as before. Returns a function that removes the provider.
+ */
+export function setRetryTries(f: (world: World, market: TrafficMarketKey) => number): () => void {
+  return addProvider(retryTryProviders, f);
+}
+export function retryTries(world: World, market: TrafficMarketKey): number {
+  let n = 1;
+  for (const f of retryTryProviders) n = Math.max(n, Math.floor(f(world, market)));
+  return n;
+}
+
 /** Register when traffic results are held (the marathon's: from its first wave to its end). Several providers may: held if any says so. Returns a function that removes this one again. */
 export function setTrafficHold(f: (world: World) => boolean): () => void {
   return addProvider(holdProviders, f);

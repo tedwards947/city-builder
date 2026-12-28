@@ -29,7 +29,7 @@ import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BU
 import { villageLacks, monumentMedal } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
 import { packTimes, unpackTimes } from './marathon';
-import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
+import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, setRetryTries, onTrafficRound, type WalkVenue } from './TrafficData';
 import { setAttractionClosed } from './leisureTraffic';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
 import { gamesVillage, openVillage, villageNeeds } from './gamesVenues';
@@ -752,4 +752,13 @@ setWalkVenues((world) => {
 setRetryReachUncongested((world, market) => {
   const e = world.bigEvent;
   return market === 'event' && e?.kind === 'games' && bigSessionOn(world) && sessionVenues(world, e.session).length > 1;
+});
+
+// With three venues (finals night) the fans two full venues turn away try the third too: one try per venue past the
+// first (ENG3's runs: with one try the pool on golden-1 filled 66% on finals night, short of gold's 75%, though its
+// streets coped).
+setRetryTries((world, market) => {
+  const e = world.bigEvent;
+  if (market !== 'event' || e?.kind !== 'games' || !bigSessionOn(world)) return 1;
+  return Math.max(1, sessionVenues(world, e.session).length - 1);
 });

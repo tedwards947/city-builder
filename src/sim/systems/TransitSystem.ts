@@ -106,7 +106,7 @@ import {
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
   neighbourIndex, roadCapacity, trafficVolume, travelTime,
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
-  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, roadClosure, trafficHeld, trafficRoundDone, walkVenues, retryReachUncongested, type MarketDef } from '../TrafficData';
+  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, roadClosure, trafficHeld, trafficRoundDone, walkVenues, retryReachUncongested, retryTries, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
@@ -194,6 +194,7 @@ export class TransitSystem {
   private _doorWant: Float32Array | null = null;
   private _placeRoom: Float32Array | null = null;
   private _doorShut: Uint8Array | null = null;
+  private _retryBefore: Float32Array | null = null;   // a further try's (retryTries): each node's trips before the last
   // A limited market with limitedAtEntriesOnly: the doors that are not limited (a seaport's), this market.
   private _unlimitedDoor: ((roadTile: number) => boolean) | undefined;
   private _cost!: Float32Array;     // travel cost per road tile this iteration
@@ -2030,36 +2031,51 @@ export class TransitSystem {
   private _retry(world: World, def: MarketDef, field: TrafficField, turnedAway: number): void {
     const retry = this._retryFlow!, shut = this._doorShut!;
     const room = this._room;
-    // Any door with room left? (After the first sweep a door's room is its capacity less what came.)
-    let any = false;
-    for (let k = 0; k < field.count && !any; k++) {
-      const i = field.order[k];
-      if (field.parent[i] < 0 && shut[i] === 0 && (room[i] > 1e-6 || (this._unlimitedDoor !== undefined && i < this._n && this._unlimitedDoor(i)))) any = true;
-    }
-    if (!any) { field.stranded += turnedAway; return; }
-    const route = this._route ??= this._newField();
-    this._flood(world, def.dest, route, marketCapacity(def), def.key, undefined, shut);
-    // Trips with no way to an open door, or one beyond the market's reach, stay home. The reach on the way's
-    // uncongested time where a provider asks for it (setRetryReachUncongested; the Games), as on the first try.
-    const reach = marketReach(def);
-    const far = def.reachUncongested === true && reach < Infinity && retryReachUncongested(world, def.key) ? this._freeTimes(world, route) : route.dist;
     const nodes = this._nodes, nodeCount = this._nodeCount;
-    let trying = 0;
-    for (let k = 0; k < nodeCount; k++) {
-      const i = nodes[k];
-      if (!(retry[i] > 0)) continue;
-      if (!(route.dist[i] < Infinity) || far[i] > reach) retry[i] = 0;
-      else trying += retry[i];
+    // Usually one more try; a provider may ask for more (setRetryTries: the Games' finals night, three venues).
+    const tries = retryTries(world, def.key);
+    let went = 0;
+    for (let pass = 0; pass < tries; pass++) {
+      // Any door with room left? (After the first sweep a door's room is its capacity less what came.)
+      let any = false;
+      for (let k = 0; k < field.count && !any; k++) {
+        const i = field.order[k];
+        if (field.parent[i] < 0 && shut[i] === 0 && (room[i] > 1e-6 || (this._unlimitedDoor !== undefined && i < this._n && this._unlimitedDoor(i)))) any = true;
+      }
+      if (!any) break;
+      const route = this._route ??= this._newField();
+      this._flood(world, def.dest, route, marketCapacity(def), def.key, undefined, shut);
+      // Trips with no way to an open door, or one beyond the market's reach, stay home. The reach on the way's
+      // uncongested time where a provider asks for it (setRetryReachUncongested; the Games), as on the first try.
+      const reach = marketReach(def);
+      const far = def.reachUncongested === true && reach < Infinity && retryReachUncongested(world, def.key) ? this._freeTimes(world, route) : route.dist;
+      let trying = 0;
+      for (let k = 0; k < nodeCount; k++) {
+        const i = nodes[k];
+        if (!(retry[i] > 0)) continue;
+        if (!(route.dist[i] < Infinity) || far[i] > reach) retry[i] = 0;
+        else trying += retry[i];
+      }
+      if (!(trying > 0)) break;
+      // Another try to come: keep what this one turns away (each node's trips before, less what fits).
+      const more = pass + 1 < tries, before = more ? (this._retryBefore = this._retryBefore && this._retryBefore.length === retry.length ? this._retryBefore : new Float32Array(retry.length)) : null;
+      if (before) for (let k = 0; k < nodeCount; k++) before[nodes[k]] = retry[nodes[k]];
+      const going = this._limitToRoom(route, retry, false);
+      if (going > 0) {
+        this._sweep(route, retry, field.doorLoad, false);
+        field.demand += going;
+        let cap = 0;
+        for (let k = 0; k < field.count; k++) cap += field.doorCap[field.order[k]];
+        field.demandRatio = cap > 0 ? field.demand / cap : 0;
+      }
+      went += going;
+      if (!before || went >= turnedAway - 1e-6) break;
+      // The places this try filled are left out of the next, and what they turned away tries again.
+      const { order, count, parent } = route, doorOf = this._doorOf!, want = this._doorWant!, placeRoom = this._placeRoom!;
+      for (let k = 0; k < count; k++) { const i = order[k]; if (parent[i] < 0 && want[doorOf[i]] >= placeRoom[doorOf[i]] - 1e-6) shut[i] = 1; }
+      for (let k = 0; k < nodeCount; k++) { const i = nodes[k]; retry[i] = Math.max(0, before[i] - retry[i]); }
     }
-    const going = trying > 0 ? this._limitToRoom(route, retry, false) : 0;
-    if (going > 0) {
-      this._sweep(route, retry, field.doorLoad, false);
-      field.demand += going;
-      let cap = 0;
-      for (let k = 0; k < field.count; k++) cap += field.doorCap[field.order[k]];
-      field.demandRatio = cap > 0 ? field.demand / cap : 0;
-    }
-    field.stranded += turnedAway - going;
+    field.stranded += turnedAway - went;
   }
 
   /**
