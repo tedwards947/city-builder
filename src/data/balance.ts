@@ -54,6 +54,8 @@ export interface LandmarkRow {
   ready: boolean;
   /** In the game for every player (not only under ?debug=true): see the table. */
   released?: boolean;
+  /** Never placed by the player: something else turns into it (the athletes' village, sim/gamesVenues.ts). It is in no picker and never unlocks. */
+  given?: boolean;
 }
 
 export interface LeisureRow {
@@ -175,6 +177,13 @@ export const BALANCE = {
     // Landmarks (sim/landmarks.ts; `landmarks.kinds` below). ENGINEER 3 (2026-12-09, owner-approved): prices and
     // upkeep kept as they were. A 50k landmark is about a month of a 50k city's surplus and its upkeep ~2% of its
     // income; money is not the lever past ~40k (docs/LANDMARK_LAB.md).
+    // The Herculean Games' venues (sim/gamesVenues.ts). PLACEHOLDERS for ENGINEER 3 to tune: with the bid, the Games
+    // should cost about 30–45 days of a 100k city's gross income in all (EVENTS_DESIGN.md §3).
+    105: { cost: 1500000, maintenance: 150 },  // BUILDING_AQUATICS (5×4)
+    106: { cost: 1500000, maintenance: 150 },  // BUILDING_ARENA (4×4)
+    107: { cost: 2500000, maintenance: 100 },  // BUILDING_VILLAGE (8×6), empty
+    108: { cost: 0,       maintenance: 50 },   // BUILDING_VILLAGE_HOMES: never bought (the village becomes it); upkeep as the Garden Tower's
+    109: { cost: 0,       maintenance: 10 },   // BUILDING_GAMES_MONUMENT (2×2): the prize, never bought
     39: { cost: 750000, maintenance: 50 },  // gardenTower
     40: { cost: 750000, maintenance: 50 },  // marketHall
     41: { cost: 900000, maintenance: 60 },  // officeTower
@@ -284,6 +293,9 @@ export const BALANCE = {
       41: { id: 'officeTower', zone: 'C', rung: 'bigCity', size: [2, 2], max: 1, pcCost: 100, landValue: { bonus: 28, radius: 12 }, capacity: { jobs: 6000 }, ready: true, released: true },
       42: { id: 'brewery', zone: 'I', rung: 'bigCity', size: [5, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 4000 }, ready: true, released: true },
       43: { id: 'logisticsHub', zone: 'I', rung: 'bigCity', size: [6, 4], max: 1, pcCost: 100, landValue: { bonus: 0, radius: 0 }, capacity: { jobs: 2500 }, needs: { freewayAccessWithin: 8 }, exportsMult: 1.5, ready: true, released: true },
+      // The neighborhood an athletes' village becomes when the Games end (sim/gamesVenues.ts openVillage): a set
+      // 5,000 residents, as the Garden Tower's. Any number may stand (one from each Games). PLACEHOLDER lift.
+      108: { id: 'villageHomes', zone: 'R', rung: 'metropolis', size: [8, 6], max: 99, pcCost: 0, landValue: { bonus: 12, radius: 6 }, capacity: { residents: 5000 }, ready: true, given: true },
       // Metropolis (100k), first pass.
       44: { id: 'riversideLofts', zone: 'R', rung: 'metropolis', size: [4, 2], max: 1, pcCost: 175, landValue: { bonus: 22, radius: 8 }, capacity: { residents: 10000 }, needs: { water: true }, ready: true, released: true },
       45: { id: 'megaMall', zone: 'C', rung: 'metropolis', size: [5, 4], max: 1, pcCost: 175, landValue: { bonus: 12, radius: 10 }, capacity: { shoppers: 8000, visitors: 3000 }, ready: true, released: true },   // 12,000 / 4,000 jammed its site at 100k (owner 2026-12-09)
@@ -405,6 +417,13 @@ export const BALANCE = {
       23: { category: 'unique', unlockPopulation: 10000, pcCost: 200, landValue: { bonus: 5,  radius: 3 }, countsAsPark: false }, // stadium: only a little; it is a destination on event days only (part 4)
       104: { category: 'unique', unlockPopulation: 20000, pcCost: 0,   landValue: { bonus: 30, radius: 5 }, countsAsPark: true }, // the fairground: a park between fairs (sim/countyFair.ts), no everyday visitors
       101: { category: 'unique', unlockPopulation: 10000, pcCost: 200, landValue: { bonus: 5,  radius: 3 }, countsAsPark: false }, // stadium, 6×6 (23 is the 4×4 one of older saves: the same row)
+      // The Herculean Games' venues (sim/gamesVenues.ts). PLACEHOLDERS for ENGINEER 3. No unlock here: until the Games
+      // ship they are placed under ?debug=true only (the toolbar), and then by the bid. The pool and the arena take
+      // visitors from the day they are built; the empty village and the monument are not destinations.
+      105: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 15, radius: 5 }, countsAsPark: false, capacity: 80, appeal: 45, pull: 15, ticket: 2, shopShare: 0 },   // aquatics center: a big public pool
+      106: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 15, radius: 5 }, countsAsPark: false, capacity: 80, appeal: 50, pull: 20, ticket: 3, shopShare: 0 },   // arena
+      107: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 0,  radius: 0 }, countsAsPark: false },   // athletes' village, empty
+      109: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 30, radius: 6 }, countsAsPark: false },   // the Games' monument
       24: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 4 }, countsAsPark: true,  capacity: 14,  appeal: 12, pull: 2,  ticket: 0, shopShare: 0.5 }, // 2×2 park
       25: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // lido (as the beach park until tuned)
     } as Record<number, LeisureRow>,

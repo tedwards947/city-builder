@@ -30,7 +30,7 @@ import { isLandmarkKind, landmarkRefusal, type LandmarkNeed } from './landmarks'
 import { openWater } from './openWater';
 import { trackBlocker, trackBlocksRoad, besideStationPlatform } from './rail';
 import { layFreeway, linkFreeway, removeFreeway, cloverleafReplaces, freewayEndReplaces, type FreewayShape } from './freeway';
-import { BUILDING_FREEWAY_CLOVERLEAF, BUILDING_FREEWAY_END, isFreewayPieceKind } from './constants';
+import { BUILDING_FREEWAY_CLOVERLEAF, BUILDING_FREEWAY_END, BUILDING_GAMES_MONUMENT, isFreewayPieceKind } from './constants';
 
 export interface Layers {
   terrain:   Uint8Array;
@@ -914,7 +914,7 @@ export class World {
       return { ok: false, offMap: false, blocked, noWater, notOpenWater, alreadyBuilt: true };
     }
     // A landmark: how many the city may have, and what its site or the city must have (sim/landmarks.ts).
-    const refusal = isLandmarkKind(kind) ? landmarkRefusal(this, kind, tiles) : null;
+    const refusal = isLandmarkKind(kind) ? landmarkRefusal(this, kind, tiles) : kind === BUILDING_GAMES_MONUMENT && (this.bigEventLog.games?.best ?? this.bigEventLog.games?.medal ?? null) === null ? 'needsGamesMedal' as const : null;   // the monument is a prize (sim/gamesVenues.ts)
     if (refusal === 'alreadyBuilt') return { ok: false, offMap: false, blocked, noWater, notOpenWater, alreadyBuilt: true };
     return { ok: blocked.length === 0 && !noWater && refusal === null, offMap: false, blocked, noWater, notOpenWater, ...(replaces ? { replaces } : {}), ...(refusal ? { unmet: refusal } : {}) };
   }

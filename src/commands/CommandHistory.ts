@@ -6,7 +6,7 @@ import { PlaceBuildingCommand } from './PlaceBuildingCommand';
 import { requestBuilding, takeBackReward } from '../sim/requests';
 import { roadSnapshot, cutOffSince, type RoadSnapshot, type CutOffBuilding } from '../sim/roadCutoff';
 import { heldTiles } from '../sim/bigEvents';
-import { ROAD_NONE, BUILDING_NONE } from '../sim/constants';
+import { ROAD_NONE, BUILDING_NONE, BUILDING_VILLAGE } from '../sim/constants';
 
 /**
  * What a big event under way holds (sim/bigEvents.ts heldTiles: the fair's ground and gate roads, the marathon's
@@ -67,6 +67,10 @@ export class CommandHistory {
       this.pcDelta += p.delta as number;
       if (p.tx !== undefined) { this.pcTx = p.tx as number; this.pcTy = p.ty as number; }
     });
+    // An athletes' village became homes (sim/gamesVenues.ts openVillage): the step that placed it, and every older
+    // step (they are undone after it, and some lie under it), can no longer be undone. Undoing the placement would
+    // take 5,000 homes away for the village's refund, and redoing it would stand an empty village there.
+    world.events.on('villageHomes', p => this._forgetPlacing(BUILDING_VILLAGE, p.tx as number, p.ty as number));
     world.events.on('requestMet', p => this._noteReward(p.kind as string, (p.reward as number | undefined) ?? 0, (p.openedTick as number | undefined) ?? 0));
   }
 
@@ -89,6 +93,21 @@ export class CommandHistory {
       if (wanted === undefined) break;
     }
     if (any) this.earned.set(any, [...(this.earned.get(any) ?? []), { kind, reward }]);
+  }
+
+  private _forgetPlacing(kind: number, tx: number, ty: number): void {
+    const places = (step: Command): boolean => (step instanceof BatchCommand ? step.members : [step])
+      .some((c) => c instanceof PlaceBuildingCommand && c.buildingKind === kind && c.anchor.tx === tx && c.anchor.ty === ty);
+    // Placed in the stroke still open (the swap came mid-drag): what the stroke has done so far is forgotten with
+    // everything before it, and the rest of the drag is a step of its own. Cancelling the drag keeps the homes.
+    const inStroke = this.batch !== null && this.batch.some(places);
+    if (inStroke) this.batch = [];
+    let at = inStroke ? this.stack.length - 1 : -1;
+    if (!inStroke) for (let k = this.stack.length - 1; k >= 0; k--) if (places(this.stack[k])) { at = k; break; }
+    for (const gone of this.stack.splice(0, at + 1)) this.earned.delete(gone);
+    // A step waiting to be redone that would place that village again (placed, undone, then the homes came another way) goes too.
+    for (let k = this.redoStack.length - 1; k >= 0; k--) if (places(this.redoStack[k])) this.redoStack.splice(k, 1);
+    this.changes++;
   }
 
   private _pcReset(): void {
