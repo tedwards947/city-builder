@@ -235,10 +235,10 @@ export interface BigEventState {
   /** The Games: venues not ready at the start (their part is skipped; a medal less each). */
   missing?: string[];
   /**
-   * The Games: the share of the residents on the city's main road network at the bid. Fewer on it later (a district
-   * cut off by a bulldozed road) is crowd that can't come, and costs the fill as the stranded do.
+   * The Games: the homes on the city's main road network at the bid (one byte a tile, 1 = such a home; packed as the
+   * marathon's `before`). Those cut off from the rest of them later count as residents stuck.
    */
-  mainShare?: number;
+  bidHomes?: string;
   /** The Games: the pool's share of a pool-and-arena session's tickets, by session, as the player moved it in a break (the arena has the rest). */
   split?: Record<number, number>;
 }
@@ -262,7 +262,7 @@ export interface VenueTally {
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
-export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed' | 'reach';
+export type BigEventCause = 'coped' | 'gate' | 'way' | 'stuck' | 'trains' | 'held' | 'crossed' | 'reach' | 'cutOff';
 
 /** The last event of a kind the city held: when it ended and how it went. */
 export interface BigEventRecord {

@@ -7,7 +7,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -288,6 +288,39 @@ describe('the Herculean Games', () => {
       for (let k = 0; k < 4; k++) expect(MEDAL_POINTS[withCut.medals[k]!]).toBeLessThanOrEqual(MEDAL_POINTS[without.medals[k]!]);
     });
 
+    it('only homes on the main network at the bid that lose it count: an island town, its growth and a bridge never do', () => {
+      city();
+      // An island town north: its own street (y = 12) and 80 homes, more than the 60 on the main street, so at the bid
+      // the island is the biggest piece; the 60 homes by the venues are the other one.
+      for (let x = 2; x <= 93; x++) w.setRoad(x, 12, ROAD_STREET);
+      for (let x = 5; x <= 84; x++) { const i = w.grid.idx(x, 13); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+      w.invalidateIndex();
+      bidBigEvent(w, 'games');
+      expect(cutOffShare(w)).toBe(0);
+      startBigEvent(w);
+      run(20);
+      expect(cutOffShare(w)).toBe(0);
+      // The island grows (homes on its other side): still nothing.
+      for (let x = 5; x <= 84; x++) { const i = w.grid.idx(x, 11); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+      w.invalidateIndex();
+      expect(cutOffShare(w)).toBe(0);
+      // A bridge joins the two: still nothing.
+      for (let y = 13; y <= 29; y++) w.setRoad(90, y, ROAD_STREET);
+      expect(cutOffShare(w)).toBe(0);
+      // Now a cut on the island's own street, splitting off 30 of its bid-time homes from the rest of them: those count.
+      expect(w.clearTile(34, 12)).toBe(true);
+      w.setRoad(34, 12, 0);
+      expect(cutOffShare(w)).toBeGreaterThan(0);
+    });
+
+    it('the result names the cut as what cost the most, so the tip can say to join the homes up again', () => {
+      city();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      w.setRoad(50, ROW, ROAD_NONE);
+      run(wholeGames);
+      expect(w.bigEvent!.cause).toBe('cutOff');
+    });
+
     it('a village that stops being ready (its power cut) counts as missing from the next session on', () => {
       city();
       bidBigEvent(w, 'games'); startBigEvent(w);
@@ -319,7 +352,7 @@ describe('the Herculean Games', () => {
       city();
       expect(mainNetShare(w)).toBe(1);
       bidBigEvent(w, 'games');
-      expect(w.bigEvent!.mainShare).toBe(1);
+      expect(cutOffShare(w)).toBe(0);
       expect(w.clearTile(46, ROW)).toBe(true);
       expect(mainNetShare(w)).toBeCloseTo(36 / 60, 2);
       startBigEvent(w);

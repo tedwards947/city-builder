@@ -22,6 +22,7 @@ import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
 import { villageLacks, monumentMedal } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
+import { packTimes, unpackTimes } from './marathon';
 import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
 import { setAttractionClosed } from './leisureTraffic';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
@@ -201,11 +202,11 @@ function judgeVenues(world: World, tally: SessionTally): void {
     tally.unreachBase = before && bn > 0 ? (before.unreachSum ?? 0) / bn : -1;
   }
   const e = world.bigEvent!;
-  if (e.mainShare !== undefined) {
+  if (e.bidHomes) {
     // Residents the player has cut off from the main road network since the bid are residents stuck (the medal's own
     // measure, far stricter than a fill): CITY-ONCALL's one cut tile, after the start, kept 40 homes from the
     // stadium's side and turned B B B B into B S S B by emptying the streets.
-    const off = Math.max(0, e.mainShare - mainNetShare(world));
+    const off = cutOffShare(world);
     tally.cutSum = (tally.cutSum ?? 0) + off;
     tally.stuckSum += off * tally.pop;   // the stuck share (stuckSum ÷ passes ÷ pop) goes up by the share cut off
   }
@@ -267,50 +268,96 @@ export function extraStranded(t: SessionTally): number {
   return t.unreachBase === undefined || t.unreachBase < 0 ? 0 : Math.max(0, (t.unreachSum ?? 0) / n - t.unreachBase);
 }
 
-const netCache = new WeakMap<World, { key: number; share: number; residents: number }>();
-/**
- * The share of the residents whose homes are on the city's main road network (the piece of road with the most of
- * them), and the residents. Worked out from the roads themselves (not layers.roadNet, which NetworkSystem fills in:
- * a cut is seen at once, and in a run with no NetworkSystem). Kept per World.layoutKey.
- */
-export function mainNet(world: World): { share: number; residents: number } {
-  const key = world.layoutKey;
-  const c = netCache.get(world);
+const pieceCache = new WeakMap<World, { key: number; piece: Int32Array; count: number }>();
+/** Each road tile's piece of road (connected road tiles; 0 off the roads), worked out from the roads themselves and kept per World.layoutKey. */
+function roadPieces(world: World): { piece: Int32Array; count: number } {
+  const key = world.layoutKey, c = pieceCache.get(world);
   if (c && c.key === key) return c;
-  const L = world.layers, rc = L.roadClass, pop = BALANCE.growth.popPerLevel, { width, height } = world.grid;
+  const rc = world.layers.roadClass, { width, height } = world.grid;
   const piece = new Int32Array(width * height), stack: number[] = [];
-  let pieces = 0;
+  let count = 0;
   for (let i = 0; i < rc.length; i++) {
     if (rc[i] === 0 || piece[i] !== 0) continue;
-    piece[i] = ++pieces; stack.push(i);
+    piece[i] = ++count; stack.push(i);
     while (stack.length) {
       const t = stack.pop()!, x = t % width;
-      if (x > 0 && rc[t - 1] !== 0 && piece[t - 1] === 0) { piece[t - 1] = pieces; stack.push(t - 1); }
-      if (x < width - 1 && rc[t + 1] !== 0 && piece[t + 1] === 0) { piece[t + 1] = pieces; stack.push(t + 1); }
-      if (t >= width && rc[t - width] !== 0 && piece[t - width] === 0) { piece[t - width] = pieces; stack.push(t - width); }
-      if (t < width * (height - 1) && rc[t + width] !== 0 && piece[t + width] === 0) { piece[t + width] = pieces; stack.push(t + width); }
+      if (x > 0 && rc[t - 1] !== 0 && piece[t - 1] === 0) { piece[t - 1] = count; stack.push(t - 1); }
+      if (x < width - 1 && rc[t + 1] !== 0 && piece[t + 1] === 0) { piece[t + 1] = count; stack.push(t + 1); }
+      if (t >= width && rc[t - width] !== 0 && piece[t - width] === 0) { piece[t - width] = count; stack.push(t - width); }
+      if (t < width * (height - 1) && rc[t + width] !== 0 && piece[t + width] === 0) { piece[t + width] = count; stack.push(t + width); }
     }
   }
-  const by = new Float64Array(pieces + 1);
-  let all = 0;
-  const { zoned, zonedCount } = world.index;
-  for (let q = 0; q < zonedCount; q++) {
-    const i = zoned[q];
-    if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0 || L.abandoned[i] !== 0) continue;
-    const p = pop[L.devLevel[i]] ?? 0;
-    all += p;
-    const x = i % width;
-    for (const n of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < width * (height - 1) ? i + width : -1]) {
-      if (n >= 0 && piece[n] !== 0) { by[piece[n]] += p; break; }
-    }
-  }
-  let most = 0;
-  for (let k = 1; k <= pieces; k++) if (by[k] > most) most = by[k];
-  const out = { key, share: all > 0 ? most / all : 1, residents: all };
-  netCache.set(world, out);
+  const out = { key, piece, count };
+  pieceCache.set(world, out);
   return out;
 }
-export function mainNetShare(world: World): number { return mainNet(world).share; }
+
+/** The piece of road a home tile is on (its first road neighbour's), 0 with none. */
+function homePiece(world: World, piece: Int32Array, i: number): number {
+  const { width, height } = world.grid, x = i % width;
+  for (const n of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < width * (height - 1) ? i + width : -1]) {
+    if (n >= 0 && piece[n] !== 0) return piece[n];
+  }
+  return 0;
+}
+
+function eachHome(world: World, fn: (i: number, residents: number) => void): void {
+  const L = world.layers, pop = BALANCE.growth.popPerLevel, { zoned, zonedCount } = world.index;
+  for (let q = 0; q < zonedCount; q++) {
+    const i = zoned[q];
+    if (L.zone[i] === ZONE_R && L.devLevel[i] !== 0 && L.abandoned[i] === 0) fn(i, pop[L.devLevel[i]] ?? 0);
+  }
+}
+
+/** The homes on the main road network now (the piece with the most residents), one byte a tile (1, else 255), packed for the save. */
+export function mainNetHomes(world: World): string {
+  const { piece, count } = roadPieces(world), by = new Float64Array(count + 1);
+  eachHome(world, (i, p) => { by[homePiece(world, piece, i)] += p; });
+  let main = 0;
+  for (let k = 1; k <= count; k++) if (by[k] > by[main]) main = k;
+  const bytes = new Uint8Array(piece.length).fill(255);
+  if (main > 0) eachHome(world, (i) => { if (homePiece(world, piece, i) === main) bytes[i] = 1; });
+  return packTimes(bytes);
+}
+
+const bidCache = new WeakMap<World, { text: string; bytes: Uint8Array }>();
+const offCache = new WeakMap<World, { key: number; text: string; share: number }>();
+/**
+ * The share of the city's residents in homes that were on the main road network at the bid and have since been cut
+ * off from the rest of those homes (by the player bulldozing a road). Only those: homes built later, an island town
+ * that was apart already, or two networks joined by a bridge never count, whichever piece is the biggest now. 0 with
+ * no bid record. Kept per World.layoutKey.
+ */
+export function cutOffShare(world: World): number {
+  const text = world.bigEvent?.kind === 'games' ? world.bigEvent.bidHomes : undefined;
+  if (!text) return 0;
+  const key = world.layoutKey, c = offCache.get(world);
+  if (c && c.key === key && c.text === text) return c.share;
+  let b = bidCache.get(world);
+  if (!b || b.text !== text) { b = { text, bytes: unpackTimes(text, world.grid.width * world.grid.height) }; bidCache.set(world, b); }
+  const { piece, count } = roadPieces(world), by = new Float64Array(count + 1);
+  let bidRes = 0, all = 0;
+  eachHome(world, (i, p) => {
+    all += p;
+    if (b!.bytes[i] !== 1) return;
+    bidRes += p; by[homePiece(world, piece, i)] += p;   // piece 0: no road beside it any more
+  });
+  let kept = 0;
+  for (let k = 1; k <= count; k++) if (by[k] > kept) kept = by[k];
+  const share = all > 0 ? (bidRes - kept) / all : 0;
+  offCache.set(world, { key, text, share });
+  return share;
+}
+
+/** The share of the residents on the main road network now (the piece of road with the most of them). */
+export function mainNetShare(world: World): number {
+  const { piece, count } = roadPieces(world), by = new Float64Array(count + 1);
+  let all = 0;
+  eachHome(world, (i, p) => { all += p; by[homePiece(world, piece, i)] += p; });
+  let most = 0;
+  for (let k = 1; k <= count; k++) if (by[k] > most) most = by[k];
+  return all > 0 ? most / all : 1;
+}
 
 /**
  * A venue's jam (the share of its crowd's travel jammed, over the session) and fill (against those who wanted to
@@ -360,9 +407,17 @@ export function gamesResult(medals: readonly Medal[], missing: number): Medal {
 function causeOf(tallies: readonly SessionTally[]): BigEventCause {
   const mean = (f: (t: SessionTally) => number) => tallies.reduce((s, t) => s + f(t), 0) / Math.max(1, tallies.length);
   const stuck = mean(tallyStuck) / G.medals.silver.stuck, jam = mean(sessionJam) / G.medals.silver.jam;
-  if (stuck > jam) return 'stuck';
+  // Residents stuck because the player cut their homes off the roads (cutOffShare), not by the crowd: the tip is to
+  // join them up again, not to keep visitors off their streets.
+  if (stuck > jam) return mean(cutOffMean) >= 0.5 * mean(tallyStuck) ? 'cutOff' : 'stuck';
   if (mean(tallyWalk) >= 0.25 && mean(tallyTrainsFull) >= 0.2) return 'trains';
   return 'gate';
+}
+
+/** A session's mean share of residents cut off from the main road network since the bid (they count as stuck). */
+export function cutOffMean(t: SessionTally): number {
+  const n = t.gamesPasses ?? 0;
+  return n > 0 ? (t.cutSum ?? 0) / n : 0;
 }
 
 /** The venue in the most trouble in a session (highest jam, or the lowest fill under the silver line), for the card. */
@@ -467,7 +522,7 @@ function targets(world: World): BigEventTarget[] {
 /** At the start: the pool, the arena and the village not ready are missing (the stadium's absence calls it off before this). */
 /** At the bid: the share of residents on the main road network (the baseline for cuts). */
 function onBid(world: World, state: BigEventState): boolean {
-  state.mainShare = mainNetShare(world);
+  state.bidHomes = mainNetHomes(world);
   return true;
 }
 
