@@ -196,6 +196,8 @@ export interface JobsNearby {
   top: number;
   /** The median over the city's developed, occupied home and shop lots. */
   median: number;
+  /** Downtown (BALANCE.lots.downtown): busy stations' worth in reach of each tile, and the land value a lot needs; null while off or with no station. */
+  downtown: { score: Float32Array; landBar: number } | null;
 }
 
 let sums = new Int32Array(0);
@@ -207,7 +209,7 @@ export function jobsNearby(world: World): JobsNearby {
   const r = cfg.jobsRadius;
   const area = world.index.area(world);
   const aw = area.x1 - area.x0 + 1, ah = area.y1 - area.y0 + 1;
-  if (aw <= 0 || ah <= 0) return { at: () => 0, top: Infinity, median: 0 };
+  if (aw <= 0 || ah <= 0) return { at: () => 0, top: Infinity, median: 0, downtown: null };
   const sw = aw + 1;
   if (sums.length < sw * (ah + 1)) sums = new Int32Array(sw * (ah + 1));
   const S = sums;
@@ -247,7 +249,71 @@ export function jobsNearby(world: World): JobsNearby {
     for (let v = 0; v < hist.length; v++) { seen += hist[v]; if (seen >= want) return v; }
     return hist.length - 1;
   };
-  return { at, top: any ? Math.max(1, rank(1 - cfg.topJobsShare)) : Infinity, median: n > 0 ? rank(0.5) : 0 };
+  return { at, top: any ? Math.max(1, rank(1 - cfg.topJobsShare)) : Infinity, median: n > 0 ? rank(0.5) : 0, downtown: downtownOf(world) };
+}
+
+const scoreCache = new WeakMap<World, { key: string; score: Float32Array | null }>();
+
+/**
+ * Busy stations' worth in reach of every tile (BALANCE.lots.downtown): each station with a road adds
+ * min(1, boardings ÷ busyRiders) to every tile within `radius` (manhattan) of its tiles. Null when off or when no
+ * station has riders. Worked out again after a traffic pass or a change of track.
+ */
+export function downtownScore(world: World): Float32Array | null {
+  const cfg = BALANCE.lots.downtown, d = world.traffic;
+  if (!(cfg.chanceMult > 1) || !d || d.rail.stations.length === 0) return null;
+  const key = `${d.version}:${world.railVersion}:${cfg.radius}:${cfg.busyRiders}`;
+  const hit = scoreCache.get(world);
+  if (hit && hit.key === key) return hit.score;
+  const { width, height } = world.grid, r = Math.floor(cfg.radius);
+  let score: Float32Array | null = null;
+  for (const s of d.rail.stations) {
+    if (s.roads.length === 0 || !(s.boardings > 0)) continue;
+    const w = Math.min(1, s.boardings / Math.max(1e-9, cfg.busyRiders));
+    score ??= new Float32Array(width * height);
+    // Each tile once per station, however many of its tiles reach it.
+    const seen = new Set<number>();
+    for (const i of world.buildingTilesAt(s.anchor % width, (s.anchor - (s.anchor % width)) / width)) {
+      const x = i % width, y = (i - x) / width;
+      for (let dy = -r; dy <= r; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= height) continue;
+        const reach = r - Math.abs(dy);
+        for (let xx = Math.max(0, x - reach); xx <= Math.min(width - 1, x + reach); xx++) { const t = yy * width + xx; if (!seen.has(t)) { seen.add(t); score[t] += w; } }
+      }
+    }
+  }
+  scoreCache.set(world, { key, score });
+  return score;
+}
+
+/** Downtown for the day: the station score and the land value bar (the city's landShare point among its top-level homes and shops). */
+function downtownOf(world: World): { score: Float32Array; landBar: number } | null {
+  const score = downtownScore(world);
+  if (!score) return null;
+  const L = world.layers, top = BALANCE.growth.maxLevel, { zoned, zonedCount } = world.index;
+  const hist = new Int32Array(256);
+  let n = 0;
+  for (let k = 0; k < zonedCount; k++) {
+    const i = zoned[k], z = L.zone[i];
+    if ((z !== ZONE_R && z !== ZONE_C) || L.devLevel[i] < top || L.abandoned[i] !== 0) continue;
+    hist[L.landValue[i]]++; n++;
+  }
+  if (n === 0) return null;
+  const want = Math.max(1, Math.ceil(BALANCE.lots.downtown.landShare * n));
+  let seen = 0, landBar = 255;
+  for (let v = 0; v < 256; v++) { seen += hist[v]; if (seen >= want) { landBar = v; break; } }
+  return { score, landBar };
+}
+
+/** Busy stations' worth at lot `i` if it is downtown (a home or shop on high enough land, enough stations in reach), else 0. */
+export function downtownAt(world: World, i: number, jobs: JobsNearby): number {
+  const dt = jobs.downtown;
+  if (!dt) return 0;
+  const L = world.layers;
+  if (L.zone[i] !== ZONE_R && L.zone[i] !== ZONE_C) return 0;
+  const s = dt.score[i];
+  return s >= BALANCE.lots.downtown.minScore && L.landValue[i] >= dt.landBar ? s : 0;
 }
 
 /** Whether something `test` accepts lies within `radius` tiles of tile `i` (a square). */
@@ -273,6 +339,7 @@ export function primeSpot(world: World, i: number, jobs: JobsNearby): boolean {
   const Lr = world.layers, cfg = BALANCE.lots;
   if (Lr.zone[i] === ZONE_I) return true;
   if (Lr.landValue[i] < cfg.minLandValue) return false;
+  if (downtownAt(world, i, jobs) > 0) return true;   // downtown: a new one can form where the jobs aren't yet
   const v = jobs.at(i);
   if (v >= jobs.top) return true;
   if (v < jobs.median) return false;
@@ -294,19 +361,18 @@ export function lotIsHappy(world: World, i: number, jobs: JobsNearby = jobsNearb
 }
 
 /** One game day passes: every lot that counts today (lotIsHappy) adds a day to its streak (world.lotStreak); every other lot starts again from 0. */
-export function updateLotStreaks(world: World): void {
+export function updateLotStreaks(world: World, jobs: JobsNearby = jobsNearby(world)): void {
   const streak = world.lotStreak;
   const { zoned, zonedCount } = world.index;
-  const jobs = jobsNearby(world);
   for (let k = 0; k < zonedCount; k++) {
     const i = zoned[k];
     streak[i] = lotIsHappy(world, i, jobs) ? Math.min(255, streak[i] + 1) : 0;
   }
 }
 
-/** Whether the `shape` with its anchor at (tx, ty) is far enough from every merged lot: none within BALANCE.lots.spacing tiles of it. */
-export function clearOfLots(world: World, tx: number, ty: number, shape: LotShape = 'square'): boolean {
-  const { width, height } = world.grid, lot = world.layers.lot, gap = BALANCE.lots.spacing;
+/** Whether the `shape` with its anchor at (tx, ty) is far enough from every merged lot: none within `gap` tiles of it (BALANCE.lots.spacing; downtown its own). */
+export function clearOfLots(world: World, tx: number, ty: number, shape: LotShape = 'square', gap: number = BALANCE.lots.spacing): boolean {
+  const { width, height } = world.grid, lot = world.layers.lot;
   const { w, h } = LOT_SIZE[shape];
   for (let y = Math.max(0, ty - gap); y <= Math.min(height - 1, ty + h - 1 + gap); y++) {
     for (let x = Math.max(0, tx - gap); x <= Math.min(width - 1, tx + w - 1 + gap); x++) if (lot[y * width + x] !== 0) return false;
@@ -332,8 +398,21 @@ export function canMergePair(world: World, tx: number, ty: number, shape: LotSha
   return !inSquare(world, tiles[0]) && !inSquare(world, tiles[1]);
 }
 
-/** A block that could merge today: its anchor tile and its shape. */
-export interface MergeCandidate { anchor: number; shape: LotShape }
+/**
+ * A block that could merge today: its anchor tile and its shape; the spacing it was checked at; and its chance × this
+ * (downtown: up to BALANCE.lots.downtown.chanceMult; 1 elsewhere).
+ */
+export interface MergeCandidate { anchor: number; shape: LotShape; gap: number; mult: number }
+
+/** A block's downtown: the least of its tiles' (every lot must be downtown), and the spacing and chance it gets. */
+function blockDowntown(world: World, tiles: readonly number[], jobs: JobsNearby | null): { gap: number; mult: number } {
+  const cfg = BALANCE.lots, dt = cfg.downtown;
+  if (!jobs?.downtown) return { gap: cfg.spacing, mult: 1 };
+  let s = Infinity;
+  for (const t of tiles) s = Math.min(s, downtownAt(world, t, jobs));
+  if (!(s > 0)) return { gap: cfg.spacing, mult: 1 };
+  return { gap: dt.spacing, mult: 1 + (dt.chanceMult - 1) * Math.min(1, s / Math.max(1e-9, dt.fullStations)) };
+}
 
 /**
  * Every block that could merge today: a 2×2 of one zone, or a pair of shops
@@ -341,8 +420,10 @@ export interface MergeCandidate { anchor: number; shape: LotShape }
  * for BALANCE.lots.streakDays in a row; and clear of every merged lot
  * (clearOfLots). Blocks may overlap.
  */
-export function mergeCandidates(world: World): MergeCandidate[] {
+export function mergeCandidates(world: World, jobs: JobsNearby | null = null): MergeCandidate[] {
   const streak = world.lotStreak, need = BALANCE.lots.streakDays;
+  // Downtown (BALANCE.lots.downtown) needs the day's numbers; without them every block is as before.
+  if (!jobs && BALANCE.lots.downtown.chanceMult > 1) jobs = jobsNearby(world);
   const { width, height } = world.grid;
   const { zoned, zonedCount } = world.index;
   const zone = world.layers.zone;
@@ -352,10 +433,19 @@ export function mergeCandidates(world: World): MergeCandidate[] {
     if (streak[a] < need) continue;
     const x = a % width, y = (a - x) / width;
     const east = x + 1 < width && streak[a + 1] >= need, south = y + 1 < height && streak[a + width] >= need;
-    if (east && south && streak[a + width + 1] >= need && canMergeLot(world, x, y) && clearOfLots(world, x, y)) out.push({ anchor: a, shape: 'square' });
+    if (east && south && streak[a + width + 1] >= need && canMergeLot(world, x, y)) {
+      const d = blockDowntown(world, [a, a + 1, a + width, a + width + 1], jobs);
+      if (clearOfLots(world, x, y, 'square', d.gap)) out.push({ anchor: a, shape: 'square', ...d });
+    }
     if (zone[a] !== ZONE_C) continue;
-    if (east && canMergePair(world, x, y, 'wide') && clearOfLots(world, x, y, 'wide')) out.push({ anchor: a, shape: 'wide' });
-    if (south && canMergePair(world, x, y, 'tall') && clearOfLots(world, x, y, 'tall')) out.push({ anchor: a, shape: 'tall' });
+    if (east && canMergePair(world, x, y, 'wide')) {
+      const d = blockDowntown(world, [a, a + 1], jobs);
+      if (clearOfLots(world, x, y, 'wide', d.gap)) out.push({ anchor: a, shape: 'wide', ...d });
+    }
+    if (south && canMergePair(world, x, y, 'tall')) {
+      const d = blockDowntown(world, [a, a + width], jobs);
+      if (clearOfLots(world, x, y, 'tall', d.gap)) out.push({ anchor: a, shape: 'tall', ...d });
+    }
   }
   return out;
 }

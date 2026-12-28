@@ -1302,11 +1302,11 @@ export const BALANCE = {
     // home/shop chance it made about three quarters of all merges, mostly at the city's edge;
     // a fifth of the chance keeps the towers downtown the headline (ENGINEER 3, owner-approved
     // 2026-11-20). Both 0 = no merges.
-    chancePerDay: 0.003,
+    chancePerDay: 0.006,
     industryChancePerDay: 0.0006,
     streakDays: 10,        // days in a row all four lots must count (happy, in a prime spot) before the block is ready
     minSatisfaction: 0.9,  // the city's satisfaction (0–1) a day needs to count
-    maxPerDay: 1,          // merges per game day, city-wide
+    maxPerDay: 2,          // merges per game day, city-wide
     spacing: 4,            // no merge within this many tiles of a merged lot
     // A prime spot, for homes and shops (industry merges anywhere):
     minLandValue: 55,      // land value (0–255) the lot needs: a low bar that screens out blight
@@ -1314,6 +1314,13 @@ export const BALANCE = {
     topJobsShare: 0.1,     // in the city's top tenth for jobs nearby: prime
     parkRadius: 2,         // or within this of a park …
     waterRadius: 3,        // … or this of water, while at or above the city's median for jobs nearby
+    // Downtown (owner, 2026-12-28: "an area of really dense train stations and high land value ... faster
+    // uplevelling"). A home or shop lot within `radius` tiles (manhattan) of stations with riders, on land worth at
+    // least the city's `landShare` point among its top-level homes and shops, is downtown: a prime spot whatever its
+    // jobs nearby, its block merges at chancePerDay × up to `chanceMult` (full at `fullStations` busy stations in
+    // reach; a station counts fully at `busyRiders` boarding, less in proportion), and it may stand `spacing` from
+    // other towers. A lot needs `minScore` busy stations' worth to count. chanceMult 1 = off.
+    downtown: { radius: 6, busyRiders: 100, fullStations: 3, minScore: 0.5, landShare: 0.5, chanceMult: 2.5, spacing: 1 },
   },
 
   ticksPerDay: 8,
