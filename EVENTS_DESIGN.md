@@ -86,7 +86,7 @@ The new venues need about 84 tiles of land. That means annexing a plot or cleari
 
 The bigger sessions add visitors arriving from outside the city by rail, freeway and air. Crowds (owner, 2026-12-28): the opening is 0.7 × the stadium's own seats, then ×1.1, ×1.65 and ×2 of that, the middle two split 55/45 between the pool and the arena (at 100k: 875, 960, 1,445, 1,750).
 
-**In each break** the player can move the next session's tickets between the pool and the arena, up to 80/20, unless the two share streets (then moving tickets can't help either, and the card says so). Trains lift at most half of a jam.
+**In each break** the player can move the next session's tickets between the pool and the arena, up to 80/20, when exactly one of them has a station and they don't share streets (only then can it win anything; otherwise the card says why). Trains lift at most half of a jam.
 
 Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 

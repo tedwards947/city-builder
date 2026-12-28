@@ -7,7 +7,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, venuesSharedStreets, GAMES_DEF } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -214,8 +214,12 @@ describe('the Herculean Games', () => {
   });
 
   describe('in the breaks (rule 5): the ticket split', () => {
+    /** A station within walking distance of the pool's gates (x 20–24 on y = 30), far from the arena's (x 40–43). */
+    const stationByPool = () => expect(w.placeBuilding(26, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+
     it('moves the next pool-and-arena session\'s tickets, up to 80/20, only in a break before one', () => {
       city();
+      stationByPool();
       bidBigEvent(w, 'games');
       expect(canSplit(w)).toBe(false);   // preparing
       startBigEvent(w);
@@ -224,6 +228,7 @@ describe('the Herculean Games', () => {
       run(G.sessionTicks);
       expect(w.bigEvent!.session).toBe(1);
       expect(canSplit(w)).toBe(true);
+      expect(splitToward(w)).toBe('aquatics');   // the card points toward the venue with the station
       expect(gamesSplit(w).aquatics).toBeCloseTo(0.55, 9);
       expect(setGamesSplit(w, 'arena', 0.95)).toBe(true);
       expect(gamesSplit(w).arena).toBeCloseTo(0.8, 9);
@@ -236,8 +241,46 @@ describe('the Herculean Games', () => {
       expect(canSplit(w)).toBe(false);   // before the closing: one venue
     });
 
+    it('only where exactly one venue has a station: equally placed, it could only make the jam worse', () => {
+      city();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(G.sessionTicks + 2);
+      expect(splitBlocker(w)).toBe('evenlyPlaced');   // no station at either
+      expect(splitToward(w)).toBeNull();
+      stationByPool();
+      expect(splitBlocker(w)).toBeNull();
+      expect(w.placeBuilding(45, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);   // and one by the arena
+      expect(splitBlocker(w)).toBe('evenlyPlaced');
+      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(false);
+    });
+
+    it('a second station built in the break after choosing: the session goes back to 55/45', () => {
+      city();
+      stationByPool();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(G.sessionTicks + 2);
+      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(true);
+      expect(w.placeBuilding(45, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+      run(G.breakTicks + 20);
+      expect(w.bigEvent!.tallies[1].start).toBeGreaterThanOrEqual(0);
+      expect(gamesSplit(w, 1).aquatics).toBeCloseTo(0.55, 9);
+      expect(sessionVenues(w, 1)).toEqual([{ v: 'aquatics', share: 0.55 }, { v: 'arena', share: 0.45 }]);
+    });
+
+    it('a split kept when nothing changed in the break', () => {
+      city();
+      stationByPool();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(G.sessionTicks + 2);
+      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(true);
+      run(G.breakTicks + 20);
+      expect(w.bigEvent!.tallies[1].start).toBeGreaterThanOrEqual(0);
+      expect(gamesSplit(w, 1).aquatics).toBeCloseTo(0.8, 9);
+    });
+
     it('not with a venue gone since the start', () => {
       city();
+      stationByPool();
       bidBigEvent(w, 'games'); startBigEvent(w);
       run(G.sessionTicks + 2);
       expect(canSplit(w)).toBe(true);
