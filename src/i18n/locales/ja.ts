@@ -664,7 +664,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         jammed: "{venue}周辺の道はもう渋滞しています。",
         noRoad: "街から{venue}へ行ける道がありません。",
       },
-      stuckNow: "住民の{pct}が足止め中：{medal}は{max}以下が必要です。",
+      stuckNow: "住民の{pct}が足止め中：{medal}は{max}以下。",
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",
