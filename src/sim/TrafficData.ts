@@ -249,7 +249,14 @@ export function roadClosure(world: World): RoadClosure | null {
  * Walk-in places that are not a building (the marathon's finish, a trial): `tiles` to measure the walk from, `gates` the
  * roads walkers arrive at. Stations within leisure.event.walk.tiles get walking links to them, as at the stadium.
  */
-export interface WalkVenue { tiles: readonly number[]; gates: readonly number[] }
+export interface WalkVenue {
+  tiles: readonly number[]; gates: readonly number[];
+  /**
+   * The station keeps its ordinary way out to the road for fans (the Herculean Games: a station by the arena must
+   * still let off fans going on to the pool). Left out, fans who get off there can only walk in, as at the stadium.
+   */
+  openExit?: boolean;
+}
 /** Register walk-in places. Several providers may: walkVenues lists all of theirs. Returns a function that removes this one again. */
 export function setWalkVenues(f: (world: World) => readonly WalkVenue[]): () => void {
   return addProvider(walkVenueProviders, f);
@@ -265,6 +272,21 @@ export function walkVenues(world: World): readonly WalkVenue[] {
   return many ?? one ?? NO_VENUES;
 }
 const NO_VENUES: readonly WalkVenue[] = [];
+
+const retryFreeProviders: ((world: World, market: TrafficMarketKey) => boolean)[] = [];
+/**
+ * Register when a limited market's second try (trips a full door turned away, looking for another with room) judges
+ * its reach on the uncongested time of the way, as the first try does (MarketDef.reachUncongested). The Herculean
+ * Games: fans turned away at the nearer venue were judged on jammed times and stranded, leaving the farther one empty.
+ * Off for everyone else (the marathon's finish doors use the same second try). Returns a function that removes it.
+ */
+export function setRetryReachUncongested(f: (world: World, market: TrafficMarketKey) => boolean): () => void {
+  return addProvider(retryFreeProviders, f);
+}
+export function retryReachUncongested(world: World, market: TrafficMarketKey): boolean {
+  for (const f of retryFreeProviders) if (f(world, market)) return true;
+  return false;
+}
 
 /** Register when traffic results are held (the marathon's: from its first wave to its end). Several providers may: held if any says so. Returns a function that removes this one again. */
 export function setTrafficHold(f: (world: World) => boolean): () => void {
@@ -414,6 +436,8 @@ export interface RailTraffic {
   boardings: number;
   /** Stadium fans who got off at a station near the stadium and walked in, on the last iteration (leisure.event.walk). */
   eventWalkIn?: number;
+  /** Per road tile: the event's fans who walked in from a station at this gate, on the last iteration. Undefined with no walk-in. */
+  eventWalkAt?: Float32Array;
   /** Per road tile: trips (jobs, shopping and visitors together) that got off at a station near a landmark and walked in at this gate, on the last iteration (BALANCE.landmarks.stationWalk). Undefined with no such station. */
   landmarkWalkAt?: Float32Array;
   /** Per landmark with a station within a walk (its anchor tile): trips that walked in from a station, smoothed over the last few rounds (what Inspect shows). */
