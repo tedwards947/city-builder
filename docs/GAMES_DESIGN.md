@@ -18,6 +18,34 @@
 | Streets near the worse venue widened in a break | 0–7 points less jam, no medal changed | "I did something and nothing happened" |
 | Tickets moved toward the calmer venue in a break (70/30) | The jam moves (49/36 → 26/54); stuck −30 to −45% on a jammed city; no medal gained on a coping one | The change shows in the very next session |
 
+## The programme (owner, 2026-12-28: "it just needs to be richer")
+Seven sessions, about 24½ minutes at 1× (`BALANCE.games.sessions`). The opening's places are 0.7 × the stadium's seats, as before; each session is `size` × that, split between its venues.
+
+| # | Session | Venues | Size | Length | Weight |
+|---|---|---|---|---|---|
+| 1 | Opening ceremony | stadium | ×1 | 2½ min | 1 |
+| 2 | Swimming | pool | ×1 | 2 min | 1 |
+| 3 | Athletics and gymnastics | stadium and arena at once (60/40) | ×1.5 | 2½ min | 1 |
+| 4 | Diving | pool | ×1.3 | 2 min | 1 |
+| 5 | Volleyball | arena | ×1.2 | 2 min | 1 |
+| 6 | Finals night | all three at once (36/32/32) | ×2.2 | 3 min | 2 |
+| 7 | Closing ceremony | stadium | ×2 | 2½ min | 1 |
+
+- **Breaks** are 80 s, as before.
+- **Finals night** is the PM's addition; the owner hasn't seen it yet. Delete its line to drop it.
+- **The second session at a venue is the harder one**, so a fix made in a break is tested:
+  - the pool: 1.0 at swimming, then 1.3 at diving;
+  - the arena: 0.6 at gymnastics, then 1.2 at volleyball;
+  - the stadium: 1.0 at the opening, 0.9 at athletics, 0.8 on finals night, and 2.0 at the closing, the biggest crowd of the Games.
+- **Single-venue sessions leave the other venues free:** the card says what comes next, where, and where the crowd goes after that.
+- **No hint of what to fix** (the owner: hard, and people may fail and try again); results say why.
+- **Points** (rule 3 below, now): each session's medal × its weight, 24 at most.
+  - **Gold at 22:** every session gold but two silvers, or a silver finals night.
+  - **Silver at 15.**
+- **Ticket split** (rule 5): in the break before a two-venue session (athletics and gymnastics). Not on finals night: three venues are too fiddly to split on a phone, and that night should be won by building beforehand.
+- **Finals night crowd:** fans a full venue turns away try the next, and with three venues the next after that (`setRetryTries`). With one try, the pool on golden-1 filled only 66% on finals night though its streets coped.
+- **Old debug saves** in the middle of the four-session Games are dropped on load, with the bid's money and PC refunded, and nothing logged.
+
 ## The rules
 1. **Crowds:** base = 0.7 × the stadium's seats (0.875% of residents), with sessions ×1, ×1.1, ×1.65 and ×2, split 55/45 between aquatics and arena. At the stadium's full size, roads gave bronze everywhere; ×0.7 gives silver on a well-laid 126k city by road.
 
@@ -28,7 +56,7 @@
    | 235k | 2,055 | 2,260 (1,245 + 1,015) | 3,395 (1,865 + 1,530) | 4,110 |
 
 2. **Trains don't make gold free:** walkers lift at most half the jam (at the fair they can lift all of it). Tested on the rail city: G G G S became S G G B.
-3. **Medals add up, and gold takes four good sessions:** gold 3, silver 2, bronze 1; **gold needs 11 points or more** (at most one silver), **silver 6 or more**, bronze anything less. With the fair's averaging, G G G B (10 points) is gold. That was the rail city at ×0.7 with the half cap, so gold came from three easy sessions. Under this rule it's silver, and gold needs the closing handled too. Roads only at ×0.7 (B S S B, 6 points) stays silver.
+3. *(Seven sessions now: see "The programme" above; this was the four-session rule.)* **Medals add up, and gold takes four good sessions:** gold 3, silver 2, bronze 1; **gold needs 11 points or more** (at most one silver), **silver 6 or more**, bronze anything less. With the fair's averaging, G G G B (10 points) is gold. That was the rail city at ×0.7 with the half cap, so gold came from three easy sessions. Under this rule it's silver, and gold needs the closing handled too. Roads only at ×0.7 (B S S B, 6 points) stays silver.
 4. **Two venues, one score:** each venue's jam counts its own streets (8 tiles, gates as one tile), and the session's jam is the two weighted by crowd. Every venue must reach the fill minimum. Residents stuck are counted once, city-wide: a home stuck by either crowd counts once. Thresholds as at the fair.
 5. **The break lever is a ticket split:** in each break, the player moves the next session's tickets between the two venues (up to 80/20), like dragging the marathon's finish. It spreads a jam rather than removing it, so it rescues a bad session, not a good one. **Building in a break counts too** (stage 2 runs on the real venues, 2026-12-28): a new station beside the pool on a line already there took 24% of its crowd off the roads in the very next session, and turned the rail city's silver (G G S B) into gold (G G G S), apart or sited by the line. Wider streets in a break moved the jam a few points only. The card hints at a station in the break.
    **When the split works** (runs on the real venues, 2026-12-28, the finals at 55/45, 65/35 and 80/20 each way). Moving tickets off a venue lowers its jam wherever the two venues are apart: on the rail city, 80/20 to the pool took the arena from 20% to 4%. It wins a medal only when one venue copes better than the other. With the pool by a station and the arena without one, 65/35 or 80/20 toward the pool turned the finals and the whole Games from silver into gold; 80/20 the wrong way made the finals bronze. With both venues equally placed it won no medal in 12 runs. **No split where the venues share streets:** each venue's jam is measured on its own 8-tile ring, so two venues side by side measure the same streets and cars. On the rail city, 8 tiles apart, both read 61% at every split. On golden-1, 12 apart, 80/20 away from the pool took its jam from 5% to 22%. So the split is off, and the card says why, when the two venues share at least a quarter of the smaller one's ring (`splitShared`). Side-by-side pairs share 65–71%; the closest apart layout tested shares 20%. **And only where exactly one venue has a station** within walking distance (PM, 2026-12-28): equally placed venues won nothing, so there the control could only make the jam worse. The card points toward the venue with the station (`splitToward`). If the player builds the second station in the break after choosing, the next session goes back to 55/45.
