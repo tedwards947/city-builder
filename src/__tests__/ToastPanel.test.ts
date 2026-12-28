@@ -180,6 +180,16 @@ describe('the line of toasts', () => {
     expect(names(line.shown)).toEqual(['hint']);
   });
 
+  it("shows a wave's result ahead of alerts, and only the newest one", () => {
+    const line = new ToastLine(), result = (title: string) => m(title, 'info', { result: true, keep: true });
+    line.offer(m('fire', 'alert'), 1);
+    line.offer(m('fire 2', 'alert'), 1);
+    expect(line.offer(result('wave 1'), 1)).toMatchObject({ show: true, remove: { title: 'fire' } });
+    expect(line.offer(result('wave 2'), 1)).toMatchObject({ show: true, remove: { title: 'wave 1' } });
+    expect(names(line.shown)).toEqual(['wave 2']);
+    expect(names(line.waiting).sort()).toEqual(['fire', 'fire 2']);
+  });
+
   it('shows the answer to a tap at once, over an alert, which then has its turn again', () => {
     const line = new ToastLine();
     line.offer(m('fire', 'alert'), 1);

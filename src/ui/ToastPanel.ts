@@ -65,18 +65,19 @@ export function newlyFullBuildings(world: World): { tx: number; ty: number; kind
 
 /** Several events of one kind waiting to be shown are told in one toast: `text` puts everything in `items` into words. */
 export interface ToastGroup<T = any> { key: string; items: T[]; text: (items: T[]) => { title: string; message: string } }
-export interface ToastOptions { /** Medal words in the title and message, to colour. */ medals?: Medal[]; ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; /** The answer to what the player just did (a refusal): it shows at once, whatever is up. */ now?: boolean; group?: ToastGroup }
+export interface ToastOptions { /** Medal words in the title and message, to colour. */ medals?: Medal[]; ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; /** The answer to what the player just did (a refusal): it shows at once, whatever is up. */ now?: boolean; /** A day's or wave's result: stale once the next is under way, so it goes ahead of the city's alerts. */ result?: boolean; group?: ToastGroup }
 interface Toast { title: string; message: string; type: ToastType; place?: ToastPlace; opts: ToastOptions; /** Had its time, or was dismissed: it is fading out and does not come back. */ done?: boolean; /** Times another was shown from the line before it. */ passed?: number }
 const RANK: Record<ToastType, number> = { info: 0, warning: 1, alert: 2 };
 /** Being passed over makes a toast more serious: after two turns at most even an info goes next, and nothing pushes it out. */
-const rank = (m: Toast): number => Math.min(2, RANK[m.type] + (m.passed ?? 0));
+const rank = (m: Toast): number => m.opts.result ? 3 : Math.min(2, RANK[m.type] + (m.passed ?? 0));
 
 /**
  * Who shows and who waits. At most `max` toasts are up. When it is full a more serious one takes the place of the
  * oldest of the least serious, and a warning or an alert always gets its turn: one pushed out, or with no room,
  * waits in line (the most serious first). Plain info is news, not a problem: a newer one replaces it, one pushed out
  * is gone, and only the latest waits. `keep` makes an info wait its turn like a warning. `now` takes a place at once
- * (what it pushes out waits its turn as usual). Of a group (fires, abandoned
+ * (what it pushes out waits its turn as usual). A `result` outranks alerts, and a newer one takes the older one's
+ * place. Of a group (fires, abandoned
  * buildings) only one is up at a time; what comes meanwhile waits as one.
  */
 export class ToastLine {
@@ -87,17 +88,20 @@ export class ToastLine {
 
   /** Adds a toast. Returns what to take down now to make room, and whether to show it. */
   offer(m: Toast, max: number): { show: boolean; remove: Toast | null } {
+    if (m.opts.result) this.waiting = this.waiting.filter((w) => !w.opts.result);
     if (this.isUp(m.opts.group)) { this.wait(m); return { show: false, remove: null }; }
     if (this.shown.length < max) { this.shown.push(m); return { show: true, remove: null }; }
     let out: Toast | null = null;
     for (const s of this.shown) if (!out || rank(s) < rank(out)) out = s;
+    const older = m.opts.result ? this.shown.find((s) => s.opts.result) : undefined;
+    if (older) out = older;
     // An answer to the player's own tap does not wait behind an alert (a phone shows one toast: the refusal came 10 s late, or never).
-    const gives = out !== null && (m.opts.now === true || rank(out) < rank(m) || (m.type === 'info' && !ToastLine.lasting(out)));
+    const gives = out !== null && (m.opts.now === true || older !== undefined || rank(out) < rank(m) || (m.type === 'info' && !ToastLine.lasting(out)));
     if (!gives) { this.wait(m); return { show: false, remove: null }; }
     this.shown.splice(this.shown.indexOf(out!), 1);
     // A pushed-out answer to a tap does not come back: it would repeat, stale, after whatever pushed it out (a newer
     // refusal replaces an older one). Anything else that lasts waits its turn again.
-    if (ToastLine.lasting(out!) && out!.opts.now !== true) this.waiting.unshift(out!);
+    if (ToastLine.lasting(out!) && out!.opts.now !== true && out !== older) this.waiting.unshift(out!);
     this.shown.push(m);
     return { show: true, remove: out };
   }
@@ -203,8 +207,9 @@ export class ToastPanel {
   /** A big event started during a stadium game: its start toast waits for the first session. */
   private startWaiting: string | null = null;
 
-  private showEvent(toast: EventToast, place?: ReturnType<typeof tile>): void {
-    if (toast.medals) this.showToast(toast.title, toast.message, toast.type, place, { medals: toast.medals });
+  private showEvent(toast: EventToast, place?: ReturnType<typeof tile>, opts: ToastOptions = {}): void {
+    if (toast.medals) this.showToast(toast.title, toast.message, toast.type, place, { ...opts, medals: toast.medals });
+    else if (opts.result) this.showToast(toast.title, toast.message, toast.type, place, opts);
     else if (place) this.showToast(toast.title, toast.message, toast.type, place);
     else this.showToast(toast.title, toast.message, toast.type);
   }
@@ -252,7 +257,8 @@ export class ToastPanel {
       if (!ui) return;
       if (p.start && p.session === 0 && this.startWaiting === p.kind) { this.startWaiting = null; this.showEvent(ui.toasts.start(), tile(p.tx, p.ty)); return; }
       const toast = ui.toasts.session(this.world, p);
-      if (toast) this.showEvent(toast, tile(p.tx, p.ty));
+      // `keep`: an info result pushed out by a refusal comes back.
+      if (toast) this.showEvent(toast, tile(p.tx, p.ty), !p.start && p.medal ? { result: true, keep: true } : {});
     };
     this.handlers['bigEventEnded'] = (p: CityEvents['bigEventEnded']) => {
       const ui = eventUi(p.kind);
