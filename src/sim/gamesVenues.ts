@@ -103,7 +103,11 @@ export interface VillageNeeds {
   power: number;
   water: number;
   sewage: number;
-  /** Which of the three the city doesn't have the spare for now (supply − demand), so the new homes would cause a shortage. */
+  /**
+   * Which of the three the city doesn't have the spare for now (supply − demand), so the new homes would cause a
+   * shortage. Judged on the full 5,000 (if anyone would come): they are charged for in the first moment, before the
+   * services' seats settle.
+   */
   short: ('power' | 'water' | 'sewage')[];
 }
 
@@ -123,10 +127,11 @@ export function villageNeeds(world: World): VillageNeeds | null {
   const levels = landmarkLevels(row);
   const all = (levels.homes + levels.jobs + levels.shops) * occ;   // as landmarkUtilityLevels counts a working landmark
   const power = Math.round(all * BALANCE.power.perDevLevel), water = Math.round(all * BALANCE.water.perDevLevel), sewage = Math.round(all * BALANCE.sewage.perDevLevel);
+  const peak = (perLevel: number) => Math.round((levels.homes + levels.jobs + levels.shops) * perLevel);
   const s = world.stats, short: VillageNeeds['short'] = [];
-  if (power > 0 && s.powerSupply - s.powerDemand < power) short.push('power');
-  if (water > 0 && s.waterSupply - s.waterDemand < water) short.push('water');
-  if (sewage > 0 && s.sewageSupply - s.sewageDemand < sewage) short.push('sewage');
+  if (occ > 0 && s.powerSupply - s.powerDemand < peak(BALANCE.power.perDevLevel)) short.push('power');
+  if (occ > 0 && s.waterSupply - s.waterDemand < peak(BALANCE.water.perDevLevel)) short.push('water');
+  if (occ > 0 && s.sewageSupply - s.sewageDemand < peak(BALANCE.sewage.perDevLevel)) short.push('sewage');
   return { residents: Math.round(upTo * occ), upTo, occupancy: occ, holdsBack: n.needs.filter((x) => !x.met).map((x) => x.key), power, water, sewage, short };
 }
 

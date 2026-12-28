@@ -241,6 +241,9 @@ describe('what the village will bring (villageNeeds, for the card)', () => {
     expect(n.power).toBeGreaterThan(0); expect(n.water).toBeGreaterThan(0); expect(n.sewage).toBeGreaterThan(0);
     Object.assign(w.stats, { powerSupply: 1e6, powerDemand: 0, waterSupply: 1e6, waterDemand: 0, sewageSupply: n.sewage - 1, sewageDemand: 0 });
     expect(villageNeeds(w)!.short).toEqual(['sewage']);
+    // Enough for who would settle, not for the full 5,000 charged in the first moment: still warned.
+    w.stats.sewageSupply = n.sewage;
+    expect(villageNeeds(w)!.short).toEqual(['sewage']);
     openVillage(w);
     expect(villageNeeds(w)).toBeNull();   // no empty village left
   });

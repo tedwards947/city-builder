@@ -30,7 +30,7 @@ import { packTimes, unpackTimes } from './marathon';
 import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
 import { setAttractionClosed } from './leisureTraffic';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
-import { gamesVillage, openVillage } from './gamesVenues';
+import { gamesVillage, openVillage, villageNeeds } from './gamesVenues';
 import { eventSeats } from './eventDays';
 import {
   registerBigEvent, bigEventDebug, bigSessionOn, sessionIntensity, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
@@ -628,7 +628,10 @@ function liftPoints(world: World): { x: number; y: number }[] {
 
 /** At the end, with a medal: the athletes move out and the village becomes a neighborhood. Called off: it stays empty, for the next bid. */
 function onFinish(world: World, state: BigEventState): void {
-  if (state.medal !== null) openVillage(world);
+  if (state.medal === null) return;
+  const n = villageNeeds(world);
+  if (n) state.village = { residents: n.residents, upTo: n.upTo };
+  openVillage(world);
 }
 
 /** Rule 7: from the start to the end, the three venues standing at the start, their gates, and the village. */

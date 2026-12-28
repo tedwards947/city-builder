@@ -199,6 +199,8 @@ export interface BigEventState {
   pcPaid: number;
   /** A repeat of a kind the city has held before (its PC reward is × repeatPcMult). */
   repeat: boolean;
+  /** The Games, done: who moves into the athletes' village (and its full number), read just before it opens. */
+  village?: { residents: number; upTo: number };
   /** Running: the session under way or next, and the tick it starts (it may wait for a stadium game to end). */
   session: number;
   nextStart: number;

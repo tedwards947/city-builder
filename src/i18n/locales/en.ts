@@ -586,6 +586,13 @@ export const en: TranslationSchema = {
         arena: "Arena",
         village: "Athletes' village",
       },
+      village: {
+        notFull: "{name}: ready, but it won't fill up. About {n} of {max} would move in: check schools, hospitals, police and pollution.",
+        willNeed: "The village will need more {what} when the Games end.",
+        move: "{n} people move into the athletes' village. Check power, water and sewage.",
+        movePart: "{n} people move into the athletes' village, which has room for {max}. Check power, water and sewage.",
+        nobody: "Nobody can move into the athletes' village yet. Check its road, power and water.",
+      },
       need: {
         road: "a road",
         power: "power",

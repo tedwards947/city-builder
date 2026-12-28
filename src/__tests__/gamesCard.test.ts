@@ -8,7 +8,7 @@ import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
 import { gamesVenue, setGamesSplit } from '../sim/games';
-import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION } from '../sim/constants';
+import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION, BUILDING_VILLAGE, ROAD_STREET } from '../sim/constants';
 import { landWorld } from './pcTestWorld';
 import { t } from '../i18n';
 
@@ -207,6 +207,9 @@ describe('the Games card', () => {
     w.bigEvent = { ...preparing(), phase: 'done', medal: 'silver' };
     const spec = (medal: 'bronze' | 'silver', wasBest: 'gold' | null) => eventUi('games')!.result(w, { kind: 'games', medal, wasBest, pc: 10, boostDays: 360, tx: 0, ty: 0 })!.lasting!.text;
     expect(spec('silver', null)).toBe(t('ui.games.lastingWon.first', { medal: t('ui.fair.medal.silver'), r: 12 }));
+    w.bigEvent!.village = { residents: 3333, upTo: 5000 };
+    const won = eventUi('games')!.result(w, { kind: 'games', medal: 'silver', wasBest: null, pc: 10, boostDays: 360, tx: 0, ty: 0 })!.won;
+    expect(won[0]).toBe(t('ui.games.village.movePart', { n: (3333).toLocaleString('en'), max: (5000).toLocaleString('en') }));
     expect(spec('bronze', 'gold')).toBe(t('ui.games.lastingWon.worse', { medal: t('ui.fair.medal.gold'), r: 16 }));
   });
 
@@ -221,5 +224,19 @@ describe('the Games card', () => {
     expect(v.checks?.[0].button?.act).toEqual({ do: 'pick', tool: 'gamesMonument' });
     expect(w.placeBuilding(20, 20, BUILDING_GAMES_MONUMENT)).toBe(true);
     expect(gamesView(w)!.checks).toBeUndefined();
+  });
+
+  it('warns of a village that will not fill, and in the last break of what it will need', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    for (let x = 0; x < 64; x++) w.setRoad(x, 30, ROAD_STREET);
+    expect(w.placeBuilding(10, 31, BUILDING_VILLAGE)).toBe(true);
+    for (const i of w.buildingTilesAt(10, 31)) for (const l of [w.layers.power, w.layers.water, w.layers.sewage, w.layers.police, w.layers.fireStation, w.layers.school, w.layers.hospital]) l[i] = 1;
+    const texts = () => { const v = gamesView(w)!; return [...v.lines, ...(v.checks ?? [])].map((l) => l.text).join('\n'); };
+    w.bigEvent = preparing();
+    expect(texts()).toContain('won\'t fill up');
+    const session = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
+    w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, tallies: [session, session, session, { ...session, start: -1, medal: null }] };
+    expect(texts()).toContain(t('ui.games.village.willNeed', { what: ['power', 'water', 'sewage'].map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) }));
   });
 });
