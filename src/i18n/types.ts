@@ -351,6 +351,8 @@ export interface TranslationSchema {
         trains: string;
       };
     };
+    /** The scoreboard over each venue of the Games (ui/gamesBoards.ts). */
+    gamesBoard: { aquatics: string; arena: string; stadium: string; ok: string; jam: string; fill: string };
     marathon: {
       title: string;
       afterFair: string;

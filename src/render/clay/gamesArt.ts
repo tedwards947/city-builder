@@ -7,20 +7,21 @@
 //   neighborhood       homes; nobody about while it stands empty for want of power, water or a road
 //   monument           the city's best medal (monumentArt.ts)
 //
-// The Games' crowds follow the session under way (sessionIntensity), at the venues that session uses: the opening and
+// The Games' crowds follow the session under way (clay/gamesCrowd.ts), at the venues that session uses: the opening and
 // the closing are at the stadium, so the pool and the arena stand ready and empty. One that was missing when the Games
 // opened is not in them and keeps its own days. A pool or arena with no road has nobody in it.
 
 import { BALANCE } from '../../data/balance';
-import { sessionIntensity, venueOfKinds } from '../../sim/bigEvents';
+import { venueOfKinds } from '../../sim/bigEvents';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_GAMES_MONUMENT, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES } from '../../sim/constants';
-import { gamesVenue, sessionVenues } from '../../sim/games';
 import { isGamesKind, monumentMedal, villageLook } from '../../sim/gamesVenues';
 import { landmarkOccupancy } from '../../sim/landmarkCapacity';
 import type { World } from '../../sim/World';
 import { ambientMoves } from '../ambient';
 import { drawArena, drawArenaShow } from './arenaArt';
 import { heldShow, showAt, SmoothDays } from './arenaShows';
+import { keepGamesPin } from './fairPin';
+import { drawVenueWalkers, venueCrowd } from './gamesCrowd';
 import { drawMonument, type Medal } from './monumentArt';
 import { drawPool, type PoolLook } from './poolArt';
 import { gameClock } from './stadiumField';
@@ -44,14 +45,19 @@ export function gamesLook(world: World, kind: number, anchor: number): GamesLook
   if (kind !== BUILDING_ARENA && kind !== BUILDING_AQUATICS) return null;
   const v = kind === BUILDING_ARENA ? 'arena' : 'aquatics', e = world.bigEvent;
   const on = e?.kind === 'games' && e.phase === 'running' && !e.missing?.includes(v);
-  const used = on && gamesVenue(world, v) !== null && sessionVenues(world, e.session).some((s) => s.v === v);
-  const full = used ? sessionIntensity(world) : 0, crowd = full > 0.6 ? 2 : full > 0.1 ? 1 : 0;
+  const full = on ? venueCrowd(world, v)?.full ?? 0 : 0, crowd = full > 0.6 ? 2 : full > 0.1 ? 1 : 0;
   const open = venueOfKinds(world, [kind]).roads.length > 0;
   if (kind === BUILDING_ARENA) return { at: 'arena', crowd: on ? crowd : null, open };
   return { at: 'pool', look: on ? { use: 'race', crowd } : { use: 'public', crowd: open ? 2 : 0 } };
 }
 
 let days: SmoothDays | null = null;
+
+/** What a venue has while the Games are on: people at its doors, and its scoreboard. */
+function host(ctx: CanvasRenderingContext2D, world: World, v: 'aquatics' | 'arena', L: number, T: number, tile: number, sec: number): void {
+  drawVenueWalkers(ctx, world, v, L, T, tile, sec);
+  keepGamesPin(world, v, L + (v === 'arena' ? 2 : 2.5) * tile, T - (v === 'arena' ? 0.75 : 0.15) * tile, tile);   // the arena's awning rises over its plot
+}
 
 /**
  * Draws the Games' building of `kind` anchored at tile `anchor`, its plot's top-left at (L, T), `tile` px a tile. False
@@ -62,9 +68,17 @@ export function drawGamesBuilding(ctx: CanvasRenderingContext2D, world: World, k
   if (!g) return false;
   if (g.at === 'monument') return drawMonument(ctx, g.medal, L, T, tile);
   const sec = gameClock(now, speed), moving = speed > 0;
-  if (g.at === 'pool') return drawPool(ctx, g.look, L, T, tile, sec, moving);
   if (g.at === 'village') return drawVillage(ctx, g.look, L, T, tile, sec, moving);
-  if (g.crowd !== null) return drawArena(ctx, { use: 'sport', crowd: g.crowd }, L, T, tile, sec, moving);
+  if (g.at === 'pool') {
+    if (!drawPool(ctx, g.look, L, T, tile, sec, moving)) return false;
+    if (g.look.use === 'race') host(ctx, world, 'aquatics', L, T, tile, sec);
+    return true;
+  }
+  if (g.crowd !== null) {
+    if (!drawArena(ctx, { use: 'sport', crowd: g.crowd }, L, T, tile, sec, moving)) return false;
+    host(ctx, world, 'arena', L, T, tile, sec);
+    return true;
+  }
   if (!g.open) return drawArena(ctx, { use: 'quiet', crowd: 0 }, L, T, tile, sec, moving);
   const show = showAt((days ??= new SmoothDays(BALANCE.ticksPerDay)).at(world.tick, now, speed), anchor);
   return drawArenaShow(ctx, ambientMoves() ? show : heldShow(show), L, T, tile, sec, moving);

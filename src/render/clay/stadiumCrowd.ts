@@ -11,6 +11,7 @@
 // Both are left out when zoomed out, where a person is a pixel or two (docs/SCALE.md).
 
 import type { EventStatus } from '../../sim/eventDays';
+import { ambientMoves } from '../ambient';
 import { noteMotion, MOTION_FPS } from '../frameReport';
 import { drawClaySprite, plainClaySprite, type ClaySprite } from './ClaySprites';
 
@@ -22,7 +23,6 @@ const HOME = ['#f1ece0', '#f1ece0', '#f1ece0', '#2f4a7a', '#2f4a7a', '#e9b93a', 
 const SKIN = ['#e8b993', '#8c5f42', '#c99069'];
 
 const hash = (n: number): number => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 /** A seat: its place in the picture's pixels, and how brightly it is lit (0–1). */
 export interface Seat { x: number; y: number; light: number }
@@ -127,22 +127,22 @@ export function drawSeatedFans(ctx: CanvasRenderingContext2D, stadium: ClaySprit
 
 /** A fan on the way in (or out): the street end and the turnstile, 0–1 across each, when they set out and how long they take (s). */
 interface Walker { a: number; b: number; out: boolean; from: number; takes: number; look: number }
-let walkers: Walker[] = [];
-let last = -1, owed = 0, made = 0;
 const MOST = 34;
 
 /** Fans setting out a second: many as the crowd comes and goes, a trickle during the game, none if nobody gets in. */
 export function walkRate(status: EventStatus): number {
   if (!status.eventToday || status.fans <= 0) return 0;
-  const full = Math.min(1, status.fans / Math.max(1, status.seats));
-  return (status.stage === 'peak' ? 0.3 : 3) * (0.35 + 0.65 * full);
+  return walkRateAt(status.stage === 'peak', status.fans / Math.max(1, status.seats));
 }
 
-/** One person standing on (x, y), `h` px tall. */
-function person(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, look: number): void {
+/** The same for any venue `full` (0–1) of its crowd. */
+export function walkRateAt(peak: boolean, full: number): number { return (peak ? 0.3 : 3) * (0.35 + 0.65 * Math.min(1, full)); }
+
+/** One person standing on (x, y), `h` px tall, in one of `shirts`. */
+export function person(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, look: number, shirts: readonly string[] = HOME): void {
   const w = h * 0.5;
   ctx.fillStyle = 'rgba(30,28,24,0.25)'; ctx.beginPath(); ctx.ellipse(x + w * 0.5, y, w * 0.8, w * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = HOME[look % HOME.length]; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h * 0.7, w, h * 0.7, w * 0.3); ctx.fill();
+  ctx.fillStyle = shirts[look % shirts.length]; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h * 0.7, w, h * 0.7, w * 0.3); ctx.fill();
   ctx.fillStyle = 'rgba(20,20,30,0.2)'; ctx.fillRect(x + w * 0.12, y - h * 0.62, w * 0.38, h * 0.6);
   ctx.fillStyle = SKIN[look % SKIN.length]; ctx.beginPath(); ctx.arc(x, y - h * 0.8, w * 0.42, 0, Math.PI * 2); ctx.fill();
 }
@@ -150,38 +150,54 @@ function person(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, 
 /** Where the fans walk, on screen: the plaza's street edge, the painted turnstiles, and the stand's foot they go in under. */
 export interface PlazaPath { x0: number; x1: number; street: number; g0: number; g1: number; gate: number; door: number }
 
-/** The fans on the plaza, `sec` seconds on the clock. Asks for frames only while somebody is walking. */
-export function drawPlazaFans(ctx: CanvasRenderingContext2D, p: PlazaPath, tile: number, status: EventStatus, sec: number): void {
-  const rate = walkRate(status), h = tile * 0.104;   // 2.6 m, as the fairground's people: 1.5 × life, so they read
-  if (tile <= FROM || (rate === 0 && walkers.length === 0)) { walkers = []; last = sec; return; }
-  const was = ctx.globalAlpha, alpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
-  const spot = (a: number, b: number, f: number): [number, number] => {
-    const k = Math.min(1, f / 0.75), x = p.x0 + (p.x1 - p.x0) * a, g = p.g0 + (p.g1 - p.g0) * b;
-    return [x + (g - x) * k, f < 0.75 ? p.street + (p.gate - p.street) * k : p.gate + (p.door - p.gate) * (f - 0.75) * 4];
-  };
-  if (reduced?.matches) {
-    walkers = []; last = sec;
-    ctx.globalAlpha = alpha;
-    const n = Math.round(rate * 5);
-    for (let k = 0; k < n; k++) { const [x, y] = spot(hash(k * 3 + 1), hash(k * 5 + 2), (n - k) / n * 0.7); person(ctx, x, y, h, k * 7 + 3); }
+/** The people walking to one venue's doors and back. Asks for frames only while somebody is walking. */
+export class DoorWalkers {
+  private walkers: Walker[] = [];
+  private last = -1;
+  private owed = 0;
+  private made = 0;
+  private readonly shirts: readonly string[];
+  constructor(shirts: readonly string[] = HOME) { this.shirts = shirts; }
+
+  /** `rate`: how many set out a second (walkRateAt), out of the doors if `out`. `sec`: seconds on the game clock. */
+  draw(ctx: CanvasRenderingContext2D, p: PlazaPath, tile: number, rate: number, out: boolean, sec: number): void {
+    const h = tile * 0.104;   // 2.6 m, as the fairground's people: 1.5 × life, so they read
+    if (tile <= FROM || (rate === 0 && this.walkers.length === 0)) { this.walkers = []; this.last = sec; return; }
+    const was = ctx.globalAlpha, alpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
+    const spot = (a: number, b: number, f: number): [number, number] => {
+      const k = Math.min(1, f / 0.75), x = p.x0 + (p.x1 - p.x0) * a, g = p.g0 + (p.g1 - p.g0) * b;
+      return [x + (g - x) * k, f < 0.75 ? p.street + (p.gate - p.street) * k : p.gate + (p.door - p.gate) * (f - 0.75) * 4];
+    };
+    if (!ambientMoves()) {
+      this.walkers = []; this.last = sec;
+      ctx.globalAlpha = alpha;
+      const n = Math.round(rate * 5);
+      for (let k = 0; k < n; k++) { const [x, y] = spot(hash(k * 3 + 1), hash(k * 5 + 2), (n - k) / n * 0.7); person(ctx, x, y, h, k * 7 + 3, this.shirts); }
+      ctx.globalAlpha = was;
+      return;
+    }
+    const dt = this.last < 0 ? 0 : Math.max(0, Math.min(0.5, sec - this.last));
+    this.last = sec;
+    this.walkers = this.walkers.filter((q) => sec - q.from < q.takes && sec >= q.from);
+    this.owed = rate === 0 ? 0 : this.owed + dt * rate;
+    while (this.owed >= 1) {
+      this.owed--;
+      if (this.walkers.length >= MOST) continue;
+      const n = this.made++;
+      this.walkers.push({ a: hash(n * 3 + 1), b: (0.5 + (hash(n * 5 + 2) * 6 | 0)) / 6, out, from: sec, takes: 9 + 4 * hash(n * 7 + 3), look: n * 7 + 3 });
+    }
+    const at = this.walkers.map((q) => { const f = (sec - q.from) / q.takes; return { q, f, xy: spot(q.a, q.b, q.out ? 1 - f : f) }; }).sort((m, n) => m.xy[1] - n.xy[1]);
+    for (const { q, f, xy } of at) {
+      ctx.globalAlpha = alpha * Math.min(1, f * 12, (1 - f) * 12);   // in and out of the doorway and the street's edge
+      person(ctx, xy[0], xy[1], h, q.look, this.shirts);
+    }
     ctx.globalAlpha = was;
-    return;
+    if (rate > 0 || this.walkers.length > 0) noteMotion(MOTION_FPS);
   }
-  const dt = last < 0 ? 0 : Math.max(0, Math.min(0.5, sec - last));
-  last = sec;
-  walkers = walkers.filter((q) => sec - q.from < q.takes && sec >= q.from);
-  owed = rate === 0 ? 0 : owed + dt * rate;
-  while (owed >= 1) {
-    owed--;
-    if (walkers.length >= MOST) continue;
-    const n = made++;
-    walkers.push({ a: hash(n * 3 + 1), b: (0.5 + (hash(n * 5 + 2) * 6 | 0)) / 6, out: status.stage === 'drain', from: sec, takes: 9 + 4 * hash(n * 7 + 3), look: n * 7 + 3 });
-  }
-  const at = walkers.map((q) => { const f = (sec - q.from) / q.takes; return { q, f, xy: spot(q.a, q.b, q.out ? 1 - f : f) }; }).sort((m, n) => m.xy[1] - n.xy[1]);
-  for (const { q, f, xy } of at) {
-    ctx.globalAlpha = alpha * Math.min(1, f * 12, (1 - f) * 12);   // in and out of the doorway and the street's edge
-    person(ctx, xy[0], xy[1], h, q.look);
-  }
-  ctx.globalAlpha = was;
-  if (rate > 0 || walkers.length > 0) noteMotion(MOTION_FPS);
+}
+
+const plaza = new DoorWalkers();
+/** The fans on the stadium's plaza, `sec` seconds on the clock. */
+export function drawPlazaFans(ctx: CanvasRenderingContext2D, p: PlazaPath, tile: number, status: EventStatus, sec: number): void {
+  plaza.draw(ctx, p, tile, walkRate(status), status.stage === 'drain', sec);
 }

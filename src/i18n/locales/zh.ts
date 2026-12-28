@@ -656,6 +656,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         trains: "火车坐满了。再修一条通往场地的线路能多运些人。",
       },
     },
+    gamesBoard: { aquatics: "水上中心", arena: "体育馆", stadium: "足球场", ok: "进展顺利", jam: "道路拥堵", fill: "入场的观众太少" },
     marathon: {
       title: "马拉松",
       afterFair: "等待集市结束。",
