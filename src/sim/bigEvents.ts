@@ -233,6 +233,10 @@ export interface VenueTally {
   /** Its places, and the most of them filled on any pass (a share). */
   seats: number;
   fillMax: number;
+  /** The share of its visitors who walked in from a station, summed over the passes (÷ passes = the mean; rule 2 is per venue). */
+  walkSum?: number;
+  /** The jammed crowd before the walkers' lift (what the jam would be with nobody coming by train). */
+  rawJammed?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */

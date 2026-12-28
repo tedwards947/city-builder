@@ -18,10 +18,10 @@ import { BALANCE } from '../data/balance';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
 import { villageLacks, monumentMedal } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
-import { trafficVolume, roadCapacity, setWalkVenues, type WalkVenue } from './TrafficData';
+import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, type WalkVenue } from './TrafficData';
 import { eventSeats } from './eventDays';
 import {
-  registerBigEvent, bigEventDebug, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
+  registerBigEvent, bigEventDebug, bigSessionOn, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
   type BigEventDef, type BigEventState, type BigEventTarget, type SessionTally, type VenueTally, type Medal, type BigEventCause,
 } from './bigEvents';
 
@@ -137,7 +137,6 @@ function judgeVenues(world: World, tally: SessionTally): void {
   if (!t) return;
   const k = currentSession(world), rc = world.layers.roadClass, vol = t.event.volume, field = t.event.field;
   const load = BALANCE.leisure.event.jam.load;
-  const walkLift = Math.min(G.walkLiftMax, tallyWalkNow(world));
   const seats = Math.round(gamesSeats(world) * (G.sessions[k]?.size ?? 1));
   tally.venues ??= {};
   for (const { v, share } of sessionVenues(world, k)) {
@@ -159,6 +158,12 @@ function judgeVenues(world: World, tally: SessionTally): void {
     }
     const n = Math.max(1, site.gates.length);
     crowd += gCrowd / n; over += gOver / n;
+    // Rule 2, per venue: the share of THIS venue's visitors who walked in from a station lifts at most walkLiftMax of
+    // its jam (a station by the pool does nothing for the arena's streets).
+    const walkAt = t.rail.eventWalkAt;
+    let walked = 0, arrived = 0;
+    for (const g of site.gates) { arrived += field.doorLoad[g]; if (walkAt) walked += walkAt[g]; }
+    const walkLift = Math.min(G.walkLiftMax, arrived > 0 ? Math.min(1, walked / arrived) : 0);
     // Everyone at any of its gates, up to its places: train riders walking in arrive at the gate nearest the station,
     // over that gate's share, while its other gates have room (ENG3's runs: a pool with a new station read 74% full
     // gate by gate, 100% as a whole).
@@ -169,25 +174,20 @@ function judgeVenues(world: World, tally: SessionTally): void {
     const vt: VenueTally = (tally.venues[v] ??= { crowd: 0, jammed: 0, passes: 0, seats: cap, fillMax: 0 });
     vt.crowd += crowd;
     vt.jammed += over * (1 - walkLift);
+    vt.rawJammed = (vt.rawJammed ?? 0) + over;
     vt.passes++;
+    vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
     vt.seats = cap;
     vt.fillMax = Math.max(vt.fillMax, cap > 0 ? served / cap : 1);
   }
 }
 
-/** The share of the visitors setting out who walked in from a station, this pass. */
-function tallyWalkNow(world: World): number {
-  const t = world.traffic!;
-  const walked = Math.max(0, t.rail.eventWalkIn ?? 0), setOut = Math.max(walked, t.event.field.demand);
-  return setOut > 0 ? walked / setOut : 0;
-}
-
 /** A venue's jam (the share of its crowd's travel jammed, over the session) and fill (against those who wanted to come). */
-export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: number; fill: number }>> {
-  const out: Partial<Record<GamesVenue, { jam: number; fill: number }>> = {};
+export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> {
+  const out: Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> = {};
   const want = t.wanted > 0 && t.seats > 0 ? Math.min(1, t.wanted / t.seats) : 1;
   for (const [k, v] of Object.entries(t.venues ?? {})) {
-    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.min(1, v.fillMax / Math.max(1e-9, want)) };
+    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.min(1, v.fillMax / Math.max(1e-9, want)), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0 };
   }
   return out;
 }
@@ -288,14 +288,27 @@ export const GAMES_DEF: BigEventDef = {
 
 registerBigEvent(GAMES_DEF);
 
-// Visitors who come by train walk in from a station within leisure.event.walk.tiles, as at the stadium and the
-// fairground (the stadium already has it). Whenever the pool and the arena stand: only an event's crowd uses it.
+// Visitors who come by train walk in from a station within leisure.event.walk.tiles, as at the stadium (which has it
+// already). ONLY while a Games session uses the pool or the arena: a walk-in station can't be left by road by any of
+// the event market's fans, so a pool standing near a station at any other time would turn away the fans of a stadium
+// game, the fair or the marathon there (CITY-ONCALL's review of #1127). With both venues on, each station keeps its
+// way out to the road (openExit): a station by the arena still lets off fans going on to the pool.
 const NO_WALK: readonly WalkVenue[] = [];
 setWalkVenues((world) => {
+  const e = world.bigEvent;
+  if (!e || e.kind !== 'games' || !bigSessionOn(world)) return NO_WALK;
+  const on = sessionVenues(world, e.session).filter(({ v }) => v !== 'stadium');
   let out: WalkVenue[] | null = null;
-  for (const v of ['aquatics', 'arena'] as const) {
+  for (const { v } of on) {
     const site = gamesVenue(world, v);
-    if (site) (out ??= []).push({ tiles: site.tiles, gates: site.gates });
+    if (site) (out ??= []).push({ tiles: site.tiles, gates: site.gates, openExit: on.length > 1 });
   }
   return out ?? NO_WALK;
+});
+
+// Fans turned away at a full venue try the other on its uncongested time, as on their first try (finding 2 of the
+// review: judged on jammed times against the reach, they were stranded and the farther venue stayed empty).
+setRetryReachUncongested((world, market) => {
+  const e = world.bigEvent;
+  return market === 'event' && e?.kind === 'games' && bigSessionOn(world) && sessionVenues(world, e.session).length > 1;
 });
