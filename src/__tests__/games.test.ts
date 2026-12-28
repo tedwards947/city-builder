@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
 import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
@@ -163,10 +163,20 @@ describe('the Herculean Games', () => {
     expect(shown()).toEqual([false, false, false, false]);
   });
 
-  it('the pool and the arena are walk-in places for train riders, as the stadium is', () => {
+  it('the pool and the arena are walk-in places only while a Games session uses them, keeping their stations\' road exits', () => {
     city();
     const pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!, arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
-    expect(walkVenues(w).map((v) => v.gates)).toEqual([w.buildingAccessRoads(pool.tx, pool.ty), w.buildingAccessRoads(arena.tx, arena.ty)]);
+    expect(walkVenues(w)).toEqual([]);   // standing, no Games
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(20);
+    expect(walkVenues(w)).toEqual([]);   // the opening, at the stadium
+    run(G.sessionTicks + G.breakTicks);
+    expect(walkVenues(w)).toEqual([
+      { tiles: w.buildingTilesAt(pool.tx, pool.ty), gates: w.buildingAccessRoads(pool.tx, pool.ty), openExit: true },
+      { tiles: w.buildingTilesAt(arena.tx, arena.ty), gates: w.buildingAccessRoads(arena.tx, arena.ty), openExit: true },
+    ]);
+    run(G.sessionTicks);
+    expect(walkVenues(w)).toEqual([]);   // the break
   });
 
   it('a venue on a road the city does not reach is flagged for the card (not a target: it may still fill by train)', () => {
@@ -298,6 +308,50 @@ describe('the Herculean Games', () => {
       for (let x = pool.tx - 8; x <= pool.tx + 12; x++) { const i = w.grid.idx(x, ROW); if (w.layers.roadClass[i]) t.markets[0].volume[i] = 1e6; }
       expect(streetsJammed(w)).toContain('aquatics');
     });
+  });
+
+  it('fans turned away at the nearer venue still reach the farther one (their second try judged on free-flow times)', () => {
+    // CITY-ONCALL's review of #1127: on golden-1 the arena filled and the pool got 0 of 212, its fans stranded.
+    // Homes in the west (streets y = 30, 33, 36, 39 off x = 2), the pool among them; the arena at the far east end
+    // of y = 30, 80 tiles on. More fans than the pool's places: the rest are turned away and try the arena.
+    w = landWorld(96);
+    for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
+    for (const y of [33, 36, 39]) for (let x = 2; x <= 40; x++) w.setRoad(x, y, ROAD_STREET);
+    for (let y = 30; y <= 39; y++) w.setRoad(2, y, ROAD_STREET);
+    for (const y of [31, 32, 34, 35, 37, 38]) for (let x = 4; x <= 40; x++) { const i = w.grid.idx(x, y); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+    expect(w.placeBuilding(8, 26, BUILDING_AQUATICS)).toBe(true);
+    expect(w.placeBuilding(86, 26, BUILDING_ARENA)).toBe(true);
+    expect(w.placeBuilding(50, 25, BUILDING_STADIUM_SMALL)).toBe(true);
+    w.stats.population = 100_000; w.budget.money = 10_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
+    transit = new TransitSystem();
+    bidBigEvent(w, 'games');
+    w.stats.population = 0;   // the base places (350 at the opening; the pool 212, the arena 173 on swimming)
+    startBigEvent(w);
+    run(2 * G.sessionTicks + G.breakTicks);
+    const s = venueStats(w.bigEvent!.tallies[1]);
+    expect(s.aquatics!.fill).toBeGreaterThan(0.5);
+    expect(s.arena!.fill).toBeGreaterThan(0.5);
+  });
+
+  it('walkers lift only their own venue\'s jam (rule 2 per venue): a station by the pool does nothing for the arena', () => {
+    // The homes (x 4–23) with a station (12, 29); a subway under y = 29 to a station (57, 29) by the pool (x 59–63);
+    // the arena (x 70–73) and the stadium (x 82–85) further on, with no station near.
+    w = landWorld(96);
+    for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
+    for (let k = 0; k < 20; k++) { const i = w.grid.idx(4 + k, ROW + 1); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+    expect(w.placeBuilding(12, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+    expect(w.placeBuilding(57, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+    for (let x = 14; x <= 55; x++) w.layTrack(x, 29, RAIL_SUBWAY);
+    expect(w.placeBuilding(59, 26, BUILDING_AQUATICS)).toBe(true);
+    expect(w.placeBuilding(70, 26, BUILDING_ARENA)).toBe(true);
+    expect(w.placeBuilding(82, 25, BUILDING_STADIUM_SMALL)).toBe(true);
+    w.stats.population = 100_000; w.budget.money = 10_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
+    transit = new TransitSystem();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(2 * G.sessionTicks + G.breakTicks);
+    const s = venueStats(w.bigEvent!.tallies[1]);
+    expect(s.aquatics!.walk).toBeGreaterThan(0);
+    expect(s.arena!.walk).toBe(0);
   });
 
   it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue', () => {
