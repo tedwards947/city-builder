@@ -515,19 +515,21 @@ setAttractionClosed((world, b) => {
 });
 
 // Visitors who come by train walk in from a station within leisure.event.walk.tiles, as at the stadium (which has it
-// already). ONLY while a Games session uses the pool or the arena: a walk-in station can't be left by road by any of
-// the event market's fans, so a pool standing near a station at any other time would turn away the fans of a stadium
-// game, the fair or the marathon there (CITY-ONCALL's review of #1127). With both venues on, each station keeps its
-// way out to the road (openExit): a station by the arena still lets off fans going on to the pool.
+// already). ONLY while the Games run: outside them a pool by a station would change stadium games, the fair and the
+// marathon there (CITY-ONCALL's review of #1127). For the whole run, not session by session: each change of the
+// walk-in places relinks the rail, a tick spike in every break (ENG3: the worst break tick 341–369 ms against 171).
+// Each station keeps its way out to the road (openExit): a station by the arena still lets off fans going on to the
+// pool, or to the stadium; walkers take only the gates that are doors this session, so nobody walks to a pool that
+// isn't on.
 const NO_WALK: readonly WalkVenue[] = [];
 setWalkVenues((world) => {
   const e = world.bigEvent;
-  if (!e || e.kind !== 'games' || !bigSessionOn(world)) return NO_WALK;
-  const on = sessionVenues(world, e.session).filter(({ v }) => v !== 'stadium');
+  if (!e || e.kind !== 'games' || e.phase !== 'running') return NO_WALK;
   let out: WalkVenue[] | null = null;
-  for (const { v } of on) {
+  for (const v of ['aquatics', 'arena'] as const) {
+    if ((e.missing ?? []).includes(v)) continue;
     const site = gamesVenue(world, v);
-    if (site) (out ??= []).push({ tiles: site.tiles, gates: site.gates, openExit: on.length > 1 });
+    if (site) (out ??= []).push({ tiles: site.tiles, gates: site.gates, openExit: true });
   }
   return out ?? NO_WALK;
 });

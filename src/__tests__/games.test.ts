@@ -163,20 +163,24 @@ describe('the Herculean Games', () => {
     expect(shown()).toEqual([false, false, false, false]);
   });
 
-  it('the pool and the arena are walk-in places only while a Games session uses them, keeping their stations\' road exits', () => {
+  it('the pool and the arena are walk-in places only while the Games run, keeping their stations\' road exits', () => {
     city();
     const pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!, arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
-    expect(walkVenues(w)).toEqual([]);   // standing, no Games
-    bidBigEvent(w, 'games'); startBigEvent(w);
-    run(20);
-    expect(walkVenues(w)).toEqual([]);   // the opening, at the stadium
-    run(G.sessionTicks + G.breakTicks);
-    expect(walkVenues(w)).toEqual([
+    const both = () => [
       { tiles: w.buildingTilesAt(pool.tx, pool.ty), gates: w.buildingAccessRoads(pool.tx, pool.ty), openExit: true },
       { tiles: w.buildingTilesAt(arena.tx, arena.ty), gates: w.buildingAccessRoads(arena.tx, arena.ty), openExit: true },
-    ]);
-    run(G.sessionTicks);
-    expect(walkVenues(w)).toEqual([]);   // the break
+    ];
+    expect(walkVenues(w)).toEqual([]);   // standing, no Games
+    bidBigEvent(w, 'games');
+    expect(walkVenues(w)).toEqual([]);   // preparing
+    startBigEvent(w);
+    run(20);
+    expect(walkVenues(w)).toEqual(both());   // the opening: the same list all through (no relink at each session)
+    run(G.sessionTicks + G.breakTicks);
+    expect(walkVenues(w)).toEqual(both());
+    run(4 * G.sessionTicks + 3 * G.breakTicks);
+    expect(w.bigEvent!.phase).toBe('done');
+    expect(walkVenues(w)).toEqual([]);   // over
   });
 
   it('a venue on a road the city does not reach is flagged for the card (not a target: it may still fill by train)', () => {
