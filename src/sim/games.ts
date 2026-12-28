@@ -136,7 +136,7 @@ export function gamesSplit(world: World, k = world.bigEvent?.session ?? 1): { aq
 }
 
 /** Why the player can't move tickets now (null: they can). */
-export type SplitBlocker = 'notBreak' | 'venueGone' | 'shareStreets';
+export type SplitBlocker = 'notBreak' | 'venueGone' | 'shareStreets' | 'evenlyPlaced';
 
 /**
  * The share of the smaller of the pool's and the arena's street rings (jamRing) that is in both: 0 apart, 1 when one
@@ -153,19 +153,33 @@ export function venuesSharedStreets(world: World): number {
 }
 
 /**
- * Whether the player may move tickets now, and if not why: only in the break before a pool-and-arena session, both
- * venues standing, and not when they share at least splitShared of their streets. Venues that close judge their
- * jam on largely the same streets and cars, so moving tickets between them can't lower either's (ENG3's runs: 8
- * tiles apart both read 61% at every split; 12 apart, 80/20 away from the pool took its jam from 5% to 22%).
+ * Whether where the pool and the arena stand lets a split win anything, and if not why. Not when they share at least
+ * splitShared of their streets: venues that close judge their jam on largely the same streets and cars, so moving
+ * tickets between them can't lower either's (ENG3's runs: 8 tiles apart both read 61% at every split; 12 apart,
+ * 80/20 away from the pool took its jam from 5% to 22%). And only when exactly one has a station within walking
+ * distance (stationNear): equally placed venues won no medal in 12 runs, so there it could only make the jam worse;
+ * with the pool by a station and the arena without, 65/35 or 80/20 to the pool turned silver into gold.
  */
+function splitPlacement(world: World): Exclude<SplitBlocker, 'notBreak'> | null {
+  if (!gamesVenue(world, 'aquatics') || !gamesVenue(world, 'arena')) return 'venueGone';
+  if (venuesSharedStreets(world) >= G.splitShared) return 'shareStreets';
+  if (stationNear(world, 'aquatics') === stationNear(world, 'arena')) return 'evenlyPlaced';
+  return null;
+}
+
+/** Whether the player may move tickets now, and if not why: only in the break before a pool-and-arena session, and where it can win something (splitPlacement). */
 export function splitBlocker(world: World): SplitBlocker | null {
   const e = world.bigEvent;
   if (!e || e.kind !== 'games' || e.phase !== 'running') return 'notBreak';
   const k = e.session, t = e.tallies[k];
   if (!t || t.start >= 0 || G.sessions[k]?.venues.length !== 2) return 'notBreak';
-  if (!gamesVenue(world, 'aquatics') || !gamesVenue(world, 'arena')) return 'venueGone';
-  if (venuesSharedStreets(world) >= G.splitShared) return 'shareStreets';
-  return null;
+  return splitPlacement(world);
+}
+
+/** For the card: the venue to move tickets toward (the one with the station) while the split is offered; null otherwise. */
+export function splitToward(world: World): 'aquatics' | 'arena' | null {
+  if (splitBlocker(world) !== null) return null;
+  return stationNear(world, 'aquatics') ? 'aquatics' : 'arena';
 }
 
 /** Whether the player may move tickets now (splitBlocker says why not). */
@@ -557,9 +571,13 @@ function onBid(world: World, state: BigEventState): boolean {
 }
 
 /** Each session's start: a village that is no longer ready (its power cut, its road gone) counts as missing from now. */
-function onSessionStart(world: World): void {
+function onSessionStart(world: World, k: number): void {
   const e = world.bigEvent;
-  if (!e || villageReady(world)) return;
+  if (!e) return;
+  // A split the player chose no longer applies once the venues are evenly placed (the second station built in the
+  // break): the session goes back to the shipped shares, which did as well or better in every such run.
+  if (e.split?.[k] !== undefined && splitPlacement(world) !== null) delete e.split[k];
+  if (villageReady(world)) return;
   e.missing ??= [];
   if (!e.missing.includes('village')) e.missing.push('village');
 }
