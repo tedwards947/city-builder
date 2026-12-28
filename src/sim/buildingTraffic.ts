@@ -31,6 +31,14 @@ import { MARKET_DEFS, addDoorProvider, addTripProvider, servedAtDoors, marketWei
 // The landmarks' rows are worked out from their capacity (sim/landmarkCapacity.ts), not listed in the table.
 const table = (): Record<number, BuildingTrafficRow> => ({ ...BALANCE.transit.buildings, ...landmarkTrafficRows() });
 
+const kindScales = new Map<number, (world: World) => number>();
+/**
+ * Everything a building kind takes and sends × `scale(world)`, on top of its row (the Games' prize: the airport's
+ * passengers and arrivals by the city's best medal, sim/gamesVenues.ts). Exactly 1 for a kind with none.
+ */
+export function setBuildingTrafficScale(kind: number, scale: (world: World) => number): void { kindScales.set(kind, scale); }
+function kindScale(world: World, kind: number): number { const f = kindScales.get(kind); return f ? f(world) : 1; }
+
 const roadCache = new WeakMap<World, { edits: number; byAnchor: Map<number, number[]> }>();
 
 /** The building's access roads, remembered until the map next changes. */
@@ -51,7 +59,7 @@ function eachConnected(world: World, fn: (row: BuildingTrafficRow, roads: number
     if (!row) continue;
     const roads = accessRoads(world, b);
     if (roads.length === 0) continue;
-    const scale = landmarkOccupancy(world, b);
+    const scale = landmarkOccupancy(world, b) * kindScale(world, b.kind);
     if (scale > 0) fn(row, roads, scale);
   }
 }
@@ -146,7 +154,7 @@ export function buildingTripsAt(world: World, tx: number, ty: number): BuildingT
   if (!b || !row) return null;
   const roads = accessRoads(world, b);
   const out: BuildingTrips = { connected: roads.length > 0, takes: [], sends: [], income: 0 };
-  const scale = landmarkOccupancy(world, b);
+  const scale = landmarkOccupancy(world, b) * kindScale(world, b.kind);
   for (const def of MARKET_DEFS) {
     const capacity = row.takes?.[def.key];
     if (capacity! > 0) {
