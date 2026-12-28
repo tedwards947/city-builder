@@ -11,7 +11,7 @@ import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { footprintTiles } from '../sim/buildingShapes';
-import { isLeisureKind, buildingUnlocked } from '../sim/leisure';
+import { isLeisureKind, buildingUnlocked, addLeisureLandValue, leisureLandValueReach } from '../sim/leisure';
 import { isLandmarkKind, landmarkUnlocked, landmarkKinds, landmarkReleased } from '../sim/landmarks';
 import { landmarkResidents, landmarkOccupancy } from '../sim/landmarkCapacity';
 import { gamesVillage, villageLacks, openVillage, villageHomes, awardMonument, monumentMedal, gamesMonument, villageLook, isGamesKind } from '../sim/gamesVenues';
@@ -219,6 +219,36 @@ describe('the monument', () => {
     const second = new PlaceBuildingCommand(30, 31, BUILDING_GAMES_MONUMENT);
     expect(h.run(second)).toBe(false);
     expect(second.failReason).toBe('alreadyBuilt');
+  });
+});
+
+describe('the monument\'s lift (rule 9)', () => {
+  it('lifts the land round it by the best medal: 30 over 6 tiles, 45 over 12, 60 over 16, and moves with it', () => {
+    const { w, h } = city();
+    const lift = (x: number, y: number) => {
+      const acc = new Float64Array(w.grid.width * w.grid.height);
+      addLeisureLandValue(w, acc, 0, 0, w.grid.width - 1, w.grid.height - 1);
+      return acc[w.grid.idx(x, y)];
+    };
+    expect(leisureLandValueReach()).toBeGreaterThanOrEqual(16);
+    awardMonument(w, 'bronze');
+    expect(h.run(new PlaceBuildingCommand(10, 31, BUILDING_GAMES_MONUMENT))).toBe(true);   // x 10–11, y 31–32
+    const L = BALANCE.games.monumentLift;
+    expect(lift(12, 31)).toBeCloseTo(L.bronze.bonus, 6);   // beside it: the full bonus
+    expect(lift(18, 31)).toBe(0);                          // 7 tiles off: past bronze's 6
+    awardMonument(w, 'silver');
+    expect(lift(12, 31)).toBeCloseTo(L.silver.bonus, 6);
+    expect(lift(18, 31)).toBeGreaterThan(0);
+    awardMonument(w, 'gold');
+    expect(lift(12, 31)).toBeCloseTo(L.gold.bonus, 6);
+    expect(lift(26, 31)).toBeGreaterThan(0);               // 15 off: inside gold's 16
+    expect(lift(28, 31)).toBe(0);
+    // Moved: the lift goes with it.
+    expect(h.run(new BulldozeCommand(10, 31))).toBe(true);
+    expect(lift(12, 31)).toBe(0);
+    expect(h.run(new PlaceBuildingCommand(40, 31, BUILDING_GAMES_MONUMENT))).toBe(true);
+    expect(lift(42, 31)).toBeCloseTo(L.gold.bonus, 6);
+    expect(BALANCE.buildings[BUILDING_GAMES_MONUMENT].maintenance).toBe(0);
   });
 });
 

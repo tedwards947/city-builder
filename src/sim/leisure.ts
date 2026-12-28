@@ -16,7 +16,7 @@
 // Numbers are read live. Nothing here is saved: a leisure building is an
 // ordinary entry in world.buildings.
 
-import type { World } from './World';
+import type { World, BuildingEntity } from './World';
 import { isLandmarkKind, landmarkUnlockPopulation, landmarkUnlocked, landmarkPcCost, landmarkLandValue } from './landmarks';
 import { BALANCE, type LeisureRow } from '../data/balance';
 import { footprintTiles } from './buildingShapes';
@@ -72,9 +72,18 @@ export function bigProjectPc(kind: number): number {
   return Math.max(0, rows()[kind]?.pcCost ?? 0) + landmarkPcCost(kind);
 }
 
+type LandValueOf = (world: World, b: BuildingEntity) => { bonus: number; radius: number } | null;
+const landValueOf = new Map<number, { of: LandValueOf; reach: number }>();
+/**
+ * A kind whose land value lift depends on the city, in place of its row's `landValue` (the Games' monument: by the
+ * city's best medal, sim/gamesVenues.ts). `reach`: the furthest it can ever lift.
+ */
+export function setLeisureLandValue(kind: number, of: LandValueOf, reach: number): void { landValueOf.set(kind, { of, reach }); }
+
 /** The furthest any leisure kind's land-value lift reaches, in tiles. */
 export function leisureLandValueReach(): number {
   let reach = 0;
+  for (const o of landValueOf.values()) if (o.reach > reach) reach = o.reach;
   for (const k in rows()) {
     const lv = rows()[k].landValue;
     if (lv.bonus !== 0 && lv.radius > reach) reach = lv.radius;
@@ -95,7 +104,8 @@ export function addLeisureLandValue(world: World, acc: Float64Array, x0: number,
   const table = rows();
   const { width, height } = world.grid;
   for (const b of world.buildings) {
-    const lv = table[b.kind]?.landValue ?? landmarkLandValue(b.kind);   // a landmark lifts the land around it the same way
+    const own = landValueOf.get(b.kind);
+    const lv = own ? own.of(world, b) : table[b.kind]?.landValue ?? landmarkLandValue(b.kind);   // a landmark lifts the land around it the same way
     if (!lv || lv.bonus === 0 || !(lv.radius > 0)) continue;
     const tiles = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0);
     if (!tiles) continue;

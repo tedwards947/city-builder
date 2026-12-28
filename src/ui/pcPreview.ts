@@ -17,6 +17,7 @@ import { PC_SYMBOL, pcAmount } from './pcFormat';
 import { isLandmarkKind } from '../sim/landmarks';
 import { planFarmstead } from '../sim/farmland';
 import { BUILDING_FARMSTEAD, ZONE_C, ZONE_NONE, ZONE_R } from '../sim/constants';
+import { siteClearing, pricesSiteClearing, sitePcOk, type SiteClearing } from '../sim/siteClearing';
 
 export interface PcPreview {
   at: { tx: number; ty: number };
@@ -34,6 +35,8 @@ export interface PcPreview {
   money?: string;
   /** A second line under the price, e.g. why it is refused. */
   note?: string;
+  /** A third line, under the note. */
+  note2?: string;
   /** True when the note is a warning about something still allowed (a service building off the road network). */
   warning?: boolean;
   /** True when the note is good news (residents a new school would seat): shown green. */
@@ -167,4 +170,39 @@ export function hoverPcPreview(
         : pcNote(q, world) ?? razesNote),
     warning: farm ? farm.newFields === 0 || !farm.connected : (offRoad || razesNote !== undefined) && q.affordable,
   };
+}
+
+// The last site quoted: the pointer rests on one tile for many frames. A site with several services on it takes a
+// few ms to quote (each closure is valued in turn), so the quote is kept while the map is as it was and made again
+// at most once a second for what changes without an edit (homes growing); the PC balance is read fresh each frame.
+const SITE_QUOTE_MS = 1000;
+let siteCache: { key: string; world: World; at: number; q: SiteClearing | null } | null = null;
+
+/**
+ * The tag for a large building held where it does not fit because of what stands there: what clearing the site
+ * would cost, as an instruction ("Clear this site first: about $85, ◆ 204, 160 residents moved"; ✓ beside it on touch does not clear), the homes that would go marked, and
+ * under it how many residents outside the site would lose their last road. Red when the city has not the
+ * political capital, or when something on the site cannot be removed at all. Null when there is nothing to clear.
+ * It only tells: the player still clears the site by hand.
+ */
+export function siteClearingPreview(world: World, kind: number, a: { tx: number; ty: number; rot?: number }, at: { tx: number; ty: number }, money?: string): PcPreview | null {
+  if (!pricesSiteClearing(kind)) return null;
+  const key = [kind, a.tx, a.ty, a.rot ?? 0, world.layoutKey, world.grid.width].join(','), now = typeof performance !== 'undefined' ? performance.now() : 0;
+  if (siteCache?.key !== key || siteCache.world !== world || now - siteCache.at > SITE_QUOTE_MS) siteCache = { key, world, at: now, q: siteClearing(world, kind, a.tx, a.ty, a.rot ?? 0) };
+  const q = siteCache.q;
+  if (!q) return null;
+  const pcOk = sitePcOk(world, q);
+  const base = { at, building: { kind, tx: a.tx, ty: a.ty, rot: a.rot }, rings: [], label: '', money };
+  if (q.cannot) return { ...base, tints: [], ok: false, note: t(q.cannot === 'connection' ? 'ui.hud.siteCannotConnection' : 'ui.hud.siteCannotEvent') };
+  const cost = '$' + Math.round(q.money).toLocaleString('en-US'), n = Math.round(q.residents);
+  const note = q.removals === 0 && q.pc <= 0 && n === 0 ? t('ui.hud.siteFill', { money: cost })
+    : t(n === 0 ? 'ui.hud.siteClear' : n === 1 ? 'ui.hud.siteClearMovedOne' : 'ui.hud.siteClearMoved', { money: cost, pc: PC_SYMBOL + ' ' + pcAmount(Math.max(0, q.pc)), n: n.toLocaleString('en-US') });
+  const note2 = q.roadLost > 0 ? roadLostText(q.roadLost) : !pcOk ? t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort') : undefined;
+  return { ...base, tints: q.homes.map((p) => ({ tx: p.tx, ty: p.ty, strength: 1 })), ok: pcOk, note, note2, warning: pcOk };
+}
+
+/** The toast when such a building is refused on a blocked site: what to do first, or why the site cannot be cleared. */
+export function siteBlockedText(world: World, kind: number, tx: number, ty: number, rot = 0): string {
+  const q = siteClearing(world, kind, tx, ty, rot);
+  return t(q?.cannot === 'connection' ? 'ui.hud.siteCannotConnection' : q?.cannot === 'eventOn' ? 'ui.hud.siteCannotEvent' : q && q.removals === 0 && q.water > 0 ? 'ui.toast.siteFillFirst' : 'ui.toast.siteClearFirst');
 }

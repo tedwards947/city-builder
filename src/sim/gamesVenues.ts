@@ -25,6 +25,8 @@
 import type { World, BuildingEntity } from './World';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT } from './constants';
 import { recordMedal, bestMedal, type Medal } from './bigEvents';
+import { setLeisureLandValue } from './leisure';
+import { BALANCE } from '../data/balance';
 
 /** The venues a Games needs besides the stadium, by name. */
 export const GAMES_VENUES = { aquatics: BUILDING_AQUATICS, arena: BUILDING_ARENA, village: BUILDING_VILLAGE } as const;
@@ -100,6 +102,11 @@ export function awardMonument(world: World, medal: Medal): Medal {
   if (m) { const { width } = world.grid; for (const i of world.buildingTilesAt(m.tx, m.ty)) world.grid.markDirty(i % width, (i - (i % width)) / width); }
   return monumentMedal(world)!;
 }
+
+// Rule 9: the monument lifts the land round it by the city's best medal (BALANCE.games.monumentLift), wherever the
+// player puts it; nothing before a medal (it can't be placed then anyway).
+const LIFT = BALANCE.games.monumentLift;
+setLeisureLandValue(BUILDING_GAMES_MONUMENT, (world) => { const m = monumentMedal(world); return m ? LIFT[m] : null; }, Math.max(LIFT.gold.radius, LIFT.silver.radius, LIFT.bronze.radius));
 
 /** The monument standing, or null. */
 export function gamesMonument(world: World): BuildingEntity | null { return first(world, BUILDING_GAMES_MONUMENT); }

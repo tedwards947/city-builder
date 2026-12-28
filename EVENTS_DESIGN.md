@@ -86,7 +86,7 @@ The new venues need about 84 tiles of land. That means annexing a plot or cleari
 
 The bigger sessions add visitors arriving from outside the city by rail, freeway and air. Crowds (owner, 2026-12-28): the opening is 0.7 × the stadium's own seats, then ×1.1, ×1.65 and ×2 of that, the middle two split 55/45 between the pool and the arena (at 100k: 875, 960, 1,445, 1,750).
 
-**In each break** the player can move the next session's tickets between the pool and the arena, up to 80/20. Trains lift at most half of a jam.
+**In each break** the player can move the next session's tickets between the pool and the arena, up to 80/20, when exactly one of them has a station and they don't share streets (only then can it win anything; otherwise the card says why). Trains lift at most half of a jam.
 
 Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 
@@ -95,13 +95,13 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 **Reward:**
 - A **permanent monument** only host cities can have: a small domed temple like Rome's Pantheon, with a gold, silver or bronze dome to match the result.
 - A large PC payout, and a tourism boom for a game year.
-- A land value lift around each venue.
+- A land value lift around each venue for the boom, and for good around the monument: 30, 45 or 60 by medal (docs/GAMES_DESIGN.md rule 9). More airport traffic to come, for a city with an airport.
 - The village becomes a real neighborhood, and the pool and arena stay.
 - A line in the city's history: "Host of the 1919 Herculean Games".
 
-**If it isn't ready:** a missing venue doesn't cancel the Games. Its part of each session is skipped, and the best possible result drops one medal per missing venue. A village that isn't ready at the deadline counts as missing. With no stadium either, the Games are called off, and the bid isn't refunded.
+**If it isn't ready, all or nothing** (owner, 2026-12-28): every venue and the village must stand and be ready. If anything isn't by the deadline, the Games are called off, with no medal or prize, and the bid isn't refunded; the buildings stay. The card shows what each venue still lacks and the days left.
 
-**Again:** after 4 game years (about 1½ hours). The pool and arena can be reused; a new village is needed.
+**Again:** after 4 game years (about 1½ hours), and after a call-off too (`calledOffDays`; the owner, 2026-12-28: "as in real life"). The pool and arena can be reused; a new village is needed.
 
 ### Building the Games (started 2026-12-27)
 Everything stays behind `?debug=true` until the owner has played it and says to ship it.
@@ -123,7 +123,7 @@ Everything stays behind `?debug=true` until the owner has played it and says to 
 | 2 | **The art goes in,** with crowds at each venue | GRAPHICS | M |
 | 3 | **The owner plays it.** Then tuning, translations, phone checks, CITY-ONCALL's review and launch | all | M |
 
-**Open, for the owner at stage 3 at the latest:** the Games' bonus for good (rule 10). The fair raises daily PC and the marathon raises shop spending, so this should be something else. ENG3 suggests one with numbers.
+**The Games' bonus for good** (owner, 2026-12-28): the monument's land value lift, with more airport traffic to follow once it is measured (docs/GAMES_DESIGN.md rule 9). The fair raises daily PC and the marathon raises shop spending.
 
 ## What it needs
 | Piece | Who | Size |

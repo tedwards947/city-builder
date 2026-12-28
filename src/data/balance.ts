@@ -183,7 +183,7 @@ export const BALANCE = {
     106: { cost: 1500000, maintenance: 150 },  // BUILDING_ARENA (4×4)
     107: { cost: 2500000, maintenance: 100 },  // BUILDING_VILLAGE (8×6), empty
     108: { cost: 0,       maintenance: 50 },   // BUILDING_VILLAGE_HOMES: never bought (the village becomes it); upkeep as the Garden Tower's
-    109: { cost: 0,       maintenance: 10 },   // BUILDING_GAMES_MONUMENT (2×2): the prize, never bought
+    109: { cost: 0,       maintenance: 0 },    // BUILDING_GAMES_MONUMENT (2×2): the prize, never bought, no upkeep (rule 9)
     39: { cost: 750000, maintenance: 50 },  // gardenTower
     40: { cost: 750000, maintenance: 50 },  // marketHall
     41: { cost: 900000, maintenance: 60 },  // officeTower
@@ -423,7 +423,7 @@ export const BALANCE = {
       105: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 15, radius: 5 }, countsAsPark: false, capacity: 80, appeal: 45, pull: 15, ticket: 2, shopShare: 0 },   // aquatics center: a big public pool
       106: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 15, radius: 5 }, countsAsPark: false, capacity: 80, appeal: 50, pull: 20, ticket: 3, shopShare: 0 },   // arena
       107: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 0,  radius: 0 }, countsAsPark: false },   // athletes' village, empty
-      109: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 30, radius: 6 }, countsAsPark: false },   // the Games' monument
+      109: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 0, radius: 0 }, countsAsPark: false },   // the Games' monument: its lift is by medal (games.monumentLift)
       24: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 4 }, countsAsPark: true,  capacity: 14,  appeal: 12, pull: 2,  ticket: 0, shopShare: 0.5 }, // 2×2 park
       25: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // lido (as the beach park until tuned)
     } as Record<number, LeisureRow>,
@@ -1562,6 +1562,7 @@ export const BALANCE = {
     bidPcShare: 0.3,
     prepDays: 360,                // rule 8: one game year (24 min at 1×)
     repeatDays: 1440,             // four game years
+    calledOffDays: 1440,          // the wait after Games called off (rule 6: not ready at the deadline); asked of the owner
     repeatPcMult: 0.5,
     // Rule 1: the opening's places are `crowd` × the stadium's own seats (leisure.event: 0.0125 a resident, at
     // least 500), so 875 at 100k. Each session is `size` × that; the middle two split `shares` between the pool and the arena.
@@ -1587,8 +1588,14 @@ export const BALANCE = {
     // Rule 3: points over the four sessions (gold 3, silver 2, bronze 1).
     goldPoints: 11,
     silverPoints: 6,
-    // Rule 5 (stage 2b): the most a break can move toward one venue.
+    // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
+    // The most the crowd from the homes that can reach a venue is scaled up for those that can't (cut off, too far).
+    reachKMax: 3,
+    // No split when the pool and the arena share at least this share of the smaller one's streets (jamRing).
+    splitShared: 0.25,
+    // The card warns at the offer and while preparing when everyday traffic already jams this share of a venue's streets.
+    alreadyJammed: 0.3,
     // Stage 2c sets these; a first guess so a debug Games pays something.
     rewards: {
       gold: { pcShare: 0.6, spending: 1.5, lift: 20 },
@@ -1597,5 +1604,13 @@ export const BALANCE = {
     },
     boostDays: 360,
     liftRadius: 12,
+    // Rule 9 (owner, 2026-12-28): the monument lifts the land round it for good, by the city's best medal, as a
+    // leisure building does (full on the tiles beside it, nothing past the radius). No upkeep. ENG3's runs over two
+    // game years: about +$50–200 a day at bronze, +1% of income at silver, +2–2.7% at gold.
+    monumentLift: {
+      gold: { bonus: 60, radius: 16 },
+      silver: { bonus: 45, radius: 12 },
+      bronze: { bonus: 30, radius: 6 },
+    },
   },
 } as const;
