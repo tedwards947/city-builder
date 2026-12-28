@@ -672,6 +672,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       listSep: "、",
       notReady: "期限までに整わなかったもの：{what}。招致費は戻りません。",
       bidLost: "招致費は戻りません。",
+      hasNoRoad: "{venue}に道路がありません",
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",

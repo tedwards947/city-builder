@@ -859,6 +859,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       listSep: "、",
       notReady: "未按时就绪：{what}。申办费不退还。",
       bidLost: "申办费不退还。",
+      hasNoRoad: "{venue}没有道路",
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",

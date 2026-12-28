@@ -179,4 +179,22 @@ describe('the Games card', () => {
       t('ui.games.bidAgain', { n: BALANCE.games.calledOffDays.toLocaleString('en-US'), min: Math.round(BALANCE.games.calledOffDays * BALANCE.ticksPerDay / TICKS_PER_SECOND / 60) }),
     ]);
   });
+
+  it('names a stadium that stands with no road as that, not as missing', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    expect(w.placeBuilding(22, 20, BUILDING_STADIUM)).toBe(true);
+    w.bigEvent = null;
+    w.bigEventLog.games = { tick: w.tick, medal: null, held: 0, lacked: ['stadium', 'arena'] };
+    expect(gamesView(w)!.lines[0].text).toBe(t('ui.games.calledOff', {
+      what: t('ui.games.hasNoRoad', { venue: t('ui.games.late.stadium') }) + t('ui.games.listSep') + t('ui.games.venue.arena'),
+    }));
+  });
+
+  it('rounds a share away from its limit, so a miss never reads as a pass', () => {
+    const t0: SessionTally = { ...tally({ crowd: 1000, jammed: 401, fill: 1 }, 'bronze'), judged: 10, pop: 100_000, stuckSum: 20_040 };
+    expect(sessionWhy(t0).text).toContain('2.1%');
+    const jammed = tally({ crowd: 1000, jammed: 401, fill: 1 }, 'bronze');
+    expect(sessionWhy(jammed).text).toContain('41%');
+  });
 });

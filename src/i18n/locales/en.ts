@@ -670,6 +670,7 @@ export const en: TranslationSchema = {
       listSep: ", ",
       notReady: "Not ready in time: {what}. The bid is lost.",
       bidLost: "The bid is lost.",
+      hasNoRoad: "{venue} has no road",
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",

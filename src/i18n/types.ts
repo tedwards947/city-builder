@@ -534,6 +534,7 @@ export interface TranslationSchema {
       listSep: string;
       notReady: string;
       bidLost: string;
+      hasNoRoad: string;
     };
     toast: {
       gamesBidTitle: string;

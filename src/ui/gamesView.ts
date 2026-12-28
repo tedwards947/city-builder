@@ -14,7 +14,12 @@ import { t } from '../i18n';
 const G = BALANCE.games;
 const TICKS_PER_SECOND = 2;   // at 1×
 const pct = (x: number): string => Math.round(x * 100) + '%';
+// A share held against a limit is rounded away from it, so a miss never reads as a pass ("2% stuck, needs 2% or less"):
+// jam and residents stuck up, fill down.
+const pctUp = (x: number): string => Math.ceil(x * 100 - 1e-9) + '%';
+const pctDown = (x: number): string => Math.floor(x * 100 + 1e-9) + '%';
 /** Small shares (residents stuck) to a tenth. */
+const pct1Up = (x: number): string => Math.ceil(x * 1000 - 1e-9) / 10 + '%';
 const pct1 = (x: number): string => +(x * 100).toFixed(1) + '%';
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
 const money = (n: number): string => '$' + num(n);
@@ -84,10 +89,15 @@ export function deadlineWarning(world: World): string | null {
   if (!r || r.daysLeft > Math.max(WARN_DAYS, Math.ceil(WARN_SECONDS * TICKS_PER_SECOND * Math.max(1, speedNow()) / BALANCE.ticksPerDay))) return null;
   const missing = [...GAMES_VENUES, 'village' as const].filter((v) => r.lacks[v].length > 0);
   if (!missing.length) return null;
-  return t(missing.length === 1 ? 'ui.games.warn.lateOne' : 'ui.games.warn.lateMany', { min: minutes(r.daysLeft), what: list(missing) });
+  return t(missing.length === 1 ? 'ui.games.warn.lateOne' : 'ui.games.warn.lateMany', { min: minutes(r.daysLeft), what: list(world, missing) });
 }
 
-const list = (venues: readonly string[]): string => venues.map((v) => venueName(v as GamesVenue)).join(t('ui.games.listSep'));
+/** The venues named, saying so where one stands but has no road: it is not "no stadium". */
+const list = (world: World, venues: readonly string[]): string => venues.map((v) => {
+  const venue = v as GamesVenue;
+  const roadless = v !== 'village' && gamesVenue(world, venue) === null && placeOf(world, gamesSites().kinds[venue]) !== null;
+  return roadless ? t('ui.games.hasNoRoad', { venue: t('ui.games.late.' + venue) }) : venueName(v);
+}).join(t('ui.games.listSep'));
 
 /** The middle of a venue's building, for Show. */
 function placeOf(world: World, kinds: readonly number[]): { x: number; y: number } | null {
@@ -153,9 +163,9 @@ export function sessionWhy(tally: SessionTally): Why {
     const emptiest = [...stats].sort((a, b) => a[1].fill - b[1].fill)[0];
     const fullest = [...stats].sort((a, b) => b[1].jam - a[1].jam)[0];
     const jam = stats.length ? sessionJamOf(tally) : 0;
-    if (stuck > need.stuck) return { key: 'stuck', venue: fullest?.[0] ?? null, text: t('ui.games.why.stuck', { pct: pct1(stuck), medal: word, max: pct1(need.stuck) }) };
-    if (emptiest && emptiest[1].fill < need.fill) return { key: 'fill', venue: emptiest[0], text: t('ui.games.why.fill', { pct: pct(emptiest[1].fill), venue: venueName(emptiest[0]), medal: word, min: pct(need.fill) }) };
-    if (fullest && jam > need.jam) return { key: 'jam', venue: fullest[0], text: t('ui.games.why.jam', { pct: pct(jam), venue: venueName(fullest[0]), medal: word, max: pct(need.jam) }) };
+    if (stuck > need.stuck) return { key: 'stuck', venue: fullest?.[0] ?? null, text: t('ui.games.why.stuck', { pct: pct1Up(stuck), medal: word, max: pct1(need.stuck) }) };
+    if (emptiest && emptiest[1].fill < need.fill) return { key: 'fill', venue: emptiest[0], text: t('ui.games.why.fill', { pct: pctDown(emptiest[1].fill), venue: venueName(emptiest[0]), medal: word, min: pct(need.fill) }) };
+    if (fullest && jam > need.jam) return { key: 'jam', venue: fullest[0], text: t('ui.games.why.jam', { pct: pctUp(jam), venue: venueName(fullest[0]), medal: word, max: pct(need.jam) }) };
   }
   return { key: 'gold', venue: null, text: t('ui.games.why.gold') };
 }
@@ -189,7 +199,7 @@ function sessionRow(tally: SessionTally, k: number, why = false): GamesText {
   const jam = sessionJamOf(tally), max = G.medals[next].jam;
   const head = t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(medal) });
   const over = medal !== 'gold' && jam > max;
-  let text = t(over ? 'ui.games.rowNeeds' : 'ui.games.row', { medal: head, pct: pct(jam), next: medalWord(next), max: pct(max) });
+  let text = t(over ? 'ui.games.rowNeeds' : 'ui.games.row', { medal: head, pct: pctUp(jam), next: medalWord(next), max: pct(max) });
   // Held back by something other than the jam: say what (the last session only, where it can still be acted on).
   const reason = why && medal !== 'gold' && !over ? sessionWhy(tally) : null;
   if (reason && reason.key !== 'jam') text = t('ui.games.lastLine', { medal: text, why: reason.text });
@@ -216,7 +226,7 @@ function splitView(world: World, tallies: readonly SessionTally[], k: number): G
     venues: (['aquatics', 'arena'] as const).map((v) => {
       let jam: number | null = null;
       for (let i = k - 1; i >= 0 && jam === null; i--) jam = venueStats(tallies[i])[v]?.jam ?? null;
-      return { name: venueName(v), lines: [t('ui.games.split.visitors', { n: num(seats * now[v]) }), jam === null ? t(stationNear(world, v) ? 'ui.games.split.station' : 'ui.games.split.unused') : t('ui.games.split.lastJam', { pct: pct(jam) })] };
+      return { name: venueName(v), lines: [t('ui.games.split.visitors', { n: num(seats * now[v]) }), jam === null ? t(stationNear(world, v) ? 'ui.games.split.station' : 'ui.games.split.unused') : t('ui.games.split.lastJam', { pct: pctUp(jam) })] };
     }),
   };
 }
@@ -244,7 +254,7 @@ function column(world: World, v: GamesVenue, tally: SessionTally): GamesVenueCol
   return {
     name: venueName(v),
     // The share of the jam that walkers from a station took off, where it shows as a whole percent.
-    lines: [t('ui.games.jam', { pct: pct(s.jam) }), t('ui.games.fill', { pct: pct(s.fill) }), ...(s.rawJam > 0 && 1 - s.jam / s.rawJam >= 0.005 ? [t('ui.games.lifted', { pct: pct(1 - s.jam / s.rawJam) })] : [])],
+    lines: [t('ui.games.jam', { pct: pctUp(s.jam) }), t('ui.games.fill', { pct: pctDown(s.fill) }), ...(s.rawJam > 0 && 1 - s.jam / s.rawJam >= 0.005 ? [t('ui.games.lifted', { pct: pct(1 - s.jam / s.rawJam) })] : [])],
     medal,
     trouble: medal !== 'gold',
     button: show(placeOf(world, gamesSites().kinds[v])),
@@ -257,14 +267,14 @@ const bidAgain = (days: number): string => t('ui.games.bidAgain', { n: num(days)
 export function calledOffWords(world: World): { result: string; again?: string } {
   const lacked = world.bigEventLog.games?.lacked ?? [];
   // The window's title already says the Games are called off.
-  return { result: lacked.length ? t('ui.games.notReady', { what: list(lacked) }) : t('ui.games.bidLost'), again: calledOff(world)[1]?.text };
+  return { result: lacked.length ? t('ui.games.notReady', { what: list(world, lacked) }) : t('ui.games.bidLost'), again: calledOff(world)[1]?.text };
 }
 
 /** The last Games were called off: what was not ready, and the wait before the next bid. */
 function calledOff(world: World): GamesText[] {
   const lacked = world.bigEventLog.games?.lacked ?? [], wait = repeatWaitDays(world, bigEventDef('games')!);
   return [
-    { text: lacked.length ? t('ui.games.calledOff', { what: list(lacked) }) : t('ui.games.calledOffPlain') },
+    { text: lacked.length ? t('ui.games.calledOff', { what: list(world, lacked) }) : t('ui.games.calledOffPlain') },
     ...(wait > 0 ? [{ text: bidAgain(wait) }] : []),
   ];
 }
@@ -331,7 +341,7 @@ export function gamesView(world: World): GamesView | null {
     if (tally.judged > 0) { const m = gamesSessionMedal(tally); lines.push({ text: t('ui.fair.onTrack', { medal: medalWord(m) }), medals: [m] });
       // Residents stuck across the city hold the medal down however well each venue is doing: say so while it counts.
       const next = m === 'bronze' ? 'silver' : 'gold', stuck = tallyStuck(tally), max = G.medals[next].stuck;
-      if (m !== 'gold' && stuck > max) lines.push({ text: '⚠ ' + t('ui.games.stuckNow', { pct: pct1(stuck), medal: medalWord(next), max: pct1(max) }), warn: true });
+      if (m !== 'gold' && stuck > max) lines.push({ text: '⚠ ' + t('ui.games.stuckNow', { pct: pct1Up(stuck), medal: medalWord(next), max: pct1(max) }), warn: true });
     }
     const trouble = sessionVenues(world, k).map(({ v }) => troubleLine(v, tally)).filter((x): x is GamesText => x !== null);
     const left = Math.max(0, Math.ceil((tally.start + def.sessions[k].ticks - world.tick) / TICKS_PER_SECOND));
