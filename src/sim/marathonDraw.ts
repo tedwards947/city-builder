@@ -2,8 +2,8 @@
 // bid the player taps points on roads; each is joined to the last by the quickest way a route may take
 // (marathonRoutes: the same roads, costs and rules as the finder's), and the last back to the first closes the loop.
 //
-// Rules, as for the finder's routes: usable roads only (no bridge, level crossing or freeway, not by a hospital's or
-// fire station's door, on the main network); the loop never uses a tile twice; no more than 8% of it runs right alongside
+// Rules, as for the finder's routes: usable roads only (no level crossing or freeway, not by a hospital's or
+// fire station's door; all on one piece of road); the loop never uses a tile twice; no more than 8% of it runs right alongside
 // itself, on road tiles that touch (diagonals included: NECK_DRAWN); its length is within [lengthMin, lengthMax].
 // Streets one block apart (road, one lot, road) are fine: the owner's city is built that way and their route folded
 // back along the next street (owner, 2026-12-27). The finder's own routes keep its stricter rules (2 tiles, and the
@@ -135,7 +135,7 @@ export function sizeOfLength(len: number): RouteSize {
 /** Why usable tile `t` can't take a point of a route that has one at `like` (none yet: −1); null when it can. */
 function pointRefusal(c: Ctx, t: number, like: number): PointRefusal | null {
   if (like >= 0 && c.ok[like] && c.part[t] !== c.part[like]) return separatedBy(c, like, t);
-  if (c.size[c.part[t]] < D.lengthMin) return 'small';
+  if (c.part[t] !== c.main && c.size[c.part[t]] < D.lengthMin) return 'small';   // (a tiny city's one piece: 'short', from the loop)
   return loopable(c)[t] ? null : 'deadEnd';
 }
 

@@ -418,7 +418,6 @@ export interface TranslationSchema {
         why: {
           noRoad: string;
           freeway: string;
-          bridge: string;
           crossing: string;
           service: string;
           apart: string; across: string; acrossService: string; small: string;

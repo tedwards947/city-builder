@@ -78,9 +78,9 @@ describe('marathon routes', () => {
     }
   });
 
-  it('never runs on a level crossing, a bridge, or within 2 road tiles of a hospital door', () => {
+  it('never runs on a level crossing or within 2 road tiles of a hospital door', () => {
     town();
-    // A level crossing and a bridge on the avenues round the middle.
+    // A level crossing and a bridge (a road like any other) on the avenues round the middle.
     const crossing = w.grid.idx(42, 42), bridge = w.grid.idx(54, 48);
     w.layers.rail[crossing] |= RAIL_GROUND;
     w.layers.terrain[bridge] = 1;
@@ -91,7 +91,6 @@ describe('marathon routes', () => {
     expect(routes.length).toBeGreaterThan(0);
     for (const r of routes) {
       expect(r.tiles).not.toContain(crossing);
-      expect(r.tiles).not.toContain(bridge);
       for (const d of door) for (const t of r.tiles) {
         const dx = Math.abs(t % SIZE - d % SIZE), dy = Math.abs(Math.floor(t / SIZE) - Math.floor(d / SIZE));
         expect(dx + dy).toBeGreaterThan(2);

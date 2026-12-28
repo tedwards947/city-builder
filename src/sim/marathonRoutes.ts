@@ -3,7 +3,7 @@
 // offers when the player opens it (cached until the map changes); a route the player chose is kept as its tiles.
 //
 // A route is a loop of road tiles that starts and ends at one point (the start/finish). It may run on streets,
-// avenues and highways at grade (the finder keeps to the biggest connected part; a drawn route may use any): never on a bridge, a level
+// avenues and highways at grade (the finder keeps to the biggest connected part; a drawn route may use any), bridges included: never on a level
 // crossing, or within 2 road tiles of a hospital's or fire station's door.
 //
 // Finding them: from a start (the wide road nearest the middle of the residents), for each length (short 60,
@@ -108,12 +108,12 @@ export interface MarathonRoute {
 }
 
 /**
- * Why a route may not use a tile: no road, a freeway, a bridge, a level crossing, by a hospital's or fire station's door,
+ * Why a route may not use a tile: no road, a freeway, a level crossing, by a hospital's or fire station's door,
  * or no road link to the city at all.
  */
-export type RoadRefusal = 'noRoad' | 'freeway' | 'bridge' | 'crossing' | 'service' | 'apart';
+export type RoadRefusal = 'noRoad' | 'freeway' | 'crossing' | 'service' | 'apart';
 
-/** The usable roads and the pieces bridges, level crossings and service doors cut them into. */
+/** The usable roads and the pieces level crossings and service doors cut them into. */
 interface Usable {
   ok: Uint8Array;
   /** Per usable tile, its piece (−1 elsewhere); `size` is each piece's tiles, `main` the biggest. */
@@ -123,8 +123,8 @@ interface Usable {
 }
 
 /**
- * Road tiles a route may use: the at-grade roads, minus level crossings and service doors, on any piece with a road
- * link (over bridges, crossings or freeways too) to the biggest one. A loop stays on one piece.
+ * Road tiles a route may use: the at-grade roads (bridges are roads like any other), minus level crossings and service
+ * doors, on any piece with a road link (over crossings or freeways too) to the biggest one. A loop stays on one piece.
  */
 function usableRoads(world: World): Usable {
   const { width: W, height: H } = world.grid, N = W * H, L = world.layers;
@@ -134,7 +134,7 @@ function usableRoads(world: World): Usable {
   const { roads, roadCount } = world.index;
   for (let k = 0; k < roadCount; k++) {
     const i = roads[k];
-    if (isRoad(i) && L.terrain[i] !== TERRAIN_WATER && !isLevelCrossing(world, i)) ok[i] = 1;
+    if (isRoad(i) && !isLevelCrossing(world, i)) ok[i] = 1;
   }
   // Within serviceClear road tiles of a hospital's or fire station's door.
   for (const b of world.buildings) {
@@ -339,7 +339,6 @@ export function roadRefusal(world: World, i: number): RoadRefusal | null {
   if (c?.ok[i]) return null;
   const L = world.layers, rc = L.roadClass[i];
   if (rc !== ROAD_STREET && rc !== ROAD_AVENUE && rc !== ROAD_HIGHWAY) return L.freeway[i] !== 0 ? 'freeway' : 'noRoad';
-  if (L.terrain[i] === TERRAIN_WATER) return 'bridge';
   if (isLevelCrossing(world, i)) return 'crossing';
   // Off the main network, or by a service door: a usable-looking road the finder dropped. Near a hospital's or fire station's door?
   for (const b of world.buildings) {
@@ -353,7 +352,7 @@ export function roadRefusal(world: World, i: number): RoadRefusal | null {
   return 'apart';
 }
 
-/** What keeps a route from getting from usable tile `a` to `b` on another piece: a station's door if that alone does, else a bridge, crossing or freeway. */
+/** What keeps a route from getting from usable tile `a` to `b` on another piece: a station's door if that alone does, else a crossing or freeway. */
 export function separatedBy(c: Ctx, a: number, b: number): 'across' | 'acrossService' {
   const rc = c.world.layers.roadClass;
   const reaches = (doors: boolean): boolean => {
@@ -381,7 +380,7 @@ export function courseScenery(c: Ctx, tiles: readonly number[]): { scenic: numbe
 }
 
 /** Start tiles in the order tried: the wide road nearest the middle of the residents, then wide roads further out and by the sights. */
-function starts(c: Ctx): number[] {
+function starts(c: Ctx, piece: number): number[] {
   const { W, ok, world } = c, rc = world.layers.roadClass;
   let cx = 0, cy = 0;
   for (const i of c.homes) { cx += (i % W) * c.pop[i]; cy += Math.floor(i / W) * c.pop[i]; }
@@ -389,7 +388,7 @@ function starts(c: Ctx): number[] {
   const nearest = (px: number, py: number, wide: boolean): number => {
     let best = -1, bd = Infinity;
     for (let i = 0; i < c.N; i++) {
-      if (!ok[i] || c.part[i] !== c.main || (wide && rc[i] === ROAD_STREET)) continue;   // the finder keeps to the biggest piece
+      if (!ok[i] || c.part[i] !== piece || (wide && rc[i] === ROAD_STREET)) continue;
       const d = (i % W - px) ** 2 + (Math.floor(i / W) - py) ** 2;
       if (d < bd) { bd = d; best = i; }
     }
@@ -573,8 +572,11 @@ function overlap(a: number[], b: Set<number>): number {
   return n / Math.min(a.length, b.size);
 }
 
-/** Up to three routes, one a length, in the order short, medium, long. Empty when the city has no roads to run on. */
-export function findMarathonRoutes(world: World): MarathonRoute[] {
+/**
+ * Up to three routes, one a length, in the order short, medium, long. Empty when the city has no roads to run on. They
+ * are found on the biggest piece of usable road, or on the piece `near` is on (a course to replace).
+ */
+export function findMarathonRoutes(world: World, near?: readonly number[]): MarathonRoute[] {
   const c = routeContext(world);
   if (!c) return [];
   let best: Partial<Record<RouteSize, MarathonRoute>> = {};
@@ -582,7 +584,8 @@ export function findMarathonRoutes(world: World): MarathonRoute[] {
   const closedJudged = new Set<MarathonRoute>();
   // A length is done once its pick runs at most industryRetry beside industry; until then each start adds candidates.
   const done = (s: RouteSize) => best[s] !== undefined && best[s]!.industry <= R.industryRetry;
-  for (const S of starts(c)) {
+  const own = near?.find((t) => c.ok[t] === 1);
+  for (const S of starts(c, own === undefined ? c.main : c.part[own])) {
     for (const size of ROUTE_SIZES) {
       if (done(size)) continue;
       const raw: number[][] = [];
@@ -663,7 +666,7 @@ function mainRoadMean(world: World, t: NonNullable<World['traffic']>): number {
   return avg;
 }
 
-/** Whether every tile is still a road a route may use (a tile bulldozed, made a crossing or a bridge breaks the course). */
+/** Whether every tile is still a road a route may use (a tile bulldozed or made a crossing breaks the course). */
 export function courseIntact(world: World, tiles: readonly number[]): boolean {
   const rc = world.layers.roadClass;
   for (const i of tiles) if (rc[i] === ROAD_NONE || isLevelCrossing(world, i)) return false;
