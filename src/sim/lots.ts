@@ -278,7 +278,9 @@ export function jobsNearby(world: World): JobsNearby {
 const scoreCache = new WeakMap<World, { key: string; score: Float32Array | null }>();
 
 /**
- * Stations in use in reach of every tile (BALANCE.lots.downtown): a station with a road and any riders counts, but
+ * Stations in use in reach of every tile (BALANCE.lots.downtown): a station with a road counts once it has carried
+ * riders, or once a station on its own track does (its line reaches somewhere people go: four stations on a stub of
+ * track that carries nobody count for nothing), but
  * not one closer than `apart` (manhattan, anchor to anchor) to a station already counted, so stations side by side
  * are one. Each counted station adds 1 to every tile within `radius` (manhattan) of its tiles. Null when off or with
  * no station in use. Worked out again after a traffic pass or a change of track.
@@ -292,8 +294,16 @@ export function downtownScore(world: World): Float32Array | null {
   const { width, height } = world.grid, r = Math.floor(cfg.radius);
   let score: Float32Array | null = null;
   const kept: number[] = [];
+  // The track's pieces (any level; a ramp joins them on its tile), and those that carry riders at some station.
+  const piece = trackPieces(world), carrying = new Set<number>();
+  const pieceOf = (anchor: number): number => {
+    for (const t of world.buildingTilesAt(anchor % width, (anchor - (anchor % width)) / width)) if (piece[t] > 0) return piece[t];
+    return 0;
+  };
+  for (const s of d.rail.stations) if (s.boardings > 0) { const p = pieceOf(s.anchor); if (p > 0) carrying.add(p); }
   for (const s of d.rail.stations) {
-    if (s.roads.length === 0 || !(s.boardings > 0)) continue;
+    if (s.roads.length === 0) continue;
+    if (!(s.boardings > 0) && !carrying.has(pieceOf(s.anchor))) continue;
     const sx = s.anchor % width, sy = (s.anchor - sx) / width;
     if (kept.some((a) => Math.abs(a % width - sx) + Math.abs((a - (a % width)) / width - sy) < cfg.apart)) continue;
     kept.push(s.anchor);
@@ -312,6 +322,27 @@ export function downtownScore(world: World): Float32Array | null {
   }
   scoreCache.set(world, { key, score });
   return score;
+}
+
+const pieceCache = new WeakMap<World, { key: number; piece: Int32Array }>();
+/** Each tile's piece of track (connected track tiles of any level; 0 without track), kept per World.railVersion. */
+function trackPieces(world: World): Int32Array {
+  const key = world.railVersion, c = pieceCache.get(world);
+  if (c && c.key === key) return c.piece;
+  const rail = world.layers.rail, { width, height } = world.grid, piece = new Int32Array(width * height), stack: number[] = [];
+  let n = 0;
+  for (let i = 0; i < rail.length; i++) {
+    if (rail[i] === 0 || piece[i] !== 0) continue;
+    piece[i] = ++n; stack.push(i);
+    while (stack.length) {
+      const t = stack.pop()!, x = t % width;
+      for (const m of [x > 0 ? t - 1 : -1, x < width - 1 ? t + 1 : -1, t >= width ? t - width : -1, t < width * (height - 1) ? t + width : -1]) {
+        if (m >= 0 && rail[m] !== 0 && piece[m] === 0) { piece[m] = n; stack.push(m); }
+      }
+    }
+  }
+  pieceCache.set(world, { key, piece });
+  return piece;
 }
 
 /** Downtown for the day: the station score and the land value bar (the city's landShare point among its top-level homes and shops). */
