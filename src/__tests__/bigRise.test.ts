@@ -2,7 +2,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { columnRises, hidesRoad, standsOver } from '../render/bigRise';
-import { drawRaceFronts, drawRaceTile, type RaceDay } from '../render/clay/marathonArt';
+import { drawRaceTile, type RaceDay } from '../render/clay/marathonArt';
+import { LateDraws } from '../render/lateDraws';
 import { layCourse } from '../render/clay/marathonCourse';
 import { ROAD_STREET } from '../sim/constants';
 
@@ -54,11 +55,11 @@ describe('race day', () => {
   const at = new Set(loop), course = layCourse(loop, W, (x, y) => (at.has(y * W + x) ? ROAD_STREET : 0));
   const race: RaceDay = { course, wave: false, crowd: 0, sec: 0, tile: 32, dpr: 1 };
   const draws = (after: number | null): number[] => {
-    const was = g.document, log: string[] = [], c = ctx(log), out: number[] = [];
+    const was = g.document, log: string[] = [], c = ctx(log), out: number[] = [], late = new LateDraws();
     g.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx([]) }) };
     try {
-      drawRaceTile(c, race, 3 * W + 5, 0, 0, 0, after); out.push(log.length);
-      for (const row of [3, 4, 5, Infinity]) { drawRaceFronts(row); out.push(log.length); }
+      drawRaceTile(c, race, 3 * W + 5, 0, 0, 0, after === null ? null : (draw) => late.add(after, draw)); out.push(log.length);
+      for (const row of [3, 4, 5, Infinity]) { late.flush(c, row); out.push(log.length); }
     } finally { g.document = was; }
     return out;
   };
