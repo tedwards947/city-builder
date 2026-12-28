@@ -1,5 +1,5 @@
 // Track, trains and freeways are drawn after the lots, so a tall building standing in front of them (south of them) is
-// redrawn on top, clipped to what was drawn over it (CanvasRenderer _noteInFront, _redrawInFront). This says where.
+// put back on top, clipped to what was drawn over it (render/lateDraws.ts; CanvasRenderer _stand). This says where.
 
 import type { World } from '../sim/World';
 import { RAIL_ELEVATED, RAIL_GROUND } from '../sim/constants';
