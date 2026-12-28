@@ -9,10 +9,11 @@ import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
 import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
 import { landWorld } from './pcTestWorld';
+import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
 import { cityPull } from '../sim/leisureTraffic';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
-import { heldTiles, MEDAL_POINTS, type SessionTally } from '../sim/bigEvents';
+import { heldTiles, MEDAL_POINTS, tallyStuck, type SessionTally } from '../sim/bigEvents';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
 
@@ -258,28 +259,35 @@ describe('the Herculean Games', () => {
       expect(cityPull(w)).toBe(open);
     });
 
-    it('cutting a district off in a break costs the fill from then on', () => {
-      const t = (cut: number): SessionTally => ({ start: 0, judged: 10, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, medal: null,
-        cutSum: 10 * cut, venues: { aquatics: { crowd: 10, jammed: 0, passes: 10, seats: 55, fillMax: 1 } } });
-      expect(venueStats(t(0)).aquatics!.fill).toBe(1);
-      expect(extraStranded(t(0.3))).toBeCloseTo(0.3, 9);
-      expect(venueStats(t(0.3)).aquatics!.fill).toBeCloseTo(0.7, 9);   // gold (0.75) lost
-      // In a game: the street cut beyond the arena in the break before the finals, the homes past it on their own.
+    it('cutting a district off in a break: its residents count as stuck from then on', () => {
       city();
-      const nets = () => { w.roadNetDirty = true; new NetworkSystem().update(w); };
-      nets();
       bidBigEvent(w, 'games'); startBigEvent(w);
       run(2 * G.sessionTicks + G.breakTicks + 10);
       expect(w.bigEvent!.session).toBe(2);
-      expect(w.clearTile(46, ROW)).toBe(true);
-      nets();
+      expect(w.clearTile(46, ROW)).toBe(true);   // the homes east of it (x 47–69) on a piece of their own
       run(G.breakTicks + G.sessionTicks);
-      expect(extraStranded(w.bigEvent!.tallies[1])).toBe(0);
-      expect(extraStranded(w.bigEvent!.tallies[2])).toBeCloseTo(24 / 60, 2);
+      expect(tallyStuck(w.bigEvent!.tallies[1])).toBeLessThan(0.01);
+      expect(tallyStuck(w.bigEvent!.tallies[2])).toBeGreaterThan(0.3);
+      expect(w.bigEvent!.tallies[2].medal).toBe('bronze');
     });
   });
 
   describe('the review\'s medal tricks', () => {
+    it('CITY-ONCALL\'s one-tile cut after the start (40 homes cut off from the stadium\'s side) wins nothing', () => {
+      // Their probe: no NetworkSystem runs, only traffic and the event, so the cut must be seen from the roads themselves.
+      const games = (cut: boolean) => {
+        city();
+        bidBigEvent(w, 'games'); startBigEvent(w);
+        if (cut) w.setRoad(50, ROW, ROAD_NONE);
+        run(wholeGames);
+        const e = w.bigEvent!;
+        return { medals: e.tallies.map((t) => t.medal), points: e.tallies.reduce((p, t) => p + MEDAL_POINTS[t.medal!], 0) };
+      };
+      const without = games(false), withCut = games(true);
+      expect(withCut.points).toBeLessThanOrEqual(without.points);
+      for (let k = 0; k < 4; k++) expect(MEDAL_POINTS[withCut.medals[k]!]).toBeLessThanOrEqual(MEDAL_POINTS[without.medals[k]!]);
+    });
+
     it('a village that stops being ready (its power cut) counts as missing from the next session on', () => {
       city();
       bidBigEvent(w, 'games'); startBigEvent(w);
@@ -307,22 +315,17 @@ describe('the Herculean Games', () => {
       expect(venueStats(t).aquatics!.fill).toBeCloseTo(0.72, 9);   // gold needs 0.75; the best pass alone said 0.9
     });
 
-    it('cutting a district off the main road network costs the fill, even before the start', () => {
+    it('cutting a district off before the start counts too: against the city at the bid', () => {
       city();
-      const nets = () => { w.roadNetDirty = true; new NetworkSystem().update(w); };
-      nets();
       expect(mainNetShare(w)).toBe(1);
       bidBigEvent(w, 'games');
       expect(w.bigEvent!.mainShare).toBe(1);
-      // Before opening: cut the street at x = 46, so the homes east of it (x 47–69) are on a network of their own.
       expect(w.clearTile(46, ROW)).toBe(true);
-      nets();
       expect(mainNetShare(w)).toBeCloseTo(36 / 60, 2);
       startBigEvent(w);
-      run(2 * G.sessionTicks + G.breakTicks);
-      const s = w.bigEvent!.tallies[1];
-      expect(extraStranded(s)).toBeCloseTo(24 / 60, 2);
-      expect(venueStats(s).aquatics!.fill).toBeLessThan(0.75);
+      run(2 * G.sessionTicks + G.breakTicks + 4);
+      expect(tallyStuck(w.bigEvent!.tallies[1])).toBeGreaterThan(0.3);
+      expect(w.bigEvent!.tallies[1].medal).toBe('bronze');
     });
   });
 

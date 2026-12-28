@@ -201,7 +201,14 @@ function judgeVenues(world: World, tally: SessionTally): void {
     tally.unreachBase = before && bn > 0 ? (before.unreachSum ?? 0) / bn : -1;
   }
   const e = world.bigEvent!;
-  if (e.mainShare !== undefined) tally.cutSum = (tally.cutSum ?? 0) + Math.max(0, e.mainShare - mainNetShare(world));
+  if (e.mainShare !== undefined) {
+    // Residents the player has cut off from the main road network since the bid are residents stuck (the medal's own
+    // measure, far stricter than a fill): CITY-ONCALL's one cut tile, after the start, kept 40 homes from the
+    // stadium's side and turned B B B B into B S S B by emptying the streets.
+    const off = Math.max(0, e.mainShare - mainNetShare(world));
+    tally.cutSum = (tally.cutSum ?? 0) + off;
+    tally.stuckSum += off * tally.pop;   // the stuck share (stuckSum ÷ passes ÷ pop) goes up by the share cut off
+  }
   const full = sessionIntensity(world) >= 0.999;
   for (const { v, share } of sessionVenues(world, k)) {
     const site = gamesVenue(world, v);
@@ -248,27 +255,43 @@ function judgeVenues(world: World, tally: SessionTally): void {
 }
 
 /**
- * How much of the crowd couldn't come for the player's own road cuts, whichever is more: the residents cut off from
- * the main road network since the bid (a district bulldozed off, before the start or during it), or the crowd with
- * no way within reach beyond the last time these venues were used (a cut that sends homes the long way round).
+ * How much of the crowd couldn't come for the player's own road cuts: more of it with no way within reach than the
+ * last time these venues were used (a cut that sends homes the long way round). A district cut off altogether counts
+ * as residents stuck instead (judgeVenues).
  * Never the fans a full venue turned away: a bigger session has more of those (ENG3, 2026-12-28: counting them, a
  * pool that had a station built by it read 72% for it, against 80% filled).
  */
 export function extraStranded(t: SessionTally): number {
   const n = t.gamesPasses ?? t.judged;
   if (n === 0) return 0;
-  const far = t.unreachBase === undefined || t.unreachBase < 0 ? 0 : Math.max(0, (t.unreachSum ?? 0) / n - t.unreachBase);
-  return Math.max((t.cutSum ?? 0) / n, far);
+  return t.unreachBase === undefined || t.unreachBase < 0 ? 0 : Math.max(0, (t.unreachSum ?? 0) / n - t.unreachBase);
 }
 
-const netCache = new WeakMap<World, { key: string; share: number }>();
-/** The share of the residents whose homes are on the city's main road network (the one with the most of them). */
-export function mainNetShare(world: World): number {
-  const key = `${world.roadNetVersion}|${world.growthKey()}`;
+const netCache = new WeakMap<World, { key: number; share: number; residents: number }>();
+/**
+ * The share of the residents whose homes are on the city's main road network (the piece of road with the most of
+ * them), and the residents. Worked out from the roads themselves (not layers.roadNet, which NetworkSystem fills in:
+ * a cut is seen at once, and in a run with no NetworkSystem). Kept per World.layoutKey.
+ */
+export function mainNet(world: World): { share: number; residents: number } {
+  const key = world.layoutKey;
   const c = netCache.get(world);
-  if (c && c.key === key) return c.share;
-  const L = world.layers, net = L.roadNet, pop = BALANCE.growth.popPerLevel, { width, height } = world.grid;
-  const by = new Map<number, number>();
+  if (c && c.key === key) return c;
+  const L = world.layers, rc = L.roadClass, pop = BALANCE.growth.popPerLevel, { width, height } = world.grid;
+  const piece = new Int32Array(width * height), stack: number[] = [];
+  let pieces = 0;
+  for (let i = 0; i < rc.length; i++) {
+    if (rc[i] === 0 || piece[i] !== 0) continue;
+    piece[i] = ++pieces; stack.push(i);
+    while (stack.length) {
+      const t = stack.pop()!, x = t % width;
+      if (x > 0 && rc[t - 1] !== 0 && piece[t - 1] === 0) { piece[t - 1] = pieces; stack.push(t - 1); }
+      if (x < width - 1 && rc[t + 1] !== 0 && piece[t + 1] === 0) { piece[t + 1] = pieces; stack.push(t + 1); }
+      if (t >= width && rc[t - width] !== 0 && piece[t - width] === 0) { piece[t - width] = pieces; stack.push(t - width); }
+      if (t < width * (height - 1) && rc[t + width] !== 0 && piece[t + width] === 0) { piece[t + width] = pieces; stack.push(t + width); }
+    }
+  }
+  const by = new Float64Array(pieces + 1);
   let all = 0;
   const { zoned, zonedCount } = world.index;
   for (let q = 0; q < zonedCount; q++) {
@@ -278,15 +301,16 @@ export function mainNetShare(world: World): number {
     all += p;
     const x = i % width;
     for (const n of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < width * (height - 1) ? i + width : -1]) {
-      if (n >= 0 && L.roadClass[n] !== 0 && net[n] !== 0) { by.set(net[n], (by.get(net[n]) ?? 0) + p); break; }
+      if (n >= 0 && piece[n] !== 0) { by[piece[n]] += p; break; }
     }
   }
   let most = 0;
-  for (const v of by.values()) if (v > most) most = v;
-  const share = all > 0 ? most / all : 1;
-  netCache.set(world, { key, share });
-  return share;
+  for (let k = 1; k <= pieces; k++) if (by[k] > most) most = by[k];
+  const out = { key, share: all > 0 ? most / all : 1, residents: all };
+  netCache.set(world, out);
+  return out;
 }
+export function mainNetShare(world: World): number { return mainNet(world).share; }
 
 /**
  * A venue's jam (the share of its crowd's travel jammed, over the session) and fill (against those who wanted to
