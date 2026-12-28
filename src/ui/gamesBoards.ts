@@ -22,7 +22,7 @@ export function gamesBoard(world: World, v: GamesVenue): FairStats | null {
   const now = venueStats(tal)[v];
   if (!now) return out;
   const { gold: g, silver: s } = def.medals;
-  const fill = gauge(t('ui.fair.gauge.in'), pct(now.fill), now.fill, 0, s.fill, g.fill, 1), jam = gauge(t('ui.fair.gauge.jam'), pct(now.jam), now.jam, Math.min(1, 2 * s.jam), s.jam, g.jam, 0);
+  const fill = gauge(t('ui.fair.gauge.in'), pct(now.fill), now.fill, 0, s.fill, g.fill, 1), jam = gauge(t('ui.gamesBoard.jamGauge'), pct(now.jam), now.jam, Math.min(1, 2 * s.jam), s.jam, g.jam, 0);
   out.gauges = [fill, jam];
   const worse = WORTH[fill.medal] < WORTH[jam.medal] ? fill : jam;
   out.track = { medal: worse.medal, text: t(worse.medal !== 'bronze' ? 'ui.gamesBoard.ok' : worse === fill ? 'ui.gamesBoard.fill' : 'ui.gamesBoard.jam') };

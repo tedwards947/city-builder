@@ -67,6 +67,8 @@ function prop(ctx: CanvasRenderingContext2D, name: string, x: number, y: number,
 // ── The stadium's own points, as shares of its square plot (6×6, or 4×4 for the small one) ───────────────────────
 // u: 0 at the plot's left edge → 1 at its right; v: 0 at its front edge → 1 at its back (higher for things that rise).
 const FIELD = { u: 0.505, v: 0.497, hu: 0.181, hv: 0.084 };
+/** The painted grass between its lines. */
+const GRASS = 'rgb(122,183,92)';
 const MASTS: readonly [number, number][] = [[0.146, 0.975], [0.865, 0.975], [0.129, 0.435], [0.883, 0.435]];
 /** The painted forecourt: its six turnstiles (u from–to, v), and the foot of the stand behind them, where fans go in. */
 const GATES = { u0: 0.414, u1: 0.596, v: 0.082, door: 0.172 };
@@ -124,6 +126,11 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   const P = L + (bowl - 4) / 2 * tile, big = tile * bowl / 4;
   drawEntrance(ctx, P + tile, T + side, tile);
   drawClaySprite(ctx, sprite, L, T, side);
+  if (ceremony) {   // no football today: plain grass over the painted lines
+    const out = 0.01;
+    ctx.fillStyle = GRASS;
+    ctx.fillRect(X(FIELD.u - FIELD.hu - out), Y(FIELD.v + FIELD.hv + out), (FIELD.hu + out) * 2 * side, (FIELD.hv + out) * 2 * side);
+  }
   if (!status) return true;
   const frac = tickFraction(tick, now), sec = now / 1000, played = gameClock(now, speed);
   const gameOn = status.eventToday;

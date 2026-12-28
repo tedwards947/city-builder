@@ -469,7 +469,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         trains: "電車が満員でした。会場へ 2 本目の路線を通せば、もっと運べます。",
       },
     },
-    gamesBoard: { aquatics: "水泳センター", arena: "アリーナ", stadium: "スタジアム", ok: "順調です", jam: "道が渋滞しています", fill: "入れる人が少なすぎます" },
+    gamesBoard: { aquatics: "水泳センター", arena: "アリーナ", stadium: "サッカースタジアム", ok: "順調です", jam: "渋滞中", fill: "入場者が少ない", jamGauge: "渋滞" },
     marathon: {
       title: "マラソン",
       afterFair: "祭りの終了を待っています。",

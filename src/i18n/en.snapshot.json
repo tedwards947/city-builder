@@ -638,6 +638,7 @@
  "ui.gamesBoard.ok": "Going well",
  "ui.gamesBoard.jam": "Streets jammed",
  "ui.gamesBoard.fill": "Too few getting in",
+ "ui.gamesBoard.jamGauge": "Jam",
  "ui.marathon.title": "Marathon",
  "ui.marathon.afterFair": "Waiting for the fair to end.",
  "ui.marathon.offer": "Runners take over a loop of your roads for two waves, and the spectators gather at the finish. Draw a route, then you have {days} days to choose where the finish goes.",
