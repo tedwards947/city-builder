@@ -669,6 +669,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       calledOffPlain: "中止。招致費は戻りません。",
       bidAgain: "{n}日後（約{min}分）にもう一度招致できます。",
       listSep: "、",
+      notReady: "期限までに整わなかったもの：{what}。招致費は戻りません。",
+      bidLost: "招致費は戻りません。",
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",

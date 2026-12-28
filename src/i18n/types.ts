@@ -530,6 +530,8 @@ export interface TranslationSchema {
       calledOffPlain: string;
       bidAgain: string;
       listSep: string;
+      notReady: string;
+      bidLost: string;
     };
     toast: {
       gamesBidTitle: string;

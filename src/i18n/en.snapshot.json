@@ -797,6 +797,8 @@
  "ui.games.calledOffPlain": "Called off. The bid is lost.",
  "ui.games.bidAgain": "You can bid again in {n} days (about {min} min).",
  "ui.games.listSep": ", ",
+ "ui.games.notReady": "Not ready in time: {what}. The bid is lost.",
+ "ui.games.bidLost": "The bid is lost.",
  "ui.toast.gamesBidTitle": "The Herculean Games are yours",
  "ui.toast.gamesBidMsg": "Build the venues and the village within {days} days.",
  "ui.toast.gamesStartTitle": "The Games are open",

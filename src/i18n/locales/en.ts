@@ -667,6 +667,8 @@ export const en: TranslationSchema = {
       calledOffPlain: "Called off. The bid is lost.",
       bidAgain: "You can bid again in {n} days (about {min} min).",
       listSep: ", ",
+      notReady: "Not ready in time: {what}. The bid is lost.",
+      bidLost: "The bid is lost.",
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",

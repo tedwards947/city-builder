@@ -856,6 +856,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       calledOffPlain: "已取消。申办费不退还。",
       bidAgain: "{n} 天后（约 {min} 分钟）可以再次申办。",
       listSep: "、",
+      notReady: "未按时就绪：{what}。申办费不退还。",
+      bidLost: "申办费不退还。",
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",

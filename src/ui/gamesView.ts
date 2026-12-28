@@ -255,8 +255,9 @@ const bidAgain = (days: number): string => t('ui.games.bidAgain', { n: num(days)
 
 /** The words for the result window of Games called off: what was not ready, and when to bid again. */
 export function calledOffWords(world: World): { result: string; again?: string } {
-  const [first, again] = calledOff(world);
-  return { result: first.text, again: again?.text };
+  const lacked = world.bigEventLog.games?.lacked ?? [];
+  // The window's title already says the Games are called off.
+  return { result: lacked.length ? t('ui.games.notReady', { what: list(lacked) }) : t('ui.games.bidLost'), again: calledOff(world)[1]?.text };
 }
 
 /** The last Games were called off: what was not ready, and the wait before the next bid. */
