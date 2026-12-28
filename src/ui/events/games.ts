@@ -3,7 +3,7 @@
 import { BALANCE } from '../../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, isStadiumKind } from '../../sim/constants';
 import { bigEventDef, type Medal } from '../../sim/bigEvents';
-import { gamesResult } from '../../sim/games';
+import { gamesResult, setGamesSplit } from '../../sim/games';
 import { t } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
 import { gamesCardShown, medalWord, sessionName } from '../gamesView';
@@ -21,6 +21,7 @@ registerEventUi({
   card: (world, host) => gamesCard(world, (a) => {
     if (a.do === 'bid') host.bid('games');
     else if (a.do === 'start') host.start();
+    else if (a.do === 'split') host.change(() => setGamesSplit(world, 'aquatics', a.share));
     else if (a.do === 'pick') host.place(a.tool);
     else host.show(a.x, a.y);
   }),

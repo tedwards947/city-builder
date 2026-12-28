@@ -647,6 +647,18 @@ export const en: TranslationSchema = {
       },
       lastLine: "{medal}. {why}",
       lifted: "Trains lifted {pct} of the jam",
+      row: "{medal}. Jam {pct}",
+      rowNeeds: "{medal}. Jam {pct}: {next} needs {max}",
+      split: {
+        title: "Tickets: aquatics center / arena",
+        visitors: "{n} visitors",
+        lastJam: "Jam last time {pct}",
+        unused: "Not used yet",
+      },
+      warn: {
+        jammed: "The streets round {venue} are already jammed.",
+        noRoad: "No road from the city reaches {venue}.",
+      },
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",

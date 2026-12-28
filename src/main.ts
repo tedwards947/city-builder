@@ -934,6 +934,7 @@ const eventHost: EventHost = {
   place: (tool) => { requestLog.close(); setTool(tool); hudCollapse.toolInUse(); },
   draw: () => marathon.start(),
   show: (x, y) => marathon.show(x, y),
+  change: (apply) => { state.scheduler.finishTick(); apply(); },
 };
 requestLog.extraCard = { sig: eventCardsSig, card: (w) => eventCards(w, eventHost) };
 

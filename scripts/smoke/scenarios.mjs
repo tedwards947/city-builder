@@ -493,13 +493,51 @@ async function games(d, ctx) {
   await runEvent(d, 'games', 100, async () => {
     const at = await p.js(`(() => { const w = __city.world, e = w.bigEvent; if (!e || e.phase !== 'running') return null; const t = e.tallies[e.session];
       return (t.start >= 0 && t.judged > 0 ? 'session ' : t.start < 0 ? 'break before session ' : null) && (t.start < 0 ? 'break before session ' : 'session ') + (e.session + 1); })()`);
-    if (at && !seen.has(at)) { seen.add(at); await state(at); }
+    if (at && !seen.has(at)) {
+      seen.add(at); await state(at);
+      // Before the pool and the arena, the first time: move the tickets.
+      if (at === 'break before session 2') {
+        if (await d.press(`[...document.querySelectorAll('#request-log .games-steps button')].find((b) => b.textContent === '80/20')`, 'the 80/20 split')) await state('tickets moved');
+      }
+    }
   });
   await shot('result');
   await d.press(d.$('.result-button'), 'close the result');
   await state('after the Games');
   await d.load(OTHER);
   await d.note('another city loaded after the Games');
+}
+
+/** The card's two warnings, staged: an arena on a road of its own, and everyday traffic filling the stadium's streets. */
+async function gamesWarnings(d, ctx) {
+  const { p } = d;
+  await d.start();
+  await eventCity(d);
+  await p.js(`(async () => {
+    const [{ BALANCE }, { GAMES_DEF }, c] = await Promise.all(['/src/data/balance.ts', '/src/sim/games.ts', '/src/sim/constants.ts'].map((m) => import(m)));
+    BALANCE.games.minPopulation = GAMES_DEF.minPopulation = 0;
+    const w = __city.world, W = w.grid.width, L = w.layers;
+    w.budget.money = 50000000;
+    await (${BUILD})([c.BUILDING_STADIUM]);
+    // An empty 8x8 corner: a stub of road with the arena on it.
+    for (let y = 2; y < w.grid.height - 10; y++) for (let x = 2; x < W - 10; x++) {
+      let free = true;
+      for (let j = 0; j < 8 && free; j++) for (let i = 0; i < 8; i++) { const k = (y + j) * W + x + i; if (L.roadClass[k] || L.building[k] || L.zone[k]) { free = false; break; } }
+      if (!free) continue;
+      for (let i = 1; i < 6; i++) w.setRoad(x + i, y + 6, 1);
+      if (w.placeBuilding(x + 1, y + 2, c.BUILDING_ARENA)) return;
+      for (let i = 1; i < 6; i++) w.setRoad(x + i, y + 6, 0);
+    }
+  })()`);
+  await p.wait(1000);
+  await p.key(' ');   // paused: the traffic written below is not worked out again before it is read
+  await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world, W = w.grid.width, v = w.traffic.markets[0].volume;
+    const s = w.buildings.find((b) => b.kind === c.BUILDING_STADIUM);
+    for (let i = 0; i < w.layers.roadClass.length; i++) if (w.layers.roadClass[i] && Math.abs(i % W - s.tx) < 16 && Math.abs(Math.floor(i / W) - s.ty) < 16) v[i] += 1e6; })()`);
+  await openRequests(d);
+  await d.note('the offer with both warnings');
+  await p.js(`document.querySelector('#request-log .games-card')?.scrollIntoView({ block: 'start' })`);
+  if (process.env.SMOKE_SHOTS) writeFileSync(join(process.env.SMOKE_SHOTS, `${ctx.name}.png`), Buffer.from(await p.shot(), 'base64'));
 }
 
 const scenario = (name, device, lang, steps) => ({ name, device, run: (page, ctx) => steps(driver(page, ctx, lang), { ...ctx, name }) });
@@ -514,4 +552,5 @@ export const SCENARIOS = [
   ...both('fair', fair, ['en', 'zh', 'ja']),
   ...both('marathon', marathon, ['en', 'zh', 'ja']),
   ...both('games', games, ['en', 'zh', 'ja']),
+  ...both('gameswarn', gamesWarnings),
 ];

@@ -31,12 +31,37 @@ export function gamesCard(world: World, act: (a: GamesAct) => void): HTMLElement
   };
   const line = (into: HTMLElement, l: GamesText) => {
     const holder = l.fix ? into.appendChild(el('div', 'games-fix')) : into;
-    const e = holder.appendChild(el('small', l.lead ? 'games-lead' : '', l.text));
+    const e = holder.appendChild(el('small', l.lead ? 'games-lead' : l.warn ? 'games-warn' : '', l.text));
     if (l.medals) colorMedals(e, l.medals);
     if (l.button) holder.appendChild(button(l.button));
   };
   text.append(el('b', '', t('ui.games.title')));
-  for (const l of v.lines) line(text, l);
+  const split = () => {
+    const s = v.split!, box = el('div', 'games-split');
+    box.append(el('small', 'games-lead', s.title));
+    const steps = el('div', 'games-steps');
+    for (const step of s.steps) {
+      const b = button({ label: step.label, act: { do: 'split', share: step.share } });
+      if (step.on) b.classList.add('on');
+      b.setAttribute('aria-pressed', String(step.on));
+      steps.append(b);
+    }
+    const cols = el('div', 'games-venues');
+    for (const c of s.venues) {
+      const col = el('div', 'games-venue');
+      col.append(el('b', '', c.name));
+      for (const x of c.lines) col.append(el('small', '', x));
+      cols.append(col);
+    }
+    box.append(steps, cols);
+    text.append(box);
+  };
+  let placed = false;
+  for (const l of v.lines) {
+    if (l.fix && v.split && !placed) { split(); placed = true; }
+    line(text, l);
+  }
+  if (v.split && !placed) split();
   if (v.checks) for (const c of v.checks) {
     const item = el('div', 'games-check' + (c.done ? ' done' : ''));
     item.append(el('small', '', (c.done ? '✓ ' : '○ ') + c.text));

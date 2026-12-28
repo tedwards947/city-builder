@@ -582,6 +582,12 @@
     .games-card .games-fix { border-left: 3px solid #e89a62; padding-left: 8px; margin: 4px 0; }
     .games-card .games-fix small { color: #fff; }
     body.hud-touch .games-check { padding-right: 48px; }   /* clear of the sheet's × (.pane-close) */
+    .games-card .games-warn { color: #e89a62; }
+    .games-split { margin: 4px 0; }
+    .games-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .games-steps .rq-show { min-height: 34px; padding: 2px 0; margin: 0; }
+    .games-steps .rq-show.on { background: #2e9d86; border-color: #2e9d86; color: #fff; }
+    body.hud-touch .games-steps .rq-show { min-height: 44px; }
     .games-venues { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 4px 0; }
     .games-venue { border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 6px; }
     .games-venue.trouble { border-color: #e89a62; }

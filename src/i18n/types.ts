@@ -519,6 +519,10 @@ export interface TranslationSchema {
       trouble: { fill: string; jam: string };
       lastLine: string;
       lifted: string;
+      row: string;
+      rowNeeds: string;
+      split: { title: string; visitors: string; lastJam: string; unused: string };
+      warn: { jammed: string; noRoad: string };
     };
     toast: {
       gamesBidTitle: string;

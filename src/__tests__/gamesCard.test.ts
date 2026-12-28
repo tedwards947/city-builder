@@ -5,7 +5,7 @@ import { gamesView, sessionWhy } from '../ui/gamesView';
 import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
-import { gamesVenue } from '../sim/games';
+import { gamesVenue, setGamesSplit } from '../sim/games';
 import { BUILDING_STADIUM, BUILDING_STATION } from '../sim/constants';
 import { landWorld } from './pcTestWorld';
 import { t } from '../i18n';
@@ -52,13 +52,13 @@ describe('the Games card', () => {
     w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: ['village'], tallies: [tally({ crowd: 100, jammed: 30, fill: 0.9 }, 'silver'), tally({ crowd: 0, jammed: 0, fill: 0 }, 'gold')] };
     w.bigEvent.tallies[1] = { ...w.bigEvent.tallies[1], start: -1, medal: null };
     const v = gamesView(w)!;
-    // What is next first, standing out; how the last one went after it, medal and why in one line.
+    // What is next first, standing out; then each judged session in a line, its jam against the next medal's.
     expect(v.lines[0]).toEqual({ text: t('ui.games.next', { name: t('ui.games.session.s2'), s: 50 }), lead: true });
-    expect(v.lines.at(-1)!.medals).toEqual(['silver']);
+    expect(v.after![0]).toEqual({ text: t('ui.games.rowNeeds', { medal: t('ui.games.sessionMedal', { name: t('ui.games.session.s1'), medal: t('ui.fair.medal.silver') }), pct: '30%', next: t('ui.fair.medal.gold'), max: '20%' }), medals: ['silver'] });
     expect(v.after!.at(-1)).toMatchObject({ medals: ['silver'] });   // one venue missing: silver at best
   });
 
-  it('suggests a station for a jam only where one can go and none is', () => {
+  it('suggests a station for a jam only in a city with rail and where the venue has none', () => {
     const w = landWorld(64);
     w.stats.population = 120_000;
     for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
@@ -67,10 +67,12 @@ describe('the Games card', () => {
     w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, missing: [], tallies: [jammed, jammed, jammed, { ...jammed, start: -1, medal: null }] };
     const fix = () => gamesView(w)!.lines.find((l) => l.fix)?.text;
     expect(gamesVenue(w, 'stadium')).not.toBeNull();
-    expect(fix()).toBeUndefined();   // no line in reach
-    for (let x = 20; x <= 30; x++) expect(w.layTrack(x, 30)).toBe(true);
+    expect(fix()).toBeUndefined();   // no rail in the city
+    for (let x = 40; x <= 50; x++) expect(w.layTrack(x, 55)).toBe(true);
+    expect(w.placeBuilding(44, 55, BUILDING_STATION, 0)).toBe(true);
     expect(fix()).toBe(t('ui.games.hint.jam', { venue: t('ui.games.late.stadium') }));
-    expect(w.placeBuilding(24, 30, BUILDING_STATION, 0)).toBe(true);
+    for (let x = 20; x <= 30; x++) expect(w.layTrack(x, 29)).toBe(true);
+    expect(w.placeBuilding(24, 29, BUILDING_STATION, 0)).toBe(true);
     expect(fix()).toBeUndefined();   // it has one
   });
 
@@ -101,5 +103,20 @@ describe('the Games card', () => {
     };
     expect(lines(40)).toContain(t('ui.games.lifted', { pct: '25%' }));
     expect(lines()).toHaveLength(2);
+  });
+
+  it('offers the ticket split in the break before the pool and the arena, with each one\'s visitors', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    const done = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
+    w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: [], tallies: [done, { ...done, start: -1, medal: null }] };
+    const split = () => gamesView(w)!.split!;
+    expect(split().steps.map((s) => s.label)).toEqual(['80/20', '65/35', '55/45', '35/65', '20/80']);
+    expect(split().steps.find((s) => s.on)!.label).toBe('55/45');
+    const before = split().venues[0].lines[0];
+    expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(true);
+    expect(split().venues[0].lines[0]).not.toBe(before);
+    w.bigEvent.session = 3;
+    expect(gamesView(w)!.split).toBeUndefined();   // the closing is at the stadium alone
   });
 });

@@ -19,6 +19,8 @@ export interface EventHost {
   place(tool: Tool): void;
   /** Draw a route on the map. */
   draw(): void;
+  /** Change the city from a card: `apply` runs between ticks. */
+  change(apply: () => void): void;
   /** Look at tile (x, y). */
   show(x: number, y: number): void;
 }
