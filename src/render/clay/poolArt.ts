@@ -4,14 +4,15 @@
 //   public   what the city keeps: a public pool with loungers, umbrellas and bathers
 //
 // The people are pictures of their own laid over it (half the crowd, then the rest), so a quiet pool is empty. People
-// show from close enough only, stand still while the game is paused and with reduced motion.
-//
-// NOT IN THE GAME YET: the engine adds the building with the Games. The pictures load when a pool is first drawn.
+// show from close enough only, stand still while the game is paused and with Reduce animation.
+// Which use shows when: clay/gamesArt.ts.
 
-import { artImage, noteMotion, MOTION_FPS } from '../frameReport';
-import { drawClaySprite, plainClaySprite, type ClaySprite } from './ClaySprites';
+import { noteMotion, MOTION_FPS } from '../frameReport';
+import { ambientMoves } from '../ambient';
+import { drawClaySprite } from './ClaySprites';
 import { POOL_META, POOL_PLACE } from './poolData';
 import { bathersAt, cheerAt, diverAt, LANES, POOL_LENGTH, raceAt } from './swimming';
+import { venueSprites } from './venueSprites';
 
 export type PoolUse = 'race' | 'public';
 export interface PoolLook { use: PoolUse; /** How much of the crowd is in: 0 none (and nobody in the water), 1 some, 2 all. */ crowd: 0 | 1 | 2 }
@@ -20,19 +21,8 @@ export interface PoolLook { use: PoolUse; /** How much of the crowd is in: 0 non
 const FROM = 14, FULL = 20;
 const WIDE = 5, DEEP = 4;
 
-const sprites = new Map<string, ClaySprite>();
-let loading = false;
-function load(): void {
-  if (loading || typeof Image === 'undefined') return;
-  loading = true;
-  for (const name of ['race', 'race-a', 'race-b', 'public', 'public-a', 'public-b']) {
-    const img = artImage();
-    img.onload = () => { sprites.set(name, plainClaySprite('pool/' + name, img, POOL_META)); };
-    img.src = `${import.meta.env.BASE_URL}sprites/clay/pool/${name}.png`;
-  }
-}
+const sprites = venueSprites('pool', POOL_META);
 
-const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 /** A moment that shows well standing still: mid-race. */
 const STILL = 22;
 
@@ -41,14 +31,14 @@ const STILL = 22;
  * `moving`: it runs. False (nothing drawn) while the art loads, so the stand-in shows.
  */
 export function drawPool(ctx: CanvasRenderingContext2D, look: PoolLook, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
-  load();
-  const base = sprites.get(look.use);
+  const base = sprites.base(look.use);
   if (!base) return false;
   // As a shop pair: the sprite's plot is drawn as if square and WIDE tiles a side, its foot on the plot's.
   const side = WIDE * tile, top = T + (DEEP - WIDE) * tile;
-  drawClaySprite(ctx, base, L, top, side);
+  drawClaySprite(ctx, base.sprite, L, top, side);
+  if (!base.ready) return true;
   if (look.crowd === 0 || tile <= FROM) return true;
-  const still = reduced?.matches ?? false, s = still ? STILL : sec, was = ctx.globalAlpha, race = look.use === 'race', p = POOL_PLACE;
+  const still = !ambientMoves(), s = still ? STILL : sec, was = ctx.globalAlpha, race = look.use === 'race', p = POOL_PLACE;
   ctx.globalAlpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
   const cheer = race && !still ? cheerAt(s) : 0;
   for (const half of look.crowd === 2 ? [0, 1] : [0]) {

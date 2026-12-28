@@ -6,15 +6,15 @@
 // Which of the city's four is on, and the change from one to the next, is clay/arenaShows.ts (`drawArenaShow`).
 //
 // The people are pictures of their own laid over it (half the crowd, then the rest), so a quiet arena is empty. People,
-// players and lights show from close enough only, stand still while the game is paused and with reduced motion.
-//
-// NOT IN THE GAME YET: the engine adds the building with the Games. The pictures load when an arena is first drawn.
+// players and lights show from close enough only, stand still while the game is paused and with Reduce animation.
 
-import { artImage, noteMotion, MOTION_FPS } from '../frameReport';
+import { noteMotion, MOTION_FPS } from '../frameReport';
 import { ARENA_META, ARENA_PLACE } from './arenaData';
 import type { ShowNow } from './arenaShows';
 import { basketballAt, COURT_D, COURT_W, SIDE } from './basketball';
-import { drawClaySprite, plainClaySprite, type ClaySprite } from './ClaySprites';
+import { ambientMoves } from '../ambient';
+import { drawClaySprite } from './ClaySprites';
+import { venueSprites } from './venueSprites';
 
 export type ArenaUse = 'sport' | 'concert' | 'theatre' | 'match' | 'quiet';
 export interface ArenaLook { use: ArenaUse; /** How much of the crowd is in: 0 none (and nothing on), 1 some, 2 all. */ crowd: 0 | 1 | 2 }
@@ -23,19 +23,7 @@ export interface ArenaLook { use: ArenaUse; /** How much of the crowd is in: 0 n
 const FROM = 14, FULL = 20;
 const TILES = 4;
 
-const sprites = new Map<string, ClaySprite>();
-let loading = false;
-function load(): void {
-  if (loading || typeof Image === 'undefined') return;
-  loading = true;
-  for (const name of ['sport', 'sport-a', 'sport-b', 'concert', 'concert-a', 'concert-b', 'theatre', 'theatre-a', 'theatre-b', 'match', 'quiet']) {
-    const img = artImage();
-    img.onload = () => { sprites.set(name, plainClaySprite('arena/' + name, img, ARENA_META)); };
-    img.src = `${import.meta.env.BASE_URL}sprites/clay/arena/${name}.png`;
-  }
-}
-
-const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const sprites = venueSprites('arena', ARENA_META);
 
 /**
  * Draws the arena with its plot's top-left at (L, T), `tile` px a tile. `sec`: the game clock (stadiumField.ts);
@@ -51,11 +39,12 @@ export function drawArenaShow(ctx: CanvasRenderingContext2D, show: ShowNow, L: n
 }
 
 function draw(ctx: CanvasRenderingContext2D, use: ArenaUse, full: number, act: number, next: ArenaUse | null, turn: number, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
-  load();
-  const base = sprites.get(use);
+  const base = sprites.base(use);
   if (!base) return false;
-  const side = TILES * tile, after = turn > 0 && next ? sprites.get(next) : undefined;
-  drawClaySprite(ctx, base, L, T, side);
+  // The next show's floor is fetched ahead of its turn.
+  const side = TILES * tile, coming = next ? sprites.get(next) : undefined, after = turn > 0 ? coming : undefined;
+  drawClaySprite(ctx, base.sprite, L, T, side);
+  if (!base.ready) return true;
   if (after) {
     // Only the floor differs, so only the awning's opening is drawn again.
     const e = ARENA_PLACE.eye;
@@ -63,7 +52,7 @@ function draw(ctx: CanvasRenderingContext2D, use: ArenaUse, full: number, act: n
     drawClaySprite(ctx, after, L, T, side); ctx.restore();
   }
   if (full + act + turn === 0 || tile <= FROM) return true;
-  const still = reduced?.matches ?? false, s = still ? 6 : sec, was = ctx.globalAlpha, alpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
+  const still = !ambientMoves(), s = still ? 6 : sec, was = ctx.globalAlpha, alpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
   const game = use === 'sport' || use === 'match' ? basketballAt(s) : null, eye = ARENA_PLACE.eye;
   for (const half of [0, 1]) {
     // The first half are in before the second start to come.
