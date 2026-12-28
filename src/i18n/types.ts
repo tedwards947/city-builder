@@ -571,6 +571,8 @@ export interface TranslationSchema {
       noPoliticalCapital: string;
       roadLostRefused: string;
       roadLostRefusedOne: string;
+      siteClearFirst: string;
+      siteFillFirst: string;
     };
     hud: {
       tile: string;

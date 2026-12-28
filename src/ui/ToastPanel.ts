@@ -65,7 +65,7 @@ export function newlyFullBuildings(world: World): { tx: number; ty: number; kind
 
 /** Several events of one kind waiting to be shown are told in one toast: `text` puts everything in `items` into words. */
 export interface ToastGroup<T = any> { key: string; items: T[]; text: (items: T[]) => { title: string; message: string } }
-export interface ToastOptions { /** Medal words in the title and message, to colour. */ medals?: Medal[]; ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; group?: ToastGroup }
+export interface ToastOptions { /** Medal words in the title and message, to colour. */ medals?: Medal[]; ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; /** The answer to what the player just did (a refusal): it shows at once, whatever is up. */ now?: boolean; group?: ToastGroup }
 interface Toast { title: string; message: string; type: ToastType; place?: ToastPlace; opts: ToastOptions; /** Had its time, or was dismissed: it is fading out and does not come back. */ done?: boolean; /** Times another was shown from the line before it. */ passed?: number }
 const RANK: Record<ToastType, number> = { info: 0, warning: 1, alert: 2 };
 /** Being passed over makes a toast more serious: after two turns at most even an info goes next, and nothing pushes it out. */
@@ -75,7 +75,8 @@ const rank = (m: Toast): number => Math.min(2, RANK[m.type] + (m.passed ?? 0));
  * Who shows and who waits. At most `max` toasts are up. When it is full a more serious one takes the place of the
  * oldest of the least serious, and a warning or an alert always gets its turn: one pushed out, or with no room,
  * waits in line (the most serious first). Plain info is news, not a problem: a newer one replaces it, one pushed out
- * is gone, and only the latest waits. `keep` makes an info wait its turn like a warning. Of a group (fires, abandoned
+ * is gone, and only the latest waits. `keep` makes an info wait its turn like a warning. `now` takes a place at once
+ * (what it pushes out waits its turn as usual). Of a group (fires, abandoned
  * buildings) only one is up at a time; what comes meanwhile waits as one.
  */
 export class ToastLine {
@@ -90,7 +91,8 @@ export class ToastLine {
     if (this.shown.length < max) { this.shown.push(m); return { show: true, remove: null }; }
     let out: Toast | null = null;
     for (const s of this.shown) if (!out || rank(s) < rank(out)) out = s;
-    const gives = out !== null && (rank(out) < rank(m) || (m.type === 'info' && !ToastLine.lasting(out)));
+    // An answer to the player's own tap does not wait behind an alert (a phone shows one toast: the refusal came 10 s late, or never).
+    const gives = out !== null && (m.opts.now === true || rank(out) < rank(m) || (m.type === 'info' && !ToastLine.lasting(out)));
     if (!gives) { this.wait(m); return { show: false, remove: null }; }
     this.shown.splice(this.shown.indexOf(out!), 1);
     if (ToastLine.lasting(out!)) this.waiting.unshift(out!);

@@ -9,9 +9,10 @@ import { BUILDING_ARENA, BUILDING_NONE, BUILDING_VILLAGE, RAIL_SURFACE, ROAD_NON
 import { footprintTiles } from '../sim/buildingShapes';
 import { siteClearing, type SiteClearing } from '../sim/siteClearing';
 import { pcQuote } from '../sim/politics';
-import { siteClearingPreview } from '../ui/pcPreview';
+import { siteClearingPreview, siteBlockedText } from '../ui/pcPreview';
+import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { landWorld, home, residents, displacementCost } from './pcTestWorld';
-import { BUILDING_PARK, ROAD_STREET } from '../sim/constants';
+import { BUILDING_PARK, BUILDING_MID_PARK, ROAD_STREET } from '../sim/constants';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { EditWaterCommand } from '../commands/EditWaterCommand';
 
@@ -95,7 +96,7 @@ describe('the clearing a large building needs', () => {
     const q = siteClearing(w, BUILDING_ARENA, 10, 10)!;
     expect(q.pc).toBeCloseTo(3 * displacementCost(), 6);
     expect([q.money, q.residents, q.roadLost, q.removals]).toEqual([5, 2 * residents(), residents(), 1]);
-    expect(p.note).toMatch(new RegExp(`^Clearing this site: about \\$5, ◆ [\\d,.]+, ${2 * residents()} residents moved$`));
+    expect(p.note).toMatch(new RegExp(`^Clear this site first: about \\$5, ◆ [\\d,.]+, ${2 * residents()} residents moved$`));
     expect(p.note2).toBe(`${residents()} residents would lose their last road`);
     expect([p.ok, p.warning, p.money]).toEqual([true, true, '$1']);
     expect(p.tints).toEqual([{ tx: 10, ty: 9, strength: 1 }, { tx: 10, ty: 11, strength: 1 }]);
@@ -108,10 +109,27 @@ describe('the clearing a large building needs', () => {
     const w = landWorld(40);
     for (let y = 20; y < 24; y++) for (let x = 20; x < 24; x++) w.layers.terrain[w.grid.idx(x, y)] = TERRAIN_WATER;
     const p = siteClearingPreview(w, BUILDING_ARENA, { tx: 20, ty: 20 }, { tx: 21, ty: 21 })!;
-    expect(p.note).toBe('Filling in the water here: $12,000');
+    expect(p.note).toBe('Fill in the water first: $12,000');
     expect([p.ok, p.note2, p.tints]).toEqual([true, undefined, []]);
     w.setRoad(5, 5, ROAD_STREET);
     expect(siteClearingPreview(w, BUILDING_PARK, { tx: 5, ty: 5 }, { tx: 5, ty: 5 })).toBeNull();
     expect(siteClearingPreview(w, BUILDING_ARENA, { tx: 30, ty: 30 }, { tx: 30, ty: 30 })).toBeNull();
+    // Homes alone do not block a building (it goes straight over them, at its own quoted price): no word about clearing.
+    for (let y = 30; y < 34; y++) for (let x = 30; x < 34; x++) home(w, x, y);
+    expect(w.placeBlocker(30, 30, BUILDING_ARENA)).toBeNull();
+    expect(siteClearing(w, BUILDING_ARENA, 30, 30)).toBeNull();
+    expect(siteClearingPreview(w, BUILDING_ARENA, { tx: 30, ty: 30 }, { tx: 30, ty: 30 })).toBeNull();
+  });
+
+  it('refuses a large building on a blocked site with a reason: clear it first, or fill in the water', () => {
+    const w = landWorld(40);
+    w.budget.money = 1e9; w.budget.politicalCapital = 1e6; w.politics.peakPopulation = 5e6;
+    w.setRoad(10, 10, ROAD_STREET);
+    for (let y = 20; y < 24; y++) for (let x = 20; x < 24; x++) w.layers.terrain[w.grid.idx(x, y)] = TERRAIN_WATER;
+    const onRoad = new PlaceBuildingCommand(10, 10, BUILDING_ARENA), small = new PlaceBuildingCommand(10, 10, BUILDING_MID_PARK);
+    expect([onRoad.execute(w), onRoad.failReason]).toEqual([false, 'siteBlocked']);
+    expect([small.execute(w), small.failReason ?? null]).toEqual([false, null]);
+    expect(siteBlockedText(w, BUILDING_ARENA, 10, 10)).toBe('Clear this site first.');
+    expect(siteBlockedText(w, BUILDING_ARENA, 20, 20)).toBe('Fill in the water first.');
   });
 });

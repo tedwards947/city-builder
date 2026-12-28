@@ -90,7 +90,7 @@ import { pcCap, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
 import { HudCollapse } from './ui/hudCollapse';
-import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance, roadLostNote, strokeRoadLostPreview, siteClearingPreview } from './ui/pcPreview';
+import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance, roadLostNote, strokeRoadLostPreview, siteClearingPreview, siteBlockedText } from './ui/pcPreview';
 import { MilestoneBanner } from './ui/MilestoneBanner';
 import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
@@ -854,10 +854,16 @@ function notifyRejected(reason: FailReason, at: { tx: number; ty: number } | nul
   // A bulldoze refused because homes beside the road would lose their last one: say that (the preview marks them).
   // `at` is the tile that was refused (the pointer may have moved on in a drag).
   const roadLost = reason === 'politicalCapital' && currentTool === 'bulldoze' && at ? roadLostNote(pcQuote(state.world, { type: 'bulldoze', tx: at.tx, ty: at.ty }), true) : undefined;
+  // A large building on a site something stands on: clear it first (the tag by the ghost has the price).
+  const blockedKind = reason === 'siteBlocked' ? buildingKindForTool(currentTool) : undefined;
+  const blockedAt = blockedKind !== undefined && at ? placementFor(state.world, blockedKind, at.tx, at.ty) : null;
+  const siteBlocked = reason === 'siteBlocked' ? (blockedAt ? siteBlockedText(state.world, blockedKind!, blockedAt.tx, blockedAt.ty, blockedAt.rot) : t('ui.toast.siteClearFirst')) : undefined;
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
+    siteBlocked ?? roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
     'warning',
+    undefined,
+    { now: true },   // the answer to the player's own tap: not behind an alert (ui/ToastPanel.ts)
   );
 }
 

@@ -180,6 +180,18 @@ describe('the line of toasts', () => {
     expect(names(line.shown)).toEqual(['hint']);
   });
 
+  it('shows the answer to a tap at once, over an alert, which then has its turn again', () => {
+    const line = new ToastLine();
+    line.offer(m('fire', 'alert'), 1);
+    expect(line.offer(m('refused', 'warning'), 1).show).toBe(false);
+    const again = new ToastLine();
+    again.offer(m('fire', 'alert'), 1);
+    expect(again.offer(m('refused', 'warning', { now: true }), 1)).toMatchObject({ show: true, remove: { title: 'fire' } });
+    expect([names(again.shown), names(again.waiting)]).toEqual([['refused'], ['fire']]);
+    again.gone(again.shown[0]);
+    expect(again.next(1)?.title).toBe('fire');
+  });
+
   it('lets a newer info replace an older one, but not one marked to keep', () => {
     const line = new ToastLine();
     line.offer(m('hint', 'info', { keep: true }), 1);

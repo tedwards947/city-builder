@@ -17,8 +17,7 @@ import { PC_SYMBOL, pcAmount } from './pcFormat';
 import { isLandmarkKind } from '../sim/landmarks';
 import { planFarmstead } from '../sim/farmland';
 import { BUILDING_FARMSTEAD, ZONE_C, ZONE_NONE, ZONE_R } from '../sim/constants';
-import { siteClearing, type SiteClearing } from '../sim/siteClearing';
-import { buildingShape } from '../sim/buildingShapes';
+import { siteClearing, pricesSiteClearing, type SiteClearing } from '../sim/siteClearing';
 
 export interface PcPreview {
   at: { tx: number; ty: number };
@@ -173,26 +172,18 @@ export function hoverPcPreview(
   };
 }
 
-/** The smallest building whose blocked site is priced for clearing: 4×4 (16 tiles). */
-const SITE_CLEAR_MIN_TILES = 16;
-
-/** Whether a blocked site for `kind` gets the clearing tag: buildings of 4×4 and larger. */
-export function showsSiteClearing(kind: number): boolean {
-  return buildingShape(kind).length >= SITE_CLEAR_MIN_TILES;
-}
-
 // The last site quoted: the pointer rests on one tile for many frames, and the quote only changes with the map or the day.
 let siteCache: { key: string; q: SiteClearing | null } | null = null;
 
 /**
  * The tag for a large building held where it does not fit because of what stands there: what clearing the site
- * would cost ("Clearing this site: about $85, ◆ 204, 160 residents moved"), the homes that would go marked, and
+ * would cost, as an instruction ("Clear this site first: about $85, ◆ 204, 160 residents moved"; ✓ beside it on touch does not clear), the homes that would go marked, and
  * under it how many residents outside the site would lose their last road. Red when the city has not the
  * political capital, or when something on the site cannot be removed at all. Null when there is nothing to clear.
  * It only tells: the player still clears the site by hand.
  */
 export function siteClearingPreview(world: World, kind: number, a: { tx: number; ty: number; rot?: number }, at: { tx: number; ty: number }, money?: string): PcPreview | null {
-  if (!showsSiteClearing(kind)) return null;
+  if (!pricesSiteClearing(kind)) return null;
   const key = [kind, a.tx, a.ty, a.rot ?? 0, world.layoutVersion, world.railVersion, world.fieldVersion, world.tick, Math.floor(world.budget.politicalCapital)].join(',');
   if (siteCache?.key !== key) siteCache = { key, q: siteClearing(world, kind, a.tx, a.ty, a.rot ?? 0) };
   const q = siteCache.q;
@@ -204,4 +195,10 @@ export function siteClearingPreview(world: World, kind: number, a: { tx: number;
     : t(n === 0 ? 'ui.hud.siteClear' : n === 1 ? 'ui.hud.siteClearMovedOne' : 'ui.hud.siteClearMoved', { money: cost, pc: PC_SYMBOL + ' ' + pcAmount(Math.max(0, q.pc)), n: n.toLocaleString('en-US') });
   const note2 = q.roadLost > 0 ? roadLostText(q.roadLost) : !q.pcOk ? t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort') : undefined;
   return { ...base, tints: q.homes.map((p) => ({ tx: p.tx, ty: p.ty, strength: 1 })), ok: q.pcOk, note, note2, warning: q.pcOk };
+}
+
+/** The toast when such a building is refused on a blocked site: what to do first, or why the site cannot be cleared. */
+export function siteBlockedText(world: World, kind: number, tx: number, ty: number, rot = 0): string {
+  const q = siteClearing(world, kind, tx, ty, rot);
+  return t(q?.cannot === 'connection' ? 'ui.hud.siteCannotConnection' : q?.cannot === 'eventOn' ? 'ui.hud.siteCannotEvent' : q && q.removals === 0 && q.water > 0 ? 'ui.toast.siteFillFirst' : 'ui.toast.siteClearFirst');
 }

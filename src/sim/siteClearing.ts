@@ -10,7 +10,7 @@
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_NONE, RAIL_SURFACE, ROAD_NONE, TERRAIN_WATER, ZONE_R } from './constants';
-import { footprintTiles, hasDocks } from './buildingShapes';
+import { buildingShape, footprintTiles, hasDocks } from './buildingShapes';
 import { isAccessRoad } from './roadRules';
 import { pcCap, pcQuote, tileDisruption, zonesCutOffByRoadLoss } from './politics';
 import { reservedAgainst } from './connections';
@@ -38,6 +38,11 @@ export interface SiteClearing {
   cannot: 'connection' | 'eventOn' | null;
   /** Whether the city has the political capital for the removals and then the building. */
   pcOk: boolean;
+}
+
+/** Whether a blocked site for `kind` is priced for clearing, and its refusal says to clear it first: buildings of 4×4 (16 tiles) and larger, without docks. */
+export function pricesSiteClearing(kind: number): boolean {
+  return buildingShape(kind).length >= 16 && !hasDocks(kind);
 }
 
 /**
