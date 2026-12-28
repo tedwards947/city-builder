@@ -600,7 +600,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         arena: "アリーナ",
         village: "選手村",
       },
-      trains: "電車が減らせる会場の渋滞は、多くても半分まで。",
+      trains: "会場の近くに駅があると渋滞が和らぎます（最大で半分）。",
       now: "{n}/{of}：{name}",
       crowd: "来場 {n} / {seats}人",
       jam: "渋滞 {pct}",
@@ -667,7 +667,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       daysLeft: "残り{n}日（約{min}分）",
       calledOff: "中止。期限までに整わなかったもの：{what}。招致費は戻りません。",
       calledOffPlain: "中止。招致費は戻りません。",
-      bidAgain: "{n}日後にもう一度招致できます。",
+      bidAgain: "{n}日後（約{min}分）にもう一度招致できます。",
       listSep: "、",
     },
     toast: {

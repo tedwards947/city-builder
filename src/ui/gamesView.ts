@@ -251,12 +251,20 @@ function column(world: World, v: GamesVenue, tally: SessionTally): GamesVenueCol
   };
 }
 
+const bidAgain = (days: number): string => t('ui.games.bidAgain', { n: num(days), min: minutes(days) });
+
+/** The words for the result window of Games called off: what was not ready, and when to bid again. */
+export function calledOffWords(world: World): { result: string; again?: string } {
+  const [first, again] = calledOff(world);
+  return { result: first.text, again: again?.text };
+}
+
 /** The last Games were called off: what was not ready, and the wait before the next bid. */
 function calledOff(world: World): GamesText[] {
   const lacked = world.bigEventLog.games?.lacked ?? [], wait = repeatWaitDays(world, bigEventDef('games')!);
   return [
     { text: lacked.length ? t('ui.games.calledOff', { what: list(lacked) }) : t('ui.games.calledOffPlain') },
-    ...(wait > 0 ? [{ text: t('ui.games.bidAgain', { n: num(wait) }) }] : []),
+    ...(wait > 0 ? [{ text: bidAgain(wait) }] : []),
   ];
 }
 
@@ -298,7 +306,7 @@ export function gamesView(world: World): GamesView | null {
         ...(late ? [{ text: '⚠ ' + late, warn: true }] : []),
         ...(late ? [] : [line(ready ? t('ui.games.startsAlone', { days }) : t('ui.games.allFour'))]),
         ...warnings(world),
-        line(t('ui.games.trains')),
+        ...(late ? [] : [line(t('ui.games.trains'))]),
       ],
       time: t('ui.games.daysLeft', { n: days, min: minutes(days) }),
       soon: late !== null,

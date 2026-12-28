@@ -1,3 +1,4 @@
+const TICKS_PER_SECOND = 2;
 import { BALANCE } from '../data/balance';
 // What the Herculean Games' card says (ui/gamesView.ts) in each state.
 
@@ -175,7 +176,7 @@ describe('the Games card', () => {
     w.bigEventLog.games = { tick: w.tick, medal: null, held: 0, lacked: ['arena', 'village'] };
     expect(gamesView(w)!.lines.map((l) => l.text)).toEqual([
       t('ui.games.calledOff', { what: t('ui.games.venue.arena') + t('ui.games.listSep') + t('ui.games.venue.village') }),
-      t('ui.games.bidAgain', { n: BALANCE.games.calledOffDays.toLocaleString('en-US') }),
+      t('ui.games.bidAgain', { n: BALANCE.games.calledOffDays.toLocaleString('en-US'), min: Math.round(BALANCE.games.calledOffDays * BALANCE.ticksPerDay / TICKS_PER_SECOND / 60) }),
     ]);
   });
 });

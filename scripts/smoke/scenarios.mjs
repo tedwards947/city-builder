@@ -16,7 +16,7 @@ const PROBE = `(() => {
   let last = {};
   r.render = (w, c, o) => { last = o ?? {}; return draw(w, c, o); };
   const style = document.createElement('style');
-  style.textContent = '#debug-money, #debug-ship, #debug-merge, #debug-auto-merge { display: none !important } /* not display: the panes open beside the dock */ #debug-dock { visibility: hidden !important; pointer-events: none !important } *, *::before, *::after { animation: none !important; transition: none !important }';
+  style.textContent = '#debug-money, #debug-ship, #debug-merge, #debug-auto-merge { display: none !important } /* not display: the panes open beside the dock */ #debug-dock { visibility: hidden !important; pointer-events: none !important } *, *::before, *::after { animation: none !important; transition: none !important } .toast:not(.toast-out) { opacity: 1 !important } /* they fade in by an animation */';
   document.head.appendChild(style);
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
   const plain = (v) => JSON.stringify(v, (k, x) => {
@@ -569,12 +569,18 @@ async function gamesLate(d, ctx) {
   await due(60);
   await p.wait(14000);   // a phone shows one toast at a time: the city's own alerts go first
   await d.note('the warning with the card shut');
-  await d.note('toasts: ' + await p.js(`document.getElementById('toast-container')?.innerText || 'none'`));
-  await shot('warning-toast');
+  await shot('warning-toast-menu-open');
+  await p.js(`document.body.classList.add('tools-hidden')`);
+  await shot('warning-toast-menu-shut');
+  await p.js(`document.body.classList.remove('tools-hidden')`);
   await state('warning in the card');
   await due(1);
   await p.js(`__city.tick(40)`);
   await p.wait(600);
+  await d.note('the called-off window');
+  await shot('called-off-window');
+  if (!await shown(d, '.result-card')) d.missing('the called-off window');
+  await d.press(d.$('.result-button'), 'close the window');
   await state('called off');
 }
 

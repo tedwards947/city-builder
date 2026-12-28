@@ -598,7 +598,7 @@ export const en: TranslationSchema = {
         arena: "the arena",
         village: "the village",
       },
-      trains: "Trains can lift at most half of a venue's jam.",
+      trains: "A station near a venue eases its traffic, by half at most.",
       now: "{n} of {of}: {name}",
       crowd: "{n} of {seats} visitors in",
       jam: "{pct} jammed",
@@ -665,7 +665,7 @@ export const en: TranslationSchema = {
       daysLeft: "{n} days left (about {min} min)",
       calledOff: "Called off. Not ready in time: {what}. The bid is lost.",
       calledOffPlain: "Called off. The bid is lost.",
-      bidAgain: "You can bid again in {n} days.",
+      bidAgain: "You can bid again in {n} days (about {min} min).",
       listSep: ", ",
     },
     toast: {

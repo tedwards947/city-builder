@@ -787,7 +787,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         arena: "体育馆",
         village: "运动员村",
       },
-      trains: "列车最多只能缓解场馆一半的拥堵。",
+      trains: "场馆附近有车站能缓解交通，最多减半。",
       now: "第 {n}/{of} 场：{name}",
       crowd: "已入场 {n} / {seats} 人",
       jam: "拥堵 {pct}",
@@ -854,7 +854,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       daysLeft: "还剩 {n} 天（约 {min} 分钟）",
       calledOff: "已取消。未按时就绪：{what}。申办费不退还。",
       calledOffPlain: "已取消。申办费不退还。",
-      bidAgain: "{n} 天后可以再次申办。",
+      bidAgain: "{n} 天后（约 {min} 分钟）可以再次申办。",
       listSep: "、",
     },
     toast: {

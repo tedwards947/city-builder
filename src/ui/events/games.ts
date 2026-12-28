@@ -6,7 +6,7 @@ import { bigEventDef, type Medal } from '../../sim/bigEvents';
 import { setGamesSplit } from '../../sim/games';
 import { t } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
-import { deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
+import { calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
 import { pcAmount } from '../pcFormat';
 import { registerEventUi } from './registry';
 
@@ -29,7 +29,13 @@ registerEventUi({
   // The lasting prize is not picked yet (docs/GAMES_DESIGN.md rule 9): no line for it.
   result: (world, p) => {
     const e = world.bigEvent, def = bigEventDef('games');
-    if (p.kind !== 'games' || p.medal === null || !e || !def) return null;
+    if (p.kind !== 'games' || !def) return null;
+    // Called off costs the whole bid: it gets the window too, which no city alert can hold back.
+    if (p.medal === null) {
+      const words = calledOffWords(world);
+      return { event: t('ui.games.title'), headline: t('ui.toast.gamesOffTitle'), result: words.result, sessions: [], won: [], tip: words.again, button: t('ui.eventResult.button') };
+    }
+    if (!e) return null;
     const medal = p.medal as Medal, bronze = medal === 'bronze';
     return {
       medal,
