@@ -1587,8 +1587,10 @@ export const BALANCE = {
     // Rule 3: points over the four sessions (gold 3, silver 2, bronze 1).
     goldPoints: 11,
     silverPoints: 6,
-    // Rule 5 (stage 2b): the most a break can move toward one venue.
+    // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
+    // The card warns at the offer and while preparing when everyday traffic already jams this share of a venue's streets.
+    alreadyJammed: 0.3,
     // Stage 2c sets these; a first guess so a debug Games pays something.
     rewards: {
       gold: { pcShare: 0.6, spending: 1.5, lift: 20 },

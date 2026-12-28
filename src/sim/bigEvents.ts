@@ -164,6 +164,13 @@ export interface SessionTally {
   crowdJamSum?: number;
   /** The Games: each venue's part of the session, by its name. */
   venues?: Record<string, VenueTally>;
+  /**
+   * The Games: the share of the visitors who wanted to come but couldn't get there (stranded), summed over the passes,
+   * and that share when these venues were last used (−1: their first session, nothing to compare with). More stranded
+   * than then costs the fill: cutting roads to keep the crowd off the streets is no way to a medal.
+   */
+  strandSum?: number;
+  strandBase?: number;
   medal: Medal | null;
 }
 
@@ -222,6 +229,8 @@ export interface BigEventState {
   finish?: number;
   /** The Games: venues not ready at the start (their part is skipped; a medal less each). */
   missing?: string[];
+  /** The Games: the pool's share of a pool-and-arena session's tickets, by session, as the player moved it in a break (the arena has the rest). */
+  split?: Record<number, number>;
 }
 
 /** One venue's part of a session (the Games): the crowd on its streets, the jammed part of it, and the best fill. */

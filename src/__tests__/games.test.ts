@@ -7,9 +7,12 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { walkVenues } from '../sim/TrafficData';
+import { cityPull } from '../sim/leisureTraffic';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
+import { heldTiles, type SessionTally } from '../sim/bigEvents';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
 
@@ -173,6 +176,128 @@ describe('the Herculean Games', () => {
     w.roadNetDirty = true; new NetworkSystem().update(w);   // the road networks, as each tick works them out
     expect(venueJoinsCity(w, 'aquatics')).toBe(true);
     expect(venueJoinsCity(w, 'arena')).toBe(false);
+  });
+
+  describe('in the breaks (rule 5): the ticket split', () => {
+    it('moves the next pool-and-arena session\'s tickets, up to 80/20, only in a break before one', () => {
+      city();
+      bidBigEvent(w, 'games');
+      expect(canSplit(w)).toBe(false);   // preparing
+      startBigEvent(w);
+      run(10);
+      expect(setGamesSplit(w, 'arena', 0.7)).toBe(false);   // the opening is on
+      run(G.sessionTicks);
+      expect(w.bigEvent!.session).toBe(1);
+      expect(canSplit(w)).toBe(true);
+      expect(gamesSplit(w).aquatics).toBeCloseTo(0.55, 9);
+      expect(setGamesSplit(w, 'arena', 0.95)).toBe(true);
+      expect(gamesSplit(w).arena).toBeCloseTo(0.8, 9);
+      expect(setGamesSplit(w, 'arena', 0.7)).toBe(true);
+      expect(sessionVenues(w, 1)).toEqual([{ v: 'aquatics', share: expect.closeTo(0.3, 9) }, { v: 'arena', share: expect.closeTo(0.7, 9) }]);
+      run(G.breakTicks + G.sessionTicks);
+      expect(w.bigEvent!.tallies[1].venues!.arena.seats).toBeCloseTo(0.7 * Math.round(gamesSeats(w) * 1.1), 6);
+      expect(gamesSplit(w, 2).aquatics).toBeCloseTo(0.55, 9);   // each break chooses again
+      run(G.breakTicks + G.sessionTicks);
+      expect(canSplit(w)).toBe(false);   // before the closing: one venue
+    });
+
+    it('not with a venue missing: the one there keeps its own share', () => {
+      city({ arena: false });
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(G.sessionTicks + 2);
+      expect(canSplit(w)).toBe(false);
+      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(false);
+    });
+  });
+
+  describe('locks (rule 7)', () => {
+    it('holds the venues, their gates and the village from the start to the end', () => {
+      city();
+      expect(w.placeBuilding(76, 24, BUILDING_VILLAGE)).toBe(true);
+      bidBigEvent(w, 'games');
+      expect(heldTiles(w)).toEqual([]);
+      startBigEvent(w);
+      const held = new Set(heldTiles(w));
+      for (const kind of [BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE]) {
+        const b = w.buildings.find((x) => x.kind === kind)!;
+        for (const i of w.buildingTilesAt(b.tx, b.ty)) expect(held.has(i)).toBe(true);
+        if (kind !== BUILDING_VILLAGE) for (const g of w.buildingAccessRoads(b.tx, b.ty)) expect(held.has(g)).toBe(true);
+      }
+      const pool = w.buildings.find((x) => x.kind === BUILDING_AQUATICS)!;
+      const cmd = new BulldozeCommand(pool.tx, pool.ty);
+      expect(cmd.execute(w)).toBe(false);
+      expect(cmd.failReason).toBe('eventOn');
+      run(G.sessionTicks + 10);   // in a break too
+      expect(new BulldozeCommand(pool.tx, pool.ty).execute(w)).toBe(false);
+    });
+
+    it('the pool and the arena take no everyday visitors while they host a session, and do in the breaks', () => {
+      city();
+      const open = cityPull(w);
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(100);   // the opening, at the stadium: the pool and the arena stay open
+      expect(cityPull(w)).toBe(open);
+      run(G.sessionTicks - 100 + G.breakTicks + 100);   // swimming and gymnastics
+      expect(w.bigEvent!.session).toBe(1);
+      expect(cityPull(w)).toBe(open - 15 - 20);
+      run(G.sessionTicks);   // the break after it
+      expect(cityPull(w)).toBe(open);
+    });
+
+    it('cutting the roads the crowd comes by costs the fill: more stranded than last time are seats left empty', () => {
+      const t = (base: number, mean: number): SessionTally => ({ start: 0, judged: 10, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, medal: null,
+        strandSum: 10 * mean, strandBase: base, venues: { aquatics: { crowd: 10, jammed: 0, passes: 10, seats: 55, fillMax: 1 } } });
+      expect(extraStranded(t(-1, 0.4))).toBe(0);   // the venues' first session: nothing to compare with
+      expect(venueStats(t(0.1, 0.1)).aquatics!.fill).toBe(1);
+      expect(extraStranded(t(0.1, 0.4))).toBeCloseTo(0.3, 9);
+      expect(venueStats(t(0.1, 0.4)).aquatics!.fill).toBeCloseTo(0.7, 9);   // gold (0.75) lost
+      // In a game: the street cut beyond the pool and beyond the arena in the break before the finals, so the homes
+      // past the cuts can't come (cutting between them only sends people to the other venue: one crowd, two doors).
+      city();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(2 * G.sessionTicks + G.breakTicks + 10);
+      expect(w.bigEvent!.session).toBe(2);
+      for (const x of [17, 46]) expect(w.clearTile(x, ROW)).toBe(true);
+      run(G.breakTicks + G.sessionTicks);
+      const fin = w.bigEvent!.tallies[2];
+      expect(fin.strandBase).toBeGreaterThanOrEqual(0);
+      expect(extraStranded(fin)).toBeGreaterThan(0.1);
+      expect(venueStats(fin).aquatics!.fill).toBeLessThan(venueStats(w.bigEvent!.tallies[1]).aquatics!.fill);
+    });
+  });
+
+  describe('card helpers', () => {
+    it('advice in a break is only about the next session\'s venues, by how each did last time; a station hint needs rail', () => {
+      city();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      const e = w.bigEvent!;
+      expect(adviseVenue(w)).toBeNull();   // the opening is next... and on
+      run(G.sessionTicks + 2);
+      expect(adviseVenue(w)).toBeNull();   // the pool and the arena haven't been used yet
+      run(G.breakTicks + G.sessionTicks);
+      // Say the pool jammed and the arena coped on swimming and gymnastics.
+      e.tallies[1].venues = { aquatics: { crowd: 10, jammed: 6, passes: 1, seats: 50, fillMax: 1 }, arena: { crowd: 10, jammed: 0, passes: 1, seats: 50, fillMax: 1 } };
+      e.tallies[0].venues = { stadium: { crowd: 10, jammed: 9, passes: 1, seats: 50, fillMax: 1 } };
+      expect(e.session).toBe(2);
+      expect(adviseVenue(w)).toBe('aquatics');   // not the stadium, which did worse but isn't next
+      expect(stationHint(w)).toBeNull();          // no rail in this town
+      run(G.breakTicks + G.sessionTicks);
+      e.tallies[0].venues = { stadium: { crowd: 10, jammed: 9, passes: 1, seats: 50, fillMax: 1 } };
+      expect(e.session).toBe(3);
+      expect(adviseVenue(w)).toBe('stadium');   // the closing: judged on the opening
+    });
+
+    it('says when everyday traffic already jams a venue\'s streets', () => {
+      city();
+      run(FLOW * 2);
+      expect(streetsJammed(w)).toEqual([]);
+      const t = w.traffic!;
+      for (const m of t.markets) m.volume.fill(0);
+      // Jam the streets round the pool with everyday traffic.
+      const pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!;
+      for (let x = pool.tx - 8; x <= pool.tx + 12; x++) { const i = w.grid.idx(x, ROW); if (w.layers.roadClass[i]) t.markets[0].volume[i] = 1e6; }
+      expect(streetsJammed(w)).toContain('aquatics');
+    });
   });
 
   it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue', () => {
