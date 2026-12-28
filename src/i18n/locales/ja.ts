@@ -649,8 +649,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       },
       lastLine: "{medal}。{why}",
       lifted: "電車で渋滞が{pct}減",
-      row: "{medal}。渋滞{pct}",
-      rowNeeds: "{medal}。渋滞{pct}：{next}は{max}以下",
+      row: "{medal}。渋滞 {pct}",
+      rowNeeds: "{medal}。渋滞 {pct}：{next}は{max}以下",
       split: {
         title: "チケットを配分",
         visitors: "来場{n}人",
