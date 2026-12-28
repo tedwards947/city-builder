@@ -17,7 +17,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
 import { villageLacks, monumentMedal } from './gamesVenues';
-import { trafficVolume, roadCapacity } from './TrafficData';
+import { trafficVolume, roadCapacity, setWalkVenues, type WalkVenue } from './TrafficData';
 import { eventSeats } from './eventDays';
 import {
   registerBigEvent, bigEventDebug, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
@@ -265,3 +265,15 @@ export const GAMES_DEF: BigEventDef = {
 };
 
 registerBigEvent(GAMES_DEF);
+
+// Visitors who come by train walk in from a station within leisure.event.walk.tiles, as at the stadium and the
+// fairground (the stadium already has it). Whenever the pool and the arena stand: only an event's crowd uses it.
+const NO_WALK: readonly WalkVenue[] = [];
+setWalkVenues((world) => {
+  let out: WalkVenue[] | null = null;
+  for (const v of ['aquatics', 'arena'] as const) {
+    const site = gamesVenue(world, v);
+    if (site) (out ??= []).push({ tiles: site.tiles, gates: site.gates });
+  }
+  return out ?? NO_WALK;
+});

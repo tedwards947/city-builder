@@ -9,6 +9,7 @@ import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
 import { setGamesSites, resetGamesSites, gamesToolShown, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
 import { landWorld } from './pcTestWorld';
+import { walkVenues } from '../sim/TrafficData';
 import { serialize, deserialize } from '../persistence/Serializer';
 
 const FLOW = BALANCE.transit.flowInterval;
@@ -156,6 +157,12 @@ describe('the Herculean Games', () => {
     expect(shown()).toEqual([true, true, false, true]);
     setBigEventDebug(false);
     expect(shown()).toEqual([false, false, false, false]);
+  });
+
+  it('the pool and the arena are walk-in places for train riders, as the stadium is', () => {
+    city();
+    const pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!, arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
+    expect(walkVenues(w).map((v) => v.gates)).toEqual([w.buildingAccessRoads(pool.tx, pool.ty), w.buildingAccessRoads(arena.tx, arena.ty)]);
   });
 
   it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue', () => {
