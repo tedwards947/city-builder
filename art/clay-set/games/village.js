@@ -1,7 +1,7 @@
 // The Herculean Games' athletes' village, 8×6 (the owner's pick K, 2026-12-25): six stepped blocks of flats either side of
 // a colonnaded walk, down to a round of steps with a fountain.
 // `games` the athletes' homes: banners, flags, tents and a bronze fire bowl over the fountain; `home` what the city keeps: a neighborhood with roof gardens,
-// shops, a playground and a market; `empty` built and waiting for its Games: nothing hung or pitched, the fire unlit. Metres from the plot's north-west corner.
+// shops, a playground and a market; `empty` built and waiting for its Games: nothing hung or pitched, and a plain fountain for the fire bowl. Metres from the plot's north-west corner.
 import { G, paint, CROWD_A, CROWD_B } from '../fair/clay.js';
 import { M, M2, CR, GOLD, RED, BLU, GR, PAVE, RIM } from './calm.js';
 import { q, arch, wreath, cypress, pave } from './parts.js';
@@ -43,7 +43,7 @@ function make(home,empty=false){const g=new G,p=paint(8,6,GR);g.front=1;
   // the round of steps, open to the walk, and the fountain in it
   for(let k=0;k<5;k++)g.lathe(68,PLACE.fountain.z-1,[[17.6-k*1.8,0],[17.6-k*1.8,2.6-k*.5],[15.8-k*1.8,2.6-k*.5],[15.8-k*1.8,0]],32,k%2?M:M2,{a0:.12,a1:Math.PI-.12});
   const f=PLACE.fountain;g.cyl(f.x,f.z,f.r,.9,RIM,{n:26,top:'#468ba8'});g.lathe(f.x,f.z,[[f.r,.9],[f.r,1.15],[f.r-.7,1.15],[f.r-.7,.9]],26,CR);
-  if(home){g.cyl(f.x,f.z,.8,2.4,M,{y:.5,n:10});g.lathe(f.x,f.z,[[.4,2.7],[2,3.3],[2.1,3.6]],14,M2);g.cyl(f.x,f.z,1.9,.1,'#5f9fb8',{y:3.45,n:14})}
+  if(home||empty){g.cyl(f.x,f.z,.8,2.4,M,{y:.5,n:10});g.lathe(f.x,f.z,[[.4,2.7],[2,3.3],[2.1,3.6]],14,M2);g.cyl(f.x,f.z,1.9,.1,'#5f9fb8',{y:3.45,n:14})}
   // the Games' fire: a bronze bowl on a column standing in the water (the flames are drawn live)
   else{const b=PLACE.fire;g.cyl(b.x,b.z,1.7,.9,M,{y:.6,n:16});g.cyl(b.x,b.z,1.05,4.6,M,{y:1.5,r1:.85,n:14});g.cyl(b.x,b.z,1.5,.5,M,{y:6.1,n:16});g.lathe(b.x,b.z,[[.9,6.6],[2.5,7.5],[b.r,8.8],[b.r+.15,b.y],[b.r-.3,b.y]],24,'#a9713a');g.cyl(b.x,b.z,b.r-.3,.1,'#5a3820',{y:b.y-.25,n:24})}
   for(const x of[5,56.7,79.3,131])for(const z of[27.5,51.5])cypress(g,x,z,.62);

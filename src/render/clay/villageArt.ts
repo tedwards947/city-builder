@@ -2,7 +2,7 @@
 // walk and a round of steps with a fountain. Drawn in code by art/clay-set/games (no painted art), a picture for each use:
 //   games   the athletes' homes: banners, flags and tents, a fire burning in a bronze bowl over the fountain (a bowl, never
 //           a torch: EVENTS_DESIGN.md), runners out training
-//   empty   built and waiting for its Games: nobody in, nothing hung or pitched, the fire unlit
+//   empty   built and waiting for its Games: nobody in, nothing hung or pitched, no fire bowl yet
 //   home    what the city keeps: a neighborhood with roof gardens, shops, a playground and a market
 //
 // The people are pictures of their own laid over it (half of them, then the rest), so an empty village is empty. They
