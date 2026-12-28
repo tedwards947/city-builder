@@ -173,6 +173,16 @@ describe('the Herculean Games', () => {
     startBigEvent(w);
     expect(w.bigEvent!.calledOff).toBe(true);
     expect(w.budget.money).toBe(money);
+    expect(w.bigEventLog.games!.lacked).toEqual(['stadium']);   // the card says why
+  });
+
+  it('a stadium no road reaches: called off, and says so', () => {
+    city({ stadium: false });
+    expect(w.placeBuilding(60, 22, BUILDING_STADIUM_SMALL)).toBe(true);   // off the street
+    bidBigEvent(w, 'games');
+    startBigEvent(w);
+    expect(w.bigEvent!.calledOff).toBe(true);
+    expect(w.bigEventLog.games!.lacked).toEqual(['stadium']);
   });
 
   it('a venue that goes mid-session makes that session bronze', () => {
@@ -396,6 +406,28 @@ describe('the Herculean Games', () => {
       const without = games(false), withCut = games(true);
       expect(withCut.points).toBeLessThanOrEqual(without.points);
       for (let k = 0; k < 4; k++) expect(MEDAL_POINTS[withCut.medals[k]!]).toBeLessThanOrEqual(MEDAL_POINTS[without.medals[k]!]);
+    });
+
+    it('a cut made BEFORE the bid: the homes that can still reach a venue send the whole city\'s crowd', () => {
+      // CITY-ONCALL's case: setRoad(50, 30) before the bid, left to the end. Without this the crowd shrank by the homes
+      // cut off and the streets emptied (B S B B → B S S B). In this one-street town the cut also takes the east homes'
+      // drive through the arena's ring away, so its jam still falls; on real cities (a third cut off before the bid,
+      // ENG3 2026-12-28) no medal rose and the city paid plainly: the 126k's income −41% and population −10% over the
+      // Games, the rail city's −$5.6k a day (TODO.md and docs/GAMES_DESIGN.md rule 7).
+      const games = (cut: boolean) => {
+        city();
+        if (cut) w.setRoad(50, ROW, ROAD_NONE);
+        bidBigEvent(w, 'games'); startBigEvent(w);
+        run(wholeGames);
+        // The crowd that could come: everyone wanting to, less those with no way within reach.
+        return w.bigEvent!.tallies.map((t) => ({ reachK: t.reachK ?? 1, came: t.wanted * (1 - (t.unreachSum ?? 0) / Math.max(1, t.gamesPasses ?? 1)) }));
+      };
+      const without = games(false), withCut = games(true);
+      expect(without.every((t) => t.reachK < 1.05)).toBe(true);
+      for (const k of [1, 2]) {   // the pool and the arena, which 41 of the 60 homes still reach
+        expect(withCut[k].reachK).toBeGreaterThan(1.3);
+        expect(withCut[k].came).toBeGreaterThanOrEqual(0.85 * without[k].came);
+      }
     });
 
     it('only homes on the main network at the bid that lose it count: an island town, its growth and a bridge never do', () => {

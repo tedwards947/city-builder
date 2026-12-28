@@ -2,49 +2,40 @@
 // walk and a round of steps with a fountain. Drawn in code by art/clay-set/games (no painted art), a picture for each use:
 //   games   the athletes' homes: banners, flags and tents, a fire burning in a bronze bowl over the fountain (a bowl, never
 //           a torch: EVENTS_DESIGN.md), runners out training
+//   empty   built and waiting for its Games: nobody in, nothing hung or pitched, no fire bowl yet
 //   home    what the city keeps: a neighborhood with roof gardens, shops, a playground and a market
 //
 // The people are pictures of their own laid over it (half of them, then the rest), so an empty village is empty. They
-// show from close enough only, and stand still while the game is paused and with reduced motion.
-//
-// NOT IN THE GAME YET: the engine adds the building with the Games. The pictures load when a village is first drawn.
+// show from close enough only, and stand still while the game is paused and with Reduce animation.
+// Which use shows when: clay/gamesArt.ts.
 
-import { artImage, noteMotion, MOTION_FPS } from '../frameReport';
-import { drawClaySprite, plainClaySprite, type ClaySprite } from './ClaySprites';
+import { noteMotion, MOTION_FPS } from '../frameReport';
+import { ambientMoves } from '../ambient';
+import { drawClaySprite } from './ClaySprites';
 import { VILLAGE_META, VILLAGE_PLACE } from './villageData';
+import { venueSprites } from './venueSprites';
 
-export type VillageUse = 'games' | 'home';
+export type VillageUse = 'empty' | 'games' | 'home';
 export interface VillageLook { use: VillageUse; /** How many of its people are about: 0 none, 1 some, 2 all. */ crowd: 0 | 1 | 2 }
 
 /** Tile sizes (px) between which the people fade in. */
 const FROM = 14, FULL = 20;
 const WIDE = 8, DEEP = 6;
 
-const sprites = new Map<string, ClaySprite>();
-let loading = false;
-function load(): void {
-  if (loading || typeof Image === 'undefined') return;
-  loading = true;
-  for (const name of ['games', 'games-a', 'games-b', 'home', 'home-a', 'home-b']) {
-    const img = artImage();
-    img.onload = () => { sprites.set(name, plainClaySprite('village/' + name, img, VILLAGE_META)); };
-    img.src = `${import.meta.env.BASE_URL}sprites/clay/village/${name}.png`;
-  }
-}
-
-const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const sprites = venueSprites('village', VILLAGE_META);
 
 /**
  * Draws the village with its plot's top-left at (L, T), `tile` px a tile. `sec`: the game clock (stadiumField.ts);
  * `moving`: it runs. False (nothing drawn) while the art loads, so the stand-in shows.
  */
 export function drawVillage(ctx: CanvasRenderingContext2D, look: VillageLook, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
-  load();
-  const base = sprites.get(look.use);
+  const base = sprites.base(look.use);
   if (!base) return false;
   // As a shop pair: the sprite's plot is drawn as if square and WIDE tiles a side, its foot on the plot's.
-  const side = WIDE * tile, top = T + (DEEP - WIDE) * tile, still = reduced?.matches ?? false, s = still ? 0 : sec;
-  drawClaySprite(ctx, base, L, top, side);
+  const side = WIDE * tile, top = T + (DEEP - WIDE) * tile, still = !ambientMoves(), s = still ? 0 : sec;
+  drawClaySprite(ctx, base.sprite, L, top, side);
+  if (!base.ready) return true;
+  if (look.use === 'empty') return true;
   if (look.use === 'games') flags(ctx, L, T, tile, s);
   if (tile <= FROM) { if (look.use === 'games') fire(ctx, L, T, tile, s); return true; }
   const was = ctx.globalAlpha;

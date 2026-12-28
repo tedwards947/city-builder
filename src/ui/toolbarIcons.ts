@@ -31,6 +31,12 @@ const ICONS = {
   beach: p('M4 11a8 6 0 0116 0zM12 11v8M8 5.5c1.5 1 1.5 4 0 5.5M16 5.5c-1.5 1-1.5 4 0 5.5M2 21c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5'),
   // A pool with its ladder.
   lido: '<rect x="3" y="7" width="18" height="12" rx="2"/>' + p('M6 12c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0M6 15.5c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0M16 3v6M19 3v6M16 5h3'),
+  // The Herculean Games' buildings, each from its own art: a diver over the lanes; a ring of arches under its awning; two
+  // stepped blocks of flats; a domed temple with its medal's star.
+  aquatics: p('M3 4h7M5 4v8M12.5 7.5l5 3.5M11 9.5l2-2.5M2 15.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0M2 20c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0') + '<circle cx="19.6" cy="12" r="1.2"/>',
+  arena: '<ellipse cx="12" cy="8" rx="9.5" ry="4.5"/><ellipse cx="12" cy="8" rx="4.5" ry="1.9"/>' + p('M2.5 8v8c0 2.5 4.2 4.5 9.5 4.5s9.5-2 9.5-4.5V8M5.5 18.8v-2.6a1.3 1.3 0 012.6 0v3.5M10.7 20.4v-3.2a1.3 1.3 0 012.6 0v3.2M15.9 19.7v-3.5a1.3 1.3 0 012.6 0v2.6'),
+  village: p('M2 21h20M3 21V7h3v4h2.5v5H11v5M21 21V7h-3v4h-2.5v5H13v5M5.5 14v.1M5.5 17.5v.1M18.5 14v.1M18.5 17.5v.1M12 2.5v6M12 3h3.5v2.5H12'),
+  gamesMonument: p('M6 10a6 6 0 0112 0M4.5 10h15v2.5h-15zM6.5 12.5V19M10 12.5V19M14 12.5V19M17.5 12.5V19M4 19h16v2.5H4zM12 4V2'),
   hospital: p('M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
   // An anchor.
   port: p('M12 8v13M12 21c-4 0-7-3-7-7h3M12 21c4 0 7-3 7-7h-3M9 12h6') + '<circle cx="12" cy="5.5" r="2.5"/>',

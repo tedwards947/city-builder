@@ -24,6 +24,7 @@ import { leisureClaySprite, drawClaySprite } from './ClaySprites';
 import { LEISURE_SPRITES } from './leisureSpriteData';
 import { CJK_SANS } from '../canvasFont';
 import { drawFieldGame, gameClock } from './stadiumField';
+import { drawParade } from './gamesCrowd';
 import { drawPlazaFans, drawSeatedFans, type PlazaPath } from './stadiumCrowd';
 
 const DESIGNS: Record<number, readonly string[]> = {
@@ -66,6 +67,8 @@ function prop(ctx: CanvasRenderingContext2D, name: string, x: number, y: number,
 // ── The stadium's own points, as shares of its square plot (6×6, or 4×4 for the small one) ───────────────────────
 // u: 0 at the plot's left edge → 1 at its right; v: 0 at its front edge → 1 at its back (higher for things that rise).
 const FIELD = { u: 0.505, v: 0.497, hu: 0.181, hv: 0.084 };
+/** The painted grass between its lines. */
+const GRASS = 'rgb(122,183,92)';
 const MASTS: readonly [number, number][] = [[0.146, 0.975], [0.865, 0.975], [0.129, 0.435], [0.883, 0.435]];
 /** The painted forecourt: its six turnstiles (u from–to, v), and the foot of the stand behind them, where fans go in. */
 const GATES = { u0: 0.414, u1: 0.596, v: 0.082, door: 0.172 };
@@ -99,10 +102,11 @@ const ease = (f: number): number => f * f * (3 - 2 * f);
 /**
  * Draws a leisure building whose footprint's top-left tile is at (L, T), w × d
  * tiles, `tile` pixels a tile. Returns false (draw the stand-in) until its art has loaded.
+ * `ceremony`: it hosts the opening or the closing of the Games (clay/gamesCrowd.ts stadiumStatus).
  * `status` is the city's event status (stadium only), `tick` the world tick, `speed` the game's (0 paused, 1–3).
  */
 export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number, variant: number, L: number, T: number, w: number, d: number, tile: number,
-  now: number, status: EventStatus | null, tick: number, speed = 1): boolean {
+  now: number, status: EventStatus | null, tick: number, speed = 1, ceremony = false): boolean {
   const sprite = leisureSprite(kind, variant, w >= d);
   if (!sprite) return false;
   if (TURNED[kind]) {
@@ -122,6 +126,11 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   const P = L + (bowl - 4) / 2 * tile, big = tile * bowl / 4;
   drawEntrance(ctx, P + tile, T + side, tile);
   drawClaySprite(ctx, sprite, L, T, side);
+  if (ceremony) {   // no football today: plain grass over the painted lines
+    const out = 0.01;
+    ctx.fillStyle = GRASS;
+    ctx.fillRect(X(FIELD.u - FIELD.hu - out), Y(FIELD.v + FIELD.hv + out), (FIELD.hu + out) * 2 * side, (FIELD.hv + out) * 2 * side);
+  }
   if (!status) return true;
   const frac = tickFraction(tick, now), sec = now / 1000, played = gameClock(now, speed);
   const gameOn = status.eventToday;
@@ -149,11 +158,11 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   }
   // After the lights, so the two sides' colours stay clear in their glow.
   const pitch = { x0: X(FIELD.u - FIELD.hu), x1: X(FIELD.u + FIELD.hu), far: Y(FIELD.v + FIELD.hv), near: Y(FIELD.v - FIELD.hv), side };
-  drawFieldGame(ctx, pitch, tile, status, played, speed > 0, tick);
+  if (ceremony) drawParade(ctx, pitch, tile, status.phase, played); else drawFieldGame(ctx, pitch, tile, status, played, speed > 0, tick);
   // The plaza's left part: the TV truck stands on its right.
   const path: PlazaPath = { x0: P + tile * 1.12, x1: P + tile * 2.2, street: T + side + tile * 0.93, g0: X(GATES.u0), g1: X(GATES.u1), gate: Y(GATES.v), door: Y(GATES.door) };
   drawPlazaFans(ctx, path, tile, status, played);
-  if (status.connected) {
+  if (status.connected && !ceremony) {   // the Games have their own board (fairPin.ts)
     const progress = gameOn ? Math.min(1, status.phase + frac * (1 - status.phase) / Math.max(1, status.ticksLeft)) : -1;
     // Kept and drawn later (drawLeisurePins), over everything that stands: the pin floats above the bowl, and a
     // freeway deck or a train over the road in front was drawn over it (owner, 2026-12-09).
