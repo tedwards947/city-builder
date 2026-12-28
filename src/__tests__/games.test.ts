@@ -1,13 +1,13 @@
-// The Herculean Games (sim/games.ts on sim/bigEvents.ts; rules docs/GAMES_DESIGN.md). Stand-in buildings for the
-// pool (the fairground) and the arena (the museum) through setGamesSites, until the engine's venues are on main.
+// The Herculean Games (sim/games.ts on sim/bigEvents.ts; rules docs/GAMES_DESIGN.md), on the engine's pool and
+// arena. The village's readiness is set by each test (setGamesSites), so a town needs no power plant or school.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_FAIRGROUND, BUILDING_MUSEUM, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
-import { setGamesSites, gamesSites, gamesResult, gamesSeats, sessionVenues, type GamesSites } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { serialize, deserialize } from '../persistence/Serializer';
 
@@ -16,20 +16,19 @@ const G = BALANCE.games;
 const ROW = 30;
 const LE = BALANCE.leisure as unknown as { gateways: Record<number, number> };
 const shippedGateways = { ...LE.gateways };
-let shippedSites: GamesSites;
 let lacks: string[] | null = [];
 
 let w: World;
 let transit: TransitSystem;
 
-/** A street along y = 30 with the stadium, the stand-in pool and arena on it, and level-3 homes south of it. */
+/** A street along y = 30 with the stadium, the pool and the arena on it, and level-3 homes south of it. */
 function city(opt: { pool?: boolean; arena?: boolean; stadium?: boolean } = {}): void {
   w = landWorld(96);
   for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
   for (let k = 0; k < 60; k++) { const i = w.grid.idx(10 + k, ROW + 1); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
   if (opt.stadium !== false) expect(w.placeBuilding(60, 25, BUILDING_STADIUM_SMALL)).toBe(true);
-  if (opt.pool !== false) expect(w.placeBuilding(20, 24, BUILDING_FAIRGROUND)).toBe(true);
-  if (opt.arena !== false) expect(w.placeBuilding(40, 28, BUILDING_MUSEUM)).toBe(true);
+  if (opt.pool !== false) expect(w.placeBuilding(20, 26, BUILDING_AQUATICS)).toBe(true);
+  if (opt.arena !== false) expect(w.placeBuilding(40, 26, BUILDING_ARENA)).toBe(true);
   w.stats.population = 100_000;
   w.budget.money = 10_000_000;
   w.budget.politicalCapital = 5_000;
@@ -45,11 +44,10 @@ const wholeGames = G.sessions.length * G.sessionTicks + (G.sessions.length - 1) 
 beforeEach(() => {
   setBigEventDebug(true);
   LE.gateways = {};
-  shippedSites = gamesSites();
   lacks = [];
-  setGamesSites({ kinds: { stadium: [BUILDING_STADIUM, BUILDING_STADIUM_SMALL], aquatics: [BUILDING_FAIRGROUND], arena: [BUILDING_MUSEUM] }, villageLacks: () => lacks });
+  setGamesSites({ kinds: { stadium: [BUILDING_STADIUM, BUILDING_STADIUM_SMALL], aquatics: [BUILDING_AQUATICS], arena: [BUILDING_ARENA] }, villageLacks: () => lacks });
 });
-afterEach(() => { setBigEventDebug(false); LE.gateways = { ...shippedGateways }; setGamesSites(shippedSites); });
+afterEach(() => { setBigEventDebug(false); LE.gateways = { ...shippedGateways }; resetGamesSites(); });
 
 describe('the Herculean Games', () => {
   it('is debug only, from 100k, and costs $20 a resident', () => {
@@ -72,7 +70,7 @@ describe('the Herculean Games', () => {
     bidBigEvent(w, 'games');
     expect(bigEventTargets(w)!.map((t) => [t.key, t.done])).toEqual([['stadium', true], ['aquatics', true], ['arena', false], ['village', false]]);
     expect(readyToStart(w)).toBe(false);
-    expect(w.placeBuilding(40, 28, BUILDING_MUSEUM)).toBe(true);
+    expect(w.placeBuilding(40, 26, BUILDING_ARENA)).toBe(true);
     expect(readyToStart(w)).toBe(false);
     lacks = [];
     expect(readyToStart(w)).toBe(true);
@@ -128,8 +126,8 @@ describe('the Herculean Games', () => {
     bidBigEvent(w, 'games'); startBigEvent(w);
     run(G.sessionTicks + G.breakTicks + 80);   // into swimming and gymnastics
     expect(w.bigEvent!.session).toBe(1);
-    const museum = w.buildings.find((b) => b.kind === BUILDING_MUSEUM)!;
-    expect(w.clearTile(museum.tx, museum.ty)).toBe(true);
+    const arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
+    expect(w.clearTile(arena.tx, arena.ty)).toBe(true);
     run(G.sessionTicks);
     expect(w.bigEvent!.tallies[1].lost).toBe(true);
     expect(w.bigEvent!.tallies[1].medal).toBe('bronze');
@@ -145,6 +143,19 @@ describe('the Herculean Games', () => {
     expect(back.bigEvent!.tallies[1].venues!.aquatics).toEqual(before);
     back.bigEvent!.tallies[1].venues!.aquatics.passes++;
     expect(w.bigEvent!.tallies[1].venues!.aquatics.passes).toBe(before.passes);
+  });
+
+  it('the toolbar offers the pool and the arena from the bid on, the village while preparing, the monument with a medal', () => {
+    city({ pool: false, arena: false });
+    const shown = () => [BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT].map((k) => gamesToolShown(w, k));
+    expect(shown()).toEqual([false, false, false, false]);
+    bidBigEvent(w, 'games');
+    expect(shown()).toEqual([true, true, true, false]);
+    w.bigEvent = null;
+    w.bigEventLog.games = { tick: w.tick, medal: 'silver', held: 1, best: 'silver' };
+    expect(shown()).toEqual([true, true, false, true]);
+    setBigEventDebug(false);
+    expect(shown()).toEqual([false, false, false, false]);
   });
 
   it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue', () => {

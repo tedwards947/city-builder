@@ -86,6 +86,8 @@ export type ToolbarEntry = ToolbarItem | ToolbarFamily | 'sep';
  * shown greyed out with that number, as the other locked tools are.
  */
 export const capstoneLocks = { need: (_tool: Tool): number => 0, showLocked: false };
+/** Whether the toolbar lists a Games building: set by main.ts from sim/games.ts gamesToolShown (from the bid on; debug only). */
+export const gamesTools = { shown: (_tool: Tool): boolean => DEBUG };
 /** Whether the toolbar lists a capstone: the city can build it, or has it. */
 function capstoneShown(tool: Tool): boolean {
   return capstoneLocks.showLocked || capstoneLocks.need(tool) <= 0 || onePerCity.built(tool);
@@ -201,10 +203,10 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'museum', icon: 'museum', tool: 'museum', lockedAt: () => capstoneLocks.need('museum') },
     { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
     // The Herculean Games' buildings (sim/gamesVenues.ts): ?debug=true only until the Games ship.
-    { key: 'aquatics', icon: 'lido', tool: 'aquatics', sepBefore: true, shown: () => DEBUG },
-    { key: 'arena', icon: 'stadium', tool: 'arena', shown: () => DEBUG },
-    { key: 'village', icon: 'museum', tool: 'village', shown: () => DEBUG },
-    { key: 'gamesMonument', icon: 'monument', tool: 'gamesMonument', shown: () => DEBUG },
+    { key: 'aquatics', icon: 'lido', tool: 'aquatics', sepBefore: true, shown: () => gamesTools.shown('aquatics') },
+    { key: 'arena', icon: 'stadium', tool: 'arena', shown: () => gamesTools.shown('arena') },
+    { key: 'village', icon: 'museum', tool: 'village', shown: () => gamesTools.shown('village') },
+    { key: 'gamesMonument', icon: 'monument', tool: 'gamesMonument', shown: () => gamesTools.shown('gamesMonument') },
   ] },
   // Capstones (CAPSTONE_DESIGN.md): whole-city buildings, one of each per city, in the order they unlock.
   // Each has its own icon, drawn from its art (owner's pick B, 2026-11-21), and shows only once the city can build it (owner,

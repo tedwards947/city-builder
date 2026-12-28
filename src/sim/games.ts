@@ -10,16 +10,17 @@
 //   The result (rule 3): points over the sessions, gold at goldPoints, silver at silverPoints; one medal less per
 //   venue missing at the start (rule 6), the village counting as one when it isn't ready. No stadium: called off.
 //
-// The building kinds come from the engine's venues (constants.ts, gamesVenues.ts) through `GamesSites`, so tests and
-// the balance runs can stand other buildings in for them.
+// The building kinds are the engine's (constants.ts, gamesVenues.ts), through `GamesSites` so the balance runs can
+// stand other buildings in for them.
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL } from './constants';
+import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
+import { villageLacks, monumentMedal } from './gamesVenues';
 import { trafficVolume, roadCapacity } from './TrafficData';
 import { eventSeats } from './eventDays';
 import {
-  registerBigEvent, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
+  registerBigEvent, bigEventDebug, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
   type BigEventDef, type BigEventState, type BigEventTarget, type SessionTally, type VenueTally, type Medal, type BigEventCause,
 } from './bigEvents';
 
@@ -34,15 +35,30 @@ export interface GamesSites {
   villageLacks: (world: World) => readonly string[] | null;
 }
 
-// Until the engine's venues are on main (branch engine-games-venues): the stadium only; no pool, arena or village,
-// so a debug Games has those missing. Replaced by the real kinds and gamesVenues.villageLacks when they land.
-let sites: GamesSites = {
-  kinds: { stadium: [BUILDING_STADIUM, BUILDING_STADIUM_SMALL], aquatics: [], arena: [] },
-  villageLacks: () => null,
+const REAL_SITES: GamesSites = {
+  kinds: { stadium: [BUILDING_STADIUM, BUILDING_STADIUM_SMALL], aquatics: [BUILDING_AQUATICS], arena: [BUILDING_ARENA] },
+  villageLacks,
 };
+let sites: GamesSites = REAL_SITES;
 /** Stand other buildings in for the Games' (tests, balance runs). */
 export function setGamesSites(s: GamesSites): void { sites = s; }
 export function gamesSites(): GamesSites { return sites; }
+export function resetGamesSites(): void { sites = REAL_SITES; }
+
+/**
+ * Whether the toolbar offers a Games building (debug only until the Games ship). The pool and the arena: from the
+ * first bid on, and for good after (they stay public buildings). The village: while a Games is being prepared (each
+ * Games needs a new one). The monument: once the city has a Games medal. Any of them that stands is listed too.
+ */
+export function gamesToolShown(world: World, kind: number): boolean {
+  if (!bigEventDebug()) return false;
+  if (world.buildings.some((b) => b.kind === kind)) return true;
+  const e = world.bigEvent?.kind === 'games' ? world.bigEvent : null;
+  if (kind === BUILDING_AQUATICS || kind === BUILDING_ARENA) return e !== null || world.bigEventLog.games !== undefined;
+  if (kind === BUILDING_VILLAGE) return e?.phase === 'preparing';
+  if (kind === BUILDING_GAMES_MONUMENT) return monumentMedal(world) !== null;
+  return false;
+}
 
 /** A venue and its gates (null: not built, or no road reaches it). */
 export function gamesVenue(world: World, v: GamesVenue): { tiles: number[]; gates: number[] } | null {
