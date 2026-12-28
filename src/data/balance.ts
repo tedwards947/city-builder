@@ -1605,6 +1605,10 @@ export const BALANCE = {
     // Rule 9 (owner, 2026-12-28): the monument lifts the land round it for good, by the city's best medal, as a
     // leisure building does (full on the tiles beside it, nothing past the radius). No upkeep. ENG3's runs over two
     // game years: about +$50–200 a day at bronze, +1% of income at silver, +2–2.7% at gold.
+    // Rule 9's second part (owner, 2026-12-28, size S): the airport's passenger room and arrivals × this, by the best
+    // medal, for any airport. ENG3's runs (gold): a full airport's passengers 100 → 135 a tick, its income $4,800 →
+    // $6,480 a day on the owner's 235k (+3% of the city's); a quiet one (14% full) gets more arrivals but little money.
+    airportPrize: { gold: 1.35, silver: 1.2, bronze: 1.1 },
     monumentLift: {
       gold: { bonus: 60, radius: 16 },
       silver: { bonus: 45, radius: 12 },

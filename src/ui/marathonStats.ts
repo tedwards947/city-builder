@@ -6,6 +6,7 @@
 //              (spectators in, the jam at the finish), and held up and crossing as information.
 //   The break  "Break · wave 2 in 50 s", and the wave just over's gauges and medal: what to fix (move the finish) before the next.
 
+import { gamePaused, realSeconds } from '../gameSpeed';
 import type { World } from '../sim/World';
 import { bigEventDef, bigSessionOn, sessionSeats, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
 import { MARATHON, tallyCross, tallyCrowdJam, tallyFill, tallyHeld, waveMedal } from '../sim/marathon';
@@ -14,12 +15,11 @@ import { BALANCE } from '../data/balance';
 import { t } from '../i18n';
 import { gauge, type FairGauge, type FairStats } from './fairStats';
 
-const TICKS_PER_SECOND = 2;   // at 1×
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
 const pct = (x: number): string => Math.round(x * 100) + '%';
 const pct1 = (x: number): string => (x * 100).toFixed(1) + '%';
 /** Real minutes at 1× for some game days. */
-export const realMinutes = (days: number): number => Math.max(1, Math.round(days * BALANCE.ticksPerDay / TICKS_PER_SECOND / 60));
+export const realMinutes = (days: number): number => Math.max(1, Math.round(realSeconds(days * BALANCE.ticksPerDay) / 60));
 
 /** A wave's two gauges, what its medal is: spectators in (a minimum) and the finish crowd's jam. */
 export function waveGauges(tal: SessionTally): FairGauge[] {
@@ -30,26 +30,29 @@ export function waveGauges(tal: SessionTally): FairGauge[] {
   ];
 }
 
+export const raceDaysLeft = (n: number): string => t(n === 1 ? 'ui.marathon.daysLeftOne' : 'ui.marathon.daysLeft', { n, min: realMinutes(n) });
+
 /** The marathon's numbers now, or null with none being prepared or run. */
 export function marathonStats(world: World): FairStats | null {
   const e = world.bigEvent, def = bigEventDef('marathon');
   if (!e || !def || e.kind !== 'marathon' || e.phase === 'done') return null;
   if (e.phase === 'preparing') {
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
-    return { head: t('ui.marathon.daysLeft', { n: days, min: realMinutes(days) }) };
+    return { head: raceDaysLeft(days) };
   }
   const tal = e.tallies[e.session], out: FairStats = { head: '' };
   const judged = (x: SessionTally | undefined) => !!x && (x.seen ?? 0) > (x.skipped ?? MARATHON.settlePasses);
   if (tal && tal.start >= 0 && bigSessionOn(world)) {
     const ticks = def.sessions[e.session].ticks, left = Math.max(0, tal.start + ticks - world.tick);
-    out.head = t('ui.marathon.waveHead', { n: e.session + 1, of: def.sessions.length }) + ' · ' + t('ui.fair.secondsLeft', { n: Math.ceil(left / TICKS_PER_SECOND) });
+    out.head = t('ui.marathon.waveHead', { n: e.session + 1, of: def.sessions.length }) + ' · ' + t('ui.fair.secondsLeft', { n: realSeconds(left) });
     out.visitors = t('ui.marathon.spectators', { n: num(visitorsShown(world)), seats: num(sessionSeats(world, def)) });
     if (Math.round(tal.heldNow ?? 0) > 0) out.stuck = t('ui.marathon.held', { n: num(tal.heldNow ?? 0) });
     out.progress = Math.min(1, 1 - left / ticks);
   } else if (e.session === 0 && world.tick >= e.nextStart && eventOn(world)) {
     out.head = t('ui.marathon.waitGame');   // wave 1 is due but waits for the stadium game under way
   } else {
-    out.head = t('ui.marathon.breakHead', { n: e.session + 1, s: Math.max(0, Math.ceil((e.nextStart - world.tick) / TICKS_PER_SECOND)) });
+    const wait = realSeconds(e.nextStart - world.tick);
+    out.head = wait === 0 && gamePaused() ? t('ui.marathon.unpause', { n: e.session + 1 }) : t('ui.marathon.breakHead', { n: e.session + 1, s: wait });
   }
   const shown = out.progress !== undefined ? tal : e.tallies[e.session - 1];   // in the break, what to fix: the wave just over
   if (judged(shown)) {

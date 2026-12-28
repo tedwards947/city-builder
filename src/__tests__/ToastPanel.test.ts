@@ -180,6 +180,49 @@ describe('the line of toasts', () => {
     expect(names(line.shown)).toEqual(['hint']);
   });
 
+  it("shows a wave's result ahead of alerts, and only the newest one", () => {
+    const line = new ToastLine(), result = (title: string) => m(title, 'info', { result: true, keep: true });
+    line.offer(m('fire', 'alert'), 1);
+    line.offer(m('fire 2', 'alert'), 1);
+    expect(line.offer(result('wave 1'), 1)).toMatchObject({ show: true, remove: { title: 'fire' } });
+    expect(line.offer(result('wave 2'), 1)).toMatchObject({ show: true, remove: { title: 'wave 1' } });
+    expect(names(line.shown)).toEqual(['wave 2']);
+    expect(names(line.waiting).sort()).toEqual(['fire', 'fire 2']);
+  });
+
+  it('shows the answer to a tap at once, over an alert, which then has its turn again', () => {
+    const line = new ToastLine();
+    line.offer(m('fire', 'alert'), 1);
+    expect(line.offer(m('refused', 'warning'), 1).show).toBe(false);
+    const again = new ToastLine();
+    again.offer(m('fire', 'alert'), 1);
+    expect(again.offer(m('refused', 'warning', { now: true }), 1)).toMatchObject({ show: true, remove: { title: 'fire' } });
+    expect([names(again.shown), names(again.waiting)]).toEqual([['refused'], ['fire']]);
+    again.gone(again.shown[0]);
+    expect(again.next(1)?.title).toBe('fire');
+  });
+
+  it('never shows a refusal twice: a newer one replaces it, and only the alert comes back', () => {
+    // A phone (one toast) with an alert up: refuse, refuse again. ALERT, R1, R2, ALERT, and no R1 after it.
+    const line = new ToastLine(), seen = ['alert'];
+    line.offer(m('alert', 'alert'), 1);
+    for (const r of ['r1', 'r2']) { expect(line.offer(m(r, 'warning', { now: true }), 1).show).toBe(true); seen.push(r); }
+    expect([names(line.shown), names(line.waiting)]).toEqual([['r2'], ['alert']]);
+    while (line.shown.length) { line.gone(line.shown[0]); const n = line.next(1); if (n) seen.push(n.title); }
+    expect(seen).toEqual(['alert', 'r1', 'r2', 'alert']);
+    // Five refusals in a row: when the last has had its time only the alert is left, once.
+    const five = new ToastLine(), after: string[] = [];
+    five.offer(m('alert', 'alert'), 1);
+    for (let k = 1; k <= 5; k++) five.offer(m('r' + k, 'warning', { now: true }), 1);
+    expect([names(five.shown), names(five.waiting)]).toEqual([['r5'], ['alert']]);
+    while (five.shown.length) { five.gone(five.shown[0]); const n = five.next(1); if (n) after.push(n.title); }
+    expect(after).toEqual(['alert']);
+    // With room for two (a desktop), a third refusal replaces the oldest and that one does not return either.
+    const two = new ToastLine();
+    for (const r of ['r1', 'r2', 'r3']) two.offer(m(r, 'warning', { now: true }), 2);
+    expect([names(two.shown), names(two.waiting)]).toEqual([['r2', 'r3'], []]);
+  });
+
   it('lets a newer info replace an older one, but not one marked to keep', () => {
     const line = new ToastLine();
     line.offer(m('hint', 'info', { keep: true }), 1);

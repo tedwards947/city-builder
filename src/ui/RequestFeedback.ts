@@ -27,7 +27,7 @@ function what(kind: string): string {
 /** "Residents want: a park", the description, the days left and what is at stake. */
 export function requestText(req: Pick<OpenRequest, 'kind' | 'deadlineTick'>, tick: number): { title: string; body: string; stakes: string } {
   const numbers = requestConfig().kinds[req.kind];
-  const stakes: string[] = [t('ui.requests.daysLeft', { n: daysLeft(req.deadlineTick, tick) })];
+  const stakes: string[] = [t(daysLeft(req.deadlineTick, tick) === 1 ? 'ui.requests.daysLeftOne' : 'ui.requests.daysLeft', { n: daysLeft(req.deadlineTick, tick) })];
   if (numbers && numbers.reward > 0) stakes.push(t('ui.requests.ifMet', { pc: pcDelta(numbers.reward) }));
   if (numbers && numbers.penalty > 0) stakes.push(t('ui.requests.ifMissed', { pc: pcDelta(-numbers.penalty) }));
   return {
