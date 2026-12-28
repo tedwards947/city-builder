@@ -191,6 +191,8 @@ export interface SessionTally {
    */
   unreachSum?: number;
   unreachBase?: number;
+  /** The Games: which session of the programme this is (set when it starts), for its own medal lines. */
+  gamesK?: number;
   /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
   roundsAt?: number;
   gamesPasses?: number;

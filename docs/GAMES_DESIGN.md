@@ -43,7 +43,8 @@ Seven sessions, about 24½ minutes at 1× (`BALANCE.games.sessions`). The openin
   - **Gold at 22:** every session gold but two silvers, or a silver finals night.
   - **Silver at 15.**
 - **Ticket split** (rule 5): in the break before a two-venue session (athletics and gymnastics). Not on finals night: three venues are too fiddly to split on a phone, and that night should be won by building beforehand.
-- **Finals night crowd:** fans a full venue turns away try the next, and with three venues the next after that (`setRetryTries`). With one try, the pool on golden-1 filled only 66% on finals night though its streets coped.
+- **Gold lines:** a venue's second use (diving, volleyball, finals night, the closing) has a firmer gold line for the jam, 15% against 20% (`goldJam`), so what was fixed in the break is what's tested. Silver's lines are the same everywhere.
+- **Each venue draws its own share of a shared session's crowd** (athletics, finals night). Fans go to the nearest venue first, so a venue few homes have nearest stood short however well it was served: on golden-1, the pool filled 66% and an arena 19% on finals night. Each venue's gates now get a handicap for the crowd that moves 3 road tiles each pass: down while the venue fills less than the session as a whole, up while it fills more, up to 24 tiles (`steerStep`, `steerMax`). With the venues apart, every venue then fills 95–100% on finals night on both rail cities. One that still stays empty is one no road reaches, which the player can fix. It is in the Games' own code; the traffic engine is unchanged (an extra try for turned-away fans was tried first, and dropped for this).
 - **Old debug saves** in the middle of the four-session Games are dropped on load, with the bid's money and PC refunded, and nothing logged.
 
 ## The rules
