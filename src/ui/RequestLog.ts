@@ -127,7 +127,7 @@ export class RequestLog {
     }
 
     const right = el('div', 'rq-right');
-    right.append(el('span', 'rq-days' + (timeLeft(req, world.tick) < 0.25 ? ' soon' : ''), t('ui.requests.daysLeft', { n: days })));
+    right.append(el('span', 'rq-days' + (timeLeft(req, world.tick) < 0.25 ? ' soon' : ''), t(days === 1 ? 'ui.requests.daysLeftOne' : 'ui.requests.daysLeft', { n: days })));
     const numbers = requestConfig().kinds[req.kind];
     const stakes: string[] = [];
     if (numbers?.reward > 0) stakes.push(pcDelta(numbers.reward));
