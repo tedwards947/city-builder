@@ -45,6 +45,8 @@ export class PlaceBuildingCommand extends Command {
   /** `rot`: quarter turns clockwise about the anchor (0–3), for kinds that can be turned (the seaport). */
   /** The building this places. */
   get buildingKind(): number { return this.kind; }
+  /** Its anchor tile. */
+  get anchor(): { tx: number; ty: number } { return { tx: this.tx, ty: this.ty }; }
 
   constructor(tx: number, ty: number, kind: number, rot = 0) {
     super();

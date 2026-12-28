@@ -31,7 +31,7 @@ import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './event
 import { setRegenBonus, changePc, pcCap } from './politics';
 import { DAYS_PER_YEAR } from './established';
 
-export type BigEventKind = 'fair' | 'marathon';
+export type BigEventKind = 'fair' | 'marathon' | 'games';
 export type Medal = 'gold' | 'silver' | 'bronze';
 export const MEDAL_POINTS: Record<Medal, number> = { gold: 3, silver: 2, bronze: 1 };
 

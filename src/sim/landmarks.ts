@@ -21,7 +21,7 @@ import { hasReachedRung } from './growthLadder';
 import { openFreeways, connectionTiles, connectionLocked } from './connections';
 
 /** What a landmark's site or the city lacks, as a refusal reason (commands/Command.ts FailReason; strings ui.toast.* and ui.hud.*). */
-export type LandmarkNeed = 'needsFreewayAccess' | 'needsFreewayJoined' | 'needsFreewayPointOpen' | 'needsHarbor' | 'needsPower' | 'needsPrimeLand' | 'needsServices';
+export type LandmarkNeed = 'needsGamesMedal' | 'needsFreewayAccess' | 'needsFreewayJoined' | 'needsFreewayPointOpen' | 'needsHarbor' | 'needsPower' | 'needsPrimeLand' | 'needsServices';
 
 const rows = (): Record<number, LandmarkRow> => BALANCE.landmarks.kinds;
 
@@ -32,6 +32,9 @@ export function isLandmarkKind(kind: number): boolean { return rows()[kind] !== 
 
 /** Every landmark kind, stubs too, lowest number first. */
 export function landmarkKinds(): number[] { return Object.keys(rows()).map(Number).sort((a, b) => a - b); }
+
+/** Whether landmark `kind` is one the player never places (its row's `given`): in no picker, never unlocked. */
+export function landmarkGiven(kind: number): boolean { return rows()[kind]?.given === true; }
 
 /** Whether landmark `kind` is in the game for every player (its row's `released`); the rest are ?debug=true only. UI only: the sim never asks. */
 export function landmarkReleased(kind: number): boolean { return rows()[kind]?.released === true; }
@@ -56,7 +59,7 @@ export function landmarkUnlockPopulation(kind: number): number {
 /** Whether the city may build the landmark `kind`: it is ready (not a stub) and the city has reached its rung. */
 export function landmarkUnlocked(world: World, kind: number): boolean {
   const row = rows()[kind];
-  return row !== undefined && row.ready && hasReachedRung(world, row.rung);
+  return row !== undefined && row.ready && !row.given && hasReachedRung(world, row.rung);
 }
 
 /** How many of landmark `kind` stand in the city. */
@@ -147,6 +150,7 @@ export function freewayAccessLack(world: World, tiles: readonly number[], within
 export function landmarkRefusal(world: World, kind: number, tiles: readonly number[]): 'alreadyBuilt' | LandmarkNeed | null {
   const row = rows()[kind];
   if (!row) return null;
+  if (row.given) return 'alreadyBuilt';   // never placed (PlaceBuildingCommand says 'locked' first)
   if (landmarkCount(world, kind) >= Math.max(1, row.max)) return 'alreadyBuilt';
   const needs = row.needs;
   if (!needs) return null;

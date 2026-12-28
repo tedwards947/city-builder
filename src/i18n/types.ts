@@ -545,6 +545,7 @@ export interface TranslationSchema {
       needsFreewayJoined: string;
       needsFreewayPointOpen: string;
       needsHarbor: string;
+      needsGamesMedal: string;
       needsPower: string;
       needsPrimeLand: string;
       needsServices: string;
@@ -594,6 +595,7 @@ export interface TranslationSchema {
       needsFreewayJoined: string;
       needsFreewayPointOpen: string;
       needsHarbor: string;
+      needsGamesMedal: string;
       needsPower: string;
       needsPrimeLand: string;
       needsServices: string;
@@ -773,6 +775,10 @@ export interface TranslationSchema {
       farmstead: string;
       museum: string;
       fairground: string;
+      aquatics: string;
+      arena: string;
+      village: string;
+      gamesMonument: string;
       stadium: string;
       sewageWorks: string;
       waterworks: string;
@@ -950,6 +956,10 @@ export interface TranslationSchema {
       farmstead: string;
       museum: string;
       fairground: string;
+      aquatics: string;
+      arena: string;
+      village: string;
+      gamesMonument: string;
       stadium: string;
       sewageWorks: string;
       waterworks: string;
@@ -1047,6 +1057,11 @@ export interface TranslationSchema {
     farmstead: string;
     museum: string;
     fairground: string;
+    aquaticsCenter: string;
+    arena: string;
+    athletesVillage: string;
+    villageHomes: string;
+    gamesMonument: string;
     stadium: string;
     sewageWorks: string;
     waterworks: string;
