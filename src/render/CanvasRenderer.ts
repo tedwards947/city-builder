@@ -27,6 +27,7 @@ import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, BUI
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { columnRises, hidesRoad, RISE_ROWS, standsOver } from './bigRise';
 import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise } from './inFront';
+import { LateDraws, OVER_LOTS, drawAround, type Rect } from './lateDraws';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
@@ -68,7 +69,7 @@ import { marathonCourse, marathonView } from './marathonView';
 import { drawMarathonRoute, flagTop } from './marathonRoute';
 import { drawRouteDraw } from './marathonDraw';
 import { drawFinishDrag } from './clay/marathonDrag';
-import { drawRaceFronts, drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
+import { drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
 import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
 import { drawWalkers, walkersShow } from './walkers';
@@ -304,8 +305,10 @@ export class CanvasRenderer {
   private _shipPaths = new WeakMap<readonly number[], { runs: Run[]; berth: Berth }>();
   /** The one big building faded because the pointer is behind it (its anchor), or −1. */
   private _fadedBig = -1;
-  /** Track and freeways are drawn over the lots this frame (not in the underground view): see _redrawInFront. */
-  private _late = false;
+  /** What is drawn after the buildings it lies among, and the buildings put back over it (render/lateDraws.ts). */
+  private readonly _late = new LateDraws();
+  /** The underground view: track and freeways lie over every building, and none is put back. */
+  private _underground = false;
   /** Each big building's rise by tile column (render/bigRise.ts), with the art and tile size it was measured at. */
   private readonly _rises = new Map<string, { epoch: number; tile: number; rises: number[] }>();
   /** Measuring one now: the airport is drawn with no planes, which would count as part of it. */
@@ -313,10 +316,7 @@ export class CanvasRenderer {
   /** What the spare canvas holds: the faded building of the frame at `now` (NaN: something else). */
   private _scratchOf = { now: NaN, anchor: -1, scale: 1 };
   private _scratch: HTMLCanvasElement | null = null;
-  /** Race day, zoomed out: towers in the cached layer to be put back over the barriers two or more rows behind them. */
-  private _raceTowers: { after: number; tx: number; ty: number; lots: number[] }[] = [];
   /** Lots whose markers / fire are drawn after every sprite: [tileIndex, sx, sy] triples. */
-  private readonly _inFront: { x0: number; x1: number; row: number; draw: () => void }[] = [];
   private _markerQueue: number[] = [];
   private _utilityQueue: number[] = [];
   private _fireQueue: number[] = [];
@@ -452,19 +452,21 @@ export class CanvasRenderer {
     this._lotHover = hoverTile; this._lowBuildings = options.lowBuildings === true;
     const marathon = underground ? null : marathonView(world), course = marathon?.phase === 'race' && raceShows(ts) ? marathonCourse(world, marathon) : null;
     this._race = marathon && course ? { course, wave: marathon.wave === true, crowd: marathon.crowd ?? 1, sec: gameClock(now, this._speed), tile: Math.ceil(ts), dpr: ctx.getTransform().a || 1 } : null;
-    this._late = !underground;
+    this._underground = underground;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
     // it) and its trains; then, in the underground view, the dimmed surface, subway track and its trains.
     {
       const ox = camera.worldToScreenX(Projection.tileToWorldX(0)), oy = camera.worldToScreenY(Projection.tileToWorldY(0)), b = bounds;
-      drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1);
-      this._drawSubwayRampShades(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
-      drawElevatedLayer(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
-      drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_ELEVATED);
-      drawElevatedIslandTops(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
-      drawFreeway(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1, now);   // freeway decks over everything below (render/freewayArt.ts)
-      if (!underground) this._redrawInFront(ctx, world, camera, ts);
+      this._late.add(OVER_LOTS, () => {
+        drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1);
+        this._drawSubwayRampShades(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
+        drawElevatedLayer(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
+        drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_ELEVATED);
+        drawElevatedIslandTops(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
+        drawFreeway(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1, now);   // freeway decks over everything below (render/freewayArt.ts)
+      });
+      this._late.flush(ctx, OVER_LOTS);   // and the buildings in front of them back over them
       // Capstone aircraft in the air or taxiing (clay/capstoneAnim.ts), above the buildings.
       drawCapstoneFlights(ctx, world, ox, oy, ts, now);
       if (underground) {
@@ -583,7 +585,7 @@ export class CanvasRenderer {
     beginBigLotFrame(clayTile, now);
     const clayEffects = this._clayEffects;
     clayEffects.length = 0;
-    this._inFront.length = 0;
+    this._late.begin();
     const markerQueue = this._markerQueue;
     const fireQueue = this._fireQueue;
     markerQueue.length = 0;
@@ -630,20 +632,17 @@ export class CanvasRenderer {
     };
     const fadedLots = this._fadedLots;
     this._fadedBig = this._bigBehindPointer(world, camera, now);
-    const drawLot = (la: number): void => {
+    /** A merged lot, from the tile the map draws it at. `shown`: the standing layer has it on screen already. */
+    const drawLot = (la: number, tile: number, shown = false): void => {
       const sh = la < 0 ? null : lotShape(world, la);
       if (!sh) return;
-      const W = world.grid.width, ax = la % W, ay = (la - ax) / W;
-      if (this._lotBehindPointer(world, la)) this._drawFadedLot(ctx, world, camera, ts, ax, ax + LOT_SIZE[sh].w - 1, ay, () => this._drawMergedLot(ctx, world, camera, la));
-      else this._drawMergedLot(ctx, world, camera, la);
-      if (!structured) return;
-      frontFix(ax, ax + LOT_SIZE[sh].w - 1, ay, ay + LOT_SIZE[sh].h - 1);
+      const W = world.grid.width, ax = la % W, ay = (la - ax) / W, draw = () => this._drawMergedLot(ctx, world, camera, la);
+      this._stand(ctx, world, camera, ts, ax, ax + LOT_SIZE[sh].w - 1, ay, tile, draw, shown, this._lotBehindPointer(world, la));
+      if (!shown) frontFix(ax, ax + LOT_SIZE[sh].w - 1, ay, ay + LOT_SIZE[sh].h - 1);
     };
     const drawBig = (anchor: number, kind: number): void => {
       const W = world.grid.width, ax = anchor % W, ay = (anchor - ax) / W, box = shapeBox(kind, world.buildingRotAt(anchor));
-      if (anchor === this._fadedBig) this._drawFadedLot(ctx, world, camera, ts, ax + box.minX, ax + box.maxX, ay + box.minY, () => this._drawBig(ctx, world, camera, anchor, kind, now));
-      else this._drawBigBuilding(ctx, world, camera, anchor, kind, now);
-      if (!structured) return;
+      this._stand(ctx, world, camera, ts, ax + box.minX, ax + box.maxX, ay + box.minY, anchor + box.drawDx + box.drawDy * W, () => this._drawBig(ctx, world, camera, anchor, kind, now), false, anchor === this._fadedBig);
       frontFix(ax + box.minX, ax + box.maxX, ay + box.minY, ay + box.maxY);
     };
 
@@ -657,7 +656,7 @@ export class CanvasRenderer {
     };
     for (let ty = bounds.y0; ty <= bounds.y1; ty++) {
       flushRun(ty - 1);
-      if (this._race) this._drawRaceFronts(ctx, world, camera, ty - 1);
+      this._late.flush(ctx, ty - 1);
       for (let tx = bounds.x0; tx <= bounds.x1; tx++) {
         const i = world.grid.idx(tx, ty);
 
@@ -712,11 +711,7 @@ export class CanvasRenderer {
         const big = building !== BUILDING_NONE && isLargeBuilding(building);
         if (big) {
           const anchor = world.buildingAnchorAt(i), box = shapeBox(building, world.buildingRotAt(anchor));
-          if (i === anchor + box.drawDx + box.drawDy * world.grid.width) {
-            drawBig(anchor, building);
-            const W = world.grid.width, ax = anchor % W, ay = (anchor - ax) / W;
-            this._noteInFront(world, ax + box.minX, ax + box.maxX, ay + box.minY, () => this._drawBig(ctx, world, camera, anchor, building, now));
-          }
+          if (i === anchor + box.drawDx + box.drawDy * world.grid.width) drawBig(anchor, building);
         }
         // A subway station's entrance (clay/rail.ts); its platform shows in the underground view.
         if ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) {
@@ -728,9 +723,7 @@ export class CanvasRenderer {
         if (lotQ === 3 || lotQ === 6 || lotQ === 8) {
           const la = world.lotAnchor(i);
           // In a cached chunk the lot is already on screen, unless it is faded (left out of the cache).
-          if (!cached || fadedLots.has(la)) drawLot(la);
-          const sh = la >= 0 ? lotShape(world, la) : null;
-          if (sh) { const W = world.grid.width, ax = la % W; this._noteInFront(world, ax, ax + (sh === 'tall' ? 0 : 1), (la - ax) / W, () => this._drawMergedLot(ctx, world, camera, la)); }
+          drawLot(la, i, cached && !fadedLots.has(la));
         }
         if (isLotAnchor(lotQ) && dev > 0) markerQueue.push(i, sxi, syi);
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
@@ -741,13 +734,12 @@ export class CanvasRenderer {
 
         if (clay && cached) {
           const look = building === BUILDING_NONE && !isAbandoned && world.layers.power[i] === 0 ? LOOK_NO_POWER : 0, v = visualVariant >> 3;
-          this._noteInFront(world, tx, tx, ty, () => drawClaySprite(ctx, clay, sxi, syi, clayTile, v, look));
+          this._stand(ctx, world, camera, ts, tx, tx, ty, i, () => drawClaySprite(ctx, clay, sxi, syi, clayTile, v, look), true);
         } else if (clay) {
           // The lot ID picks the design (low bits) and the ground tone (higher bits).
           // A lot without power shows it on the building itself (lights out).
-          const look = building === BUILDING_NONE && !isAbandoned && world.layers.power[i] === 0 ? LOOK_NO_POWER : 0;
-          drawClaySprite(ctx, clay, sxi, syi, clayTile, visualVariant >> 3, look);
-          { const v = visualVariant >> 3; this._noteInFront(world, tx, tx, ty, () => drawClaySprite(ctx, clay, sxi, syi, clayTile, v, look)); }
+          const look = building === BUILDING_NONE && !isAbandoned && world.layers.power[i] === 0 ? LOOK_NO_POWER : 0, v = visualVariant >> 3;
+          this._stand(ctx, world, camera, ts, tx, tx, ty, i, () => drawClaySprite(ctx, clay, sxi, syi, clayTile, v, look));
           if (building === BUILDING_NONE) {
             // The plot hides the chunk layer's status tints, so repeat them here.
             let tint: string | null = null;
@@ -803,7 +795,7 @@ export class CanvasRenderer {
           // People on its pavements and crossings (render/walkers.ts).
           if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, this._speed > 0)) count = Math.max(1, count);
           // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
-          if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), this._raceFrontAfter(world, camera, tx, ty, now, structured))) count = Math.max(1, count);
+          if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
           // Joined into runs along the row (one copy per run, not per tile: ENG3 counted ~1,550 a frame).
@@ -818,7 +810,7 @@ export class CanvasRenderer {
     }
 
     flushRun(bounds.y1);
-    if (this._race) this._drawRaceFronts(ctx, world, camera, bounds.y1 + 1);
+    this._late.flush(ctx, bounds.y1 + 1);
 
     // Merged lots whose bottom-left quarter is off screen but whose building is not (a tower reaches up).
     {
@@ -828,7 +820,7 @@ export class CanvasRenderer {
         if (tx >= bounds.x0 && tx <= bounds.x1 && ty <= bounds.y1) continue;   // drawn in the loop
         const i = ty * W + tx, q = world.layers.lot[i];
         // Cached, these are in the chunks they reach already; only a faded one is drawn.
-        if (q === 3 || q === 6 || q === 8) { const la = world.lotAnchor(i); if (!structured || fadedLots.has(la)) drawLot(la); }
+        if (q === 3 || q === 6 || q === 8) { const la = world.lotAnchor(i); drawLot(la, i, structured && !fadedLots.has(la)); }
       }
     }
 
@@ -840,7 +832,7 @@ export class CanvasRenderer {
       if (b.tx + box.maxX < bounds.x0 || b.tx + box.minX > bounds.x1 || b.ty + box.maxY < bounds.y0 || b.ty + box.minY > bounds.y1) continue;
       drawBig(world.grid.idx(b.tx, b.ty), b.kind);
     }
-    if (this._race) this._drawRaceFronts(ctx, world, camera, Infinity);
+    this._late.flush(ctx, OVER_LOTS - 1);
 
     // Smoke and steam from the one-tile sprites in cached chunks, from the list each chunk kept when it was drawn.
     if (structured && ts >= 10) {
@@ -981,30 +973,20 @@ export class CanvasRenderer {
    * seen and clicked.
    */
   /**
-   * Track, trains and freeways are drawn after the lots, so a tall building in front of them (south of them) would show
-   * them over its upper floors (owner saw elevated track across a tower, and a freeway across the Grand Hotel). Each
-   * building with one in the rows just behind it is noted here, and redrawn by _redrawInFront, clipped to it.
+   * Every building that stands goes through here: x0..x1 wide, its back row `row`, drawn by the map at `tile`. Track,
+   * trains and freeways are drawn after the lots, so a building in front of them would show them over its upper floors
+   * (owner saw elevated track across a tower, and a freeway across the Grand Hotel): it is put back over those parts.
+   * `shown`: on screen already, from the standing layer. `faded`: see-through, so those parts are left out at first.
    */
-  private _noteInFront(world: World, x0: number, x1: number, row: number, draw: () => void): void {
-    if (lateBehind(world, x0, x1, row)) this._inFront.push({ x0, x1, row, draw });
-  }
-
-  /** Redraws the noted buildings over the track, trains and freeways behind them, clipped to those tiles above the building's own front row. */
-  private _redrawInFront(ctx: CanvasRenderingContext2D, world: World, camera: Camera, ts: number): void {
-    if (this._inFront.length === 0) return;
-    for (const f of this._inFront) {
-      ctx.save(); ctx.beginPath();
-      for (const [x, y, w, h] of this._lateRects(world, camera, ts, f.x0, f.x1, f.row)) ctx.rect(x, y, w, h);
-      ctx.rect(0, 0, 0, 0);
-      ctx.clip();
-      f.draw();
-      ctx.restore();
-    }
+  private _stand(ctx: CanvasRenderingContext2D, world: World, camera: Camera, ts: number, x0: number, x1: number, row: number, tile: number, draw: () => void, shown = false, faded = false): void {
+    const over = !this._underground && lateBehind(world, x0, x1, row) ? this._lateRects(world, camera, ts, x0, x1, row) : null;
+    if (!shown) { if (over && faded) drawAround(ctx, over, draw); else draw(); }
+    if (over) this._late.putBack(OVER_LOTS, tile, over, draw);
   }
 
   /** The screen rectangles behind a building (x0..x1 wide, its back row `row`) where track, trains and freeways are drawn over it: whole pixels, none below its back row. */
-  private _lateRects(world: World, camera: Camera, ts: number, x0: number, x1: number, row: number): [number, number, number, number][] {
-    const W = world.grid.width, out: [number, number, number, number][] = [];
+  private _lateRects(world: World, camera: Camera, ts: number, x0: number, x1: number, row: number): Rect[] {
+    const W = world.grid.width, out: Rect[] = [];
     const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
     for (let r = Math.max(0, row - IN_FRONT_ROWS); r < row; r++) for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
       const up = Math.ceil(lateRise(world, r * W + x) * ts);
@@ -1015,19 +997,6 @@ export class CanvasRenderer {
     return out;
   }
 
-  /**
-   * Draws a faded building (x0..x1 wide, its back row `row`) in the lots pass, leaving out what _redrawInFront will
-   * draw over the track and freeways behind it: see-through, it must not be drawn twice in one place.
-   */
-  private _drawFadedLot(ctx: CanvasRenderingContext2D, world: World, camera: Camera, ts: number, x0: number, x1: number, row: number, draw: () => void): void {
-    ctx.save();
-    if (this._late && lateBehind(world, x0, x1, row)) for (const [x, y, w, h] of this._lateRects(world, camera, ts, x0, x1, row)) {
-      ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, 2e5); ctx.rect(x, y, w, h); ctx.clip('evenodd');
-    }
-    draw();
-    ctx.restore();
-  }
-
   /** A big building as this frame shows it: whole, or faded while the pointer is behind it. */
   private _drawBig(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {
     if (anchor !== this._fadedBig) { this._drawBigBuilding(ctx, world, camera, anchor, kind, now); return; }
@@ -1036,7 +1005,7 @@ export class CanvasRenderer {
     const x0 = Math.max(0, Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax + box.minX - 1)))), y0 = Math.max(0, Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay + box.minY - RISE_ROWS))));
     const w = Math.min(camera.viewportW, x0 + Math.ceil((box.maxX - box.minX + 5) * ts)) - x0, h = Math.min(camera.viewportH, Math.ceil(camera.worldToScreenY(Projection.tileToWorldY(ay + box.maxY + 2)))) - y0;
     if (w <= 0 || h <= 0) return;
-    // Once a frame: with a freeway behind it, it is shown in two parts (_drawFadedLot).
+    // Once a frame: with a freeway behind it, it is shown in two parts (_stand).
     const had = this._scratchOf, side = had.now === now && had.anchor === anchor && this._scratch ? { canvas: this._scratch, scale: had.scale }
       : this._drawAside(world, camera, anchor, kind, now, x0, y0, w, h, ctx.getTransform().a || 1);
     if (!side) return;
@@ -1110,14 +1079,14 @@ export class CanvasRenderer {
   }
 
   /**
-   * Race day: the row after which course tile (tx, ty)'s near pavement, gates and arch are drawn, over the low roofs in
-   * front of it. Null: something tall stands right in front, so they go under it at once. Anything tall further forward
-   * is drawn after that row, so it covers them by itself; but zoomed out the towers are in the cached layer, drawn
-   * already, so those are noted to be put back.
+   * How something standing on the near edge of street tile (tx, ty), like a marathon's barriers and arch, waits to be
+   * drawn over the low roofs in front of it. Null: something tall stands right in front, so it goes under that at once.
+   * Anything tall further forward is drawn after the row it waits for, so it covers it by itself; but zoomed out the
+   * towers are in the cached layer, drawn already, so those are put back.
    */
-  private _raceFrontAfter(world: World, camera: Camera, tx: number, ty: number, now: number, structured: boolean): number | null {
-    const W = world.grid.width, H = world.grid.height, L = world.layers;
-    if (ty + 1 >= H) return ty + 1;
+  private _waitsInFront(ctx: CanvasRenderingContext2D, world: World, camera: Camera, tx: number, ty: number, now: number, structured: boolean): ((draw: () => void) => void) | null {
+    const W = world.grid.width, H = world.grid.height, L = world.layers, wait = (after: number) => (draw: () => void): void => this._late.add(after, draw);
+    if (ty + 1 >= H) return wait(ty + 1);
     const i = (ty + 1) * W + tx, kind = L.building[i];
     if (L.lot[i] !== 0) return null;
     let after = ty + 1;
@@ -1127,35 +1096,17 @@ export class CanvasRenderer {
       after = Math.floor(anchor / W) + shapeBox(kind, world.buildingRotAt(anchor)).maxY;   // a low one: over its roof
     }
     if (structured) {
-      const lots: number[] = [];
-      for (let y = ty + 2; y <= Math.min(H - 1, ty + 1 + Math.ceil(MAX_LOT_RISE)); y++) {
-        const la = L.lot[y * W + tx] !== 0 ? world.lotAnchor(y * W + tx) : -1, shape = la >= 0 ? lotShape(world, la) : null;
-        if (!shape || lots.includes(la) || this._fadedLots.has(la)) continue;
-        if (this._lotRise(world, la, shape) > Math.floor(la / W) - ty - 1) lots.push(la);
-      }
-      if (lots.length > 0) this._raceTowers.push({ after, tx, ty, lots });
-    }
-    return after;
-  }
-
-  /** Race day: what waited for row `row`, then the cached towers standing in front of it. */
-  private _drawRaceFronts(ctx: CanvasRenderingContext2D, world: World, camera: Camera, row: number): void {
-    drawRaceFronts(row);
-    if (this._raceTowers.length === 0) return;
-    const due = this._raceTowers.filter((r) => r.after <= row);
-    if (due.length === 0) return;
-    this._raceTowers = this._raceTowers.filter((r) => r.after > row);
-    const at = new Map<number, { tx: number; ty: number }[]>();
-    for (const r of due) for (const la of r.lots) { const l = at.get(la); if (l) l.push(r); else at.set(la, [r]); }
-    const X = (tx: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx))), Y = (ty: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ty)));
-    for (const [la, tiles] of [...at].sort((a, b) => a[0] - b[0])) {
-      ctx.save(); ctx.beginPath();
       // As far as a tile's race art reaches past it (marathonArt PAD); the lot's back row is at least two below the tile.
-      for (const { tx, ty } of tiles) ctx.rect(X(tx - 1), Y(ty - 1), X(tx + 2) - X(tx - 1), Y(ty + 2) - Y(ty - 1));
-      ctx.clip();
-      this._drawMergedLot(ctx, world, camera, la);
-      ctx.restore();
+      const X = (x: number) => Math.floor(camera.worldToScreenX(Projection.tileToWorldX(x))), Y = (y: number) => Math.floor(camera.worldToScreenY(Projection.tileToWorldY(y)));
+      const reach: Rect = [X(tx - 1), Y(ty - 1), X(tx + 2) - X(tx - 1), Y(ty + 2) - Y(ty - 1)];
+      for (let y = ty + 2, had = -1; y <= Math.min(H - 1, ty + 1 + Math.ceil(MAX_LOT_RISE)); y++) {
+        const la = L.lot[y * W + tx] !== 0 ? world.lotAnchor(y * W + tx) : -1, shape = la >= 0 ? lotShape(world, la) : null;
+        if (!shape || la === had || this._fadedLots.has(la)) continue;
+        if (this._lotRise(world, la, shape) > Math.floor(la / W) - ty - 1) this._late.putBack(after, shape === 'wide' ? la + 1 : la + W, [reach], () => this._drawMergedLot(ctx, world, camera, la));
+        had = la;
+      }
     }
+    return wait(after);
   }
 
   private _drawMergedLot(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number): void {
