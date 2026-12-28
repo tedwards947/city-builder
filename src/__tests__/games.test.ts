@@ -7,9 +7,10 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, gamesResult, gamesSeats, sessionVenues } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { walkVenues } from '../sim/TrafficData';
+import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
 
 const FLOW = BALANCE.transit.flowInterval;
@@ -163,6 +164,15 @@ describe('the Herculean Games', () => {
     city();
     const pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!, arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
     expect(walkVenues(w).map((v) => v.gates)).toEqual([w.buildingAccessRoads(pool.tx, pool.ty), w.buildingAccessRoads(arena.tx, arena.ty)]);
+  });
+
+  it('a venue on a road the city does not reach is flagged for the card (not a target: it may still fill by train)', () => {
+    city({ arena: false });
+    for (let x = 40; x <= 50; x++) w.setRoad(x, 10, ROAD_STREET);
+    expect(w.placeBuilding(42, 6, BUILDING_ARENA)).toBe(true);
+    w.roadNetDirty = true; new NetworkSystem().update(w);   // the road networks, as each tick works them out
+    expect(venueJoinsCity(w, 'aquatics')).toBe(true);
+    expect(venueJoinsCity(w, 'arena')).toBe(false);
   });
 
   it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue', () => {

@@ -17,6 +17,7 @@ import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
 import { villageLacks, monumentMedal } from './gamesVenues';
+import { joinsTheCity } from './countyFair';
 import { trafficVolume, roadCapacity, setWalkVenues, type WalkVenue } from './TrafficData';
 import { eventSeats } from './eventDays';
 import {
@@ -67,6 +68,23 @@ export function gamesVenue(world: World, v: GamesVenue): { tiles: number[]; gate
   const { venue, roads } = venueOfKinds(world, kinds);
   if (!venue || roads.length === 0) return null;
   return { tiles: world.buildingTilesAt(venue.tx, venue.ty), gates: roads };
+}
+
+const joinCache = new WeakMap<World, { key: string; by: Map<GamesVenue, boolean> }>();
+/**
+ * Whether a venue's roads join the city's main road network (the fair's rule, countyFair joinsTheCity). Not a target:
+ * a venue on a road island can still fill by train (the rail city's stadium did, all walking in from its station), so
+ * the card warns instead ("No road from the city reaches the arena"). True for a venue not built.
+ */
+export function venueJoinsCity(world: World, v: GamesVenue): boolean {
+  const site = gamesVenue(world, v);
+  if (!site) return true;
+  const key = `${world.roadNetVersion}|${world.growthKey()}`;
+  let c = joinCache.get(world);
+  if (!c || c.key !== key) { c = { key, by: new Map() }; joinCache.set(world, c); }
+  let j = c.by.get(v);
+  if (j === undefined) { j = joinsTheCity(world, site.gates); c.by.set(v, j); }
+  return j;
 }
 
 /** What the village still needs (road, power, water, sewage, police, fire, school, hospital), or null with none built. */
@@ -141,9 +159,13 @@ function judgeVenues(world: World, tally: SessionTally): void {
     }
     const n = Math.max(1, site.gates.length);
     crowd += gCrowd / n; over += gOver / n;
-    let served = 0;
-    for (const g of site.gates) served += Math.min(field.doorLoad[g], field.doorCap[g]);
+    // Everyone at any of its gates, up to its places: train riders walking in arrive at the gate nearest the station,
+    // over that gate's share, while its other gates have room (ENG3's runs: a pool with a new station read 74% full
+    // gate by gate, 100% as a whole).
     const cap = seats * share;
+    let came = 0;
+    for (const g of site.gates) came += field.doorLoad[g];
+    const served = Math.min(came, cap);
     const vt: VenueTally = (tally.venues[v] ??= { crowd: 0, jammed: 0, passes: 0, seats: cap, fillMax: 0 });
     vt.crowd += crowd;
     vt.jammed += over * (1 - walkLift);
