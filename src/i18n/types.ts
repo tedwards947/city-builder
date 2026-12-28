@@ -350,6 +350,9 @@ export interface TranslationSchema {
         stuck: string;
         trains: string;
       };
+      daysLeftOne: string;
+      waitOne: string;
+      unpause: string;
     };
     /** The scoreboard over each venue of the Games (ui/gamesBoards.ts). */
     gamesBoard: { aquatics: string; arena: string; stadium: string; ok: string; jam: string; fill: string; /** The gauge's name, short: the headline above it already says "Streets jammed". */ jamGauge: string };
@@ -394,10 +397,10 @@ export interface TranslationSchema {
       draw: {
         start: string;
         resume: string;
-        intro: string;
-        help: string;
+        intro: string; introClick: string;
+        help: string; helpClick: string;
         length: string;
-        noLoop: string;
+        noLoop: string; noLoopClick: string;
         scenery: string;
         prize: string;
         prizeWhy: string;
@@ -419,9 +422,9 @@ export interface TranslationSchema {
           crossing: string;
           service: string;
           apart: string;
-          deadEnd: string;
+          deadEnd: string; deadEndClick: string;
           noFinish: string;
-          fewPoints: string;
+          fewPoints: string; fewPointsClick: string;
           noWay: string;
           crosses: string;
           thin: string;
@@ -445,6 +448,8 @@ export interface TranslationSchema {
         reach: string;
         way: string;
       };
+      daysLeftOne: string;
+      unpause: string;
     };
     games: {
       title: string;
@@ -537,6 +542,7 @@ export interface TranslationSchema {
       hasNoRoad: string;
       lastingWon: { first: string; better: string; same: string; worse: string };
       monumentFree: string;
+      unpause: string;
     };
     toast: {
       gamesBidTitle: string;
@@ -676,6 +682,8 @@ export interface TranslationSchema {
       noPoliticalCapital: string;
       roadLostRefused: string;
       roadLostRefusedOne: string;
+      siteClearFirst: string;
+      siteFillFirst: string;
     };
     hud: {
       tile: string;
@@ -717,6 +725,12 @@ export interface TranslationSchema {
       rezoneHome: string;
       roadLost: string;
       roadLostOne: string;
+      siteClear: string;
+      siteClearMoved: string;
+      siteClearMovedOne: string;
+      siteFill: string;
+      siteCannotConnection: string;
+      siteCannotEvent: string;
       rezoneShop: string;
       rezoneFactory: string;
       inDebt: string;
@@ -792,6 +806,7 @@ export interface TranslationSchema {
       metBody: string;
       missed: string;
       missedBody: string;
+      daysLeftOne: string;
     };
     unlocked: {
       title: string;

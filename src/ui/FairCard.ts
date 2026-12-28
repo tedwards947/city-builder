@@ -5,13 +5,14 @@
 //   Running    the day, visitors in against the places, residents stuck, and each day's medal so far.
 //   Done       the medal and what it brought (or "called off"), until its payoff runs out.
 
+import { realSeconds } from '../gameSpeed';
+import { againIn, breakLine, fairDaysLeft } from './fairStats';
 import type { World } from '../sim/World';
 import {
   bidBlocker, bidPcCost, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, visitorsShown, bigSessionOn,
   tallyShare, tallyStuck, tallyJam, tallyWalk, sessionSeats, biggestSessionSeats, lastingBonus, type Medal } from '../sim/bigEvents';
 import { t } from '../i18n';
 import { colorMedals } from './medalText';
-import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { BALANCE } from '../data/balance';
 import { COUNTY_FAIR, fairSiteOpen, fairReachShare, FAIR_REACH_WARN } from '../sim/countyFair';
@@ -97,13 +98,13 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'fair');
     if (why === null) button(t('ui.fair.bid'), act.bid);
-    else right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : why === 'running' ? t('ui.fair.afterMarathon') : t('ui.fair.blocked.' + why)));
+    else right.append(el('small', '', why === 'wait' ? againIn(repeatWaitDays(world, def)) : why === 'running' ? t('ui.fair.afterMarathon') : t('ui.fair.blocked.' + why)));
   } else if (e.phase === 'preparing') {
     for (const target of bigEventTargets(world) ?? []) line((target.done ? '✓ ' : '○ ') + t('ui.fair.target.' + target.key));
     line(t('ui.fair.walkHint', { n: BALANCE.leisure.event.walk.tiles }));
     line(t('ui.fair.lastDay', { n: roundVisitors(biggestSessionSeats(world, def)) }));
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
-    right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), t('ui.fair.daysLeft', { n: days })));
+    right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), fairDaysLeft(days)));
     // A fairground too far for most of the crowd: they set out but don't arrive in time.
     if (world.buildings.some((b) => def.venueKinds.includes(b.kind)) && fairReachShare(world) < FAIR_REACH_WARN) {
       line('⚠ ' + t('ui.fair.tooFar', { pct: pct(fairReachShare(world)) }));
@@ -120,11 +121,10 @@ export function fairCard(world: World, act: FairActions): HTMLElement | null {
       line(t('ui.fair.day', { n: e.session + 1, of: def.sessions.length }));
       line(t('ui.fair.visitors', { n: Math.round(visitorsShown(world)), seats: sessionSeats(world, def) }));
       line(t('ui.fair.stuck', { n: Math.round(tal.stuckNow) }));
-      const left = Math.max(0, Math.ceil((tal.start + def.sessions[e.session].ticks - world.tick) / 2));
+      const left = realSeconds(tal.start + def.sessions[e.session].ticks - world.tick);
       right.append(el('span', 'rq-days', t('ui.fair.secondsLeft', { n: left })));
     } else {
-      const wait = Math.max(0, Math.ceil((e.nextStart - world.tick) / 2));
-      line(wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.fair.break', { n: e.session + 1, s: wait }));
+      line(breakLine(world, e.session, e.nextStart));
       line(t('ui.fair.tomorrow', { n: roundVisitors(sessionSeats(world, def)) }));   // how many are coming next
     }
     const done = e.tallies.filter((x) => x.medal !== null);

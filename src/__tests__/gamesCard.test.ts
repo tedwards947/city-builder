@@ -3,7 +3,7 @@ import { BALANCE } from '../data/balance';
 // What the Herculean Games' card says (ui/gamesView.ts) in each state.
 
 import { describe, it, expect, afterAll } from 'vitest';
-import { deadlineWarning, setCardSpeed, gamesView, sessionWhy } from '../ui/gamesView';
+import { deadlineWarning, gamesView, sessionWhy } from '../ui/gamesView';
 import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
@@ -27,6 +27,8 @@ const tally = (stadium: { crowd: number; jammed: number; fill: number }, medal: 
 const preparing = (): BigEventState => ({ kind: 'games', phase: 'preparing', deadlineTick: 10_000, session: 0, tallies: [], medal: null }) as unknown as BigEventState;
 
 import { eventUi } from '../ui/events';
+
+import { setGameSpeed } from '../gameSpeed';
 
 describe('the Games card', () => {
   it('is only for a big city before a bid, and offers the bid', () => {
@@ -166,10 +168,10 @@ describe('the Games card', () => {
     const at = (days: number) => { w.bigEvent!.deadlineTick = w.tick + days * BALANCE.ticksPerDay; return deadlineWarning(w); };
     expect(at(76)).toBeNull();
     expect(at(75)).toContain(t('ui.games.venue.arena'));
-    setCardSpeed(() => 3);
+    setGameSpeed(() => 3);
     expect(at(200)).not.toBeNull();
     expect(at(230)).toBeNull();
-    setCardSpeed(() => 1);
+    setGameSpeed(() => 1);
   });
 
   it('called off: what was not ready, and when the city can bid again', () => {

@@ -14,6 +14,7 @@
 // The fans themselves are clay/stadiumCrowd.ts: in the seats and on the plaza. None walk the streets (owner: it
 // would clash with the traffic).
 
+import { realSeconds } from '../../gameSpeed';
 import { noteMotion, MOTION_FPS, LABEL_FPS, artImage } from '../frameReport';
 import {
   BUILDING_BIG_PARK, BUILDING_MID_PARK, BUILDING_MUSEUM, BUILDING_PLAZA, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, isStadiumKind, BUILDING_BEACH_PARK, BUILDING_LIDO,
@@ -77,7 +78,6 @@ const STANDS = { u: 0.5, v: 0.588, inU: 0.21, inV: 0.14, outU: 0.39, outV: 0.32 
 /** Set-up runs over the last this many ticks before kick-off (2 minutes at 1×). */
 const SETUP_TICKS = 240;
 /** Sim ticks a second at 1× speed (engine): the pin's countdown is in real time at 1×. */
-const TICKS_PER_SECOND = 2;
 
 /** How far into the current tick we are, 0–1, estimated from how long the last tick took (for smooth motion between ticks). */
 const smooth = { tick: -1, at: 0, dur: 500 };
@@ -92,7 +92,7 @@ function tickFraction(tick: number, now: number): number {
 /** The pin's words: "Kick-off in 12 min" / "Kick-off in 40 s" / "Game on!". */
 export function stadiumPinLabel(status: EventStatus): string {
   if (status.eventToday) return tr('ui.stadiumPin.live');
-  const s = Math.ceil(status.ticksToEvent / TICKS_PER_SECOND);
+  const s = realSeconds(status.ticksToEvent);
   return s >= 60 ? tr('ui.stadiumPin.inMin', { n: Math.ceil(s / 60) }) : tr('ui.stadiumPin.inSec', { n: Math.max(1, s) });
 }
 

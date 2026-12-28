@@ -8,12 +8,12 @@ import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_ST
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
 import { canSplit, splitToward, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
 import { monumentMedal } from '../sim/gamesVenues';
+import { gamePaused, realSeconds } from '../gameSpeed';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { t } from '../i18n';
 
 const G = BALANCE.games;
-const TICKS_PER_SECOND = 2;   // at 1×
 const pct = (x: number): string => Math.round(x * 100) + '%';
 // A share held against a limit is rounded away from it, so a miss never reads as a pass ("2% stuck, needs 2% or less"):
 // jam and residents stuck up, fill down.
@@ -74,12 +74,8 @@ export function gamesCardShown(world: World): boolean {
   return world.bigEvent?.kind === 'games' || (!world.tutorial && world.stats.population >= G.minPopulation);
 }
 
-/** The game's speed, for "about N min" (main.ts sets it). Paused counts as 1x. */
-let speedNow: () => number = () => 1;
-export function setCardSpeed(f: () => number): void { speedNow = f; }
-
 /** Real minutes `days` of game time take at the current speed. */
-const minutes = (days: number): number => Math.max(1, Math.round(days * BALANCE.ticksPerDay / (TICKS_PER_SECOND * Math.max(1, speedNow())) / 60));
+const minutes = (days: number): number => Math.max(1, Math.round(realSeconds(days * BALANCE.ticksPerDay) / 60));
 
 /** When the warning starts: this many days before the deadline, or this much real time, whichever comes first. */
 const WARN_DAYS = 75, WARN_SECONDS = 300;
@@ -87,7 +83,7 @@ const WARN_DAYS = 75, WARN_SECONDS = 300;
 /** Close to the deadline with something not ready: the words that say what, and what it costs. Null otherwise. */
 export function deadlineWarning(world: World): string | null {
   const r = gamesReadiness(world);
-  if (!r || r.daysLeft > Math.max(WARN_DAYS, Math.ceil(WARN_SECONDS * TICKS_PER_SECOND * Math.max(1, speedNow()) / BALANCE.ticksPerDay))) return null;
+  if (!r || (r.daysLeft > WARN_DAYS && realSeconds(r.daysLeft * BALANCE.ticksPerDay) > WARN_SECONDS)) return null;
   const missing = [...GAMES_VENUES, 'village' as const].filter((v) => r.lacks[v].length > 0);
   if (!missing.length) return null;
   return t(missing.length === 1 ? 'ui.games.warn.lateOne' : 'ui.games.warn.lateMany', { min: minutes(r.daysLeft), what: list(world, missing) });
@@ -303,7 +299,7 @@ export function gamesView(world: World): GamesView | null {
         line(t('ui.games.room')),
         ...(costs.stadium ? [line(t('ui.games.alsoStadium', { money: money(costs.stadium) }))] : []),
         line(t('ui.games.buildCost', { money: money(costs.all) })),
-        line(t('ui.games.prep', { days: def.prepDays, min: Math.round(def.prepDays * BALANCE.ticksPerDay / TICKS_PER_SECOND / 60) })),
+        line(t('ui.games.prep', { days: def.prepDays, min: minutes(def.prepDays) })),
         line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) })),
         ...warnings(world),
       ],
@@ -352,14 +348,15 @@ export function gamesView(world: World): GamesView | null {
       if (m !== 'gold' && stuck > max) lines.push({ text: '⚠ ' + t('ui.games.stuckNow', { pct: pct1Up(stuck), medal: medalWord(next), max: pct1(max) }), warn: true });
     }
     const trouble = sessionVenues(world, k).map(({ v }) => troubleLine(v, tally)).filter((x): x is GamesText => x !== null);
-    const left = Math.max(0, Math.ceil((tally.start + def.sessions[k].ticks - world.tick) / TICKS_PER_SECOND));
+    const left = realSeconds(tally.start + def.sessions[k].ticks - world.tick);
     return { lines, venues, after: [...trouble, ...after], time: t('ui.fair.secondsLeft', { n: left }) };
   }
 
   // A break (or the wait for the opening): what comes next, the one thing to do about it, then how the last one went.
-  const wait = Math.max(0, Math.ceil((e.nextStart - world.tick) / TICKS_PER_SECOND));
+  const wait = realSeconds(e.nextStart - world.tick);
   const where = sessionVenues(world, k).map((x) => venueName(x.v)).join(t('ui.games.and'));
-  const lines: GamesText[] = [{ text: wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.games.next', { name: sessionName(k), s: wait }), lead: true }];
+  const next = wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : wait === 0 && gamePaused() ? t('ui.games.unpause', { name: sessionName(k) }) : t('ui.games.next', { name: sessionName(k), s: wait });
+  const lines: GamesText[] = [{ text: next, lead: true }];
   if (where) lines.push(line(t('ui.games.where', { venues: where, n: num(sessionSeats(world, def, k)) })));
   // Homes cut off by a removed road, where that was most of who was stuck: still to be put right before the next one.
   const cut = e.tallies[k - 1];

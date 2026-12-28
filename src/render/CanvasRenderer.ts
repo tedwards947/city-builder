@@ -199,6 +199,8 @@ export interface PcTag {
   ok: boolean;
   /** A second line, e.g. why the action is refused. */
   note?: string;
+  /** A third line, under the note and in its colour. */
+  note2?: string;
   /** The note is a warning about something still allowed: drawn in amber. */
   warn?: boolean;
   /** The note is good news: drawn in green. */
@@ -546,12 +548,14 @@ export class CanvasRenderer {
     if (options.seatView) this._drawSeatView(ctx, world, camera, bounds, ts, reachInView ? { kind: options.seatView.kind, gained: [] } : options.seatView);
     // The key and the price tag go over the washes, so both stay readable.
     if (overlay !== 'none') this._drawOverlayLegend(ctx, world, overlay, camera.viewportW - legendPlace.clear, camera.viewportH - legendPlace.lift);
-    if (pcPreview !== null) this._drawPcPreview(ctx, camera, ts, pcPreview);
+    // A building's tag waits until its ghost is drawn (below): a large ghost's wash would cover it.
+    if (pcPreview !== null) this._drawPcPreview(ctx, camera, ts, pcPreview, !pcPreview.building);
     if (roadPreview !== null) this._drawRoadPreview(ctx, world, camera, ts, roadPreview);
     if (zonePreview !== null) this._drawZonePreview(ctx, camera, ts, zonePreview);
     if (landscape !== null) this._drawLandscapePreview(ctx, world, camera, ts, landscape);
     drawConnectionHints(ctx, world, ox0, oy0, ts, now, tool === 'highway' ? 'highway' : tool === 'rail' ? 'rail' : tool === 'freeway' ? 'freeway' : null);
     if (hoverTile && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) this._drawHover(ctx, world, camera, ts, hoverTile, tool, pcPreview !== null && !pcPreview.ok, pcPreview?.warning === true);
+    if (pcPreview?.building) this._drawPcTag(ctx, camera, ts, pcPreview);
 
     const tlsx = camera.worldToScreenX(0);
     const tlsy = camera.worldToScreenY(0);
@@ -1693,8 +1697,9 @@ export class CanvasRenderer {
     const wUpkeep = upkeep ? ctx.measureText(upkeep).width : 0;
     const note = pc?.note ?? '';
     ctx.font = SMALL;
-    const wNote = note ? ctx.measureText(note).width : 0;
-    const w = Math.max(wLabel + wPc + wUpkeep, wNote), bare = !label && !pcText && !upkeep, h = note && !bare ? 34 : 20;   // bare: a note with no price, on one line
+    const note2 = note ? pc?.note2 ?? '' : '';
+    const wNote = note ? Math.max(ctx.measureText(note).width, note2 ? ctx.measureText(note2).width : 0) : 0;
+    const w = Math.max(wLabel + wPc + wUpkeep, wNote), bare = !label && !pcText && !upkeep, h = (note && !bare ? 34 : 20) + (note2 ? 13 : 0);   // bare: a note with no price, on one line
     // Kept on screen: near the right edge (a phone, a long tag) it slides left over the ghost rather than off the edge.
     if (x + w + 9 > camera.viewportW) x = Math.max(9, camera.viewportW - 9 - w);
     // On a touch screen the finger covers the tile: the tag sits just above it, centred, where it can be read.
@@ -1725,6 +1730,7 @@ export class CanvasRenderer {
       ctx.font = SMALL;
       ctx.fillStyle = pc?.warn ? '#ffd166' : pc?.good ? '#9fe89f' : pc && !pc.ok ? '#ffb4a8' : '#9ab';   // a refusal reads in light red
       ctx.fillText(note, x, y + (bare ? 0 : 15));
+      if (note2) ctx.fillText(note2, x, y + (bare ? 0 : 15) + 13);
     }
   }
 
@@ -1734,7 +1740,7 @@ export class CanvasRenderer {
    * stepped outlines (manhattan distance, like service coverage): solid where
    * homes mind most, then dashed, then dotted. The price goes in the tag.
    */
-  private _drawPcPreview(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, preview: PcPreview): void {
+  private _drawPcPreview(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, preview: PcPreview, tag = true): void {
     const { at, rings, tints, ok } = preview;
     const X = (tx: number) => Math.round(camera.worldToScreenX(Projection.tileToWorldX(tx)));
     const Y = (ty: number) => Math.round(camera.worldToScreenY(Projection.tileToWorldY(ty)));
@@ -1771,8 +1777,13 @@ export class CanvasRenderer {
       ctx.stroke();
     });
     ctx.setLineDash([]);
+    if (tag) this._drawPcTag(ctx, camera, ts, preview);
+  }
+
+  /** The price tag of a PC preview: money, political capital and the lines under them. */
+  private _drawPcTag(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, preview: PcPreview): void {
     if (preview.label || preview.money || preview.note) {
-      this._drawPriceTag(ctx, camera, ts, at, preview.money ?? '', true, { text: preview.label, ok, note: preview.note, warn: preview.warning, good: preview.good, upkeep: preview.upkeep });
+      this._drawPriceTag(ctx, camera, ts, preview.at, preview.money ?? '', true, { text: preview.label, ok: preview.ok, note: preview.note, note2: preview.note2, warn: preview.warning, good: preview.good, upkeep: preview.upkeep });
     }
   }
 

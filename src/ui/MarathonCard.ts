@@ -8,12 +8,13 @@
 //              scoreboard's lines, and held up and crossing as information.
 //   Done       the result line and, short of gold, what cost the medal.
 
+import { againIn } from './fairStats';
 import type { World } from '../sim/World';
 import { bidBlocker, bidPcCost, bigEventDebug, bigEventDef, bigEventTargets, readyToStart, repeatWaitDays, bigSessionOn, lastingBonus, type Medal } from '../sim/bigEvents';
 import { MARATHON, drawnPrize, canMoveFinish, cityHasStations, finishIndex, finishPreview, finishTile, finishDragAt, type FinishPreview } from '../sim/marathon';
-import { marathonStats, realMinutes } from './marathonStats';
+import { marathonStats, raceDaysLeft } from './marathonStats';
 import { draftPoints, drawnRoute } from '../sim/marathonDraw';
-import { drawWhy } from './MarathonDrawBar';
+import { drawWhy, drawWords } from './MarathonDrawBar';
 import { t } from '../i18n';
 import { colorMedals } from './medalText';
 import { pcAmount } from './pcFormat';
@@ -136,10 +137,10 @@ export function marathonCard(world: World, act: MarathonActions): HTMLElement | 
     line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) }));
     const why = bidBlocker(world, 'marathon');
     if (why !== null && why !== 'money' && why !== 'pc') {
-      right.append(el('small', '', why === 'wait' ? t('ui.fair.wait', { n: repeatWaitDays(world, def) }) : why === 'running' ? t('ui.marathon.afterFair') : t('ui.fair.blocked.' + why)));
+      right.append(el('small', '', why === 'wait' ? againIn(repeatWaitDays(world, def)) : why === 'running' ? t('ui.marathon.afterFair') : t('ui.fair.blocked.' + why)));
     } else {
       // The route is drawn on the map; a draft already begun is summed up here.
-      line(t('ui.marathon.draw.intro'));
+      line(drawWords('intro'));
       const r = drawnRoute(world), p = drawnPrize(r);
       if (r && p && r.tiles.length > 1) line(t('ui.marathon.draw.summary', { n: r.length, size: t('ui.marathon.size.' + (r.size ?? 'short')), x: p.total.toFixed(2) }) + (r.ok ? '' : ' ⚠ ' + drawWhy(r.refusal ?? 'noWay')));
       button(right, t(draftPoints(world).length > 0 ? 'ui.marathon.draw.resume' : 'ui.marathon.draw.start'), act.draw);
@@ -150,7 +151,7 @@ export function marathonCard(world: World, act: MarathonActions): HTMLElement | 
     line(t('ui.marathon.hint') + (rail ? ' ' + t('ui.marathon.rail') : ''));
     finishPart();
     const days = Math.max(0, Math.ceil((e.deadlineTick - world.tick) / BALANCE.ticksPerDay));
-    right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), t('ui.marathon.daysLeft', { n: days, min: realMinutes(days) })));
+    right.append(el('span', 'rq-days' + (days < 7 ? ' soon' : ''), raceDaysLeft(days)));
     button(right, t('ui.marathon.start'), act.start, readyToStart(world));
   } else if (e.phase === 'running') {
     // The scoreboard's lines (ui/marathonStats.ts): the wave or the break, the crowd, who is held up, the score so far.

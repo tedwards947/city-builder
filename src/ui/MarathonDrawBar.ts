@@ -22,9 +22,14 @@ export interface MarathonDrawActions {
 const pct = (x: number) => (x < 0.01 && x > 0 ? '<1' : Math.round(x * 100)) + '%';
 const mult = (x: number) => x.toFixed(2);
 
+/** Said to a finger ("Tap") or to a mouse ("Click"). */
+const mouse = (): boolean => typeof document !== 'undefined' && !document.body.classList.contains('hud-touch');
+export const drawWords = (key: 'intro' | 'help' | 'noLoop'): string => t(mouse() ? `ui.marathon.draw.${key}Click` : `ui.marathon.draw.${key}`);
+
 /** The words for a refusal. */
 export function drawWhy(r: DrawRefusal | 'full'): string {
-  return t('ui.marathon.draw.why.' + r, { min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax });
+  const key = mouse() && (r === 'deadEnd' || r === 'fewPoints') ? r + 'Click' : r;
+  return t('ui.marathon.draw.why.' + key, { min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax });
 }
 
 /** A string that changes whenever the bar would draw differently. */
@@ -53,9 +58,9 @@ export function drawBar(world: World, act: MarathonDrawActions, look: DrawBarLoo
   const line = (s: string, cls = '') => box.appendChild(el('div', 'mara-draw-line' + (cls ? ' ' + cls : ''), s));
   const r = drawnRoute(world), pts = draftPoints(world);
   // How to draw: in full before the first point, then the one line on moving and removing (less to read on a phone).
-  if (pts.length === 0) line(t('ui.marathon.draw.intro'));
-  else line(t('ui.marathon.draw.help'), 'mara-draw-help');
-  if (!r || r.tiles.length < 2 || r.refusal === 'fewPoints') line(t('ui.marathon.draw.noLoop'));
+  if (pts.length === 0) line(drawWords('intro'));
+  else line(drawWords('help'), 'mara-draw-help');
+  if (!r || r.tiles.length < 2 || r.refusal === 'fewPoints') line(drawWords('noLoop'));
   else {
     line(t('ui.marathon.draw.length', { n: r.length, size: t('ui.marathon.size.' + (r.size ?? 'short')), min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax }));
     line(t('ui.marathon.draw.scenery', { nice: pct(r.scenic.length / Math.max(1, r.length)), works: pct(r.industrial.length / Math.max(1, r.length)) }));
@@ -89,15 +94,15 @@ function slimBar(world: World, act: MarathonDrawActions, details: boolean): HTML
   const r = drawnRoute(world), pts = draftPoints(world), p = drawnPrize(r);
   const loop = r && r.tiles.length > 1 && r.refusal !== 'fewPoints';
   // Line 1: what the loop is (before the first point, how to start).
-  if (pts.length === 0) line(t('ui.marathon.draw.intro'));
-  else if (!loop) line(t('ui.marathon.draw.noLoop'));
+  if (pts.length === 0) line(drawWords('intro'));
+  else if (!loop) line(drawWords('noLoop'));
   else line(t('ui.marathon.draw.slim', { n: r!.length, size: t('ui.marathon.size.' + (r!.size ?? 'short')), x: p ? mult(p.total) : '–' }));
   // Line 2: why not, or ready.
   const why = bidBlocker(world, 'marathon');
   if (r && !r.ok && r.refusal && r.refusal !== 'fewPoints') line('⚠ ' + drawWhy(r.refusal), 'mara-draw-why');
   else if (r?.ok) line(why === null ? t('ui.marathon.draw.ready') : t('ui.fair.blocked.' + why));
   if (details) {
-    if (pts.length > 0) line(t('ui.marathon.draw.help'), 'mara-draw-help');
+    if (pts.length > 0) line(drawWords('help'), 'mara-draw-help');
     if (loop) {
       line(t('ui.marathon.draw.length', { n: r!.length, size: t('ui.marathon.size.' + (r!.size ?? 'short')), min: MARATHON_DRAW.lengthMin, max: MARATHON_DRAW.lengthMax }), 'mara-draw-help');
       line(t('ui.marathon.draw.scenery', { nice: pct(r!.scenic.length / Math.max(1, r!.length)), works: pct(r!.industrial.length / Math.max(1, r!.length)) }), 'mara-draw-help');
