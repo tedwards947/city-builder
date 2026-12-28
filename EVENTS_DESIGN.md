@@ -61,7 +61,7 @@ Times are at 1×; at 3× they take a third as long.
 
 **The bid:** 30% of the PC cap, plus about $20 per resident ($2M at 100k, $3M at 150k).
 
-**Build within 2 game years:**
+**Build within 1 game year** (24 minutes at 1×; the owner, 2026-12-28: rules in docs/GAMES_DESIGN.md). The player can open the Games as soon as every venue stands and the village is ready:
 
 | Venue | Size | Used for | Afterwards |
 |---|---|---|---|
@@ -84,11 +84,13 @@ The new venues need about 84 tiles of land. That means annexing a plot or cleari
 3. **Finals:** the same two, bigger, with visitors arriving by freeway, rail and air.
 4. **Closing ceremony:** the main stadium, at its busiest.
 
-The bigger sessions add visitors arriving from outside the city by rail, freeway and air. They don't add seats beyond what each venue has: at 1.5–2 times the stadium's seats, the old jam comes back.
+The bigger sessions add visitors arriving from outside the city by rail, freeway and air. Crowds (owner, 2026-12-28): the opening is 0.7 × the stadium's own seats, then ×1.1, ×1.65 and ×2 of that, the middle two split 55/45 between the pool and the arena (at 100k: 875, 960, 1,445, 1,750).
+
+**In each break** the player can move the next session's tickets between the pool and the arena, up to 80/20. Trains lift at most half of a jam.
 
 Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 
-**Medals:** each session earns gold, silver or bronze, and they add up to the city's result.
+**Medals:** each session earns gold (3 points), silver (2) or bronze (1), and they add up to the city's result: gold needs 11 points or more (at most one silver), silver 6 or more.
 
 **Reward:**
 - A **permanent monument** only host cities can have: a small domed temple like Rome's Pantheon, with a gold, silver or bronze dome to match the result.
@@ -97,7 +99,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 - The village becomes a real neighborhood, and the pool and arena stay.
 - A line in the city's history: "Host of the 1919 Herculean Games".
 
-**If it isn't ready:** a missing venue doesn't cancel the Games. Its sessions are skipped, and the best possible result drops one medal per missing venue. With no stadium either, the Games are called off, and the bid isn't refunded.
+**If it isn't ready:** a missing venue doesn't cancel the Games. Its part of each session is skipped, and the best possible result drops one medal per missing venue. A village that isn't ready at the deadline counts as missing. With no stadium either, the Games are called off, and the bid isn't refunded.
 
 **Again:** after 4 game years (about 1½ hours). The pool and arena can be reused; a new village is needed.
 
