@@ -15,6 +15,9 @@ import { isLeisureKind, buildingUnlocked } from '../sim/leisure';
 import { isLandmarkKind, landmarkUnlocked, landmarkKinds, landmarkReleased } from '../sim/landmarks';
 import { landmarkResidents, landmarkOccupancy } from '../sim/landmarkCapacity';
 import { gamesVillage, villageLacks, openVillage, villageHomes, awardMonument, monumentMedal, gamesMonument, villageLook, isGamesKind } from '../sim/gamesVenues';
+import { decodeSaveFile } from '../persistence/SaveFile';
+import { startSim } from '../balance/world';
+import { lastingBonus, bigEventPcMult, bigEventShopMult, bigEventSpendingMult, bigEventLift, lastingLiftAt } from '../sim/bigEvents';
 import { landWorld } from './pcTestWorld';
 
 const SIZES: [number, number, number][] = [[BUILDING_AQUATICS, 5, 4], [BUILDING_ARENA, 4, 4], [BUILDING_VILLAGE, 8, 6], [BUILDING_GAMES_MONUMENT, 2, 2]];
@@ -198,5 +201,28 @@ describe('the monument', () => {
     const second = new PlaceBuildingCommand(30, 31, BUILDING_GAMES_MONUMENT);
     expect(h.run(second)).toBe(false);
     expect(second.failReason).toBe('alreadyBuilt');
+  });
+});
+
+describe('a Games medal in the log, with no Games event defined yet', () => {
+  it('gives no bonus of any kind and the city runs exactly as without it', () => {
+    const text = Object.values(import.meta.glob('../../cities/smallercity.citysave.json', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)[0];
+    const run = (medal: boolean) => {
+      const world = deserialize(decodeSaveFile(text).snapshot), sim = startSim(world);
+      if (medal) awardMonument(world, 'gold');
+      for (let k = 0; k < 80; k++) sim.tick();
+      return world;
+    };
+    const a = run(false), b = run(true);
+    expect(lastingBonus(b, 'games')).toBeNull();
+    expect(bigEventPcMult(b)).toBe(1);
+    expect(bigEventShopMult(b)).toBe(1);
+    expect(bigEventSpendingMult(b)).toBe(1);
+    expect(bigEventLift(b)).toBeNull();
+    expect(lastingLiftAt(b, 10, 10)).toBeNull();
+    expect(b.budget.money).toBe(a.budget.money);
+    expect(b.budget.politicalCapital).toBe(a.budget.politicalCapital);
+    expect(b.stats.population).toBe(a.stats.population);
+    expect(Array.from(b.layers.landValue)).toEqual(Array.from(a.layers.landValue));
   });
 });
