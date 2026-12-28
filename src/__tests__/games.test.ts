@@ -610,7 +610,7 @@ describe('the Herculean Games', () => {
     startBigEvent(w);
     run(at(S.finals) + len(S.finals));
     // Finals night: the pool fills from the homes round it, and those it turns away fill the stadium further on.
-    // (This town's whole crowd fits at those two, so nobody goes on to the arena at the far end.)
+    // (The arena, furthest, gets none here: a fan has two tries, and the second ends at the stadium.)
     const s = venueStats(w.bigEvent!.tallies[S.finals]);
     expect(s.aquatics!.fill).toBeGreaterThan(0.5);
     expect(s.stadium!.fill).toBeGreaterThan(0.5);
