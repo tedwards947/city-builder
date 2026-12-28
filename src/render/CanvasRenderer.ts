@@ -12,7 +12,8 @@ import { drawLandmarkArt } from './clay/landmarkArt';
 import { drawGamesBuilding } from './clay/gamesArt';
 import { venueArtLoaded } from './clay/venueSprites';
 import { drawFairground } from './clay/fairArt';
-import { drawFairPin, keepFairPin } from './clay/fairPin';
+import { drawFairPin, keepFairPin, keepGamesPin } from './clay/fairPin';
+import { stadiumStatus } from './clay/gamesCrowd';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
 import { drawViewHighlight } from './viewHighlight';
 import { drawFireArrow, drillFireTile, fireArrowAt } from './fireArrow';
@@ -22,7 +23,6 @@ import { drawLeisureBuilding, drawLeisurePins } from './clay/leisureArt';
 import { drawCapstone, isCapstoneArt } from './clay/capstoneArt';
 import { drawCapstoneFlights } from './clay/capstoneAnim';
 import { isLeisureKind } from '../sim/leisure';
-import { eventStatus } from '../sim/eventDays';
 import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
 import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, BUILDING_FAIRGROUND, isSeaportKind, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
@@ -1204,8 +1204,9 @@ export class CanvasRenderer {
     if (drawGamesBuilding(ctx, world, kind, anchor, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now, this._speed)) return;
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
     if (isLeisureKind(kind)) {
-      const tile = camera.zoom * TILE_SIZE, status = isStadiumKind(kind) ? eventStatus(world) : null;   // exact: see the merged lots
-      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, tile, now, status, world.tick, this._speed)) return;
+      const tile = camera.zoom * TILE_SIZE, stadium = isStadiumKind(kind) ? stadiumStatus(world) : null, L = X(ax + box.minX), T = Y(ay + box.minY);   // exact: see the merged lots
+      if (stadium) keepGamesPin(world, 'stadium', L + n * tile / 2, T - tile * 0.5, tile);
+      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], L, T, n, box.maxY - box.minY + 1, tile, now, stadium?.status ?? null, world.tick, this._speed, stadium?.ceremony)) return;
     }
     // A landmark's painted art (clay/landmarkArt.ts); one with none yet keeps its placeholder block.
     if (drawLandmarkArt(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, camera.zoom * TILE_SIZE)) return;

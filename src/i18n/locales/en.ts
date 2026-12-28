@@ -467,6 +467,7 @@ export const en: TranslationSchema = {
         trains: "The trains were full. A second line to the fairground would carry more.",
       },
     },
+    gamesBoard: { aquatics: "Aquatics center", arena: "Arena", stadium: "Stadium", ok: "Going well", jam: "Streets jammed", fill: "Too few getting in", jamGauge: "Jam" },
     marathon: {
       title: "Marathon",
       afterFair: "Waiting for the fair to end.",

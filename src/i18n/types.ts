@@ -351,6 +351,8 @@ export interface TranslationSchema {
         trains: string;
       };
     };
+    /** The scoreboard over each venue of the Games (ui/gamesBoards.ts). */
+    gamesBoard: { aquatics: string; arena: string; stadium: string; ok: string; jam: string; fill: string; /** The gauge's name, short: the headline above it already says "Streets jammed". */ jamGauge: string };
     marathon: {
       title: string;
       afterFair: string;
