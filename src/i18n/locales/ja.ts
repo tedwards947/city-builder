@@ -596,7 +596,13 @@ export const ja: DeepPartial<TranslationSchema> = {
         s4: "閉会式",
       },
       best: "まだ狙える最高：{medal}",
-      bestNow: "今開幕すると最高でも{medal}",
+      bestLate: "{what}が期限に間に合わないと、最高でも{medal}です。",
+      bestLateMany: "足りない建物が期限に間に合わないと、最高でも{medal}です。",
+      late: {
+        aquatics: "水泳センター",
+        arena: "アリーナ",
+        village: "選手村",
+      },
       noStadium: "スタジアムがないと競技会は中止になります。",
       trains: "電車が減らせる会場の渋滞は、多くても半分まで。",
       now: "{n}/{of}：{name}",
@@ -633,13 +639,14 @@ export const ja: DeepPartial<TranslationSchema> = {
       buildCost: "建物は合計{money}。",
       showVenue: {
         stadium: "スタジアムを見る",
-        aquatics: "プールを見る",
+        aquatics: "水泳センターを見る",
         arena: "アリーナを見る",
       },
       trouble: {
         fill: "{venue}：入れる人が少なすぎます。",
         jam: "{venue}：道が渋滞しています。",
       },
+      lastLine: "{medal}。{why}",
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",

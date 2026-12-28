@@ -594,7 +594,13 @@ export const en: TranslationSchema = {
         s4: "Closing",
       },
       best: "Best still possible: {medal}",
-      bestNow: "Opened now, the best would be {medal}",
+      bestLate: "If {what} isn't ready in time, the best you can get is {medal}.",
+      bestLateMany: "If what's missing isn't ready in time, the best you can get is {medal}.",
+      late: {
+        aquatics: "the aquatics center",
+        arena: "the arena",
+        village: "the village",
+      },
       noStadium: "No stadium: the Games would be called off.",
       trains: "Trains can lift at most half of a venue's jam.",
       now: "{n} of {of}: {name}",
@@ -631,13 +637,14 @@ export const en: TranslationSchema = {
       buildCost: "Buildings: {money} in all.",
       showVenue: {
         stadium: "Show the stadium",
-        aquatics: "Show the pool",
+        aquatics: "Show the aquatics center",
         arena: "Show the arena",
       },
       trouble: {
         fill: "{venue}: too few are getting in.",
         jam: "{venue}: the streets are jammed.",
       },
+      lastLine: "{medal}. {why}",
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",

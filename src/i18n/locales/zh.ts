@@ -783,7 +783,13 @@ export const zh: DeepPartial<TranslationSchema> = {
         s4: "闭幕式",
       },
       best: "仍可争取：{medal}",
-      bestNow: "现在开幕，最好只能是{medal}",
+      bestLate: "如果{what}没能按时完工，最好只能拿到{medal}。",
+      bestLateMany: "如果缺的建筑没能按时完工，最好只能拿到{medal}。",
+      late: {
+        aquatics: "水上中心",
+        arena: "体育馆",
+        village: "运动员村",
+      },
       noStadium: "没有足球场：运动会将被取消。",
       trains: "列车最多只能缓解场馆一半的拥堵。",
       now: "第 {n}/{of} 场：{name}",
@@ -820,13 +826,14 @@ export const zh: DeepPartial<TranslationSchema> = {
       buildCost: "建筑总价：{money}。",
       showVenue: {
         stadium: "查看足球场",
-        aquatics: "查看泳池",
+        aquatics: "查看水上中心",
         arena: "查看体育馆",
       },
       trouble: {
         fill: "{venue}：入场的观众太少。",
         jam: "{venue}：街道堵住了。",
       },
+      lastLine: "{medal}。{why}",
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",

@@ -102,14 +102,18 @@ function checks(world: World): NonNullable<GamesView['checks']> {
   return out;
 }
 
+/** Which of the pool, the arena and the village is the one not ready (the list runs stadium first). */
+const lateOne = (list: NonNullable<GamesView['checks']>): string => ['aquatics', 'arena', 'village'][list.slice(1).findIndex((c) => !c.done)];
+
 /** The best result still possible: gold in every session to come, less a medal per missing venue. */
 function bestLine(medals: readonly Medal[], sessions: number, missing: number): GamesText {
   const best = gamesResult([...medals, ...Array<Medal>(Math.max(0, sessions - medals.length)).fill('gold')], missing);
   return { text: t('ui.games.best', { medal: medalWord(best) }), medals: [best] };
 }
 
-const soFar = (tallies: readonly SessionTally[]): GamesText | null => {
-  const done = tallies.map((x, k) => ({ k, m: x.medal })).filter((x): x is { k: number; m: Medal } => x.m !== null);
+/** The medals won, leaving out session `skip` (one the card already names). */
+const soFar = (tallies: readonly SessionTally[], skip = -1): GamesText | null => {
+  const done = tallies.map((x, k) => ({ k, m: x.medal })).filter((x): x is { k: number; m: Medal } => x.m !== null && x.k !== skip);
   return done.length ? { text: done.map((x) => t('ui.games.sessionMedal', { name: sessionName(x.k), medal: medalWord(x.m) })).join(' · '), medals: done.map((x) => x.m) } : null;
 };
 
@@ -207,7 +211,7 @@ export function gamesView(world: World): GamesView | null {
       after: [
         !stadium ? line('⚠ ' + t('ui.games.noStadium'))
           : missing === 0 ? { text: t('ui.games.best', { medal: medalWord(best) }), medals: [best] }
-            : { text: t('ui.games.bestNow', { medal: medalWord(best) }), medals: [best] },
+            : { text: missing === 1 ? t('ui.games.bestLate', { what: t('ui.games.late.' + lateOne(list)), medal: medalWord(best) }) : t('ui.games.bestLateMany', { medal: medalWord(best) }), medals: [best] },
         line(t('ui.games.trains')),
       ],
       time: t('ui.games.daysLeft', { n: days }),
@@ -246,7 +250,9 @@ export function gamesView(world: World): GamesView | null {
   const h = hint(world, e.tallies, k), at = sessionVenues(world, k)[0];
   if (h) lines.push(h);
   const last = k > 0 ? e.tallies[k - 1] : null;
-  if (last?.medal) lines.push({ text: t('ui.games.sessionMedal', { name: sessionName(k - 1), medal: medalWord(last.medal) }) + '. ' + sessionWhy(last).text, medals: [last.medal] });
+  if (last?.medal) lines.push({ text: t('ui.games.lastLine', { medal: t('ui.games.sessionMedal', { name: sessionName(k - 1), medal: medalWord(last.medal) }), why: sessionWhy(last).text }), medals: [last.medal] });
+  // The last session is named above: the medals line has the ones before it.
+  const earlier = soFar(e.tallies, last?.medal ? k - 1 : -1);
   // With nothing to fix, the button goes to where the crowd is headed next.
-  return { lines, after, button: !h && at ? showVenue(world, at.v) : undefined };
+  return { lines, after: [...(earlier ? [earlier] : []), bestLine(judged, of, missing)], button: !h && at ? showVenue(world, at.v) : undefined };
 }

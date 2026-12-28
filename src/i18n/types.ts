@@ -478,7 +478,9 @@ export interface TranslationSchema {
         s4: string;
       };
       best: string;
-      bestNow: string;
+      bestLate: string;
+      bestLateMany: string;
+      late: { aquatics: string; arena: string; village: string };
       noStadium: string;
       trains: string;
       now: string;
@@ -515,6 +517,7 @@ export interface TranslationSchema {
       buildCost: string;
       showVenue: { stadium: string; aquatics: string; arena: string };
       trouble: { fill: string; jam: string };
+      lastLine: string;
     };
     toast: {
       gamesBidTitle: string;
