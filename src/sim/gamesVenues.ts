@@ -23,9 +23,10 @@
 // places them for anyone, so a save holding them loads and plays everywhere.
 
 import type { World, BuildingEntity } from './World';
-import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT } from './constants';
+import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, BUILDING_AIRPORT } from './constants';
 import { recordMedal, bestMedal, type Medal } from './bigEvents';
 import { setLeisureLandValue } from './leisure';
+import { setBuildingTrafficScale, buildingTripsAt } from './buildingTraffic';
 import { BALANCE } from '../data/balance';
 
 /** The venues a Games needs besides the stadium, by name. */
@@ -107,6 +108,41 @@ export function awardMonument(world: World, medal: Medal): Medal {
 // player puts it; nothing before a medal (it can't be placed then anyway).
 const LIFT = BALANCE.games.monumentLift;
 setLeisureLandValue(BUILDING_GAMES_MONUMENT, (world) => { const m = monumentMedal(world); return m ? LIFT[m] : null; }, Math.max(LIFT.gold.radius, LIFT.silver.radius, LIFT.bronze.radius));
+
+// Rule 9, the second part (owner, 2026-12-28, size S): the airport's passenger room and its arrivals × the best
+// medal's multiplier (BALANCE.games.airportPrize), for any airport standing or built later. Exactly 1 with no medal,
+// so a city without one is as before; nothing at all with no airport.
+const AIR = BALANCE.games.airportPrize;
+/** What the city's airport takes and sends is multiplied by now: 1 with no Games medal. */
+export function airportPrize(world: World): number { const m = monumentMedal(world); return m ? AIR[m] : 1; }
+setBuildingTrafficScale(BUILDING_AIRPORT, airportPrize);
+
+const SKY_DAYS = 2;   // the sky number eases toward its target over about this many game days
+const sky = new WeakMap<World, { anchor: number; v: number; tick: number }>();
+/**
+ * FOR THE ART: how much of the Games' prize the city's airport shows in the sky now, 0–1 (a city has one airport at
+ * most: onePerCity). Exactly 0 with no Games medal (today's sky) or no airport; 1 at gold on a busy airport. It is the prize's share (bronze 0.29, silver 0.57, gold 1 at size S) × how
+ * busy the airport is against its shipped room (passengers and arrivals a tick ÷ the row's own, at most 1), eased
+ * over about two game days so it never jumps with a traffic pass. Graphics: flights per 70 s = 1 + 2 × this.
+ */
+export function airportSkyBoost(world: World): number {
+  const b = first(world, BUILDING_AIRPORT);
+  if (!b) { sky.delete(world); return 0; }
+  const m = airportPrize(world), share = AIR.gold > 1 ? Math.max(0, Math.min(1, (m - 1) / (AIR.gold - 1))) : 0;
+  let target = 0;
+  if (share > 0) {
+    const row = BALANCE.transit.buildings[BUILDING_AIRPORT], tr = buildingTripsAt(world, b.tx, b.ty);
+    const room = (row?.takes?.visitors ?? 0) + (row?.sends?.shopping ?? 0) + (row?.sends?.jobs ?? 0);
+    const now = tr ? (tr.takes.find((q) => q.market === 'visitors')?.trips ?? 0) + tr.sends.reduce((a, q) => a + q.trips, 0) : 0;
+    target = room > 0 ? share * Math.min(1, now / room) : 0;
+  }
+  const anchor = b.ty * world.grid.width + b.tx, had = sky.get(world);
+  if (!had || had.anchor !== anchor || target === 0) { sky.set(world, { anchor, v: target, tick: world.tick }); return target; }
+  const dt = Math.max(0, world.tick - had.tick), k = 1 - Math.exp(-dt / (SKY_DAYS * BALANCE.ticksPerDay));
+  const v = had.v + (target - had.v) * k;
+  sky.set(world, { anchor, v, tick: world.tick });
+  return v;
+}
 
 /** The monument standing, or null. */
 export function gamesMonument(world: World): BuildingEntity | null { return first(world, BUILDING_GAMES_MONUMENT); }

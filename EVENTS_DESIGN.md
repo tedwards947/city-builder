@@ -95,7 +95,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 **Reward:**
 - A **permanent monument** only host cities can have: a small domed temple like Rome's Pantheon, with a gold, silver or bronze dome to match the result.
 - A large PC payout, and a tourism boom for a game year.
-- A land value lift around each venue for the boom, and for good around the monument: 30, 45 or 60 by medal (docs/GAMES_DESIGN.md rule 9). More airport traffic to come, for a city with an airport.
+- A land value lift around each venue for the boom, and for good around the monument: 30, 45 or 60 by medal (docs/GAMES_DESIGN.md rule 9). More airport traffic for good: the airport's passengers and arrivals ×1.1, ×1.2 or ×1.35 by medal, for any airport, then or later.
 - The village becomes a real neighborhood, and the pool and arena stay.
 - A line in the city's history: "Host of the 1919 Herculean Games".
 
