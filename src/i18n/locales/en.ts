@@ -677,6 +677,7 @@ export const en: TranslationSchema = {
         same: "Your Games monument stays as it is: another {medal} doesn't add to it.",
         worse: "You keep your {medal} medal's monument, raising land value within {r} tiles.",
       },
+      monumentFree: "Games monument: free",
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",

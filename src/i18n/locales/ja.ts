@@ -675,10 +675,11 @@ export const ja: DeepPartial<TranslationSchema> = {
       hasNoRoad: "{venue}に道路がありません",
       lastingWon: {
         first: "競技会の記念神殿を無料で建てられるようになりました。{r}マス以内の地価が上がります。メダルが上がると範囲も広がります。",
-        better: "{medal}で記念神殿が格上げ：{r}マス以内の地価が上がるようになりました。",
-        same: "記念神殿はそのままです。もう一度の{medal}では変わりません。",
-        worse: "{medal}の記念神殿はそのまま、{r}マス以内の地価を上げます。",
+        better: "{medal}賞で記念神殿が格上げ：{r}マス以内の地価が上がるようになりました。",
+        same: "記念神殿はそのままです。もう一度{medal}賞を取っても変わりません。",
+        worse: "{medal}賞による記念神殿はそのまま、{r}マス以内の地価を上げます。",
       },
+      monumentFree: "競技会の記念神殿：無料",
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",

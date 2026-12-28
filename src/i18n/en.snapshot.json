@@ -811,6 +811,7 @@
  "ui.games.lastingWon.better": "Your Games monument grows with the {medal} medal: it now raises land value within {r} tiles.",
  "ui.games.lastingWon.same": "Your Games monument stays as it is: another {medal} doesn't add to it.",
  "ui.games.lastingWon.worse": "You keep your {medal} medal's monument, raising land value within {r} tiles.",
+ "ui.games.monumentFree": "Games monument: free",
  "ui.toast.gamesBidTitle": "The Herculean Games are yours",
  "ui.toast.gamesBidMsg": "Build the venues and the village within {days} days.",
  "ui.toast.gamesStartTitle": "The Games are open",

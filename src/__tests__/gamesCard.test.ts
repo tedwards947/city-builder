@@ -8,7 +8,7 @@ import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
 import { gamesVenue, setGamesSplit } from '../sim/games';
-import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION } from '../sim/constants';
+import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION } from '../sim/constants';
 import { landWorld } from './pcTestWorld';
 import { t } from '../i18n';
 
@@ -206,5 +206,18 @@ describe('the Games card', () => {
     const spec = (medal: 'bronze' | 'silver', wasBest: 'gold' | null) => eventUi('games')!.result(w, { kind: 'games', medal, wasBest, pc: 10, boostDays: 360, tx: 0, ty: 0 })!.lasting!.text;
     expect(spec('silver', null)).toBe(t('ui.games.lastingWon.first', { medal: t('ui.fair.medal.silver'), r: 12 }));
     expect(spec('bronze', 'gold')).toBe(t('ui.games.lastingWon.worse', { medal: t('ui.fair.medal.gold'), r: 16 }));
+  });
+
+  it('after a medal, offers the monument until one stands, and says what held each session back', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    const stuck: SessionTally = { ...tally({ crowd: 100, jammed: 31, fill: 1 }, 'bronze'), judged: 10, pop: 1000, stuckSum: 300 };
+    w.bigEvent = { ...preparing(), phase: 'done', medal: 'bronze', tallies: [stuck, stuck] };
+    w.bigEventLog.games = { tick: w.tick, medal: 'bronze', held: 1, best: 'bronze' };
+    const v = gamesView(w)!;
+    for (const l of v.lines.slice(1)) expect(l.text).toContain('3%');   // the stuck share, on every session
+    expect(v.checks?.[0].button?.act).toEqual({ do: 'pick', tool: 'gamesMonument' });
+    expect(w.placeBuilding(20, 20, BUILDING_GAMES_MONUMENT)).toBe(true);
+    expect(gamesView(w)!.checks).toBeUndefined();
   });
 });
