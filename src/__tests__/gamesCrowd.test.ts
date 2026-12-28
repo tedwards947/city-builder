@@ -58,7 +58,12 @@ describe('the crowds', () => {
     expect(s.status).toMatchObject({ eventToday: true, stage: 'peak', intensity: 1 });
     expect(s.status!.fans / s.status!.seats).toBeCloseTo(0.5);
     at(1);
-    expect(stadiumStatus(w)).toMatchObject({ ceremony: false, status: { eventToday: false } });
+    expect(stadiumStatus(w)).toMatchObject({ ceremony: false, games: null, status: { eventToday: false } });
+    // At athletics and on finals night the stadium has the Games' crowd, with a race on the track, no parade.
+    at(G.sessions.findIndex((x) => x.key === 'athletics'));
+    expect(stadiumStatus(w)).toMatchObject({ ceremony: false, games: 'athletics' });
+    at(G.sessions.length - 1);
+    expect(stadiumStatus(w)).toMatchObject({ ceremony: true, games: 'closing' });
   });
 });
 
