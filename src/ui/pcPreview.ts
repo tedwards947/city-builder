@@ -104,9 +104,10 @@ export function roadLostText(residents: number, refused = false): string {
   return t(n === 1 ? key + 'One' : key, { n: n.toLocaleString('en-US') });
 }
 
-/** The tag for a bulldozer stroke that has taken homes' last road: what it has cost, how many residents, and the homes to mark. */
-export function strokeRoadLostPreview(lost: { tiles: readonly { tx: number; ty: number }[]; residents: number; pc: number; at: { tx: number; ty: number } }): PcPreview {
-  return { at: lost.at, rings: [], tints: lost.tiles.map(p => ({ tx: p.tx, ty: p.ty, strength: 1 })), label: PC_SYMBOL + ' ' + pcAmount(lost.pc), ok: true, note: roadLostText(lost.residents), warning: true };
+/** The tag for a bulldozer stroke that has taken homes' last road: what it has cost and earned (as the hover label reads), how many residents, and the homes to mark. */
+export function strokeRoadLostPreview(lost: { tiles: readonly { tx: number; ty: number }[]; residents: number; pc: number; reward?: number; at: { tx: number; ty: number } }): PcPreview {
+  const label = [PC_SYMBOL + ' ' + pcAmount(lost.pc), ...((lost.reward ?? 0) > 0 ? ['+' + PC_SYMBOL + ' ' + pcAmount(lost.reward!)] : [])].join(' ');
+  return { at: lost.at, rings: [], tints: lost.tiles.map(p => ({ tx: p.tx, ty: p.ty, strength: 1 })), label, ok: true, note: roadLostText(lost.residents), warning: true };
 }
 
 /**

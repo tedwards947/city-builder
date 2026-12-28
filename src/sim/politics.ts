@@ -355,7 +355,7 @@ function chargeCutOff(world: World, q: PcQuote, tx: number, ty: number): number 
     const pop = BALANCE.growth.popPerLevel[layers.devLevel[zi]] ?? 0;
     residents += pop;
     addPart(q, 'displacement', z.tx, z.ty, -(pop * displacementPerResident(world, zi)));
-    if (pop > 0) (q.roadLost ??= []).push({ tx: z.tx, ty: z.ty });
+    if (pop > 0) (q.roadLost ??= []).push({ tx: z.tx, ty: z.ty, residents: pop });
   }
   return residents;
 }
@@ -494,9 +494,9 @@ export interface PcQuote {
   notConnected?: true;
   /**
    * The homes the action would leave without a street or avenue (a bulldozed road was their last), each already
-   * charged as a displacement part. Set only when there are some: for the price tag's note and for marking them.
+   * charged as a displacement part, with its residents. Set only when there are some: for the price tag's note and for marking them.
    */
-  roadLost?: { tx: number; ty: number }[];
+  roadLost?: { tx: number; ty: number; residents: number }[];
 }
 
 function emptyQuote(): PcQuote {
