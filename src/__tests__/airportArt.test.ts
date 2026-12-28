@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { airportPlaneAt, bridgeOut, airportLivery, CYCLE_S, GATES, GATE_Y, RUNWAY } from '../render/clay/airport';
+import { airportLivery } from '../render/clay/airport';
+import { airportPlaneAt, bridgeOut, CYCLE_S, GATES, GATE_Y, RUNWAY } from '../render/clay/airportFlight';
 import { AIRPORT_SPRITES } from '../render/clay/airportSpriteData';
 
 describe('the airport cycle', () => {

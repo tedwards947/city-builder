@@ -46,6 +46,7 @@ import { openWater } from '../sim/openWater';
 import { seaports, portTrade, shipRoute } from '../sim/seaport';
 import { shipRuns, shipsAt, SHIP_LENGTH, type Run, type Berth, type ShipState } from './clay/ships';
 import { drawAirport, airportArtReady, drawAirportNoRoad } from './clay/airport';
+import { airportSkyBoost } from '../sim/gamesVenues';
 import { t as tr } from '../i18n';
 import { buildingTripsAt } from '../sim/buildingTraffic';
 import { shapeBox, shapeTiles, drawBigStandIn, drawBigArtExtras, footprintBand } from './clay/bigBuildings';
@@ -1161,7 +1162,7 @@ export class CanvasRenderer {
       const active = !this._measuring && (buildingTripsAt(world, ax, ay)?.connected ?? true);
       const L = world.layers, grass = resolveTilePalette(L.vibeEgalitarian[anchor], L.vibeGreen[anchor], L.vibePlanned[anchor], BALANCE.character.axisMax).grass;
       const sx = camera.worldToScreenX(Projection.tileToWorldX(ax)), sy = camera.worldToScreenY(Projection.tileToWorldY(ay));
-      drawAirport(ctx, sx, sy, camera.zoom * TILE_SIZE, now * 0.001, active, ((anchor * 2654435761) >>> 0) / 4294967296, grass);
+      drawAirport(ctx, sx, sy, camera.zoom * TILE_SIZE, now * 0.001, active, ((anchor * 2654435761) >>> 0) / 4294967296, grass, airportSkyBoost(world));
       noteMotion(RAIL_FPS);   // planes come and go
       // No road along the terminal: where it must go, and a note (the owner saw no planes and could not tell why).
       if (!active && !this._measuring) drawAirportNoRoad(ctx, sx, sy, camera.zoom * TILE_SIZE, now * 0.001);

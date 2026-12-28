@@ -7,12 +7,15 @@
 // long; red, navy and sky blue, now and then orca or kawaii; no panda), so they
 // slide sideways between the runway and the gates (M1).
 //
+// After the Herculean Games more planes come and go, up to three times as many (clay/airportSky.ts).
 // Like the ships, nothing is simulated: one arrival-and-departure cycle a minute
 // is worked out from the clock while the airport has a road, so it costs nothing
 // off screen and needs no saving. The airport never turns, so everything is laid
 // out in tiles from its block's top-left corner (the runway row reaches x −3 to 15).
 
 import { artImage } from '../frameReport';
+import { airportPlaneAt, bridgeOut, CYCLE_S, DEPART_X, EXIT_X, GATES, GATE_Y, PLANE, RUNWAY, SHIFT, TAXI_Y, type PlaneState } from './airportFlight';
+import { AirportSky, type GateNow } from './airportSky';
 import { AIRPORT_SPRITES, type AirportSpriteMeta } from './airportSpriteData';
 import { t as tr } from '../../i18n';
 import { CJK_SANS } from '../canvasFont';
@@ -39,51 +42,14 @@ export function airportArtReady(): boolean {
   return !!s && Object.values(s).every(l => l.img.complete && l.img.naturalWidth > 0);
 }
 
-// ── Layout, in tiles from the footprint's top-left corner ──
-/** Runway: centre line (the middle of the runway row), width, ends (approach lights fill the grass west of it, in the overrun). */
-export const RUNWAY = { y: 4.5, w: 0.8, x0: -1.4, x1: 13.9 };
-/** Gate row (planes' wheels), taxilane, the three gates' plane centres, where arrivals leave the runway and departures join it. */
-export const GATE_Y = 2.3, TAXI_Y = 3.0, GATES = [2.9, 5.6, 8.3] as const, EXIT_X = 7.4, DEPART_X = 2.6;
-/** Where an arriving plane touches down. A plane is this many tiles long. */
-const TOUCH_X = 0.8, PLANE = 2;
+// ── Layout, in tiles from the footprint's top-left corner (the planes' part of it: airportFlight.ts) ──
 /** The terminal's front (the line it stands on) and middle; the tower's and hangar's feet. */
 const TERM_Y = 1.1, TERM_X = 6.2, TOWER = [0.9, 1.0] as const, HANGAR = [11.3, 1.1] as const;
 const APRON = { x0: 0, y0: 0.95, x1: 12, y1: 3.4 };
-/** Seconds in one cycle: land, park, turn round, take off, a little quiet. Planes stay in sight a long way out (owner: they should last longer before fading). */
-export const CYCLE_S = 70;
-/** The approach takes LAND_S seconds; everything on the ground runs SHIFT seconds later than the first cut's 5 s approach did. */
-const LAND_S = 12, SHIFT = LAND_S - 5;
 
 const E = (f: number) => f * f * (3 - 2 * f), clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f, seg = (c: number, t0: number, t1: number) => clamp((c - t0) / (t1 - t0), 0, 1);
 const hash = (n: number) => { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
-
-/** A plane: wheels at (x, y) tiles, `alt` tiles up in the air, opacity `a`. */
-export interface PlaneState { x: number; y: number; alt: number; a: number }
-
-/** The plane of the cycle at second `c` (0 ≤ c < CYCLE_S), or null in the quiet at the end. */
-export function airportPlaneAt(t: number): PlaneState | null {
-  const at = (x: number, y: number, alt = 0, a = 1): PlaneState => ({ x, y, alt, a });
-  const R = RUNWAY.y, G = GATES[2];
-  if (t < LAND_S) { const f = t / LAND_S; return at(TOUCH_X - 18 * (1 - f), R, 4 * Math.pow(1 - f, 1.3), seg(t, 0, 1.5)); }   // a long approach, in sight from 18 tiles out
-  const c = t - SHIFT;
-  if (c < 10) { const f = (c - 5) / 5; return at(lerp(TOUCH_X, EXIT_X, 1 - (1 - f) * (1 - f)), R); }                 // roll-out
-  if (c < 13.5) return at(EXIT_X, lerp(R, GATE_Y, E((c - 10) / 3.5)));                                                // slide off the runway
-  if (c < 16) { const f = (c - 13.5) / 2.5; return at(lerp(EXIT_X, G, 1 - (1 - f) * (1 - f)), GATE_Y); }             // pull up to the bridge
-  if (c < 34) return at(G, GATE_Y);
-  if (c < 36) { const f = E((c - 34) / 2); return at(G - 0.5 * f, lerp(GATE_Y, TAXI_Y, f)); }                         // pushback off the gate
-  if (c < 44) return at(lerp(G - 0.5, DEPART_X, E((c - 36) / 8)), TAXI_Y);                                            // pushed along the taxilane
-  if (c < 45.5) return at(DEPART_X, TAXI_Y);
-  if (c < 49) return at(DEPART_X, lerp(TAXI_Y, R, E((c - 45.5) / 3.5)));                                              // slide onto the runway
-  if (c < 59) { const f = (c - 49) / 10, x = DEPART_X + 34 * f * f; return at(x, R, Math.max(0, x - DEPART_X - 6.5) * 0.35, 1 - seg(x, 25, 34)); }   // take-off, climbing out of sight
-  return null;
-}
-
-/** How far the active gate's bridge is out at second `c`: 0 pulled back … 1 at the door. */
-export function bridgeOut(t: number): number {
-  const c = t - SHIFT;
-  return c < 16 ? 0 : c < 17.5 ? E((c - 16) / 1.5) : c < 31.5 ? 1 : c < 33 ? 1 - E((c - 31.5) / 1.5) : 0;
-}
 
 const COMMON = ['plane-red', 'plane-navy', 'plane-blue'], NOVELTY = ['plane-orca', 'plane-kawaii'];
 /** The livery of plane `n` (a cycle, or a parked plane): mostly the three plain ones, one in ten each the orca or the kawaii. */
@@ -93,7 +59,7 @@ export function airportLivery(n: number): string {
 }
 
 interface Vehicle { n: string; x: number; y: number; flip?: boolean; a?: number }
-function vehicles(t: number, p: PlaneState | null): Vehicle[] {
+function vehicles(t: number, p: PlaneState | null, gates: readonly GateNow[]): Vehicle[] {
   const c = t - SHIFT, V: Vehicle[] = [], G = GATES[2], OUT = 12.5;
   const visit = (n: string, t0: number, t1: number, t2: number, t3: number, x: number, y: number) => {
     if (c < t0 || c >= t3) return;
@@ -106,9 +72,19 @@ function vehicles(t: number, p: PlaneState | null): Vehicle[] {
   if (c >= 31 && c < 34) V.push({ n: 'tug', x: lerp(OUT, nose(G), E(seg(c, 31, 34))), y: GATE_Y + 0.03, flip: true, a: seg(c, 31, 31.6) });
   else if (c >= 34 && c < 44.5 && p) V.push({ n: 'tug', x: nose(p.x), y: p.y + 0.03, flip: true });
   else if (c >= 44.5 && c < 48) V.push({ n: 'tug', x: lerp(nose(DEPART_X), OUT, E(seg(c, 44.5, 48))), y: TAXI_Y + 0.03, a: 1 - seg(c, 47.4, 48) });
-  V.push({ n: 'catering', x: GATES[0] + 0.95, y: GATE_Y + 0.35 }, { n: 'stairs', x: 0.7, y: 2.2 }, { n: 'fire', x: 11.5, y: 2.85, flip: true });
+  // The extra flights' tugs, at the nose; and the catering van by gate 1, which makes way for its plane.
+  for (const { flight: f } of gates) {
+    if (!f) continue;
+    for (const [on, q] of [[f.outTug, f.out], [f.inTug, f.in]] as const) if (on && q) V.push({ n: 'tug', x: nose(q.x), y: q.y + 0.03, flip: true });
+  }
+  const first = gates[0]?.flight, away = first ? Math.min(seg(first.since, 0, 2), seg(first.left, 0, 2)) : 0;
+  if (away < 1) V.push({ n: 'catering', x: GATES[0] + 0.95 - 2 * E(away), y: GATE_Y + 0.35, a: 1 - away });
+  V.push({ n: 'stairs', x: 0.7, y: 2.2 }, { n: 'fire', x: 11.5, y: 2.85, flip: true });
   return V;
 }
+
+/** The city's airport (one per city): begun again for another one (another city, or built elsewhere). */
+let sky = new AirportSky(), skyOf = NaN;
 
 const APRON_C = '#bdb8ac', ASPHALT = '#4a4d52', TAXI_C = '#55585d', LINE = '#e2b737', PAINT = '#f2f2ee';
 
@@ -116,9 +92,9 @@ const APRON_C = '#bdb8ac', ASPHALT = '#4a4d52', TAXI_C = '#55585d', LINE = '#e2b
  * Draws the airport with its footprint's top-left corner at screen (ox, oy) and
  * `tile` pixels a tile, at `t` seconds. `active`: planes come and go (the
  * airport has a road); otherwise only the parked planes show. `seed` (0–1)
- * staggers airports. `grass`: the map's grass colour there, for the open ground.
+ * staggers airports. `boost` (0–1): how much busier than usual (clay/airportSky.ts); 0 is the usual sky. `grass`: the map's grass colour there, for the open ground.
  */
-export function drawAirport(ctx: CanvasRenderingContext2D, ox: number, oy: number, tile: number, t: number, active: boolean, seed: number, grass: string): void {
+export function drawAirport(ctx: CanvasRenderingContext2D, ox: number, oy: number, tile: number, t: number, active: boolean, seed: number, grass: string, boost = 0): void {
   const s = load(); if (!s) return;
   const X = (x: number) => ox + x * tile, Y = (y: number) => oy + y * tile, q = tile / 128;
   const sprite = (name: string, x: number, y: number, o: { flip?: boolean; a?: number } = {}) => {
@@ -130,6 +106,9 @@ export function drawAirport(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
 
   const clock = t + seed * CYCLE_S, n = Math.floor(clock / CYCLE_S), c = active ? clock - n * CYCLE_S : 20 + SHIFT;
   const p = active ? airportPlaneAt(c) : null;
+  const parked = (cycle: number, gate: number) => airportLivery(cycle * 3 + 1 + gate + Math.floor(seed * 1e6));
+  if (active && seed !== skyOf) { sky = new AirportSky(); skyOf = seed; }
+  const gates: readonly GateNow[] = active ? sky.at(clock, boost, parked) : [0, 1].map((g) => ({ parked: parked(n, g), flight: null }));
 
   // Ground: grass, the apron with its markings, taxiways, the runway.
   ctx.save();
@@ -184,7 +163,7 @@ export function drawAirport(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
   sprite('terminal', TERM_X, TERM_Y);
   sprite('hangar', HANGAR[0], HANGAR[1]);
   const e = active ? bridgeOut(c) : 1;
-  GATES.forEach((g, i) => drawBridge(ctx, s, X, Y, q, g, i === 2 ? e : 1));
+  GATES.forEach((g, i) => drawBridge(ctx, s, X, Y, q, g, i === 2 ? e : gates[i]?.flight?.bridge ?? 1));
 
   // Everything on the apron, back to front.
   type Item = { y: number; draw: () => void };
@@ -194,16 +173,23 @@ export function drawAirport(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
     ctx.beginPath(); ctx.ellipse(X(st.x + st.alt * 0.35), Y(st.y - 0.03), PLANE * 0.42 * tile, 0.1 * tile, 0, 0, 7); ctx.fill(); ctx.restore();
     sprite(name, st.x, st.y - st.alt, { a: st.a });
   };
-  items.push({ y: GATE_Y, draw: plane(airportLivery(n * 3 + 1 + Math.floor(seed * 1e6)), { x: GATES[0], y: GATE_Y, alt: 0, a: 1 }) });
-  items.push({ y: GATE_Y, draw: plane(airportLivery(n * 3 + 2 + Math.floor(seed * 1e6)), { x: GATES[1], y: GATE_Y, alt: 0, a: 1 }) });
+  const inAir: { alt: number; draw: () => void }[] = [];
+  gates.forEach(({ parked: livery, flight: f }, g) => {
+    if (!f) { items.push({ y: GATE_Y, draw: plane(livery, { x: GATES[g], y: GATE_Y, alt: 0, a: 1 }) }); return; }
+    for (const [q, name] of [[f.out, f.outLivery], [f.in, f.inLivery]] as const) {
+      if (!q) continue;
+      if (q.alt > 0) inAir.push({ alt: q.alt, draw: plane(name, q) }); else items.push({ y: q.y + 0.001, draw: plane(name, q) });
+    }
+  });
   const mine = airportLivery(n * 3 + Math.floor(seed * 1e6));
   if (p && p.alt <= 0) items.push({ y: p.y + 0.001, draw: plane(mine, p) });
   if (!active) items.push({ y: GATE_Y, draw: plane(mine, { x: GATES[2], y: GATE_Y, alt: 0, a: 1 }) });
-  if (tile >= 6) for (const v of vehicles(c, active ? p : null)) items.push({ y: v.y, draw: () => sprite(v.n, v.x, v.y, { flip: v.flip, a: v.a }) });
+  if (tile >= 6) for (const v of vehicles(c, active ? p : null, gates)) items.push({ y: v.y, draw: () => sprite(v.n, v.x, v.y, { flip: v.flip, a: v.a }) });
   items.sort((a, b) => a.y - b.y);
   for (const it of items) it.draw();
   // In the air last, over everything behind it.
-  if (p && p.alt > 0) plane(mine, p)();
+  if (p && p.alt > 0) inAir.push({ alt: p.alt, draw: plane(mine, p) });
+  for (const q of inAir.sort((a, b) => b.alt - a.alt)) q.draw();
 }
 
 /**
