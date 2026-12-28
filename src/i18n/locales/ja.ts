@@ -585,7 +585,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         water: "水道",
         sewage: "下水",
         police: "警察",
-        fire: "消防",
+        fire: "消防署",
         school: "学校",
         hospital: "病院",
       },
