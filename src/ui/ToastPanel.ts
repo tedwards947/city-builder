@@ -209,7 +209,8 @@ export class ToastPanel {
 
   private showEvent(toast: EventToast, place?: ReturnType<typeof tile>, opts: ToastOptions = {}): void {
     if (toast.medals) this.showToast(toast.title, toast.message, toast.type, place, { ...opts, medals: toast.medals });
-    else if (place || opts.result) this.showToast(toast.title, toast.message, toast.type, place, opts);
+    else if (opts.result) this.showToast(toast.title, toast.message, toast.type, place, opts);
+    else if (place) this.showToast(toast.title, toast.message, toast.type, place);
     else this.showToast(toast.title, toast.message, toast.type);
   }
 
