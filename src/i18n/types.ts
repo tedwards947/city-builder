@@ -608,6 +608,7 @@ export interface TranslationSchema {
       pcRibbon: string;
       pcClosing: string;
       rezoneHome: string;
+      roadLost: string;
       rezoneShop: string;
       rezoneFactory: string;
       inDebt: string;

@@ -80,12 +80,19 @@ export function pcLabel(q: PcQuote, showZero = false): string {
  * reward is a ribbon cutting, or that the cost is for closing a service.
  */
 export function pcNote(q: PcQuote, world: World): string | undefined {
+  // Homes would lose their last road: the reason behind the price, and behind a refusal (the homes are marked too).
+  if (q.roadLost) return roadLostNote(q);
   if (!q.affordable) return t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort');
   // What the city will owe afterwards, counting any debt it is already in.
   if (q.shortfall > 0) return t('ui.hud.pcIntoDebt', { pc: PC_SYMBOL + ' ' + pcAmount(Math.max(q.shortfall, q.cost - world.budget.politicalCapital)) });
   if (q.parts.some(p => p.reason === 'serviceOpened')) return t('ui.hud.pcRibbon');
   if (q.parts.some(p => p.reason === 'serviceClosed')) return t('ui.hud.pcClosing');
   return undefined;
+}
+
+/** "Homes would lose their last road (residents: 1,240)", or undefined when the quote cuts no home off. */
+export function roadLostNote(q: PcQuote): string | undefined {
+  return q.roadLost ? t('ui.hud.roadLost', { n: Math.round(q.displacedPopulation).toLocaleString('en-US') }) : undefined;
 }
 
 /**
@@ -98,9 +105,11 @@ export function isQuietNuisance(q: PcQuote): boolean {
   return q.affordable && q.parts.length > 0 && q.parts.every(p => p.reason === 'nuisance');
 }
 
-/** The homes behind a quote's nuisance cost, for tinting. */
+/** The homes behind a quote's nuisance cost, and those a bulldozed road would cut off, for tinting. */
 export function nuisanceTints(q: PcQuote): PcPreview['tints'] {
-  return q.parts.filter(p => p.reason === 'nuisance').map(p => ({ tx: p.tx, ty: p.ty, strength: p.strength }));
+  return [...q.parts.filter(p => p.reason === 'nuisance').map(p => ({ tx: p.tx, ty: p.ty, strength: p.strength })),
+    // Homes that would lose their last road, marked at full strength.
+    ...(q.roadLost ?? []).map(p => ({ tx: p.tx, ty: p.ty, strength: 1 }))];
 }
 
 /**

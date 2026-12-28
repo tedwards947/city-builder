@@ -2,7 +2,7 @@ import './pcOffBaseline';
 import { describe, it, expect } from 'vitest';
 import { hoverPcPreview, pcActionForTool, pcLabel } from '../ui/pcPreview';
 import { milestoneText } from '../ui/MilestoneBanner';
-import { landWorld, home, homes, displacementCost, TEST_NUISANCE, withoutActionCap } from './pcTestWorld';
+import { landWorld, home, homes, residents, displacementCost, TEST_NUISANCE, withoutActionCap } from './pcTestWorld';
 import { CommandHistory } from '../commands/CommandHistory';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { ROAD_STREET, BUILDING_PARK, ZONE_C, ZONE_I } from '../sim/constants';
@@ -51,6 +51,26 @@ describe('political capital preview at the pointer', () => {
     // With the shipped numbers (all 0) a power plant adds no PC text either, only the same warning: it supplies nothing off a road.
     const plant = hoverPcPreview(w, 'power', { tx: 5, ty: 5 })!;
     expect([plant.label, plant.warning, plant.ok, plant.note]).toEqual(['', true, true, 'Needs a street or avenue beside it, or it supplies nothing']);
+  });
+
+  it('says when bulldozing a road would take homes\' last road, and marks those homes', () => {
+    // One street tile with a home on each side and no other road: both lose it.
+    const w = landWorld();
+    w.setRoad(5, 5, ROAD_STREET);
+    home(w, 5, 4); home(w, 5, 6);
+    const p = hoverPcPreview(w, 'bulldoze', { tx: 5, ty: 5 })!;
+    expect(p.note).toBe(`Homes would lose their last road (residents: ${(2 * residents()).toLocaleString('en-US')})`);
+    expect(p.tints).toEqual([{ tx: 5, ty: 4, strength: 1 }, { tx: 5, ty: 6, strength: 1 }]);
+    // Refused for lack of PC: the same reason, not only "not enough political capital".
+    w.budget.politicalCapital = 0;
+    const refused = hoverPcPreview(w, 'bulldoze', { tx: 5, ty: 5 })!;
+    expect([refused.ok, refused.note]).toEqual([false, p.note]);
+    // The home under the bulldozer itself is a plain displacement: no road is lost.
+    expect(hoverPcPreview(w, 'bulldoze', { tx: 5, ty: 4 })!.note).not.toBe(p.note);
+    // A home with another road beside it keeps one: nothing to say.
+    const kept = streetWorld([6]);
+    kept.setRoad(6, 12, ROAD_STREET);
+    expect(hoverPcPreview(kept, 'bulldoze', { tx: 6, ty: 10 })).toBeNull();
   });
 
   it('shows the cost of displacing a home under the bulldozer', () => {
