@@ -164,6 +164,18 @@ export interface SessionTally {
   crowdJamSum?: number;
   /** The Games: each venue's part of the session, by its name. */
   venues?: Record<string, VenueTally>;
+  /**
+   * The Games: the share of the visitors who wanted to come but couldn't get there (stranded), summed over the passes,
+   * and that share when these venues were last used (−1: their first session, nothing to compare with). More stranded
+   * than then costs the fill: cutting roads to keep the crowd off the streets is no way to a medal.
+   */
+  strandSum?: number;
+  strandBase?: number;
+  /** The Games: residents cut off from the main road network since the bid (a share), summed over the passes. */
+  cutSum?: number;
+  /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
+  roundsAt?: number;
+  gamesPasses?: number;
   medal: Medal | null;
 }
 
@@ -222,6 +234,13 @@ export interface BigEventState {
   finish?: number;
   /** The Games: venues not ready at the start (their part is skipped; a medal less each). */
   missing?: string[];
+  /**
+   * The Games: the share of the residents on the city's main road network at the bid. Fewer on it later (a district
+   * cut off by a bulldozed road) is crowd that can't come, and costs the fill as the stranded do.
+   */
+  mainShare?: number;
+  /** The Games: the pool's share of a pool-and-arena session's tickets, by session, as the player moved it in a break (the arena has the rest). */
+  split?: Record<number, number>;
 }
 
 /** One venue's part of a session (the Games): the crowd on its streets, the jammed part of it, and the best fill. */
@@ -237,6 +256,9 @@ export interface VenueTally {
   walkSum?: number;
   /** The jammed crowd before the walkers' lift (what the jam would be with nobody coming by train). */
   rawJammed?: number;
+  /** The share of its places filled, summed over the passes at the session's full crowd, and those passes (the fill is their mean: one high pass, after a reload, decides nothing). */
+  fillSum?: number;
+  fillPasses?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
