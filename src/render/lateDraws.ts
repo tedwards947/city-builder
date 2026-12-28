@@ -11,7 +11,7 @@ export type Rect = readonly [x: number, y: number, w: number, h: number];
 /** The row of what lies over every building, its smoke and its fire: track, trains and freeways (render/inFront.ts says where). */
 export const OVER_LOTS = 1e6;
 
-interface Back { after: number; tile: number; rects: readonly Rect[]; draw: () => void }
+interface Back { after: number; tile: number; what: number; rects: readonly Rect[]; draw: () => void }
 
 export class LateDraws {
   private _things: { after: number; draw: () => void }[] = [];
@@ -28,10 +28,13 @@ export class LateDraws {
     if (after < this._next) this._next = after;
   }
 
-  /** Redraws the building the map draws at `tile` over what is late by row `after`, only inside `rects` (screen px). */
-  putBack(after: number, tile: number, rects: readonly Rect[], draw: () => void): void {
+  /**
+   * Redraws the building the map draws at `tile` over what is late by row `after`, only inside `rects` (screen px).
+   * `what` tells buildings apart: two can be drawn at one tile (a pair of shops and, until its art loads, a shop of it).
+   */
+  putBack(after: number, tile: number, what: number, rects: readonly Rect[], draw: () => void): void {
     if (rects.length === 0) return;
-    this._backs.push({ after, tile, rects, draw });
+    this._backs.push({ after, tile, what, rects, draw });
     if (after < this._next) this._next = after;
   }
 
@@ -44,8 +47,8 @@ export class LateDraws {
     this._next = Math.min(...this._things.map((t) => t.after), ...this._backs.map((b) => b.after));
     for (const t of things) if (t.after <= row) t.draw();
     const at = new Map<number, Back[]>();
-    for (const b of backs) if (b.after <= row) { const l = at.get(b.tile); if (l) l.push(b); else at.set(b.tile, [b]); }
-    for (const [, list] of [...at].sort((a, b) => a[0] - b[0])) {
+    for (const b of backs) if (b.after <= row) { const l = at.get(b.what); if (l) l.push(b); else at.set(b.what, [b]); }
+    for (const [, list] of [...at].sort((a, b) => a[1][0].tile - b[1][0].tile)) {
       ctx.save(); ctx.beginPath();
       for (const b of list) for (const [x, y, w, h] of b.rects) ctx.rect(x, y, w, h);
       ctx.clip();

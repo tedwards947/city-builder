@@ -23,15 +23,22 @@ describe('the list of late draws', () => {
 
   it('puts buildings back over them, back to front, each once and only where they were covered', () => {
     const log: string[] = [], c = canvas(log), late = new LateDraws();
-    late.putBack(3, 90, [A], () => log.push('front')); late.putBack(3, 40, [A], () => log.push('back')); late.putBack(3, 90, [B], () => log.push('front'));
+    late.putBack(3, 90, 90, [A], () => log.push('front')); late.putBack(3, 40, 40, [A], () => log.push('back')); late.putBack(3, 90, 90, [B], () => log.push('front'));
     late.add(3, () => log.push('barrier'));
     late.flush(c, 3);
     expect(log).toEqual(['barrier', 'in 0,0,5,5', 'back', 'end', 'in 0,0,5,5 5,0,5,5', 'front', 'end']);
   });
 
+  it('puts back both of two buildings drawn at one tile, in the order they came', () => {
+    const log: string[] = [], c = canvas(log), late = new LateDraws();
+    late.putBack(3, 90, -90, [A], () => log.push('pair')); late.putBack(3, 90, 90, [B], () => log.push('shop'));
+    late.flush(c, 3);
+    expect(log).toEqual(['in 0,0,5,5', 'pair', 'end', 'in 5,0,5,5', 'shop', 'end']);
+  });
+
   it('puts nothing back where nothing covered it, and forgets the last frame', () => {
     const log: string[] = [], c = canvas(log), late = new LateDraws();
-    late.putBack(1, 5, [], () => log.push('never')); late.add(1, () => log.push('old frame'));
+    late.putBack(1, 5, 5, [], () => log.push('never')); late.add(1, () => log.push('old frame'));
     late.begin(); late.flush(c, OVER_LOTS);
     expect(log).toEqual([]);
   });
