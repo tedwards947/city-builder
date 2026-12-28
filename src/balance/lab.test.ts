@@ -9,9 +9,12 @@ describe('balance lab', () => {
   // The rail suite's fresh probe plays 360 days, too long here; rail.test.ts covers its probe. The lots suite (saved cities only, 3 × 360 days) is covered by lots.test.ts.
   const small = () => runLab({ suites: ['pc', 'econ', 'svc', 'trade', 'taxdebt', 'airport', 'landscape'], variants: ['Off', 'B'], econPresets: ['shipped', 'recommended'], svcPresets: ['nocap', 'shipped'], personas: ['planner', 'chaser', 'exploiter'], daysFresh: 40, cities: [{ id: 'fresh', kind: 'fresh', size: 128, seed: 7 }] });
 
+  // The first test's report, kept so the determinism test needs only one more run.
+  let first: ReturnType<typeof small> | undefined;
+
   it('runs, grades every target for every variant, and restores BALANCE', () => {
     const before = JSON.stringify(BALANCE);
-    const r = small();
+    const r = first = small();
     expect(JSON.stringify(BALANCE)).toBe(before);
     expect(r.schema).toBe(REPORT_SCHEMA);
     expect(r.targets.map(t => t.id)).toEqual(TARGETS.filter(t => t.suite !== 'rail' && t.suite !== 'lots' && t.suite !== 'stadium' && t.suite !== 'leisure' && t.suite !== 'connections' && t.suite !== 'capstones').map(t => t.id));
@@ -44,7 +47,7 @@ describe('balance lab', () => {
   }, 120_000);
 
   it('is deterministic', () => {
-    const a = small(), b = small();
+    const a = first ?? small(), b = small();
     const strip = (r: ReturnType<typeof small>) => JSON.stringify({ runs: r.runs, probes: r.probes, econ: r.econRuns, svc: r.svcRuns, taxdebt: r.taxDebtRuns });
     expect(strip(a)).toBe(strip(b));
   }, 120_000);
