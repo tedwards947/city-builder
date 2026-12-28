@@ -1,8 +1,8 @@
 # The Herculean Games: rules (stage 1b)
 
-**Status: proposed, not yet approved by the owner.** Every number below may change; in code they live in `balance.ts`.
+**Status: rules 1–8 and the village rule approved by the owner, 2026-12-28.** The numbers can still be tuned; in code they live in `balance.ts` (`BALANCE.games`). Rule 9 is still the owner's to pick.
 
-*Draft for the owner, from ENG3's stand-in runs, 2026-12-27. Plan: EVENTS_DESIGN.md §3. Kind `games`. Nothing is built; every number is a proposal.*
+*Draft for the owner, from ENG3's stand-in runs, 2026-12-27. Plan: EVENTS_DESIGN.md §3. Kind `games`.*
 
 **How it was tested:** 112 Games on 100k, 123k (with rail), 126k and 267k cities. The city's football stadium (built if missing) plus two 6×6 stand-in venues: together (9–22 tiles from the stadium) or apart (30–220 tiles), with and without rail, beside a station or not, with streets widened before the Games or in a break. One crowd market for all venues; each venue judged on its own. Probe: `src/balance/gamesProbe.ts` (local scratch, not in the repo).
 
@@ -18,7 +18,7 @@
 | Streets near the worse venue widened in a break | 0–7 points less jam, no medal changed | "I did something and nothing happened" |
 | Tickets moved toward the calmer venue in a break (70/30) | The jam moves (49/36 → 26/54); stuck −30 to −45% on a jammed city; no medal gained on a coping one | The change shows in the very next session |
 
-## Proposed rules
+## The rules
 1. **Crowds:** base = 0.7 × the stadium's seats (0.875% of residents), with sessions ×1, ×1.1, ×1.65 and ×2, split 55/45 between aquatics and arena. At the stadium's full size, roads gave bronze everywhere; ×0.7 gives silver on a well-laid 126k city by road.
 
    | City | Opening | Swimming + gymnastics | Finals | Closing |
@@ -31,7 +31,7 @@
 3. **Medals add up, and gold takes four good sessions:** gold 3, silver 2, bronze 1; **gold needs 11 points or more** (at most one silver), **silver 6 or more**, bronze anything less. With the fair's averaging, G G G B (10 points) is gold. That was the rail city at ×0.7 with the half cap, so gold came from three easy sessions. Under this rule it's silver, and gold needs the closing handled too. Roads only at ×0.7 (B S S B, 6 points) stays silver.
 4. **Two venues, one score:** each venue's jam counts its own streets (8 tiles, gates as one tile), and the session's jam is the two weighted by crowd. Every venue must reach the fill minimum. Residents stuck are counted once, city-wide: a home stuck by either crowd counts once. Thresholds as at the fair.
 5. **The break lever is a ticket split:** in each break, the player moves the next session's tickets between the two venues (up to 80/20), like dragging the marathon's finish. It's the only fix tested that shows within 80 seconds. It spreads a jam rather than removing it, so it rescues a bad session, not a good one. Building matters between Games, not within them.
-6. **Missing venue:** its part of each session is skipped, and the other venue keeps its own share, not the whole crowd. The best result drops one medal per missing venue. With no stadium the Games are called off, with no refund. Tested: a missing arena took the 126k city from silver to bronze.
+6. **Missing venue:** its part of each session is skipped, and the other venue keeps its own share, not the whole crowd. The best result drops one medal per missing venue. With no stadium the Games are called off, with no refund. **The village** (owner, 2026-12-28): it must be ready (power, water, sewage, services and a road) before the player can open the Games; one missing or not ready at the deadline counts as a missing venue. Tested: a missing arena took the 126k city from silver to bronze.
 7. **Locks from Start to the end:** all three venues and their gate roads, for the whole Games rather than per session. Otherwise bulldozing a weak venue before its session would turn its bronze into a skip. Stations and other roads aren't held: a new one helps from the next pass, and removing one only hurts. Pool and arena visits pause during sessions, since they'd use the same gates, and run in the breaks.
 8. **Preparation: 1 game year (24 min), not 2,** with Open available as soon as every venue stands. Building takes minutes, and the venues' cost (30–45 days of income) is about 2–3 minutes at 1×. A 48-minute deadline would only block the fair and the marathon (one event at a time) for no gain.
 9. **For good, something new: more people want to live here.** From the best Games medal, residential demand rises permanently: +6% (gold), +4% (silver), +2% (bronze). The fair gives PC and the marathon spending; this one makes the city grow. It's untested: the owner decides, then I measure it.
