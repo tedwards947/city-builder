@@ -192,15 +192,13 @@ function judgeVenues(world: World, tally: SessionTally): void {
   const load = BALANCE.leisure.event.jam.load;
   const seats = Math.round(gamesSeats(world) * (G.sessions[k]?.size ?? 1));
   tally.venues ??= {};
-  // Stranded: wanted to come and couldn't get there (no way, or too far). Against the last time these venues were used.
-  const strandNow = field.demand + field.stranded > 0 ? field.stranded / (field.demand + field.stranded) : 0;
-  tally.strandSum = (tally.strandSum ?? 0) + strandNow;
-  if (tally.strandBase === undefined) {
+  const wantNow = field.demand + field.stranded;
+  tally.unreachSum = (tally.unreachSum ?? 0) + (wantNow > 0 ? (field.unreached ?? 0) / wantNow : 0);
+  if (tally.unreachBase === undefined) {
     let j = k - 1;
     while (j >= 0 && G.sessions[j].venues.join() !== G.sessions[k].venues.join()) j--;
-    const before = j >= 0 ? world.bigEvent!.tallies[j] : undefined;
-    const bn = before ? before.gamesPasses ?? before.judged : 0;
-    tally.strandBase = before && bn > 0 ? (before.strandSum ?? 0) / bn : -1;
+    const before = j >= 0 ? world.bigEvent!.tallies[j] : undefined, bn = before?.gamesPasses ?? 0;
+    tally.unreachBase = before && bn > 0 ? (before.unreachSum ?? 0) / bn : -1;
   }
   const e = world.bigEvent!;
   if (e.mainShare !== undefined) tally.cutSum = (tally.cutSum ?? 0) + Math.max(0, e.mainShare - mainNetShare(world));
@@ -250,14 +248,17 @@ function judgeVenues(world: World, tally: SessionTally): void {
 }
 
 /**
- * How much of the crowd couldn't come for the player's own road cuts: the residents cut off from the main road
- * network since the bid, or the crowd stranded beyond the last time these venues were used, whichever is more.
+ * How much of the crowd couldn't come for the player's own road cuts, whichever is more: the residents cut off from
+ * the main road network since the bid (a district bulldozed off, before the start or during it), or the crowd with
+ * no way within reach beyond the last time these venues were used (a cut that sends homes the long way round).
+ * Never the fans a full venue turned away: a bigger session has more of those (ENG3, 2026-12-28: counting them, a
+ * pool that had a station built by it read 72% for it, against 80% filled).
  */
 export function extraStranded(t: SessionTally): number {
   const n = t.gamesPasses ?? t.judged;
   if (n === 0) return 0;
-  const strand = t.strandBase === undefined || t.strandBase < 0 ? 0 : Math.max(0, (t.strandSum ?? 0) / n - t.strandBase);
-  return Math.max(strand, (t.cutSum ?? 0) / n);
+  const far = t.unreachBase === undefined || t.unreachBase < 0 ? 0 : Math.max(0, (t.unreachSum ?? 0) / n - t.unreachBase);
+  return Math.max((t.cutSum ?? 0) / n, far);
 }
 
 const netCache = new WeakMap<World, { key: string; share: number }>();

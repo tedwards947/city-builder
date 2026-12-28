@@ -164,15 +164,15 @@ export interface SessionTally {
   crowdJamSum?: number;
   /** The Games: each venue's part of the session, by its name. */
   venues?: Record<string, VenueTally>;
-  /**
-   * The Games: the share of the visitors who wanted to come but couldn't get there (stranded), summed over the passes,
-   * and that share when these venues were last used (−1: their first session, nothing to compare with). More stranded
-   * than then costs the fill: cutting roads to keep the crowd off the streets is no way to a medal.
-   */
-  strandSum?: number;
-  strandBase?: number;
   /** The Games: residents cut off from the main road network since the bid (a share), summed over the passes. */
   cutSum?: number;
+  /**
+   * The Games: the share of the crowd with no way to a venue within reach (field.unreached, not those a full venue
+   * turned away), summed over the passes, and that share when these venues were last used (−1: their first session).
+   * More than then (a road cut that sends homes the long way round) costs the fill.
+   */
+  unreachSum?: number;
+  unreachBase?: number;
   /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
   roundsAt?: number;
   gamesPasses?: number;

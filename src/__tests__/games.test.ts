@@ -12,7 +12,7 @@ import { landWorld } from './pcTestWorld';
 import { walkVenues } from '../sim/TrafficData';
 import { cityPull } from '../sim/leisureTraffic';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
-import { heldTiles, type SessionTally } from '../sim/bigEvents';
+import { heldTiles, MEDAL_POINTS, type SessionTally } from '../sim/bigEvents';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
 
@@ -254,25 +254,24 @@ describe('the Herculean Games', () => {
       expect(cityPull(w)).toBe(open);
     });
 
-    it('cutting the roads the crowd comes by costs the fill: more stranded than last time are seats left empty', () => {
-      const t = (base: number, mean: number): SessionTally => ({ start: 0, judged: 10, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, medal: null,
-        strandSum: 10 * mean, strandBase: base, venues: { aquatics: { crowd: 10, jammed: 0, passes: 10, seats: 55, fillMax: 1 } } });
-      expect(extraStranded(t(-1, 0.4))).toBe(0);   // the venues' first session: nothing to compare with
-      expect(venueStats(t(0.1, 0.1)).aquatics!.fill).toBe(1);
-      expect(extraStranded(t(0.1, 0.4))).toBeCloseTo(0.3, 9);
-      expect(venueStats(t(0.1, 0.4)).aquatics!.fill).toBeCloseTo(0.7, 9);   // gold (0.75) lost
-      // In a game: the street cut beyond the pool and beyond the arena in the break before the finals, so the homes
-      // past the cuts can't come (cutting between them only sends people to the other venue: one crowd, two doors).
+    it('cutting a district off in a break costs the fill from then on', () => {
+      const t = (cut: number): SessionTally => ({ start: 0, judged: 10, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, medal: null,
+        cutSum: 10 * cut, venues: { aquatics: { crowd: 10, jammed: 0, passes: 10, seats: 55, fillMax: 1 } } });
+      expect(venueStats(t(0)).aquatics!.fill).toBe(1);
+      expect(extraStranded(t(0.3))).toBeCloseTo(0.3, 9);
+      expect(venueStats(t(0.3)).aquatics!.fill).toBeCloseTo(0.7, 9);   // gold (0.75) lost
+      // In a game: the street cut beyond the arena in the break before the finals, the homes past it on their own.
       city();
+      const nets = () => { w.roadNetDirty = true; new NetworkSystem().update(w); };
+      nets();
       bidBigEvent(w, 'games'); startBigEvent(w);
       run(2 * G.sessionTicks + G.breakTicks + 10);
       expect(w.bigEvent!.session).toBe(2);
-      for (const x of [17, 46]) expect(w.clearTile(x, ROW)).toBe(true);
+      expect(w.clearTile(46, ROW)).toBe(true);
+      nets();
       run(G.breakTicks + G.sessionTicks);
-      const fin = w.bigEvent!.tallies[2];
-      expect(fin.strandBase).toBeGreaterThanOrEqual(0);
-      expect(extraStranded(fin)).toBeGreaterThan(0.1);
-      expect(venueStats(fin).aquatics!.fill).toBeLessThan(venueStats(w.bigEvent!.tallies[1]).aquatics!.fill);
+      expect(extraStranded(w.bigEvent!.tallies[1])).toBe(0);
+      expect(extraStranded(w.bigEvent!.tallies[2])).toBeCloseTo(24 / 60, 2);
     });
   });
 
@@ -388,6 +387,66 @@ describe('the Herculean Games', () => {
     const s = venueStats(w.bigEvent!.tallies[1]);
     expect(s.aquatics!.fill).toBeGreaterThan(0.5);
     expect(s.arena!.fill).toBeGreaterThan(0.5);
+  });
+
+  it('a station built by the pool in a break never lowers that session\'s medal', () => {
+    // The homes (x 4–23) with a station (12, 29) and a subway under y = 29 to x 55; the pool (x 59–63) at its end,
+    // the arena (x 70–73) and the stadium (x 82–85) further on. With `build`, a station (57, 29) goes in at the line's
+    // end, by the pool, in the break before the finals.
+    const finals = (build: boolean) => {
+      w = landWorld(96);
+      for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
+      for (let k = 0; k < 20; k++) { const i = w.grid.idx(4 + k, ROW + 1); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+      expect(w.placeBuilding(12, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+      for (let x = 14; x <= 55; x++) w.layTrack(x, 29, RAIL_SUBWAY);
+      expect(w.placeBuilding(59, 26, BUILDING_AQUATICS)).toBe(true);
+      expect(w.placeBuilding(70, 26, BUILDING_ARENA)).toBe(true);
+      expect(w.placeBuilding(82, 25, BUILDING_STADIUM_SMALL)).toBe(true);
+      w.stats.population = 100_000; w.budget.money = 10_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
+      transit = new TransitSystem();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      run(2 * G.sessionTicks + G.breakTicks + 10);
+      expect(w.bigEvent!.session).toBe(2);
+      if (build) expect(w.placeBuilding(57, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+      run(G.breakTicks + G.sessionTicks);
+      const t = w.bigEvent!.tallies[2];
+      return { medal: MEDAL_POINTS[t.medal!], pool: venueStats(t).aquatics! };
+    };
+    const without = finals(false), withStation = finals(true);
+    expect(withStation.pool.walk).toBeGreaterThan(0);
+    expect(withStation.medal).toBeGreaterThanOrEqual(without.medal);
+    expect(withStation.pool.fill).toBeGreaterThanOrEqual(without.pool.fill - 0.02);
+  });
+
+  it('fans a full venue turns away never count against the fill, though the bigger finals turn away more', () => {
+    // The far-arena town again: more fans than places, and the finals' crowd 1.5 times swimming's.
+    w = landWorld(96);
+    for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
+    for (const y of [33, 36, 39]) for (let x = 2; x <= 40; x++) w.setRoad(x, y, ROAD_STREET);
+    for (let y = 30; y <= 39; y++) w.setRoad(2, y, ROAD_STREET);
+    for (const y of [31, 32, 34, 35, 37, 38]) for (let x = 4; x <= 40; x++) { const i = w.grid.idx(x, y); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+    expect(w.placeBuilding(8, 26, BUILDING_AQUATICS)).toBe(true);
+    expect(w.placeBuilding(56, 26, BUILDING_ARENA)).toBe(true);
+    expect(w.placeBuilding(70, 25, BUILDING_STADIUM_SMALL)).toBe(true);
+    w.stats.population = 100_000; w.budget.money = 10_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
+    transit = new TransitSystem();
+    bidBigEvent(w, 'games');
+    w.stats.population = 0;
+    startBigEvent(w);
+    run(3 * G.sessionTicks + 2 * G.breakTicks);
+    const [, swim, fin] = w.bigEvent!.tallies;
+    expect(fin.wanted).toBeGreaterThan(fin.seats);   // fans were turned away
+    expect(extraStranded(swim)).toBe(0);
+    expect(extraStranded(fin)).toBeLessThan(0.02);
+  });
+
+  it('more of the crowd with no way within reach than when the venues were last used costs the fill (a cut sending homes the long way round)', () => {
+    const t = (base: number, mean: number): SessionTally => ({ start: 0, judged: 10, gamesPasses: 10, wanted: 100, arrived: 100, seats: 100, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, medal: null,
+      unreachSum: 10 * mean, unreachBase: base, venues: { aquatics: { crowd: 10, jammed: 0, passes: 10, seats: 55, fillMax: 1 } } });
+    expect(extraStranded(t(-1, 0.4))).toBe(0);   // their first session: nothing to compare with
+    expect(extraStranded(t(0.1, 0.1))).toBe(0);
+    expect(extraStranded(t(0.1, 0.4))).toBeCloseTo(0.3, 9);
+    expect(venueStats(t(0.1, 0.4)).aquatics!.fill).toBeCloseTo(0.7, 9);
   });
 
   it('walkers lift only their own venue\'s jam (rule 2 per venue): a station by the pool does nothing for the arena', () => {
