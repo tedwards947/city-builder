@@ -26,7 +26,8 @@ const tally = (stadium: { crowd: number; jammed: number; fill: number }, medal: 
 });
 const preparing = (): BigEventState => ({ kind: 'games', phase: 'preparing', deadlineTick: 10_000, session: 0, tallies: [], medal: null }) as unknown as BigEventState;
 
-import { eventUi } from '../ui/events';
+import { eventUi, eventWarning } from '../ui/events';
+import { serialize, deserialize } from '../persistence/Serializer';
 
 import { setGameSpeed } from '../gameSpeed';
 
@@ -210,6 +211,8 @@ describe('the Games card', () => {
     w.bigEvent!.village = { residents: 3333, upTo: 5000 };
     const won = eventUi('games')!.result(w, { kind: 'games', medal: 'silver', wasBest: null, pc: 10, boostDays: 360, tx: 0, ty: 0 })!.won;
     expect(won[0]).toBe(t('ui.games.village.movePart', { n: (3333).toLocaleString('en'), max: (5000).toLocaleString('en') }));
+    const gold = eventUi('games')!.result(w, { kind: 'games', medal: 'gold', wasBest: null, pc: 10, boostDays: 360, tx: 0, ty: 0 })!.lasting!.text;
+    expect(gold).toBe(t('ui.games.lastingWon.firstGold', { r: 16 }));   // nothing beats gold
     expect(spec('bronze', 'gold')).toBe(t('ui.games.lastingWon.worse', { medal: t('ui.fair.medal.gold'), r: 16 }));
   });
 
@@ -238,5 +241,27 @@ describe('the Games card', () => {
     const session = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
     w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, tallies: [session, session, session, { ...session, start: -1, medal: null }] };
     expect(texts()).toContain(t('ui.games.village.willNeed', { what: ['power', 'water', 'sewage'].map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) }));
+  });
+
+  it('keeps offering a monument won before while later Games are prepared, run or called off', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    w.bigEventLog.games = { tick: w.tick, medal: null, held: 2, best: 'gold', lacked: [] };
+    const free = () => gamesView(w)!.checks?.some((c) => c.text === t('ui.games.monumentFree'));
+    w.bigEvent = { ...preparing(), phase: 'done', medal: null };
+    expect(free()).toBe(true);
+    w.bigEvent = preparing();
+    expect(free()).toBe(true);
+    w.bigEvent = { ...preparing(), phase: 'running', nextStart: w.tick + 100 };
+    expect(free()).toBe(true);
+  });
+
+  it('gives the deadline warning once, also after a save and load', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    w.bigEvent = { ...preparing(), deadlineTick: w.tick + BALANCE.ticksPerDay, moneyPaid: 0, pcPaid: 0, bidTick: 0, repeat: false, nextStart: 0, tx: -1, ty: -1 };
+    expect(eventWarning(w)).not.toBeNull();
+    expect(eventWarning(w)).toBeNull();
+    expect(eventWarning(deserialize(JSON.parse(JSON.stringify(serialize(w)))))).toBeNull();
   });
 });

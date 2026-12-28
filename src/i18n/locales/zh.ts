@@ -879,6 +879,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       hasNoRoad: "{venue}没有道路",
       lastingWon: {
         first: "现在可以免费建造运动会纪念神殿了。它能提升 {r} 格内的地价；奖牌越好，范围越大。",
+        firstGold: "现在可以免费建造运动会纪念神殿了。它能提升 {r} 格内的地价。",
         better: "纪念神殿因{medal}奖而升级：现在能提升 {r} 格内的地价。",
         same: "纪念神殿保持不变：再得一次{medal}奖不会叠加。",
         worse: "你保留{medal}奖带来的纪念神殿，提升 {r} 格内的地价。",

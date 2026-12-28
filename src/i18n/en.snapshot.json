@@ -823,6 +823,7 @@
  "ui.games.bidLost": "The bid is lost.",
  "ui.games.hasNoRoad": "{venue} has no road",
  "ui.games.lastingWon.first": "You can now place the Games monument, free. It raises land value within {r} tiles; a better medal reaches further.",
+ "ui.games.lastingWon.firstGold": "You can now place the Games monument, free. It raises land value within {r} tiles.",
  "ui.games.lastingWon.better": "Your Games monument grows with the {medal} medal: it now raises land value within {r} tiles.",
  "ui.games.lastingWon.same": "Your Games monument stays as it is: another {medal} doesn't add to it.",
  "ui.games.lastingWon.worse": "You keep your {medal} medal's monument, raising land value within {r} tiles.",

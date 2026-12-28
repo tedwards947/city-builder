@@ -16,7 +16,7 @@ const title = (medal: Medal): string => t(`ui.toast.games${medal === 'gold' ? 'G
 /** The result's line for the monument: won, grown, or the same as the city already has. */
 function lasting(medal: Medal, wasBest: Medal | null): { label: string; text: string } {
   const c = lastingCase(medal, wasBest), best = c === 'worse' ? wasBest! : medal;
-  return { label: t('ui.eventResult.forGood'), text: t(`ui.games.lastingWon.${c}`, { medal: medalWord(best), r: BALANCE.games.monumentLift[best].radius }) };
+  return { label: t('ui.eventResult.forGood'), text: t(`ui.games.lastingWon.${c === 'first' && best === 'gold' ? 'firstGold' : c}`, { medal: medalWord(best), r: BALANCE.games.monumentLift[best].radius }) };
 }
 
 /** Who moves into the athletes' village, on the result of the Games. */
