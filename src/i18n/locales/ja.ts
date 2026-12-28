@@ -565,7 +565,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     games: {
       title: "ヘラクレス競技会",
       offer: "全4部：開会式、水泳と体操、決勝、閉会式。",
-      build: "水泳センター、アリーナ、選手村を建てよう。サッカースタジアムも必要。",
+      build: "水泳センター、アリーナ、選手村を建てよう。",
       prep: "準備期間は{days}日（約{min}分）。",
       show: "見る",
       place: "建てる",
@@ -602,7 +602,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       now: "{n}/{of}：{name}",
       crowd: "来場 {n} / {seats}人",
       jam: "渋滞 {pct}",
-      fill: "入り {pct}",
+      fill: "入場 {pct}",
       sessionMedal: "{name}：{medal}",
       next: "次は{name}（{s}秒後）",
       where: "会場：{venues}、約{n}人",
@@ -629,6 +629,17 @@ export const ja: DeepPartial<TranslationSchema> = {
         trains: "電車が満員でした。もう1路線あればもっと運べます。",
       },
       cheer: "競技会はいつも学びがあります。",
+      alsoStadium: "サッカースタジアムも必要です（{money}）。",
+      buildCost: "建物は合計{money}。",
+      showVenue: {
+        stadium: "スタジアムを見る",
+        aquatics: "プールを見る",
+        arena: "アリーナを見る",
+      },
+      trouble: {
+        fill: "{venue}：入れる人が少なすぎます。",
+        jam: "{venue}：道が渋滞しています。",
+      },
     },
     toast: {
       gamesBidTitle: "ヘラクレス競技会の開催が決定",

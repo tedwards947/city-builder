@@ -4,7 +4,7 @@
 import type { World } from '../sim/World';
 import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
-import { BUILDING_VILLAGE } from '../sim/constants';
+import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
 import { gamesResult, gamesSessionMedal, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
 import { eventOn } from '../sim/eventDays';
@@ -17,13 +17,22 @@ const pct = (x: number): string => Math.round(x * 100) + '%';
 /** Small shares (residents stuck) to a tenth. */
 const pct1 = (x: number): string => +(x * 100).toFixed(1) + '%';
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
+const money = (n: number): string => '$' + num(n);
 export const medalWord = (m: Medal): string => t('ui.fair.medal.' + m);
 const venueName = (v: string): string => t('ui.games.venue.' + v);
 export const sessionName = (k: number): string => t(`ui.games.session.s${k + 1}`);
 
 export type GamesAct = { do: 'bid' } | { do: 'start' } | { do: 'pick'; tool: Tool } | { do: 'show'; x: number; y: number };
 export interface GamesButton { label: string; act: GamesAct }
-export interface GamesText { text: string; medals?: Medal[] }
+export interface GamesText {
+  text: string;
+  medals?: Medal[];
+  /** Stands out: what a glance should catch. */
+  lead?: boolean;
+  /** The one thing to fix, marked off, with its button. */
+  fix?: boolean;
+  button?: GamesButton;
+}
 export interface GamesVenueColumn { name: string; lines: string[]; medal: Medal; trouble: boolean; button?: GamesButton }
 
 export interface GamesView {
@@ -58,6 +67,22 @@ function placeOf(world: World, kinds: readonly number[]): { x: number; y: number
 }
 
 const show = (at: { x: number; y: number } | null): GamesButton | undefined => at ? { label: t('ui.games.show'), act: { do: 'show', ...at } } : undefined;
+
+/** "Show the pool": a button that says where it goes. */
+const showVenue = (world: World, v: GamesVenue): GamesButton | undefined => {
+  const at = placeOf(world, gamesSites().kinds[v]);
+  return at ? { label: t('ui.games.showVenue.' + v), act: { do: 'show', ...at } } : undefined;
+};
+
+/** What the buildings still to be built cost: the venues and the village, and the stadium's own price if the city has none. */
+export function buildingCosts(world: World): { all: number; stadium: number } {
+  const has = (test: (kind: number) => boolean) => world.buildings.some((b) => test(b.kind));
+  const cost = (kind: number) => BALANCE.buildings[kind]?.cost ?? 0;
+  const stadium = has(isStadiumKind) ? 0 : cost(BUILDING_STADIUM);
+  // Each Games needs a new village; the pool and the arena stay.
+  const rest = [BUILDING_AQUATICS, BUILDING_ARENA].filter((k) => !has((q) => q === k)).reduce((s, k) => s + cost(k), 0) + cost(BUILDING_VILLAGE);
+  return { all: stadium + rest, stadium };
+}
 
 /** Stadium, pool, arena and village: built and ready, or what is wrong and where to go. */
 function checks(world: World): NonNullable<GamesView['checks']> {
@@ -123,9 +148,17 @@ function hint(world: World, tallies: readonly SessionTally[], next: number): Gam
     if (!sessionVenues(world, k).some((x) => going.includes(x.v))) continue;
     const why = sessionWhy(tallies[k]);
     if (why.key === 'gold' || why.key === 'lost' || !why.venue || !going.includes(why.venue)) return null;
-    return { text: t('ui.games.hint.' + why.key, { venue: venueName(why.venue) }) };
+    return { text: t('ui.games.hint.' + why.key, { venue: venueName(why.venue) }), fix: true, button: showVenue(world, why.venue) };
   }
   return null;
+}
+
+/** Which number marks a venue as in trouble (the worse of the two against gold), or null. */
+function troubleLine(v: GamesVenue, tally: SessionTally): GamesText | null {
+  const s = venueStats(tally)[v], g = G.medals.gold;
+  if (!s) return null;
+  if (s.fill < g.fill) return { text: t('ui.games.trouble.fill', { venue: venueName(v) }), lead: true };
+  return s.jam > g.jam ? { text: t('ui.games.trouble.jam', { venue: venueName(v) }), lead: true } : null;
 }
 
 function column(world: World, v: GamesVenue, tally: SessionTally): GamesVenueColumn {
@@ -147,13 +180,15 @@ export function gamesView(world: World): GamesView | null {
   const line = (text: string): GamesText => ({ text });
 
   if (!e) {
-    const why = bidBlocker(world, 'games');
+    const why = bidBlocker(world, 'games'), costs = buildingCosts(world);
     const v: GamesView = {
       lines: [
         line(t('ui.games.offer')),
         line(t('ui.games.build')),
+        ...(costs.stadium ? [line(t('ui.games.alsoStadium', { money: money(costs.stadium) }))] : []),
+        line(t('ui.games.buildCost', { money: money(costs.all) })),
         line(t('ui.games.prep', { days: def.prepDays, min: Math.round(def.prepDays * BALANCE.ticksPerDay / TICKS_PER_SECOND / 60) })),
-        line(t('ui.fair.price', { money: '$' + num(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) })),
+        line(t('ui.fair.price', { money: money(def.bidMoney(world)), pc: pcAmount(bidPcCost(world, def)) })),
       ],
     };
     if (why === null) v.button = { label: t('ui.fair.bid'), act: { do: 'bid' } };
@@ -197,24 +232,21 @@ export function gamesView(world: World): GamesView | null {
     const lines = [line(t('ui.games.now', { n: k + 1, of, name: sessionName(k) })), line(t('ui.games.crowd', { n: num(visitorsShown(world)), seats: num(sessionSeats(world, def)) }))];
     if (Math.round(tally.stuckNow) > 0) lines.push(line(t('ui.fair.stuck', { n: num(tally.stuckNow) })));
     if (tally.judged > 0) { const m = gamesSessionMedal(tally); lines.push({ text: t('ui.fair.onTrack', { medal: medalWord(m) }), medals: [m] }); }
+    const trouble = sessionVenues(world, k).map(({ v }) => troubleLine(v, tally)).filter((x): x is GamesText => x !== null);
     const left = Math.max(0, Math.ceil((tally.start + def.sessions[k].ticks - world.tick) / TICKS_PER_SECOND));
-    return { lines, venues, after, time: t('ui.fair.secondsLeft', { n: left }) };
+    return { lines, venues, after: [...trouble, ...after], time: t('ui.fair.secondsLeft', { n: left }) };
   }
 
-  // A break (or the wait for the opening): how the last one went and why, what comes next, one thing to do about it.
-  const lines: GamesText[] = [];
-  const last = k > 0 ? e.tallies[k - 1] : null;
-  if (last?.medal) {
-    lines.push({ text: t('ui.games.sessionMedal', { name: sessionName(k - 1), medal: medalWord(last.medal) }), medals: [last.medal] });
-    lines.push(line(sessionWhy(last).text));
-  }
+  // A break (or the wait for the opening): what comes next, the one thing to do about it, then how the last one went.
   const wait = Math.max(0, Math.ceil((e.nextStart - world.tick) / TICKS_PER_SECOND));
   const where = sessionVenues(world, k).map((x) => venueName(x.v)).join(t('ui.games.and'));
-  lines.push(line(wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.games.next', { name: sessionName(k), s: wait })));
+  const lines: GamesText[] = [{ text: wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.games.next', { name: sessionName(k), s: wait }), lead: true }];
   if (where) lines.push(line(t('ui.games.where', { venues: where, n: num(sessionSeats(world, def, k)) })));
-  const h = hint(world, e.tallies, k);
+  // PR (b): the ticket split between the next session's two venues goes here (setGamesSplit), the break's main action.
+  const h = hint(world, e.tallies, k), at = sessionVenues(world, k)[0];
   if (h) lines.push(h);
-  // PR (b): the ticket split between the next session's two venues goes here (setGamesSplit).
-  const at = sessionVenues(world, k)[0];
-  return { lines, after, button: at ? show(placeOf(world, gamesSites().kinds[at.v])) : undefined };
+  const last = k > 0 ? e.tallies[k - 1] : null;
+  if (last?.medal) lines.push({ text: t('ui.games.sessionMedal', { name: sessionName(k - 1), medal: medalWord(last.medal) }) + '. ' + sessionWhy(last).text, medals: [last.medal] });
+  // With nothing to fix, the button goes to where the crowd is headed next.
+  return { lines, after, button: !h && at ? showVenue(world, at.v) : undefined };
 }

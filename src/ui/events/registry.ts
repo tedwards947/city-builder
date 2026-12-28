@@ -39,6 +39,8 @@ export interface EventUi {
   /** Changes whenever the card would draw differently; '' with no card. */
   cardSig(world: World): string;
   card(world: World, host: EventHost): HTMLElement | null;
+  /** What another event's one line says while this one is under way: "Waiting for the fair to end." */
+  holdsOthers(): string;
 
   /** The result card, or null for none (called off: the `off` toast says why). */
   result(world: World, ended: CityEvents['bigEventEnded']): ResultCardSpec | null;

@@ -50,8 +50,9 @@ describe('the Games card', () => {
     w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: ['village'], tallies: [tally({ crowd: 100, jammed: 30, fill: 0.9 }, 'silver'), tally({ crowd: 0, jammed: 0, fill: 0 }, 'gold')] };
     w.bigEvent.tallies[1] = { ...w.bigEvent.tallies[1], start: -1, medal: null };
     const v = gamesView(w)!;
-    expect(v.lines[0].medals).toEqual(['silver']);
-    expect(v.lines.map((l) => l.text)).toContain(t('ui.games.next', { name: t('ui.games.session.s2'), s: 50 }));
+    // What is next first, standing out; how the last one went after it, medal and why in one line.
+    expect(v.lines[0]).toEqual({ text: t('ui.games.next', { name: t('ui.games.session.s2'), s: 50 }), lead: true });
+    expect(v.lines.at(-1)!.medals).toEqual(['silver']);
     expect(v.after!.at(-1)).toMatchObject({ medals: ['silver'] });   // one venue missing: silver at best
   });
 });

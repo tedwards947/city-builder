@@ -15,6 +15,7 @@ registerEventUi({
 
   cardShown: fairCardShown,
   cardSig: fairCardSig,
+  holdsOthers: () => t('ui.marathon.afterFair'),
   card: (world, host) => fairCard(world, {
     bid: () => host.bid('fair'),
     place: () => host.place('fairground'),

@@ -30,8 +30,10 @@ export function gamesCard(world: World, act: (a: GamesAct) => void): HTMLElement
     return e;
   };
   const line = (into: HTMLElement, l: GamesText) => {
-    const e = into.appendChild(el('small', '', l.text));
+    const holder = l.fix ? into.appendChild(el('div', 'games-fix')) : into;
+    const e = holder.appendChild(el('small', l.lead ? 'games-lead' : '', l.text));
     if (l.medals) colorMedals(e, l.medals);
+    if (l.button) holder.appendChild(button(l.button));
   };
   text.append(el('b', '', t('ui.games.title')));
   for (const l of v.lines) line(text, l);

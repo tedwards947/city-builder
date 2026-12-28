@@ -478,6 +478,12 @@ async function games(d, ctx) {
   await p.wait(1000);
   await state('preparing without a village');
   if ((await build(['BUILDING_VILLAGE'])).includes(false)) d.missing('room for the village');
+  // The village standing but not ready: what it lacks, named.
+  await p.key(' ');   // paused, so the mains don't reach it again before it is read
+  await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world, v = w.buildings.find((b) => b.kind === c.BUILDING_VILLAGE);
+    if (v) for (const i of w.buildingTilesAt(v.tx, v.ty)) { if (w.layers.power) w.layers.power[i] = 0; if (w.layers.school) w.layers.school[i] = 0; } })()`);
+  await state('a village not ready');
+  await p.key(' ');
   // The village's needs, as if its mains and services had reached it.
   await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world; const v = w.buildings.find((b) => b.kind === c.BUILDING_VILLAGE);
     if (v) for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const k of ['power', 'water', 'sewage', 'police', 'fire', 'school', 'hospital']) if (w.layers[k]) w.layers[k][i] = 1; })()`);

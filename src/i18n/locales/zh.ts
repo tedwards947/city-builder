@@ -752,7 +752,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     games: {
       title: "赫拉克勒斯运动会",
       offer: "四场赛事：开幕式、游泳与体操、决赛、闭幕式。",
-      build: "需要建造水上中心、体育馆和运动员村，还要有足球场。",
+      build: "需要建造水上中心、体育馆和运动员村。",
       prep: "准备期 {days} 天（约 {min} 分钟）。",
       show: "查看",
       place: "建造",
@@ -789,7 +789,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       now: "第 {n}/{of} 场：{name}",
       crowd: "已入场 {n} / {seats} 人",
       jam: "拥堵 {pct}",
-      fill: "上座 {pct}",
+      fill: "入场 {pct}",
       sessionMedal: "{name}：{medal}",
       next: "下一场：{name}，{s} 秒后",
       where: "地点：{venues}，约 {n} 名观众",
@@ -816,6 +816,17 @@ export const zh: DeepPartial<TranslationSchema> = {
         trains: "列车满员了。第二条线路能运更多人。",
       },
       cheer: "每一届运动会都有收获。",
+      alsoStadium: "还需要一座足球场（{money}）。",
+      buildCost: "建筑总价：{money}。",
+      showVenue: {
+        stadium: "查看足球场",
+        aquatics: "查看泳池",
+        arena: "查看体育馆",
+      },
+      trouble: {
+        fill: "{venue}：入场的观众太少。",
+        jam: "{venue}：街道堵住了。",
+      },
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",

@@ -8,7 +8,7 @@ import type { World } from '../../sim/World';
 import type { CityEvents } from '../../sim/EventBus';
 import type { FairStats } from '../fairStats';
 import type { ResultCardSpec } from '../ResultCard';
-import { eventUi, eventUis, type EventHost } from './registry';
+import { eventUi, eventUis, type EventHost, type EventUi } from './registry';
 
 export * from './registry';
 
@@ -23,11 +23,32 @@ export function eventStats(world: World): FairStats | null {
 
 export const anyEventCardShown = (world: World): boolean => eventUis().some((u) => u.cardShown(world));
 
-export const eventCardsSig = (world: World): string => eventUis().map((u) => u.cardSig(world)).join('#');
+/** The event being prepared or run, whose card goes first; undefined with none (a finished one holds nothing). */
+const underWay = (world: World): EventUi | undefined => (world.bigEvent && world.bigEvent.phase !== 'done' ? eventUi(world.bigEvent.kind) : undefined);
 
-/** The quest log's event cards, or null with none to show. */
+export function eventCardsSig(world: World): string {
+  const on = underWay(world);
+  if (!on) return eventUis().map((u) => u.cardSig(world)).join('#');
+  // The others say one fixed line each: only which of them show can change.
+  return `${on.kind}:${on.cardSig(world)}#${eventUis().filter((u) => u !== on && u.cardShown(world)).map((u) => u.kind).join(',')}`;
+}
+
+/** Another event's offer while `on` is under way: its name and why it waits. */
+function waitingLine(ui: EventUi, on: EventUi): HTMLElement {
+  const row = document.createElement('div'), text = document.createElement('small'), name = document.createElement('b');
+  row.className = 'rq-row fair-card event-waiting';
+  name.textContent = ui.tip.title() + ': ';
+  text.append(name, on.holdsOthers());
+  row.append(text);
+  return row;
+}
+
+/** The quest log's event cards, or null with none to show: the one under way first, the rest a line each. */
 export function eventCards(world: World, host: EventHost): HTMLElement | null {
-  const cards = eventUis().map((u) => u.card(world, host)).filter((c) => c !== null);
+  const on = underWay(world);
+  const cards = on
+    ? [on.card(world, host), ...eventUis().filter((u) => u !== on && u.cardShown(world)).map((u) => waitingLine(u, on))].filter((c) => c !== null)
+    : eventUis().map((u) => u.card(world, host)).filter((c) => c !== null);
   if (cards.length < 2) return cards[0] ?? null;
   const all = document.createElement('div');
   all.append(...cards);

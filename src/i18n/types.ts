@@ -511,6 +511,10 @@ export interface TranslationSchema {
         trains: string;
       };
       cheer: string;
+      alsoStadium: string;
+      buildCost: string;
+      showVenue: { stadium: string; aquatics: string; arena: string };
+      trouble: { fill: string; jam: string };
     };
     toast: {
       gamesBidTitle: string;

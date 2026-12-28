@@ -17,6 +17,7 @@ registerEventUi({
 
   cardShown: gamesCardShown,
   cardSig: gamesCardSig,
+  holdsOthers: () => t('ui.games.afterGames'),
   card: (world, host) => gamesCard(world, (a) => {
     if (a.do === 'bid') host.bid('games');
     else if (a.do === 'start') host.start();

@@ -563,7 +563,7 @@ export const en: TranslationSchema = {
     games: {
       title: "Herculean Games",
       offer: "Four sessions: opening, swimming and gymnastics, finals, closing.",
-      build: "Build an aquatics center, an arena and an athletes' village. A stadium too.",
+      build: "Build an aquatics center, an arena and an athletes' village.",
       prep: "{days} days to prepare (about {min} min).",
       show: "Show",
       place: "Place",
@@ -599,8 +599,8 @@ export const en: TranslationSchema = {
       trains: "Trains can lift at most half of a venue's jam.",
       now: "{n} of {of}: {name}",
       crowd: "{n} of {seats} visitors in",
-      jam: "Jam {pct}",
-      fill: "Full {pct}",
+      jam: "{pct} jammed",
+      fill: "{pct} got in",
       sessionMedal: "{name}: {medal}",
       next: "Next: {name}, in {s} s",
       where: "At the {venues}: about {n} visitors",
@@ -627,6 +627,17 @@ export const en: TranslationSchema = {
         trains: "The trains were full. A second line would carry more.",
       },
       cheer: "Every Games teaches something.",
+      alsoStadium: "You also need a stadium ({money}).",
+      buildCost: "Buildings: {money} in all.",
+      showVenue: {
+        stadium: "Show the stadium",
+        aquatics: "Show the pool",
+        arena: "Show the arena",
+      },
+      trouble: {
+        fill: "{venue}: too few are getting in.",
+        jam: "{venue}: the streets are jammed.",
+      },
     },
     toast: {
       gamesBidTitle: "The Herculean Games are yours",
