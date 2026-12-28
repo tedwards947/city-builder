@@ -26,6 +26,8 @@ const tally = (stadium: { crowd: number; jammed: number; fill: number }, medal: 
 });
 const preparing = (): BigEventState => ({ kind: 'games', phase: 'preparing', deadlineTick: 10_000, session: 0, tallies: [], medal: null }) as unknown as BigEventState;
 
+import { eventUi } from '../ui/events';
+
 describe('the Games card', () => {
   it('is only for a big city before a bid, and offers the bid', () => {
     expect(gamesView(city(50_000))).toBeNull();
@@ -196,5 +198,13 @@ describe('the Games card', () => {
     expect(sessionWhy(t0).text).toContain('2.1%');
     const jammed = tally({ crowd: 1000, jammed: 401, fill: 1 }, 'bronze');
     expect(sessionWhy(jammed).text).toContain('41%');
+  });
+
+  it('names the monument as the prize for good on the result, by the best medal', () => {
+    const w = landWorld(64);
+    w.bigEvent = { ...preparing(), phase: 'done', medal: 'silver' };
+    const spec = (medal: 'bronze' | 'silver', wasBest: 'gold' | null) => eventUi('games')!.result(w, { kind: 'games', medal, wasBest, pc: 10, boostDays: 360, tx: 0, ty: 0 })!.lasting!.text;
+    expect(spec('silver', null)).toBe(t('ui.games.lastingWon.first', { medal: t('ui.fair.medal.silver'), r: 12 }));
+    expect(spec('bronze', 'gold')).toBe(t('ui.games.lastingWon.worse', { medal: t('ui.fair.medal.gold'), r: 16 }));
   });
 });

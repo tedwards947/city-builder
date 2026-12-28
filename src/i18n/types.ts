@@ -535,6 +535,7 @@ export interface TranslationSchema {
       notReady: string;
       bidLost: string;
       hasNoRoad: string;
+      lastingWon: { first: string; better: string; same: string; worse: string };
     };
     toast: {
       gamesBidTitle: string;

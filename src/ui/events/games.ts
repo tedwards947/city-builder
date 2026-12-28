@@ -7,10 +7,17 @@ import { setGamesSplit } from '../../sim/games';
 import { t } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
 import { calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
+import { lastingCase } from '../fairResult';
 import { pcAmount } from '../pcFormat';
 import { registerEventUi } from './registry';
 
 const title = (medal: Medal): string => t(`ui.toast.games${medal === 'gold' ? 'Gold' : medal === 'silver' ? 'Silver' : 'Bronze'}Title`);
+
+/** The result's line for the monument: won, grown, or the same as the city already has. */
+function lasting(medal: Medal, wasBest: Medal | null): { label: string; text: string } {
+  const c = lastingCase(medal, wasBest), best = c === 'worse' ? wasBest! : medal;
+  return { label: t('ui.eventResult.forGood'), text: t(`ui.games.lastingWon.${c}`, { medal: medalWord(best), r: BALANCE.games.monumentLift[best].radius }) };
+}
 
 registerEventUi({
   kind: 'games',
@@ -26,7 +33,7 @@ registerEventUi({
     else host.show(a.x, a.y);
   }),
 
-  // The lasting prize is not picked yet (docs/GAMES_DESIGN.md rule 9): no line for it.
+  // For good (rule 9): the monument, which lifts land value round it by the best medal. The airport part isn't decided.
   result: (world, p) => {
     const e = world.bigEvent, def = bigEventDef('games');
     if (p.kind !== 'games' || !def) return null;
@@ -42,6 +49,7 @@ registerEventUi({
       event: t('ui.games.title'),
       headline: title(medal),
       result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: medalWord(medal) }),
+      lasting: lasting(medal, p.wasBest as Medal | null),
       sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
       won: [t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
       tip: medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,

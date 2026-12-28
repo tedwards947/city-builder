@@ -860,6 +860,12 @@ export const zh: DeepPartial<TranslationSchema> = {
       notReady: "未按时就绪：{what}。申办费不退还。",
       bidLost: "申办费不退还。",
       hasNoRoad: "{venue}没有道路",
+      lastingWon: {
+        first: "现在可以免费建造运动会纪念神殿了。它能提升 {r} 格内的地价；奖牌越好，范围越大。",
+        better: "纪念神殿因{medal}而升级：现在能提升 {r} 格内的地价。",
+        same: "纪念神殿保持不变：再得一枚{medal}不会叠加。",
+        worse: "保留{medal}时的纪念神殿，提升 {r} 格内的地价。",
+      },
     },
     toast: {
       gamesBidTitle: "赫拉克勒斯运动会归你了",
