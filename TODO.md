@@ -193,6 +193,8 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 12. **New city's opening view** (PM, 2026-12-24): _Done:_ opens with the highway's end (an island's landing) clear of the HUD, toolbar and first toast.
 13. **Splitting `main.ts`: what is left** (after the Herculean Games; about 2,230 lines now). _Done before them:_ the browser smoke run (#1115), `app/cityScope` (#1116), the big events' UI by registration (#1117), `app/marathonDrawing` (#1118). _Left, in order, moving code as it is into `src/app/`, each proven by the smoke run:_ map previews and price tags (pure, with unit tests; M), debug buttons (S), the HUD update (M), the Land view (S), panes and keyboard (M), saves, title, start-up and `startGame` (L, last). Watch for: `startGame` runs at import, before the input and toolbar exist; listener order and capture flags; the frame loop's order. Leave the pre-draw loop sequence and the boot, leave-save and crash paths as they are.
 
+- **A wave's or day's result toast comes late** (playtest 2026-12-28, #869): behind fire alerts it showed about 25 s late, with the next wave already running. It should go ahead of ordinary city alerts, or be dropped once the next one has begun (ui/ToastPanel.ts ToastLine). After #1140.
+
 ## ENGINEER 3
 
 Balance Lab: targets, tuner, grading and the tuned numbers (`src/balance/`, `scripts/balance*.mjs`).
