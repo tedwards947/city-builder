@@ -621,7 +621,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         jam: "道路の渋滞{pct}、最もひどいのは{venue}（{medal}は{max}以下）。",
       },
       hint: {
-        jam: "{venue}のそばに駅を建てよう。次の回から効きます。",
+        jam: "{venue}のそばに駅を建てよう。次の部から効きます。",
         fill: "{venue}への道をもう1本つなごう。",
         stuck: "{venue}へ向かう人に、住宅のない道を用意しよう。",
       },
@@ -660,7 +660,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         station: "駅が近くにあります",
       },
       warn: {
-        cutOff: "道路を撤去して住宅が孤立しています。次の回までにつなぎ直しましょう。",
+        cutOff: "道路を撤去して住宅が孤立しています。次の部までにつなぎ直しましょう。",
         jammed: "{venue}周辺の道はもう渋滞しています。",
         noRoad: "街から{venue}へ行ける道がありません。",
       },
