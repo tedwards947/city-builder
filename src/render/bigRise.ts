@@ -4,7 +4,7 @@
 
 import { shapeBox } from './clay/bigBuildings';
 
-/** A building whose highest part rises less than this (tiles) never fades: low, wide ones would flicker as the pointer moves round them. (Hotel 1.9, garden tower 2.6; airport, market hall and brewery 0.5-0.75.) */
+/** A building whose highest part rises less than this (tiles) never fades: low, wide ones would flicker as the pointer moves round them. (Office tower 2.6, nuclear plant 2.4, riverside lofts 2.3, Grand Hotel 1.9, brewery 1.7, the hospital's middle 1.3, film studio 0.9; airport and market hall 0.5-0.75, garden tower 0.1.) */
 export const TALL_RISE = 0.8;
 /** A part that rises less than this hides little of the tile behind it: a low wing doesn't fade the tower beside it. As a whole building, its roof goes under what stands on the near pavement of the road behind (a one-tile roof is 0.21). */
 export const HIDES_RISE = 0.4;
