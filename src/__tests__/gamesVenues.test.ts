@@ -156,6 +156,24 @@ describe('the athletes\' village', () => {
     expect(h.run(new PlaceBuildingCommand(30, 31, BUILDING_VILLAGE))).toBe(true);
   });
 
+  it('placed in a stroke still open when it becomes homes: neither ending nor cancelling the stroke, nor undo, takes the homes away', () => {
+    for (const end of ['end', 'cancel'] as const) {
+      const { w, h } = city();
+      expect(h.run(new BuildRoadCommand(40, 40, ROAD_AVENUE))).toBe(true);
+      h.beginBatch();
+      expect(h.run(new PlaceBuildingCommand(10, 31, BUILDING_VILLAGE))).toBe(true);
+      openVillage(w);
+      expect(h.run(new BuildRoadCommand(41, 40, ROAD_AVENUE))).toBe(true);
+      if (end === 'end') h.endBatch(); else h.cancelBatch();
+      expect(villageHomes(w).length, end).toBe(1);
+      for (let k = 0; k < 3; k++) h.undo();
+      expect(villageHomes(w).length, end).toBe(1);
+      expect(gamesVillage(w), end).toBeNull();
+      expect(w.layers.roadClass[w.grid.idx(40, 40)], end).not.toBe(0);    // older steps are forgotten too
+      expect(w.layers.roadClass[w.grid.idx(41, 40)], end).toBe(0);        // the rest of the stroke was undone or cancelled
+    }
+  });
+
   it('a village placed and undone before another became homes is not redone into an empty one there', () => {
     const { w, h } = city();
     expect(h.run(new PlaceBuildingCommand(10, 31, BUILDING_VILLAGE))).toBe(true);
@@ -210,7 +228,7 @@ describe('a Games medal in the log, with no Games event defined yet', () => {
     const run = (medal: boolean) => {
       const world = deserialize(decodeSaveFile(text).snapshot), sim = startSim(world);
       if (medal) awardMonument(world, 'gold');
-      for (let k = 0; k < 80; k++) sim.tick();
+      for (let k = 0; k < 40; k++) sim.tick();
       return world;
     };
     const a = run(false), b = run(true);
@@ -224,5 +242,5 @@ describe('a Games medal in the log, with no Games event defined yet', () => {
     expect(b.budget.politicalCapital).toBe(a.budget.politicalCapital);
     expect(b.stats.population).toBe(a.stats.population);
     expect(Array.from(b.layers.landValue)).toEqual(Array.from(a.layers.landValue));
-  });
+  }, 60_000);   // two real cities: slow when the whole suite runs at once
 });

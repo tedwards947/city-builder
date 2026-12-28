@@ -98,8 +98,12 @@ export class CommandHistory {
   private _forgetPlacing(kind: number, tx: number, ty: number): void {
     const places = (step: Command): boolean => (step instanceof BatchCommand ? step.members : [step])
       .some((c) => c instanceof PlaceBuildingCommand && c.buildingKind === kind && c.anchor.tx === tx && c.anchor.ty === ty);
-    let at = -1;
-    for (let k = this.stack.length - 1; k >= 0; k--) if (places(this.stack[k])) { at = k; break; }
+    // Placed in the stroke still open (the swap came mid-drag): what the stroke has done so far is forgotten with
+    // everything before it, and the rest of the drag is a step of its own. Cancelling the drag keeps the homes.
+    const inStroke = this.batch !== null && this.batch.some(places);
+    if (inStroke) this.batch = [];
+    let at = inStroke ? this.stack.length - 1 : -1;
+    if (!inStroke) for (let k = this.stack.length - 1; k >= 0; k--) if (places(this.stack[k])) { at = k; break; }
     for (const gone of this.stack.splice(0, at + 1)) this.earned.delete(gone);
     // A step waiting to be redone that would place that village again (placed, undone, then the homes came another way) goes too.
     for (let k = this.redoStack.length - 1; k >= 0; k--) if (places(this.redoStack[k])) this.redoStack.splice(k, 1);
