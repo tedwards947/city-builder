@@ -78,6 +78,8 @@ describe('a busy airport', () => {
     expect(sky.at(30, 1, livery)[0].flight).not.toBeNull();
     expect(sky.at(45, 0, livery)[0].flight?.in).not.toBeNull();
     expect(sky.at(63, 0, livery)[0].flight).toBeNull();
-    expect(sky.at(100, 0, livery)[0].flight).toBeNull();
+    expect(sky.at(63, 0, livery)[0].parked).toBe(livery(1, 0));   // the one that landed: not repainted where it stands
+    expect(sky.at(100, 0, livery)[0]).toEqual({ parked: livery(1, 0), flight: null });
+    expect(sky.at(150, 0, livery)[0]).toEqual({ parked: livery(2, 0), flight: null });
   });
 });

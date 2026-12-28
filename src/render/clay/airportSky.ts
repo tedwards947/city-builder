@@ -58,12 +58,12 @@ export function gateFlightAt(g: 0 | 1, t: number): GateFlight {
 
 export interface GateNow { /** The parked plane's livery while no flight is on. */ parked: string; flight: (GateFlight & { outLivery: string; inLivery: string; /** Seconds since it began, and to its end. */ since: number; left: number }) | null }
 
-interface Gate { chance: number; flying: boolean; livery: string; next: string }
+interface Gate { cycle: number; chance: number; flying: boolean; livery: string; next: string }
 
 /** An airport's extra flights from one frame to the next. */
 export class AirportSky {
   private owed = 0.5;   // so that half the chances taken is every second one, from the first
-  private readonly gates: Gate[] = [0, 1].map(() => ({ chance: NaN, flying: false, livery: '', next: '' }));
+  private readonly gates: Gate[] = [0, 1].map(() => ({ cycle: NaN, chance: NaN, flying: false, livery: '', next: '' }));
 
   /** Both gates at second `clock`. `livery(cycle, gate)`: the plane parked there in that cycle on a day with no extra flights. */
   at(clock: number, boost: number, livery: (cycle: number, gate: number) => string): [GateNow, GateNow] {
@@ -78,7 +78,9 @@ export class AirportSky {
         if (q.flying) { this.owed -= 1; q.next = livery(chance + 1, g); }
       }
       if (q.flying && t >= T.end) { q.flying = false; q.livery = q.next; }
-      if ((b === 0 && !q.flying) || !q.livery) q.livery = livery(cycle, g);
+      // On usual days the parked planes change with the cycle; after a drop to 0 (the airport cut off) not before the next.
+      if (!q.livery || (b === 0 && !q.flying && cycle !== q.cycle)) q.livery = livery(cycle, g);
+      q.cycle = cycle;
       return { parked: q.livery, flight: q.flying ? { ...gateFlightAt(g as 0 | 1, t), outLivery: q.livery, inLivery: q.next, since: t - T.start, left: T.end - t } : null };
     });
     return [now[0]!, now[1]!];

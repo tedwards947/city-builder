@@ -83,8 +83,8 @@ function vehicles(t: number, p: PlaneState | null, gates: readonly GateNow[]): V
   return V;
 }
 
-/** The city's airport (one per city). */
-const sky = new AirportSky();
+/** The city's airport (one per city): begun again for another one (another city, or built elsewhere). */
+let sky = new AirportSky(), skyOf = NaN;
 
 const APRON_C = '#bdb8ac', ASPHALT = '#4a4d52', TAXI_C = '#55585d', LINE = '#e2b737', PAINT = '#f2f2ee';
 
@@ -107,6 +107,7 @@ export function drawAirport(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
   const clock = t + seed * CYCLE_S, n = Math.floor(clock / CYCLE_S), c = active ? clock - n * CYCLE_S : 20 + SHIFT;
   const p = active ? airportPlaneAt(c) : null;
   const parked = (cycle: number, gate: number) => airportLivery(cycle * 3 + 1 + gate + Math.floor(seed * 1e6));
+  if (active && seed !== skyOf) { sky = new AirportSky(); skyOf = seed; }
   const gates: readonly GateNow[] = active ? sky.at(clock, boost, parked) : [0, 1].map((g) => ({ parked: parked(n, g), flight: null }));
 
   // Ground: grass, the apron with its markings, taxiways, the runway.
