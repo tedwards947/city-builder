@@ -848,7 +848,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         noRoad: "城市里没有道路通到{venue}。",
       },
       stuckNow: "{pct} 的居民被困：{medal}要求不超过 {max}。",
-      allFour: "四处必须按时就绪：体育场、水上中心、体育馆和运动员村。缺少任何一处，运动会将被取消，申办费不退还。",
+      allFour: "四处必须按时就绪：足球场、水上中心、体育馆和运动员村。缺少任何一处，运动会将被取消，申办费不退还。",
       room: "地方不够？可以拆出空地，也可以填水造地。",
       startsAlone: "全部就绪。运动会将在 {days} 天后自动开幕，也可以现在开幕。",
       daysLeft: "还剩 {n} 天（约 {min} 分钟）",
