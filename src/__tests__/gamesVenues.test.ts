@@ -14,7 +14,7 @@ import { footprintTiles } from '../sim/buildingShapes';
 import { isLeisureKind, buildingUnlocked, addLeisureLandValue, leisureLandValueReach } from '../sim/leisure';
 import { isLandmarkKind, landmarkUnlocked, landmarkKinds, landmarkReleased } from '../sim/landmarks';
 import { landmarkResidents, landmarkOccupancy } from '../sim/landmarkCapacity';
-import { gamesVillage, villageLacks, openVillage, villageHomes, awardMonument, monumentMedal, gamesMonument, villageLook, isGamesKind } from '../sim/gamesVenues';
+import { gamesVillage, villageLacks, openVillage, villageHomes, awardMonument, monumentMedal, gamesMonument, villageLook, isGamesKind, villageNeeds } from '../sim/gamesVenues';
 import { decodeSaveFile } from '../persistence/SaveFile';
 import { startSim } from '../balance/world';
 import { lastingBonus, bigEventPcMult, bigEventShopMult, bigEventSpendingMult, bigEventLift, lastingLiftAt } from '../sim/bigEvents';
@@ -219,6 +219,33 @@ describe('the monument', () => {
     const second = new PlaceBuildingCommand(30, 31, BUILDING_GAMES_MONUMENT);
     expect(h.run(second)).toBe(false);
     expect(second.failReason).toBe('alreadyBuilt');
+  });
+});
+
+describe('what the village will bring (villageNeeds, for the card)', () => {
+  it('the residents its site would fill, the extra power, water and sewage, and which the city cannot spare', () => {
+    const { w, h } = city();
+    expect(villageNeeds(w)).toBeNull();
+    expect(h.run(new PlaceBuildingCommand(10, 31, BUILDING_VILLAGE))).toBe(true);
+    // On the street, with nothing else: nobody would come.
+    let n = villageNeeds(w)!;
+    expect(n).toMatchObject({ residents: 0, upTo: 5000, occupancy: 0, power: 0, water: 0, sewage: 0, short: [] });
+    expect(n.holdsBack).toEqual(expect.arrayContaining(['power', 'water']));
+    // Power, water, sewage and the safety and school services, but not the shops' services: about two thirds.
+    serve(w, gamesVillage(w)!);
+    n = villageNeeds(w)!;
+    expect(n.holdsBack).toEqual(['services']);
+    expect(n.occupancy).toBeGreaterThan(0.5); expect(n.occupancy).toBeLessThan(1);
+    expect(n.residents).toBe(Math.round(5000 * n.occupancy));
+    // Everything: all 5,000, and the city's supply set against them.
+    for (const i of w.buildingTilesAt(gamesVillage(w)!.tx, gamesVillage(w)!.ty)) w.layers.services[i] = 1;
+    n = villageNeeds(w)!;
+    expect(n).toMatchObject({ residents: 5000, occupancy: 1, holdsBack: [] });
+    expect(n.power).toBeGreaterThan(0); expect(n.water).toBeGreaterThan(0); expect(n.sewage).toBeGreaterThan(0);
+    Object.assign(w.stats, { powerSupply: 1e6, powerDemand: 0, waterSupply: 1e6, waterDemand: 0, sewageSupply: n.sewage - 1, sewageDemand: 0 });
+    expect(villageNeeds(w)!.short).toEqual(['sewage']);
+    openVillage(w);
+    expect(villageNeeds(w)).toBeNull();   // no empty village left
   });
 });
 

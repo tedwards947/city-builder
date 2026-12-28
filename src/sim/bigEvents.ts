@@ -940,8 +940,10 @@ function standingVenue(world: World, def: BigEventDef): { x: number; y: number }
 type Lift = { x: number; y: number; amount: number; radius: number };
 /**
  * Each kind's bonus. Spending and shops: the bigger of its boom and its lasting level. Lifts: the boom's round each of
- * its points, and the lasting one round the building it stands on; where they overlap a tile takes the biggest
- * (bigEventLifts), so one kind's lifts never add up on a tile.
+ * its points, and the lasting one round the building it stands on; where these overlap a tile takes the biggest
+ * (bigEventLifts), so they never add up on a tile. A lift that is not an event's own does add to them: the Games'
+ * monument lifts as a leisure building (sim/gamesVenues.ts, leisure.setLeisureLandValue), so in the boom's year a tile
+ * by a venue can take both (CITY-ONCALL, by the pool: 97 with neither, 111 with the boom, 167 with a gold monument too).
  */
 function bonuses(world: World): { spending: number; shops: number; lift: Lift | null; lifts: Lift[] }[] {
   const per = new Map<BigEventKind, { spending: number; shops: number; lift: Lift | null; lifts: Lift[] }>();
