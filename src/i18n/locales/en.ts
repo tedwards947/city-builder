@@ -536,10 +536,12 @@ export const en: TranslationSchema = {
         why: {
           noRoad: "No road here.",
           freeway: "Not on a freeway.",
-          bridge: "Not over a bridge.",
           crossing: "Not over a level crossing.",
           service: "Too close to a hospital's or fire station's door.",
           apart: "This road doesn't join the rest of the city's roads.",
+          across: "A route can't cross level crossings or freeways to get here.",
+          acrossService: "A route can't pass a hospital's or fire station's door to get here.",
+          small: "Too little road here for a route: level crossings or hospital and fire station doors leave under {min} tiles.",
           deadEnd: "A dead end: the route couldn't come back another way. Tap the road it leads off.",
           deadEndClick: "A dead end: the route couldn't come back another way. Click the road it leads off.",
           fewPoints: "Tap at least two points on roads.",

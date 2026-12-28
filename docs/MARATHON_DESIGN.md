@@ -20,7 +20,7 @@
 *Approved by the owner, and live for every player from 50k since 2026-12-27. The movable finish, the waves, the crowd and the medal stay as they are.*
 
 - **Drawing, before the bid:** tap or click points on roads; each new point is joined to the last by the quickest allowed way, and the loop closes by itself back to the first. Points can be moved, removed and undone. No freehand tracing: it is too fiddly on a phone.
-- **What is allowed** stays as in section 1 (never a bridge, a level crossing, a freeway or beside a hospital or fire station), except for thin loops: a drawn route may fold back along the next street one block away (road, one lot, road; owner, 2026-12-27, whose city is built that way). It is refused as thin only when more than 8% of it runs on road tiles that touch another stretch of it, diagonals included. The finder's own routes, and so Suggest, keep the stricter rules of section 1. When a point or loop isn't allowed, say why in a few words and show where.
+- **What is allowed** stays as in section 1 (never a level crossing, a freeway or beside a hospital or fire station), except for thin loops: a drawn route may fold back along the next street one block away (road, one lot, road; owner, 2026-12-27, whose city is built that way). It is refused as thin only when more than 8% of it runs on road tiles that touch another stretch of it, diagonals included. The finder's own routes, and so Suggest, keep the stricter rules of section 1. When a point or loop isn't allowed, say why in a few words and show where.
 - **Length:** a minimum (start near today's short route) and a maximum (start near today's long one). Short, medium and long become names for ranges. Length alone doesn't change the prize (cut in #1100: in test races a long route was no harder than a short one); busy roads and scenery do.
 - **Scenery:** a share of the route near parks, landmarks, the stadium and water, less the share beside industry. It changes the prize, never the medal, and is shown live in plain words with its effect on the prize.
 - **Suggest a route:** today's finder, with industry as a cost, puts an ordinary set of points on the map that the player can then change.
@@ -36,7 +36,7 @@
 ## 1. Finding three routes
 A route is a loop of road tiles that starts and ends at one point.
 
-**Where it may run:** streets, avenues and highways on the biggest connected part of the road network. Never on a bridge, a level crossing, a freeway, or within 2 tiles of a hospital's or fire station's door.
+**Where it may run:** streets, avenues and highways. The finder keeps to the biggest connected part; a drawn route may use any part with a road link to the city and at least 50 tiles (the first point chooses it, and the loop stays on it). Bridges are roads like any other (owner, 2026-12-28). Never on a level crossing, a freeway, or within 2 tiles of a hospital's or fire station's door.
 
 **How:**
 - The start is the wide road nearest the middle of the population.
