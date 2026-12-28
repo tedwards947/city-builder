@@ -7,7 +7,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, apartShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -431,36 +431,6 @@ describe('the Herculean Games', () => {
       expect(w.clearTile(34, 12)).toBe(true);
       w.setRoad(34, 12, 0);
       expect(cutOffShare(w)).toBeGreaterThan(0);
-    });
-
-    it('an island town that was never joined up doesn\'t lower the fill: its homes are left out of those who wanted to come', () => {
-      const fills = (island: boolean) => {
-        city();
-        if (island) {
-          // A street of its own (y = 12) and 20 homes on it, never joined to the main street.
-          for (let x = 2; x <= 30; x++) w.setRoad(x, 12, ROAD_STREET);
-          for (let x = 5; x <= 24; x++) { const i = w.grid.idx(x, 13); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
-          w.invalidateIndex();
-        }
-        bidBigEvent(w, 'games'); startBigEvent(w);
-        run(10);
-        const apart = apartShare(w);
-        run(wholeGames);
-        return { apart, fills: w.bigEvent!.tallies.map((t) => Math.min(...Object.values(venueStats(t)).map((v) => v!.fill))), medals: w.bigEvent!.tallies.map((t) => t.medal) };
-      };
-      const plain = fills(false), withIsland = fills(true);
-      expect(plain.apart).toBe(0);
-      expect(withIsland.apart).toBeCloseTo(20 / 80, 2);
-      for (let k = 0; k < 4; k++) expect(withIsland.fills[k]).toBeGreaterThanOrEqual(plain.fills[k] - 0.05);
-    });
-
-    it('homes cut off after the bid are not "apart": they still count among those who wanted to come', () => {
-      city();
-      bidBigEvent(w, 'games'); startBigEvent(w);
-      w.setRoad(50, ROW, ROAD_NONE);
-      run(10);
-      expect(cutOffShare(w)).toBeGreaterThan(0);
-      expect(apartShare(w)).toBe(0);
     });
 
     it('the result names the cut as what cost the most, so the tip can say to join the homes up again', () => {

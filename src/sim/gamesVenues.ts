@@ -28,6 +28,8 @@ import { recordMedal, bestMedal, type Medal } from './bigEvents';
 import { setLeisureLandValue } from './leisure';
 import { landmarkRow } from './landmarks';
 import { landmarkNeeds, landmarkLevels } from './landmarkCapacity';
+import { groupSeatsIfAdded } from './serviceCapacity';
+import { footprintTiles } from './buildingShapes';
 import { BALANCE } from '../data/balance';
 
 /** The venues a Games needs besides the stadium, by name. */
@@ -112,7 +114,11 @@ export interface VillageNeeds {
 export function villageNeeds(world: World): VillageNeeds | null {
   const v = gamesVillage(world), row = landmarkRow(BUILDING_VILLAGE_HOMES);
   if (!v || !row) return null;
-  const n = landmarkNeeds(world, v, row), occ = n.occupancy, upTo = Math.max(0, row.capacity.residents ?? 0);
+  const upTo = Math.max(0, row.capacity.residents ?? 0), { width, height } = world.grid;
+  // Its schools, hospitals, police and fire stations: the seats its 5,000 would get if they moved in now, competing with
+  // the homes and landmarks already seated (the empty village has none yet, and reach alone would read as met).
+  const group = { anchor: v.ty * width + v.tx, tiles: footprintTiles(width, height, v.tx, v.ty, v.kind, v.rot ?? 0) ?? [], residents: upTo };
+  const n = landmarkNeeds(world, v, row, (kind) => groupSeatsIfAdded(world, group, kind)), occ = n.occupancy;
   const levels = landmarkLevels(row);
   const all = (levels.homes + levels.jobs + levels.shops) * occ;   // as landmarkUtilityLevels counts a working landmark
   const power = Math.round(all * BALANCE.power.perDevLevel), water = Math.round(all * BALANCE.water.perDevLevel), sewage = Math.round(all * BALANCE.sewage.perDevLevel);

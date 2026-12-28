@@ -184,8 +184,6 @@ export interface SessionTally {
    */
   unreachSum?: number;
   unreachBase?: number;
-  /** The Games: `wanted` less the homes apart from the main road network since before the bid (games.ts apartShare). */
-  gamesWanted?: number;
   /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
   roundsAt?: number;
   gamesPasses?: number;
