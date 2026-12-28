@@ -1567,13 +1567,25 @@ export const BALANCE = {
     // Rule 1: the opening's places are `crowd` × the stadium's own seats (leisure.event: 0.0125 a resident, at
     // least 500), so 875 at 100k. Each session is `size` × that; the middle two split `shares` between the pool and the arena.
     crowd: 0.7,
+    // The programme (the owner, 2026-12-28: "it just needs to be richer"). Seven sessions, about 24½ minutes at 1×.
+    // `key` names it (ui.games.session.<key>); `size` × the opening's places, `shares` between its venues; `ticks` its
+    // length (120 = 1 min at 1×); `weight` its points in the result. The later session at a venue has the bigger crowd
+    // there (pool: swimming 1.0 then diving 1.3; arena: gymnastics 0.6 then volleyball 1.2; the stadium's crowd peaks at
+    // the closing), so a fix made in a break is tested by the next use. Finals night (the PM's, 2026-12-28; the owner
+    // has not seen it yet): delete its line to drop it.
     sessions: [
-      { venues: ['stadium'], size: 1, shares: [1] },
-      { venues: ['aquatics', 'arena'], size: 1.1, shares: [0.55, 0.45] },
-      { venues: ['aquatics', 'arena'], size: 1.65, shares: [0.55, 0.45] },
-      { venues: ['stadium'], size: 2, shares: [1] },
-    ],
-    sessionTicks: 300,            // 2½ min at 1×
+      { key: 'opening', venues: ['stadium'], size: 1, shares: [1], ticks: 300, weight: 1 },
+      { key: 'swimming', venues: ['aquatics'], size: 1, shares: [1], ticks: 240, weight: 1 },
+      { key: 'athletics', venues: ['stadium', 'arena'], size: 1.5, shares: [0.6, 0.4], ticks: 300, weight: 1 },
+      { key: 'diving', venues: ['aquatics'], size: 1.3, shares: [1], ticks: 240, weight: 1 },
+      { key: 'volleyball', venues: ['arena'], size: 1.2, shares: [1], ticks: 240, weight: 1 },
+      { key: 'finals', venues: ['stadium', 'aquatics', 'arena'], size: 2.2, shares: [0.36, 0.32, 0.32], ticks: 360, weight: 2 },
+      { key: 'closing', venues: ['stadium'], size: 2, shares: [1], ticks: 300, weight: 1 },
+    ] as { key: string; venues: string[]; size: number; shares: number[]; ticks: number; weight: number }[],
+    // Which programme a running Games was saved under: a save from another (the four-session debug Games before
+    // 2026-12-28) is dropped on load with its bid refunded (games.ts keepLoaded).
+    programme: 2,
+    sessionTicks: 300,            // 2½ min at 1× (a session with no `ticks` of its own)
     ramp: 60,
     drain: 60,
     breakTicks: 160,              // 80 s
@@ -1585,9 +1597,10 @@ export const BALANCE = {
     walkLiftMax: 0.5,
     // Rule 4: per venue, as at the fair; a session's jam is its venues' weighted by crowd, every venue must reach the fill.
     medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
-    // Rule 3: points over the four sessions (gold 3, silver 2, bronze 1).
-    goldPoints: 11,
-    silverPoints: 6,
+    // Rule 3: points over the sessions (gold 3, silver 2, bronze 1), × each session's weight (finals night 2): 24 at
+    // most. Gold at 22: two silvers (or a silver finals night) and every other session gold. Silver at 15.
+    goldPoints: 22,
+    silverPoints: 15,
     // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
     // No split when the pool and the arena share at least this share of the smaller one's streets (jamRing).

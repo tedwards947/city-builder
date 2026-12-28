@@ -480,11 +480,15 @@ export interface TranslationSchema {
         hospital: string;
       };
       session: {
-        s1: string;
-        s2: string;
-        s3: string;
-        s4: string;
+        opening: string;
+        swimming: string;
+        athletics: string;
+        diving: string;
+        volleyball: string;
+        finals: string;
+        closing: string;
       };
+      then: string;
       best: string;
       
       

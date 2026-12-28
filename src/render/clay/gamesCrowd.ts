@@ -32,9 +32,15 @@ export function venueCrowd(world: World, v: GamesVenue): VenueCrowd | null {
   if (e?.kind !== 'games' || e.phase !== 'running' || gamesVenue(world, v) === null || !sessionVenues(world, e.session).some((s) => s.v === v)) return null;
   const now = sessionIntensity(world), tally = e.tallies[e.session];
   if (now === 0 || !tally) return null;
-  const t = world.tick - tally.start, G = BALANCE.games;
+  const t = world.tick - tally.start, G = BALANCE.games, ticks = sessionLength(e.session);
   const fill = venueStats(tally)[v]?.fill ?? 1;   // not judged yet: as if everyone gets in
-  return { stage: t < G.ramp ? 'ramp' : t >= G.sessionTicks - G.drain ? 'drain' : 'peak', full: now * fill, fill };
+  return { stage: t < G.ramp ? 'ramp' : t >= ticks - G.drain ? 'drain' : 'peak', full: now * fill, fill };
+}
+
+/** Session k's length in ticks (each has its own: BALANCE.games.sessions). */
+function sessionLength(k: number): number {
+  const G = BALANCE.games;
+  return G.sessions[k]?.ticks ?? G.sessionTicks;
 }
 
 // ── At the doors of the pool and the arena ──────────────────────────────────
@@ -55,12 +61,16 @@ export function drawVenueWalkers(ctx: CanvasRenderingContext2D, world: World, v:
 
 // ── The opening and the closing, at the stadium ─────────────────────────────
 
-/** The stadium's status with the Games' crowd in it while it hosts a session; its own on any other day. */
+/**
+ * The stadium's status with the Games' crowd in it while it hosts a session; its own on any other day. `ceremony`:
+ * the opening or the closing (the parade); athletics and finals night fill it without one.
+ */
 export function stadiumStatus(world: World): { status: EventStatus | null; ceremony: boolean } {
   const own = eventStatus(world), c = own && venueCrowd(world, 'stadium');
   if (!own || !c) return { status: own, ceremony: false };
-  const t = world.tick - world.bigEvent!.tallies[world.bigEvent!.session].start, ticks = BALANCE.games.sessionTicks;
-  return { ceremony: true, status: { ...own, eventToday: true, ticksToEvent: 0, ticksLeft: ticks - t, stage: c.stage, phase: t / ticks, intensity: sessionIntensity(world), fans: c.fill * own.seats } };
+  const k = world.bigEvent!.session, key = BALANCE.games.sessions[k]?.key;
+  const t = world.tick - world.bigEvent!.tallies[k].start, ticks = sessionLength(k);
+  return { ceremony: key === 'opening' || key === 'closing', status: { ...own, eventToday: true, ticksToEvent: 0, ticksLeft: ticks - t, stage: c.stage, phase: t / ticks, intensity: sessionIntensity(world), fans: c.fill * own.seats } };
 }
 
 /** The teams in the parade: their flags and shirts. */

@@ -7,8 +7,8 @@ import { deadlineWarning, gamesView, sessionWhy } from '../ui/gamesView';
 import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
-import { gamesVenue, setGamesSplit } from '../sim/games';
-import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION, BUILDING_VILLAGE, ROAD_STREET } from '../sim/constants';
+import { setGamesSplit } from '../sim/games';
+import { BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION, BUILDING_VILLAGE, ROAD_STREET } from '../sim/constants';
 import { landWorld } from './pcTestWorld';
 import { t } from '../i18n';
 
@@ -60,37 +60,35 @@ describe('the Games card', () => {
     w.bigEvent.tallies[1] = { ...w.bigEvent.tallies[1], start: -1, medal: null };
     const v = gamesView(w)!;
     // What is next first, standing out; then each judged session in a line, its jam against the next medal's.
-    expect(v.lines[0]).toEqual({ text: t('ui.games.next', { name: t('ui.games.session.s2'), s: 50 }), lead: true });
-    expect(v.after![0]).toEqual({ text: t('ui.games.rowNeeds', { medal: t('ui.games.sessionMedal', { name: t('ui.games.session.s1'), medal: t('ui.fair.medal.silver') }), pct: '30%', next: t('ui.fair.medal.gold'), max: '20%' }), medals: ['silver'] });
+    expect(v.lines[0]).toEqual({ text: t('ui.games.next', { name: t('ui.games.session.swimming'), s: 50 }), lead: true });
+    expect(v.after![0]).toEqual({ text: t('ui.games.rowNeeds', { medal: t('ui.games.sessionMedal', { name: t('ui.games.session.opening'), medal: t('ui.fair.medal.silver') }), pct: '30%', next: t('ui.fair.medal.gold'), max: '20%' }), medals: ['silver'] });
     expect(v.after!.at(-1)).toMatchObject({ medals: ['gold'] });   // gold in every session to come
   });
 
-  it('suggests a station for a jam only in a city with rail and where the venue has none', () => {
+  it('gives no hint of what to fix in a break (the owner: hard, and people may fail and try again), rail or not', () => {
     const w = landWorld(64);
     w.stats.population = 120_000;
     for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
     expect(w.placeBuilding(22, 20, BUILDING_STADIUM)).toBe(true);
     const jammed = tally({ crowd: 100, jammed: 30, fill: 0.9 }, 'silver');
-    w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, missing: [], tallies: [jammed, jammed, jammed, { ...jammed, start: -1, medal: null }] };
+    const closing = BALANCE.games.sessions.length - 1;
+    w.bigEvent = { ...preparing(), phase: 'running', session: closing, nextStart: w.tick + 100, missing: [], tallies: [...Array(closing).fill(jammed), { ...jammed, start: -1, medal: null }] };
     const fix = () => gamesView(w)!.lines.find((l) => l.fix)?.text;
-    expect(gamesVenue(w, 'stadium')).not.toBeNull();
-    expect(fix()).toBeUndefined();   // no rail in the city
+    expect(fix()).toBeUndefined();
     for (let x = 40; x <= 50; x++) expect(w.layTrack(x, 55)).toBe(true);
     expect(w.placeBuilding(44, 55, BUILDING_STATION, 0)).toBe(true);
-    expect(fix()).toBe(t('ui.games.hint.jam', { venue: t('ui.games.late.stadium') }));
-    for (let x = 20; x <= 30; x++) expect(w.layTrack(x, 29)).toBe(true);
-    expect(w.placeBuilding(24, 29, BUILDING_STATION, 0)).toBe(true);
-    expect(fix()).toBeUndefined();   // it has one
+    expect(fix()).toBeUndefined();
   });
 
-  it('after the finals, sends the player to the closing at the stadium, not back to the pool', () => {
+  it('after finals night, sends the player to the closing at the stadium, not back to the pool', () => {
     const w = landWorld(64);
     w.stats.population = 120_000;
     for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
     expect(w.placeBuilding(22, 20, BUILDING_STADIUM)).toBe(true);
     const fine = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
     const badPool: SessionTally = { ...fine, medal: 'bronze', venues: { aquatics: { crowd: 100, jammed: 60, passes: 1, seats: 100, fillMax: 1 } } };
-    w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, missing: [], tallies: [fine, badPool, badPool, { ...fine, start: -1, medal: null }] };
+    const closing = BALANCE.games.sessions.length - 1;
+    w.bigEvent = { ...preparing(), phase: 'running', session: closing, nextStart: w.tick + 100, missing: [], tallies: [fine, badPool, fine, badPool, fine, badPool, { ...fine, start: -1, medal: null }] };
     const v = gamesView(w)!;
     expect(v.lines.some((l) => l.fix)).toBe(false);
     expect(v.button?.label).toBe(t('ui.games.showVenue.stadium'));
@@ -112,28 +110,39 @@ describe('the Games card', () => {
     expect(lines()).toHaveLength(2);
   });
 
-  it('offers the ticket split in the break before the pool and the arena, with each one\'s visitors', () => {
+  it('offers the ticket split in the break before athletics and gymnastics (the stadium and the arena), with each one\'s visitors', () => {
     const w = landWorld(64);
     w.stats.population = 120_000;
     const done = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
-    w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: [], tallies: [done, { ...done, start: -1, medal: null }] };
+    const athletics = BALANCE.games.sessions.findIndex((x) => x.key === 'athletics');
+    w.bigEvent = { ...preparing(), phase: 'running', session: athletics, nextStart: w.tick + 100, missing: [], tallies: [done, done, { ...done, start: -1, medal: null }] };
     for (let x = 20; x <= 30; x++) w.setRoad(x, 27, 1);
     for (let x = 20; x <= 50; x++) w.setRoad(x, 47, 1);
     // Each against the road on its south side, whatever its footprint.
     const put = (x: number, road: number, kind: number) => [3, 4, 5, 6, 7].some((d) => w.placeBuilding(x, road - d, kind));
-    expect(put(20, 27, BUILDING_AQUATICS)).toBe(true);
+    expect(put(20, 27, BUILDING_STADIUM)).toBe(true);
     expect(put(44, 47, BUILDING_ARENA)).toBe(true);
     const split = () => gamesView(w)!.split!;
     expect(gamesView(w)!.split).toBeUndefined();   // neither has a station: nothing won by moving tickets
     for (let x = 20; x <= 30; x++) expect(w.layTrack(x, 30)).toBe(true);
     expect(w.placeBuilding(22, 30, BUILDING_STATION, 0)).toBe(true);
-    expect(split().steps.map((s) => s.label)).toEqual(['80/20', '65/35', '55/45', '35/65', '20/80']);
-    expect(split().steps.find((s) => s.on)!.label).toBe('55/45');
+    expect(split().steps.map((s) => s.label)).toEqual(['80/20', '60/40', '50/50', '35/65', '20/80']);
+    expect(split().steps.find((s) => s.on)!.label).toBe('60/40');   // the programme's
+    expect(split().venues.map((v) => v.name)).toEqual([t('ui.games.venue.stadium'), t('ui.games.venue.arena')]);
     const before = split().venues[0].lines[0];
-    expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(true);
+    expect(setGamesSplit(w, 'stadium', 0.8)).toBe(true);
     expect(split().venues[0].lines[0]).not.toBe(before);
-    w.bigEvent.session = 3;
+    w.bigEvent.session = BALANCE.games.sessions.length - 1;
     expect(gamesView(w)!.split).toBeUndefined();   // the closing is at the stadium alone
+  });
+
+  it('in a break, says where the crowd goes after the next session too', () => {
+    const w = city();
+    const done = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
+    w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: [], tallies: [done, { ...done, start: -1, medal: null }] };
+    // Swimming next; after it, athletics and gymnastics at the stadium and the arena.
+    const venues = t('ui.games.venue.stadium') + t('ui.games.and') + t('ui.games.venue.arena');
+    expect(gamesView(w)!.lines.map((l) => l.text)).toContain(t('ui.games.then', { name: t('ui.games.session.athletics'), venues }));
   });
 
   it('warns in a break when most of those stuck were cut off by a removed road', () => {
@@ -239,8 +248,11 @@ describe('the Games card', () => {
     w.bigEvent = preparing();
     expect(texts()).toContain('won\'t fill up');
     const session = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
-    w.bigEvent = { ...preparing(), phase: 'running', session: 3, nextStart: w.tick + 100, tallies: [session, session, session, { ...session, start: -1, medal: null }] };
-    expect(texts()).toContain(t('ui.games.village.willNeed', { what: ['power', 'water', 'sewage'].map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) }));
+    const closing = BALANCE.games.sessions.length - 1;
+    w.bigEvent = { ...preparing(), phase: 'running', session: closing, nextStart: w.tick + 100, tallies: [...Array(closing).fill(session), { ...session, start: -1, medal: null }] };
+    // "power, water and sewage"
+    const [p, wa, se] = ['power', 'water', 'sewage'].map((n) => t('ui.games.need.' + n));
+    expect(texts()).toContain(t('ui.games.village.willNeed', { what: p + t('ui.games.listSep') + wa + t('ui.games.and') + se }));
   });
 
   it('keeps offering a monument won before while later Games are prepared, run or called off', () => {

@@ -6,14 +6,16 @@ import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
-import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays } from '../sim/bigEvents';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
+import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays, cleanLoadedBigEvent, visitorsIn, bigSessionOn } from '../sim/bigEvents';
+import { eventOn } from '../sim/eventDays';
+import { pcCap } from '../sim/politics';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
 import { cityPull } from '../sim/leisureTraffic';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
-import { heldTiles, MEDAL_POINTS, tallyStuck, bigEventLifts, type SessionTally } from '../sim/bigEvents';
+import { heldTiles, MEDAL_POINTS, tallyStuck, bigEventLifts, type SessionTally, type Medal } from '../sim/bigEvents';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
 
@@ -45,7 +47,15 @@ function city(opt: { pool?: boolean; arena?: boolean; stadium?: boolean } = {}):
 function run(n: number): void {
   for (let k = 0; k < n; k++) { w.tick++; transit.update(w); tickBigEvents(w); }
 }
-const wholeGames = G.sessions.length * G.sessionTicks + (G.sessions.length - 1) * G.breakTicks + 4;
+/** Session k's length in ticks. */
+const len = (k: number): number => G.sessions[k].ticks ?? G.sessionTicks;
+/** Ticks from the start to when session k begins (the opening at once; a break between each). */
+const at = (k: number): number => { let n = 0; for (let j = 0; j < k; j++) n += len(j) + G.breakTicks; return n; };
+/** Ticks from the start to a moment in the break before session k. */
+const brk = (k: number): number => at(k) - G.breakTicks + 2;
+const wholeGames = at(G.sessions.length - 1) + len(G.sessions.length - 1) + 4;
+/** The programme's sessions by key, for reading the tests. */
+const S = Object.fromEntries(G.sessions.map((x, k) => [x.key, k])) as Record<string, number>;
 
 beforeEach(() => {
   setBigEventDebug(true);
@@ -82,17 +92,18 @@ describe('the Herculean Games', () => {
     expect(readyToStart(w)).toBe(true);
   });
 
-  it('runs four sessions: the stadium, then the pool and the arena twice, then the stadium; each venue judged on its own', () => {
+  it('runs the seven sessions, each at its own venues, each venue judged on its own', () => {
     city();
     bidBigEvent(w, 'games'); startBigEvent(w);
     expect(w.bigEvent!.missing).toEqual([]);
     run(wholeGames);
     const e = w.bigEvent!;
     expect(e.phase).toBe('done');
-    expect(e.tallies.map((t) => Object.keys(t.venues ?? {}).sort())).toEqual([['stadium'], ['aquatics', 'arena'], ['aquatics', 'arena'], ['stadium']]);
-    // The arena's places are its 45% of the session's.
-    const s1 = e.tallies[1].venues!;
-    expect(s1.arena.seats).toBeCloseTo(0.45 * Math.round(gamesSeats(w) * 1.1), 0);
+    expect(e.tallies.map((t) => Object.keys(t.venues ?? {}).sort())).toEqual([
+      ['stadium'], ['aquatics'], ['arena', 'stadium'], ['aquatics'], ['arena'], ['aquatics', 'arena', 'stadium'], ['stadium'],
+    ]);
+    // At athletics and gymnastics the arena's places are its 40% of the session's.
+    expect(e.tallies[S.athletics].venues!.arena.seats).toBeCloseTo(0.4 * Math.round(gamesSeats(w) * 1.5), 0);
     expect(e.medal).toBe(gamesResult(e.tallies.map((t) => t.medal!), 0));
     expect(w.bigEventLog.games?.medal).toBe(e.medal);
   });
@@ -188,19 +199,65 @@ describe('the Herculean Games', () => {
   it('a venue that goes mid-session makes that session bronze', () => {
     city();
     bidBigEvent(w, 'games'); startBigEvent(w);
-    run(G.sessionTicks + G.breakTicks + 80);   // into swimming and gymnastics
-    expect(w.bigEvent!.session).toBe(1);
+    run(at(S.volleyball) + 80);   // into volleyball, at the arena
+    expect(w.bigEvent!.session).toBe(S.volleyball);
     const arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
     expect(w.clearTile(arena.tx, arena.ty)).toBe(true);
-    run(G.sessionTicks);
-    expect(w.bigEvent!.tallies[1].lost).toBe(true);
-    expect(w.bigEvent!.tallies[1].medal).toBe('bronze');
+    run(len(S.volleyball));
+    expect(w.bigEvent!.tallies[S.volleyball].lost).toBe(true);
+    expect(w.bigEvent!.tallies[S.volleyball].medal).toBe('bronze');
+  });
+
+  it('an old debug save in the middle of a four-session Games: dropped on load, its bid refunded, nothing logged', () => {
+    city();
+    const money = w.budget.money, pc = w.budget.politicalCapital;
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(at(S.swimming) + 30);
+    // As the four-session programme saved it: no programme number, four tallies, in its second session.
+    const e = w.bigEvent!;
+    delete e.programme;
+    e.tallies.length = 4;
+    const back = deserialize(serialize(w));
+    cleanLoadedBigEvent(back);   // what a load does (main.ts)
+    expect(back.bigEvent).toBeNull();
+    expect(back.budget.money).toBe(money);
+    expect(back.budget.politicalCapital).toBeCloseTo(Math.min(pc, pcCap(back)), 6);   // back up to its cap
+    expect(back.bigEventLog.games).toBeUndefined();   // no called-off entry, so no four-year wait
+    expect(bidBlocker(back, 'games')).toBeNull();
+  });
+
+  it('a save of this programme mid-session loads and carries on', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(at(S.athletics) + 30);
+    const back = deserialize(serialize(w));
+    cleanLoadedBigEvent(back);
+    expect(back.bigEvent!.session).toBe(S.athletics);
+    expect(back.bigEvent!.tallies).toHaveLength(G.sessions.length);
+  });
+
+  it('the stadium three times (athletics, finals night, the closing): each crowd is gone before the next, and no league game comes between', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    let leagueGame = false;
+    const inBreak: number[] = [];
+    for (let k = 0; k < wholeGames; k++) {
+      run(1);
+      if (eventOn(w)) leagueGame = true;
+      // The last tick of every break: nobody left from the session before.
+      const e = w.bigEvent!;
+      if (e.phase === 'running' && e.tallies[e.session].start < 0 && e.nextStart - w.tick === 1) inBreak.push(visitorsIn(w) + (bigSessionOn(w) ? 1 : 0));
+    }
+    expect(w.bigEvent!.phase).toBe('done');
+    expect(leagueGame).toBe(false);
+    expect(inBreak).toHaveLength(G.sessions.length - 1);
+    expect(inBreak.every((n) => n === 0)).toBe(true);
   });
 
   it('saved mid-session, it loads with its per-venue tallies and missing venues, as its own copy', () => {
     city();
     bidBigEvent(w, 'games'); startBigEvent(w);
-    run(G.sessionTicks + G.breakTicks + 120);
+    run(at(S.swimming) + 120);
     w.bigEvent!.missing = ['village'];
     const before = w.bigEvent!.tallies[1].venues!.aquatics;
     const back = deserialize(serialize(w));
@@ -236,9 +293,9 @@ describe('the Herculean Games', () => {
     startBigEvent(w);
     run(20);
     expect(walkVenues(w)).toEqual(both());   // the opening: the same list all through (no relink at each session)
-    run(G.sessionTicks + G.breakTicks);
+    run(at(S.swimming));
     expect(walkVenues(w)).toEqual(both());
-    run(4 * G.sessionTicks + 3 * G.breakTicks);
+    run(wholeGames);
     expect(w.bigEvent!.phase).toBe('done');
     expect(walkVenues(w)).toEqual([]);   // over
   });
@@ -253,95 +310,100 @@ describe('the Herculean Games', () => {
   });
 
   describe('in the breaks (rule 5): the ticket split', () => {
-    /** A station within walking distance of the pool's gates (x 20–24 on y = 30), far from the arena's (x 40–43). */
-    const stationByPool = () => expect(w.placeBuilding(26, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+    /** A station within walking distance of the arena's gates (x 40–43 on y = 30), far from the stadium's (x 60–63). */
+    const stationByArena = () => expect(w.placeBuilding(45, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+    /** And one by the stadium, far from the arena. */
+    const stationByStadium = () => expect(w.placeBuilding(65, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);
 
-    it('moves the next pool-and-arena session\'s tickets, up to 80/20, only in a break before one', () => {
+    it('moves the tickets of a two-venue session (athletics and gymnastics), up to 80/20, only in the break before it', () => {
       city();
-      stationByPool();
+      stationByArena();
       bidBigEvent(w, 'games');
       expect(canSplit(w)).toBe(false);   // preparing
       startBigEvent(w);
       run(10);
       expect(setGamesSplit(w, 'arena', 0.7)).toBe(false);   // the opening is on
-      run(G.sessionTicks);
-      expect(w.bigEvent!.session).toBe(1);
+      run(brk(S.swimming));
+      expect(canSplit(w)).toBe(false);   // before swimming: one venue
+      run(brk(S.athletics) - brk(S.swimming));
+      expect(w.bigEvent!.session).toBe(S.athletics);
       expect(canSplit(w)).toBe(true);
-      expect(splitToward(w)).toBe('aquatics');   // the card points toward the venue with the station
-      expect(gamesSplit(w).aquatics).toBeCloseTo(0.55, 9);
+      expect(splitToward(w)).toBe('arena');   // the card points toward the venue with the station
+      expect(gamesSplit(w).stadium).toBeCloseTo(0.6, 9);
+      expect(setGamesSplit(w, 'aquatics', 0.7)).toBe(false);   // not one of this session's venues
       expect(setGamesSplit(w, 'arena', 0.95)).toBe(true);
       expect(gamesSplit(w).arena).toBeCloseTo(0.8, 9);
       expect(setGamesSplit(w, 'arena', 0.7)).toBe(true);
-      expect(sessionVenues(w, 1)).toEqual([{ v: 'aquatics', share: expect.closeTo(0.3, 9) }, { v: 'arena', share: expect.closeTo(0.7, 9) }]);
-      run(G.breakTicks + G.sessionTicks);
-      expect(w.bigEvent!.tallies[1].venues!.arena.seats).toBeCloseTo(0.7 * Math.round(gamesSeats(w) * 1.1), 6);
-      expect(gamesSplit(w, 2).aquatics).toBeCloseTo(0.55, 9);   // each break chooses again
-      run(G.breakTicks + G.sessionTicks);
-      expect(canSplit(w)).toBe(false);   // before the closing: one venue
+      expect(sessionVenues(w, S.athletics)).toEqual([{ v: 'stadium', share: expect.closeTo(0.3, 9) }, { v: 'arena', share: expect.closeTo(0.7, 9) }]);
+      run(at(S.athletics) + len(S.athletics) - brk(S.athletics));
+      expect(w.bigEvent!.tallies[S.athletics].venues!.arena.seats).toBeCloseTo(0.7 * Math.round(gamesSeats(w) * 1.5), 6);
+      run(brk(S.finals) - (at(S.athletics) + len(S.athletics)));
+      expect(w.bigEvent!.session).toBe(S.finals);
+      expect(canSplit(w)).toBe(false);   // finals night: three venues, no split
     });
 
     it('only where exactly one venue has a station: equally placed, it could only make the jam worse', () => {
       city();
       bidBigEvent(w, 'games'); startBigEvent(w);
-      run(G.sessionTicks + 2);
+      run(brk(S.athletics));
       expect(splitBlocker(w)).toBe('evenlyPlaced');   // no station at either
       expect(splitToward(w)).toBeNull();
-      stationByPool();
+      stationByArena();
       expect(splitBlocker(w)).toBeNull();
-      expect(w.placeBuilding(45, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);   // and one by the arena
+      stationByStadium();
       expect(splitBlocker(w)).toBe('evenlyPlaced');
-      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(false);
+      expect(setGamesSplit(w, 'arena', 0.8)).toBe(false);
     });
 
-    it('a second station built in the break after choosing: the session goes back to 55/45', () => {
+    it('a second station built in the break after choosing: the session goes back to the programme\'s 60/40', () => {
       city();
-      stationByPool();
+      stationByArena();
       bidBigEvent(w, 'games'); startBigEvent(w);
-      run(G.sessionTicks + 2);
-      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(true);
-      expect(w.placeBuilding(45, 27, BUILDING_SUBWAY_STATION, 0)).toBe(true);
-      run(G.breakTicks + 20);
-      expect(w.bigEvent!.tallies[1].start).toBeGreaterThanOrEqual(0);
-      expect(gamesSplit(w, 1).aquatics).toBeCloseTo(0.55, 9);
-      expect(sessionVenues(w, 1)).toEqual([{ v: 'aquatics', share: 0.55 }, { v: 'arena', share: 0.45 }]);
+      run(brk(S.athletics));
+      expect(setGamesSplit(w, 'arena', 0.8)).toBe(true);
+      stationByStadium();
+      run(G.breakTicks);
+      expect(w.bigEvent!.tallies[S.athletics].start).toBeGreaterThanOrEqual(0);
+      expect(gamesSplit(w, S.athletics).stadium).toBeCloseTo(0.6, 9);
+      expect(sessionVenues(w, S.athletics)).toEqual([{ v: 'stadium', share: 0.6 }, { v: 'arena', share: 0.4 }]);
     });
 
     it('a split kept when nothing changed in the break', () => {
       city();
-      stationByPool();
+      stationByArena();
       bidBigEvent(w, 'games'); startBigEvent(w);
-      run(G.sessionTicks + 2);
-      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(true);
-      run(G.breakTicks + 20);
-      expect(w.bigEvent!.tallies[1].start).toBeGreaterThanOrEqual(0);
-      expect(gamesSplit(w, 1).aquatics).toBeCloseTo(0.8, 9);
+      run(brk(S.athletics));
+      expect(setGamesSplit(w, 'arena', 0.8)).toBe(true);
+      run(G.breakTicks);
+      expect(w.bigEvent!.tallies[S.athletics].start).toBeGreaterThanOrEqual(0);
+      expect(gamesSplit(w, S.athletics).arena).toBeCloseTo(0.8, 9);
     });
 
     it('not with a venue gone since the start', () => {
       city();
-      stationByPool();
+      stationByArena();
       bidBigEvent(w, 'games'); startBigEvent(w);
-      run(G.sessionTicks + 2);
+      run(brk(S.athletics));
       expect(canSplit(w)).toBe(true);
       const arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!;
       expect(w.clearTile(arena.tx, arena.ty)).toBe(true);
       expect(splitBlocker(w)).toBe('venueGone');
-      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(false);
+      expect(setGamesSplit(w, 'arena', 0.8)).toBe(false);
     });
 
-    it('not when the pool and the arena share their streets: moving tickets between them can\'t lower either\'s jam', () => {
+    it('not when the two venues share their streets: moving tickets between them can\'t lower either\'s jam', () => {
       city({ arena: false });
-      expect(w.placeBuilding(27, 26, BUILDING_ARENA)).toBe(true);   // beside the pool
+      expect(w.placeBuilding(65, 26, BUILDING_ARENA)).toBe(true);   // beside the stadium
       bidBigEvent(w, 'games'); startBigEvent(w);
-      run(G.sessionTicks + 2);
-      expect(venuesSharedStreets(w)).toBeGreaterThanOrEqual(G.splitShared);
+      run(brk(S.athletics));
+      expect(venuesSharedStreets(w, 'stadium', 'arena')).toBeGreaterThanOrEqual(G.splitShared);
       expect(splitBlocker(w)).toBe('shareStreets');
-      expect(setGamesSplit(w, 'aquatics', 0.8)).toBe(false);
+      expect(setGamesSplit(w, 'arena', 0.8)).toBe(false);
     });
 
-    it('the shipped town\'s pool and arena, 20 tiles apart, share too little of their streets to block it', () => {
+    it('the shipped town\'s stadium and arena, 17 tiles apart, share too little of their streets to block it', () => {
       city();
-      expect(venuesSharedStreets(w)).toBeLessThan(G.splitShared);
+      expect(venuesSharedStreets(w, 'stadium', 'arena')).toBeLessThan(G.splitShared);
     });
   });
 
@@ -372,11 +434,14 @@ describe('the Herculean Games', () => {
       bidBigEvent(w, 'games'); startBigEvent(w);
       run(100);   // the opening, at the stadium: the pool and the arena stay open
       expect(cityPull(w)).toBe(open);
-      run(G.sessionTicks - 100 + G.breakTicks + 100);   // swimming and gymnastics
-      expect(w.bigEvent!.session).toBe(1);
-      expect(cityPull(w)).toBe(open - 15 - 20);
-      run(G.sessionTicks);   // the break after it
+      run(at(S.swimming));   // swimming: the pool closes, the arena stays open
+      expect(w.bigEvent!.session).toBe(S.swimming);
+      expect(cityPull(w)).toBe(open - 15);
+      run(len(S.swimming));   // the break after it
       expect(cityPull(w)).toBe(open);
+      run(at(S.finals) - at(S.swimming) - len(S.swimming) + 100);   // finals night: both close
+      expect(w.bigEvent!.session).toBe(S.finals);
+      expect(cityPull(w)).toBe(open - 15 - 20);
     });
 
     it('cutting a district off in a break: its residents count as stuck from then on', () => {
@@ -488,19 +553,19 @@ describe('the Herculean Games', () => {
       bidBigEvent(w, 'games'); startBigEvent(w);
       const e = w.bigEvent!;
       expect(adviseVenue(w)).toBeNull();   // the opening is next... and on
-      run(G.sessionTicks + 2);
-      expect(adviseVenue(w)).toBeNull();   // the pool and the arena haven't been used yet
-      run(G.breakTicks + G.sessionTicks);
-      // Say the pool jammed and the arena coped on swimming and gymnastics.
-      e.tallies[1].venues = { aquatics: { crowd: 10, jammed: 6, passes: 1, seats: 50, fillMax: 1 }, arena: { crowd: 10, jammed: 0, passes: 1, seats: 50, fillMax: 1 } };
+      run(brk(S.swimming));
+      expect(adviseVenue(w)).toBeNull();   // the pool hasn't been used yet
+      run(brk(S.diving) - brk(S.swimming));
+      // Say the pool jammed on swimming, and the stadium at the opening.
+      e.tallies[S.swimming].venues = { aquatics: { crowd: 10, jammed: 6, passes: 1, seats: 50, fillMax: 1 } };
       e.tallies[0].venues = { stadium: { crowd: 10, jammed: 9, passes: 1, seats: 50, fillMax: 1 } };
-      expect(e.session).toBe(2);
+      expect(e.session).toBe(S.diving);
       expect(adviseVenue(w)).toBe('aquatics');   // not the stadium, which did worse but isn't next
       expect(stationHint(w)).toBeNull();          // no rail in this town
-      run(G.breakTicks + G.sessionTicks);
-      e.tallies[0].venues = { stadium: { crowd: 10, jammed: 9, passes: 1, seats: 50, fillMax: 1 } };
-      expect(e.session).toBe(3);
-      expect(adviseVenue(w)).toBe('stadium');   // the closing: judged on the opening
+      run(brk(S.closing) - brk(S.diving));
+      e.tallies[S.finals].venues = { stadium: { crowd: 10, jammed: 9, passes: 1, seats: 50, fillMax: 1 } };
+      expect(e.session).toBe(S.closing);
+      expect(adviseVenue(w)).toBe('stadium');   // the closing: judged on the stadium's last use, finals night
     });
 
     it('says when everyday traffic already jams a venue\'s streets', () => {
@@ -543,16 +608,18 @@ describe('the Herculean Games', () => {
     bidBigEvent(w, 'games');
     w.stats.population = 0;   // the base places (350 at the opening; the pool 212, the arena 173 on swimming)
     startBigEvent(w);
-    run(2 * G.sessionTicks + G.breakTicks);
-    const s = venueStats(w.bigEvent!.tallies[1]);
+    run(at(S.finals) + len(S.finals));
+    // Finals night: the pool fills from the homes round it, and those it turns away fill the stadium further on.
+    // (The arena, furthest, gets none here: a fan has two tries, and the second ends at the stadium.)
+    const s = venueStats(w.bigEvent!.tallies[S.finals]);
     expect(s.aquatics!.fill).toBeGreaterThan(0.5);
-    expect(s.arena!.fill).toBeGreaterThan(0.5);
+    expect(s.stadium!.fill).toBeGreaterThan(0.5);
   });
 
   it('a station built by the pool in a break never lowers that session\'s medal', () => {
     // The homes (x 4–23) with a station (12, 29) and a subway under y = 29 to x 55; the pool (x 59–63) at its end,
     // the arena (x 70–73) and the stadium (x 82–85) further on. With `build`, a station (57, 29) goes in at the line's
-    // end, by the pool, in the break before the finals.
+    // end, by the pool, in the break before diving.
     const finals = (build: boolean) => {
       w = landWorld(96);
       for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
@@ -565,11 +632,11 @@ describe('the Herculean Games', () => {
       w.stats.population = 100_000; w.budget.money = 10_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
       transit = new TransitSystem();
       bidBigEvent(w, 'games'); startBigEvent(w);
-      run(2 * G.sessionTicks + G.breakTicks + 10);
-      expect(w.bigEvent!.session).toBe(2);
+      run(brk(S.diving));
+      expect(w.bigEvent!.session).toBe(S.diving);
       if (build) expect(w.placeBuilding(57, 29, BUILDING_SUBWAY_STATION, 0)).toBe(true);
-      run(G.breakTicks + G.sessionTicks);
-      const t = w.bigEvent!.tallies[2];
+      run(at(S.diving) + len(S.diving) - brk(S.diving) + 4);
+      const t = w.bigEvent!.tallies[S.diving];
       return { medal: MEDAL_POINTS[t.medal!], pool: venueStats(t).aquatics! };
     };
     const without = finals(false), withStation = finals(true);
@@ -578,8 +645,8 @@ describe('the Herculean Games', () => {
     expect(withStation.pool.fill).toBeGreaterThanOrEqual(without.pool.fill - 0.02);
   });
 
-  it('fans a full venue turns away never count against the fill, though the bigger finals turn away more', () => {
-    // The far-arena town again: more fans than places, and the finals' crowd 1.5 times swimming's.
+  it('fans a full venue turns away never count against the fill, though the bigger diving session turns away more', () => {
+    // The far-arena town again: more fans than places, and diving's crowd 1.3 times swimming's.
     w = landWorld(96);
     for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
     for (const y of [33, 36, 39]) for (let x = 2; x <= 40; x++) w.setRoad(x, y, ROAD_STREET);
@@ -593,8 +660,8 @@ describe('the Herculean Games', () => {
     bidBigEvent(w, 'games');
     w.stats.population = 0;
     startBigEvent(w);
-    run(3 * G.sessionTicks + 2 * G.breakTicks);
-    const [, swim, fin] = w.bigEvent!.tallies;
+    run(at(S.diving) + len(S.diving));
+    const swim = w.bigEvent!.tallies[S.swimming], fin = w.bigEvent!.tallies[S.diving];
     expect(fin.wanted).toBeGreaterThan(fin.seats);   // fans were turned away
     expect(extraStranded(swim)).toBe(0);
     expect(extraStranded(fin)).toBeLessThan(0.02);
@@ -624,19 +691,27 @@ describe('the Herculean Games', () => {
     w.stats.population = 100_000; w.budget.money = 10_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
     transit = new TransitSystem();
     bidBigEvent(w, 'games'); startBigEvent(w);
-    run(2 * G.sessionTicks + G.breakTicks);
-    const s = venueStats(w.bigEvent!.tallies[1]);
+    run(at(S.finals) + len(S.finals));
+    const s = venueStats(w.bigEvent!.tallies[S.finals]);
     expect(s.aquatics!.walk).toBeGreaterThan(0);
     expect(s.arena!.walk).toBe(0);
   });
 
-  it('points: gold needs 11 (at most one silver), silver 6; a medal less per missing venue (the village, once running)', () => {
-    expect(gamesResult(['gold', 'gold', 'gold', 'gold'], 0)).toBe('gold');
-    expect(gamesResult(['gold', 'gold', 'gold', 'silver'], 0)).toBe('gold');
-    expect(gamesResult(['gold', 'gold', 'gold', 'bronze'], 0)).toBe('silver');
-    expect(gamesResult(['bronze', 'silver', 'silver', 'bronze'], 0)).toBe('silver');
-    expect(gamesResult(['bronze', 'silver', 'bronze', 'bronze'], 0)).toBe('bronze');
-    expect(gamesResult(['gold', 'gold', 'gold', 'gold'], 1)).toBe('silver');
-    expect(gamesResult(['gold', 'gold', 'gold', 'gold'], 3)).toBe('bronze');
+  it('points: finals night counts twice, 24 at most; gold at 22 (two silvers, or a silver finals night), silver at 15', () => {
+    const all = (m: Medal) => Array<Medal>(7).fill(m);
+    const with_ = (base: Medal, at: Record<number, Medal>) => all(base).map((m, k) => at[k] ?? m);
+    expect(gamesMaxPoints()).toBe(24);
+    expect(gamesPoints(all('gold'))).toBe(24);
+    expect(gamesResult(all('gold'), 0)).toBe('gold');
+    expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver' }), 0)).toBe('gold');   // 22
+    expect(gamesResult(with_('gold', { [S.finals]: 'silver' }), 0)).toBe('gold');                           // 22
+    expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver', [S.volleyball]: 'silver' }), 0)).toBe('silver');   // 21
+    expect(gamesResult(with_('gold', { [S.swimming]: 'bronze', [S.diving]: 'silver' }), 0)).toBe('silver');   // 21
+    expect(gamesPoints(all('silver'))).toBe(16);
+    expect(gamesResult(all('silver'), 0)).toBe('silver');
+    expect(gamesResult(with_('silver', { [S.opening]: 'bronze' }), 0)).toBe('silver');   // 15
+    expect(gamesResult(with_('silver', { [S.opening]: 'bronze', [S.closing]: 'bronze' }), 0)).toBe('bronze');   // 14
+    expect(gamesResult(all('gold'), 1)).toBe('silver');
+    expect(gamesResult(all('gold'), 3)).toBe('bronze');
   });
 });

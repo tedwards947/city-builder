@@ -35,15 +35,17 @@ afterEach(() => setBigEventDebug(false));
 describe('the crowds', () => {
   it('are at the venues the session uses, arriving, in, then leaving', () => {
     expect(venueCrowd(w, 'arena')).toBeNull();
-    at(1, 5); expect(venueCrowd(w, 'arena')).toMatchObject({ stage: 'ramp' });
-    at(1); expect(venueCrowd(w, 'arena')).toEqual({ stage: 'peak', full: 1, fill: 1 }); expect(venueCrowd(w, 'stadium')).toBeNull();
-    at(1, G.sessionTicks - 5); expect(venueCrowd(w, 'arena')).toMatchObject({ stage: 'drain' });
-    at(1, G.sessionTicks); expect(venueCrowd(w, 'arena')).toBeNull();
+    // Volleyball: the arena alone.
+    const vb = G.sessions.findIndex((x) => x.key === 'volleyball'), len = G.sessions[vb].ticks;
+    at(vb, 5); expect(venueCrowd(w, 'arena')).toMatchObject({ stage: 'ramp' });
+    at(vb); expect(venueCrowd(w, 'arena')).toEqual({ stage: 'peak', full: 1, fill: 1 }); expect(venueCrowd(w, 'stadium')).toBeNull();
+    at(vb, len - 5); expect(venueCrowd(w, 'arena')).toMatchObject({ stage: 'drain' });
+    at(vb, len); expect(venueCrowd(w, 'arena')).toBeNull();
     at(0); expect(venueCrowd(w, 'arena')).toBeNull(); expect(venueCrowd(w, 'stadium')).toMatchObject({ full: 1 });
   });
 
   it('a venue few can reach stands half empty', () => {
-    at(1); judged('arena', 0.4, 0.7); judged('aquatics', 1, 0);
+    at(G.sessions.findIndex((x) => x.key === 'finals')); judged('arena', 0.4, 0.7); judged('aquatics', 1, 0);
     const arena = w.buildings.find((b) => b.kind === BUILDING_ARENA)!, pool = w.buildings.find((b) => b.kind === BUILDING_AQUATICS)!;
     expect(gamesLook(w, BUILDING_ARENA, w.grid.idx(arena.tx, arena.ty))).toMatchObject({ crowd: 1 });
     expect(gamesLook(w, BUILDING_AQUATICS, w.grid.idx(pool.tx, pool.ty))).toMatchObject({ look: { crowd: 2 } });
@@ -80,8 +82,12 @@ describe('the parade', () => {
 
 describe('the scoreboards', () => {
   it('one over each venue of the session, saying what is wrong there', () => {
-    at(1); judged('aquatics', 0.95, 0.05); judged('arena', 0.9, 0.6);
+    // Diving: the pool alone, then volleyball: the arena alone.
+    const dv = G.sessions.findIndex((x) => x.key === 'diving');
+    at(dv); judged('aquatics', 0.95, 0.05);
     expect(gamesBoard(w, 'stadium')).toBeNull();
+    expect(gamesBoard(w, 'arena')).toBeNull();
+    at(G.sessions.findIndex((x) => x.key === 'finals')); judged('aquatics', 0.95, 0.05); judged('arena', 0.9, 0.6);
     expect(gamesBoard(w, 'aquatics')).toMatchObject({ track: { medal: 'gold', text: 'Going well' } });
     expect(gamesBoard(w, 'arena')).toMatchObject({ track: { medal: 'bronze', text: 'Streets jammed' } });
     judged('arena', 0.2, 0.1);
@@ -90,10 +96,11 @@ describe('the scoreboards', () => {
   });
 
   it('before the first count, only the name and the time left; none between sessions', () => {
-    at(1, 10);
+    const fin = G.sessions.findIndex((x) => x.key === 'finals');
+    at(fin, 10);
     const b = gamesBoard(w, 'arena')!;
     expect(b.head).toContain('Arena'); expect(b.gauges).toBeUndefined();
-    at(1, G.sessionTicks);
+    at(fin, G.sessions[fin].ticks);
     expect(gamesBoard(w, 'arena')).toBeNull();
   });
 

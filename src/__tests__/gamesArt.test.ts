@@ -51,11 +51,12 @@ describe('gamesLook', () => {
 
   it('while the Games run: races, basketball and athletes, the crowd coming and going with the session', () => {
     const w = city();
-    running(w, 1);
+    const finals = G.sessions.findIndex((x) => x.key === 'finals');   // finals night: the pool and the arena both on
+    running(w, finals);
     expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race', crowd: 2 } });
     expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: 2 });
     expect(look(w, BUILDING_VILLAGE)).toMatchObject({ look: { use: 'games', crowd: 2 } });
-    running(w, 1, Math.round(G.ramp * 0.3));
+    running(w, finals, Math.round(G.ramp * 0.3));
     expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: 1 });
     w.bigEvent!.phase = 'done';
     expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'public' } });
@@ -63,7 +64,7 @@ describe('gamesLook', () => {
 
   it('at the opening and the closing the crowd is at the stadium: the pool and the arena stand ready, empty', () => {
     const w = city();
-    for (const session of [0, 3]) {
+    for (const session of [0, G.sessions.length - 1]) {
       running(w, session);
       expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race', crowd: 0 } });
       expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: 0 });

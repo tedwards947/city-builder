@@ -122,6 +122,11 @@ export interface BigEventDef {
    * listed calls it off (no sessions, no medal, the bid kept), the list kept in the state's `missing` for the card.
    */
   notReady?: (world: World) => readonly string[];
+  /**
+   * On load, for an event saved running: false drops it as if it had never been bid for, its money and PC refunded,
+   * nothing logged (the Games: a save from an older programme of sessions).
+   */
+  keepLoaded?: (world: World, state: BigEventState) => boolean;
   /** At the start, once it is running. */
   onStart?: (world: World, state: BigEventState) => void;
   /** The result from the sessions, in place of their average (the Games: points, and a medal less per missing venue). */
@@ -197,6 +202,8 @@ export interface BigEventState {
   deadlineTick: number;
   moneyPaid: number;
   pcPaid: number;
+  /** The Games: the programme of sessions it runs (BALANCE.games.programme); a save from another is dropped on load. */
+  programme?: number;
   /** A repeat of a kind the city has held before (its PC reward is × repeatPcMult). */
   repeat: boolean;
   /** The Games, done: who moves into the athletes' village (and its full number), read just before it opens. */
@@ -483,6 +490,12 @@ export function cleanLoadedBigEvent(world: World): void {
   if (!e) return;
   const def = defs.get(e.kind);
   if (!def || (def.debugOnly && !debugOn)) { world.bigEvent = null; return; }   // a debug-only kind saved in debug: dropped for a normal player
+  if (e.phase === 'running' && def.keepLoaded && !def.keepLoaded(world, e)) {
+    world.budget.money += e.moneyPaid;
+    world.budget.politicalCapital = Math.min(pcCap(world), world.budget.politicalCapital + e.pcPaid);
+    world.bigEvent = null;
+    return;
+  }
   if (e.phase === 'running') {
     const n = def.sessions.length;
     while (e.tallies.length < n) e.tallies.push(newTally());
