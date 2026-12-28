@@ -1590,8 +1590,6 @@ export const BALANCE = {
     silverPoints: 6,
     // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
-    // The most the crowd from the homes that can reach a venue is scaled up for those that can't (cut off, too far).
-    reachKMax: 3,
     // No split when the pool and the arena share at least this share of the smaller one's streets (jamRing).
     splitShared: 0.25,
     // The card warns at the offer and while preparing when everyday traffic already jams this share of a venue's streets.

@@ -132,8 +132,6 @@ export interface BigEventDef {
   onFinish?: (world: World, state: BigEventState) => void;
   /** The PC reward × this (the marathon: a course that carried more traffic pays more). */
   pcMult?: (world: World, state: BigEventState) => number;
-  /** The session's crowd × this, on top of fanK (the Games: the homes that can reach a venue send the whole city's crowd). */
-  crowdScale?: (world: World, state: BigEventState) => number;
 }
 
 /** One busy session as it is judged. */
@@ -186,8 +184,6 @@ export interface SessionTally {
    */
   unreachSum?: number;
   unreachBase?: number;
-  /** The Games: the crowd × this, so the homes that can reach a venue send the whole city's crowd (1 ÷ the share that can, from the last pass). */
-  reachK?: number;
   /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
   roundsAt?: number;
   gamesPasses?: number;
@@ -684,7 +680,7 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   const e = world.bigEvent!;
   const now = sessionIntensity(world);
   if (e.fanK === undefined && now > 0.05) {
-    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1) * (def.crowdScale?.(world, e) ?? 1));
+    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1));
     // Measured on whatever session this is, against its places; the later, bigger sessions scale up from it (× size).
     const size = def.sessions[e.session]?.size ?? 1;
     if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * sessionSeats(world, def) / size / perScale);
@@ -940,8 +936,10 @@ function standingVenue(world: World, def: BigEventDef): { x: number; y: number }
 type Lift = { x: number; y: number; amount: number; radius: number };
 /**
  * Each kind's bonus. Spending and shops: the bigger of its boom and its lasting level. Lifts: the boom's round each of
- * its points, and the lasting one round the building it stands on; where they overlap a tile takes the biggest
- * (bigEventLifts), so one kind's lifts never add up on a tile.
+ * its points, and the lasting one round the building it stands on; where these overlap a tile takes the biggest
+ * (bigEventLifts), so they never add up on a tile. A lift that is not an event's own does add to them: the Games'
+ * monument lifts as a leisure building (sim/gamesVenues.ts, leisure.setLeisureLandValue), so in the boom's year a tile
+ * by a venue can take both (CITY-ONCALL, by the pool: 97 with neither, 111 with the boom, 167 with a gold monument too).
  */
 function bonuses(world: World): { spending: number; shops: number; lift: Lift | null; lifts: Lift[] }[] {
   const per = new Map<BigEventKind, { spending: number; shops: number; lift: Lift | null; lifts: Lift[] }>();
@@ -1026,7 +1024,7 @@ addDoorProvider((world, market, add) => {
 setMarketScale('event', (world) => {
   if (bigSessionOn(world)) {
     const e = world.bigEvent!, def = defs.get(e.kind)!;
-    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1) * (def.crowdScale?.(world, e) ?? 1);
+    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1);
   }
   return eventIntensity(world);
 });

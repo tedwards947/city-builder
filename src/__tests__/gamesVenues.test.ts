@@ -1,7 +1,7 @@
 // The Herculean Games' buildings (sim/gamesVenues.ts): each can be placed, saved, loaded, bulldozed and undone; the
 // village becomes homes in place and undo can't take that back; the monument is a prize that shows the best medal.
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import type { World } from '../sim/World';
 import { ROAD_AVENUE, BUILDING_NONE, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT } from '../sim/constants';
 import { BALANCE } from '../data/balance';
@@ -13,8 +13,8 @@ import { serialize, deserialize } from '../persistence/Serializer';
 import { footprintTiles } from '../sim/buildingShapes';
 import { isLeisureKind, buildingUnlocked, addLeisureLandValue, leisureLandValueReach } from '../sim/leisure';
 import { isLandmarkKind, landmarkUnlocked, landmarkKinds, landmarkReleased } from '../sim/landmarks';
-import { landmarkResidents, landmarkOccupancy } from '../sim/landmarkCapacity';
-import { gamesVillage, villageLacks, openVillage, villageHomes, awardMonument, monumentMedal, gamesMonument, villageLook, isGamesKind } from '../sim/gamesVenues';
+import { landmarkResidents, landmarkOccupancy, landmarkNeeds } from '../sim/landmarkCapacity';
+import { gamesVillage, villageLacks, openVillage, villageHomes, awardMonument, monumentMedal, gamesMonument, villageLook, isGamesKind, villageNeeds } from '../sim/gamesVenues';
 import { decodeSaveFile } from '../persistence/SaveFile';
 import { startSim } from '../balance/world';
 import { lastingBonus, bigEventPcMult, bigEventShopMult, bigEventSpendingMult, bigEventLift, lastingLiftAt } from '../sim/bigEvents';
@@ -220,6 +220,54 @@ describe('the monument', () => {
     expect(h.run(second)).toBe(false);
     expect(second.failReason).toBe('alreadyBuilt');
   });
+});
+
+describe('what the village will bring (villageNeeds, for the card)', () => {
+  it('the residents its site would fill, the extra power, water and sewage, and which the city cannot spare', () => {
+    const { w, h } = city();
+    expect(villageNeeds(w)).toBeNull();
+    expect(h.run(new PlaceBuildingCommand(10, 31, BUILDING_VILLAGE))).toBe(true);
+    // On the street, with nothing else: nobody would come.
+    let n = villageNeeds(w)!;
+    expect(n).toMatchObject({ residents: 0, upTo: 5000, occupancy: 0, power: 0, water: 0, sewage: 0, short: [] });
+    expect(n.holdsBack).toEqual(expect.arrayContaining(['power', 'water']));
+    // Power, water and sewage, and the services' reach painted on, but no school, hospital or police station to give
+    // the 5,000 a seat: they would come at about two thirds, and the card says what holds them back.
+    serve(w, gamesVillage(w)!);
+    n = villageNeeds(w)!;
+    expect(n.holdsBack).toEqual(['services', 'school', 'hospital', 'police']);
+    expect(n.occupancy).toBeGreaterThan(0.5); expect(n.occupancy).toBeLessThan(1);
+    expect(n.residents).toBe(Math.round(5000 * n.occupancy));
+    expect(n.power).toBeGreaterThan(0); expect(n.water).toBeGreaterThan(0); expect(n.sewage).toBeGreaterThan(0);
+    Object.assign(w.stats, { powerSupply: 1e6, powerDemand: 0, waterSupply: 1e6, waterDemand: 0, sewageSupply: n.sewage - 1, sewageDemand: 0 });
+    expect(villageNeeds(w)!.short).toEqual(['sewage']);
+    openVillage(w);
+    expect(villageNeeds(w)).toBeNull();   // no empty village left
+  });
+
+  let text = '';
+  beforeAll(async () => { const name = 'node:fs'; const fs = await import(/* @vite-ignore */ name) as { readFileSync(p: string, enc: string): string }; text = fs.readFileSync('cities/golden-1.citysave.json', 'utf8'); });
+
+  it('on golden-1, what it predicts is what openVillage brings (CITY-ONCALL\'s two spots)', () => {
+    for (const [x, y] of [[154, 124], [313, 157]]) {
+      const world = deserialize(decodeSaveFile(text).snapshot), sim = startSim(world), D = BALANCE.ticksPerDay, W = world.grid.width;
+      sim.tick(16);
+      for (const i of footprintTiles(W, world.grid.height, x, y, BUILDING_VILLAGE, 0)!) new BulldozeCommand(i % W, Math.floor(i / W)).execute(world);
+      expect(world.placeBuilding(x, y, BUILDING_VILLAGE, 0)).toBe(true);
+      sim.tick(2 * D);
+      const n = villageNeeds(world)!;
+      const before = { power: world.stats.powerDemand, water: world.stats.waterDemand, sewage: world.stats.sewageDemand, pop: world.stats.population };
+      expect(openVillage(world)).toBe(true);
+      sim.tick(2 * D);
+      const b = world.buildings.find((v) => v.kind === BUILDING_VILLAGE_HOMES)!, real = landmarkNeeds(world, b);
+      expect(real.occupancy).toBeCloseTo(n.occupancy, 9);
+      expect(real.needs.filter((q) => !q.met).map((q) => q.key)).toEqual(n.holdsBack);
+      expect(Math.round(world.stats.population - before.pop)).toBe(n.residents);
+      expect(Math.round(world.stats.powerDemand - before.power)).toBe(n.power);
+      expect(Math.round(world.stats.waterDemand - before.water)).toBe(n.water);
+      expect(Math.round(world.stats.sewageDemand - before.sewage)).toBe(n.sewage);
+    }
+  }, 120_000);
 });
 
 describe('the monument\'s lift (rule 9)', () => {

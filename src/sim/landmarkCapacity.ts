@@ -130,7 +130,10 @@ export function landmarkPartialOccupancy(): number {
 }
 
 /** What landmark `b` has of its needs, and the occupancy that gives (see the top of the file). */
-export function landmarkNeeds(world: World, b: BuildingEntity, row: LandmarkRow = landmarkRow(b.kind)!): LandmarkNeeds {
+export function landmarkNeeds(
+  world: World, b: BuildingEntity, row: LandmarkRow = landmarkRow(b.kind)!,
+  seatsOf: (kind: number) => { seated: number; residents: number } | null = (kind) => landmarkSeats(world, b.ty * world.grid.width + b.tx, kind),
+): LandmarkNeeds {
   const L = world.layers, { width, height } = world.grid;
   const tiles = footprintTiles(width, height, b.tx, b.ty, b.kind, b.rot ?? 0) ?? [];
   let power = false, water = false, sewage = false, services = false, school = false, hospital = false, police = false, fire = false;
@@ -142,9 +145,8 @@ export function landmarkNeeds(world: World, b: BuildingEntity, row: LandmarkRow 
     lv += L.landValue[i];
   }
   // A kind with seats: every resident has a place; otherwise (no seating yet, no residents) reach.
-  const anchor = b.ty * width + b.tx;
   const seats: LandmarkNeeds['seats'] = [];
-  for (const kind of SEAT_KINDS) { const s = landmarkSeats(world, anchor, kind); if (s) seats.push({ kind, ...s }); }
+  for (const kind of SEAT_KINDS) { const s = seatsOf(kind); if (s) seats.push({ kind, ...s }); }
   const seated = (kind: number, reach: boolean) => { const s = seats.find((x) => x.kind === kind); return s ? s.seated >= s.residents - 1e-6 : reach; };
   school = seated(BUILDING_SCHOOL, school); hospital = seated(BUILDING_HOSPITAL, hospital); police = seated(BUILDING_POLICE, police); fire = seated(BUILDING_FIRE, fire);
   const zone = row.zone === 'R' ? ZONE_R : row.zone === 'C' ? ZONE_C : ZONE_I;

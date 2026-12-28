@@ -26,6 +26,10 @@ import type { World, BuildingEntity } from './World';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, BUILDING_AIRPORT } from './constants';
 import { recordMedal, bestMedal, type Medal } from './bigEvents';
 import { setLeisureLandValue } from './leisure';
+import { landmarkRow } from './landmarks';
+import { landmarkNeeds, landmarkLevels } from './landmarkCapacity';
+import { groupSeatsIfAdded } from './serviceCapacity';
+import { footprintTiles } from './buildingShapes';
 import { setBuildingTrafficScale, buildingTripsAt } from './buildingTraffic';
 import { BALANCE } from '../data/balance';
 
@@ -83,6 +87,47 @@ export function openVillage(world: World): boolean {
   world.invalidateIndex();
   world.events.emit('villageHomes', { tx: v.tx, ty: v.ty });
   return true;
+}
+
+/** What the village will bring when it becomes homes (villageNeeds): for the card's warning before the Games end. */
+export interface VillageNeeds {
+  /** The residents who would move in now: `upTo` at the occupancy its site gives (landmark rules). */
+  residents: number;
+  /** Its full capacity (5,000). */
+  upTo: number;
+  /** 0–1: what it would run at now (1 with everything; about 2/3 with a road, power and water but not all services; 0 without those). */
+  occupancy: number;
+  /** What keeps it below full (road, power, water, sewage, services, school, hospital, pollution, police), empty at full. */
+  holdsBack: string[];
+  /** The extra power, water and sewage those residents need (the units PowerSystem and the others count in). */
+  power: number;
+  water: number;
+  sewage: number;
+  /** Which of the three the city doesn't have the spare for now (supply − demand), so the new homes would cause a shortage. */
+  short: ('power' | 'water' | 'sewage')[];
+}
+
+/**
+ * What the empty village would bring if it became homes now: the residents (at the occupancy its site gives them), the
+ * extra power, water and sewage, and which of those the city can't spare. The village is judged as the neighborhood it
+ * becomes (BUILDING_VILLAGE_HOMES' row, on the same footprint). Null with no empty village.
+ */
+export function villageNeeds(world: World): VillageNeeds | null {
+  const v = gamesVillage(world), row = landmarkRow(BUILDING_VILLAGE_HOMES);
+  if (!v || !row) return null;
+  const upTo = Math.max(0, row.capacity.residents ?? 0), { width, height } = world.grid;
+  // Its schools, hospitals, police and fire stations: the seats its 5,000 would get if they moved in now, competing with
+  // the homes and landmarks already seated (the empty village has none yet, and reach alone would read as met).
+  const group = { anchor: v.ty * width + v.tx, tiles: footprintTiles(width, height, v.tx, v.ty, v.kind, v.rot ?? 0) ?? [], residents: upTo };
+  const n = landmarkNeeds(world, v, row, (kind) => groupSeatsIfAdded(world, group, kind)), occ = n.occupancy;
+  const levels = landmarkLevels(row);
+  const all = (levels.homes + levels.jobs + levels.shops) * occ;   // as landmarkUtilityLevels counts a working landmark
+  const power = Math.round(all * BALANCE.power.perDevLevel), water = Math.round(all * BALANCE.water.perDevLevel), sewage = Math.round(all * BALANCE.sewage.perDevLevel);
+  const s = world.stats, short: VillageNeeds['short'] = [];
+  if (power > 0 && s.powerSupply - s.powerDemand < power) short.push('power');
+  if (water > 0 && s.waterSupply - s.waterDemand < water) short.push('water');
+  if (sewage > 0 && s.sewageSupply - s.sewageDemand < sewage) short.push('sewage');
+  return { residents: Math.round(upTo * occ), upTo, occupancy: occ, holdsBack: n.needs.filter((x) => !x.met).map((x) => x.key), power, water, sewage, short };
 }
 
 /** The neighborhoods that villages became, oldest first. */

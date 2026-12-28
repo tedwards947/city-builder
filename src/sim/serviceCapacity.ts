@@ -396,6 +396,23 @@ export function seatsIfOpened(world: World, tx: number, ty: number, kind: number
   }));
 }
 
+/**
+ * The residents of `group` (a landmark not yet in the city: the Games' village before it becomes homes) who would have a
+ * place at a `kind` building if it joined the seating now, with the city's homes and landmarks as they are. Null when
+ * the kind has no capacity (reach decides) or none of it stands.
+ */
+export function groupSeatsIfAdded(world: World, group: SeatGroup, kind: number): { seated: number; residents: number } | null {
+  const capacity = serviceCapacity(serviceBaseKind(kind));
+  if (!(capacity > 0) || !(group.residents > 0)) return null;
+  const reaches = kindSeating(world, kind).reaches;
+  if (reaches.length === 0) return { seated: 0, residents: group.residents };
+  const groups = [...landmarkSeatGroups(world).filter((g) => g.anchor !== group.anchor), group];
+  const groupSeated = new Float64Array(groups.length);
+  const seatAt = new Int32Array(world.grid.width * world.grid.height).fill(-1);
+  seatHomes(world, reaches, capacity, seatAt, new Float64Array(reaches.length), groups, groupSeated);
+  return { seated: Math.min(group.residents, groupSeated[groups.length - 1]), residents: group.residents };
+}
+
 /** How seats would change if the `kind` building anchored at tile index `anchor` closed. */
 export function seatsIfClosed(world: World, anchor: number, kind: number): SeatChange {
   return seatChange(world, kind, 'close:' + anchor, (standing) => ({

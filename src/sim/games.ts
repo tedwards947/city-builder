@@ -232,14 +232,6 @@ function roundsInto(world: World, tally: SessionTally): number {
 function judgeVenues(world: World, tally: SessionTally): void {
   const t = world.traffic;
   if (!t) return;
-  // Homes with no way to the session's venues (cut off, or too far) send nobody, so the homes that can reach them
-  // send the whole city's crowd: cutting homes off never makes the crowd smaller (CITY-ONCALL: one road cut before
-  // the bid, left to the end, turned B S B B into B S S B). The share is the crowd's own, so it holds once scaled.
-  {
-    const f = t.event.field, want = f.demand + f.stranded;
-    const u = want > 0 ? Math.min(1, Math.max(0, (f.unreached ?? 0) / want)) : 0;
-    tally.reachK = Math.min(G.reachKMax, 1 / Math.max(1e-9, 1 - u));
-  }
   if (roundsInto(world, tally) < 2) return;
   tally.gamesPasses = (tally.gamesPasses ?? 0) + 1;
   const k = currentSession(world), rc = world.layers.roadClass, vol = t.event.volume, field = t.event.field;
@@ -678,7 +670,6 @@ export const GAMES_DEF: BigEventDef = {
   onStart,
   liftPoints,
   onFinish,
-  crowdScale: (_w, e) => e.tallies[e.session]?.reachK ?? 1,
   onBid,
   onSessionStart,
   judge: judgeVenues,
