@@ -1945,6 +1945,7 @@ export class TransitSystem {
       });
     }
     field.stranded = stranded;
+    field.unreached = stranded;
     return total;
   }
 

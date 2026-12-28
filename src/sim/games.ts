@@ -22,6 +22,7 @@ import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
 import { villageLacks, monumentMedal } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
+import { packTimes, unpackTimes } from './marathon';
 import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
 import { setAttractionClosed } from './leisureTraffic';
 import { hasPlatforms, stationPlatform } from './buildingShapes';
@@ -192,18 +193,23 @@ function judgeVenues(world: World, tally: SessionTally): void {
   const load = BALANCE.leisure.event.jam.load;
   const seats = Math.round(gamesSeats(world) * (G.sessions[k]?.size ?? 1));
   tally.venues ??= {};
-  // Stranded: wanted to come and couldn't get there (no way, or too far). Against the last time these venues were used.
-  const strandNow = field.demand + field.stranded > 0 ? field.stranded / (field.demand + field.stranded) : 0;
-  tally.strandSum = (tally.strandSum ?? 0) + strandNow;
-  if (tally.strandBase === undefined) {
+  const wantNow = field.demand + field.stranded;
+  tally.unreachSum = (tally.unreachSum ?? 0) + (wantNow > 0 ? (field.unreached ?? 0) / wantNow : 0);
+  if (tally.unreachBase === undefined) {
     let j = k - 1;
     while (j >= 0 && G.sessions[j].venues.join() !== G.sessions[k].venues.join()) j--;
-    const before = j >= 0 ? world.bigEvent!.tallies[j] : undefined;
-    const bn = before ? before.gamesPasses ?? before.judged : 0;
-    tally.strandBase = before && bn > 0 ? (before.strandSum ?? 0) / bn : -1;
+    const before = j >= 0 ? world.bigEvent!.tallies[j] : undefined, bn = before?.gamesPasses ?? 0;
+    tally.unreachBase = before && bn > 0 ? (before.unreachSum ?? 0) / bn : -1;
   }
   const e = world.bigEvent!;
-  if (e.mainShare !== undefined) tally.cutSum = (tally.cutSum ?? 0) + Math.max(0, e.mainShare - mainNetShare(world));
+  if (e.bidHomes) {
+    // Residents the player has cut off from the main road network since the bid are residents stuck (the medal's own
+    // measure, far stricter than a fill): CITY-ONCALL's one cut tile, after the start, kept 40 homes from the
+    // stadium's side and turned B B B B into B S S B by emptying the streets.
+    const off = cutOffShare(world);
+    tally.cutSum = (tally.cutSum ?? 0) + off;
+    tally.stuckSum += off * tally.pop;   // the stuck share (stuckSum ÷ passes ÷ pop) goes up by the share cut off
+  }
   const full = sessionIntensity(world) >= 0.999;
   for (const { v, share } of sessionVenues(world, k)) {
     const site = gamesVenue(world, v);
@@ -250,41 +256,107 @@ function judgeVenues(world: World, tally: SessionTally): void {
 }
 
 /**
- * How much of the crowd couldn't come for the player's own road cuts: the residents cut off from the main road
- * network since the bid, or the crowd stranded beyond the last time these venues were used, whichever is more.
+ * How much of the crowd couldn't come for the player's own road cuts: more of it with no way within reach than the
+ * last time these venues were used (a cut that sends homes the long way round). A district cut off altogether counts
+ * as residents stuck instead (judgeVenues).
+ * Never the fans a full venue turned away: a bigger session has more of those (ENG3, 2026-12-28: counting them, a
+ * pool that had a station built by it read 72% for it, against 80% filled).
  */
 export function extraStranded(t: SessionTally): number {
   const n = t.gamesPasses ?? t.judged;
   if (n === 0) return 0;
-  const strand = t.strandBase === undefined || t.strandBase < 0 ? 0 : Math.max(0, (t.strandSum ?? 0) / n - t.strandBase);
-  return Math.max(strand, (t.cutSum ?? 0) / n);
+  return t.unreachBase === undefined || t.unreachBase < 0 ? 0 : Math.max(0, (t.unreachSum ?? 0) / n - t.unreachBase);
 }
 
-const netCache = new WeakMap<World, { key: string; share: number }>();
-/** The share of the residents whose homes are on the city's main road network (the one with the most of them). */
-export function mainNetShare(world: World): number {
-  const key = `${world.roadNetVersion}|${world.growthKey()}`;
-  const c = netCache.get(world);
-  if (c && c.key === key) return c.share;
-  const L = world.layers, net = L.roadNet, pop = BALANCE.growth.popPerLevel, { width, height } = world.grid;
-  const by = new Map<number, number>();
-  let all = 0;
-  const { zoned, zonedCount } = world.index;
-  for (let q = 0; q < zonedCount; q++) {
-    const i = zoned[q];
-    if (L.zone[i] !== ZONE_R || L.devLevel[i] === 0 || L.abandoned[i] !== 0) continue;
-    const p = pop[L.devLevel[i]] ?? 0;
-    all += p;
-    const x = i % width;
-    for (const n of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < width * (height - 1) ? i + width : -1]) {
-      if (n >= 0 && L.roadClass[n] !== 0 && net[n] !== 0) { by.set(net[n], (by.get(net[n]) ?? 0) + p); break; }
+const pieceCache = new WeakMap<World, { key: number; piece: Int32Array; count: number }>();
+/** Each road tile's piece of road (connected road tiles; 0 off the roads), worked out from the roads themselves and kept per World.layoutKey. */
+function roadPieces(world: World): { piece: Int32Array; count: number } {
+  const key = world.layoutKey, c = pieceCache.get(world);
+  if (c && c.key === key) return c;
+  const rc = world.layers.roadClass, { width, height } = world.grid;
+  const piece = new Int32Array(width * height), stack: number[] = [];
+  let count = 0;
+  for (let i = 0; i < rc.length; i++) {
+    if (rc[i] === 0 || piece[i] !== 0) continue;
+    piece[i] = ++count; stack.push(i);
+    while (stack.length) {
+      const t = stack.pop()!, x = t % width;
+      if (x > 0 && rc[t - 1] !== 0 && piece[t - 1] === 0) { piece[t - 1] = count; stack.push(t - 1); }
+      if (x < width - 1 && rc[t + 1] !== 0 && piece[t + 1] === 0) { piece[t + 1] = count; stack.push(t + 1); }
+      if (t >= width && rc[t - width] !== 0 && piece[t - width] === 0) { piece[t - width] = count; stack.push(t - width); }
+      if (t < width * (height - 1) && rc[t + width] !== 0 && piece[t + width] === 0) { piece[t + width] = count; stack.push(t + width); }
     }
   }
-  let most = 0;
-  for (const v of by.values()) if (v > most) most = v;
-  const share = all > 0 ? most / all : 1;
-  netCache.set(world, { key, share });
+  const out = { key, piece, count };
+  pieceCache.set(world, out);
+  return out;
+}
+
+/** The piece of road a home tile is on (its first road neighbour's), 0 with none. */
+function homePiece(world: World, piece: Int32Array, i: number): number {
+  const { width, height } = world.grid, x = i % width;
+  for (const n of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i >= width ? i - width : -1, i < width * (height - 1) ? i + width : -1]) {
+    if (n >= 0 && piece[n] !== 0) return piece[n];
+  }
+  return 0;
+}
+
+function eachHome(world: World, fn: (i: number, residents: number) => void): void {
+  const L = world.layers, pop = BALANCE.growth.popPerLevel, { zoned, zonedCount } = world.index;
+  for (let q = 0; q < zonedCount; q++) {
+    const i = zoned[q];
+    if (L.zone[i] === ZONE_R && L.devLevel[i] !== 0 && L.abandoned[i] === 0) fn(i, pop[L.devLevel[i]] ?? 0);
+  }
+}
+
+/** The homes on the main road network now (the piece with the most residents), one byte a tile (1, else 255), packed for the save. */
+export function mainNetHomes(world: World): string {
+  const { piece, count } = roadPieces(world), by = new Float64Array(count + 1);
+  eachHome(world, (i, p) => { by[homePiece(world, piece, i)] += p; });
+  let main = 0;
+  for (let k = 1; k <= count; k++) if (by[k] > by[main]) main = k;
+  const bytes = new Uint8Array(piece.length).fill(255);
+  if (main > 0) eachHome(world, (i) => { if (homePiece(world, piece, i) === main) bytes[i] = 1; });
+  return packTimes(bytes);
+}
+
+const bidCache = new WeakMap<World, { text: string; bytes: Uint8Array }>();
+const offCache = new WeakMap<World, { key: number; text: string; share: number }>();
+/**
+ * The share of the city's residents in homes that were on the main road network at the bid and have since been cut
+ * off from the rest of those homes (by the player bulldozing a road). Only those: homes built later, an island town
+ * that was apart already, or two networks joined by a bridge never count, whichever piece is the biggest now. 0 with
+ * no bid record. Kept per World.layoutKey.
+ */
+export function cutOffShare(world: World): number {
+  const text = world.bigEvent?.kind === 'games' ? world.bigEvent.bidHomes : undefined;
+  if (!text) return 0;
+  const key = world.layoutKey, c = offCache.get(world);
+  if (c && c.key === key && c.text === text) return c.share;
+  let b = bidCache.get(world);
+  if (!b || b.text !== text) { b = { text, bytes: unpackTimes(text, world.grid.width * world.grid.height) }; bidCache.set(world, b); }
+  const { piece, count } = roadPieces(world), by = new Float64Array(count + 1);
+  let bidRes = 0, all = 0;
+  eachHome(world, (i, p) => {
+    all += p;
+    if (b!.bytes[i] !== 1) return;
+    bidRes += p; by[homePiece(world, piece, i)] += p;   // piece 0: no road beside it any more
+  });
+  let kept = 0;
+  for (let k = 1; k <= count; k++) if (by[k] > kept) kept = by[k];
+  const share = all > 0 ? (bidRes - kept) / all : 0;
+  offCache.set(world, { key, text, share });
   return share;
+}
+
+/** The share of the residents on the main road network now (the piece of road with the most of them). */
+export function mainNetShare(world: World): number {
+  const { piece, count } = roadPieces(world), by = new Float64Array(count + 1);
+  let all = 0;
+  eachHome(world, (i, p) => { all += p; by[homePiece(world, piece, i)] += p; });
+  let most = 0;
+  for (let k = 1; k <= count; k++) if (by[k] > most) most = by[k];
+  return all > 0 ? most / all : 1;
 }
 
 /**
@@ -335,9 +407,17 @@ export function gamesResult(medals: readonly Medal[], missing: number): Medal {
 function causeOf(tallies: readonly SessionTally[]): BigEventCause {
   const mean = (f: (t: SessionTally) => number) => tallies.reduce((s, t) => s + f(t), 0) / Math.max(1, tallies.length);
   const stuck = mean(tallyStuck) / G.medals.silver.stuck, jam = mean(sessionJam) / G.medals.silver.jam;
-  if (stuck > jam) return 'stuck';
+  // Residents stuck because the player cut their homes off the roads (cutOffShare), not by the crowd: the tip is to
+  // join them up again, not to keep visitors off their streets.
+  if (stuck > jam) return mean(cutOffMean) >= 0.5 * mean(tallyStuck) ? 'cutOff' : 'stuck';
   if (mean(tallyWalk) >= 0.25 && mean(tallyTrainsFull) >= 0.2) return 'trains';
   return 'gate';
+}
+
+/** A session's mean share of residents cut off from the main road network since the bid (they count as stuck). */
+export function cutOffMean(t: SessionTally): number {
+  const n = t.gamesPasses ?? 0;
+  return n > 0 ? (t.cutSum ?? 0) / n : 0;
 }
 
 /** The venue in the most trouble in a session (highest jam, or the lowest fill under the silver line), for the card. */
@@ -442,7 +522,7 @@ function targets(world: World): BigEventTarget[] {
 /** At the start: the pool, the arena and the village not ready are missing (the stadium's absence calls it off before this). */
 /** At the bid: the share of residents on the main road network (the baseline for cuts). */
 function onBid(world: World, state: BigEventState): boolean {
-  state.mainShare = mainNetShare(world);
+  state.bidHomes = mainNetHomes(world);
   return true;
 }
 
@@ -514,19 +594,21 @@ setAttractionClosed((world, b) => {
 });
 
 // Visitors who come by train walk in from a station within leisure.event.walk.tiles, as at the stadium (which has it
-// already). ONLY while a Games session uses the pool or the arena: a walk-in station can't be left by road by any of
-// the event market's fans, so a pool standing near a station at any other time would turn away the fans of a stadium
-// game, the fair or the marathon there (CITY-ONCALL's review of #1127). With both venues on, each station keeps its
-// way out to the road (openExit): a station by the arena still lets off fans going on to the pool.
+// already). ONLY while the Games run: outside them a pool by a station would change stadium games, the fair and the
+// marathon there (CITY-ONCALL's review of #1127). For the whole run, not session by session: each change of the
+// walk-in places relinks the rail, a tick spike in every break (ENG3: the worst break tick 341–369 ms against 171).
+// Each station keeps its way out to the road (openExit): a station by the arena still lets off fans going on to the
+// pool, or to the stadium; walkers take only the gates that are doors this session, so nobody walks to a pool that
+// isn't on.
 const NO_WALK: readonly WalkVenue[] = [];
 setWalkVenues((world) => {
   const e = world.bigEvent;
-  if (!e || e.kind !== 'games' || !bigSessionOn(world)) return NO_WALK;
-  const on = sessionVenues(world, e.session).filter(({ v }) => v !== 'stadium');
+  if (!e || e.kind !== 'games' || e.phase !== 'running') return NO_WALK;
   let out: WalkVenue[] | null = null;
-  for (const { v } of on) {
+  for (const v of ['aquatics', 'arena'] as const) {
+    if ((e.missing ?? []).includes(v)) continue;
     const site = gamesVenue(world, v);
-    if (site) (out ??= []).push({ tiles: site.tiles, gates: site.gates, openExit: on.length > 1 });
+    if (site) (out ??= []).push({ tiles: site.tiles, gates: site.gates, openExit: true });
   }
   return out ?? NO_WALK;
 });

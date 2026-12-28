@@ -35,6 +35,8 @@ export interface TrafficField {
   demand: number;
   /** Trips that origins wanted to make but could not: no road, no route to any door, out of reach, or (a limited market) no room at any door. */
   stranded: number;
+  /** Of those, the trips with no way to any door within reach (no road, no route, too far); not those a full door turned away. */
+  unreached?: number;
   /**
    * True when some door of this map starts at more than 0 (a door provider gave it a handicap):
    * `dist` then includes the handicap, doors are no longer the first entries of `order`, and a
