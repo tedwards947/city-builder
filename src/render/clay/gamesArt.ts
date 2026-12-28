@@ -7,11 +7,14 @@
 //   neighborhood       homes; nobody about while it stands empty for want of power, water or a road
 //   monument           the city's best medal (monumentArt.ts)
 //
-// The Games' crowds follow the session under way (sessionIntensity). A pool or arena with no road has nobody in it.
+// The Games' crowds follow the session under way (sessionIntensity), at the venues that session uses: the opening and
+// the closing are at the stadium, so the pool and the arena stand ready and empty. One that was missing when the Games
+// opened is not in them and keeps its own days. A pool or arena with no road has nobody in it.
 
 import { BALANCE } from '../../data/balance';
 import { sessionIntensity, venueOfKinds } from '../../sim/bigEvents';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_GAMES_MONUMENT, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES } from '../../sim/constants';
+import { gamesVenue, sessionVenues } from '../../sim/games';
 import { isGamesKind, monumentMedal, villageLook } from '../../sim/gamesVenues';
 import { landmarkOccupancy } from '../../sim/landmarkCapacity';
 import type { World } from '../../sim/World';
@@ -32,18 +35,20 @@ export type GamesLook =
 /** What the Games' building of `kind` anchored at tile `anchor` shows now; null for any other building. */
 export function gamesLook(world: World, kind: number, anchor: number): GamesLook | null {
   if (!isGamesKind(kind)) return null;
-  const e = world.bigEvent, on = e?.kind === 'games' && e.phase === 'running';
   if (kind === BUILDING_GAMES_MONUMENT) return { at: 'monument', medal: monumentMedal(world) ?? 'bronze' };
   if (kind === BUILDING_VILLAGE || kind === BUILDING_VILLAGE_HOMES) {
     const W = world.grid.width, b = world.buildings.find((v) => v.kind === kind && v.ty * W + v.tx === anchor), use = b ? villageLook(world, b) : 'empty';
     if (use === 'homes') return { at: 'village', look: { use: 'home', crowd: b && landmarkOccupancy(world, b) > 0 ? 2 : 0 } };
     return { at: 'village', look: use === 'games' ? { use, crowd: 2 } : { use: 'empty', crowd: 0 } };
   }
-  const full = on ? sessionIntensity(world) : 0, crowd = full > 0.6 ? 2 : full > 0.1 ? 1 : 0;
+  if (kind !== BUILDING_ARENA && kind !== BUILDING_AQUATICS) return null;
+  const v = kind === BUILDING_ARENA ? 'arena' : 'aquatics', e = world.bigEvent;
+  const on = e?.kind === 'games' && e.phase === 'running' && !e.missing?.includes(v);
+  const used = on && gamesVenue(world, v) !== null && sessionVenues(world, e.session).some((s) => s.v === v);
+  const full = used ? sessionIntensity(world) : 0, crowd = full > 0.6 ? 2 : full > 0.1 ? 1 : 0;
   const open = venueOfKinds(world, [kind]).roads.length > 0;
   if (kind === BUILDING_ARENA) return { at: 'arena', crowd: on ? crowd : null, open };
-  if (kind === BUILDING_AQUATICS) return { at: 'pool', look: on ? { use: 'race', crowd } : { use: 'public', crowd: open ? 2 : 0 } };
-  return null;
+  return { at: 'pool', look: on ? { use: 'race', crowd } : { use: 'public', crowd: open ? 2 : 0 } };
 }
 
 let days: SmoothDays | null = null;

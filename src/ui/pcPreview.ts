@@ -80,12 +80,34 @@ export function pcLabel(q: PcQuote, showZero = false): string {
  * reward is a ribbon cutting, or that the cost is for closing a service.
  */
 export function pcNote(q: PcQuote, world: World): string | undefined {
+  // Homes would lose their last road: the reason behind the price, and behind a refusal (the homes are marked too).
+  if (q.roadLost) return roadLostNote(q);
   if (!q.affordable) return t(world.budget.politicalCapital < 0 ? 'ui.hud.pcInDebt' : 'ui.hud.pcShort');
   // What the city will owe afterwards, counting any debt it is already in.
   if (q.shortfall > 0) return t('ui.hud.pcIntoDebt', { pc: PC_SYMBOL + ' ' + pcAmount(Math.max(q.shortfall, q.cost - world.budget.politicalCapital)) });
   if (q.parts.some(p => p.reason === 'serviceOpened')) return t('ui.hud.pcRibbon');
   if (q.parts.some(p => p.reason === 'serviceClosed')) return t('ui.hud.pcClosing');
   return undefined;
+}
+
+/**
+ * "1,240 residents would lose their last road", or undefined when the quote cuts no home off. With `refused`, the
+ * whole reason for a refusal toast: "Not enough political capital: 1,240 residents would lose their last road."
+ */
+export function roadLostNote(q: PcQuote, refused = false): string | undefined {
+  return q.roadLost ? roadLostText(q.displacedPopulation, refused) : undefined;
+}
+
+/** The same line for a count of residents (a bulldozer stroke's tally). */
+export function roadLostText(residents: number, refused = false): string {
+  const n = Math.round(residents), key = refused ? 'ui.toast.roadLostRefused' : 'ui.hud.roadLost';
+  return t(n === 1 ? key + 'One' : key, { n: n.toLocaleString('en-US') });
+}
+
+/** The tag for a bulldozer stroke that has taken homes' last road: what it has cost and earned (as the hover label reads), how many residents, and the homes to mark. */
+export function strokeRoadLostPreview(lost: { tiles: readonly { tx: number; ty: number }[]; residents: number; pc: number; reward?: number; at: { tx: number; ty: number } }): PcPreview {
+  const label = [PC_SYMBOL + ' ' + pcAmount(lost.pc), ...((lost.reward ?? 0) > 0 ? ['+' + PC_SYMBOL + ' ' + pcAmount(lost.reward!)] : [])].join(' ');
+  return { at: lost.at, rings: [], tints: lost.tiles.map(p => ({ tx: p.tx, ty: p.ty, strength: 1 })), label, ok: true, note: roadLostText(lost.residents), warning: true };
 }
 
 /**
@@ -98,9 +120,11 @@ export function isQuietNuisance(q: PcQuote): boolean {
   return q.affordable && q.parts.length > 0 && q.parts.every(p => p.reason === 'nuisance');
 }
 
-/** The homes behind a quote's nuisance cost, for tinting. */
+/** The homes behind a quote's nuisance cost, and those a bulldozed road would cut off, for tinting. */
 export function nuisanceTints(q: PcQuote): PcPreview['tints'] {
-  return q.parts.filter(p => p.reason === 'nuisance').map(p => ({ tx: p.tx, ty: p.ty, strength: p.strength }));
+  return [...q.parts.filter(p => p.reason === 'nuisance').map(p => ({ tx: p.tx, ty: p.ty, strength: p.strength })),
+    // Homes that would lose their last road, marked at full strength.
+    ...(q.roadLost ?? []).map(p => ({ tx: p.tx, ty: p.ty, strength: 1 }))];
 }
 
 /**

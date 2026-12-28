@@ -106,7 +106,7 @@ import {
   makeTrafficData, makeTrafficField, marketRate, marketScale, marketCapacity, marketWeight, marketReach, NO_ZONE,
   neighbourIndex, roadCapacity, trafficVolume, travelTime,
   hasDoorProviders, extraDoors, hasTripProviders, extraTrips, NODES_PER_TILE, RAIL_SLOTS, FREEWAY_SLOT, railSlot,
-  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, roadClosure, trafficHeld, trafficRoundDone, walkVenues, type MarketDef } from '../TrafficData';
+  freewayCapacity, freewayJoins, hasFreewayJoinProviders, ON_FREEWAY, roadClosure, trafficHeld, trafficRoundDone, walkVenues, retryReachUncongested, type MarketDef } from '../TrafficData';
 import { FREEWAY_PRESENT, FREEWAY_LEAD, FREEWAY_LINKS } from '../constants';
 import { isFreewayPiece, freewayPieceLinks, freewayPieceJoined, freewayPieceNumbers } from '../freewayPieces';
 import '../seaport';   // registers the seaports' doors with the markets
@@ -335,6 +335,10 @@ export class TransitSystem {
   private _walkNodes: number[] = [];         // those nodes (to clear the flags)
   private _walkIn = new Float32Array(0);     // per gate road: traffic that walked in on this sweep (not yet taken off the tile)
   private _walkAt = new Float32Array(0);     // per gate road: fans on foot standing at this gate, this iteration (they go round to another gate on foot, _spill)
+  private _eventWalk = new Float32Array(0);  // the event market's _walkAt once its round is done (copied at the end of the round as eventWalkAt)
+  private _eventWalkDone = new Float32Array(0);
+  private _eventWalkOn = false;
+  private _openWalks = 0;                    // platforms with walking links that keep their road exit (WalkVenue.openExit)
   private _walkFans = 0;                     // fans who walked in, this iteration
   private _xTransfers: number[] = [];   // the portals that are a cross station's change of line: their time is rail.crossStation.transferTime
   private _boardTime = 0;
@@ -1077,11 +1081,12 @@ export class TransitSystem {
     const walk = BALANCE.leisure.event.walk;
     for (const node of this._walkNodes) this._walkNode[node] = 0;
     this._walkNodes.length = 0;
+    this._openWalks = 0;
     this._lmLinks = 0;
     this._lms.length = 0;
     this._lmNode.fill(0); this._lmShift = 0;
     const lmWalk = BALANCE.landmarks.stationWalk > 0;
-    const places: { tiles: readonly number[]; gates: readonly number[]; landmark: number; anchor: number }[] = [];
+    const places: { tiles: readonly number[]; gates: readonly number[]; landmark: number; anchor: number; openExit?: boolean }[] = [];
     if (walk.tiles > 0 && platforms.length > 0) {
       for (const venue of world.buildings) {
         // A landmark too (BALANCE.landmarks.stationWalk): its workers, shoppers and visitors who get off at a station
@@ -1092,9 +1097,9 @@ export class TransitSystem {
         if (!isStadiumKind(venue.kind) && venue.kind !== BUILDING_FAIRGROUND && landmark === 0) continue;
         places.push({ tiles: world.buildingTilesAt(venue.tx, venue.ty), gates: world.buildingAccessRoads(venue.tx, venue.ty), landmark, anchor: venue.ty * width + venue.tx });
       }
-      for (const v of walkVenues(world)) places.push({ ...v, landmark: 0, anchor: -1 });
+      for (const v of walkVenues(world)) places.push({ tiles: v.tiles, gates: v.gates, landmark: 0, anchor: -1, openExit: v.openExit === true });
     }
-    for (const { tiles, gates, landmark, anchor } of places) {
+    for (const { tiles, gates, landmark, anchor, openExit } of places) {
       const lm = landmark !== 0 && gates.length > 0 ? { anchor, roads: [...gates], tiles, share: [[], []] as [number[], number[]], takes: [(landmark & 1) !== 0, (landmark & 2) !== 0] as [boolean, boolean], links: [] as { e: number; gate: number; node: number; time: number }[] } : null;
       if (gates.length > 0) {
         if (this._lmAt.length !== n) this._lmAt = new Float32Array(n);
@@ -1106,7 +1111,8 @@ export class TransitSystem {
           if (!(d <= walk.tiles)) continue;
           const away = (g: number): number => Math.abs(g % width - sx) + Math.abs(((g / width) | 0) - sy);
           const nearest = [...gates].sort((a, b) => away(a) - away(b) || a - b).slice(0, Math.max(1, walk.gates));
-          if (landmark === 0) { this._walkNode[node] = 1; this._walkNodes.push(node); }
+          if (landmark === 0 && !openExit) { this._walkNode[node] = 1; this._walkNodes.push(node); }
+          else if (landmark === 0) this._openWalks++;   // walking links that leave the station's road exit open
           for (const g of nearest) {
             const time = walk.timePerTile * away(g), tag = landmark;
             this._addPortal(g, node, station); this._xWalk[this._xCount - 1] = time; this._xWalkTag[this._xCount - 1] = tag;
@@ -1485,7 +1491,7 @@ export class TransitSystem {
       this._ride(def.rides === true);
       const lmMarket = this._lmLinks > 0 && def.rides === true && (def.key === 'jobs' || def.key === 'shopping' || def.key === 'visitors');
       this._walkTag = !lmMarket ? 0 : def.key === 'jobs' ? 1 : def.key === 'shopping' ? 2 : 4;
-      this._walkOn = lmMarket || (def.key === 'event' && this._walkNodes.length > 0);
+      this._walkOn = lmMarket || (def.key === 'event' && (this._walkNodes.length > 0 || this._openWalks > 0));
       if (this._walkOn) this._walkAt.fill(0);
       this._curWeight = marketWeight(def);
       this._lmSlot = !lmMarket ? -1 : def.key === 'jobs' ? 0 : def.key === 'shopping' ? 1 : -1;
@@ -1511,6 +1517,10 @@ export class TransitSystem {
       if (limited && wanted - demand > 1e-6) { this._retry(world, def, field, wanted - demand); yield; }
       if (def.dest !== NO_ZONE && this._extraDoorCount[k] > 0) { this._passOn(world, def.dest, marketCapacity(def), field); yield; }
       this._spill(world, field);
+      if (def.key === 'event') {
+        this._eventWalkOn = this._walkOn;
+        if (this._walkOn) { if (this._eventWalk.length !== this._walkAt.length) this._eventWalk = new Float32Array(this._walkAt.length); this._eventWalk.set(this._walkAt); }
+      }
       moved = Math.max(moved, this._merge(world, m.volume, this._prev[k], this._unstable[k]));
       yield;
     }
@@ -1523,6 +1533,11 @@ export class TransitSystem {
     }
 
     this._data.rail.eventWalkIn = this._walkFans;
+    if (this._eventWalkOn) {
+      if (this._eventWalkDone.length !== this._eventWalk.length) this._eventWalkDone = new Float32Array(this._eventWalk.length);
+      this._eventWalkDone.set(this._eventWalk);
+      this._data.rail.eventWalkAt = this._eventWalkDone;
+    } else this._data.rail.eventWalkAt = undefined;
     // What Inspect and the tests read is a finished copy: _lmAt is emptied and refilled over several frames each round.
     if (this._lmLinks > 0) {
       if (this._lmDone.length !== this._lmAt.length) this._lmDone = new Float32Array(this._lmAt.length);
@@ -2023,14 +2038,16 @@ export class TransitSystem {
     if (!any) { field.stranded += turnedAway; return; }
     const route = this._route ??= this._newField();
     this._flood(world, def.dest, route, marketCapacity(def), def.key, undefined, shut);
-    // Trips with no way to an open door, or one beyond the market's reach, stay home.
+    // Trips with no way to an open door, or one beyond the market's reach, stay home. The reach on the way's
+    // uncongested time where a provider asks for it (setRetryReachUncongested; the Games), as on the first try.
     const reach = marketReach(def);
+    const far = def.reachUncongested === true && reach < Infinity && retryReachUncongested(world, def.key) ? this._freeTimes(world, route) : route.dist;
     const nodes = this._nodes, nodeCount = this._nodeCount;
     let trying = 0;
     for (let k = 0; k < nodeCount; k++) {
       const i = nodes[k];
       if (!(retry[i] > 0)) continue;
-      if (!(route.dist[i] < Infinity) || route.dist[i] > reach) retry[i] = 0;
+      if (!(route.dist[i] < Infinity) || far[i] > reach) retry[i] = 0;
       else trying += retry[i];
     }
     const going = trying > 0 ? this._limitToRoom(route, retry, false) : 0;

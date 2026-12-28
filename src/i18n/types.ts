@@ -569,6 +569,8 @@ export interface TranslationSchema {
       plotBoughtTitle: string;
       plotBought: string;
       noPoliticalCapital: string;
+      roadLostRefused: string;
+      roadLostRefusedOne: string;
     };
     hud: {
       tile: string;
@@ -608,6 +610,8 @@ export interface TranslationSchema {
       pcRibbon: string;
       pcClosing: string;
       rezoneHome: string;
+      roadLost: string;
+      roadLostOne: string;
       rezoneShop: string;
       rezoneFactory: string;
       inDebt: string;

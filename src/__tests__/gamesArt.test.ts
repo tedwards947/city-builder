@@ -3,13 +3,15 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { drawGamesBuilding, gamesLook } from '../render/clay/gamesArt';
 import { heldShow, showAt, SHOW_DAYS } from '../render/clay/arenaShows';
-import { registerBigEvent, type BigEventDef, type BigEventState } from '../sim/bigEvents';
+import { BALANCE } from '../data/balance';
+import { bidBigEvent, setBigEventDebug, startBigEvent } from '../sim/bigEvents';
+import '../sim/games';
 import { awardMonument, openVillage } from '../sim/gamesVenues';
-import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_GAMES_MONUMENT, BUILDING_STADIUM, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, ROAD_AVENUE } from '../sim/constants';
+import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_GAMES_MONUMENT, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, ROAD_AVENUE } from '../sim/constants';
 import type { World } from '../sim/World';
 import { landWorld } from './pcTestWorld';
 
-const PLACES: [number, number, number][] = [[BUILDING_AQUATICS, 4, 26], [BUILDING_ARENA, 12, 26], [BUILDING_VILLAGE, 20, 24]];
+const PLACES: [number, number, number][] = [[BUILDING_AQUATICS, 4, 26], [BUILDING_ARENA, 12, 26], [BUILDING_VILLAGE, 20, 24], [BUILDING_STADIUM_SMALL, 32, 25]];
 
 function city(road = true): World {
   const w = landWorld(64);
@@ -19,11 +21,14 @@ function city(road = true): World {
   return w;
 }
 const look = (w: World, kind: number) => { const b = w.buildings.find((v) => v.kind === kind)!; return gamesLook(w, kind, w.grid.idx(b.tx, b.ty)); };
-function running(w: World, into = 5): void {
-  w.tick = 1000;
-  registerBigEvent({ kind: 'games', venueKinds: [BUILDING_AQUATICS], sessions: [{ ticks: 100, ramp: 10, drain: 10 }], breakTicks: 10 } as unknown as BigEventDef);
-  w.bigEvent = { kind: 'games', phase: 'running', session: 0, nextStart: w.tick - into, tallies: [{ start: w.tick - into }] } as unknown as BigEventState;
+const G = BALANCE.games;
+/** The real Games, `into` ticks into session `session` (0 the opening and 3 the closing, at the stadium; 1 and 2 the pool and the arena). */
+function running(w: World, session: number, into = G.sessionTicks / 2, missing: string[] = []): void {
+  if (!w.bigEvent) { w.tick = 1000; w.stats.population = 100_000; w.budget.politicalCapital = 5000; setBigEventDebug(true); expect(bidBigEvent(w, 'games')).toBe(true); expect(startBigEvent(w)).toBe(true); }
+  const e = w.bigEvent!;
+  e.session = session; e.missing = missing; e.tallies[session].start = w.tick - into;
 }
+afterEach(() => setBigEventDebug(false));
 
 describe('gamesLook', () => {
   it('day to day: a public pool, the arena\'s own shows, a village with nobody in it', () => {
@@ -42,14 +47,30 @@ describe('gamesLook', () => {
 
   it('while the Games run: races, basketball and athletes, the crowd coming and going with the session', () => {
     const w = city();
-    running(w, 50);
+    running(w, 1);
     expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race', crowd: 2 } });
     expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: 2 });
     expect(look(w, BUILDING_VILLAGE)).toMatchObject({ look: { use: 'games', crowd: 2 } });
-    running(w, 3);
+    running(w, 1, Math.round(G.ramp * 0.3));
     expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: 1 });
-    w.bigEvent!.phase = 'preparing';
+    w.bigEvent!.phase = 'done';
     expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'public' } });
+  });
+
+  it('at the opening and the closing the crowd is at the stadium: the pool and the arena stand ready, empty', () => {
+    const w = city();
+    for (const session of [0, 3]) {
+      running(w, session);
+      expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race', crowd: 0 } });
+      expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: 0 });
+    }
+  });
+
+  it('an arena missing when the Games opened is not in them: its own shows go on', () => {
+    const w = city();
+    running(w, 1, undefined, ['arena']);
+    expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: null });
+    expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race', crowd: 2 } });
   });
 
   it('the neighborhood the village became is quiet until it has what homes need', () => {

@@ -69,6 +69,34 @@ describe('touch: tap to aim, then confirm', () => {
     rejected = [];
   });
 
+  it('the bulldozer: a stroke that takes homes\' last road keeps a tally for the tag, without a home it then bulldozes, and not across a new city', () => {
+    // One street tile with a home on each side.
+    world.setRoad(o.tx + 3, o.ty + 3, 1);
+    for (const dy of [2, 4]) { world.setZone(o.tx + 3, o.ty + dy, ZONE_R); world.layers.devLevel[world.grid.idx(o.tx + 3, o.ty + dy)] = 2; }
+    world.budget.politicalCapital = 1e6;
+    tool = 'bulldoze';
+    expect(input.strokeRoadLost).toBeNull();
+    tapAt(3, 3);                                   // touch: the road goes at once and waits for ✓ or ✗
+    const both = input.strokeRoadLost!;
+    expect(both.tiles).toEqual([{ tx: o.tx + 3, ty: o.ty + 2 }, { tx: o.tx + 3, ty: o.ty + 4 }]);
+    expect(both.residents).toBeGreaterThan(0);
+    expect(both.pc).toBeGreaterThan(0);
+    input.cancelAim();
+    expect(input.strokeRoadLost).toBeNull();
+    // A drag from the road down over one of the homes: that home is bulldozed, so only the other is cut off.
+    dragAt([3, 3], [3, 4]);
+    const one = input.strokeRoadLost!;
+    expect(one.tiles).toEqual([{ tx: o.tx + 3, ty: o.ty + 2 }]);
+    expect(one.residents).toBe(both.residents / 2);
+    expect(one.pc).toBeGreaterThanOrEqual(both.pc);   // the PC total keeps the bulldozed home's charge
+    // A new city while the stroke is open: nothing of the old one is shown.
+    const old = world;
+    world = new World(64, 64, 2);
+    expect(input.strokeRoadLost).toBeNull();
+    world = old;
+    input.cancelAim();
+  });
+
   it('a mouse still builds on the click', () => {
     tool = 'park';
     tapAt(3, 3, 'mouse');

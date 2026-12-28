@@ -6,6 +6,7 @@ import { snapshotTiles, restoreTiles, tilesClearedWith, tileDisruption } from '.
 import type { PcCharges } from '../sim/politics';
 import type { World, BuildingEntity } from '../sim/World';
 import { ZONE_NONE, ROAD_NONE, RAIL_SURFACE, BUILDING_NONE } from '../sim/constants';
+import type { PcQuote } from '../sim/politics';
 import { BALANCE } from '../data/balance';
 import { RemoveFreewayCommand } from './BuildFreewayCommand';
 import { NO_PC_CHARGES, pcQuote, chargeQuote, refundCharges, zonesCutOffByRoadLoss, markCutOff, unmarkCutOff } from '../sim/politics';
@@ -19,6 +20,8 @@ export class BulldozeCommand extends Command {
   // Shops and industry this left with no road (politics.ts markCutOff).
   private marked: number[] = [];
   private cost = 0;
+  /** What the bulldoze was quoted in political capital when it ran (null if it never got that far): the stroke's tally reads it. */
+  pcQuoted: PcQuote | null = null;
   // Political capital changes applied at execute.
   private pcCharges: PcCharges = NO_PC_CHARGES;
   // The elevated station this took down, if that is all it did.
@@ -97,6 +100,7 @@ export class BulldozeCommand extends Command {
     // Check if we can afford the PC cost (if any).
     const quote = pcQuote(world, { type: 'bulldoze', tx: this.tx, ty: this.ty });
     if (!quote.affordable) { this.failReason = 'politicalCapital'; return false; }
+    this.pcQuoted = quote;
 
     this.snaps = snapshotTiles(world, tilesClearedWith(world, this.tx, this.ty));
     const here = this.snaps.find(s => s.i === i)!.snap;
