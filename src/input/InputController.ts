@@ -196,6 +196,8 @@ interface Stroke {
   planned: boolean;         // the freeway tool: nothing is laid while dragging; the whole plan is laid on release
   trail: TilePos[];         // the freeway tool: the tiles the pointer has been on, in order (the plan's jog follows it)
   released: boolean;        // touch: the finger is up and the stroke waits for ✓ (confirmAim) or ✗ (cancelAim)
+  // The bulldozer: homes this stroke has left without a road, their residents, and the PC the stroke has cost so far.
+  roadLost: { tiles: { tx: number; ty: number; residents: number }[]; pc: number; reward: number };
 }
 
 export class InputController {
@@ -205,7 +207,7 @@ export class InputController {
   private readonly getHistory: () => CommandHistory;
   private readonly getTool: () => Tool;
   private readonly onHover: (tile: { tx: number; ty: number }) => void;
-  private readonly onRejected: ((reason: FailReason) => void) | undefined;
+  private readonly onRejected: ((reason: FailReason, at?: { tx: number; ty: number }) => void) | undefined;
   private readonly getRoadMode: () => RoadMode;
   private readonly getZoneMode: () => ZoneMode;
 
@@ -262,7 +264,7 @@ export class InputController {
     getHistory: () => CommandHistory,
     getTool: () => Tool,
     onHover: (tile: { tx: number; ty: number }) => void,
-    onRejected?: (reason: FailReason) => void,
+    onRejected?: (reason: FailReason, at?: { tx: number; ty: number }) => void,
     getRoadMode: () => RoadMode = () => 'manual',
     getZoneMode: () => ZoneMode = () => 'drag',
   ) {
@@ -559,6 +561,25 @@ export class InputController {
   }
 
   /**
+   * The bulldozer's stroke, painting or waiting for ✓, has taken some homes' last road: those homes, their residents,
+   * the PC the stroke has cost, and where the stroke is now. The roads are already gone, so no hover quote can say it.
+   */
+  get strokeRoadLost(): { tiles: readonly TilePos[]; residents: number; pc: number; reward: number; at: TilePos } | null {
+    const s = this.stroke;
+    // A new game or a load while the pointer is held swaps the world: the old city's homes are not this one's.
+    if (!s || s.world !== this.getWorld() || s.roadLost.tiles.length === 0) return null;
+    // A home the same stroke went on to bulldoze is gone, not cut off (its displacement is in the PC total already).
+    const L = s.world.layers, seen = new Set<number>(), tiles: TilePos[] = [];
+    let residents = 0;
+    for (const h of s.roadLost.tiles) {
+      const i = s.world.grid.idx(h.tx, h.ty);
+      if (seen.has(i) || L.zone[i] !== ZONE_R || L.devLevel[i] === 0) continue;
+      seen.add(i); tiles.push({ tx: h.tx, ty: h.ty }); residents += h.residents;
+    }
+    return tiles.length > 0 ? { tiles, residents, pc: s.roadLost.pc, reward: s.roadLost.reward, at: s.last } : null;
+  }
+
+  /**
    * A stroke is being painted or waits for ✓: its tiles are in the city but may yet be taken back, so whatever
    * judges what has been built (the tutorial) should wait.
    */
@@ -708,6 +729,7 @@ export class InputController {
       planned,
       trail: [tile],
       released: false,
+      roadLost: { tiles: [], pc: 0, reward: 0 },
     };
     if (planned) return;
     if (landscape) this._brush([tile]); else this._paintTiles([tile]);
@@ -796,8 +818,13 @@ export class InputController {
         if (world.layers.zone[i] === zone) continue;
       }
       const cmd = commandForTool(tool, tx, ty, this.getWorld(), this.underground, this.markerZoom?.());
-      if (!cmd || history.run(cmd)) continue;
-      if (cmd.failReason) { this.onRejected?.(cmd.failReason); continue; }
+      if (!cmd) continue;
+      if (history.run(cmd)) {
+        const q = cmd instanceof BulldozeCommand ? cmd.pcQuoted : null;
+        if (q) { s.roadLost.pc += q.cost; s.roadLost.reward += q.reward; if (q.roadLost) s.roadLost.tiles.push(...q.roadLost); }
+        continue;
+      }
+      if (cmd.failReason) { this.onRejected?.(cmd.failReason, { tx, ty }); continue; }
       const kept = s.saidReserved ? null : this._reservedFor(world, tool, i);
       if (kept) { s.saidReserved = true; this.onRejected?.(kept); }
     }
@@ -832,11 +859,11 @@ export class InputController {
 
   private _applyTool(tx: number, ty: number): void {
     const cmd = commandForTool(this.getTool(), tx, ty, this.getWorld(), this.underground, this.markerZoom?.());
-    if (cmd) this._run(this.getHistory(), cmd);
+    if (cmd) this._run(this.getHistory(), cmd, { tx, ty });
   }
 
   /** Runs a command; if it was refused for funds / political capital, tells the UI. */
-  private _run(history: CommandHistory, cmd: Command): void {
-    if (!history.run(cmd) && cmd.failReason) this.onRejected?.(cmd.failReason);
+  private _run(history: CommandHistory, cmd: Command, at?: TilePos): void {
+    if (!history.run(cmd) && cmd.failReason) this.onRejected?.(cmd.failReason, at);
   }
 }
