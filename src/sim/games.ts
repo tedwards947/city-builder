@@ -236,6 +236,44 @@ function doorShares(world: World, list: readonly number[]): number[] {
   return out.length === list.length ? out : list.map(() => 1 / Math.max(1, list.length));
 }
 
+/**
+ * Each gate's handicap: its venue's `head` this session (0 for a session at one venue). With several venues the crowd
+ * would all go to the nearest first, and a venue few homes have nearest stood short however well the player served it
+ * (finals night: on golden-1 the pool filled 66%, an arena 19%). The heads move a little each pass (steerShares) so each
+ * venue draws its own share of the crowd; an empty one is then the fault of roads or stations the player can change.
+ */
+function doorHandicaps(world: World, list: readonly number[]): number[] {
+  const k = currentSession(world), venues = sessionVenues(world, k), tally = world.bigEvent?.tallies[k];
+  if (venues.length < 2 || !tally?.venues) return list.map(() => 0);
+  const out: number[] = [];
+  for (const { v } of venues) {
+    const gates = gamesVenue(world, v)?.gates ?? [], h = tally.venues[v]?.head ?? 0;
+    for (let g = 0; g < gates.length; g++) out.push(h);
+  }
+  return out.length === list.length ? out : list.map(() => 0);
+}
+
+/**
+ * After a judged pass of a session at several venues: each venue's share of the crowd against its share of the places.
+ * One under steerFull of the session's own fill comes a step nearer for the crowd (its handicap down), one over it by as
+ * much a step further (up, to steerMax). The least is kept at 0, so the way to the best-placed venue is as before.
+ */
+function steerShares(tally: SessionTally, fills: Partial<Record<GamesVenue, { came: number; cap: number }>>): void {
+  const vs = Object.entries(fills) as [GamesVenue, { came: number; cap: number }][];
+  if (vs.length < 2 || !tally.venues) return;
+  const came = vs.reduce((a, [, x]) => a + Math.min(x.came, x.cap), 0), cap = vs.reduce((a, [, x]) => a + x.cap, 0);
+  if (!(cap > 0) || !(came > 0)) return;
+  const avg = came / cap;
+  for (const [v, x] of vs) {
+    const t = tally.venues[v], r = x.cap > 0 ? Math.min(x.came, x.cap) / x.cap / avg : 1;
+    if (!t) continue;
+    const step = r < G.steerFull ? -G.steerStep : r > 2 - G.steerFull || x.came > x.cap * 1.001 ? G.steerStep : 0;
+    t.head = Math.max(0, Math.min(G.steerMax, (t.head ?? 0) + step));
+  }
+  const least = Math.min(...vs.map(([v]) => tally.venues![v]?.head ?? 0));
+  if (least > 0) for (const [v] of vs) { const t = tally.venues[v]; if (t) t.head = (t.head ?? 0) - least; }
+}
+
 /** A venue's gate may carry this many times its capacity before the crowd at the door counts (as bigEvents' GATE_SLACK). */
 const GATE_SLACK = 2;
 
@@ -278,6 +316,7 @@ function judgeVenues(world: World, tally: SessionTally): void {
     tally.stuckSum += off * tally.pop;   // the stuck share (stuckSum ÷ passes ÷ pop) goes up by the share cut off
   }
   const full = sessionIntensity(world) >= 0.999;
+  const fills: Partial<Record<GamesVenue, { came: number; cap: number }>> = {};
   for (const { v, share } of sessionVenues(world, k)) {
     const site = gamesVenue(world, v);
     if (!site) { tally.lost = true; continue; }
@@ -318,8 +357,10 @@ function judgeVenues(world: World, tally: SessionTally): void {
     vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
     vt.seats = cap;
     vt.fillMax = Math.max(vt.fillMax, cap > 0 ? served / cap : 1);
+    fills[v] = { came, cap };
     if (full) { vt.fillSum = (vt.fillSum ?? 0) + (cap > 0 ? served / cap : 1); vt.fillPasses = (vt.fillPasses ?? 0) + 1; }
   }
+  steerShares(tally, fills);
 }
 
 /**
@@ -704,6 +745,7 @@ export const GAMES_DEF: BigEventDef = {
   liftRadius: G.liftRadius,
   doors,
   doorShares,
+  doorHandicaps,
   heldTiles,
   notReady,
   onStart,

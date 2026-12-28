@@ -1603,6 +1603,12 @@ export const BALANCE = {
     silverPoints: 15,
     // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
+    // Sessions at several venues (athletics, finals night): each venue's handicap for the crowd (road tiles) moves
+    // steerStep a pass, down while it is under steerFull of its places and another is full, up while it is full, to
+    // steerMax at most, so each draws its own share (games.ts steerShares).
+    steerStep: 3,
+    steerFull: 0.97,
+    steerMax: 24,
     // No split when the pool and the arena share at least this share of the smaller one's streets (jamRing).
     splitShared: 0.25,
     // The card warns at the offer and while preparing when everyday traffic already jams this share of a venue's streets.

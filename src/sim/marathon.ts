@@ -590,7 +590,9 @@ function keepCourse(world: World): void {
   if (courseIntact(world, e.course.tiles)) return;
   const mended = mendCourse(world, e.course.tiles);
   if (mended && mended.length >= MARATHON_ROUTES.lengths[e.course.size] * MARATHON_ROUTES.minLen) { e.course = { ...e.course, tiles: mended }; return; }
-  const again = findMarathonRoutes(world);
+  // On the piece of road the player chose first; the biggest one only if that piece holds no route.
+  const onPiece = findMarathonRoutes(world, e.course.tiles);
+  const again = onPiece.length > 0 ? onPiece : findMarathonRoutes(world);
   const same = again.find((r) => r.size === e.course!.size) ?? nearestLength(again, e.course.tiles.length);
   if (same) e.course = { ...e.course, size: same.size, tiles: [...same.tiles] };
   // No route at all: the course stays as it is and the target shows it isn't ready; the deadline starts it anyway.

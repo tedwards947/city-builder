@@ -725,10 +725,12 @@ export const zh: DeepPartial<TranslationSchema> = {
         why: {
           noRoad: "这里没有道路。",
           freeway: "不能走高速公路。",
-          bridge: "不能经过桥梁。",
           crossing: "不能经过平交道口。",
           service: "离医院或消防站的门口太近。",
           apart: "这条路没有连到城市的其他道路。",
+          across: "路线不能经过平交道口或快速路，所以到不了这里。",
+          acrossService: "路线不能经过医院或消防站门口，所以到不了这里。",
+          small: "这里的道路不够绕出路线：被平交道口或医院、消防站门口隔开后不足 {min} 格。",
           deadEnd: "这是死路：路线无法从另一条路回来。请点选它连接的那条路。",
           deadEndClick: "这是死路：路线无法从另一条路回来。请点选它连接的那条路。",
           fewPoints: "请在道路上至少点选两个点。",

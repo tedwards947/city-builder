@@ -2,8 +2,8 @@
 // bid the player taps points on roads; each is joined to the last by the quickest way a route may take
 // (marathonRoutes: the same roads, costs and rules as the finder's), and the last back to the first closes the loop.
 //
-// Rules, as for the finder's routes: usable roads only (no bridge, level crossing or freeway, not by a hospital's or
-// fire station's door, on the main network); the loop never uses a tile twice; no more than 8% of it runs right alongside
+// Rules, as for the finder's routes: usable roads only (no level crossing or freeway, not by a hospital's or
+// fire station's door; all on one piece of road); the loop never uses a tile twice; no more than 8% of it runs right alongside
 // itself, on road tiles that touch (diagonals included: NECK_DRAWN); its length is within [lengthMin, lengthMax].
 // Streets one block apart (road, one lot, road) are fine: the owner's city is built that way and their route folded
 // back along the next street (owner, 2026-12-27). The finder's own routes keep its stricter rules (2 tiles, and the
@@ -16,7 +16,7 @@
 // (marathonRoutes' routeKey: not every redrawn tile).
 
 import type { World } from './World';
-import { courseBusy, courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, routeKey, thinLoop, NECK_DRAWN, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
+import { courseBusy, courseLoad, courseScenery, findMarathonRoutes, roadRefusal, routeContext, routeKey, separatedBy, thinLoop, NECK_DRAWN, type Ctx, type RoadRefusal, type RouteSize } from './marathonRoutes';
 
 export const MARATHON_DRAW = {
   /** A drawn loop's length in road tiles: at least this (about today's short route)… */
@@ -37,11 +37,14 @@ export const MARATHON_DRAW = {
 
 const D = MARATHON_DRAW;
 
+/** Why a usable road can't take a point: no loop passes it, its piece is too small for one, or it is cut off from the first point's. */
+export type PointRefusal = 'deadEnd' | 'small' | 'across' | 'acrossService';
+
 /**
  * Why a point or loop isn't allowed: a tile a route may not use, a dead end (no loop can pass it: in and out would be
  * the same way), or the loop's own rules.
  */
-export type DrawRefusal = RoadRefusal | 'deadEnd' | 'fewPoints' | 'noWay' | 'crosses' | 'thin' | 'short' | 'long' | 'noFinish';
+export type DrawRefusal = RoadRefusal | PointRefusal | 'fewPoints' | 'noWay' | 'crosses' | 'thin' | 'short' | 'long' | 'noFinish';
 
 /**
  * Whether a loop has anywhere for the finish arch (sim/marathon.ts courseHasFinish, which sets this: the finish's
@@ -129,27 +132,35 @@ export function sizeOfLength(len: number): RouteSize {
   return len >= D.sizes.long ? 'long' : len >= D.sizes.medium ? 'medium' : 'short';
 }
 
-/** The nearest tile a route may use within `snap` of `tile` (itself first), or the reason `tile` can't take a point. */
-export function snapPoint(world: World, tile: number): { tile: number } | { refusal: RoadRefusal | 'deadEnd' } {
+/** Why usable tile `t` can't take a point of a route that has one at `like` (none yet: −1); null when it can. */
+function pointRefusal(c: Ctx, t: number, like: number): PointRefusal | null {
+  if (like >= 0 && c.ok[like] && c.part[t] !== c.part[like]) return separatedBy(c, like, t);
+  if (c.part[t] !== c.main && c.size[c.part[t]] < D.lengthMin) return 'small';   // (a tiny city's one piece: 'short', from the loop)
+  return loopable(c)[t] ? null : 'deadEnd';
+}
+
+/**
+ * The nearest tile a route may use within `snap` of `tile` (itself first), or the reason `tile` can't take a point.
+ * `like` is a point the route already has: the first chooses the piece of road.
+ */
+export function snapPoint(world: World, tile: number, like = -1): { tile: number } | { refusal: RoadRefusal | PointRefusal } {
   const c = routeContext(world);
   const { width: W, height: H } = world.grid;
   if (tile < 0 || tile >= W * H) return { refusal: 'noRoad' };
-  if (c?.ok[tile]) return loopable(c)[tile] ? { tile } : { refusal: 'deadEnd' };
-  if (c) {
-    const x = tile % W, y = (tile - x) / W;
-    let best = -1, bd = Infinity;
-    for (let dy = -D.snap; dy <= D.snap; dy++) for (let dx = -D.snap; dx <= D.snap; dx++) {
-      const xx = x + dx, yy = y + dy;
-      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-      const j = yy * W + xx, d = dx * dx + dy * dy;
-      if (c.ok[j] && loopable(c)[j] && d < bd) { bd = d; best = j; }
-    }
-    // A tap on a road that isn't allowed says why, rather than jumping to the road beside it.
-    const own = roadRefusal(world, tile);
-    if (best >= 0 && own === 'noRoad') return { tile: best };
-    return { refusal: own ?? 'noRoad' };
+  if (!c) return { refusal: 'noRoad' };
+  if (c.ok[tile]) { const why = pointRefusal(c, tile, like); return why ? { refusal: why } : { tile }; }
+  // A tap on a road that isn't allowed says why, rather than jumping to the road beside it.
+  const own = roadRefusal(world, tile);
+  if (own !== null && own !== 'noRoad') return { refusal: own };
+  const x = tile % W, y = (tile - x) / W;
+  let best = -1, bd = Infinity;
+  for (let dy = -D.snap; dy <= D.snap; dy++) for (let dx = -D.snap; dx <= D.snap; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+    const j = yy * W + xx, d = dx * dx + dy * dy;
+    if (d < bd && c.ok[j] && !pointRefusal(c, j, like)) { bd = d; best = j; }
   }
-  return { refusal: 'noRoad' };
+  return best >= 0 ? { tile: best } : { refusal: 'noRoad' };
 }
 
 /** Join the points into a loop (see the header for the rules). */
@@ -164,10 +175,11 @@ export function joinPoints(world: World, pointsIn: readonly number[]): DrawnRout
     return { ...base, tiles, ok: false, refusal, refusedAt, ...(refusedPoint !== undefined ? { refusedPoint } : {}), length: tiles.length, size: tiles.length >= D.lengthMin ? sizeOfLength(tiles.length) : null, ...(s ? { scenic: s.scenic, industrial: s.industrial, scenery: s.score } : {}) };
   };
   if (!c) return refuse('noRoad', [], [...points], 0);
-  const loop = loopable(c);
   for (let k = 0; k < points.length; k++) {
     if (!c.ok[points[k]]) return refuse(roadRefusal(world, points[k]) ?? 'noRoad', [], [points[k]], pointsIn.indexOf(points[k]));
-    if (!loop[points[k]]) return refuse('deadEnd', [], [points[k]], pointsIn.indexOf(points[k]));
+    // Every point on the first one's piece of road (an edit since may have cut it off), and that piece big enough.
+    const why = pointRefusal(c, points[k], points[0]);
+    if (why) return refuse(why, [], [points[k]], pointsIn.indexOf(points[k]));
   }
   if (points.length < 2) return refuse('fewPoints', [...points], []);
   const { W, H, N, ok, cost, search } = c;
@@ -254,21 +266,24 @@ function setPoints(world: World, points: number[]): void {
  * Add a point at `tile` (snapped to a road within `snap`), at the end or before point `at`. Refused with the reason
  * when no road a route may use is there, or the draft is full.
  */
-export function addDraftPoint(world: World, tile: number, at?: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal | 'deadEnd' | 'full' } {
+export function addDraftPoint(world: World, tile: number, at?: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal | PointRefusal | 'full' } {
   const pts = draftPoints(world);
   if (pts.length >= D.maxPoints) return { ok: false, refusal: 'full' };
-  const s = snapPoint(world, tile);
+  const s = snapPoint(world, tile, pts[0] ?? -1);
   if ('refusal' in s) return { ok: false, refusal: s.refusal };
   const k = at === undefined ? pts.length : Math.max(0, Math.min(pts.length, at));
   setPoints(world, [...pts.slice(0, k), s.tile, ...pts.slice(k)]);
   return { ok: true, tile: s.tile };
 }
 
+/** A point of the draft other than `k`, which says what piece of road `k` must stay on; −1 when `k` is the only one. */
+export const otherPoint = (pts: readonly number[], k: number): number => pts[k === 0 ? 1 : 0] ?? -1;
+
 /** Move point `k` to `tile` (snapped); refused as for adding. */
-export function moveDraftPoint(world: World, k: number, tile: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal | 'deadEnd' } {
+export function moveDraftPoint(world: World, k: number, tile: number): { ok: true; tile: number } | { ok: false; refusal: RoadRefusal | PointRefusal } {
   const pts = draftPoints(world);
   if (k < 0 || k >= pts.length) return { ok: false, refusal: 'noRoad' };
-  const s = snapPoint(world, tile);
+  const s = snapPoint(world, tile, otherPoint(pts, k));
   if ('refusal' in s) return { ok: false, refusal: s.refusal };
   if (pts[k] !== s.tile) setPoints(world, pts.map((p, j) => (j === k ? s.tile : p)));
   return { ok: true, tile: s.tile };
@@ -313,7 +328,7 @@ export function clearDraftPoints(world: World): void {
 export function setDraftDrag(world: World, drag: { k: number; tile: number } | null): void {
   const pts = draftPoints(world);
   if (!drag || drag.k < 0 || drag.k >= pts.length) { drags.delete(world); return; }
-  const s = snapPoint(world, drag.tile), at = 'tile' in s ? s.tile : pts[drag.k];
+  const s = snapPoint(world, drag.tile, otherPoint(pts, drag.k)), at = 'tile' in s ? s.tile : pts[drag.k];
   const was = drags.get(world);
   if (was && was.k === drag.k && was.points[drag.k] === at && was.points.length === pts.length) return;   // the same array: no new join
   drags.set(world, { k: drag.k, tile: drag.tile, points: pts.map((p, j) => (j === drag.k ? at : p)) });

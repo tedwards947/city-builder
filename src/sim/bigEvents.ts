@@ -101,6 +101,8 @@ export interface BigEventDef {
   doors?: (world: World) => number[];
   /** Each door's share of the places (same order as `doors`, summing to 1); equal shares when left out. */
   doorShares?: (world: World, doors: readonly number[]) => number[];
+  /** Each door's handicap in road tiles (same order as `doors`; DoorProvider): the Games steer the crowd so each venue draws its share. */
+  doorHandicaps?: (world: World, doors: readonly number[]) => number[];
   /** Tiles the bulldozer must leave while the event is running, besides a venue's (the marathon's course). */
   held?: (world: World, i: number) => boolean;
   /** The same tiles as a list (heldTiles: what every command, undo and redo is checked against). */
@@ -286,6 +288,8 @@ export interface VenueTally {
   /** The share of its places filled, summed over the passes at the session's full crowd, and those passes (the fill is their mean: one high pass, after a reload, decides nothing). */
   fillSum?: number;
   fillPasses?: number;
+  /** The Games: this venue's handicap for the crowd in road tiles (doorHandicaps), moved each pass so each venue draws its share. */
+  head?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
@@ -1032,8 +1036,8 @@ addDoorProvider((world, market, add) => {
   const def = defs.get(world.bigEvent!.kind)!;
   const { roads } = bigEventVenue(world, def);
   const seats = sessionSeats(world, def);
-  const shares = def.doorShares?.(world, roads);
-  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length)));
+  const shares = def.doorShares?.(world, roads), heads = def.doorHandicaps?.(world, roads);
+  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length), heads?.[k] ?? 0));
 });
 
 // The market's scale: a session's (× its fanScale) while one is on, else the stadium's (sim/eventDays.ts).
