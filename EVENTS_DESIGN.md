@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | **County fair** | 20k (City) | Bring one crowd to one place | 30 game days (2 min at 1×) | 3 busy days, each bigger than the last, about 7 min |
 | **Marathon** | 50k (Big City) | Keep the city moving with roads closed | 60 game days (4 min) | 2 waves, about 5 min |
-| **The Herculean Games** | 100k (Metropolis) | Build venues, then move huge crowds around the whole city | 2 game years (48 min) | 4 sessions, about 14 min |
+| **The Herculean Games** | 100k (Metropolis) | Build venues, then move huge crowds around the whole city | 1 game year (24 min) | 4 sessions, about 14 min |
 
 Times are at 1×; at 3× they take a third as long.
 
