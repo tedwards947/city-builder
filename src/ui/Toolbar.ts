@@ -201,10 +201,10 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'museum', icon: 'museum', tool: 'museum', lockedAt: () => capstoneLocks.need('museum') },
     { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
     // The Herculean Games' buildings (sim/gamesVenues.ts): ?debug=true only until the Games ship.
-    { key: 'aquatics', icon: 'lido', tool: 'aquatics', sepBefore: true, shown: () => DEBUG },
-    { key: 'arena', icon: 'stadium', tool: 'arena', shown: () => DEBUG },
-    { key: 'village', icon: 'museum', tool: 'village', shown: () => DEBUG },
-    { key: 'gamesMonument', icon: 'monument', tool: 'gamesMonument', shown: () => DEBUG },
+    { key: 'aquatics', icon: 'aquatics', tool: 'aquatics', sepBefore: true, shown: () => DEBUG },
+    { key: 'arena', icon: 'arena', tool: 'arena', shown: () => DEBUG },
+    { key: 'village', icon: 'village', tool: 'village', shown: () => DEBUG },
+    { key: 'gamesMonument', icon: 'gamesMonument', tool: 'gamesMonument', shown: () => DEBUG },
   ] },
   // Capstones (CAPSTONE_DESIGN.md): whole-city buildings, one of each per city, in the order they unlock.
   // Each has its own icon, drawn from its art (owner's pick B, 2026-11-21), and shows only once the city can build it (owner,
