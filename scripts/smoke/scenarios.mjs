@@ -486,7 +486,7 @@ async function games(d, ctx) {
   await p.key(' ');
   // The village's needs, as if its mains and services had reached it.
   await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world; const v = w.buildings.find((b) => b.kind === c.BUILDING_VILLAGE);
-    if (v) for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const k of ['power', 'water', 'sewage', 'police', 'fire', 'school', 'hospital']) if (w.layers[k]) w.layers[k][i] = 1; })()`);
+    if (v) for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const k of ['power', 'water', 'sewage', 'police', 'fireStation', 'school', 'hospital']) if (w.layers[k]) w.layers[k][i] = 1; })()`);
   await state('preparing with everything built');
   await d.press(`[...document.querySelectorAll('#request-log .games-card .rq-right button')][0]`, 'open the Games');
   const seen = new Set();
@@ -625,8 +625,8 @@ async function gamesSplitShown(d, ctx) {
   await d.note('before the start');
   // The village's needs granted and the deadline reached in one go, before a running city works the services out again.
   await p.js(`(async () => { const c = await import('/src/sim/constants.ts'), w = __city.world, v = w.buildings.find((b) => b.kind === c.BUILDING_VILLAGE);
-    for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const k of ['power', 'water', 'sewage', 'police', 'fire', 'school', 'hospital']) if (w.layers[k]) w.layers[k][i] = 1;
-    w.bigEvent.deadlineTick = w.tick + 1; __city.tick(2); })()`);
+    for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const k of ['power', 'water', 'sewage', 'police', 'fireStation', 'school', 'hospital']) if (w.layers[k]) w.layers[k][i] = 1;
+    (await import('/src/sim/bigEvents.ts')).startBigEvent(w); })()`);   // the tick would work the services out again first
   for (let i = 0; i < 80; i++) {
     const at = await p.js(`(() => { const e = __city.world.bigEvent; return e.phase === 'running' && e.tallies[e.session].start < 0 ? e.session : -1; })()`);
     if (at === 1) break;
