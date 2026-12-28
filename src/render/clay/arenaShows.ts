@@ -30,6 +30,9 @@ export function showAt(days: number, anchor: number): ShowNow {
   };
 }
 
+/** The show standing still, for Reduce animation: everyone in and on, and the next one simply there when its days come. */
+export const heldShow = (s: ShowNow): ShowNow => ({ ...s, turn: 0, full: s.use === 'quiet' ? 0 : 1, act: 1 });
+
 /** Game days with the time since the last tick counted in, so nothing moves in half-second steps. */
 export class SmoothDays {
   private tick = -1; private since = 0; private part = 0;

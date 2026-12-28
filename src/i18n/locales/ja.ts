@@ -469,6 +469,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         trains: "電車が満員でした。会場へ 2 本目の路線を通せば、もっと運べます。",
       },
     },
+    gamesBoard: { aquatics: "水泳センター", arena: "アリーナ", stadium: "サッカースタジアム", ok: "順調です", jam: "渋滞中", fill: "入場者が少ない", jamGauge: "渋滞" },
     marathon: {
       title: "マラソン",
       afterFair: "祭りの終了を待っています。",
@@ -813,6 +814,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       lockedBuilding: "住民が {n} 人に達すると解禁されます。",
       noPoliticalCapital:
         "この操作に必要な政治資本が足りません。",
+      roadLostRefused: "政治資本が足りません：住民{n}人が最後の道路を失います。",
+      roadLostRefusedOne: "政治資本が足りません：住民{n}人が最後の道路を失います。",
     },
     hud: {
       showTools: "ツールを表示",
@@ -852,6 +855,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       pcRibbon: "テープカット",
       pcClosing: "閉鎖のため",
       rezoneHome: "ここの住宅は取り壊されます（住民：{n}人）",
+      roadLost: "住民{n}人が最後の道路を失います",
+      roadLostOne: "住民{n}人が最後の道路を失います",
       rezoneShop: "ここの店舗は取り壊されます",
       rezoneFactory: "ここの工場は取り壊されます",
       inDebt: "負債あり · 建設できません",

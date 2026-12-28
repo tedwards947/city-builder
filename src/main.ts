@@ -91,7 +91,7 @@ import { pcCap, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
 import { HudCollapse } from './ui/hudCollapse';
-import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance } from './ui/pcPreview';
+import { hoverPcPreview, nuisanceTints, pcLabel, pcNote, isQuietNuisance, roadLostNote, strokeRoadLostPreview } from './ui/pcPreview';
 import { MilestoneBanner } from './ui/MilestoneBanner';
 import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
@@ -841,7 +841,7 @@ const toolView = new ToolView();
 // (a drag stroke can be refused on every tile it crosses).
 const REJECT_TOAST_MS = 4000;
 const lastRejectToast: Record<string, number> = {};
-function notifyRejected(reason: FailReason): void {
+function notifyRejected(reason: FailReason, at: { tx: number; ty: number } | null = hoverTile): void {
   sfx.refused();
   const now = performance.now();
   if (now - (lastRejectToast[reason] ?? -Infinity) < REJECT_TOAST_MS) return;
@@ -852,9 +852,12 @@ function notifyRejected(reason: FailReason): void {
     toastPanel.showToast(t('ui.toast.cantBuildTitle'), t('ui.toast.reservedFreewayLocked', { n: lockedUntil.toLocaleString('en-US') }), 'warning', undefined, { ms: 15000, full: true });
     return;
   }
+  // A bulldoze refused because homes beside the road would lose their last one: say that (the preview marks them).
+  // `at` is the tile that was refused (the pointer may have moved on in a drag).
+  const roadLost = reason === 'politicalCapital' && currentTool === 'bulldoze' && at ? roadLostNote(pcQuote(state.world, { type: 'bulldoze', tx: at.tx, ty: at.ty }), true) : undefined;
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined),
+    roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
     'warning',
   );
 }
@@ -873,7 +876,7 @@ const input = new InputController(
   () => state.history,
   () => currentTool,
   (tile) => { hoverTile = tile; if (tile) lastMapTile = tile; },
-  (reason) => notifyRejected(reason),
+  (reason, at) => notifyRejected(reason, at ?? hoverTile),
   () => roadMode,
   () => zoneMode,
 );
@@ -1857,6 +1860,9 @@ function runFrame(now: number): void {
     if (pcPreview?.money && kind !== undefined && isFreewayPiece(kind)) pcPreview.upkeep = upkeepPerDayText(buildingUpkeep(kind) * BALANCE.ticksPerDay);
   }
   if (landscape) pcPreview = null;
+  // The bulldozer's stroke has taken homes' last road (the roads are gone, so the hover quote is empty): say what it cost and mark the homes, until ✓ or ✗ on touch.
+  const strokeLost = currentTool === 'bulldoze' ? input.strokeRoadLost : null;
+  if (strokeLost) pcPreview = strokeRoadLostPreview(strokeLost);
   // Annexing: a tool held over land the city has not bought is refused there. The renderer turns those tiles red;
   // the tag says why (owner 2026-12-12).
   const ownedTiles = ownedMask(state.world);

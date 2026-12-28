@@ -2,12 +2,10 @@
 // dome gold, silver or bronze to match the city's result. Drawn in code by art/clay-set/games (no painted art).
 //
 // Its visitors are pictures of their own laid over it, and show from close enough only. Nothing on it moves.
-//
-// NOT IN THE GAME YET: the engine adds the building with the Games. The pictures load when a monument is first drawn.
 
-import { artImage } from '../frameReport';
-import { drawClaySprite, plainClaySprite, type ClaySprite } from './ClaySprites';
+import { drawClaySprite } from './ClaySprites';
 import { MONUMENT_META } from './monumentData';
+import { venueSprites } from './venueSprites';
 
 export type Medal = 'gold' | 'silver' | 'bronze';
 
@@ -15,28 +13,18 @@ export type Medal = 'gold' | 'silver' | 'bronze';
 const FROM = 14, FULL = 20;
 const TILES = 2;
 
-const sprites = new Map<string, ClaySprite>();
-let loading = false;
-function load(): void {
-  if (loading || typeof Image === 'undefined') return;
-  loading = true;
-  for (const name of ['gold', 'gold-a', 'gold-b', 'silver', 'bronze']) {
-    const img = artImage();
-    img.onload = () => { sprites.set(name, plainClaySprite('monument/' + name, img, MONUMENT_META)); };
-    img.src = `${import.meta.env.BASE_URL}sprites/clay/monument/${name}.png`;
-  }
-}
+const sprites = venueSprites('monument', MONUMENT_META);
 
 /**
  * Draws the monument with its plot's top-left at (L, T), `tile` px a tile. False (nothing drawn) while the art loads, so
  * the stand-in shows.
  */
 export function drawMonument(ctx: CanvasRenderingContext2D, medal: Medal, L: number, T: number, tile: number): boolean {
-  load();
-  const base = sprites.get(medal);
+  const base = sprites.base(medal);
   if (!base) return false;
   const side = TILES * tile;
-  drawClaySprite(ctx, base, L, T, side);
+  drawClaySprite(ctx, base.sprite, L, T, side);
+  if (!base.ready) return true;
   if (tile <= FROM) return true;
   const was = ctx.globalAlpha;
   ctx.globalAlpha = was * Math.min(1, (tile - FROM) / (FULL - FROM));
