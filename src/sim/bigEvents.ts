@@ -25,7 +25,7 @@
 import type { World, BuildingEntity } from './World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R } from './constants';
-import { addDoorProvider, addTripProvider, setMarketScale, servedAtDoors, roadCapacity, trafficVolume, onTrafficRound } from './TrafficData';
+import { addDoorProvider, addTripProvider, setMarketScale, roadCapacity, trafficVolume, onTrafficRound } from './TrafficData';
 import { gatewayRoads } from './leisureTraffic';
 import { eventOn, eventIntensity, stuckInEventJam, setExtraCrowd } from './eventDays';
 import { setRegenBonus, changePc, pcCap } from './politics';
@@ -539,7 +539,15 @@ onTrafficRound((world, data) => {
  */
 function served(world: World, def: BigEventDef, field: { doorLoad: Float32Array; doorCap: Float32Array }): number {
   const { roads } = bigEventVenue(world, def);
-  if (!def.doors) return servedAtDoors(roads, field, sessionSeats(world, def));
+  // At a venue: everyone at any of its gates, up to its places. Not gate by gate: visitors who walk in from a station
+  // all arrive at the gate nearest it, over that gate's share, while the other gates have room (ENG3, 2026-12-28: a
+  // full venue read 74%). During a session the event market's doors are this venue's alone, so its gates' arrivals
+  // are all its visitors.
+  if (!def.doors) {
+    let came = 0;
+    for (const ri of roads) came += field.doorLoad[ri];
+    return Math.min(came, sessionSeats(world, def));
+  }
   let n = 0;
   for (const ri of roads) n += Math.min(field.doorLoad[ri], field.doorCap[ri]);
   return n;

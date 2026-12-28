@@ -144,6 +144,22 @@ describe('big events', () => {
     expect(w.bigEvent!.phase).toBe('done');
   });
 
+  it('visitors in count everyone at any of the venue\'s gates, up to its places (walkers crowd the gate nearest the station)', () => {
+    town(20);
+    bidBigEvent(w, 'fair'); startBigEvent(w);
+    run(30);
+    expect(bigSessionOn(w)).toBe(true);
+    const f = w.traffic!.event.field, gates = w.buildingAccessRoads(60, 25);
+    expect(gates.length).toBeGreaterThan(1);
+    // Everyone arrives at the first gate: 250 of the 300 places, over that gate's own share.
+    for (const g of gates) { f.doorCap[g] = 300 / gates.length; f.doorLoad[g] = 0; }
+    f.doorLoad[gates[0]] = 250;
+    expect(visitorsIn(w)).toBeCloseTo(250, 5);
+    // More than the places: still only the places.
+    f.doorLoad[gates[1]] = 100;
+    expect(visitorsIn(w)).toBeCloseTo(300, 5);
+  });
+
   it('a quiet town takes gold and its rewards; a jammed one does worse', () => {
     town(20);
     bidBigEvent(w, 'fair'); startBigEvent(w);
