@@ -119,4 +119,16 @@ describe('the Games card', () => {
     w.bigEvent.session = 3;
     expect(gamesView(w)!.split).toBeUndefined();   // the closing is at the stadium alone
   });
+
+  it('warns in a break when most of those stuck were cut off by a removed road', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    const warned = (cutSum: number) => {
+      const t0: SessionTally = { ...tally({ crowd: 100, jammed: 0, fill: 1 }, 'bronze'), judged: 10, pop: 1000, stuckSum: 500, gamesPasses: 10, cutSum };
+      w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: [], tallies: [t0, { ...t0, start: -1, medal: null }] };
+      return gamesView(w)!.lines.some((l) => l.text.includes(t('ui.games.warn.cutOff')));
+    };
+    expect(warned(0.4)).toBe(true);    // 4% of 5% stuck
+    expect(warned(0.1)).toBe(false);   // 1% of 5%
+  });
 });

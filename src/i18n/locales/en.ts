@@ -628,6 +628,7 @@ export const en: TranslationSchema = {
       afterOther: "Another event is on.",
       afterGames: "Waiting for the Games to end.",
       cause: {
+        cutOff: "A removed road cut homes off, and they counted as stuck.",
         missing: "A venue or the village was missing. Build all four to aim higher.",
         gate: "Most of the jam was on the streets by the venues. More roads or a station would help.",
         stuck: "Residents near the crowd's routes couldn't get out. Keep visitors off streets lined with homes.",
@@ -657,6 +658,7 @@ export const en: TranslationSchema = {
         station: "Station near",
       },
       warn: {
+        cutOff: "A removed road cut homes off. Connect them again before the next session.",
         jammed: "The streets round {venue} are already jammed.",
         noRoad: "No road from the city reaches {venue}.",
       },

@@ -506,7 +506,7 @@ export interface TranslationSchema {
       calledOff: string;
       afterOther: string;
       afterGames: string;
-      cause: {
+      cause: { cutOff: string;
         missing: string;
         gate: string;
         stuck: string;
@@ -522,7 +522,7 @@ export interface TranslationSchema {
       row: string;
       rowNeeds: string;
       split: { title: string; visitors: string; lastJam: string; unused: string; station: string };
-      warn: { jammed: string; noRoad: string };
+      warn: { cutOff: string; jammed: string; noRoad: string };
     };
     toast: {
       gamesBidTitle: string;

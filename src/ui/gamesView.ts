@@ -6,7 +6,7 @@ import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
-import { canSplit, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
+import { canSplit, cutOffMean, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
 import { eventOn } from '../sim/eventDays';
 import { pcAmount } from './pcFormat';
 import { t } from '../i18n';
@@ -308,6 +308,9 @@ export function gamesView(world: World): GamesView | null {
   const where = sessionVenues(world, k).map((x) => venueName(x.v)).join(t('ui.games.and'));
   const lines: GamesText[] = [{ text: wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : t('ui.games.next', { name: sessionName(k), s: wait }), lead: true }];
   if (where) lines.push(line(t('ui.games.where', { venues: where, n: num(sessionSeats(world, def, k)) })));
+  // Homes cut off by a removed road, where that was most of who was stuck: still to be put right before the next one.
+  const cut = e.tallies[k - 1];
+  if (cut && tallyStuck(cut) > G.medals.gold.stuck && cutOffMean(cut) >= 0.5 * tallyStuck(cut)) lines.push({ text: '⚠ ' + t('ui.games.warn.cutOff'), warn: true });
   const h = hint(world, e.tallies, k), at = sessionVenues(world, k)[0];
   if (h) lines.push(h);
   // With nothing to fix, the button goes to where the crowd is headed next.

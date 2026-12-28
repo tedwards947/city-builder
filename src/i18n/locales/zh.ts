@@ -817,6 +817,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       afterOther: "另一项活动正在进行。",
       afterGames: "等待运动会结束。",
       cause: {
+        cutOff: "拆掉的道路让一些住宅与路网断开，这些居民算作被困。",
         missing: "缺少场馆或运动员村。四样建齐才能争取更好的成绩。",
         gate: "拥堵主要在场馆旁的街道上。增加道路或车站会有帮助。",
         stuck: "人群路线附近的居民出不了门。别让观众走两旁都是住宅的街道。",
@@ -846,6 +847,7 @@ export const zh: DeepPartial<TranslationSchema> = {
         station: "附近有车站",
       },
       warn: {
+        cutOff: "拆掉的道路让一些住宅与路网断开。请在下一场之前把它们重新接上。",
         jammed: "{venue}周围的街道已经堵了。",
         noRoad: "城市里没有道路通到{venue}。",
       },

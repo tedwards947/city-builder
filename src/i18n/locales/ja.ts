@@ -630,6 +630,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       afterOther: "別のイベントが開催中です。",
       afterGames: "競技会の終了待ちです。",
       cause: {
+        cutOff: "道路を撤去して住宅が孤立し、足止めに数えられました。",
         missing: "会場か選手村が足りませんでした。4つそろえるとさらに上を狙えます。",
         gate: "渋滞は主に会場のそばの道でした。道路か駅を増やすと効きます。",
         stuck: "観客の通り道の住民が外に出られませんでした。住宅沿いの道に観客を通さないように。",
@@ -659,6 +660,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         station: "駅が近くにあります",
       },
       warn: {
+        cutOff: "道路を撤去して住宅が孤立しています。次の回までにつなぎ直しましょう。",
         jammed: "{venue}周辺の道はもう渋滞しています。",
         noRoad: "街から{venue}へ行ける道がありません。",
       },
