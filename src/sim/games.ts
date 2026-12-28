@@ -174,6 +174,7 @@ function judgeVenues(world: World, tally: SessionTally): void {
     const vt: VenueTally = (tally.venues[v] ??= { crowd: 0, jammed: 0, passes: 0, seats: cap, fillMax: 0 });
     vt.crowd += crowd;
     vt.jammed += over * (1 - walkLift);
+    vt.rawJammed = (vt.rawJammed ?? 0) + over;
     vt.passes++;
     vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
     vt.seats = cap;
@@ -182,11 +183,11 @@ function judgeVenues(world: World, tally: SessionTally): void {
 }
 
 /** A venue's jam (the share of its crowd's travel jammed, over the session) and fill (against those who wanted to come). */
-export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: number; fill: number; walk: number }>> {
-  const out: Partial<Record<GamesVenue, { jam: number; fill: number; walk: number }>> = {};
+export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> {
+  const out: Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> = {};
   const want = t.wanted > 0 && t.seats > 0 ? Math.min(1, t.wanted / t.seats) : 1;
   for (const [k, v] of Object.entries(t.venues ?? {})) {
-    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.min(1, v.fillMax / Math.max(1e-9, want)), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0 };
+    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.min(1, v.fillMax / Math.max(1e-9, want)), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0 };
   }
   return out;
 }
