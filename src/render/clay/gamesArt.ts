@@ -8,8 +8,8 @@
 //   monument           the city's best medal (monumentArt.ts)
 //
 // The Games' crowds follow the session under way (clay/gamesCrowd.ts), at the venues that session uses: the opening and
-// the closing are at the stadium, so the pool and the arena stand ready and empty. One that was missing when the Games
-// opened is not in them and keeps its own days. A pool or arena with no road has nobody in it.
+// the closing are at the stadium, so the pool and the arena stand ready and empty (the Games open only with both: all
+// or nothing, sim/games.ts). A pool or arena with no road has nobody in it.
 
 import { BALANCE } from '../../data/balance';
 import { venueOfKinds } from '../../sim/bigEvents';
@@ -44,7 +44,7 @@ export function gamesLook(world: World, kind: number, anchor: number): GamesLook
   }
   if (kind !== BUILDING_ARENA && kind !== BUILDING_AQUATICS) return null;
   const v = kind === BUILDING_ARENA ? 'arena' : 'aquatics', e = world.bigEvent;
-  const on = e?.kind === 'games' && e.phase === 'running' && !e.missing?.includes(v);
+  const on = e?.kind === 'games' && e.phase === 'running';
   const full = on ? venueCrowd(world, v)?.full ?? 0 : 0, crowd = full > 0.6 ? 2 : full > 0.1 ? 1 : 0;
   const open = venueOfKinds(world, [kind]).roads.length > 0;
   if (kind === BUILDING_ARENA) return { at: 'arena', crowd: on ? crowd : null, open };

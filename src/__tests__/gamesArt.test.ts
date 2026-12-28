@@ -23,10 +23,14 @@ function city(road = true): World {
 const look = (w: World, kind: number) => { const b = w.buildings.find((v) => v.kind === kind)!; return gamesLook(w, kind, w.grid.idx(b.tx, b.ty)); };
 const G = BALANCE.games;
 /** The real Games, `into` ticks into session `session` (0 the opening and 3 the closing, at the stadium; 1 and 2 the pool and the arena). */
-function running(w: World, session: number, into = G.sessionTicks / 2, missing: string[] = []): void {
-  if (!w.bigEvent) { w.tick = 1000; w.stats.population = 100_000; w.budget.politicalCapital = 5000; setBigEventDebug(true); expect(bidBigEvent(w, 'games')).toBe(true); expect(startBigEvent(w)).toBe(true); }
+function running(w: World, session: number, into = G.sessionTicks / 2): void {
+  if (!w.bigEvent) {
+    // A ready village (the Games open only with everything ready: all or nothing).
+    const v = w.buildings.find((b) => b.kind === BUILDING_VILLAGE)!, L = w.layers;
+    for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const layer of [L.power, L.water, L.sewage, L.police, L.fireStation, L.school, L.hospital]) layer[i] = 1;
+    w.tick = 1000; w.stats.population = 100_000; w.budget.politicalCapital = 5000; setBigEventDebug(true); expect(bidBigEvent(w, 'games')).toBe(true); expect(startBigEvent(w)).toBe(true); }
   const e = w.bigEvent!;
-  e.session = session; e.missing = missing; e.tallies[session].start = w.tick - into;
+  e.session = session; e.tallies[session].start = w.tick - into;
 }
 afterEach(() => setBigEventDebug(false));
 
@@ -64,13 +68,6 @@ describe('gamesLook', () => {
       expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race', crowd: 0 } });
       expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: 0 });
     }
-  });
-
-  it('an arena missing when the Games opened is not in them: its own shows go on', () => {
-    const w = city();
-    running(w, 1, undefined, ['arena']);
-    expect(look(w, BUILDING_ARENA)).toMatchObject({ crowd: null });
-    expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race', crowd: 2 } });
   });
 
   it('the neighborhood the village became is quiet until it has what homes need', () => {

@@ -6,7 +6,7 @@ import { liftOver } from '../render/clay/fairPin';
 import { gamesLook } from '../render/clay/gamesArt';
 import { SHIRTS, stadiumStatus, teamAt, venueCrowd } from '../render/clay/gamesCrowd';
 import { bidBigEvent, setBigEventDebug, startBigEvent } from '../sim/bigEvents';
-import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM_SMALL, ROAD_AVENUE } from '../sim/constants';
+import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM_SMALL, BUILDING_VILLAGE, ROAD_AVENUE } from '../sim/constants';
 import '../sim/games';
 import type { World } from '../sim/World';
 import { gamesBoard } from '../ui/gamesBoards';
@@ -23,7 +23,10 @@ beforeEach(() => {
   w = landWorld(64);
   w.tick = 1000; w.budget.money = 1e9; w.budget.politicalCapital = 5000; w.stats.population = 100_000;
   for (let x = 2; x <= 60; x++) w.setRoad(x, 30, ROAD_AVENUE);
-  for (const [kind, x, y] of [[BUILDING_AQUATICS, 4, 26], [BUILDING_ARENA, 12, 26], [BUILDING_STADIUM_SMALL, 32, 25]]) expect(w.placeBuilding(x, y, kind)).toBe(true);
+  for (const [kind, x, y] of [[BUILDING_AQUATICS, 4, 26], [BUILDING_ARENA, 12, 26], [BUILDING_VILLAGE, 20, 24], [BUILDING_STADIUM_SMALL, 32, 25]]) expect(w.placeBuilding(x, y, kind)).toBe(true);
+  // A ready village (the Games open only with everything ready: all or nothing).
+  const v = w.buildings.find((b) => b.kind === BUILDING_VILLAGE)!, L = w.layers;
+  for (const i of w.buildingTilesAt(v.tx, v.ty)) for (const layer of [L.power, L.water, L.sewage, L.police, L.fireStation, L.school, L.hospital]) layer[i] = 1;
   setBigEventDebug(true);
   expect(bidBigEvent(w, 'games')).toBe(true); expect(startBigEvent(w)).toBe(true);
 });

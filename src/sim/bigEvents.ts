@@ -128,6 +128,8 @@ export interface BigEventDef {
   resultOf?: (world: World, state: BigEventState) => Medal;
   /** The PC reward × this (the marathon: a course that carried more traffic pays more). */
   pcMult?: (world: World, state: BigEventState) => number;
+  /** The session's crowd × this, on top of fanK (the Games: the homes that can reach a venue send the whole city's crowd). */
+  crowdScale?: (world: World, state: BigEventState) => number;
 }
 
 /** One busy session as it is judged. */
@@ -180,6 +182,8 @@ export interface SessionTally {
    */
   unreachSum?: number;
   unreachBase?: number;
+  /** The Games: the crowd × this, so the homes that can reach a venue send the whole city's crowd (1 ÷ the share that can, from the last pass). */
+  reachK?: number;
   /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
   roundsAt?: number;
   gamesPasses?: number;
@@ -506,9 +510,10 @@ export function startBigEvent(world: World): boolean {
   if (!e || e.phase !== 'preparing') return false;
   const def = defs.get(e.kind)!;
   const { venue, roads } = bigEventVenue(world, def);
-  if ((!venue && !def.doors) || roads.length === 0) { finish(world, def, null); return true; }
+  // What isn't ready (BigEventDef.notReady) first, so a call-off for a missing venue says which (the Games: the stadium too).
   const lacking = def.notReady?.(world) ?? [];
-  if (lacking.length > 0) { e.missing = [...lacking]; finish(world, def, null); return true; }
+  if (lacking.length > 0) e.missing = [...lacking];
+  if ((!venue && !def.doors) || roads.length === 0 || lacking.length > 0) { finish(world, def, null); return true; }
   e.phase = 'running';
   if (venue) { e.tx = venue.tx; e.ty = venue.ty; }
   else { const at = e.course?.tiles[0] ?? roads[0]; e.tx = at % world.grid.width; e.ty = Math.floor(at / world.grid.width); }   // a course: its start/finish
@@ -673,7 +678,7 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   const e = world.bigEvent!;
   const now = sessionIntensity(world);
   if (e.fanK === undefined && now > 0.05) {
-    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1));
+    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1) * (def.crowdScale?.(world, e) ?? 1));
     // Measured on whatever session this is, against its places; the later, bigger sessions scale up from it (× size).
     const size = def.sessions[e.session]?.size ?? 1;
     if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * sessionSeats(world, def) / size / perScale);
@@ -993,7 +998,7 @@ addDoorProvider((world, market, add) => {
 setMarketScale('event', (world) => {
   if (bigSessionOn(world)) {
     const e = world.bigEvent!, def = defs.get(e.kind)!;
-    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1);
+    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1) * (def.crowdScale?.(world, e) ?? 1);
   }
   return eventIntensity(world);
 });
