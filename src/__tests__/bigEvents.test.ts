@@ -10,7 +10,7 @@ import { BALANCE } from '../data/balance';
 import { newEventClock, eventOn } from '../sim/eventDays';
 import {
   registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigSessionOn, visitorsIn,
-  bigEventSpendingMult, bigEventLift, readyToStart, overallMedal, sessionMedal, repeatWaitDays, type BigEventDef,
+  bigEventSpendingMult, bigEventLift, bigEventLifts, readyToStart, overallMedal, sessionMedal, repeatWaitDays, type BigEventDef,
 } from '../sim/bigEvents';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
@@ -115,6 +115,23 @@ describe('big events', () => {
     expect(w.bigEvent!.phase).toBe('preparing');      // ready, but the player has not started it
     run(10 * BALANCE.ticksPerDay);
     expect(w.bigEvent!.phase).toBe('running');        // the deadline started it
+  });
+
+  it('lift points: the boom lifts round each, its points kept through the next bid and a save; onFinish runs once with the medal', () => {
+    town(20);
+    const finished: (string | null)[] = [];
+    registerBigEvent({ ...DEF, liftPoints: () => [{ x: 20, y: 20 }, { x: 70, y: 40 }], onFinish: (_w, e) => { finished.push(e.medal); } });
+    registerBigEvent({ ...DEF, kind: 'marathon' });
+    bidBigEvent(w, 'fair'); startBigEvent(w);
+    run(64 + 32 + 64 + 2);
+    expect(finished).toEqual(['gold']);
+    const lifts = bigEventLifts(w);
+    expect(lifts.map((l) => [l.x, l.y, l.amount, l.radius])).toEqual([[20, 20, 20, 10], [70, 40, 20, 10]]);
+    expect(bidBigEvent(w, 'marathon')).toBe(true);   // the fair's payoff runs on, still round both points
+    w = deserialize(serialize(w));
+    expect(bigEventLifts(w)).toEqual(lifts);
+    run(2);
+    expect(finished).toEqual(['gold']);
   });
 
   it('with no venue at the start it is called off: no reward, no refund', () => {

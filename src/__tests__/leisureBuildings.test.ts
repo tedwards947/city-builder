@@ -62,7 +62,8 @@ describe('leisure kinds', () => {
 
   it('every kind has a price and an upkeep', () => {
     for (const k of [...leisureKinds('parks'), ...leisureKinds('unique')]) {
-      if (k !== 109) expect(BALANCE.buildings[k].cost).toBeGreaterThan(0);   // the Games' monument is a prize
+      if (k === 109) { expect(BALANCE.buildings[k].maintenance).toBe(0); continue; }   // the Games' monument: a prize, free and with no upkeep (rule 9)
+      expect(BALANCE.buildings[k].cost).toBeGreaterThan(0);
       expect(BALANCE.buildings[k].maintenance).toBeGreaterThan(0);
     }
   });

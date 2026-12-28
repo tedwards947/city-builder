@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays } from '../sim/bigEvents';
 import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
@@ -13,7 +13,7 @@ import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
 import { cityPull } from '../sim/leisureTraffic';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
-import { heldTiles, MEDAL_POINTS, tallyStuck, type SessionTally } from '../sim/bigEvents';
+import { heldTiles, MEDAL_POINTS, tallyStuck, bigEventLifts, type SessionTally } from '../sim/bigEvents';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
 
@@ -113,6 +113,35 @@ describe('the Herculean Games', () => {
     // The wait before the next bid is its own number (calledOffDays), from the day it was called off.
     expect(repeatWaitDays(w, GAMES_DEF)).toBe(G.calledOffDays);
     expect(bidBlocker(w, 'games')).toBe('wait');
+  });
+
+  it('at the end, with a medal: the village becomes homes, and the boom lifts the land round each venue', () => {
+    city();
+    expect(w.placeBuilding(75, 31, BUILDING_VILLAGE)).toBe(true);
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(wholeGames);
+    const e = w.bigEvent!;
+    expect(e.phase).toBe('done');
+    expect(e.medal).not.toBeNull();
+    expect(w.buildings.some((b) => b.kind === BUILDING_VILLAGE_HOMES)).toBe(true);
+    expect(w.buildings.some((b) => b.kind === BUILDING_VILLAGE)).toBe(false);
+    // The boom's points: each venue's middle (the pool x 20–24, the arena x 40–43, the stadium x 60–63).
+    expect(GAMES_DEF.liftPoints!(w).map((p) => p.x)).toEqual([61.5, 22, 41.5]);
+    const lifts = bigEventLifts(w);
+    if (G.rewards[e.medal!].lift > 0) {
+      expect(lifts.length).toBe(3);   // the stadium, the pool and the arena
+      expect(lifts.map((l) => l.x)).toEqual([61.5, 22, 41.5]);
+    } else expect(lifts).toEqual([]);
+  });
+
+  it('called off, the village stays empty for the next bid', () => {
+    city({ arena: false });
+    expect(w.placeBuilding(75, 31, BUILDING_VILLAGE)).toBe(true);
+    bidBigEvent(w, 'games');
+    run(360 * BALANCE.ticksPerDay);
+    expect(w.bigEvent!.calledOff).toBe(true);
+    expect(w.buildings.some((b) => b.kind === BUILDING_VILLAGE)).toBe(true);
+    expect(bigEventLifts(w)).toEqual([]);
   });
 
   it('a village not ready at the deadline calls them off too, and says what lacked', () => {

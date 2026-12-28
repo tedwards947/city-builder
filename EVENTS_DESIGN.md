@@ -101,7 +101,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 
 **If it isn't ready, all or nothing** (owner, 2026-12-28): every venue and the village must stand and be ready. If anything isn't by the deadline, the Games are called off, with no medal or prize, and the bid isn't refunded; the buildings stay. The card shows what each venue still lacks and the days left.
 
-**Again:** after 4 game years (about 1½ hours), and after a call-off too, for now (`calledOffDays`; the owner is deciding). The pool and arena can be reused; a new village is needed.
+**Again:** after 4 game years (about 1½ hours), and after a call-off too (`calledOffDays`; the owner, 2026-12-28: "as in real life"). The pool and arena can be reused; a new village is needed.
 
 ### Building the Games (started 2026-12-27)
 Everything stays behind `?debug=true` until the owner has played it and says to ship it.
