@@ -829,6 +829,46 @@ describe('the Herculean Games', () => {
     expect(joined.walk).toBeGreaterThan(north.walk - 0.05);
     expect(joined.jam).toBeLessThan(north.jam + 0.03);
     expect(joined.fill).toBeGreaterThan(0.95);
+
+  });
+
+  it('a station\'s fans walk in to its venue whatever road lies between: only those going on to another venue leave by road', () => {
+    // The 235k's old station, 6 tiles from the arena, its way out on an avenue that runs to the arena's gates (and on
+    // along a ring's north row). Its fans stepped off and drove the last tiles: 40% walking in became 29% (30% with the
+    // ring). The town: avenues, the arena (x 40–43, y 18–21) reached by one avenue down its west side.
+    const walkWith = (avenue: boolean, ring: boolean) => {
+      w = landWorld(96);
+      for (let x = 2; x <= 93; x++) { w.setRoad(x, ROW, ROAD_AVENUE); w.setRoad(x, 14, ROAD_AVENUE); }
+      for (let r = 0; r < 13; r++) {
+        if (r > 0 && r % 2 === 0) for (let x = 2; x <= 93; x++) w.setRoad(x, ROW + 1 + r, ROAD_STREET);
+        else for (let k = 0; k < 70; k++) { const i = w.grid.idx(8 + k, ROW + 1 + r); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+      }
+      for (let y = ROW; y <= ROW + 13; y++) { w.setRoad(2, y, ROAD_AVENUE); w.setRoad(93, y, ROAD_AVENUE); }
+      for (let y = 14; y < ROW; y++) for (const x of [2, 20, 60, 80, 93]) w.setRoad(x, y, ROAD_AVENUE);
+      for (let y = 14; y <= 19; y++) w.setRoad(39, y, ROAD_AVENUE);
+      expect(w.placeBuilding(66, 15, BUILDING_STADIUM_SMALL)).toBe(true);
+      expect(w.placeBuilding(24, 26, BUILDING_AQUATICS)).toBe(true);
+      expect(w.placeBuilding(40, 18, BUILDING_ARENA)).toBe(true);
+      w.stats.population = 100_000; w.budget.money = 50_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
+      transit = new TransitSystem();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      if (avenue) for (let x = 30; x <= 38; x++) w.setRoad(x, 17, ROAD_AVENUE);   // the station's way out, on to the west road
+      expect(w.placeBuilding(36, 16, BUILDING_SUBWAY_STATION, 0)).toBe(true);   // 6 tiles from the arena
+      for (let x = 38; x <= 84; x++) w.layTrack(x, 16, RAIL_SUBWAY);
+      for (let y = 17; y <= 38; y++) w.layTrack(84, y, RAIL_SUBWAY);
+      expect(w.placeBuilding(84, 40, BUILDING_SUBWAY_STATION, 1)).toBe(true);
+      if (ring) {
+        for (let x = 40; x <= 44; x++) w.setRoad(x, 17, ROAD_AVENUE);   // the avenue on along the north row
+        for (let y = 18; y <= 21; y++) w.setRoad(44, y, ROAD_AVENUE);
+      }
+      run(at(S.volleyball) + len(S.volleyball) + 4);
+      return venueStats(w.bigEvent!.tallies[S.volleyball]).arena!;
+    };
+    const walkOnly = walkWith(false, false), byRoad = walkWith(true, false), byRing = walkWith(true, true);
+    expect(walkOnly.walk).toBeGreaterThan(0.3);
+    expect(byRoad.walk).toBeGreaterThan(walkOnly.walk - 0.04);
+    expect(byRing.walk).toBeGreaterThan(walkOnly.walk - 0.04);
+    expect(byRing.jam).toBeLessThan(walkOnly.jam + 0.03);
   });
 
   it('a venue with no gate on a piece of road any home drives from keeps all its gates (a road island, filled by train)', () => {
