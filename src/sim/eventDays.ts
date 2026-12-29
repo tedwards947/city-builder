@@ -304,6 +304,11 @@ export interface EventStatus {
   pc: number;
   /** Whether a street or avenue reaches the venue. */
   connected: boolean;
+  /**
+   * The Herculean Games are on (from their start to the end of the closing, breaks included): no league game is
+   * played or announced. False while a game begun before them is still finishing: they wait for it.
+   */
+  suspended: boolean;
   /** The last event's result, if there has been one. */
   last: EventResult | null;
 }
@@ -330,6 +335,7 @@ export function eventStatus(world: World): EventStatus | null {
     stuckResidents: on && clock ? clock.stuckNow : 0,
     pc: t >= 0 && clock ? clock.pc : 0,
     connected: roads.length > 0,
+    suspended: !on && world.bigEvent?.kind === 'games' && world.bigEvent.phase === 'running',
     last: world.lastEvent,
   };
 }

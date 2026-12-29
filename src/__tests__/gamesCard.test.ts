@@ -8,7 +8,7 @@ import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
 import { gamesSplit, setGamesSplit } from '../sim/games';
-import { BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION, BUILDING_VILLAGE, ROAD_STREET } from '../sim/constants';
+import { BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION, BUILDING_VILLAGE, ROAD_STREET, BUILDING_AQUATICS } from '../sim/constants';
 import { landWorld } from './pcTestWorld';
 import { t } from '../i18n';
 
@@ -107,7 +107,7 @@ describe('the Games card', () => {
     w.bigEvent = { ...preparing(), phase: 'running', session: closing, nextStart: w.tick + 100, missing: [], tallies: [fine, badPool, fine, badPool, fine, badPool, { ...fine, start: -1, medal: null }] };
     const v = gamesView(w)!;
     expect(v.lines.some((l) => l.fix)).toBe(false);
-    expect(v.button?.label).toBe(t('ui.games.showVenue.stadium'));
+    expect(v.shows!.map((b) => b.label)).toEqual([t('ui.games.showVenue.stadium')]);
   });
 
   it('says what the trains lifted at a venue, only where they did', () => {
@@ -299,5 +299,27 @@ describe('the Games card', () => {
     expect(eventWarning(w)).not.toBeNull();
     expect(eventWarning(w)).toBeNull();
     expect(eventWarning(deserialize(JSON.parse(JSON.stringify(serialize(w)))))).toBeNull();
+  });
+
+  it('has a Show button for every venue of the session, in a break and while it runs', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    for (let x = 4; x <= 60; x++) w.setRoad(x, 27, 1);
+    expect(w.placeBuilding(4, 20, BUILDING_STADIUM)).toBe(true);
+    expect(w.placeBuilding(22, 23, BUILDING_AQUATICS)).toBe(true);
+    expect(w.placeBuilding(40, 23, BUILDING_ARENA)).toBe(true);
+    const labels = (venues: string[]) => venues.map((v) => t('ui.games.showVenue.' + v));
+    const done = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
+    for (const key of ['athletics', 'finals']) {
+      const k = BALANCE.games.sessions.findIndex((x) => x.key === key), venues = BALANCE.games.sessions[k].venues;
+      const next = { ...done, start: -1, medal: null, venues: {} };
+      w.bigEvent = { ...preparing(), phase: 'running', session: k, nextStart: w.tick + 100, missing: [], tallies: [...Array(k).fill(done), next] };
+      expect(gamesView(w)!.shows!.map((b) => b.label)).toEqual(labels(venues));
+      w.bigEvent.tallies[k] = { ...next, start: w.tick };
+      const running = gamesView(w)!;
+      // While it runs each venue's column, named at its head, has its own Show.
+      expect(running.venues!.map((c) => c.button?.act.do)).toEqual(venues.map(() => 'show'));
+      expect(running.shows).toBeUndefined();
+    }
   });
 });

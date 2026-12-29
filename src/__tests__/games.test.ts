@@ -1,3 +1,4 @@
+import { newEventClock, eventStatus, tickEvents } from '../sim/eventDays';
 // The Herculean Games (sim/games.ts on sim/bigEvents.ts; rules docs/GAMES_DESIGN.md), on the engine's pool and
 // arena. The village's readiness is set by each test (setGamesSites), so a town needs no power plant or school.
 
@@ -789,5 +790,44 @@ describe('the Herculean Games', () => {
     expect(gamesResult(with_('silver', { [S.opening]: 'bronze', [S.closing]: 'bronze' }), 0)).toBe('bronze');   // 14
     expect(gamesResult(all('gold'), 1)).toBe('silver');
     expect(gamesResult(all('gold'), 3)).toBe('bronze');
+  });
+});
+
+describe('league football during the Games', () => {
+  /** A tick as the game runs it: the event, then the stadium's clock. */
+  function play(n: number): void { for (let k = 0; k < n; k++) { run(1); tickEvents(w); } }
+  const back = Math.round(BALANCE.leisure.event.gapMin / 4);
+
+  it('is suspended from the start to the end of the closing, breaks included, and comes back after a wait', () => {
+    for (const due of [40, wholeGames + 20]) {   // due in the opening, and due just after the closing
+      city();
+      expect(bidBigEvent(w, 'games')).toBe(true);
+      expect(startBigEvent(w)).toBe(true);
+      w.eventClock = newEventClock(w.tick + due);
+      let kickoffs = 0, ended = 0;
+      w.events.on('eventStarted', () => { kickoffs++; });
+      for (let n = 0; n < wholeGames + 40 && !ended; n++) {
+        play(1);
+        if (w.bigEvent!.phase === 'done') ended = w.tick;
+        else expect(eventStatus(w)).toMatchObject({ suspended: true, eventToday: false });
+      }
+      expect(ended).toBeGreaterThan(0);
+      expect(eventStatus(w)!.suspended).toBe(false);
+      expect(w.eventClock!.start - ended).toBeGreaterThanOrEqual(back - 4);
+      expect(kickoffs).toBe(0);
+    }
+  });
+
+  it('lets a game already on finish before the opening', () => {
+    city();
+    expect(bidBigEvent(w, 'games')).toBe(true);
+    w.eventClock = newEventClock(w.tick - 10);
+    startBigEvent(w);
+    play(3);
+    expect(w.bigEvent!.tallies[0].start).toBe(-1);
+    expect(eventStatus(w)).toMatchObject({ suspended: false, eventToday: true });
+    play(BALANCE.leisure.event.duration);
+    expect(w.bigEvent!.tallies[0].start).toBeGreaterThan(0);
+    expect(eventStatus(w)).toMatchObject({ suspended: true, eventToday: false });
   });
 });

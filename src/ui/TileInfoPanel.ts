@@ -466,7 +466,8 @@ function stadiumRows(world: World): string {
   const TPS = 2;  // sim ticks a second at 1x
   const span = (ticks: number) => ticks < 60 * TPS ? t("ui.tileInfo.eventSoon") : t("ui.tileInfo.eventMinutes", {n: Math.round(ticks / (60 * TPS))});
   let html = "";
-  if (!s.eventToday) html += `<div class="ti-detail">${t("ui.tileInfo.eventNext", {when: span(s.ticksToEvent)})}</div>`;
+  if (s.suspended) { /* no league game to tell of */ }
+  else if (!s.eventToday) html += `<div class="ti-detail">${t("ui.tileInfo.eventNext", {when: span(s.ticksToEvent)})}</div>`;
   else {
     // "Full house" only when the fans shown fill the seats shown (the seats grow with the city, and only seated fans set out).
     const full = Math.round(s.fans) >= s.seats;
