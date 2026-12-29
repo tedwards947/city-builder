@@ -93,6 +93,14 @@ describe('the Herculean Games', () => {
     expect(at(125_000).games).toBe(1094);
     expect(at(189_000)).toEqual({ games: 1094, stadium: Math.round(0.0125 * 189_000) });
     expect(at(235_000).games).toBe(1094);
+    // With crowdSlope, residents past the knee still count at that rate.
+    const g = G as unknown as { crowdSlope: number }, keep = g.crowdSlope;
+    expect(keep).toBe(0);
+    try {
+      g.crowdSlope = 0.5;
+      expect(at(125_000).games).toBe(1094);
+      expect(at(189_000).games).toBe(Math.round(0.7 * Math.round(0.0125 * (125_000 + 0.5 * 64_000))));
+    } finally { g.crowdSlope = keep; }
   });
 
   it('pays the broadcast rights once at the end: the bid\'s cash at gold, half at silver, nothing at bronze; not again after a save and load', () => {
