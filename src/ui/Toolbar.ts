@@ -293,8 +293,9 @@ export function toolDescParams(tool: Tool): Record<string, string | number> | un
   const kind = BUILDING_KIND[tool];
   if (kind === undefined) return undefined;
   const range = service.coverageRange[kind];
-  if (range !== undefined) return { range };
   const need = unlockPopulation(kind);
+  // A service's reach; a locked kind's residents; both for one that is both (the drive-in theater: a park that unlocks).
+  if (range !== undefined) return need > 0 ? { range, n: need.toLocaleString('en-US') } : { range };
   return need > 0 ? { n: need.toLocaleString('en-US') } : undefined;
 }
 
