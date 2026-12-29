@@ -30,7 +30,7 @@ import type { NuisanceConfig } from '../sim/politics';
 import { PC_SYMBOL } from './pcFormat';
 import { ordinancesShown } from './OrdinancePanel';
 import { requestLogShown, requestLogState } from './RequestLog';
-import { landViewShown } from './LandPanel';
+import { landViewShown, landToolsShown } from './LandPanel';
 import { t } from '../i18n';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
 import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_FAIRGROUND, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, oldSizeKind } from '../sim/constants';
@@ -171,8 +171,8 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'res', icon: 'res', tool: 'zoneR', cls: 'tb-r', hotkey: '3' },
     { key: 'com', icon: 'com', tool: 'zoneC', cls: 'tb-c', hotkey: '4' },
     { key: 'ind', icon: 'ind', tool: 'zoneI', cls: 'tb-i', hotkey: '5' },
-    // A farmstead (sim/farmland.ts; owner's pick C, 2026-12-13): only in a city with land still to buy, like the Land view.
-    { key: 'farmstead', icon: 'farmstead', tool: 'farmstead', hotkey: 'y', sepBefore: true, shown: landViewShown },
+    // A farmstead (sim/farmland.ts; owner's pick C, 2026-12-13): in every city (owner, 2026-12-29).
+    { key: 'farmstead', icon: 'farmstead', tool: 'farmstead', hotkey: 'y', sepBefore: true, shown: landToolsShown },
   ] },
   { family: 'utilities', icon: 'power', items: [
     { key: 'plant', icon: 'power', tool: 'power', hotkey: '6' },
@@ -228,10 +228,10 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'trees', icon: 'tree', tool: 'trees', hotkey: 'k' },
     { key: 'addWater', icon: 'addWater', tool: 'addWater' },
     { key: 'removeWater', icon: 'removeWater', tool: 'removeWater' },
-    // The Ground brush (sim/countryside.ts groundQuote): repaint your own land's ground, in a game with land to buy.
-    { key: 'groundGrass', icon: 'groundGrass', tool: 'groundGrass', sepBefore: true, shown: landViewShown },
-    { key: 'groundScrub', icon: 'groundScrub', tool: 'groundScrub', shown: landViewShown },
-    { key: 'groundDesert', icon: 'groundDesert', tool: 'groundDesert', shown: landViewShown },
+    // The Ground brush (sim/countryside.ts groundQuote): repaint your own land's ground.
+    { key: 'groundGrass', icon: 'groundGrass', tool: 'groundGrass', sepBefore: true, shown: landToolsShown },
+    { key: 'groundScrub', icon: 'groundScrub', tool: 'groundScrub', shown: landToolsShown },
+    { key: 'groundDesert', icon: 'groundDesert', tool: 'groundDesert', shown: landToolsShown },
   ] },
   'sep',
   // Ways of looking at the city: the data maps, then the underground view.

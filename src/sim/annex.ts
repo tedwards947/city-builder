@@ -15,7 +15,8 @@
 //                no slivers.
 //   Ownership    `world.annex` = the plots and which are owned. NULL = THE WHOLE MAP IS OWNED: every save from
 //                before annexing, the golden city, the tutorial and the title city, and every game while
-//                BALANCE.annex.enabled is off. Nothing here changes those.
+//                BALANCE.annex.enabled is off. Nothing here changes those. The game (main.ts startGame) gives such
+//                a city ONE plot, the whole map, owned (ownWholeMap): it plays the same, and has ground to paint.
 //   Start        A new game owns `startPlots` plots (one, on every size): the best building land among
 //                the highway point's plot and the plots touching it (near it, not necessarily on it), then its best neighbours.
 //
@@ -35,7 +36,7 @@ import { mulberry32 } from './rng';
 import { pcCap } from './politics';
 import { layCountryside, openCountryRoads } from './countryRoads';
 import { crossingFrom } from './connections';
-import { makeGround, fitTrees, patchGrid, packGround, unpackGround, GROUND_NONE, GROUND_FARMLAND, GROUND_DESERT } from './countryside';
+import { makeGround, fitTrees, patchGrid, packGround, unpackGround, GROUND_NONE, GROUND_FARMLAND, GROUND_DESERT, GROUND_GRASS } from './countryside';
 
 export interface AnnexState {
   /** Patch size in tiles, and the patch grid. */
@@ -565,6 +566,27 @@ export function layEdgeHighway(world: World): number[] {
   return laid;
 }
 
+/**
+ * A city with no plots (begun before annexing) gets one, the whole map, and owns it; its ground is grass, which shows
+ * nothing of its own on owned land. The same as a city that has bought every plot, so the ground brushes and the
+ * fields need no case of their own. Nothing happens to a city that has plots.
+ */
+export function ownWholeMap(world: World): void {
+  if (world.annex) return;
+  const grid = patchGrid(world), n = grid.cols * grid.rows, { width, height } = world.grid, ground = new Uint8Array(n);
+  const { size: S, cols } = grid, terrain = world.layers.terrain;
+  for (let q = 0; q < n; q++) {   // an all-water patch has no ground
+    const x0 = (q % cols) * S, y0 = Math.floor(q / cols) * S, x1 = Math.min(width, x0 + S), y1 = Math.min(height, y0 + S);
+    for (let y = y0; y < y1 && ground[q] === GROUND_NONE; y++) for (let x = x0; x < x1; x++) if (terrain[y * width + x] !== TERRAIN_WATER) { ground[q] = GROUND_GRASS; break; }
+  }
+  world.annex = { ...grid, plotOf: new Int16Array(n), count: 1, owned: Uint8Array.of(1), ground, farmsteads: [], version: 1 };
+}
+
+/** Whether `a` is what ownWholeMap makes, with no ground painted since: not saved, as it is made again on loading. */
+function plainWholeMap(a: AnnexState): boolean {
+  return a.count === 1 && a.startShare === undefined && a.farmsteads.length === 0 && !a.roads && a.ground.every((g) => g === GROUND_NONE || g === GROUND_GRASS);
+}
+
 /** How many plots the city owns (0 while the whole map is owned and there are none). */
 export function ownedPlotCount(world: World): number {
   const a = world.annex;
@@ -673,10 +695,10 @@ export function buyPlot(world: World, id: number): PlotBlocker | null {
   return null;
 }
 
-/** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned. */
+/** `world.annex` for a save: the patch grid, the plots as runs of (plot, count) over the patches, and the owned plots. Undefined while the whole map is owned (and no ground painted, in a city from before annexing). */
 export function packAnnex(world: World): { size: number; cols: number; rows: number; runs: number[]; owned: number[]; ground?: number[]; farmsteads?: number[]; roads?: number[]; startShare?: number; toldAffordable?: boolean } | undefined {
   const a = world.annex;
-  if (!a) return undefined;
+  if (!a || plainWholeMap(a)) return undefined;
   const runs: number[] = [];
   for (let q = 0; q < a.plotOf.length;) {
     let e = q + 1;

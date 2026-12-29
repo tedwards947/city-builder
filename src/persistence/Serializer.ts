@@ -42,6 +42,7 @@ export interface VibeBootstrapper {
 
 export function serialize(world: World): WorldSnapshot {
   const l = world.layers;
+  const annex = packAnnex(world);
   return {
     width:  world.grid.width,
     height: world.grid.height,
@@ -73,7 +74,7 @@ export function serialize(world: World): WorldSnapshot {
     ...(world.cutOff.size > 0 ? { cutOff: [...world.cutOff] } : {}),
     ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
     ...(packDistrictPatches(world) ? { districtPatches: packDistrictPatches(world)! } : {}),
-    ...(world.annex ? { annex: packAnnex(world)! } : {}),
+    ...(annex ? { annex } : {}),
     ...(packFarmPlans(world).length > 0 ? { farms: packFarmPlans(world) } : {}),
     ...(world.startDay !== 0 ? { startDay: world.startDay } : {}),
     // The derived layers (SaveFormat.DERIVED_LAYERS: coverage, road networks, congestion, accessibility) are

@@ -59,6 +59,8 @@ export interface Countryside {
   kinds: Uint8Array;
   /** The countryside's farmsteads (land not owned), by their yard's north-west tile. */
   steads: { x: number; y: number }[];
+  /** Nothing on any tile: all the city's land, no farmstead, no desert or scrub. An edit then costs nothing to follow. */
+  bare: boolean;
 }
 
 const memo = new WeakMap<World, Countryside>();
@@ -96,7 +98,15 @@ export function countryside(world: World): Countryside | null {
     if (hit.season !== season) { hit.season = season; world.grid.markAllDirty(); }
     return hit;
   }
-  const { width: W, height: H } = world.grid, L = world.layers, S = a.size;
+  const { width: W, height: H } = world.grid, L = world.layers, S = a.size, key = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, season };
+  if (!fs.any && !a.owned.includes(0) && !a.ground.includes(GROUND_DESERT) && !a.ground.includes(GROUND_SCRUB)) {
+    if (hit?.bare) return Object.assign(hit, key);
+    const cells = Math.ceil(W / FIELD) * Math.ceil(H / FIELD);
+    const none: Countryside = { ...key, tiles: new Uint8Array(W * H), roles: new Uint8Array(cells), kinds: new Uint8Array(cells).fill(255), steads: [], bare: true };
+    if (hit) world.grid.markAllDirty();
+    memo.set(world, none);
+    return none;
+  }
   const owned = (tx: number, ty: number) => a.owned[a.plotOf[Math.floor(ty / S) * a.cols + Math.floor(tx / S)]] === 1;
   const ground = (tx: number, ty: number) => a.ground[Math.floor(ty / S) * a.cols + Math.floor(tx / S)];
   const roads = a.roads;
@@ -173,7 +183,7 @@ export function countryside(world: World): Countryside | null {
       roles[k] = kind === 'dairy' || kind === 'sheep' ? ROLE_PASTURE : kind === 'beef' ? (n === 0 ? ROLE_FEEDLOT : ROLE_PASTURE) : kind === 'pigs' && n === 0 ? ROLE_PENS : ROLE_CROP;
     });
   }
-  const out: Countryside = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, season, tiles, roles, kinds, steads };
+  const out: Countryside = { ...key, tiles, roles, kinds, steads, bare: false };
   // It changed: have the chunks look again (a farm's change can reach 16 tiles from the edit that made it).
   if (hit && !sameArray(hit.tiles, tiles)) world.grid.markAllDirty();
   memo.set(world, out);
@@ -602,13 +612,13 @@ function paintPens(ctx: CanvasRenderingContext2D, cx: number, cy: number, fx: nu
   paintHerd(ctx, cellHerd(cx, cy, ROLE_PENS, 'pigs', season, inField), ts, fade, X, Y);
 }
 
-/** Mixed into chunk (cx, cy)'s signature: ownership, and what the farms make of the chunk's tiles. */
+/** Mixed into chunk (cx, cy)'s signature: ownership, and what the farms make of the chunk's tiles and those one tile round it (a hedge on its edge falls half on this side). */
 export function countrysideSignature(world: World, cx: number, cy: number, size: number): number {
   const c = countryside(world);
   if (!c) return 0;
   const W = world.grid.width, H = world.grid.height;
   let h = (c.version * 2654435761 + 1) | 0, farm = false;
-  for (let ty = cy * size; ty < Math.min(H, (cy + 1) * size); ty++) for (let tx = cx * size; tx < Math.min(W, (cx + 1) * size); tx++) { const v = c.tiles[ty * W + tx]; h = (Math.imul(h, 31) + v) | 0; if (v === C_FIELD || v === C_DULL) farm = true; }
+  for (let ty = Math.max(0, cy * size - 1); ty < Math.min(H, (cy + 1) * size + 1); ty++) for (let tx = Math.max(0, cx * size - 1); tx < Math.min(W, (cx + 1) * size + 1); tx++) { const v = c.tiles[ty * W + tx]; h = (Math.imul(h, 31) + v) | 0; if (v === C_FIELD || v === C_DULL) farm = true; }
   // A chunk with fields changes with the season; one without does not.
   return farm ? (Math.imul(h, 31) + c.season + 1) | 0 : h;
 }

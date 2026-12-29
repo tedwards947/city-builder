@@ -21,9 +21,11 @@ export interface LandHooks {
 /** Touch: how long after Buy arms before a second tap counts. */
 const CONFIRM_AFTER_MS = 600;
 
-let annexLive = false;
+let annexLive = false, landLive = false;
 /** Whether the toolbar shows the Land button: the city has land still to buy. */
 export function landViewShown(): boolean { return annexLive; }
+/** Whether the toolbar shows the Farmstead and the ground brushes: every city but the practice town (sim/annex.ts ownWholeMap). */
+export function landToolsShown(): boolean { return landLive; }
 
 /** The city has land still to buy. */
 export function landToBuy(world: World): boolean { return !!world.annex && world.annex.owned.includes(0); }
@@ -93,7 +95,7 @@ export class LandPanel {
   /** Bring the card up to date (cheap when nothing changed). */
   update(): void {
     const w = this.hooks.getWorld(), a = w.annex;
-    annexLive = landToBuy(w);
+    annexLive = landToBuy(w); landLive = a !== null;
     if (!a || !annexLive) {   // nothing to buy (any more): no button, no view
       if (this.on) { this.on = false; this.plot = -1; this.hooks.onView(false); }
       if (this.shown !== 'hidden') { this.card.className = 'hidden'; this.shown = 'hidden'; }
