@@ -762,7 +762,7 @@ describe('the Herculean Games', () => {
     // The owner's 235k: the arena reached by one road on its west side (two gates), then 13 avenue tiles round it, the
     // south row meeting the east side only corner to corner: 14 gates, four of them on a piece of road no home drives
     // from. With an equal share each, a quarter of the places stood empty and the fill fell from 94% to 71% here.
-    const fillWith = (ring: boolean) => {
+    const fillWith = (ring: boolean, station = false) => {
       w = landWorld(96);
       for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
       for (let r = 0; r < 25; r++) {
@@ -784,11 +784,20 @@ describe('the Herculean Games', () => {
         for (let y = 18; y <= 21; y++) w.setRoad(44, y, ROAD_AVENUE);
         for (let x = 40; x <= 43; x++) w.setRoad(x, 22, ROAD_AVENUE);   // the row joined to nothing
       }
+      if (station) {
+        // A subway station 2 tiles south of the arena, its walk reaching the cut-off row and one tile of the east side;
+        // its line east and down into the homes to a second station.
+        expect(w.placeBuilding(41, 24, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+        for (let x = 43; x <= 82; x++) w.layTrack(x, 24, RAIL_SUBWAY);
+        for (let y = 25; y <= 38; y++) w.layTrack(82, y, RAIL_SUBWAY);
+        expect(w.placeBuilding(82, 40, BUILDING_SUBWAY_STATION, 1)).toBe(true);
+      }
       const gates = gamesVenue(w, 'arena')!.gates;
       run(at(S.volleyball) + 120);
       const cap = w.traffic!.event.field.doorCap, stub = gates.filter((g) => Math.floor(g / w.grid.width) === 22);
       run(len(S.volleyball) - 120 + 4);
-      return { gates: gates.length, stubCap: stub.reduce((a, g) => a + cap[g], 0), stubs: stub.length, fill: venueStats(w.bigEvent!.tallies[S.volleyball]).arena!.fill };
+      const s = venueStats(w.bigEvent!.tallies[S.volleyball]).arena!;
+      return { gates: gates.length, stubCap: stub.reduce((a, g) => a + cap[g], 0), stubs: stub.length, fill: s.fill, walk: s.walk, jam: s.jam };
     };
     const plain = fillWith(false), ringed = fillWith(true);
     expect([plain.gates, ringed.gates, ringed.stubs]).toEqual([2, 14, 4]);
@@ -796,6 +805,13 @@ describe('the Herculean Games', () => {
     expect(reachedGates(w, gamesVenue(w, 'arena')!.gates).size).toBe(10);
     expect(plain.fill).toBeGreaterThan(0.9);
     expect(ringed.fill).toBeGreaterThanOrEqual(plain.fill - 0.02);
+    // With a station whose walk reaches only that row (and a corner): its walkers still find room there, so the ring
+    // costs the station nothing. Leaving the row out altogether took the walk-in from 39% to none in a town like this.
+    const station = fillWith(false, true), both = fillWith(true, true);
+    expect(station.walk).toBeGreaterThan(0.2);
+    expect(both.walk).toBeGreaterThan(station.walk - 0.05);
+    expect(both.jam).toBeLessThan(station.jam + 0.03);
+    expect(both.fill).toBeGreaterThan(0.9);
   });
 
   it('a venue with no gate on a piece of road any home drives from keeps all its gates (a road island, filled by train)', () => {
