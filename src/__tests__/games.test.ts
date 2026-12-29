@@ -10,7 +10,7 @@ import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays, cleanLoadedBigEvent, visitorsIn, bigSessionOn } from '../sim/bigEvents';
 import { eventOn } from '../sim/eventDays';
 import { pcCap } from '../sim/politics';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, sessionKey, GAMES_DEF } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, sessionKey, liftedJam, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -749,6 +749,15 @@ describe('the Herculean Games', () => {
     expect(venueStats(t(0.1, 0.4)).aquatics!.fill).toBeCloseTo(0.7, 9);
   });
 
+  it('rule 2 lifts the jam by the session\'s mean walk share, so a crowd swinging between train and car from pass to pass isn\'t cut', () => {
+    // The owner's 184k: 2,173, 0, 2,168, 0 of about 2,700 walked in at the closing. Capped pass by pass the lift was a
+    // mean of 0.5, 0, 0.5, 0 = 0.25; the session's mean share is 0.4.
+    const walk = [0.8, 0, 0.8, 0], raw = 4 * 50;
+    expect(liftedJam(raw, walk.reduce((a, b) => a + b, 0), walk.length) / raw).toBeCloseTo(0.6, 9);
+    expect(liftedJam(raw, 0.9 * 4, 4) / raw).toBeCloseTo(1 - BALANCE.games.walkLiftMax, 9);   // still at most walkLiftMax
+    expect(liftedJam(raw, 0, 0)).toBe(raw);
+  });
+
   it('walkers lift only their own venue\'s jam (rule 2 per venue): a station by the pool does nothing for the arena', () => {
     // The homes (x 4–23) with a station (12, 29); a subway under y = 29 to a station (57, 29) by the pool (x 59–63);
     // the arena (x 70–73) and the stadium (x 82–85) further on, with no station near.
@@ -768,6 +777,12 @@ describe('the Herculean Games', () => {
     const s = venueStats(w.bigEvent!.tallies[S.finals]);
     expect(s.aquatics!.walk).toBeGreaterThan(0);
     expect(s.arena!.walk).toBe(0);
+    // The trains: the pool has a station within walking distance (its line far from full here), the arena none.
+    expect(s.aquatics!.linesFull).toBe(0);
+    expect(s.arena!.linesFull).toBeNull();
+    const vt = w.bigEvent!.tallies[S.finals].venues!.aquatics!;
+    expect(vt.walkMean).toBe(true);
+    expect(vt.jammed).toBeCloseTo(liftedJam(vt.rawJammed!, vt.walkSum!, vt.passes), 6);
   });
 
   it('points: finals night counts twice, 24 at most; gold at 23 (one ordinary silver at most, no bronze), silver at 15', () => {

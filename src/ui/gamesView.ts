@@ -184,9 +184,11 @@ export function sessionWhy(tally: SessionTally): Why {
     if (emptiest && emptiest[1].fill < need.fill) return { key: 'fill', venue: emptiest[0], text: t('ui.games.why.fill', { pct: pctDown(emptiest[1].fill), venue: venueName(emptiest[0]), medal: word, min: pct(need.fill) }) };
     if (fullest && jam > need.jam) {
       // What the jam was made of, once it has happened: the city's own traffic, or the crowd's cars (rule 2's walkers
-      // lift it; the others drove). Plain words, no forecast. A session saved before this was kept says only the jam.
+      // lift it; the others drove), and why they drove: full trains by the venue for most of the session (the owner's
+      // 184k: two stations by the pool, lines at 1.1–1.9 of capacity, 7–14% walked in), else no station near their
+      // homes (where walkers already lift all rule 2 allows, fuller trains wouldn't help: not named). Plain words, no forecast. A session saved before this was kept says only the jam.
       const v = fullest[1], args = { pct: pctUp(jam), venue: venueName(fullest[0]), medal: word, max: pct(need.jam) };
-      const key = v.cityJam === null ? 'jam' : v.cityJam >= 0.5 ? 'jamCity' : v.walk < 0.05 ? 'jamAllCars' : 'jamCars';
+      const key = v.cityJam === null ? 'jam' : v.cityJam >= 0.5 ? 'jamCity' : (v.linesFull ?? 0) >= 0.5 && v.walk < G.walkLiftMax ? 'jamTrains' : v.walk < 0.05 ? 'jamAllCars' : 'jamCars';
       return { key: 'jam', venue: fullest[0], text: t(`ui.games.why.${key}`, { ...args, n: String(Math.max(1, Math.min(10, Math.round(10 * (1 - v.walk))))) }) };
     }
   }

@@ -29,9 +29,9 @@ import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BU
 import { villageLacks, monumentMedal } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
 import { packTimes, unpackTimes } from './marathon';
-import { trafficVolume, roadCapacity, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
+import { trafficVolume, roadCapacity, railLoad, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
 import { setAttractionClosed } from './leisureTraffic';
-import { hasPlatforms, stationPlatform } from './buildingShapes';
+import { hasPlatforms, platformLevel, shapeRoles, stationPlatform } from './buildingShapes';
 import { gamesVillage, openVillage, villageNeeds } from './gamesVenues';
 import { eventSeats } from './eventDays';
 import {
@@ -345,11 +345,13 @@ function judgeVenues(world: World, tally: SessionTally): void {
     const n = Math.max(1, site.gates.length);
     crowd += gCrowd / n; over += gOver / n; city += gCity / n;
     // Rule 2, per venue: the share of THIS venue's visitors who walked in from a station lifts at most walkLiftMax of
-    // its jam (a station by the pool does nothing for the arena's streets).
+    // its jam (a station by the pool does nothing for the arena's streets). The session's mean share, as the jam is
+    // the session's (its car volumes are averaged over passes): the crowd swings between train and car from pass to
+    // pass (the owner's 184k: 0, 320, 0, 330 walked in at the pool), and capping each pass cut the good ones while the
+    // empty ones counted as 0.
     const walkAt = t.rail.eventWalkAt;
     let walked = 0, arrived = 0;
     for (const g of site.gates) { arrived += field.doorLoad[g]; if (walkAt) walked += walkAt[g]; }
-    const walkLift = Math.min(G.walkLiftMax, arrived > 0 ? Math.min(1, walked / arrived) : 0);
     // Everyone at any of its gates, up to its places: train riders walking in arrive at the gate nearest the station,
     // over that gate's share, while its other gates have room (ENG3's runs: a pool with a new station read 74% full
     // gate by gate, 100% as a whole).
@@ -358,19 +360,57 @@ function judgeVenues(world: World, tally: SessionTally): void {
     for (const g of site.gates) came += field.doorLoad[g];
     const served = Math.min(came, cap);
     const vt: VenueTally = (tally.venues[v] ??= { crowd: 0, jammed: 0, passes: 0, seats: cap, fillMax: 0 });
+    // A session started before the mean was kept goes on pass by pass (its rawJammed may miss its first passes).
+    if (vt.passes === 0) vt.walkMean = true;
     vt.crowd += crowd;
-    vt.jammed += over * (1 - walkLift);
     vt.rawJammed = (vt.rawJammed ?? 0) + over;
     // Only from a session's first pass: a tally saved mid-session before this was kept stays without it (the plain jam line).
     if (vt.cityJammed !== undefined || vt.passes === 0) vt.cityJammed = (vt.cityJammed ?? 0) + city;
+    const walkShare = arrived > 0 ? Math.min(1, walked / arrived) : 0;
     vt.passes++;
-    vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
+    vt.walkSum = (vt.walkSum ?? 0) + walkShare;
+    vt.jammed = vt.walkMean ? liftedJam(vt.rawJammed, vt.walkSum, vt.passes) : vt.jammed + over * (1 - Math.min(G.walkLiftMax, walkShare));
+    // The trains: the busiest line through a station the crowd walks in from (its platform's load against capacity).
+    const lines = venueLineLoad(world, site.gates);
+    if (lines !== null) { vt.linePasses = (vt.linePasses ?? 0) + 1; if (lines >= 1) vt.lineFull = (vt.lineFull ?? 0) + 1; }
     vt.seats = cap;
     vt.fillMax = Math.max(vt.fillMax, cap > 0 ? served / cap : 1);
     fills[v] = { came, cap };
     if (full) { vt.fillSum = (vt.fillSum ?? 0) + (cap > 0 ? served / cap : 1); vt.fillPasses = (vt.fillPasses ?? 0) + 1; }
   }
   steerShares(tally, fills);
+}
+
+/** A venue's jammed crowd after rule 2: `raw` (summed over the passes) less the lift of the mean walk share, at most walkLiftMax. */
+export function liftedJam(raw: number, walkSum: number, passes: number): number {
+  return passes > 0 ? raw * (1 - Math.min(G.walkLiftMax, walkSum / passes)) : raw;
+}
+
+/**
+ * The load (riders against capacity) of the busiest line through a station within walking distance of `gates` (the
+ * walk as TransitSystem links it), at its platform; null with no such station or no traffic yet. Over 1, the trains
+ * to the venue are full, and the rest of its crowd drives.
+ */
+function venueLineLoad(world: World, gates: readonly number[]): number | null {
+  const t = world.traffic;
+  if (!t || gates.length === 0) return null;
+  const W = world.grid.width, walk = BALANCE.leisure.event.walk.tiles, roles = new Map<number, readonly string[]>();
+  let best: number | null = null;
+  for (const b of world.buildings) {
+    const off = stationPlatform(b.kind, b.rot ?? 0);
+    if (!hasPlatforms(b.kind) && off.length === 0) continue;
+    if (!gates.some((g) => Math.abs(g % W - b.tx) + Math.abs(Math.floor(g / W) - b.ty) <= walk)) continue;
+    const level = platformLevel(b.kind);
+    let tiles: number[];
+    if (off.length > 0) tiles = off.map(([dx, dy]) => world.grid.idx(b.tx + dx, b.ty + dy));
+    else {
+      const r = roles.get(b.kind) ?? shapeRoles(b.kind);
+      roles.set(b.kind, r);
+      tiles = world.buildingTilesAt(b.tx, b.ty).filter((_, k) => r[k] === 'platform');
+    }
+    for (const i of tiles) if (world.layers.rail[i] & level) best = Math.max(best ?? 0, railLoad(t, i, level));
+  }
+  return best;
 }
 
 /**
@@ -478,7 +518,7 @@ export function mainNetShare(world: World): number {
 }
 
 /** A venue's session: jam (after the walkers' lift), fill, the share who walked in from a station, the jam before the lift, and of that the share the city's everyday traffic alone made (null in a save from before it was kept). */
-export interface VenueStats { jam: number; fill: number; walk: number; rawJam: number; cityJam: number | null }
+export interface VenueStats { jam: number; fill: number; walk: number; rawJam: number; cityJam: number | null; linesFull: number | null }
 
 /**
  * A venue's jam (the share of its crowd's travel jammed, over the session) and fill (against those who wanted to
@@ -490,7 +530,7 @@ export function venueStats(t: SessionTally): Partial<Record<GamesVenue, VenueSta
   const lost = extraStranded(t);
   for (const [k, v] of Object.entries(t.venues ?? {})) {
     const filled = v.fillPasses ? (v.fillSum ?? 0) / v.fillPasses : v.fillMax;
-    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, filled / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0, cityJam: v.cityJammed !== undefined && (v.rawJammed ?? 0) > 0 ? v.cityJammed / v.rawJammed! : null };
+    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, filled / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0, cityJam: v.cityJammed !== undefined && (v.rawJammed ?? 0) > 0 ? v.cityJammed / v.rawJammed! : null, linesFull: v.linePasses ? (v.lineFull ?? 0) / v.linePasses : null };
   }
   return out;
 }

@@ -291,6 +291,11 @@ export interface VenueTally {
   rawJammed?: number;
   /** The Games: of rawJammed, what the city's everyday traffic alone would have jammed (its streets over capacity with no crowd on them). */
   cityJammed?: number;
+  /** The Games: `jammed` is rawJammed less the lift of the session's mean walk share (set from a session's first pass; without it, pass by pass, as before). */
+  walkMean?: boolean;
+  /** The Games: passes with a station within walking distance, and of them those whose busiest line there was full (load 1 or more). */
+  linePasses?: number;
+  lineFull?: number;
   /** The share of its places filled, summed over the passes at the session's full crowd, and those passes (the fill is their mean: one high pass, after a reload, decides nothing). */
   fillSum?: number;
   fillPasses?: number;
