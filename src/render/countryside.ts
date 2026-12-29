@@ -98,7 +98,7 @@ export function countryside(world: World): Countryside | null {
     if (hit.season !== season) { hit.season = season; world.grid.markAllDirty(); }
     return hit;
   }
-  const { width: W, height: H } = world.grid, L = world.layers, S = a.size, key = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, season };
+  const { width: W, height: H } = world.grid, L = world.layers, key = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, season };
   if (!fs.any && !a.owned.includes(0) && !a.ground.includes(GROUND_DESERT) && !a.ground.includes(GROUND_SCRUB)) {
     if (hit?.bare) return Object.assign(hit, key);
     const cells = Math.ceil(W / FIELD) * Math.ceil(H / FIELD);
@@ -107,87 +107,155 @@ export function countryside(world: World): Countryside | null {
     memo.set(world, none);
     return none;
   }
-  const owned = (tx: number, ty: number) => a.owned[a.plotOf[Math.floor(ty / S) * a.cols + Math.floor(tx / S)]] === 1;
-  const ground = (tx: number, ty: number) => a.ground[Math.floor(ty / S) * a.cols + Math.floor(tx / S)];
-  const roads = a.roads;
-  const open = (tx: number, ty: number) => {
-    const i = ty * W + tx;
-    return L.terrain[i] === TERRAIN_GRASS && L.roadClass[i] === 0 && L.building[i] === 0 && L.rail[i] === 0 && !(roads && roads[i]);
-  };
-  const cols = Math.ceil(W / FIELD), rows = Math.ceil(H / FIELD);
-  const tiles = new Uint8Array(W * H), steads: Countryside['steads'] = [];
-  // The city's own fields, and the yards of its farmsteads (the building is drawn over its yard).
-  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.state[i]) tiles[i] = fs.state[i] === 2 ? C_FIELD : C_DULL;
-  // A farmstead's driveway (FarmStatus.drive): a dirt track from its yard to the street.
-  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.drive[i]) tiles[i] = C_DRIVE;
-  for (const b of world.buildings) if (b.kind === BUILDING_FARMSTEAD) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (b.tx + dx < W && b.ty + dy < H) tiles[(b.ty + dy) * W + b.tx + dx] = C_YARD;
-  // The countryside's farmsteads (annex.farmsteads) and their would-be fields: only those the engine placed. A map
-  // with none (Very dry, some Dry maps) has none drawn either, so annexing never promises farms that are not there.
-  if (fs.any) for (let i = 0; i < W * H; i++) if (fs.country[i] && !tiles[i]) tiles[i] = C_FIELD;
-  for (const s of a.farmsteads ?? []) {
-    steads.push({ x: s.x, y: s.y });
-    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) tiles[(s.y + dy) * W + s.x + dx] = C_YARD;
+  // What the last drawing was made from is kept, so after an edit only the cells it changed are worked out again, with
+  // the cells round them (a full build is the same work on every cell). New land or ground starts afresh.
+  const farm = fs.any ? [fs.state, fs.drive, fs.country] : [], inputs = [L.terrain, L.roadClass, L.building, L.rail, L.zone, L.vegetation, ...farm];
+  const last = hit && !hit.bare && hit.state === a && hit.version === a.version && hit.steads.length === a.farmsteads.length ? works.get(hit) : undefined;
+  const keep = last && last.inputs.length === inputs.length ? last : undefined;
+  const cols = Math.ceil(W / FIELD), rows = Math.ceil(H / FIELD), todo = new Uint8Array(cols * rows);
+  const work: Work = keep ?? { inputs: inputs.map((v) => v.slice()), first: new Int32Array(cols * rows).fill(-1), steadYard: new Uint8Array(W * H) };
+  const tiles = keep ? hit!.tiles : new Uint8Array(W * H), steads: Countryside['steads'] = keep ? hit!.steads : a.farmsteads.map((s) => ({ x: s.x, y: s.y }));
+  if (keep) inputs.forEach((now, k) => changedCells(now, keep.inputs[k], W, H, cols, rows, todo));
+  else {
+    todo.fill(1);
+    for (const s of steads) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) work.steadYard[(s.y + dy) * W + s.x + dx] = 1;
   }
-  // No confetti (owner, 2026-12-14: a farm in woodland was "way too gorey"): a field tile with fewer than two field
-  // tiles beside it is left as plain ground. The simulation now drops such crumbs itself and keeps fields to whole
-  // cells, never split by a plot border (sim/farmland.ts, #891), so this is a guard that finds little to do.
-  for (let pass = 0; pass < 3; pass++) {
-    const drop: number[] = [];
-    for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-      const i = ty * W + tx, v = tiles[i];
-      if (v !== C_FIELD && v !== C_DULL) continue;
-      let k = 0;
-      if (tx > 0 && tiles[i - 1] === v) k++;
-      if (tx < W - 1 && tiles[i + 1] === v) k++;
-      if (ty > 0 && tiles[i - W] === v) k++;
-      if (ty < H - 1 && tiles[i + W] === v) k++;
-      if (k < 2) drop.push(i);
-    }
-    if (!drop.length) break;
-    for (const i of drop) tiles[i] = C_NONE;
-  }
-  // Country roads, and the desert: open ground in desert patches on land not owned, tile by tile.
-  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-    const i = ty * W + tx;
-    if (roads && roads[i] && !owned(tx, ty)) tiles[i] = C_ROAD;
-    else if (!tiles[i] && open(tx, ty)) {
-      // Desert and scrub keep their look on land the city owns too, until something is zoned or built there
-      // (owner, 2026-12-15: "no lawn; lawns come with buildings"). Pasture (grass, and farmland nobody works) shows
-      // only on land not owned.
-      const g = ground(tx, ty), mine = owned(tx, ty);
-      if ((g === GROUND_DESERT || g === GROUND_SCRUB) && (!mine || L.zone[i] === 0)) tiles[i] = g === GROUND_DESERT ? C_SAND : C_SCRUB;
-      else if (!mine && (g === GROUND_GRASS || g === GROUND_FARMLAND) && L.vegetation[i] === 0) tiles[i] = C_PASTURE;
+  let changed = false;
+  for (let k = 0; k < todo.length; k++) {
+    if (todo[k] === 0) continue;
+    const cx = k % cols, cy = (k - cx) / cols, x0 = cx * FIELD, y0 = cy * FIELD, now = cellTiles(world, a, farm, work.steadYard, cx, cy);
+    work.first[k] = -1;
+    for (let ty = y0; ty < Math.min(H, y0 + FIELD); ty++) for (let tx = x0; tx < Math.min(W, x0 + FIELD); tx++) {
+      const i = ty * W + tx, v = now[(ty - y0) * FIELD + tx - x0];
+      if (work.first[k] < 0 && (v === C_FIELD || v === C_DULL)) work.first[k] = i;
+      if (tiles[i] !== v) { tiles[i] = v; changed = true; }
     }
   }
   // Each worked cell's farm (the farmstead working it), that farm's type, and how it uses the cell: dairy and sheep
   // graze all their cells; beef keeps a feedlot in its first cell (north-west first), pigs their pens; the rest crops.
   const kinds = new Uint8Array(cols * rows).fill(255), roles = new Uint8Array(cols * rows), byFarm = new Map<number, number[]>();
-  for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-    let first = -1;
-    for (let ty = cy * FIELD; ty < Math.min(H, (cy + 1) * FIELD) && first < 0; ty++) for (let tx = cx * FIELD; tx < Math.min(W, (cx + 1) * FIELD); tx++) { const v = tiles[ty * W + tx]; if (v === C_FIELD || v === C_DULL) { first = ty * W + tx; break; } }
+  for (let k = 0; k < work.first.length; k++) {
+    const first = work.first[k];
     if (first < 0) continue;
-    let anchor = fs.any && fs.owner.length && fs.owner[first] > 0 ? fs.owner[first] - 1 : -1;
+    let anchor = fs.any && fs.owner[first] > 0 ? fs.owner[first] - 1 : -1;
     if (anchor < 0) {   // a countryside cell: the nearest countryside farmstead
       let best = Infinity;
-      for (const st of steads) { const d = Math.abs(st.x + 1 - (cx * FIELD + 8)) + Math.abs(st.y + 1 - (cy * FIELD + 8)); if (d < best) { best = d; anchor = st.y * W + st.x; } }
+      const mx = (k % cols) * FIELD + 8, my = Math.floor(k / cols) * FIELD + 8;
+      for (const st of steads) { const d = Math.abs(st.x + 1 - mx) + Math.abs(st.y + 1 - my); if (d < best) { best = d; anchor = st.y * W + st.x; } }
     }
     if (anchor < 0) continue;
-    const k = cy * cols + cx;
     kinds[k] = FARM_KINDS.indexOf(farmKindAt(anchor % W, Math.floor(anchor / W)));
-    (byFarm.get(anchor) ?? byFarm.set(anchor, []).get(anchor)!).push(k);
+    (byFarm.get(anchor) ?? byFarm.set(anchor, []).get(anchor)!).push(k);   // in order: north-west first
   }
-  for (const cells of byFarm.values()) {
-    cells.sort((p, q) => p - q);
-    cells.forEach((k, n) => {
-      const kind = FARM_KINDS[kinds[k]];
-      roles[k] = kind === 'dairy' || kind === 'sheep' ? ROLE_PASTURE : kind === 'beef' ? (n === 0 ? ROLE_FEEDLOT : ROLE_PASTURE) : kind === 'pigs' && n === 0 ? ROLE_PENS : ROLE_CROP;
-    });
-  }
+  for (const cells of byFarm.values()) cells.forEach((k, n) => {
+    const kind = FARM_KINDS[kinds[k]];
+    roles[k] = kind === 'dairy' || kind === 'sheep' ? ROLE_PASTURE : kind === 'beef' ? (n === 0 ? ROLE_FEEDLOT : ROLE_PASTURE) : kind === 'pigs' && n === 0 ? ROLE_PENS : ROLE_CROP;
+  });
+  // It changed, or the season turned: have the chunks look again. All of them, not only those near the edit: a tool marks
+  // just the chunk it worked in, and the one beside it may lean on that tile too (the forest floor's corners).
+  if (hit && (hit.season !== season || (keep ? changed : !sameArray(hit.tiles, tiles)))) world.grid.markAllDirty();
+  if (keep && !changed && sameArray(hit!.kinds, kinds) && sameArray(hit!.roles, roles)) return Object.assign(hit!, key);
   const out: Countryside = { ...key, tiles, roles, kinds, steads, bare: false };
-  // It changed: have the chunks look again (a farm's change can reach 16 tiles from the edit that made it).
-  if (hit && !sameArray(hit.tiles, tiles)) world.grid.markAllDirty();
+  works.set(out, work);
   memo.set(world, out);
   return out;
+}
+
+/** What a Countryside was made from, kept to tell what an edit changed. */
+interface Work {
+  /** Copies of the layers it reads (and the farms' state, driveways and countryside fields, when there are farms). */
+  inputs: Uint8Array[];
+  /** Per cell, its first field tile, or -1. */
+  first: Int32Array;
+  /** Per tile, 1 in a countryside farmstead's yard. */
+  steadYard: Uint8Array;
+}
+const works = new WeakMap<Countryside, Work>();
+
+/**
+ * Marks in `todo` the cells where `now` differs from `was`, and the eight round each (a tile's neighbours, up to three
+ * away, decide whether it is a crumb), and brings `was` up to date. Four tiles at a time where they are the same.
+ */
+function changedCells(now: Uint8Array, was: Uint8Array, W: number, H: number, cols: number, rows: number, todo: Uint8Array): void {
+  const n = W * H, words = now.byteOffset % 4 === 0 ? n >> 2 : 0;
+  const see = (i: number): void => {
+    if (now[i] === was[i]) return;
+    was[i] = now[i];
+    const cx = Math.floor((i % W) / FIELD), cy = Math.floor(i / W / FIELD);
+    for (let y = Math.max(0, cy - 1); y <= Math.min(rows - 1, cy + 1); y++) for (let x = Math.max(0, cx - 1); x <= Math.min(cols - 1, cx + 1); x++) todo[y * cols + x] = 1;
+  };
+  if (words > 0) {
+    const p = new Uint32Array(now.buffer, now.byteOffset, words), q = new Uint32Array(was.buffer, was.byteOffset, words);
+    for (let k = 0; k < words; k++) if (p[k] !== q[k]) for (let i = k * 4; i < k * 4 + 4; i++) see(i);
+  }
+  for (let i = words * 4; i < n; i++) see(i);
+}
+
+/** Tiles round a cell that can decide whether its edge tiles are crumbs: one for each pass. */
+const RIM = 3, BOX = FIELD + 2 * RIM;
+const box = new Uint8Array(BOX * BOX), cellOut = new Uint8Array(FIELD * FIELD);
+
+/** What the countryside makes of each tile of cell (cx, cy), row by row (a shared array: read it at once). `farm`: the farms' state, driveways and countryside fields, or empty. */
+function cellTiles(world: World, a: AnnexState, farm: readonly Uint8Array[], steadYard: Uint8Array, cx: number, cy: number): Uint8Array {
+  const { width: W, height: H } = world.grid, L = world.layers, S = a.size, roads = a.roads, x0 = cx * FIELD, y0 = cy * FIELD;
+  box.fill(C_NONE);
+  const [state, drive, country] = farm;
+  let fields = false;
+  // The cell, then the rim round it too if it has a field.
+  const lay = (rim: number): void => {
+    for (let ty = Math.max(0, y0 - rim); ty < Math.min(H, y0 + FIELD + rim); ty++) for (let tx = Math.max(0, x0 - rim); tx < Math.min(W, x0 + FIELD + rim); tx++) {
+      const i = ty * W + tx;
+      // The city's own fields, a farmstead's driveway (a dirt track from its yard to the street), the yards (the building
+      // is drawn over its yard); then the countryside's would-be fields and yards: only those the engine placed. A map with
+      // none (Very dry, some Dry maps) has none drawn either, so annexing never promises farms that are not there.
+      let v = C_NONE;
+      if (steadYard[i] === 1 || L.building[i] === BUILDING_FARMSTEAD) v = C_YARD;
+      else if (state && drive[i]) v = C_DRIVE;
+      else if (state && state[i]) v = state[i] === 2 ? C_FIELD : C_DULL;
+      else if (state && country[i]) v = C_FIELD;
+      if (v === C_FIELD || v === C_DULL) fields = true;
+      box[(ty - y0 + RIM) * BOX + tx - x0 + RIM] = v;
+    }
+  };
+  lay(0);
+  if (fields) {
+    lay(RIM);
+    // No confetti (owner, 2026-12-14: a farm in woodland was "way too gorey"): a field tile with fewer than two field
+    // tiles beside it is left as plain ground. The simulation now drops such crumbs itself and keeps fields to whole
+    // cells, never split by a plot border (sim/farmland.ts, #891), so this is a guard that finds little to do.
+    for (let pass = 0; pass < RIM; pass++) {
+      const drop: number[] = [];
+      for (let y = 0; y < BOX; y++) for (let x = 0; x < BOX; x++) {
+        const q = y * BOX + x, v = box[q];
+        if (v !== C_FIELD && v !== C_DULL) continue;
+        let k = 0;
+        if (x > 0 && box[q - 1] === v) k++;
+        if (x < BOX - 1 && box[q + 1] === v) k++;
+        if (y > 0 && box[q - BOX] === v) k++;
+        if (y < BOX - 1 && box[q + BOX] === v) k++;
+        if (k < 2) drop.push(q);
+      }
+      if (!drop.length) break;
+      for (const q of drop) box[q] = C_NONE;
+    }
+  }
+  // Country roads, and the desert: open ground in desert patches on land not owned, tile by tile.
+  cellOut.fill(C_NONE);
+  for (let ty = y0; ty < Math.min(H, y0 + FIELD); ty++) for (let tx = x0; tx < Math.min(W, x0 + FIELD); tx++) {
+    const i = ty * W + tx, q = Math.floor(ty / S) * a.cols + Math.floor(tx / S), mine = a.owned[a.plotOf[q]] === 1, road = roads !== undefined && roads[i] !== 0;
+    let v = box[(ty - y0 + RIM) * BOX + tx - x0 + RIM];
+    if (road && !mine) v = C_ROAD;
+    else if (v === C_NONE && !road && L.terrain[i] === TERRAIN_GRASS && L.roadClass[i] === 0 && L.building[i] === 0 && L.rail[i] === 0) {
+      // Desert and scrub keep their look on land the city owns too, until something is zoned or built there
+      // (owner, 2026-12-15: "no lawn; lawns come with buildings"). Pasture (grass, and farmland nobody works) shows
+      // only on land not owned.
+      const g = a.ground[q];
+      if ((g === GROUND_DESERT || g === GROUND_SCRUB) && (!mine || L.zone[i] === 0)) v = g === GROUND_DESERT ? C_SAND : C_SCRUB;
+      else if (!mine && (g === GROUND_GRASS || g === GROUND_FARMLAND) && L.vegetation[i] === 0) v = C_PASTURE;
+    }
+    cellOut[(ty - y0) * FIELD + tx - x0] = v;
+  }
+  return cellOut;
 }
 
 // ── Painting the ground (into a chunk) ───────────────────────────────────────────────────────────────────────────
