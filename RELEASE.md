@@ -1,6 +1,8 @@
-# Release 1.0
+# Release 1.0, and 1.1
 
-**Released 2026-12-25 (owner: "we'll call this 1.0").** The list below is the record of what went in. What comes next is under After 1.0.
+**1.1 was released 2026-12-29 (owner: "let's call this 1.1"): the events.** The county fair (from 20k), the marathon (from 50k) and the Herculean Games (from 100k) are live for everyone. `VERSION` is 1.1.0 and saves are version 14.
+
+**1.0 was released 2026-12-25 (owner: "we'll call this 1.0").** The list below is the record of what went in. What comes next is under After 1.0.
 
 *Agreed with the owner 2026-12-24. The PM keeps this current. For 1.0 this list outranks the priorities table in TODO.md. Anything not listed here waits until after 1.0.*
 
@@ -41,7 +43,7 @@ The aim: finish or remove loose threads. No new systems before 1.0.
 
 ## After 1.0
 
-**1.1 is events** (owner, 2026-12-25): the county fair, the marathon and the Herculean Games. The plan is in EVENTS_DESIGN.md. **The county fair is live for everyone** (owner, 2026-12-25: "love the fair, ship that"). **The marathon is live for everyone from 50k** (owner, 2026-12-27): the player draws the route, bids, moves the finish and races; a medal leaves a lasting shop-spending bonus. The Herculean Games are next.
+**1.1 is events** (owner, 2026-12-25): the county fair, the marathon and the Herculean Games. The plan is in EVENTS_DESIGN.md. **The county fair is live for everyone** (owner, 2026-12-25: "love the fair, ship that"). **The marathon is live for everyone from 50k** (owner, 2026-12-27): the player draws the route, bids, moves the finish and races; a medal leaves a lasting shop-spending bonus. **The Herculean Games are live for everyone from 100k** (owner, 2026-12-29: "lets ship everything to prod outside of debug now… let's call this 1.1"): bid, build the aquatics center, the arena and the athletes' village, then seven sessions for a medal. **1.1 is out.**
 
 **First up:**
 - **Toolbar fixes** (ENG2): every button on screen on laptop-size windows, tool lists on screen on a sideways phone, "View" renamed "Move", and the traffic color key fitting a phone. The owner sees screenshots before it merges.

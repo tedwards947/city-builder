@@ -575,7 +575,7 @@ export const en: TranslationSchema = {
     },
     games: {
       title: "Herculean Games",
-      offer: "Four sessions: opening, swimming and gymnastics, finals, closing.",
+      offer: "Seven sessions, from the opening ceremony to the closing ceremony, at the stadium, the aquatics center and the arena.",
       prep: "{days} days to prepare (about {min} min).",
       show: "Show",
       place: "Place",
@@ -834,6 +834,7 @@ export const en: TranslationSchema = {
       needsDockSite: "A seaport needs its yard on free land and its docks on open water.",
       onePerCity: "The city already has one. Only one can be built.",
       lockedBuilding: "Unlocks at {n} residents.",
+      gamesLocked: "This can't be built now. See the Herculean Games in Requests.",
       reservedHighway: "This tile is the highway's way into the map. Only a highway can go here.",
       reservedFreeway: "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
       reservedFreewayLocked: "Only the Freeway tool can join this, and freeways unlock at {n} people. Your town grows fine without the link.",

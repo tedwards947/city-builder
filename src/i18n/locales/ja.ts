@@ -577,7 +577,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     },
     games: {
       title: "ヘラクレス競技会",
-      offer: "全4部：開会式、水泳と体操、決勝、閉会式。",
+      offer: "全7部：開会式から閉会式まで、スタジアム、水泳センター、アリーナで行われます。",
       prep: "準備期間は{days}日（約{min}分）。",
       show: "見る",
       place: "建てる",
@@ -850,6 +850,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       needsDockSite: "港は、陸地に敷地、開けた水の上に桟橋が必要です。",
       onePerCity: "市にはすでに 1 つあります。建設できるのは 1 つだけです。",
       lockedBuilding: "住民が {n} 人に達すると解禁されます。",
+      gamesLocked: "今は建てられません。「要望」でヘラクレス競技会をご覧ください。",
       noPoliticalCapital:
         "この操作に必要な政治資本が足りません。",
       roadLostRefused: "政治資本が足りません：住民{n}人が最後の道路を失います。",

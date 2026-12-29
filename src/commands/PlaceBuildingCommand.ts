@@ -3,9 +3,11 @@ import { ownedMask } from '../sim/annex';
 import { pricesSiteClearing } from '../sim/siteClearing';
 import { Command } from './Command';
 import type { TileSnapshot, FailReason } from './Command';
+import { isPuttingBack } from './Command';
+import { gamesBuildingAllowed } from '../sim/gamesVenues';
 import { snapshotTiles, restoreTiles, withLots, tileDisruption } from './Command';
 import { footprintTiles, subwayPlatform, overheadPlatform } from '../sim/buildingShapes';
-import { RAIL_SUBWAY, BUILDING_FARMSTEAD } from '../sim/constants';
+import { RAIL_SUBWAY, BUILDING_FARMSTEAD, BUILDING_GAMES_MONUMENT } from '../sim/constants';
 import { planFarmstead } from '../sim/farmland';
 import type { PcCharges } from '../sim/politics';
 import type { World } from '../sim/World';
@@ -60,6 +62,10 @@ export class PlaceBuildingCommand extends Command {
   execute(world: World): boolean {
     // A kind the city is not big enough for yet (sim/leisure.ts).
     if (!buildingUnlocked(world, this.kind)) { this.failReason = 'locked'; return false; }
+    // A Games building outside its time: before any bid, or a village when no Games is being prepared. (A monument with
+    // no medal is refused below with its own reason, needsGamesMedal.) Not when history puts back what an undo took from a
+    // Games under way: that is no new placement.
+    if (this.kind !== BUILDING_GAMES_MONUMENT && !isPuttingBack() && !gamesBuildingAllowed(world, this.kind)) { this.failReason = 'gamesLocked'; return false; }
     // Every tile it stands on or builds under or over must be the city's.
     const shape = footprintTiles(world.grid.width, world.grid.height, this.tx, this.ty, this.kind, this.rot);
     if (shape && refuseUnowned(this, world, [

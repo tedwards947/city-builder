@@ -70,11 +70,10 @@ beforeEach(() => {
 afterEach(() => { setBigEventDebug(false); LE.gateways = { ...shippedGateways }; resetGamesSites(); });
 
 describe('the Herculean Games', () => {
-  it('is debug only, from 100k, and costs $20 a resident', () => {
+  it('is live (no debug), from 100k, and costs $20 a resident', () => {
     city();
     setBigEventDebug(false);
-    expect(bidBlocker(w, 'games')).toBe('unknown');
-    setBigEventDebug(true);
+    expect(GAMES_DEF.debugOnly).toBeFalsy();
     w.stats.population = 99_000;
     expect(bidBlocker(w, 'games')).toBe('population');
     w.stats.population = 100_000;
@@ -349,8 +348,8 @@ describe('the Herculean Games', () => {
     w.bigEvent = null;
     w.bigEventLog.games = { tick: w.tick, medal: 'silver', held: 1, best: 'silver' };
     expect(shown()).toEqual([true, true, false, true]);
-    setBigEventDebug(false);
-    expect(shown()).toEqual([false, false, false, false]);
+    setBigEventDebug(false);   // live: the same without debug
+    expect(shown()).toEqual([true, true, false, true]);
   });
 
   it('the pool and the arena are walk-in places only while the Games run, keeping their stations\' road exits', () => {

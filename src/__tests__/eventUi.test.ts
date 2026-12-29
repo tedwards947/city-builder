@@ -68,12 +68,12 @@ describe('a big event registers its UI', () => {
 
   it('goes first while it is under way, with the others a line each', () => {
     const w = world(), rows: { className: string; append(...c: unknown[]): void }[] = [];
-    w.stats.population = 500_000;   // the fair and the marathon have offers to make
+    w.stats.population = 500_000;   // the fair, the marathon and the Games (live since 1.1) have offers to make
     w.bigEvent = { kind, phase: 'running' } as unknown as BigEventState;
     const before = globalThis.document;
     globalThis.document = { createElement: () => ({ className: '', textContent: '', append: vi.fn() }) } as unknown as Document;
     try {
-      expect(eventCardsSig(w)).toBe(`${kind}:games-sig#fair,marathon`);
+      expect(eventCardsSig(w)).toBe(`${kind}:games-sig#fair,marathon,games`);
       const all = eventCards(w, { bid: vi.fn() } as unknown as EventHost) as unknown as { append: ReturnType<typeof vi.fn> };
       rows.push(...(all.append.mock.calls[0] as typeof rows));
     } finally { globalThis.document = before; }

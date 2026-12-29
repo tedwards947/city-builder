@@ -34,7 +34,6 @@ import { landViewShown, landToolsShown } from './LandPanel';
 import { t } from '../i18n';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
 import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_FAIRGROUND, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, oldSizeKind } from '../sim/constants';
-import { DEBUG } from '../debug';
 import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
@@ -86,8 +85,8 @@ export type ToolbarEntry = ToolbarItem | ToolbarFamily | 'sep';
  * shown greyed out with that number, as the other locked tools are.
  */
 export const capstoneLocks = { need: (_tool: Tool): number => 0, showLocked: false };
-/** Whether the toolbar lists a Games building: set by main.ts from sim/games.ts gamesToolShown (from the bid on; debug only). */
-export const gamesTools = { shown: (_tool: Tool): boolean => DEBUG };
+/** Whether the toolbar lists a Games building: set by main.ts from sim/games.ts gamesToolShown (from the bid on). Nothing until it is set. */
+export const gamesTools = { shown: (_tool: Tool): boolean => false };
 /** Whether the toolbar lists a capstone: the city can build it, or has it. */
 function capstoneShown(tool: Tool): boolean {
   return capstoneLocks.showLocked || capstoneLocks.need(tool) <= 0 || onePerCity.built(tool);
@@ -202,7 +201,7 @@ export const TOOLBAR: ToolbarEntry[] = [
   { family: 'unique', icon: 'stadium', items: [
     { key: 'museum', icon: 'museum', tool: 'museum', lockedAt: () => capstoneLocks.need('museum') },
     { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
-    // The Herculean Games' buildings (sim/gamesVenues.ts): ?debug=true only until the Games ship.
+    // The Herculean Games' buildings (sim/gamesVenues.ts): each from when it may be placed (gamesBuildingAllowed), or once one stands.
     { key: 'aquatics', icon: 'aquatics', tool: 'aquatics', sepBefore: true, shown: () => gamesTools.shown('aquatics') },
     { key: 'arena', icon: 'arena', tool: 'arena', shown: () => gamesTools.shown('arena') },
     { key: 'village', icon: 'village', tool: 'village', shown: () => gamesTools.shown('village') },

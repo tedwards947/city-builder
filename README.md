@@ -12,6 +12,7 @@ A deep, browser-based 2D top-down city simulation inspired by classic city build
 - **Pollution & Environment**: Real-time pollution diffusion and decay. Vegetation (Oak, Pine, Birch, etc.) naturally filters air quality and improves local desirability.
 - **Transit & Traffic**: Flow-based traffic simulation on an autotiling road network (Streets, Avenues, Highways) with congestion affecting zone growth.
 - **Political Capital**: Manage citizen satisfaction to earn the right to perform disruptive actions like mass demolition.
+- **Big Events** (1.1, released 2026-12-29): bid for the county fair (from 20,000 residents), the marathon (from 50,000) and the Herculean Games (from 100,000). Each tests your streets and transit on the day and pays out by medal.
 - **City Character**: Ambient systems shift the city's "vibe" (Egalitarian ↔ Laissez-faire, Green ↔ Industrial) based on your planning decisions.
 
 ### Visuals & UX

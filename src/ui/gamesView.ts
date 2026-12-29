@@ -81,7 +81,7 @@ export interface GamesView {
   note?: string;
 }
 
-/** Whether the card has anything to show: a Games under way, or a big enough city (debug only until the Games ship). */
+/** Whether the card has anything to show: a Games under way, or a big enough city. */
 export function gamesCardShown(world: World): boolean {
   const def = bigEventDef('games');
   if (!def || (def.debugOnly && !bigEventDebug())) return false;
