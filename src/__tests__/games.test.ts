@@ -769,14 +769,18 @@ describe('the Herculean Games', () => {
     expect(s.arena!.walk).toBe(0);
   });
 
-  it('points: finals night counts twice, 24 at most; gold at 22 (two silvers, or a silver finals night), silver at 15', () => {
+  it('points: finals night counts twice, 24 at most; gold at 23 (one ordinary silver at most, no bronze), silver at 15', () => {
     const all = (m: Medal) => Array<Medal>(7).fill(m);
     const with_ = (base: Medal, at: Record<number, Medal>) => all(base).map((m, k) => at[k] ?? m);
     expect(gamesMaxPoints()).toBe(24);
     expect(gamesPoints(all('gold'))).toBe(24);
     expect(gamesResult(all('gold'), 0)).toBe('gold');
-    expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver' }), 0)).toBe('gold');   // 22
-    expect(gamesResult(with_('gold', { [S.finals]: 'silver' }), 0)).toBe('gold');                           // 22
+    expect(gamesResult(with_('gold', { [S.swimming]: 'silver' }), 0)).toBe('gold');                         // 23
+    expect(gamesResult(with_('gold', { [S.closing]: 'silver' }), 0)).toBe('gold');                          // 23
+    expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver' }), 0)).toBe('silver');   // 22
+    expect(gamesResult(with_('gold', { [S.finals]: 'silver' }), 0)).toBe('silver');                         // 22
+    // A bronze session never leaves gold (CITY-ONCALL's review: at 22, six golds and a bronze closing were gold).
+    for (const k of G.sessions.keys()) expect(gamesResult(with_('gold', { [k]: 'bronze' }), 0)).toBe('silver');
     expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver', [S.volleyball]: 'silver' }), 0)).toBe('silver');   // 21
     expect(gamesResult(with_('gold', { [S.swimming]: 'bronze', [S.diving]: 'silver' }), 0)).toBe('silver');   // 21
     expect(gamesPoints(all('silver'))).toBe(16);

@@ -1581,7 +1581,7 @@ export const BALANCE = {
       { key: 'athletics', venues: ['stadium', 'arena'], size: 1.5, shares: [0.6, 0.4], ticks: 300, weight: 1 },
       { key: 'diving', venues: ['aquatics'], size: 1.3, shares: [1], ticks: 240, weight: 1, goldJam: 0.15 },
       { key: 'volleyball', venues: ['arena'], size: 1.2, shares: [1], ticks: 240, weight: 1, goldJam: 0.15 },
-      { key: 'finals', venues: ['stadium', 'aquatics', 'arena'], size: 2.2, shares: [0.36, 0.32, 0.32], ticks: 360, weight: 2, goldJam: 0.15 },
+      { key: 'finals', venues: ['stadium', 'aquatics', 'arena'], size: 2.2, shares: [0.5, 0.25, 0.25], ticks: 360, weight: 2, goldJam: 0.15 },
       { key: 'closing', venues: ['stadium'], size: 2, shares: [1], ticks: 300, weight: 1, goldJam: 0.15 },
     ] as { key: string; venues: string[]; size: number; shares: number[]; ticks: number; weight: number; goldJam?: number }[],
     // Which programme a running Games was saved under: a save from another (the four-session debug Games before
@@ -1600,8 +1600,9 @@ export const BALANCE = {
     // Rule 4: per venue, as at the fair; a session's jam is its venues' weighted by crowd, every venue must reach the fill.
     medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
     // Rule 3: points over the sessions (gold 3, silver 2, bronze 1), × each session's weight (finals night 2): 24 at
-    // most. Gold at 22: two silvers (or a silver finals night) and every other session gold. Silver at 15.
-    goldPoints: 22,
+    // most. Gold at 23 (the owner, 2026-12-28): at most one silver in an ordinary session, every other session gold,
+    // so no bronze and no silver finals night. Silver at 15.
+    goldPoints: 23,
     silverPoints: 15,
     // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
