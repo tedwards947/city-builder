@@ -69,6 +69,8 @@ export interface BigEventDef {
   /** Busy sessions in order (ticks, ramp, drain), and the ticks between them. */
   /** Each session's size: its places are `seats` × `size` (default 1), and homes send that many times the visitors. */
   sessions: readonly { ticks: number; ramp: number; drain: number; size?: number }[];
+  /** A session's size where it depends on the event (the fair: its crowd rule); `sessions[k].size` when left out. */
+  sessionSize?: (world: World, k: number) => number;
   breakTicks: number;
   /** Building kinds that host it. */
   venueKinds: readonly number[];
@@ -604,9 +606,15 @@ function runEndTick(world: World, def: BigEventDef): number {
   return t;
 }
 
+/** Session `k`'s size (def.sessionSize, else its `size`, else 1). */
+export function sessionSize(world: World, def: BigEventDef, k: number): number {
+  const j = Math.max(0, Math.min(def.sessions.length - 1, k));
+  return def.sessionSize ? def.sessionSize(world, j) : def.sessions[j]?.size ?? 1;
+}
+
 /** The places at session `k` (its size × the event's seats); the session under way when `k` is left out. */
 export function sessionSeats(world: World, def: BigEventDef, k = world.bigEvent?.session ?? 0): number {
-  return Math.round(def.seats(world) * (def.sessions[Math.max(0, Math.min(def.sessions.length - 1, k))]?.size ?? 1));
+  return Math.round(def.seats(world) * sessionSize(world, def, k));
 }
 
 /** The places on the event's last and biggest session (for the card before a bid, and while preparing). */
@@ -714,9 +722,8 @@ function judgePass(world: World, def: BigEventDef, tally: SessionTally): void {
   const e = world.bigEvent!;
   const now = sessionIntensity(world);
   if (e.fanK === undefined && now > 0.05) {
-    const wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * (def.sessions[e.session]?.size ?? 1));
+    const size = sessionSize(world, def, e.session), wanted = field.demand + field.stranded, perScale = wanted / (now * def.fanScale * size);
     // Measured on whatever session this is, against its places; the later, bigger sessions scale up from it (× size).
-    const size = def.sessions[e.session]?.size ?? 1;
     if (perScale > 0) e.fanK = Math.min(def.fanScale, def.wantShare * sessionSeats(world, def) / size / perScale);
   }
   tally.judged++;
@@ -1063,7 +1070,7 @@ addDoorProvider((world, market, add) => {
 setMarketScale('event', (world) => {
   if (bigSessionOn(world)) {
     const e = world.bigEvent!, def = defs.get(e.kind)!;
-    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * (def.sessions[e.session]?.size ?? 1);
+    return sessionIntensity(world) * (e.fanK ?? def.fanScale) * sessionSize(world, def, e.session);
   }
   return eventIntensity(world);
 });
