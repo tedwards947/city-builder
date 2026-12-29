@@ -271,7 +271,7 @@ describe('when a pair merges', () => {
   });
 
   it('a long row of ready shops ends with pairs standing apart, at most one a day', () => {
-    cfg.streakDays = 1; cfg.chancePerDay = 1;
+    cfg.streakDays = 1; cfg.chancePerDay = 1; cfg.maxPerDay = 1;
     const w = city(48);
     row(w, 4, 10, 30);
     days(w, 1);

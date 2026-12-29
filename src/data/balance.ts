@@ -1302,11 +1302,11 @@ export const BALANCE = {
     // home/shop chance it made about three quarters of all merges, mostly at the city's edge;
     // a fifth of the chance keeps the towers downtown the headline (ENGINEER 3, owner-approved
     // 2026-11-20). Both 0 = no merges.
-    chancePerDay: 0.003,
+    chancePerDay: 0.006,
     industryChancePerDay: 0.0006,
     streakDays: 10,        // days in a row all four lots must count (happy, in a prime spot) before the block is ready
     minSatisfaction: 0.9,  // the city's satisfaction (0–1) a day needs to count
-    maxPerDay: 1,          // merges per game day, city-wide
+    maxPerDay: 2,          // merges per game day, city-wide
     spacing: 4,            // no merge within this many tiles of a merged lot
     // A prime spot, for homes and shops (industry merges anywhere):
     minLandValue: 55,      // land value (0–255) the lot needs: a low bar that screens out blight
@@ -1314,6 +1314,15 @@ export const BALANCE = {
     topJobsShare: 0.1,     // in the city's top tenth for jobs nearby: prime
     parkRadius: 2,         // or within this of a park …
     waterRadius: 3,        // … or this of water, while at or above the city's median for jobs nearby
+    // Downtown (owner, 2026-12-28: "an area of really dense train stations and high land value ... faster
+    // uplevelling"). A home or shop lot with at least `minStations` stations in use (a road and any riders) within
+    // `radius` tiles (manhattan), stations closer than `apart` to one already counted not counting again, on land worth
+    // at least the city's `landShare` point among its top-level homes and shops, is downtown: a prime spot whatever its
+    // jobs nearby; its block merges at chancePerDay × up to `chanceMult` (from 1 + a share at minStations to all of it
+    // at `fullStations`), and may stand `spacing` from other towers. At most `areaCap` new home or shop towers a game
+    // year in any `areaSize`×`areaSize` square (every home or shop tower, downtown or not), more downtown with more
+    // stations in reach (`capByStations`, from minStations on; lots.ts areaCapFor). chanceMult 1 = off.
+    downtown: { radius: 8, minStations: 2, fullStations: 4, apart: 3, landShare: 0.5, chanceMult: 2.5, spacing: 1, areaCap: 6, areaSize: 16, capByStations: [6, 9, 12] as readonly number[] },
   },
 
   ticksPerDay: 8,

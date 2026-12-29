@@ -158,6 +158,8 @@ export interface WorldSnapshot {
   /** The last event's result (sim/eventDays.ts). Added without a version bump: missing = none yet. */
   /** World.landmarkHead (optional: absent in older saves and in cities with no station by a landmark). */
   landmarkHead?: Record<number, [number, number]>;
+  /** World.recentTowers as tick, x, y, tick, x, y… (optional: absent in older saves and with no tower in the last game year). */
+  recentTowers?: number[];
   lastEvent?: { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number; smooth?: boolean; reward?: number; byTrain?: number; fares?: number };
   /** world.bigEvent and world.bigEventLog (sim/bigEvents.ts). Added without a version bump: missing = none, as every save before them. */
   bigEvent?: import('../sim/bigEvents').BigEventState;

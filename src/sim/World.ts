@@ -276,6 +276,8 @@ export class World {
   lastEvent: EventResult | null = null;
   /** Per landmark (anchor tile) with a station within a walk: its riders' head start for jobs and for shopping (TransitSystem._lmAdjust). Saved, so a loaded city's landmarks are as full as they were. */
   landmarkHead: Record<number, [number, number]> | null = null;
+  /** The home and shop towers of the last game year, oldest first (sim/lots.ts mergeLot), for the area cap (lots.downtown.areaCap). Saved. */
+  recentTowers: { tick: number; x: number; y: number }[] = [];
   /** The big event under way (sim/bigEvents.ts: the county fair), or null. Saved. */
   bigEvent: BigEventState | null = null;
   /** Each big event kind's last result, for its repeat wait (sim/bigEvents.ts). Saved. */
