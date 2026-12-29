@@ -1,4 +1,4 @@
-import type { Command } from './Command';
+import { asPutBack, type Command } from './Command';
 import type { World } from '../sim/World';
 import { NOT_PLAYER_ACTION } from '../sim/politics';
 import { BatchCommand } from './BatchCommand';
@@ -226,7 +226,7 @@ export class CommandHistory {
       let back = false;
       try {
         cmd.undo(this.world);
-        back = heldBroken(this.world, held) && cmd.execute(this.world);
+        back = heldBroken(this.world, held) && asPutBack(() => cmd.execute(this.world));
       } finally {
         this.world.events.release(!back);
       }

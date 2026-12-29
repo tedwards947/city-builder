@@ -14,6 +14,20 @@ import { BUILDING_NONE, isFreewayPieceKind } from '../sim/constants';
 // unowned: the tile is on a plot the city has not bought (sim/annex.ts; the check is commands/owned.ts).
 export type FailReason = 'funds' | 'politicalCapital' | 'unowned' | 'noWater' | 'notOpenWater' | 'alreadyBuilt' | 'locked' | 'gamesLocked' | 'reservedHighway' | 'reservedFreeway' | 'reservedRail' | 'eventOn' | 'siteBlocked' | LandmarkNeed;
 
+let puttingBack = false;
+/**
+ * True while history puts a step back as it was (CommandHistory.undo: an undo that broke what a big event holds is
+ * re-executed). That is not a new placement: a gate on WHEN something may be newly made (the Games' buildings,
+ * sim/gamesVenues.ts gamesBuildingAllowed) must let it through, or the undo would stand and take the building away.
+ */
+export function isPuttingBack(): boolean { return puttingBack; }
+/** Run `f` as a put-back (history only). */
+export function asPutBack<T>(f: () => T): T {
+  const was = puttingBack;
+  puttingBack = true;
+  try { return f(); } finally { puttingBack = was; }
+}
+
 export abstract class Command {
   /**
    * Set by execute() when it returns false for a reason worth telling the
