@@ -6,6 +6,13 @@ import { World } from '../sim/World';
 import { CanvasRenderer } from '../render/CanvasRenderer';
 import { CHUNK_SIZE } from '../sim/Grid';
 import { ZONE_R, ROAD_STREET } from '../sim/constants';
+import { mulberry32 } from '../sim/rng';
+import { CommandHistory } from '../commands/CommandHistory';
+import { BuildRoadCommand } from '../commands/BuildRoadCommand';
+import { PaintZoneCommand } from '../commands/PaintZoneCommand';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
+import { PlantTreesCommand } from '../commands/TreeCommands';
+import { EditWaterCommand } from '../commands/EditWaterCommand';
 
 function setup() {
   const world = new World(64, 64, 1);
@@ -70,10 +77,35 @@ describe('CanvasRenderer chunk cache', () => {
     const { world, frame } = setup();
     frame();
     const tx = CHUNK_SIZE, ty = 5; // first column of chunk 1,0
-    world.layers.roadClass[world.grid.idx(tx, ty)] = ROAD_STREET;
-    world.grid.markDirty(tx, ty);  // only chunk 1,0 is marked
-    world.grid.markDirty(tx - 1, ty);
+    world.layers.terrain.fill(0); world.layers.vegetation.fill(0);
+    world.grid.markAllDirty();
+    frame();
+    world.grid.clearDirty();
+    expect(world.setRoad(tx, ty, ROAD_STREET)).toBe(true);
+    expect([...world.grid.dirtyChunks]).toEqual([1]);   // it marks its own chunk only
     expect(frame().sort()).toEqual(['0,0', '1,0']);
+  });
+
+  it('RULE: no tool leaves a chunk out of date, wherever it works', () => {
+    const { world, view, frame } = setup();
+    view.x1 = 63; view.y1 = 63;
+    const rng = mulberry32(3), pick = (n: number): number => Math.floor(rng() * n), h = new CommandHistory(world);
+    for (let k = 0; k < 6; k++) frame();   // all drawn (a few a frame)
+    for (let k = 0; k < 400; k++) {
+      world.budget.money = 1e9; world.budget.politicalCapital = 1e6;
+      const x = pick(64), y = pick(64), i = y * 64 + x;
+      switch (pick(6)) {
+        case 0: h.run(new BuildRoadCommand(x, y, ROAD_STREET)); break;
+        case 1: h.run(new PaintZoneCommand(x, y, ZONE_R)); break;
+        case 2: h.run(new BulldozeCommand(x, y)); break;
+        case 3: h.run(new PlantTreesCommand([i], 1)); break;
+        case 4: h.run(new EditWaterCommand([i], rng() < 0.5)); break;
+        default: h.undo();
+      }
+      frame();
+      world.grid.markAllDirty();
+      expect(frame(), `after edit ${k}`).toEqual([]);   // looking at every chunk finds nothing more to draw
+    }
   });
 
   it('keeps off-screen changes pending until the chunk is visible', () => {
