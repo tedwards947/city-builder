@@ -808,12 +808,18 @@ describe('the Herculean Games', () => {
     const plain = fillWith(false), ringed = fillWith(true);
     expect([plain.gates, ringed.gates, ringed.stubs]).toEqual([2, 14, 4]);
     expect(ringed.stubCap).toBe(0);
-    expect(reachedGates(w, gamesVenue(w, 'arena')!.gates).size).toBe(10);
+    expect(reachedGates(w, gamesVenue(w, 'arena')!).size).toBe(10);
     expect(plain.fill).toBeGreaterThan(0.9);
     expect(ringed.fill).toBeGreaterThanOrEqual(plain.fill - 0.02);
     // With a station whose walk reaches only that row (and a corner): its walkers still find room there, so the ring
     // costs the station nothing. Leaving the row out altogether took the walk-in from 39% to none in a town like this.
     const station = fillWith(false, true), both = fillWith(true, true);
+    // Only the gates its walkers are linked to count as reached on foot: the 3 nearest the station (walk.gates), so the
+    // cut-off row's fourth tile, in reach but linked to no walker, holds no places (CITY-ONCALL's review of #1162).
+    const tile = (x: number, y: number) => w.grid.idx(x, y), reached = reachedGates(w, gamesVenue(w, 'arena')!);
+    expect([40, 41, 42].every((x) => reached.has(tile(x, 22)))).toBe(true);
+    expect(reached.has(tile(43, 22))).toBe(false);
+    expect(both.fill).toBeGreaterThan(0.97);
     expect(station.walk).toBeGreaterThan(0.2);
     expect(both.walk).toBeGreaterThan(station.walk - 0.05);
     expect(both.jam).toBeLessThan(station.jam + 0.03);
@@ -877,7 +883,7 @@ describe('the Herculean Games', () => {
     expect(w.placeBuilding(4, 6, BUILDING_ARENA)).toBe(true);   // gates on y 10; no homes anywhere
     const gates = gamesVenue(w, 'arena')!.gates;
     expect(gates.length).toBeGreaterThan(0);
-    expect([...reachedGates(w, gates)].sort()).toEqual([...gates].sort());
+    expect([...reachedGates(w, gamesVenue(w, 'arena')!)].sort()).toEqual([...gates].sort());
   });
 
   it('walkers lift only their own venue\'s jam (rule 2 per venue): a station by the pool does nothing for the arena', () => {
