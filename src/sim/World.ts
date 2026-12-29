@@ -131,6 +131,8 @@ export interface Politics {
    * with a cooldown expires. A kind not listed can ask at any time.
    */
   requestNotBefore: Record<string, number>;
+  /** Request kinds the player has asked not to hear about ("Stop asking about this"): never opened until turned back on. */
+  requestsMuted: string[];
   /** Open resident requests (src/sim/requests.ts) and the id the next one gets. */
   requests: OpenRequest[];
   nextRequestId: number;
@@ -481,7 +483,7 @@ export class World {
     this.lotStreak = new Uint8Array(n);
     this.eventStrain = new Uint8Array(n);
     this.eventStuck = new Uint8Array(n);
-    this.politics = { peakPopulation: 0, regen: 0, ordinances: { active: [], suspended: [] }, requestNotBefore: {}, requests: [], nextRequestId: 1 };
+    this.politics = { peakPopulation: 0, regen: 0, ordinances: { active: [], suspended: [] }, requestNotBefore: {}, requestsMuted: [], requests: [], nextRequestId: 1 };
     this.buildings = [];
     this.buildingId = new Uint32Array(n);
     this.buildingRot = new Uint8Array(n);

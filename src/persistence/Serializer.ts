@@ -40,6 +40,12 @@ export interface VibeBootstrapper {
   bootstrapVibes(world: World): void;
 }
 
+/** World.politics without its muted request kinds (written only when there are any, so a city with none saves as before). */
+function withoutMuted(p: World['politics']): Omit<World['politics'], 'requestsMuted'> {
+  const { requestsMuted: _muted, ...rest } = p;
+  return rest;
+}
+
 export function serialize(world: World): WorldSnapshot {
   const l = world.layers;
   const annex = packAnnex(world);
@@ -52,12 +58,13 @@ export function serialize(world: World): WorldSnapshot {
     stats:  { ...world.stats },
     character: { ...world.character },
     politics: {
-      ...world.politics,
+      ...withoutMuted(world.politics),
       ordinances: {
         active: [...world.politics.ordinances.active],
         suspended: [...world.politics.ordinances.suspended],
       },
       requestNotBefore: { ...world.politics.requestNotBefore },
+      ...(world.politics.requestsMuted.length > 0 ? { requestsMuted: [...world.politics.requestsMuted] } : {}),
       requests: world.politics.requests.map(r => ({ ...r, ...(r.homes ? { homes: [...r.homes] } : {}), ...(r.samples ? { samples: [...r.samples] } : {}), ...(r.builtAtOpen ? { builtAtOpen: [...r.builtAtOpen] } : {}) })),
     },
     buildings: world.buildings.map(b => ({ ...b })),
@@ -131,6 +138,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.politics.requests = (requests ?? []).map(r => ({ ...r, needAtOpen: r.needAtOpen ?? NaN, ...(r.homes ? { homes: [...r.homes] } : {}), ...(r.samples ? { samples: [...r.samples] } : {}), ...(r.builtAtOpen ? { builtAtOpen: [...r.builtAtOpen] } : {}) }));
   world.politics.nextRequestId = nextRequestId ?? 1;
   world.politics.requestNotBefore = { ...(snapshot.politics.requestNotBefore ?? {}) };
+  world.politics.requestsMuted = Array.isArray(snapshot.politics.requestsMuted) ? snapshot.politics.requestsMuted.filter((k) => typeof k === 'string') : [];
 
   world.buildings = snapshot.buildings.map(b => ({ ...b }));
   world.markers = cleanMarkers(snapshot.markers, snapshot.width, snapshot.height);

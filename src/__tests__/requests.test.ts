@@ -4,7 +4,7 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ZONE_R, BUILDING_PARK, BUILDING_SCHOOL, TERRAIN_GRASS } from '../sim/constants';
 import { ServiceSystem } from '../sim/systems/ServiceSystem';
-import { REQUEST_KINDS, requestConfig, neighbourhoods, pickRequest, pickRequestSteps, isMet, openRequest, meetRequest, failRequest, neediestFor, requestProgress, planRequest, observeRequests, clusterFor } from '../sim/requests';
+import { REQUEST_KINDS, requestConfig, neighbourhoods, pickRequest, pickRequestSteps, isMet, openRequest, meetRequest, failRequest, neediestFor, requestProgress, planRequest, observeRequests, clusterFor, muteRequestKind, unmuteRequestKind } from '../sim/requests';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { RequestSystem } from '../sim/systems/RequestSystem';
 
@@ -369,7 +369,22 @@ describe('rest after a request closes (requests.cooldown)', () => {
   };
 
   it('ships with a rest for the kind and the neighbourhood after a miss, and for the neighbourhood after it is met', () => {
-    expect(saved.cooldown).toEqual({ kindAfterMiss: 20, cellAfterMiss: 60, cellAfterMet: 30 });
+    // A kind let lapse asks at most twice a year (owner 2026-12-29: "fix the traffic comes up in perpetuity").
+    expect(saved.cooldown).toEqual({ kindAfterMiss: 180, cellAfterMiss: 60, cellAfterMet: 30 });
+  });
+
+  it('with the shipped rests, a kind let lapse is not asked again anywhere for 180 days; one met is asked again elsewhere at once', () => {
+    const w = blighted();
+    Object.assign(cfg, { cooldown: { ...saved.cooldown } });
+    const pick = pickRequest(w, w.rng)!;
+    failRequest(w, openRequest(w, 'blight', pick.area, 10, pick.need));
+    w.tick += 180 * day - 1;
+    expect(sides(w)).toBe('none');
+    w.tick += 1;
+    expect(sides(w)).toBe('left,right');
+    const again = pickRequest(w, w.rng)!, other = again.area.x0 < 12 ? 'right' : 'left';
+    meetRequest(w, openRequest(w, 'blight', again.area, 10, again.need));
+    expect(sides(w)).toBe(other);
   });
 
   it('after a miss the kind rests city-wide, then the neighbourhood that missed rests longer', () => {
@@ -413,6 +428,64 @@ describe('rest after a request closes (requests.cooldown)', () => {
     failRequest(w, openRequest(w, 'blight', pick.area, 10, pick.need));
     expect(w.politics.requestNotBefore).toEqual({});
     expect(sides(w)).toBe('left,right');
+  });
+});
+
+describe('"Stop asking about this" (requestsMuted)', () => {
+  /** Both blocks blighted, parks standing: blight is the only kind any neighbourhood asks for. */
+  function blighted(): World {
+    const w = city();
+    for (const x0 of [1, 13]) for (let x = x0; x < x0 + 3; x++) w.layers.abandoned[5 * 24 + x] = 1;
+    Object.assign(cfg.kinds.blight, { days: 10, penalty: 8, reward: 5 });
+    return w;
+  }
+
+  it('closes every open request of the kind with no penalty and no reward, and none of it is asked again until turned back on', () => {
+    const w = blighted();
+    const pick = pickRequest(w, w.rng)!;
+    const a = openRequest(w, 'blight', pick.area, 10, pick.need);
+    const events: unknown[] = [];
+    w.events.on('requestMuted', (e) => events.push(e));
+    const pc = w.budget.politicalCapital;
+    muteRequestKind(w, 'blight');
+    expect(w.politics.requests).toEqual([]);
+    expect(w.budget.politicalCapital).toBe(pc);
+    expect(events).toEqual([{ kind: 'blight', muted: true, closed: [a.id] }]);
+    expect(w.politics.requestsMuted).toEqual(['blight']);
+    for (let k = 0; k < 20; k++) expect(pickRequest(w, w.rng)).toBeNull();
+    // No rest is left behind: turned back on, it may be asked at once.
+    unmuteRequestKind(w, 'blight');
+    expect(w.politics.requestsMuted).toEqual([]);
+    expect(pickRequest(w, w.rng)?.kind).toBe('blight');
+  });
+
+  it('only the muted kind goes quiet: another kind still asks', () => {
+    const w = blighted();
+    muteRequestKind(w, 'park');
+    const kinds = new Set<string>();
+    for (let k = 0; k < 40; k++) { const p = pickRequest(w, w.rng); if (p) kinds.add(p.kind); }
+    expect([...kinds]).toEqual(['blight']);
+  });
+
+  it('is kept in the save; an older save has none muted, and a city with none writes nothing', () => {
+    const w = blighted();
+    const plain = serialize(w);
+    expect('requestsMuted' in plain.politics).toBe(false);
+    expect(deserialize(plain).politics.requestsMuted).toEqual([]);
+    muteRequestKind(w, 'trafficJam'); muteRequestKind(w, 'blight'); muteRequestKind(w, 'blight');
+    const back = deserialize(serialize(w));
+    expect(back.politics.requestsMuted).toEqual(['blight', 'trafficJam']);
+    expect(pickRequest(back, back.rng)).toBeNull();
+  });
+
+  it('the RequestSystem opens none of a muted kind over a year', () => {
+    const w = blighted();
+    const sys = new RequestSystem();
+    muteRequestKind(w, 'blight');
+    let opened = 0;
+    w.events.on('requestOpened', () => opened++);
+    runDays(w, sys, 360);
+    expect(opened).toBe(0);
   });
 });
 

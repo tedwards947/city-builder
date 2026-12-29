@@ -110,6 +110,8 @@ export interface WorldSnapshot {
     nextRequestId?: number;
     /** Added without a version bump: missing in older saves, where every kind may ask. */
     requestNotBefore?: Record<string, number>;
+    /** Added without a version bump: the request kinds the player muted (missing or empty: none). */
+    requestsMuted?: string[];
   };
   buildings: { tx: number; ty: number; kind: number; rot?: number }[];
   /** Added without a version bump: written only when the city has markers (sim/markers.ts). */

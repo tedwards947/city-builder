@@ -97,6 +97,7 @@ import { UnlockNews, unlockText, type Unlock } from './ui/unlockNews';
 import { OrdinancePanel, ordinancesShown } from './ui/OrdinancePanel';
 import { RequestFeedback, requestText } from './ui/RequestFeedback';
 import { RequestLog, requestLogState } from './ui/RequestLog';
+import { muteRequestKind, unmuteRequestKind } from './sim/requests';
 import { anyEventCardShown, eventCards, eventWarning, eventCardsSig, eventResult, eventUi, heldKeyFor, type EventHost } from './ui/events';
 import { undoDraft, draftPoints, drawnRoute } from './sim/marathonDraw';
 import { finishTile } from './sim/marathon';
@@ -970,6 +971,7 @@ function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & C
 toastPanel.onGo = focusArea;
 onCityChange(() => { arrival = null; });   // the place jumped to is in the old city
 const requestLog = new RequestLog(document.getElementById('game')!, () => state.world, (req) => focusArea(req));
+requestLog.onMute = (kind, mute) => { state.scheduler.finishTick(); (mute ? muteRequestKind : unmuteRequestKind)(state.world, kind); };
 // The big events' cards in the quest log (ui/events).
 const eventHost: EventHost = {
   bid: (kind, choice) => { state.scheduler.finishTick(); bidBigEvent(state.world, kind, choice); },

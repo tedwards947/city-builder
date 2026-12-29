@@ -660,6 +660,7 @@ export function* pickRequestSteps(world: World, rng: () => number, all: () => Re
     const n = kinds[k.id];
     if (!n || n.days <= 0 || (k.cityWide && open.some((r) => r.kind === k.id))) continue;
     if (world.tick < (world.politics.requestNotBefore[k.id] ?? 0) || (k.canAsk && !k.canAsk(world))) continue;
+    if (world.politics.requestsMuted.includes(k.id)) continue;   // the player asked not to hear about it
     yield;
     const needs: number[] = new Array(areas.length);
     for (let j = 0; j < areas.length; j++) {
@@ -755,6 +756,27 @@ export function requestBuilding(kind: string): number | undefined {
 export function takeBackReward(world: World, kind: string, reward: number): void {
   if (reward > 0) changePc(world, -reward, 'requestMet');
   if (requestConfig().kinds[kind]?.once) delete world.politics.requestNotBefore[kind];
+}
+
+/**
+ * "Stop asking about this" (owner 2026-12-29): the player mutes `kind`. Every open request of it closes with no penalty
+ * and no reward (so muting is never a way to earn), and none opens again until unmuteRequestKind. Its rests are left
+ * as they were: turned back on, it may ask at once unless a rest from before is still running.
+ */
+export function muteRequestKind(world: World, kind: string): void {
+  const m = world.politics.requestsMuted;
+  if (!m.includes(kind)) { m.push(kind); m.sort(); }
+  const closed: number[] = [];
+  for (const r of [...world.politics.requests]) if (r.kind === kind && close(world, r)) closed.push(r.id);
+  world.events.emit('requestMuted', { kind, muted: true, closed });
+}
+
+/** Turn a muted request kind back on: it may be asked again from the next pick. */
+export function unmuteRequestKind(world: World, kind: string): void {
+  const m = world.politics.requestsMuted, k = m.indexOf(kind);
+  if (k < 0) return;
+  m.splice(k, 1);
+  world.events.emit('requestMuted', { kind, muted: false, closed: [] });
 }
 
 /** Close an open request as missed, charging its penalty (never into debt). */

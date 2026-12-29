@@ -1,7 +1,9 @@
 // The quest log: a panel listing the resident requests that are open, opened
 // from its own toolbar tile (which carries a count). Each row says what is
 // wanted, roughly where, how long is left, what it is worth, and how far
-// along it is, and has a button that moves the camera there.
+// along it is, and has a button that moves the camera there and one that
+// stops that kind being asked ("Stop asking"; owner 2026-12-29). The kinds
+// stopped are listed in one line at the foot, each a button to ask again.
 
 import type { World } from '../sim/World';
 import type { OpenRequest } from '../sim/requests';
@@ -35,6 +37,8 @@ export class RequestLog {
   private readonly root: HTMLElement;
   private readonly getWorld: () => World;
   private readonly onShow: (req: OpenRequest) => void;
+  /** Mute (true) or unmute a request kind (main.ts: sim/requests.ts muteRequestKind / unmuteRequestKind). */
+  onMute: (kind: string, mute: boolean) => void = () => {};
   private visible = false;
   private drawn = '';
   /** A card above the requests (the county fair's, ui/FairCard.ts; set by main.ts), or null. */
@@ -75,7 +79,8 @@ export class RequestLog {
       return { req, days: daysLeft(req.deadlineTick, world.tick), view: progressView(world, req) };
     });
     const extraSig = this.extraCard?.sig(world) ?? '';
-    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (extraSig ? `|x:${extraSig}` : '');
+    const muted = world.politics.requestsMuted;
+    const sig = rows.map(r => `${r.req.id}:${r.days}:${r.view.text}`).join('|') + (extraSig ? `|x:${extraSig}` : '') + `|m:${muted.join(',')}`;
     if (sig === this.drawn) return;
     this.drawn = sig;
 
@@ -85,16 +90,30 @@ export class RequestLog {
     this.root.append(head);
     const extra = this.extraCard?.card(world) ?? null;
     if (extra) this.root.append(extra);
-    if (rows.length === 0 && extra) return;
-    if (rows.length === 0) {
+    if (rows.length === 0 && !extra) {
       const empty = el('div', 'rq-empty', t('ui.requests.none'));
       empty.append(el('small', '', t('ui.requests.noneNote')));
       this.root.append(empty);
-      return;
+    } else if (rows.length > 0) {
+      const list = el('div', 'ord-list');
+      for (const { req, days, view } of rows) list.append(this.row(world, req, days, view));
+      this.root.append(list);
     }
-    const list = el('div', 'ord-list');
-    for (const { req, days, view } of rows) list.append(this.row(world, req, days, view));
-    this.root.append(list);
+    if (muted.length) this.root.append(this.mutedLine(muted));
+  }
+
+  /** "Not asking about: Fix the traffic · A park": each a button that asks again. */
+  private mutedLine(muted: readonly string[]): HTMLElement {
+    const line = el('div', 'rq-muted');
+    line.append(el('span', '', t('ui.requests.muted')));
+    for (const kind of muted) {
+      const b = el('button', 'rq-unmute', kindName(kind));
+      b.type = 'button';
+      b.title = t('ui.requests.unmuteTitle');
+      b.addEventListener('click', () => this.onMute(kind, false));
+      line.append(b);
+    }
+    return line;
   }
 
   private row(world: World, req: OpenRequest, days: number, view: ProgressView): HTMLElement {
@@ -136,7 +155,11 @@ export class RequestLog {
     const show = el('button', 'rq-show', t('ui.requests.show'));
     show.type = 'button';
     show.addEventListener('click', () => this.onShow(req));
-    right.append(show);
+    const mute = el('button', 'rq-mute', t('ui.requests.mute'));
+    mute.type = 'button';
+    mute.title = t('ui.requests.muteTitle');
+    mute.addEventListener('click', () => this.onMute(req.kind, true));
+    right.append(show, mute);
 
     row.append(icon, text, right);
     return row;
