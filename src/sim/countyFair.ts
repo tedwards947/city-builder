@@ -51,7 +51,17 @@ export const COUNTY_FAIR = {
   seatsShare: 0.81 * Math.pow(235_000, 0.59 - 1),
   /** Day 1's places by the curve alone (the rule before 2026-12-26), for a fair bid before then (BigEventState.crowdRule). */
   seatsMinBefore: 300,
-  daySizes: [1, 1.5, 2],
+  /**
+   * Rule 2 (DRAFT for the owner, 2026-12-29: "its way too intense lol... it's a county fair"): past `crowdKnee`
+   * residents the places grow as (population / crowdKnee)^crowdPower, not in proportion. About 430 on day 1 at 184k
+   * (the rule before: 964), 368 at 126k (643); unchanged up to 50k. On the owner's 184k, the rail city and a 126k city
+   * (Balance Lab): gold at a decent site; bronze or silver at a careless one, where one new street in lifts it a medal.
+   */
+  crowdKnee: 50_000,
+  crowdPower: 0.4,
+  /** Each day's size × day 1: a gentle rise (rule 2); a fair bid before it keeps `daySizesBefore`. */
+  daySizes: [1, 1.25, 1.5],
+  daySizesBefore: [1, 1.5, 2],
   /** About this many set out for each place (the rest stay home instead of filling the streets). */
   wantShare: 1.1,
   /** The most a home sends, × the stadium's fans a level (a small city's fair may come in under its places). */
@@ -63,13 +73,27 @@ export const COUNTY_FAIR = {
 
 const F = COUNTY_FAIR;
 
+/** The crowd rule a fair is bid under now (BigEventState.crowdRule): 2, the knee. */
+export const FAIR_CROWD_RULE = 2;
+
 /**
- * Day 1's places for a city of `pop`: in proportion to the city up to the curve (COUNTY_FAIR.seatsShare). `before`:
- * the curve alone, for a fair bid before the rule (it keeps the crowd it was bid with).
+ * Day 1's places for a city of `pop` under crowd `rule` (BigEventState.crowdRule; a fair keeps the rule it was bid
+ * with): 2, in proportion to the city up to the curve and crowdKnee residents, then growing as (pop / crowdKnee)^
+ * crowdPower; 1, in proportion up to the curve (2026-12-26); 0, the curve alone (a fair bid before that, which has
+ * no crowdRule).
  */
-export function fairSeats(pop: number, before = false): number {
-  const p = Math.max(0, pop), curve = F.seatsScale * Math.pow(p, F.seatsPower);
-  return before ? Math.max(F.seatsMinBefore, Math.round(curve)) : Math.max(F.seatsMin, Math.round(Math.min(curve, F.seatsShare * p)));
+export function fairSeats(pop: number, rule: number = FAIR_CROWD_RULE): number {
+  const p = Math.max(0, pop), curve = (q: number) => F.seatsScale * Math.pow(q, F.seatsPower);
+  if (rule < 1) return Math.max(F.seatsMinBefore, Math.round(curve(p)));
+  const share = (q: number) => Math.min(curve(q), F.seatsShare * q);
+  if (rule < 2 || p <= F.crowdKnee) return Math.max(F.seatsMin, Math.round(share(p)));
+  return Math.max(F.seatsMin, Math.round(share(F.crowdKnee) * Math.pow(p / F.crowdKnee, F.crowdPower)));
+}
+
+/** The crowd rule the fair under way or being prepared was bid with (0: one bid before any rule); the rule now when none is. */
+function ruleOf(world: World): number {
+  const e = world.bigEvent;
+  return e?.kind === 'fair' && e.phase !== 'done' ? e.crowdRule ?? 0 : FAIR_CROWD_RULE;
 }
 
 export const FAIR_DEF: BigEventDef = {
@@ -81,10 +105,11 @@ export const FAIR_DEF: BigEventDef = {
   repeatDays: F.repeatDays,
   repeatPcMult: F.repeatPcMult,
   sessions: Array.from({ length: F.days }, (_, k) => ({ ticks: F.dayTicks, ramp: F.ramp, drain: F.drain, size: F.daySizes[k] ?? 1 })),
+  sessionSize: (world, k) => (ruleOf(world) >= 2 ? F.daySizes : F.daySizesBefore)[k] ?? 1,
   breakTicks: F.breakTicks,
   venueKinds: [BUILDING_FAIRGROUND],
-  seats: (world) => fairSeats(world.stats.population, world.bigEvent?.kind === 'fair' && world.bigEvent.crowdRule === undefined),
-  onBid: (_world, state) => { state.crowdRule = 1; return true; },
+  seats: (world) => fairSeats(world.stats.population, ruleOf(world)),
+  onBid: (_world, state) => { state.crowdRule = FAIR_CROWD_RULE; return true; },
   wantShare: F.wantShare,
   fanScale: F.fanScale,
   touristFans: F.touristFans,

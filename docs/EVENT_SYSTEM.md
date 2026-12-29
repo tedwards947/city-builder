@@ -188,6 +188,30 @@ What it shows:
   - In the 154k city the careless site is beside two cross stations (90% walk in, gold). The "decent" one is not, and its highway jams (86%).
   - Engine is running this on the owner's 235k save before it's merged.
 
+## County fair: a smaller crowd in big cities (DRAFT, 2026-12-29)
+The owner, on the live fair: "its way too intense lol... my streets are hella jammed and its a county fair; it doesn't match expectations IRL; such an event wouldn't need 2 train stations and multiple highways". At 184k, day 3 had about 1,900 places, more than an ordinary Games session there (about 1,650).
+
+**Rule 2 (`crowdRule` 2, stamped at the bid):**
+- Up to 50k (`crowdKnee`) day 1 is as before.
+- Past 50k it grows as (population / 50k)^0.4 (`crowdPower`): about 330 at 100k, 370 at 126k, 430 at 184k and 470 at 235k. Before, it was 510, 640, 935 and 1,200.
+- The days are 1×, 1.25×, 1.5× (they were 1×, 1.5×, 2×). So the fair's busiest day is never bigger than the marathon's first wave, and at 184k (about 650) it's two fifths of a Games session.
+- A fair bid before rule 2 keeps its crowd and its days (`sessionSize`).
+
+**Balance Lab, whole fairs, as built:**
+
+| City | Site | Before (day 1 places, medal) | Rule 2 | Careless + one fix, rule 2 |
+|---|---|---|---|---|
+| 25k town | decent | 132, silver (bronze day 3) | 132, silver | — |
+| 25k town | careless | bronze | bronze | bronze: its roads are 46% over capacity city-wide before the fair |
+| 126k (no rail) | decent | 643, silver (bronze day 3) | 368, gold | — |
+| 126k | careless | bronze | silver | silver (a new street, $10, or widening, $400) |
+| Rail city 123k | decent | 628, silver | 365, gold | — |
+| Rail city | careless | bronze | bronze | silver (a new street in, 1 tile, $10; or 7 streets widened, $280) |
+| Owner's 184k | decent | 964, silver (bronze day 3) | 433, gold | — |
+| Owner's 184k | careless | bronze | bronze | silver (a new street in, $10; or 7 streets widened, $280) |
+
+Roads over capacity city-wide during the fair fell from 1.8–2.7% to 1.2–1.7% on the big cities. Nothing here needs a station or a highway.
+
 ## The marathon, part 1: routes, the closure and the holds (ENG3, 2026-12-26)
 *Live for every player from 50k since 2026-12-27 (it was debug only until then). Spectators, scoring and the scoreboard come in part 2; tuning in part 3. Design: [MARATHON_DESIGN.md](MARATHON_DESIGN.md).*
 

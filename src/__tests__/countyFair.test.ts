@@ -8,7 +8,7 @@ import { BUILDING_FAIRGROUND, BUILDING_PARK, ROAD_STREET, ROAD_HIGHWAY, ZONE_R }
 import { BALANCE } from '../data/balance';
 import { COUNTY_FAIR, FAIR_DEF, fairSiteOpen, fairSeats } from '../sim/countyFair';
 import { serialize, deserialize } from '../persistence/Serializer';
-import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigEventTargets, readyToStart, bigSessionOn, visitorsIn, bigEventLift, sessionMedal, cleanLoadedBigEvent } from '../sim/bigEvents';
+import { registerBigEvent, bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, bigEventTargets, readyToStart, bigSessionOn, visitorsIn, bigEventLift, sessionMedal, cleanLoadedBigEvent, sessionSize, sessionSeats } from '../sim/bigEvents';
 import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
@@ -138,21 +138,28 @@ describe('county fair', () => {
     expect(w.bigEvent!.phase).toBe('done');
     expect(w.bigEvent!.medal).toBe('gold');
     expect(w.bigEvent!.pcReward).toBeCloseTo(0.3 * pcCap(w), 0);
-    // Each day bigger than the last (the owner, 2026-12-25: "i mostly just watched"): 1×, 1.5×, 2× the first day's places.
+    // Each day bigger than the last (the owner, 2026-12-25: "i mostly just watched"), gently (2026-12-29: "its way too
+    // intense"): 1×, 1.25×, 1.5× the first day's places.
     const seats = w.bigEvent!.tallies.map((t) => t.seats);
-    expect(seats[1] / seats[0]).toBeCloseTo(1.5, 1);
-    expect(seats[2] / seats[0]).toBeCloseTo(2, 1);
+    expect(seats[1] / seats[0]).toBeCloseTo(1.25, 1);
+    expect(seats[2] / seats[0]).toBeCloseTo(1.5, 1);
     expect(seats[0]).toBe(FAIR_DEF.seats(w));
   });
 
-  it('day 1 is in proportion to the city up to the curve: about 1,200 at 235k (unchanged), about 200 at 40k, 100 at 20k', () => {
+  it('day 1 is in proportion to the city up to 50k (about 200 at 40k, 100 at 20k), then grows slowly: about 430 at 184k', () => {
     town(1);
     const at = (pop: number) => { w.stats.population = pop; return FAIR_DEF.seats(w); };
-    expect(at(235_000)).toBe(Math.round(COUNTY_FAIR.seatsScale * Math.pow(235_000, COUNTY_FAIR.seatsPower)));
-    expect(at(400_000)).toBe(Math.round(COUNTY_FAIR.seatsScale * Math.pow(400_000, COUNTY_FAIR.seatsPower)));
     expect(at(40_000)).toBeGreaterThan(180); expect(at(40_000)).toBeLessThan(230);
     expect(at(20_000)).toBeGreaterThan(90); expect(at(20_000)).toBeLessThan(115);
     expect(at(1000)).toBe(COUNTY_FAIR.seatsMin);
+    // Up to the knee as rule 1; past it (pop / knee)^power.
+    for (const p of [20_000, 40_000, 50_000]) expect(at(p)).toBe(fairSeats(p, 1));
+    expect(at(184_000)).toBeGreaterThan(400); expect(at(184_000)).toBeLessThan(460);   // rule 1: about 935
+    expect(at(184_000)).toBeLessThan(0.5 * fairSeats(184_000, 1));
+    expect(at(126_000)).toBeLessThan(0.6 * fairSeats(126_000, 1));
+    expect(at(400_000)).toBeGreaterThan(at(235_000));                               // still growing, slowly
+    // Rule 1, for a fair bid under it: about 1,200 at 235k.
+    expect(fairSeats(235_000, 1)).toBe(Math.round(COUNTY_FAIR.seatsScale * Math.pow(235_000, COUNTY_FAIR.seatsPower)));
   });
 
   it('a fair bid before the rule keeps the crowd it was bid with; one bid now is stamped', () => {
@@ -160,14 +167,27 @@ describe('county fair', () => {
     w.stats.population = 40_000;
     const now = FAIR_DEF.seats(w);
     expect(bidBigEvent(w, 'fair')).toBe(true);
-    expect(w.bigEvent!.crowdRule).toBe(1);
+    expect(w.bigEvent!.crowdRule).toBe(2);
     expect(FAIR_DEF.seats(w)).toBe(now);
     delete w.bigEvent!.crowdRule;                                        // as in a save from before the rule
-    expect(FAIR_DEF.seats(w)).toBe(fairSeats(40_000, true));
-    expect(fairSeats(40_000, true)).toBeGreaterThan(380);                // the curve alone: about 420
+    expect(FAIR_DEF.seats(w)).toBe(fairSeats(40_000, 0));
+    expect(fairSeats(40_000, 0)).toBeGreaterThan(380);                // the curve alone: about 420
     const back = deserialize(serialize(w));
     expect(back.bigEvent!.crowdRule).toBeUndefined();
-    expect(FAIR_DEF.seats(back)).toBe(fairSeats(40_000, true));
+    expect(FAIR_DEF.seats(back)).toBe(fairSeats(40_000, 0));
+  });
+
+  it('a fair bid under rule 1 keeps its crowd and its days (1, 1.5, 2) across a save; one bid now has rule 2\'s', () => {
+    town(1);
+    w.stats.population = 184_000;
+    expect(bidBigEvent(w, 'fair')).toBe(true);
+    expect([0, 1, 2].map((k) => sessionSize(w, FAIR_DEF, k))).toEqual([1, 1.25, 1.5]);
+    w.bigEvent!.crowdRule = 1;                                           // as in a save from before rule 2
+    const back = deserialize(serialize(w));
+    expect(back.bigEvent!.crowdRule).toBe(1);
+    expect(FAIR_DEF.seats(back)).toBe(fairSeats(184_000, 1));
+    expect([0, 1, 2].map((k) => sessionSize(back, FAIR_DEF, k))).toEqual([1, 1.5, 2]);
+    expect(sessionSeats(back, FAIR_DEF, 2)).toBe(Math.round(2 * fairSeats(184_000, 1)));
   });
 
   // Engine on the owner's 235k city: visitors came by highway, and the jam score read 0% with the highway at 13× capacity.
