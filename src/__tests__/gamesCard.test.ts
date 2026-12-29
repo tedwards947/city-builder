@@ -323,3 +323,14 @@ describe('the Games card', () => {
     }
   });
 });
+
+describe('the Games card: where the crowd goes', () => {
+  it('lists three venues with a comma and one "and"', () => {
+    const w = landWorld(64);
+    w.stats.population = 120_000;
+    const k = BALANCE.games.sessions.findIndex((x) => x.key === 'finals');
+    const done = tally({ crowd: 100, jammed: 0, fill: 1 }, 'gold');
+    w.bigEvent = { ...preparing(), phase: 'running', session: k, nextStart: w.tick + 100, missing: [], tallies: [...Array(k).fill(done), { ...done, start: -1, medal: null }] };
+    expect(gamesView(w)!.lines.map((l) => l.text).join('\n')).toContain('At the Stadium, Aquatics center and Arena:');
+  });
+});

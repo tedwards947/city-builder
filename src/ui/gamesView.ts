@@ -366,7 +366,7 @@ export function gamesView(world: World): GamesView | null {
 
   // A break (or the wait for the opening): what comes next, the one thing to do about it, then how the last one went.
   const wait = realSeconds(e.nextStart - world.tick);
-  const where = sessionVenues(world, k).map((x) => venueName(x.v)).join(t('ui.games.and'));
+  const where = listOf(sessionVenues(world, k).map((x) => venueName(x.v)));
   const next = wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : wait === 0 && gamePaused() ? t('ui.games.unpause', { name: sessionName(k) }) : t('ui.games.next', { name: sessionName(k), s: wait });
   const lines: GamesText[] = [{ text: next, lead: true }];
   if (where) lines.push(line(t('ui.games.where', { venues: where, n: num(sessionSeats(world, def, k)) })));
