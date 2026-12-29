@@ -981,7 +981,7 @@ export const ja: DeepPartial<TranslationSchema> = {
         outOfReach: { park: "範囲内に公園がありません", police: "範囲内に警察署がありません", fire: "範囲内に消防署がありません", school: "範囲内に学校がありません", hospital: "範囲内に病院がありません" },
       },
       show: "地図で表示",
-      mute: "今後は要望しない",
+      mute: "要望を止める",
       muteTitle: "住民はこの種類の要望を出さなくなります。政治資本は増えも減りもしません。このパネルの下でいつでも元に戻せます。",
       muted: "要望を止めているもの：",
       unmuteTitle: "住民がまたこの要望を出せるようにする",
