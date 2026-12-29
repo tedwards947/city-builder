@@ -7,7 +7,7 @@
 
 import type { World } from '../sim/World';
 import type { OpenRequest } from '../sim/requests';
-import { requestConfig } from '../sim/requests';
+import { requestConfig, REQUEST_KINDS } from '../sim/requests';
 import { drawRequestBadge, timeLeft, REQUEST_BADGE_R } from '../render/clay/requestBadges';
 import { t } from '../i18n';
 import { pcDelta } from './pcFormat';
@@ -99,7 +99,9 @@ export class RequestLog {
       for (const { req, days, view } of rows) list.append(this.row(world, req, days, view));
       this.root.append(list);
     }
-    if (muted.length) this.root.append(this.mutedLine(muted));
+    // A kind this build doesn't know (a save from a later one) stays muted in the save but isn't shown: it has no name.
+    const shown = muted.filter((k) => REQUEST_KINDS.some((r) => r.id === k));
+    if (shown.length) this.root.append(this.mutedLine(shown));
   }
 
   /** "Not asking about: Fix the traffic · A park": each a button that asks again. */
