@@ -82,6 +82,7 @@ export function gamesCard(world: World, act: (a: GamesAct) => void): HTMLElement
   for (const l of v.after ?? []) line(text, l);
   if (v.time) right.append(el('span', 'rq-days' + (v.soon ? ' soon' : ''), v.time));
   if (v.button) right.append(button(v.button));
+  for (const b of v.shows ?? []) right.append(button(b));
   if (v.note) right.append(el('small', '', v.note));
   row.append(text, right);
   return row;

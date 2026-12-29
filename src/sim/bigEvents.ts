@@ -861,12 +861,16 @@ export function tickBigEvents(world: World): void {
   }
 }
 
-/** While running, no stadium game starts: one due before the end waits until a quarter of a gap after it. */
+/**
+ * While running, no stadium game starts: one due before the end waits until a quarter of a gap after it. After the
+ * Games, one due within that quarter gap waits too, so the closing is not followed by a kick-off at once.
+ */
 function holdStadium(world: World, def: BigEventDef): void {
   const clock = world.eventClock;
   if (!clock || eventOn(world)) return;
   const end = runEndTick(world, def);
-  if (clock.start < end) clock.start = end + Math.round(BALANCE.leisure.event.gapMin / 4);
+  const back = end + Math.round(BALANCE.leisure.event.gapMin / 4);
+  if (clock.start < (def.kind === 'games' ? back : end)) clock.start = back;
 }
 
 // ── Rewards ──────────────────────────────────────────────────────────────────

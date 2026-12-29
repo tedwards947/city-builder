@@ -76,6 +76,8 @@ export interface GamesView {
   time?: string;
   soon?: boolean;
   button?: GamesButton;
+  /** A break: a Show button for each venue of the next session (while one runs, each venue's column has its own). */
+  shows?: GamesButton[];
   note?: string;
 }
 
@@ -374,10 +376,10 @@ export function gamesView(world: World): GamesView | null {
   const cut = e.tallies[k - 1];
   if (cut && tallyStuck(cut) > G.medals.gold.stuck && cutOffMean(cut) >= 0.5 * tallyStuck(cut)) lines.push({ text: '⚠ ' + t('ui.games.warn.cutOff'), warn: true });
   // No hint of what to fix (the owner, 2026-12-28: hard, and people may fail and try again): the results say why.
-  const at = sessionVenues(world, k)[0];
   // The last break: what the village will be short of once it is homes.
   const short = k === of - 1 ? villageNeeds(world)?.short ?? [] : [];
   if (short.length) lines.push(line(t('ui.games.village.willNeed', { what: listOf(short.map((n) => t('ui.games.need.' + n))) })));
-  // With nothing to fix, the button goes to where the crowd is headed next.
-  return { lines, checks: monumentRow(world), split: splitView(world, e.tallies, k), after: [...rows(e), bestLine(judged, of)], button: at ? showVenue(world, at.v) : undefined };
+  // A button for each place the crowd is headed next.
+  const shows = sessionVenues(world, k).map((x) => showVenue(world, x.v)).filter((b): b is GamesButton => b !== undefined);
+  return { lines, checks: monumentRow(world), split: splitView(world, e.tallies, k), after: [...rows(e), bestLine(judged, of)], shows };
 }

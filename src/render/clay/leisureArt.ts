@@ -136,7 +136,7 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
   if (!status) return true;
   const frac = tickFraction(tick, now), sec = now / 1000, played = gameClock(now, speed);
   const gameOn = status.eventToday;
-  const setUp = !gameOn && status.stage === 'waiting' && status.ticksToEvent <= SETUP_TICKS;
+  const setUp = !gameOn && !status.suspended && status.stage === 'waiting' && status.ticksToEvent <= SETUP_TICKS;
   // Trucks, lights and the bobbing pin move; otherwise only the countdown's words change, once a second.
   drawSeatedFans(ctx, sprite, L, T, side, tile, status, played);
   noteMotion(gameOn || setUp ? MOTION_FPS : status.connected ? LABEL_FPS : 0);
@@ -170,7 +170,8 @@ export function drawLeisureBuilding(ctx: CanvasRenderingContext2D, kind: number,
     const progress = gameOn ? Math.min(1, status.phase + frac * (1 - status.phase) / Math.max(1, status.ticksLeft)) : -1;
     // Kept and drawn later (drawLeisurePins), over everything that stands: the pin floats above the bowl, and a
     // freeway deck or a train over the road in front was drawn over it (owner, 2026-12-09).
-    pendingPin = { x: X(0.5), y: Y(1.08), tile, label: stadiumPinLabel(status), gameOn, sec, progress };
+    // No sign at all while the Games suspend the league: not a countdown, and not "Game on!" over their own sessions.
+    if (!status.suspended) pendingPin = { x: X(0.5), y: Y(1.08), tile, label: stadiumPinLabel(status), gameOn, sec, progress };
   }
   return true;
 }
