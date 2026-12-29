@@ -33,6 +33,7 @@ import { trafficVolume, roadCapacity, railLoad, setWalkVenues, setRetryReachUnco
 import { setAttractionClosed } from './leisureTraffic';
 import { hasPlatforms, platformLevel, shapeRoles, stationPlatform } from './buildingShapes';
 import { gamesVillage, openVillage, villageNeeds } from './gamesVenues';
+import { fillRoadNetworks } from './roadNets';
 import { eventSeats } from './eventDays';
 import {
   registerBigEvent, bigEventDebug, bigSessionOn, sessionIntensity, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
@@ -236,7 +237,8 @@ function doorShares(world: World, list: readonly number[]): number[] {
   const out: number[] = [];
   const walkAt = world.traffic?.rail.eventWalkAt, seats = gamesSeats(world) * (G.sessions[currentSession(world)]?.size ?? 1);
   for (const { v, share } of sessionVenues(world, currentSession(world))) {
-    const gates = gamesVenue(world, v)?.gates ?? [], open = reachedGates(world, gates), drive = drivenGates(world, gates);
+    const site = gamesVenue(world, v), gates = site?.gates ?? [];
+    const open = site ? reachedGates(world, site) : new Set<number>(), drive = drivenGates(world, gates);
     // A gate only walkers reach holds what its walkers used last pass, with room to spare (WALK_ROOM, at least
     // WALK_FLOOR of an equal share); the rest go to the gates drivers reach. Before any traffic pass, or with no gate
     // driven to, equal shares.
@@ -262,8 +264,7 @@ const WALK_ROOM = 1.1, WALK_FLOOR = 0.25;
 
 /** The gates of `gates` on a piece of road some home drives from (reachedGates' drivers). */
 function drivenGates(world: World, gates: readonly number[]): Set<number> {
-  reachedGates(world, gates);
-  const { piece } = roadPieces(world), c = homePieceCache.get(world)!;
+  const { piece } = roadPieces(world), c = gateCache(world);
   return new Set(gates.filter((g) => c.pieces.has(piece[g])));
 }
 
@@ -276,20 +277,43 @@ const homePieceCache = new WeakMap<World, { key: string; pieces: Set<number>; st
  * station's walkers whose walk reaches only such a row must still find room there (leaving them out took a test town
  * from 39% walking in to none). All of them where none is reached (a venue on a road island, filled by train).
  */
-export function reachedGates(world: World, gates: readonly number[]): Set<number> {
-  const { piece } = roadPieces(world), key = `${world.layoutKey}|${world.growthKey()}|${world.railVersion}`, W = world.grid.width;
+export function reachedGates(world: World, site: { tiles: readonly number[]; gates: readonly number[] }): Set<number> {
+  const { piece } = roadPieces(world), c = gateCache(world), { gates } = site;
+  const onFoot = walkedGates(world, site, c.stations);
+  const open = new Set(gates.filter((g) => c.pieces.has(piece[g]) || onFoot.has(g)));
+  return open.size > 0 ? open : new Set(gates);
+}
+
+/** The road pieces some home drives from, and the stations' anchors; kept per layout, growth and rail. */
+function gateCache(world: World): { pieces: Set<number>; stations: number[] } {
+  const key = `${world.layoutKey}|${world.growthKey()}|${world.railVersion}`, W = world.grid.width;
   let c = homePieceCache.get(world);
   if (!c || c.key !== key) {
-    const pieces = new Set<number>();
+    const { piece } = roadPieces(world), pieces = new Set<number>();
     eachHome(world, (i) => { const p = homePiece(world, piece, i); if (p > 0) pieces.add(p); });
     const stations = world.buildings.filter((b) => hasPlatforms(b.kind) || stationPlatform(b.kind, 0).length > 0).map((b) => b.ty * W + b.tx);
     c = { key, pieces, stations };
     homePieceCache.set(world, c);
   }
-  const walk = BALANCE.leisure.event.walk.tiles, cc = c;
-  const onFoot = (g: number) => cc.stations.some((s) => Math.abs(s % W - g % W) + Math.abs(Math.floor(s / W) - Math.floor(g / W)) <= walk);
-  const open = new Set(gates.filter((g) => cc.pieces.has(piece[g]) || onFoot(g)));
-  return open.size > 0 ? open : new Set(gates);
+  return c;
+}
+
+/**
+ * The gates walkers from a station come in at: as TransitSystem links the walk in, a station within walk.tiles of the
+ * venue's tiles walks to its walk.gates nearest gates (CITY-ONCALL's review of #1162: counting every gate within reach
+ * of a station gave one that no walker reaches a share of the places).
+ */
+function walkedGates(world: World, site: { tiles: readonly number[]; gates: readonly number[] }, stations: readonly number[]): Set<number> {
+  const W = world.grid.width, walk = BALANCE.leisure.event.walk, out = new Set<number>();
+  for (const s of stations) {
+    const sx = s % W, sy = (s - sx) / W;
+    let d = Infinity;
+    for (const t of site.tiles) { const tx = t % W, ty = (t - tx) / W; d = Math.min(d, Math.abs(tx - sx) + Math.abs(ty - sy)); }
+    if (!(d <= walk.tiles)) continue;
+    const away = (g: number): number => Math.abs(g % W - sx) + Math.abs(((g / W) | 0) - sy);
+    for (const g of [...site.gates].sort((a, b) => away(a) - away(b) || a - b).slice(0, Math.max(1, walk.gates))) out.add(g);
+  }
+  return out;
 }
 
 /**
@@ -478,24 +502,18 @@ export function extraStranded(t: SessionTally): number {
 }
 
 const pieceCache = new WeakMap<World, { key: number; piece: Int32Array; count: number }>();
-/** Each road tile's piece of road (connected road tiles; 0 off the roads), worked out from the roads themselves and kept per World.layoutKey. */
+/**
+ * Each road tile's piece of road (0 off the roads): road tiles joined to each other, or by a freeway through its
+ * interchange pieces (sim/roadNets.ts, as cars go: a road under or beside a deck is not joined to it). Worked out from
+ * the roads themselves, not layers.roadNet (a tick behind an edit, and absent where only traffic runs), and kept per
+ * World.layoutKey. Before freeways joined here, a venue or homes reached only by freeway (the owner's 184k: its
+ * stadium's island, joined by one freeway ramp) read as cut off from the city.
+ */
 function roadPieces(world: World): { piece: Int32Array; count: number } {
   const key = world.layoutKey, c = pieceCache.get(world);
   if (c && c.key === key) return c;
-  const rc = world.layers.roadClass, { width, height } = world.grid;
-  const piece = new Int32Array(width * height), stack: number[] = [];
-  let count = 0;
-  for (let i = 0; i < rc.length; i++) {
-    if (rc[i] === 0 || piece[i] !== 0) continue;
-    piece[i] = ++count; stack.push(i);
-    while (stack.length) {
-      const t = stack.pop()!, x = t % width;
-      if (x > 0 && rc[t - 1] !== 0 && piece[t - 1] === 0) { piece[t - 1] = count; stack.push(t - 1); }
-      if (x < width - 1 && rc[t + 1] !== 0 && piece[t + 1] === 0) { piece[t + 1] = count; stack.push(t + 1); }
-      if (t >= width && rc[t - width] !== 0 && piece[t - width] === 0) { piece[t - width] = count; stack.push(t - width); }
-      if (t < width * (height - 1) && rc[t + width] !== 0 && piece[t + width] === 0) { piece[t + width] = count; stack.push(t + width); }
-    }
-  }
+  const piece = new Int32Array(world.grid.width * world.grid.height);
+  const count = fillRoadNetworks(world, piece, false);
   const out = { key, piece, count };
   pieceCache.set(world, out);
   return out;
