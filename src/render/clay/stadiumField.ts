@@ -26,6 +26,9 @@ export function gameClock(now: number, speed: number): number {
   return clock.sec;
 }
 
+/** The same clock read without moving it on, for the sounds (audio/). */
+export const gameClockNow = (): number => clock.sec;
+
 type Mode = 'off' | 'walk' | 'set' | 'play' | 'leave';
 const WAIT = 0.7, LEAVE = 5;
 

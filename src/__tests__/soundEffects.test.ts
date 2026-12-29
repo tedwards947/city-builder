@@ -60,8 +60,8 @@ describe('sound recipes', () => {
       sound.play(ctx, ctx.destination as unknown as AudioNode, 0, 2);
       expect(made.oscillators + made.sources, name).toBeGreaterThan(0);
       expect(sound.len, name).toBeGreaterThan(0);
-      // a far-off train and the stadium crowd are long swells
-      expect(sound.len, name).toBeLessThan(name === 'railRumble' || name.startsWith('stadium') ? 10 : 3);
+      // a far-off train and the stadium crowd are long swells; the big events' moments play out once each
+      expect(sound.len, name).toBeLessThan(name === 'railRumble' || name.startsWith('stadium') ? 10 : /^(event|race|games)[A-Z]/.test(name) ? 6 : 3);
     }
   });
 
@@ -260,6 +260,11 @@ describe('SoundEffects', () => {
     expect(fx.names()).toEqual([]);
     world.events.emit('requestOpened', { id: 1, kind: 'park', x0: 0, y0: 0, x1: 1, y1: 1, deadlineTick: 10 });
     expect(fx.names()).toEqual(['requestOpened']);
+  });
+
+  it('leaves the fair its fanfare, for gold and silver', () => {
+    for (const medal of ['gold', 'bronze', null]) world.events.emit('bigEventEnded', { kind: 'fair', medal, wasBest: null, pc: 0, boostDays: 0, tx: 1, ty: 1 });
+    expect(fx.names()).toEqual(['milestone']);
   });
 
   describe('trains', () => {
