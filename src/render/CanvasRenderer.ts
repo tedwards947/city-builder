@@ -12,6 +12,8 @@ import { drawLandmarkArt } from './clay/landmarkArt';
 import { drawGamesBuilding } from './clay/gamesArt';
 import { venueArtLoaded } from './clay/venueSprites';
 import { drawFairground } from './clay/fairArt';
+import { venueOfKinds } from '../sim/bigEvents';
+import { drawDriveIn } from './clay/driveInArt';
 import { drawFairPin, keepFairPin, keepGamesPin } from './clay/fairPin';
 import { stadiumStatus } from './clay/gamesCrowd';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
@@ -25,7 +27,7 @@ import { drawCapstoneFlights } from './clay/capstoneAnim';
 import { isLeisureKind } from '../sim/leisure';
 import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
-import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, BUILDING_FAIRGROUND, isSeaportKind, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
+import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, BUILDING_FAIRGROUND, BUILDING_DRIVE_IN, isSeaportKind, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { columnRises, hidesRoad, RISE_ROWS, standsOver } from './bigRise';
 import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise } from './inFront';
@@ -1208,6 +1210,8 @@ export class CanvasRenderer {
     }
     // The county fair's fairground (clay/fairArt.ts): getting ready, open with its turning wheel, or a park.
     if (kind === BUILDING_FAIRGROUND && drawFairground(ctx, world, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now)) return;
+    // The drive-in (clay/driveInArt.ts): cars come and go, and a film now and then.
+    if (kind === BUILDING_DRIVE_IN && drawDriveIn(ctx, venueOfKinds(world, [kind]).roads.length > 0, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, gameClock(now, this._speed), this._speed > 0)) return;
     // The Herculean Games' buildings (clay/gamesArt.ts); the pool and the arena are leisure buildings too.
     if (drawGamesBuilding(ctx, world, kind, anchor, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now, this._speed)) return;
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
