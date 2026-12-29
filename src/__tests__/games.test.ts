@@ -8,7 +8,7 @@ import { TransitSystem } from '../sim/systems/TransitSystem';
 import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays, cleanLoadedBigEvent, visitorsIn, bigSessionOn } from '../sim/bigEvents';
-import { eventOn } from '../sim/eventDays';
+import { eventOn, eventSeats } from '../sim/eventDays';
 import { pcCap } from '../sim/politics';
 import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, sessionKey, liftedJam, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
@@ -82,6 +82,17 @@ describe('the Herculean Games', () => {
     expect(w.budget.money).toBe(10_000_000 - 2_000_000);
     expect(w.bigEvent!.deadlineTick - w.tick).toBe(360 * BALANCE.ticksPerDay);
     expect(gamesSeats(w)).toBe(875);
+  });
+
+  it('the crowd grows with the residents up to crowdResidents (125k), then stays; the stadium\'s own event days keep growing', () => {
+    city();
+    const at = (pop: number) => { w.stats.population = pop; return { games: gamesSeats(w), stadium: eventSeats(w) }; };
+    expect(BALANCE.games.crowdResidents).toBe(125_000);
+    expect(at(100_000).games).toBe(875);
+    expect(at(123_000).games).toBe(Math.round(0.7 * Math.round(0.0125 * 123_000)));   // the rail city: as before
+    expect(at(125_000).games).toBe(1094);
+    expect(at(189_000)).toEqual({ games: 1094, stadium: Math.round(0.0125 * 189_000) });
+    expect(at(235_000).games).toBe(1094);
   });
 
   it('pays the broadcast rights once at the end: the bid\'s cash at gold, half at silver, nothing at bronze; not again after a save and load', () => {

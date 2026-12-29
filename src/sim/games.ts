@@ -112,7 +112,9 @@ export function villageReady(world: World): boolean {
 
 /** The places for the opening: `crowd` × the stadium's own seats for the city. */
 export function gamesSeats(world: World): number {
-  return Math.round(G.crowd * eventSeats(world));
+  // The crowd stops growing at crowdResidents (a city's roads and lines don't keep up: on the owner's 184k a very good
+  // build was 20 points, gold needs 23). The stadium's own event days keep growing.
+  return Math.round(G.crowd * eventSeats(world, Math.min(world.stats.population, G.crowdResidents)));
 }
 
 /** Session k's key (BALANCE.games.sessions: 'opening', 'swimming', … 'closing'), for its name; '' past the end. */
