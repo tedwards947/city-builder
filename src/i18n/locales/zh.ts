@@ -1031,6 +1031,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       needsDockSite: "海港需要陆地上的场地，以及开阔水域上的码头。",
       onePerCity: "城市已经有一座了。每座城市只能建一座。",
       lockedBuilding: "居民达到 {n} 人后解锁。",
+      gamesLocked: "现在还不能建造。请在“诉求”里查看赫拉克勒斯运动会。",
       noPoliticalCapital: "政治资本不足。",
       roadLostRefused: "政治资本不足：{n} 位居民将失去最后一条道路。",
       roadLostRefusedOne: "政治资本不足：{n} 位居民将失去最后一条道路。",

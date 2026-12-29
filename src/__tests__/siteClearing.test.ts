@@ -124,6 +124,7 @@ describe('the clearing a large building needs', () => {
   it('refuses a large building on a blocked site with a reason: clear it first, or fill in the water', () => {
     const w = landWorld(40);
     w.budget.money = 1e9; w.budget.politicalCapital = 1e6; w.politics.peakPopulation = 5e6;
+    w.bigEventLog.games = { tick: 0, medal: 'bronze', held: 1, best: 'bronze' };   // a city that has held the Games: the arena may be placed
     w.setRoad(10, 10, ROAD_STREET);
     for (let y = 20; y < 24; y++) for (let x = 20; x < 24; x++) w.layers.terrain[w.grid.idx(x, y)] = TERRAIN_WATER;
     const onRoad = new PlaceBuildingCommand(10, 10, BUILDING_ARENA), small = new PlaceBuildingCommand(10, 10, BUILDING_MID_PARK);

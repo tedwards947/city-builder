@@ -103,6 +103,8 @@ function joinByFreeway(world: World, net: Uint16Array | Int32Array, nextId: numb
   }
   for (const b of pieces) {
     const links = freewayPieceLinks(world, b.tx, b.ty, b.kind, b.rot ?? 0);
+    // Where cars go (no decks): a piece that carries no traffic (a cloverleaf with no freeway) joins nothing, as TransitSystem skips it.
+    if (!decks && !freewayPieceJoined(links)) continue;
     let first = -1;
     const tie = (node: number) => { if (first < 0) first = node; else union(first, node); any = true; };
     for (const lead of links.leads) if (lead >= 0) tie(nextId + lead);

@@ -1,6 +1,6 @@
 # Events: the plan for 1.1
 
-*Status: approved by the owner, 2026-12-25 ("love this"). Nothing is built yet. Every number is a placeholder for ENGINEER 3 to tune. This replaces LATE_GAME_DESIGN.md §2 and EXPANSION_DESIGN.md §3–4 for 1.1; their other events wait.*
+*Status: **all three events are live (1.1, released 2026-12-29).** Approved by the owner, 2026-12-25 ("love this"); what follows is the plan as written then. Every number is a placeholder for ENGINEER 3 to tune. This replaces LATE_GAME_DESIGN.md §2 and EXPANSION_DESIGN.md §3–4 for 1.1; their other events wait.*
 
 **Goal:** give a growing city something big to aim for, and make the traffic and transit the player already built matter on one exciting day.
 
@@ -104,7 +104,7 @@ Crowds grow with the city, so a 150k city gets a harder Games than a 100k one.
 **Again:** after 4 game years (about 1½ hours), and after a call-off too (`calledOffDays`; the owner, 2026-12-28: "as in real life"). The pool and arena can be reused; a new village is needed.
 
 ### Building the Games (started 2026-12-27)
-Everything stays behind `?debug=true` until the owner has played it and says to ship it.
+Everything stayed behind `?debug=true` until the owner had played it. **Live for everyone since 2026-12-29 (1.1).**
 
 **What the fair and the marathon taught us:**
 - The owner "mostly just watched" the first fair. Every break must give the player something worth fixing, and say what comes next.
@@ -144,7 +144,7 @@ Everything stays behind `?debug=true` until the owner has played it and says to 
 3. Marathon. The owner plays it.
 4. The Games, starting with placeholder venues. The owner plays it, then the art goes in.
 
-Now that other people play the live game, each event stays behind `?debug=true` until the owner approves it (`BigEventDef.debugOnly`). The fair shipped to everyone on 2026-12-25 and the marathon on 2026-12-27; the Games stay behind it.
+Now that other people play the live game, each event stays behind `?debug=true` until the owner approves it (`BigEventDef.debugOnly`). The fair shipped to everyone on 2026-12-25, the marathon on 2026-12-27 and the Herculean Games on 2026-12-29 (1.1): no event is behind it now.
 
 ## What to check early
 - **Several crowds at once:** use one shared event market with doors at every venue, not one market per venue. ENG3's estimate: 2–3 crowds then cost about the same as one (0.1 ms a tick), while a market each risks a stutter on a MacBook Air. Visitors then go to the nearest venue with room, which is fine.

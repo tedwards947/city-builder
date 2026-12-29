@@ -677,6 +677,7 @@ export interface TranslationSchema {
       needsDockSite: string;
       onePerCity: string;
       lockedBuilding: string;
+      gamesLocked: string;
       reservedHighway: string;
       reservedFreeway: string;
       /** The same, while that point is still locked. {n}: the population it opens at. */

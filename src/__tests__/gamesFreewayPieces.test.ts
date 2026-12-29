@@ -7,7 +7,8 @@ import type { World } from '../sim/World';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { mainNetShare } from '../sim/games';
 import { fillRoadNetworks } from '../sim/roadNets';
-import { BUILDING_FREEWAY_RAMP as RAMP, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BUILDING_FREEWAY_RAMP as RAMP, BUILDING_FREEWAY_CLOVERLEAF as CLOVER, ROAD_HIGHWAY, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { freewayPieceLinks, freewayPieceJoined } from '../sim/freewayPieces';
 import { LINK_S, LINK_W } from '../sim/rail';
 import { landWorld } from './pcTestWorld';
 
@@ -55,5 +56,21 @@ describe('the Games\' road pieces across a freeway', () => {
     const net = new Int32Array(w.grid.width * w.grid.height);
     fillRoadNetworks(w, net, false);
     expect(net[idx(11, 10)]).not.toBe(net[idx(51, 10)]);
+  });
+
+  it('a cloverleaf with no freeway carries no cars: the highways at its sides are not one piece (the utilities do join there)', () => {
+    w = landWorld(64);
+    w.connections = [];
+    w.politics.peakPopulation = 1_000_000;
+    // A highway along rows 32–33 with a gap, and the cloverleaf (22,30)–(27,35) in the gap: no freeway run anywhere.
+    for (let x = 10; x <= 40; x++) if (x < 22 || x > 27) for (const y of [32, 33]) expect(w.setRoad(x, y, ROAD_HIGHWAY)).toBe(true);
+    expect(w.placeBuilding(22, 30, CLOVER, 0)).toBe(true);
+    const l = freewayPieceLinks(w, 22, 30, CLOVER, 0);
+    expect(l.roads.length).toBe(4);
+    expect(freewayPieceJoined(l)).toBe(false);   // TransitSystem skips such a piece
+    const cars = new Int32Array(w.grid.width * w.grid.height), pipes = new Int32Array(w.grid.width * w.grid.height);
+    fillRoadNetworks(w, cars, false); fillRoadNetworks(w, pipes, true);
+    expect(cars[idx(21, 32)]).not.toBe(cars[idx(28, 32)]);
+    expect(pipes[idx(21, 32)]).toBe(pipes[idx(28, 32)]);
   });
 });

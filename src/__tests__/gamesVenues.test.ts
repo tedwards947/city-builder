@@ -26,6 +26,7 @@ function city(): { w: World; h: CommandHistory } {
   const w = landWorld(64);
   w.budget.money = 1e9; w.budget.politicalCapital = 1e6;
   for (let x = 2; x <= 60; x++) w.setRoad(x, 30, ROAD_AVENUE);
+  w.bigEvent = { kind: 'games', phase: 'preparing' } as never;   // a Games being prepared: its buildings may be placed (gamesBuildingAllowed)
   return { w, h: new CommandHistory(w) };
 }
 const at = (w: World, x: number, y: number) => w.layers.building[w.grid.idx(x, y)];
@@ -76,6 +77,7 @@ describe('the four buildings', () => {
     for (const [kind, bw] of SIZES) { expect(h.run(new PlaceBuildingCommand(x, 31, kind))).toBe(true); x += bw + 2; }
     expect(openVillage(w)).toBe(true);
     expect(h.run(new PlaceBuildingCommand(4, 40, BUILDING_VILLAGE))).toBe(true);   // the next Games' village beside the old one's homes
+    w.bigEvent = null;   // the stand-in from city() is not a whole event to save
     const back = deserialize(JSON.parse(JSON.stringify(serialize(w))));
     const kinds = (v: World) => v.buildings.map((b) => `${b.kind}@${b.tx},${b.ty}`).sort();
     expect(kinds(back)).toEqual(kinds(w));

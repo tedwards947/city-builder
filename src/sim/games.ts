@@ -1,5 +1,5 @@
 // The Herculean Games (EVENTS_DESIGN.md §3; rules docs/GAMES_DESIGN.md, 1–8 approved by the owner 2026-12-28).
-// Debug only (BigEventDef.debugOnly) until the owner has played it. Built on sim/bigEvents.ts; numbers BALANCE.games.
+// Live for everyone since 1.1 (2026-12-29). Built on sim/bigEvents.ts; numbers BALANCE.games.
 //
 //   Seven sessions (BALANCE.games.sessions, the owner 2026-12-28): the opening at the city's football stadium,
 //   swimming at the pool, athletics at the stadium and gymnastics at the arena at once, diving, volleyball, finals
@@ -25,8 +25,8 @@
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
-import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT } from './constants';
-import { villageLacks, monumentMedal } from './gamesVenues';
+import { ZONE_R, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_AQUATICS, BUILDING_ARENA } from './constants';
+import { villageLacks, gamesBuildingAllowed, isGamesKind } from './gamesVenues';
 import { joinsTheCity } from './countyFair';
 import { packTimes, unpackTimes } from './marathon';
 import { trafficVolume, roadCapacity, railLoad, setWalkVenues, setRetryReachUncongested, onTrafficRound, type WalkVenue } from './TrafficData';
@@ -36,7 +36,7 @@ import { gamesVillage, openVillage, villageNeeds } from './gamesVenues';
 import { fillRoadNetworks } from './roadNets';
 import { eventSeats } from './eventDays';
 import {
-  registerBigEvent, bigEventDebug, bigSessionOn, sessionIntensity, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
+  registerBigEvent, bigSessionOn, sessionIntensity, venueOfKinds, ringOfKinds, tallyStuck, tallyWalk, tallyTrainsFull, MEDAL_POINTS,
   type BigEventDef, type BigEventState, type BigEventTarget, type SessionTally, type VenueTally, type Medal, type BigEventCause,
 } from './bigEvents';
 
@@ -62,18 +62,12 @@ export function gamesSites(): GamesSites { return sites; }
 export function resetGamesSites(): void { sites = REAL_SITES; }
 
 /**
- * Whether the toolbar offers a Games building (debug only until the Games ship). The pool and the arena: from the
- * first bid on, and for good after (they stay public buildings). The village: while a Games is being prepared (each
- * Games needs a new one). The monument: once the city has a Games medal. Any of them that stands is listed too.
+ * Whether the toolbar offers a Games building: when it may be placed (sim/gamesVenues.ts gamesBuildingAllowed), and
+ * any of them that stands is listed too (as built).
  */
 export function gamesToolShown(world: World, kind: number): boolean {
-  if (!bigEventDebug()) return false;
-  if (world.buildings.some((b) => b.kind === kind)) return true;
-  const e = world.bigEvent?.kind === 'games' ? world.bigEvent : null;
-  if (kind === BUILDING_AQUATICS || kind === BUILDING_ARENA) return e !== null || world.bigEventLog.games !== undefined;
-  if (kind === BUILDING_VILLAGE) return e?.phase === 'preparing';
-  if (kind === BUILDING_GAMES_MONUMENT) return monumentMedal(world) !== null;
-  return false;
+  if (!isGamesKind(kind)) return false;
+  return world.buildings.some((b) => b.kind === kind) || gamesBuildingAllowed(world, kind);
 }
 
 /** A venue and its gates (null: not built, or no road reaches it). */
@@ -858,7 +852,6 @@ function heldTiles(world: World): number[] {
 
 export const GAMES_DEF: BigEventDef = {
   kind: 'games',
-  debugOnly: true,
   minPopulation: G.minPopulation,
   bidMoney: (w) => Math.round(G.bidMoneyPerResident * w.stats.population),
   bidPcShare: G.bidPcShare,

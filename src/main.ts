@@ -895,7 +895,7 @@ function notifyRejected(reason: FailReason, at: { tx: number; ty: number } | nul
   const siteBlocked = reason === 'siteBlocked' ? (blockedAt ? siteBlockedText(state.world, blockedKind!, blockedAt.tx, blockedAt.ty, blockedAt.rot) : t('ui.toast.siteClearFirst')) : undefined;
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    siteBlocked ?? roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
+    siteBlocked ?? roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'gamesLocked' ? 'ui.toast.gamesLocked' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
     'warning',
     undefined,
     { now: true },   // the answer to the player's own tap: not behind an alert (ui/ToastPanel.ts)
@@ -1153,7 +1153,7 @@ capstoneLocks.need = (tool) => {
 // ?debug=true: freeways and their pieces can be built on any city (FREEWAY_DESIGN.md).
 freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
-// The Herculean Games' buildings: from the bid on (debug only until the Games ship; sim/games.ts gamesToolShown).
+// The Herculean Games' buildings: from the bid on (sim/games.ts gamesToolShown).
 gamesTools.shown = (tool) => { const k = buildingKindForTool(tool); return k !== undefined && gamesToolShown(state.world, k); };
 // Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
 const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!, document.getElementById('pan-toggle') as HTMLButtonElement | null);

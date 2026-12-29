@@ -19,8 +19,8 @@
 // carry any building), and the monument's medal is the log's.
 //
 // Sizes, shapes and one-per-city: sim/buildingShapes.ts. Prices, upkeep, leisure and landmark rows: data/balance.ts
-// (placeholders until tuned). Until the Games ship the tools are in the toolbar under ?debug=true only; the sim
-// places them for anyone, so a save holding them loads and plays everywhere.
+// (placeholders until tuned). When each may be placed: gamesBuildingAllowed below (the place command refuses
+// otherwise, so no hotkey, remembered tool or redo gets round the toolbar). A save holding them loads and plays everywhere.
 
 import type { World, BuildingEntity } from './World';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, BUILDING_AIRPORT } from './constants';
@@ -39,6 +39,21 @@ export const GAMES_VENUES = { aquatics: BUILDING_AQUATICS, arena: BUILDING_ARENA
 /** Whether `kind` is one of the Games' buildings (the neighborhood a village became too). */
 export function isGamesKind(kind: number): boolean {
   return kind === BUILDING_AQUATICS || kind === BUILDING_ARENA || kind === BUILDING_VILLAGE || kind === BUILDING_VILLAGE_HOMES || kind === BUILDING_GAMES_MONUMENT;
+}
+
+/**
+ * Whether the player may place a Games building now (true for any other kind). The pool and the arena: from the
+ * first bid on, and for good after (they stay public buildings). The village: while a Games is being prepared (each
+ * Games needs a new one). The monument: once the city has a Games medal. The neighborhood is never placed.
+ * commands/PlaceBuildingCommand.ts refuses on this; the toolbar lists by it (sim/games.ts gamesToolShown).
+ */
+export function gamesBuildingAllowed(world: World, kind: number): boolean {
+  if (!isGamesKind(kind)) return true;
+  const e = world.bigEvent?.kind === 'games' ? world.bigEvent : null;
+  if (kind === BUILDING_AQUATICS || kind === BUILDING_ARENA) return e !== null || world.bigEventLog.games !== undefined;
+  if (kind === BUILDING_VILLAGE) return e?.phase === 'preparing';
+  if (kind === BUILDING_GAMES_MONUMENT) return monumentMedal(world) !== null;
+  return false;
 }
 
 /** The first building of `kind`, or null. */

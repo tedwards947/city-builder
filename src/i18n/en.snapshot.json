@@ -958,6 +958,7 @@
  "ui.toast.needsDockSite": "A seaport needs its yard on free land and its docks on open water.",
  "ui.toast.onePerCity": "The city already has one. Only one can be built.",
  "ui.toast.lockedBuilding": "Unlocks at {n} residents.",
+ "ui.toast.gamesLocked": "This can't be built now. See the Herculean Games in Requests.",
  "ui.toast.reservedHighway": "This tile is the highway's way into the map. Only a highway can go here.",
  "ui.toast.reservedFreeway": "This tile is a freeway's way into the map. Only the Freeway tool can join it.",
  "ui.toast.reservedFreewayLocked": "Only the Freeway tool can join this, and freeways unlock at {n} people. Your town grows fine without the link.",
