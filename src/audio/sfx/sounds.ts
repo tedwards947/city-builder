@@ -7,6 +7,7 @@
 import { N, R, bed, bell, bird, brownNoise, carPass, fm, horn, kalimba, marimba, noise, poisson, tone } from './synth';
 import type { Bed } from './synth';
 import { cheer, fullTime, kickoff } from './stadium';
+import { littleFeet, onePlinkEach, paperHorn, softPileUp } from './marathon';
 import { feltHush, steppingStones, type MedalRank } from './clay';
 
 type Play = (ac: BaseAudioContext, out: AudioNode, t: number, arg?: number) => void;
@@ -306,6 +307,9 @@ export const SOUNDS = {
   stadiumFullTime: { len: 7.6, play: (ac, o, t) => fullTime(ac, level(ac, o, 0.4), t) },
 
   // ── The big events: the marathon, their result, the Herculean Games ──
+  raceStart: { len: 2.1, play: (ac, o, t) => paperHorn(ac, level(ac, o, 0.8), t) },
+  raceFinish: { len: 3.2, play: (ac, o, t) => onePlinkEach(ac, level(ac, o, 0.78), t) },
+  raceStuck: { len: 1.6, play: (ac, o, t) => softPileUp(ac, level(ac, o, 0.78), t) },
   /** A marathon's or a Games' result: `arg` 0 called off, 1 bronze, 2 silver, 3 gold. */
   eventMedal: { len: 3.7, play: (ac, o, t, rank = 1) => steppingStones(ac, level(ac, o, 0.8), t, rank as MedalRank) },
 } satisfies Record<string, OneShot>;
@@ -373,6 +377,8 @@ export const LOOPS = {
   },
   /** People at a big event's venue, or along the marathon's finish. */
   venueHush: { start: (ac, o) => feltHush.start(ac, loopLevel(ac, o, 0.68)), events: (ac, o, t0, t1) => feltHush.events(ac, loopLevel(ac, o, 0.68), t0, t1) },
+  /** The marathon's runners, close by. */
+  littleFeet: { start: () => littleFeet.start(), events: (ac, o, t0, t1) => littleFeet.events(ac, loopLevel(ac, o, 1.25), t0, t1) },
 } satisfies Record<string, LoopDef>;
 
 export type LoopName = keyof typeof LOOPS;

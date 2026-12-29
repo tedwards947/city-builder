@@ -36,6 +36,7 @@ import { buildingShape } from '../sim/buildingShapes';
 import { BALANCE } from '../data/balance';
 import { rungs } from '../sim/growthLadder';
 import { gameClockNow } from '../render/clay/stadiumField';
+import { MarathonSounds } from './marathonSounds';
 import { MEDAL_DUCK, medalRank, type BigEventSounds, type EventEar } from './eventEar';
 
 /** Overall level of the effects at full volume, set by ear against the music. */
@@ -65,12 +66,14 @@ const COVERS_TOAST = new Set<SfxName>([
   'refused', 'milestone', 'cityRung', 'biggerThan', 'gavel', 'suspended', 'requestOpened', 'requestMet', 'requestFailed',
   'powerOut', 'powerBack', 'waterOut', 'waterBack', 'moneyLow', 'debtCleared', 'crime', 'health',
   'fireStart', 'fireSpread', 'fireOut', 'abandoned',
+  'raceStart',
   'eventMedal',
 ]);
 
 /** The loops the big events run. */
 const EVENT_LOOPS: readonly LoopName[] = [
   'venueHush',
+  'littleFeet',
 ];
 
 /** The view tools; every other tool builds something. */
@@ -152,6 +155,7 @@ export class SoundEffects {
 
   /** The big events with sounds of their own, by kind (the fair has none). Each remembers what it has played. */
   private readonly bigEvents: Partial<Record<string, BigEventSounds>> = {
+    marathon: new MarathonSounds(),
     // One event is on at a time, so only one of these listens.
   };
 
