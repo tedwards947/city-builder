@@ -825,6 +825,9 @@ export const zh: DeepPartial<TranslationSchema> = {
         stuck: "{pct} 的居民被堵住（{medal}要求不超过 {max}）。",
         fill: "{venue}只有 {pct} 的观众入场（{medal}要求 {min}）。",
         jam: "街道拥堵 {pct}，最严重的是{venue}（{medal}要求不超过 {max}）。",
+        jamCars: "街道拥堵 {pct}，最严重的是{venue}：每 10 人中有 {n} 人开车来，他们家附近没有车站（{medal}要求不超过 {max}）。",
+        jamAllCars: "街道拥堵 {pct}，最严重的是{venue}：所有人都是开车来的（{medal}要求不超过 {max}）。",
+        jamCity: "街道拥堵 {pct}，最严重的是{venue}，大部分是城市的日常交通（{medal}要求不超过 {max}）。",
       },
       hint: {
         jam: "在{venue}旁建一座车站：下一场就能生效。",

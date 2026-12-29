@@ -636,6 +636,9 @@ export const en: TranslationSchema = {
         stuck: "{pct} of residents were stuck ({medal} needs {max} or less).",
         fill: "Only {pct} got in at the {venue} ({medal} needs {min}).",
         jam: "Streets {pct} jammed, worst at the {venue} ({medal} needs {max} or less).",
+        jamCars: "Streets {pct} jammed, worst at the {venue}: {n} in 10 came by car, from homes with no station near ({medal} needs {max} or less).",
+        jamAllCars: "Streets {pct} jammed, worst at the {venue}: everyone came by car ({medal} needs {max} or less).",
+        jamCity: "Streets {pct} jammed, worst at the {venue}, most of it the city's everyday traffic ({medal} needs {max} or less).",
       },
       hint: {
         jam: "Build a station by {venue}: it counts from the next session.",

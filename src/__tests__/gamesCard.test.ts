@@ -55,6 +55,21 @@ describe('the Games card', () => {
     expect(sessionWhy(tally({ crowd: 100, jammed: 5, fill: 0.9 }, 'gold')).key).toBe('gold');
   });
 
+  it('says what a jam was made of, once it has happened: the crowd\'s cars, everyone by car, or the city\'s own traffic', () => {
+    const jammed = (walk: number, city: number | undefined) => {
+      const x = tally({ crowd: 100, jammed: 44, fill: 1 }, 'silver');
+      const v = x.venues!.stadium;
+      v.rawJammed = 60; v.walkSum = walk; v.passes = 1;
+      if (city !== undefined) v.cityJammed = city;
+      return sessionWhy(x).text;
+    };
+    const args = { pct: '44%', venue: t('ui.games.venue.stadium'), medal: t('ui.fair.medal.gold'), max: '20%' };
+    expect(jammed(0.6, 3)).toBe(t('ui.games.why.jamCars', { ...args, n: '4' }));   // 4 in 10 by car
+    expect(jammed(0, 0)).toBe(t('ui.games.why.jamAllCars', args));
+    expect(jammed(0.6, 40)).toBe(t('ui.games.why.jamCity', args));   // two thirds of it the city's own traffic
+    expect(jammed(0.6, undefined)).toBe(t('ui.games.why.jam', args));   // a session saved before this was kept
+  });
+
   it('in a break: the last medal, why, what is next and the best still possible', () => {
     const w = city();
     w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: ['village'], tallies: [tally({ crowd: 100, jammed: 30, fill: 0.9 }, 'silver'), tally({ crowd: 0, jammed: 0, fill: 0 }, 'gold')] };

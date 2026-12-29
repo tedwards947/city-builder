@@ -507,6 +507,12 @@ export interface TranslationSchema {
         stuck: string;
         fill: string;
         jam: string;
+        /** The jam was the crowd's cars, some came by train: `n` in 10 by car. */
+        jamCars: string;
+        /** The jam was the crowd's cars, and nobody came by train. */
+        jamAllCars: string;
+        /** The jam was mostly the city's everyday traffic. */
+        jamCity: string;
       };
       hint: {
         jam: string;

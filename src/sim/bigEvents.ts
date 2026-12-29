@@ -289,6 +289,8 @@ export interface VenueTally {
   walkSum?: number;
   /** The jammed crowd before the walkers' lift (what the jam would be with nobody coming by train). */
   rawJammed?: number;
+  /** The Games: of rawJammed, what the city's everyday traffic alone would have jammed (its streets over capacity with no crowd on them). */
+  cityJammed?: number;
   /** The share of its places filled, summed over the passes at the session's full crowd, and those passes (the fill is their mean: one high pass, after a reload, decides nothing). */
   fillSum?: number;
   fillPasses?: number;

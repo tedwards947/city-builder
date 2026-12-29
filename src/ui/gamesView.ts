@@ -6,7 +6,7 @@ import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
 import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
-import { canSplit, splitToward, splitPair, sessionKey, sessionMedals, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
+import { canSplit, splitToward, splitPair, sessionKey, sessionMedals, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue, type VenueStats } from '../sim/games';
 import { monumentMedal, villageNeeds } from '../sim/gamesVenues';
 import { gamePaused, realSeconds } from '../gameSpeed';
 import { eventOn } from '../sim/eventDays';
@@ -171,7 +171,7 @@ type Why = { key: 'gold' | 'lost' | 'stuck' | 'fill' | 'jam'; venue: GamesVenue 
 export function sessionWhy(tally: SessionTally): Why {
   const medal = tally.medal ?? gamesSessionMedal(tally);
   const next: 'silver' | 'gold' = medal === 'bronze' ? 'silver' : 'gold', need = sessionMedals(tally)[next], word = medalWord(next);
-  const stats = Object.entries(venueStats(tally)) as [GamesVenue, { jam: number; fill: number }][];
+  const stats = Object.entries(venueStats(tally)) as [GamesVenue, VenueStats][];
   if (tally.lost) return { key: 'lost', venue: null, text: t('ui.games.why.lost') };
   if (medal !== 'gold') {
     const stuck = tallyStuck(tally);
@@ -180,7 +180,13 @@ export function sessionWhy(tally: SessionTally): Why {
     const jam = stats.length ? sessionJamOf(tally) : 0;
     if (stuck > need.stuck) return { key: 'stuck', venue: fullest?.[0] ?? null, text: t('ui.games.why.stuck', { pct: pct1Up(stuck), medal: word, max: pct1(need.stuck) }) };
     if (emptiest && emptiest[1].fill < need.fill) return { key: 'fill', venue: emptiest[0], text: t('ui.games.why.fill', { pct: pctDown(emptiest[1].fill), venue: venueName(emptiest[0]), medal: word, min: pct(need.fill) }) };
-    if (fullest && jam > need.jam) return { key: 'jam', venue: fullest[0], text: t('ui.games.why.jam', { pct: pctUp(jam), venue: venueName(fullest[0]), medal: word, max: pct(need.jam) }) };
+    if (fullest && jam > need.jam) {
+      // What the jam was made of, once it has happened: the city's own traffic, or the crowd's cars (rule 2's walkers
+      // lift it; the others drove). Plain words, no forecast. A session saved before this was kept says only the jam.
+      const v = fullest[1], args = { pct: pctUp(jam), venue: venueName(fullest[0]), medal: word, max: pct(need.jam) };
+      const key = v.cityJam === null ? 'jam' : v.cityJam >= 0.5 ? 'jamCity' : v.walk < 0.05 ? 'jamAllCars' : 'jamCars';
+      return { key: 'jam', venue: fullest[0], text: t(`ui.games.why.${key}`, { ...args, n: String(Math.max(1, Math.min(10, Math.round(10 * (1 - v.walk))))) }) };
+    }
   }
   return { key: 'gold', venue: null, text: t('ui.games.why.gold') };
 }

@@ -638,6 +638,9 @@ export const ja: DeepPartial<TranslationSchema> = {
         stuck: "住民の{pct}が足止め（{medal}は{max}以下）。",
         fill: "{venue}の入場は{pct}だけ（{medal}は{min}必要）。",
         jam: "道路の渋滞{pct}、最もひどいのは{venue}（{medal}は{max}以下）。",
+        jamCars: "道路の渋滞{pct}、最もひどいのは{venue}：10人に{n}人が車で来ました。家の近くに駅がない人たちです（{medal}は{max}以下）。",
+        jamAllCars: "道路の渋滞{pct}、最もひどいのは{venue}：全員が車で来ました（{medal}は{max}以下）。",
+        jamCity: "道路の渋滞{pct}、最もひどいのは{venue}。大半は街のふだんの交通です（{medal}は{max}以下）。",
       },
       hint: {
         jam: "{venue}のそばに駅を建てよう。次の部から効きます。",
