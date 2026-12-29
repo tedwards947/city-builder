@@ -556,7 +556,8 @@ export class CanvasRenderer {
     if (zonePreview !== null) this._drawZonePreview(ctx, camera, ts, zonePreview);
     if (landscape !== null) this._drawLandscapePreview(ctx, world, camera, ts, landscape);
     drawConnectionHints(ctx, world, ox0, oy0, ts, now, tool === 'highway' ? 'highway' : tool === 'rail' ? 'rail' : tool === 'freeway' ? 'freeway' : null);
-    if (hoverTile && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) this._drawHover(ctx, world, camera, ts, hoverTile, tool, pcPreview !== null && !pcPreview.ok, pcPreview?.warning === true);
+    // A Landscape brush shows its own shape: no box round the middle tile as well.
+    if (hoverTile && landscape === null && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) this._drawHover(ctx, world, camera, ts, hoverTile, tool, pcPreview !== null && !pcPreview.ok, pcPreview?.warning === true);
     if (pcPreview?.building) this._drawPcTag(ctx, camera, ts, pcPreview);
 
     const tlsx = camera.worldToScreenX(0);
@@ -1588,9 +1589,24 @@ export class CanvasRenderer {
       Math.floor(camera.worldToScreenY(Projection.tileToWorldY(Math.floor(i / W)))),
     ];
     ctx.save();
-    // The brush: a faint outline round every tile it covers.
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
-    for (const i of p.brush) { const [x, y] = at(i); ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1); }
+    // One flat shape with one thin line round it, never a box a tile (owner, 2026-12-29: "too noisy").
+    const flat = (tiles: readonly number[], colour: string): void => {
+      ctx.beginPath();
+      for (const i of tiles) { const [x, y] = at(i), [x1, y1] = [Math.floor(camera.worldToScreenX(Projection.tileToWorldX(i % W + 1))), Math.floor(camera.worldToScreenY(Projection.tileToWorldY(Math.floor(i / W) + 1)))]; ctx.rect(x, y, x1 - x, y1 - y); }
+      ctx.fillStyle = colour; ctx.fill();
+    };
+    const outline = (tiles: readonly number[], colour: string): void => {
+      const mine = new Set(tiles);
+      ctx.beginPath();
+      for (const i of tiles) {
+        const [x, y] = at(i), tx = i % W, x1 = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(tx + 1))), y1 = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(Math.floor(i / W) + 1)));
+        if (!mine.has(i - W)) { ctx.moveTo(x, y); ctx.lineTo(x1, y); }
+        if (!mine.has(i + W)) { ctx.moveTo(x, y1); ctx.lineTo(x1, y1); }
+        if (tx === 0 || !mine.has(i - 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y1); }
+        if (tx === W - 1 || !mine.has(i + 1)) { ctx.moveTo(x1, y); ctx.lineTo(x1, y1); }
+      }
+      ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.lineCap = 'square'; ctx.stroke(); ctx.lineCap = 'butt';
+    };
     // What would change: ghost trees, ghost water or ghost land.
     if (p.tool === 'trees') {
       ctx.globalAlpha = 0.6;
@@ -1601,17 +1617,11 @@ export class CanvasRenderer {
       }
       ctx.globalAlpha = 1;
     } else if (p.tool === 'groundGrass' || p.tool === 'groundScrub' || p.tool === 'groundDesert') {
-      // The Ground brush: the patches it would repaint, in the new ground's colour (render/countryside.ts), outlined.
-      ctx.fillStyle = p.tool === 'groundDesert' ? 'rgba(222,200,152,0.85)' : p.tool === 'groundScrub' ? 'rgba(168,160,104,0.85)' : 'rgba(118,160,84,0.85)';
-      ctx.strokeStyle = 'rgba(255,250,232,0.7)'; ctx.lineWidth = 1;
-      for (const i of p.change) { const [x, y] = at(i); ctx.fillRect(x, y, size, size); }
-      for (const i of p.change) { const [x, y] = at(i); ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1); }
-    } else {
-      const add = p.tool === 'addWater';
-      ctx.fillStyle = add ? 'rgba(80,150,215,0.7)' : 'rgba(125,150,85,0.85)';
-      ctx.strokeStyle = add ? 'rgba(205,232,255,0.9)' : 'rgba(232,240,205,0.9)'; ctx.lineWidth = 1.5;
-      for (const i of p.change) { const [x, y] = at(i); ctx.fillRect(x, y, size, size); ctx.strokeRect(x + 1, y + 1, size - 2, size - 2); }
-    }
+      // The Ground brush: the whole patches it would repaint, in the new ground's colour (render/countryside.ts).
+      flat(p.change, p.tool === 'groundDesert' ? 'rgba(222,200,152,0.85)' : p.tool === 'groundScrub' ? 'rgba(168,160,104,0.85)' : 'rgba(118,160,84,0.85)');
+    } else flat(p.change, p.tool === 'addWater' ? 'rgba(80,150,215,0.6)' : 'rgba(125,150,85,0.8)');
+    const ground = p.tool === 'groundGrass' || p.tool === 'groundScrub' || p.tool === 'groundDesert';
+    outline(ground && p.change.length > 0 ? p.change : p.brush, 'rgba(255,255,255,0.6)');
     // What blocks it: red with a cross. Land not owned blocks it too.
     ctx.lineWidth = Math.max(1.5, ts * 0.07);
     const refusedTiles = [...p.blocked, ...p.brush.filter((i) => this._unowned(i % W, Math.floor(i / W)) && !p.blocked.includes(i))];
