@@ -164,7 +164,7 @@ export const BALANCE = {
     100: { cost: 1500,  maintenance: 0 },   // BUILDING_FARMSTEAD (2×2; sim/farmland.ts). PLACEHOLDER: a farmstead with four full cells earns about 45 a day
     24: { cost: 2500,   maintenance: 19 },  // BUILDING_MID_PARK (2×2): 14 after ×0.75
     25: { cost: 8000,   maintenance: 47 },  // BUILDING_LIDO (3×2), as the beach park until tuned: 35 after ×0.75
-    110: { cost: 30000, maintenance: 30 },  // BUILDING_DRIVE_IN (3×3, one per city). PLACEHOLDER: five big parks to build, a big park's upkeep after its ×0.75 (it is no park service and pays in full)
+    110: { cost: 30000, maintenance: 40 },  // BUILDING_DRIVE_IN (3×3, one per city). PLACEHOLDER: five big parks to build, a big park's upkeep (30 a tick after the park service ×0.75)
     // Capstones (CAPSTONE_DESIGN.md, ENGINEER 3's model 2026-11-20): the airport's band to build. No fixed
     // upkeep: what one costs to run grows with the residents it serves (capstones.kinds[kind].perResident).
     26: { cost: 1000000, maintenance: 0 },  // BUILDING_SEWAGE_WORKS
@@ -426,7 +426,8 @@ export const BALANCE = {
       107: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 0,  radius: 0 }, countsAsPark: false },   // athletes' village, empty
       109: { category: 'unique', unlockPopulation: 0, pcCost: 0, landValue: { bonus: 0, radius: 0 }, countsAsPark: false },   // the Games' monument: its lift is by medal (games.monumentLift)
       // The drive-in theater (owner 2026-12-29). PLACEHOLDER numbers: between the big park and the museum, a small ticket.
-      // A park for the 2×2 lots' prime spot, as the fairground is; it gives no park coverage.
+      // A real park to the homes round it (owner 2026-12-29): park coverage with the big park's reach (service.coverageRange),
+      // and a park for the 2×2 lots' prime spot. Its lift is the 2×2 park's amount over the big park's radius.
       110: { category: 'unique', unlockPopulation: 5000, pcCost: 0, landValue: { bonus: 20, radius: 5 }, countsAsPark: true, capacity: 30, appeal: 30, pull: 6, ticket: 1, shopShare: 0.5 },
       24: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 4 }, countsAsPark: true,  capacity: 14,  appeal: 12, pull: 2,  ticket: 0, shopShare: 0.5 }, // 2×2 park
       25: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // lido (as the beach park until tuned)
@@ -559,14 +560,14 @@ export const BALANCE = {
   },
   service: {
     // Reach in road steps along streets and avenues, per building kind
-    // (4 police, 5 fire, 6 school, 7 hospital, 8 park, and the bigger parks: 24 the 2×2, 19 big, 20 beach, 25 lido: every park kind counts as park coverage; bigger reaches further). Police, fire and
+    // (4 police, 5 fire, 6 school, 7 hospital, 8 park, and the bigger parks: 24 the 2×2, 19 big, 20 beach, 25 lido, 110 the drive-in theater: every park kind counts as park coverage; bigger reaches further). Police, fire and
     // parks are served by reach alone. Schools and hospitals reach far and
     // are limited by capacity instead (owner's services numbers, 2026-11-17;
     // they were 8 and 8). A hospital keeps a real reach so it cannot be
     // hidden away in an industrial district.
     // Park ranges (ENG2 #447, kept by ENGINEER 3 2026-11-20 against the leisure need, which follows park
     // coverage): cities built with parks have 17–26% of homes lacking leisure, the park-poor gen-s1 45%.
-    coverageRange: { 4: 15, 5: 15, 6: 20, 7: 30, 8: 6, 24: 9, 19: 12, 20: 12, 25: 12 } as Record<number, number>,
+    coverageRange: { 4: 15, 5: 15, 6: 20, 7: 30, 8: 6, 24: 9, 19: 12, 20: 12, 25: 12, 110: 12 } as Record<number, number>,
     // Residents one building can serve, by building kind (6 school, 7
     // hospital): a home is covered only if a building in reach has room for
     // it (sim/serviceCapacity.ts). 0 or missing = no limit, reach alone

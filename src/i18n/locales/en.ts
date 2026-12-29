@@ -1409,7 +1409,7 @@ export const en: TranslationSchema = {
       plaza: "Place a plaza with a monument on 2×2 tiles. It raises land value round it more than anything else.",
       farmstead: "Place a farmstead on 2×2 tiles beside a road. Clear land in the four fields round it is farmed and earns a little each day.",
       museum: "Place the museum on 2×2 tiles (one per city). It costs political capital. Unlocks at {n} residents.",
-      driveIn: "Place the drive-in theater on 3×3 tiles (one per city). It counts as a park for big buildings and draws a few visitors. Unlocks at {n} residents.",
+      driveIn: "Place the drive-in theater on 3×3 tiles (one per city). It is a park for the homes round it, raises land value and draws a few visitors. Unlocks at {n} residents.",
       fairground: "Place the fairground on 6×6 tiles (one per city) for the county fair. A park between fairs.",
       aquatics: "Place the aquatics center on 5×4 tiles (one per city): the swimming venue of the Herculean Games, and a public pool.",
       arena: "Place the arena on 4×4 tiles (one per city): an indoor venue of the Herculean Games, open for shows.",
