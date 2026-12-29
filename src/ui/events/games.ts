@@ -63,7 +63,7 @@ registerEventUi({
       headline: title(medal),
       result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: medalWord(medal) }),
       lasting: lasting(medal, p.wasBest as Medal | null),
-      sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
+      sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k, e), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
       won: [...villageLine(e.village), t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
       tip: medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
       cheer: bronze ? t('ui.games.cheer') : undefined,

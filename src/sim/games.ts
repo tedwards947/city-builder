@@ -116,7 +116,12 @@ export function gamesSeats(world: World): number {
 }
 
 /** Session k's key (BALANCE.games.sessions: 'opening', 'swimming', … 'closing'), for its name; '' past the end. */
-export function sessionKey(k: number): string { return G.sessions[k]?.key ?? ''; }
+export function sessionKey(k: number, e?: { programme?: number; tallies: readonly unknown[] } | null): string {
+  if (e && e.programme !== G.programme && e.tallies.length === OLD_SESSIONS.length) return OLD_SESSIONS[k] ?? '';
+  return G.sessions[k]?.key ?? '';
+}
+/** The four-session debug Games before programme 2: a save finished under it keeps its own session names. */
+const OLD_SESSIONS = ['opening', 'swimming', 'finals', 'closing'] as const;
 
 /** Session k's venues as the programme lists them (standing or not). */
 export function programmeVenues(k: number): readonly GamesVenue[] { return (G.sessions[k]?.venues ?? []) as GamesVenue[]; }

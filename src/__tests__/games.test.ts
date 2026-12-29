@@ -9,7 +9,7 @@ import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays, cleanLoadedBigEvent, visitorsIn, bigSessionOn } from '../sim/bigEvents';
 import { eventOn } from '../sim/eventDays';
 import { pcCap } from '../sim/politics';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, sessionKey, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -210,8 +210,10 @@ describe('the Herculean Games', () => {
 
   it('an old debug save in the middle of a four-session Games: dropped on load, its bid refunded, nothing logged', () => {
     city();
+    w.budget.politicalCapital = Math.round(pcCap(w) * 0.9);   // under the cap, so the refund shows
     const money = w.budget.money, pc = w.budget.politicalCapital;
     bidBigEvent(w, 'games'); startBigEvent(w);
+    expect(w.bigEvent!.pcPaid).toBeGreaterThan(0);
     run(at(S.swimming) + 30);
     // As the four-session programme saved it: no programme number, four tallies, in its second session.
     const e = w.bigEvent!;
@@ -221,9 +223,33 @@ describe('the Herculean Games', () => {
     cleanLoadedBigEvent(back);   // what a load does (main.ts)
     expect(back.bigEvent).toBeNull();
     expect(back.budget.money).toBe(money);
-    expect(back.budget.politicalCapital).toBeCloseTo(Math.min(pc, pcCap(back)), 6);   // back up to its cap
+    expect(back.budget.politicalCapital).toBeGreaterThanOrEqual(pc - 1);   // the PC paid comes back (regrowth meanwhile aside)
+    expect(back.budget.politicalCapital).toBeLessThanOrEqual(pcCap(back));
     expect(back.bigEventLog.games).toBeUndefined();   // no called-off entry, so no four-year wait
     expect(bidBlocker(back, 'games')).toBeNull();
+  });
+
+  it('the refund of an old save never lowers PC that was already over the cap', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(at(S.swimming) + 30);
+    const e = w.bigEvent!;
+    delete e.programme;
+    e.tallies.length = 4;
+    const back = deserialize(serialize(w));
+    const over = pcCap(back) + 50;
+    back.budget.politicalCapital = over;
+    cleanLoadedBigEvent(back);
+    expect(back.bigEvent).toBeNull();
+    expect(back.budget.politicalCapital).toBe(over);
+  });
+
+  it('an old four-session Games finished in a save keeps its own session names', () => {
+    const done = { medal: 'gold' } as SessionTally;
+    const old = { tallies: [done, done, done, done] };
+    expect([0, 1, 2, 3].map((k) => sessionKey(k, old))).toEqual(['opening', 'swimming', 'finals', 'closing']);
+    const now = { programme: G.programme, tallies: G.sessions.map(() => done) };
+    expect(G.sessions.map((_, k) => sessionKey(k, now))).toEqual(G.sessions.map((x) => x.key));
   });
 
   it('a save of this programme mid-session loads and carries on', () => {

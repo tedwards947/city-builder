@@ -498,7 +498,9 @@ export function cleanLoadedBigEvent(world: World): void {
   if (!def || (def.debugOnly && !debugOn)) { world.bigEvent = null; return; }   // a debug-only kind saved in debug: dropped for a normal player
   if (e.phase === 'running' && def.keepLoaded && !def.keepLoaded(world, e)) {
     world.budget.money += e.moneyPaid;
-    world.budget.politicalCapital = Math.min(pcCap(world), world.budget.politicalCapital + e.pcPaid);
+    // Back up to the cap, never below what the city holds (a save may be over the cap).
+    const pc = world.budget.politicalCapital;
+    world.budget.politicalCapital = Math.max(pc, Math.min(pcCap(world), pc + e.pcPaid));
     world.bigEvent = null;
     return;
   }
