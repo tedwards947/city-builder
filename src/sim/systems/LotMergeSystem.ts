@@ -15,7 +15,7 @@
 import type { World } from '../World';
 import { BALANCE } from '../../data/balance';
 import { ZONE_I, ZONE_R } from '../constants';
-import { LOT_LEVEL, areaFull, clearOfLots, doorTile, jobsNearby, mergeCandidates, mergeLot, updateLotStreaks } from '../lots';
+import { LOT_LEVEL, areaCapFor, areaFull, clearOfLots, doorTile, jobsNearby, mergeCandidates, mergeLot, updateLotStreaks } from '../lots';
 import { leisureGrowthMult } from '../leisureTraffic';
 
 export class LotMergeSystem {
@@ -36,7 +36,7 @@ export class LotMergeSystem {
       const c = won.splice(Math.floor(world.rng() * won.length), 1)[0];
       const x = c.anchor % width, y = (c.anchor - x) / width;
       // Not if a merge a moment ago took one of this block's tiles, or stands too close to it.
-      if (zone[c.anchor] !== ZONE_I && areaFull(world, x, y)) continue;   // the area's towers for the year (downtown.areaCap)
+      if (zone[c.anchor] !== ZONE_I && areaFull(world, x, y, areaCapFor(c.stations))) continue;   // the area's towers for the year (downtown.areaCap)
       if (clearOfLots(world, x, y, c.shape, c.gap) && mergeLot(world, x, y, false, c.shape, c.mult > 1)) merged++;   // downtown: a tall look
     }
   }

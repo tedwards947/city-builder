@@ -1320,8 +1320,9 @@ export const BALANCE = {
     // at least the city's `landShare` point among its top-level homes and shops, is downtown: a prime spot whatever its
     // jobs nearby; its block merges at chancePerDay × up to `chanceMult` (from 1 + a share at minStations to all of it
     // at `fullStations`), and may stand `spacing` from other towers. At most `areaCap` new home or shop towers a game
-    // year in any `areaSize`×`areaSize` square (every home or shop tower, downtown or not). chanceMult 1 = off.
-    downtown: { radius: 8, minStations: 2, fullStations: 4, apart: 3, landShare: 0.5, chanceMult: 2.5, spacing: 1, areaCap: 6, areaSize: 16 },
+    // year in any `areaSize`×`areaSize` square (every home or shop tower, downtown or not), more downtown with more
+    // stations in reach (`capByStations`, from minStations on; lots.ts areaCapFor). chanceMult 1 = off.
+    downtown: { radius: 8, minStations: 2, fullStations: 4, apart: 3, landShare: 0.5, chanceMult: 2.5, spacing: 1, areaCap: 6, areaSize: 16, capByStations: [6, 9, 12] as readonly number[] },
   },
 
   ticksPerDay: 8,

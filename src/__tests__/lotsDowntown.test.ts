@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_RAMP_SUBWAY, BUILDING_STATION, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, ZONE_I, ZONE_R } from '../sim/constants';
-import { areaFull, downtownScore, mergeLot } from '../sim/lots';
+import { areaCapFor, areaFull, downtownScore, mergeLot } from '../sim/lots';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { landWorld } from './pcTestWorld';
 
@@ -116,6 +116,30 @@ describe('downtown: the area cap', () => {
       let busiest = 0;
       for (const a of t) for (const b of t) busiest = Math.max(busiest, t.filter((m) => m.x >= a.x && m.x < a.x + D.areaSize && m.y >= b.y && m.y < b.y + D.areaSize).length);
       expect(busiest).toBe(D.areaCap);
+    }
+  });
+
+  it('the cap grows with the stations (6, 9, 12), and no 16×16 holds more than the highest number among its towers', () => {
+    {
+      expect(D.capByStations).toEqual([6, 9, 12]);
+      expect([0, 1, 2, 3, 4, 7].map(areaCapFor)).toEqual([D.areaCap, D.areaCap, 6, 9, 12, 12]);
+      const w = landWorld(96);
+      w.tick = YEAR;
+      // Four stations' worth in the west (x < 40), two stations' in the east, filled greedily in turn.
+      const spots: [number, number][] = [];
+      for (let y = 10; y < 70; y += 3) for (let x = 10; x < 70; x += 3) spots.push([x, y]);
+      const capAt = (x: number) => areaCapFor(x < 40 ? 4 : 2);
+      for (const [x, y] of spots) if (!areaFull(w, x, y, capAt(x))) w.recentTowers.push({ tick: w.tick, x, y });
+      const t = w.recentTowers;
+      let worst = 0;
+      for (const a of t) for (const b of t) {
+        const inside = t.filter((m) => m.x >= a.x && m.x < a.x + 16 && m.y >= b.y && m.y < b.y + 16);
+        if (inside.length === 0) continue;
+        worst = Math.max(worst, inside.length - Math.max(...inside.map((m) => capAt(m.x))));
+        expect(inside.length).toBeLessThanOrEqual(Math.max(...inside.map((m) => capAt(m.x))));
+      }
+      expect(worst).toBe(0);   // some square is full to its number
+      expect(t.filter((m) => m.x < 40).length).toBeGreaterThan(t.filter((m) => m.x >= 40).length);
     }
   });
 

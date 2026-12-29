@@ -186,7 +186,7 @@ export function loadRecentTowers(world: World, flat: unknown): void {
  * square (16×16) ever gets more than areaCap a year: any two anchors in one are that close, so the last of them saw
  * the others. (Counting only round the middle, say within 8, still let one 16×16 fill up with 18–21.)
  */
-export function areaFull(world: World, tx: number, ty: number): boolean {
+export function areaFull(world: World, tx: number, ty: number, cap: number = BALANCE.lots.downtown.areaCap): boolean {
   const cfg = BALANCE.lots.downtown, list = world.recentTowers;
   if (list.length === 0 || !(cfg.areaCap > 0)) return false;
   const since = world.tick - YEAR_TICKS(), h = cfg.areaSize;
@@ -196,7 +196,19 @@ export function areaFull(world: World, tx: number, ty: number): boolean {
     if (m.tick <= since) break;
     if (Math.abs(m.x - tx) < h && Math.abs(m.y - ty) < h) n++;
   }
-  return n >= cfg.areaCap;
+  return n >= cap;
+}
+
+/**
+ * The area cap for a block with `stations` downtown stations in reach (0 if not downtown): areaCap, and more with more
+ * stations (downtown.capByStations, from minStations on: 6 at two, 9 at three, 12 at four or more). Each new tower
+ * counts against its own number (areaFull), so no 16×16 ever holds more than the highest number among its towers: a
+ * looser area beside a skyline gets nothing more once the square round it is at its own number.
+ */
+export function areaCapFor(stations: number): number {
+  const dt = BALANCE.lots.downtown, by = dt.capByStations;
+  if (by.length === 0 || stations < dt.minStations) return dt.areaCap;
+  return by[Math.min(by.length - 1, stations - dt.minStations)];
 }
 
 /** The other tiles of the merged lot that tile `i` is part of; empty for an ordinary tile. For commands to snapshot before they change `i`. */
@@ -553,18 +565,18 @@ export function canMergePair(world: World, tx: number, ty: number, shape: LotSha
  * A block that could merge today: its anchor tile and its shape; the spacing it was checked at; and its chance × this
  * (downtown: up to BALANCE.lots.downtown.chanceMult; 1 elsewhere).
  */
-export interface MergeCandidate { anchor: number; shape: LotShape; gap: number; mult: number }
+export interface MergeCandidate { anchor: number; shape: LotShape; gap: number; mult: number; stations: number }
 
 /** A block's downtown: the least of its tiles' (every lot must be downtown), and the spacing and chance it gets. */
-function blockDowntown(world: World, tiles: readonly number[], jobs: JobsNearby | null): { gap: number; mult: number } {
+function blockDowntown(world: World, tiles: readonly number[], jobs: JobsNearby | null): { gap: number; mult: number; stations: number } {
   const cfg = BALANCE.lots, dt = cfg.downtown;
-  if (!jobs?.downtown) return { gap: cfg.spacing, mult: 1 };
+  if (!jobs?.downtown) return { gap: cfg.spacing, mult: 1, stations: 0 };
   let s = Infinity;
   for (const t of tiles) s = Math.min(s, downtownAt(world, t, jobs));
-  if (!(s > 0)) return { gap: cfg.spacing, mult: 1 };
+  if (!(s > 0)) return { gap: cfg.spacing, mult: 1, stations: 0 };
   // Some of the speed-up at minStations, all of it at fullStations.
   const span = Math.max(1, dt.fullStations - dt.minStations + 1);
-  return { gap: dt.spacing, mult: 1 + (dt.chanceMult - 1) * Math.min(1, (s - dt.minStations + 1) / span) };
+  return { gap: dt.spacing, mult: 1 + (dt.chanceMult - 1) * Math.min(1, (s - dt.minStations + 1) / span), stations: s };
 }
 
 /**
