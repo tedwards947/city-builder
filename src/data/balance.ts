@@ -1567,6 +1567,8 @@ export const BALANCE = {
     // Rule 1: the opening's places are `crowd` × the stadium's own seats (leisure.event: 0.0125 a resident, at
     // least 500), so 875 at 100k. Each session is `size` × that; the middle two split `shares` between the pool and the arena.
     crowd: 0.7,
+    // `goldJam`: a session's own gold line for the jam, in place of medals.gold.jam: firmer at a venue's second use
+    // (diving, volleyball, finals night, the closing), where a fix made in the break is tested.
     // The programme (the owner, 2026-12-28: "it just needs to be richer"). Seven sessions, about 24½ minutes at 1×.
     // `key` names it (ui.games.session.<key>); `size` × the opening's places, `shares` between its venues; `ticks` its
     // length (120 = 1 min at 1×); `weight` its points in the result. The later session at a venue has the bigger crowd
@@ -1577,11 +1579,11 @@ export const BALANCE = {
       { key: 'opening', venues: ['stadium'], size: 1, shares: [1], ticks: 300, weight: 1 },
       { key: 'swimming', venues: ['aquatics'], size: 1, shares: [1], ticks: 240, weight: 1 },
       { key: 'athletics', venues: ['stadium', 'arena'], size: 1.5, shares: [0.6, 0.4], ticks: 300, weight: 1 },
-      { key: 'diving', venues: ['aquatics'], size: 1.3, shares: [1], ticks: 240, weight: 1 },
-      { key: 'volleyball', venues: ['arena'], size: 1.2, shares: [1], ticks: 240, weight: 1 },
-      { key: 'finals', venues: ['stadium', 'aquatics', 'arena'], size: 2.2, shares: [0.36, 0.32, 0.32], ticks: 360, weight: 2 },
-      { key: 'closing', venues: ['stadium'], size: 2, shares: [1], ticks: 300, weight: 1 },
-    ] as { key: string; venues: string[]; size: number; shares: number[]; ticks: number; weight: number }[],
+      { key: 'diving', venues: ['aquatics'], size: 1.3, shares: [1], ticks: 240, weight: 1, goldJam: 0.15 },
+      { key: 'volleyball', venues: ['arena'], size: 1.2, shares: [1], ticks: 240, weight: 1, goldJam: 0.15 },
+      { key: 'finals', venues: ['stadium', 'aquatics', 'arena'], size: 2.2, shares: [0.36, 0.32, 0.32], ticks: 360, weight: 2, goldJam: 0.15 },
+      { key: 'closing', venues: ['stadium'], size: 2, shares: [1], ticks: 300, weight: 1, goldJam: 0.15 },
+    ] as { key: string; venues: string[]; size: number; shares: number[]; ticks: number; weight: number; goldJam?: number }[],
     // Which programme a running Games was saved under: a save from another (the four-session debug Games before
     // 2026-12-28) is dropped on load with its bid refunded (games.ts keepLoaded).
     programme: 2,

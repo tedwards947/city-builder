@@ -6,7 +6,7 @@ import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
 import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
-import { canSplit, splitToward, splitPair, sessionKey, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
+import { canSplit, splitToward, splitPair, sessionKey, sessionMedals, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
 import { monumentMedal, villageNeeds } from '../sim/gamesVenues';
 import { gamePaused, realSeconds } from '../gameSpeed';
 import { eventOn } from '../sim/eventDays';
@@ -165,7 +165,7 @@ type Why = { key: 'gold' | 'lost' | 'stuck' | 'fill' | 'jam'; venue: GamesVenue 
 /** What held a judged session back from the next medal up (rule 4: fill at every venue, residents stuck, the jam). */
 export function sessionWhy(tally: SessionTally): Why {
   const medal = tally.medal ?? gamesSessionMedal(tally);
-  const next: 'silver' | 'gold' = medal === 'bronze' ? 'silver' : 'gold', need = G.medals[next], word = medalWord(next);
+  const next: 'silver' | 'gold' = medal === 'bronze' ? 'silver' : 'gold', need = sessionMedals(tally)[next], word = medalWord(next);
   const stats = Object.entries(venueStats(tally)) as [GamesVenue, { jam: number; fill: number }][];
   if (tally.lost) return { key: 'lost', venue: null, text: t('ui.games.why.lost') };
   if (medal !== 'gold') {
@@ -188,7 +188,7 @@ function sessionJamOf(tally: SessionTally): number {
 /** A judged session in one line: its medal, its jam, and the line the next medal up draws where the jam is over it. */
 function sessionRow(tally: SessionTally, k: number): GamesText {
   const medal = tally.medal!, next: 'silver' | 'gold' = medal === 'bronze' ? 'silver' : 'gold';
-  const jam = sessionJamOf(tally), max = G.medals[next].jam;
+  const jam = sessionJamOf(tally), max = sessionMedals(tally)[next].jam;
   const head = t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(medal) });
   const over = medal !== 'gold' && jam > max;
   let text = t(over ? 'ui.games.rowNeeds' : 'ui.games.row', { medal: head, pct: pctUp(jam), next: medalWord(next), max: pct(max) });
@@ -235,14 +235,14 @@ function warnings(world: World): GamesText[] {
 
 /** Which number marks a venue as in trouble (the worse of the two against gold), or null. */
 function troubleLine(v: GamesVenue, tally: SessionTally): GamesText | null {
-  const s = venueStats(tally)[v], g = G.medals.gold;
+  const s = venueStats(tally)[v], g = sessionMedals(tally).gold;
   if (!s) return null;
   if (s.fill < g.fill) return { text: t('ui.games.trouble.fill', { venue: venueName(v) }), lead: true };
   return s.jam > g.jam ? { text: t('ui.games.trouble.jam', { venue: venueName(v) }), lead: true } : null;
 }
 
 function column(world: World, v: GamesVenue, tally: SessionTally): GamesVenueColumn {
-  const s = venueStats(tally)[v] ?? { jam: 0, fill: 1, rawJam: 0 }, g = G.medals.gold, sv = G.medals.silver;
+  const s = venueStats(tally)[v] ?? { jam: 0, fill: 1, rawJam: 0 }, lines = sessionMedals(tally), g = lines.gold, sv = lines.silver;
   const medal: Medal = s.jam <= g.jam && s.fill >= g.fill ? 'gold' : s.jam <= sv.jam && s.fill >= sv.fill ? 'silver' : 'bronze';
   return {
     name: venueName(v),

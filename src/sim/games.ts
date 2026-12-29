@@ -495,9 +495,16 @@ export function sessionFill(t: SessionTally): number {
   return fills.length ? Math.min(...fills) : 1;
 }
 
+/** A session's medal lines: the shared ones, with its own gold line for the jam where it has one (BALANCE.games.sessions goldJam). */
+type MedalLines = { gold: { fill: number; stuck: number; jam: number }; silver: { fill: number; stuck: number; jam: number } };
+export function sessionMedals(t: SessionTally | number): MedalLines {
+  const k = typeof t === 'number' ? t : t.gamesK, own = k !== undefined ? G.sessions[k]?.goldJam : undefined;
+  return own === undefined ? G.medals : { ...G.medals, gold: { ...G.medals.gold, jam: own } };
+}
+
 export function gamesSessionMedal(t: SessionTally): Medal {
   if (t.judged === 0 || t.lost || !t.venues || Object.keys(t.venues).length === 0) return 'bronze';
-  const fill = sessionFill(t), stuck = tallyStuck(t), jam = sessionJam(t), m = G.medals;
+  const fill = sessionFill(t), stuck = tallyStuck(t), jam = sessionJam(t), m = sessionMedals(t);
   const meets = (g: { fill: number; stuck: number; jam: number }) => fill >= g.fill && stuck <= g.stuck && jam <= g.jam;
   return meets(m.gold) ? 'gold' : meets(m.silver) ? 'silver' : 'bronze';
 }
@@ -645,6 +652,7 @@ function onBid(world: World, state: BigEventState): boolean {
 function onSessionStart(world: World, k: number): void {
   const e = world.bigEvent;
   if (!e) return;
+  if (e.tallies[k]) e.tallies[k].gamesK = k;
   // A split the player chose no longer applies once the venues are evenly placed (the second station built in the
   // break): the session goes back to the shipped shares, which did as well or better in every such run.
   if (e.split?.[k] !== undefined && splitPlacement(world, k) !== null) delete e.split[k];
