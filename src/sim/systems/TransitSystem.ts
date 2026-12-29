@@ -1109,10 +1109,12 @@ export class TransitSystem {
       }
       for (const v of walkVenues(world)) places.push({ tiles: v.tiles, gates: v.gates, landmark: 0, anchor: -1, openExit: v.openExit === true });
     }
-    for (let pi = 0; pi < places.length; pi++) {
-      const { tiles, gates, landmark, anchor, openExit } = places[pi];
-      // The place's bit, for fans (landmark 0): its gates, and the platforms that walk to it (_toLinkedVenue).
-      const bit = landmark === 0 && pi < 31 ? 1 << pi : 0;
+    let fanBit = 0;
+    for (const { tiles, gates, landmark, anchor, openExit } of places) {
+      // The place's bit, for a walk-in place whose stations keep their way out open (the Games' venues; every other
+      // closes it to fans): its gates, and the platforms that walk to it (_toLinkedVenue). Counted among those places
+      // only, so stadiums, the fairground and landmarks never use up the 31 bits (CITY-ONCALL's review of #1162).
+      const bit = landmark === 0 && openExit && fanBit < 31 ? 1 << fanBit++ : 0;
       const lm = landmark !== 0 && gates.length > 0 ? { anchor, roads: [...gates], tiles, share: [[], []] as [number[], number[]], takes: [(landmark & 1) !== 0, (landmark & 2) !== 0] as [boolean, boolean], links: [] as { e: number; gate: number; node: number; time: number }[] } : null;
       if (gates.length > 0) {
         if (this._lmAt.length !== n) this._lmAt = new Float32Array(n);
