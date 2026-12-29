@@ -12,6 +12,7 @@
  * baked canvas per look and tile size, like the other clay pictures.
  */
 import { ZONE_R, ZONE_C, ZONE_I } from '../../sim/constants';
+import { TALL_SHARE, lookHash } from '../../sim/lotLook';
 import { RebakeBudget } from '../RebakeBudget';
 import { lotClaySprite, pairClaySprite, drawClaySprite, type ClayVibe } from './ClaySprites';
 
@@ -68,14 +69,8 @@ const VIBE_ART: Record<number, { tall?: VibeSet; low: VibeSet }> = {
   },
 };
 
-/** Share of merged lots that grow a tower, by zone. Industry builds low works. */
-const TALL_SHARE: Record<number, number> = { [ZONE_R]: 0.6, [ZONE_C]: 0.6, [ZONE_I]: 0 };
-
-const hash = (v: number, k: number): number => {
-  let h = Math.imul(v + 1, 2654435761) ^ Math.imul(k + 7, 40503);
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
-};
+// Which lots grow a tower, and the hash of the look byte: sim/lotLook.ts (TALL_SHARE, lookHash), shared with the sim.
+const hash = lookHash;
 
 /** What stands on a merged lot of `zone` whose anchor has `variant`; `vibe` swaps in that vibe's design (same form). */
 export function planBigLot(zone: number, variant: number, vibe: ClayVibe = ''): BigLotPlan {

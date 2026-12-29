@@ -12,6 +12,7 @@ import {
   BUILDING_LARGE_POWER_PLANT, BUILDING_LARGE_WATER_PLANT, BUILDING_LARGE_SEWAGE_PLANT,
 } from '../../sim/constants';
 import { RebakeBudget } from '../RebakeBudget';
+import { VIBE_MAX_SHARE, lotDraw } from '../../sim/lotLook';
 
 /**
  * Clay-miniature image sprites (public/sprites/clay), made by art/clay-set/cutout.mjs.
@@ -35,8 +36,7 @@ const PLOT_ASPECT = 0.905;
 const VIBE_THRESHOLD = 0.25;
 /** How far an axis can lean in play: a vibe target reaches 100 of the byte's 128 (sim/vibeTargets.ts). */
 const VIBE_FULL = 100 / 128;
-/** The share of lots drawn in the vibe variant at full lean; the rest keep their everyday designs. */
-const VIBE_MAX_SHARE = 0.6;
+// The share of lots drawn in the vibe variant at full lean (VIBE_MAX_SHARE, sim/lotLook.ts); the rest keep their everyday designs.
 
 /**
  * The 1×1 park's looks: today's fountain park, then the park variety round (owner took all seven, 2026-11-21):
@@ -221,12 +221,8 @@ export function clayVibeShare(vibe: VibeState): number {
   return VIBE_MAX_SHARE * Math.max(0, Math.min(1, (lean - VIBE_THRESHOLD) / (VIBE_FULL - VIBE_THRESHOLD)));
 }
 
-/** A lot's fixed draw in [0, 1) from its tile and design number: it shows the vibe variant while the share is above it, so it never flickers as the vibe eases. */
-export function lotDraw(tile: number, lotId: number): number {
-  let h = Math.imul(tile ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(lotId + 0x632be5ab, 0xc2b2ae35);
-  h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15;
-  return (h >>> 0) / 4294967296;
-}
+/** A lot's fixed draw (sim/lotLook.ts: a downtown merge steers its look by it). */
+export { lotDraw };
 
 /** The vibe a lot shows (or '' for its everyday design): an abandoned building always looks run down; otherwise only a share of the lots show the vibe. */
 export function lotVibe(vibe: VibeState, abandoned: boolean, tile: number, lotId: number): ClayVibe {

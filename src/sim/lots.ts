@@ -26,6 +26,7 @@ import { countsAsPark } from './leisure';
 import { BUILDING_NONE, RAIL_ELEVATED, RAIL_GROUND, RAIL_SUBWAY, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
 import { LINK_E, LINK_N, LINK_S, LINK_W, railLinks, rampOther } from './rail';
 import { platformLevel, stationPlatform } from './buildingShapes';
+import { PAIR_TALL, canShowVibe, isTowerLook, pairDesign, towerDesign } from './lotLook';
 import { BALANCE } from '../data/balance';
 
 /** The devLevel of every tile of a merged lot. */
@@ -91,13 +92,15 @@ export function canMergeLot(world: World, tx: number, ty: number, force = false,
 /**
  * Merge the `shape` with its anchor at (tx, ty) into one building. Nobody is
  * displaced: the lots' residents and jobs are simply part of it. Returns
- * false, changing nothing, if it cannot merge (canMergeLot).
+ * false, changing nothing, if it cannot merge (canMergeLot). A `downtown` merge
+ * takes a tall look that doesn't repeat nearby (downtownLook).
  */
-export function mergeLot(world: World, tx: number, ty: number, force = false, shape: LotShape = 'square'): boolean {
+export function mergeLot(world: World, tx: number, ty: number, force = false, shape: LotShape = 'square', downtown = false): boolean {
   if (!canMergeLot(world, tx, ty, force, shape)) return false;
   const tiles = tilesOf(world, tx, ty, shape)!;
   const L = world.layers;
   const { width } = world.grid;
+  if (downtown && L.zone[tiles[0]] !== ZONE_I) L.visualVariant[tiles[0]] = downtownLook(world, tx, ty, shape);
   for (let q = 0; q < tiles.length; q++) {
     const i = tiles[q];
     L.devLevel[i] = LOT_LEVEL;
@@ -117,6 +120,42 @@ export function mergeLot(world: World, tx: number, ty: number, force = false, sh
   }
   world.events.emit('lotMerged', { tx, ty, zone: L.zone[tiles[0]], shape });
   return true;
+}
+
+/** How near (tiles across and down) a downtown tower looks at the towers already standing, so as not to repeat them. */
+const LOOK_NEAR = 8;
+
+/**
+ * The look byte (visualVariant, the drawing's only input: sim/lotLook.ts) for a downtown home or shop tower anchored
+ * at (tx, ty), of `shape`: always a tall design (a tower; for a pair one of the taller designs), and
+ *   - not an everyday design that a tower of the same kind within LOOK_NEAR tiles already shows, while another is free;
+ *   - not one that can show the area's vibe design if a tower within LOOK_NEAR already can (each vibe has one tall
+ *     design, so a second would repeat it): the vibe tower once, then everyday designs.
+ * The first byte that fits, from the anchor's own on in steps of 97 (every byte once): no rng, so the sim is unchanged.
+ */
+function downtownLook(world: World, tx: number, ty: number, shape: LotShape): number {
+  const L = world.layers, { width, height } = world.grid, anchor = ty * width + tx, zone = L.zone[anchor];
+  const designOf = (v: number): number => (shape === 'square' ? (isTowerLook(zone, v) ? towerDesign(zone, v) : -1) : PAIR_TALL.includes(pairDesign(v)) ? pairDesign(v) : -1);
+  const used = new Set<number>();
+  let vibeNear = false;
+  for (let y = Math.max(0, ty - LOOK_NEAR); y <= Math.min(height - 1, ty + LOOK_NEAR); y++) {
+    for (let x = Math.max(0, tx - LOOK_NEAR); x <= Math.min(width - 1, tx + LOOK_NEAR); x++) {
+      const i = y * width + x;
+      if (i === anchor || !isLotAnchor(L.lot[i]) || L.zone[i] !== zone || (shapeOfQuarter(L.lot[i]) === 'square') !== (shape === 'square')) continue;
+      const d = designOf(L.visualVariant[i]);
+      if (d < 0) continue;   // a low one
+      used.add(d);
+      if (canShowVibe(i, L.visualVariant[i])) vibeNear = true;
+    }
+  }
+  let best = -1, bestRank = 3;
+  for (let k = 0; k < 256 && bestRank > 0; k++) {
+    const v = (L.visualVariant[anchor] + 97 * k) & 255, d = designOf(v);
+    if (d < 0) continue;
+    const rank = (used.has(d) ? 1 : 0) + (vibeNear && canShowVibe(anchor, v) ? 2 : 0);
+    if (rank < bestRank) { best = v; bestRank = rank; }
+  }
+  return best >= 0 ? best : L.visualVariant[anchor];
 }
 
 /** A game year in ticks: how long the area cap remembers a tower (360 days: from its day to the same day a year on, not including it). */
