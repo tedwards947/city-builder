@@ -7,7 +7,7 @@ import { adoptCountryRoads } from '../sim/countryRoads';
 import { packAnnex, unpackAnnex } from '../sim/annex';
 import { packFarmPlans, unpackFarmPlans } from '../sim/farmland';
 import { cleanDistricts, packDistrictPatches, unpackDistrictPatches } from '../sim/districts';
-import { cleanLots } from '../sim/lots';
+import { cleanLots, loadRecentTowers } from '../sim/lots';
 import { World, type TerrainOptions } from '../sim/World';
 import { upgradeLoadedRequests } from '../sim/requests';
 import { startCountingFromNow } from '../sim/established';
@@ -175,12 +175,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   adoptCountryRoads(world);   // a save from when country roads were real street tiles (sim/countryRoads.ts)
   world.startDay = Number.isInteger(snapshot.startDay) && snapshot.startDay! >= 0 && snapshot.startDay! < 360 ? snapshot.startDay! : 0;
   world.landmarkHead = snapshot.landmarkHead ?? null;
-  world.recentTowers = [];
-  const towers = snapshot.recentTowers;
-  if (Array.isArray(towers)) for (let k = 0; k + 2 < towers.length; k += 3) {
-    const [tick, x, y] = [towers[k], towers[k + 1], towers[k + 2]];
-    if (Number.isFinite(tick) && Number.isInteger(x) && Number.isInteger(y)) world.recentTowers.push({ tick, x, y });
-  }
+  loadRecentTowers(world, snapshot.recentTowers);
   world.lastEvent = snapshot.lastEvent ? { smooth: false, reward: 0, ...snapshot.lastEvent } : null;   // saves before 2026-11-20 have no smooth / reward
   world.bigEvent = snapshot.bigEvent ? copyBigEvent({ ...snapshot.bigEvent, tallies: snapshot.bigEvent.tallies ?? [] }) : null;
   world.bigEventLog = snapshot.bigEventLog ? JSON.parse(JSON.stringify(snapshot.bigEventLog)) : {};

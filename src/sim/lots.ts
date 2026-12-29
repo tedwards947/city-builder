@@ -20,10 +20,12 @@
 // other tiles as empty zoned lots. Commands snapshot all its tiles
 // (Command.tilesClearedWith / lotSiblings) so one undo puts it back.
 
-import { isAccessRoad } from './roadRules';
+export { doorTile } from './lotDoor';
 import type { World } from './World';
 import { countsAsPark } from './leisure';
-import { BUILDING_NONE, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
+import { BUILDING_NONE, RAIL_ELEVATED, RAIL_GROUND, RAIL_SUBWAY, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
+import { LINK_E, LINK_N, LINK_S, LINK_W, railLinks, rampOther } from './rail';
+import { platformLevel, stationPlatform } from './buildingShapes';
 import { BALANCE } from '../data/balance';
 
 /** The devLevel of every tile of a merged lot. */
@@ -109,7 +111,7 @@ export function mergeLot(world: World, tx: number, ty: number, force = false, sh
     // The area cap's record: this tower, and none older than a game year kept (so the save stays small).
     const list = world.recentTowers, since = world.tick - YEAR_TICKS();
     let old = 0;
-    while (old < list.length && list[old].tick < since) old++;
+    while (old < list.length && list[old].tick <= since) old++;
     if (old > 0) list.splice(0, old);
     list.push({ tick: world.tick, x: tx, y: ty });
   }
@@ -117,21 +119,42 @@ export function mergeLot(world: World, tx: number, ty: number, force = false, sh
   return true;
 }
 
-/** A game year in ticks: how long the area cap remembers a tower. */
+/** A game year in ticks: how long the area cap remembers a tower (360 days: from its day to the same day a year on, not including it). */
 const YEAR_TICKS = (): number => 360 * BALANCE.ticksPerDay;
 
 /**
- * Whether the 16×16 (downtown.areaSize) round the block at (tx, ty) has had areaCap new home or shop towers in the last
- * game year (World.recentTowers, saved).
+ * World.recentTowers from a save's flat tick, x, y, tick, x, y… (SaveFormat.recentTowers): only whole entries on the
+ * map, from the last game year and not after the save's own tick, oldest first (mergeLot and areaFull rely on that).
+ * Anything else (an old save without it, a damaged one) gives none. World.tick must already be loaded.
+ */
+export function loadRecentTowers(world: World, flat: unknown): void {
+  const list: { tick: number; x: number; y: number }[] = [];
+  world.recentTowers = list;
+  if (!Array.isArray(flat)) return;
+  const since = world.tick - YEAR_TICKS();
+  for (let k = 0; k + 2 < flat.length; k += 3) {
+    const [tick, x, y] = [flat[k], flat[k + 1], flat[k + 2]];
+    if (!Number.isInteger(tick) || tick <= since || tick > world.tick) continue;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || !world.grid.inBounds(x, y)) continue;
+    list.push({ tick, x, y });
+  }
+  list.sort((a, b) => a.tick - b.tick);
+}
+
+/**
+ * Whether a new home or shop tower anchored at (tx, ty) would be one too many: areaCap of the last game year's
+ * (World.recentTowers, saved) are anchored within areaSize − 1 tiles of it across and down. Then no areaSize×areaSize
+ * square (16×16) ever gets more than areaCap a year: any two anchors in one are that close, so the last of them saw
+ * the others. (Counting only round the middle, say within 8, still let one 16×16 fill up with 18–21.)
  */
 export function areaFull(world: World, tx: number, ty: number): boolean {
   const cfg = BALANCE.lots.downtown, list = world.recentTowers;
   if (list.length === 0 || !(cfg.areaCap > 0)) return false;
-  const since = world.tick - YEAR_TICKS(), h = cfg.areaSize / 2;
+  const since = world.tick - YEAR_TICKS(), h = cfg.areaSize;
   let n = 0;
   for (let k = list.length - 1; k >= 0; k--) {
     const m = list[k];
-    if (m.tick < since) break;
+    if (m.tick <= since) break;
     if (Math.abs(m.x - tx) < h && Math.abs(m.y - ty) < h) n++;
   }
   return n >= cfg.areaCap;
@@ -299,10 +322,16 @@ export function downtownScore(world: World): Float32Array | null {
   const { width, height } = world.grid, r = Math.floor(cfg.radius);
   let score: Float32Array | null = null;
   const kept: number[] = [];
-  // The track's pieces (any level; a ramp joins them on its tile), and those that carry riders at some station.
+  // The track's pieces (as trains run: each level on its own, joined only by a ramp), and those that carry riders.
   const piece = trackPieces(world), carrying = new Set<number>();
   const pieceOf = (anchor: number): number => {
-    for (const t of world.buildingTilesAt(anchor % width, (anchor - (anchor % width)) / width)) if (piece[t] > 0) return piece[t];
+    const b = world.buildingAt(anchor % width, (anchor - (anchor % width)) / width);
+    if (!b) return 0;
+    const off = stationPlatform(b.kind, b.rot ?? 0);
+    const level = off.length > 0 ? platformLevel(b.kind) : RAIL_GROUND;
+    const tiles = off.length > 0 ? off.map(([dx, dy]) => world.grid.idx(b.tx + dx, b.ty + dy)) : world.buildingTilesAt(b.tx, b.ty);
+    const slot = LEVELS.indexOf(level) * width * height;
+    for (const t of tiles) if (slot >= 0 && piece[slot + t] > 0) return piece[slot + t];
     return 0;
   };
   for (const s of d.rail.stations) if (s.boardings > 0) { const p = pieceOf(s.anchor); if (p > 0) carrying.add(p); }
@@ -329,20 +358,40 @@ export function downtownScore(world: World): Float32Array | null {
   return score;
 }
 
+/** The rail levels, in the order of trackPieces' slots. */
+const LEVELS: readonly number[] = [RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY];
 const pieceCache = new WeakMap<World, { key: number; piece: Int32Array }>();
-/** Each tile's piece of track (connected track tiles of any level; 0 without track), kept per World.railVersion. */
+/**
+ * Each track node's piece of track: `piece[slot × tiles + i]` for the track of LEVELS[slot] on tile i (0 without track).
+ * Track joins as trains run (railLinks: its own level only, by the sides it joins on), and a ramp joins its two ends;
+ * so a subway passing under ground track is not one piece with it. Kept per World.railVersion.
+ */
 function trackPieces(world: World): Int32Array {
   const key = world.railVersion, c = pieceCache.get(world);
   if (c && c.key === key) return c.piece;
-  const rail = world.layers.rail, { width, height } = world.grid, piece = new Int32Array(width * height), stack: number[] = [];
+  const rail = world.layers.rail, { width } = world.grid, tiles = rail.length;
+  const piece = new Int32Array(tiles * LEVELS.length), stack: number[] = [];
+  const steps: [number, number][] = [[LINK_N, -width], [LINK_E, 1], [LINK_S, width], [LINK_W, -1]];
   let n = 0;
-  for (let i = 0; i < rail.length; i++) {
-    if (rail[i] === 0 || piece[i] !== 0) continue;
-    piece[i] = ++n; stack.push(i);
-    while (stack.length) {
-      const t = stack.pop()!, x = t % width;
-      for (const m of [x > 0 ? t - 1 : -1, x < width - 1 ? t + 1 : -1, t >= width ? t - width : -1, t < width * (height - 1) ? t + width : -1]) {
-        if (m >= 0 && rail[m] !== 0 && piece[m] === 0) { piece[m] = n; stack.push(m); }
+  for (let s = 0; s < LEVELS.length; s++) {
+    for (let i = 0; i < tiles; i++) {
+      const node = s * tiles + i;
+      if (!(rail[i] & LEVELS[s]) || piece[node] !== 0) continue;
+      piece[node] = ++n; stack.push(node);
+      while (stack.length) {
+        const v = stack.pop()!, vs = (v / tiles) | 0, t = v - vs * tiles, level = LEVELS[vs];
+        const links = railLinks(world, t, level);
+        for (const [bit, step] of steps) {
+          if (!(links & bit)) continue;
+          const m = vs * tiles + t + step;
+          if (piece[m] === 0) { piece[m] = n; stack.push(m); }
+        }
+        // A ramp joins its two ends: from this end, if it carries `level` (rampOther seen from the other end says), to the other.
+        const r = rampOther(world, t);
+        if (r && rampOther(world, r.tile)?.level === level && (rail[r.tile] & r.level)) {
+          const m = LEVELS.indexOf(r.level) * tiles + r.tile;
+          if (piece[m] === 0) { piece[m] = n; stack.push(m); }
+        }
       }
     }
   }
@@ -518,26 +567,6 @@ export function mergeCandidates(world: World, jobs: JobsNearby | null = null): M
 // ── One way in ───────────────────────────────────────────────────────────────
 
 /** Whether a street or avenue lies beside tile `i` (a highway gives no access). */
-function roadBeside(world: World, i: number): boolean {
-  const { width, height } = world.grid, road = world.layers.roadClass, x = i % width;
-  const ok = (j: number): boolean => isAccessRoad(road[j]);
-  return (x > 0 && ok(i - 1)) || (x < width - 1 && ok(i + 1)) || (i >= width && ok(i - width)) || (i < width * (height - 1) && ok(i + width));
-}
-
-/**
- * The tile whose neighbouring roads tile `i` uses: `i` itself, except for a
- * tile of a merged lot with no street or avenue of its own, which goes out
- * through the first tile of its building that has one. (Every lot has its own
- * road when it merges; this matters after the player takes a road away from
- * one side.) Traffic, accessibility and the "no road" warnings all ask this,
- * so they agree with AbandonmentSystem that the building still has a road.
- */
-export function doorTile(world: World, i: number): number {
-  if (world.layers.lot[i] === 0 || roadBeside(world, i)) return i;
-  for (const t of world.lotTilesAt(i)) if (t !== i && roadBeside(world, t)) return t;
-  return i;
-}
-
 /** How many merged lots the city has, by zone (index ZONE_R, ZONE_C, ZONE_I) and in all; `pairs` of them are pairs of shops, the rest 2×2. For the Balance Lab and the bench. */
 export function lotCounts(world: World): { total: number; byZone: number[]; pairs: number } {
   const L = world.layers, byZone = [0, 0, 0, 0];

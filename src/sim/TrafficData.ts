@@ -3,7 +3,7 @@
 // never saved: it is rebuilt from the layers on the first pass after a load.
 
 import { isAccessRoad } from './roadRules';
-import { doorTile } from './lots';
+import { doorTile } from './lotDoor';
 import { RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY } from './constants';
 import { freewayUnit, hasFreeway, isFreewayLead } from './freeway';
 import type { World } from './World';
