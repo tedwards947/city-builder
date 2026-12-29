@@ -758,11 +758,11 @@ describe('the Herculean Games', () => {
     expect(liftedJam(raw, 0, 0)).toBe(raw);
   });
 
-  it('places go to the gates people reach: a ring of road round the arena with a row joined to nothing takes none', () => {
+  it('places go to the gates people reach, and adding gates or a station never takes from the walkers or the fill', () => {
     // The owner's 235k: the arena reached by one road on its west side (two gates), then 13 avenue tiles round it, the
     // south row meeting the east side only corner to corner: 14 gates, four of them on a piece of road no home drives
     // from. With an equal share each, a quarter of the places stood empty and the fill fell from 94% to 71% here.
-    const fillWith = (ring: boolean, station = false) => {
+    const fillWith = (ring: boolean | 'joined', station: boolean | 'north' = false) => {
       w = landWorld(96);
       for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
       for (let r = 0; r < 25; r++) {
@@ -782,9 +782,15 @@ describe('the Herculean Games', () => {
       if (ring) {
         for (let x = 40; x <= 44; x++) w.setRoad(x, 17, ROAD_AVENUE);
         for (let y = 18; y <= 21; y++) w.setRoad(44, y, ROAD_AVENUE);
-        for (let x = 40; x <= 43; x++) w.setRoad(x, 22, ROAD_AVENUE);   // the row joined to nothing
+        if (ring === true) for (let x = 40; x <= 43; x++) w.setRoad(x, 22, ROAD_AVENUE);   // the row joined to nothing
       }
-      if (station) {
+      if (station === 'north') {
+        // The 235k's new station, by the ring's north row: its entrance touches that row (a way out onto a gate).
+        expect(w.placeBuilding(41, 16, BUILDING_SUBWAY_STATION, 0)).toBe(true);
+        for (let x = 43; x <= 84; x++) w.layTrack(x, 16, RAIL_SUBWAY);
+        for (let y = 17; y <= 38; y++) w.layTrack(84, y, RAIL_SUBWAY);
+        expect(w.placeBuilding(84, 40, BUILDING_SUBWAY_STATION, 1)).toBe(true);
+      } else if (station) {
         // A subway station 2 tiles south of the arena, its walk reaching the cut-off row and one tile of the east side;
         // its line east and down into the homes to a second station.
         expect(w.placeBuilding(41, 24, BUILDING_SUBWAY_STATION, 0)).toBe(true);
@@ -812,6 +818,17 @@ describe('the Herculean Games', () => {
     expect(both.walk).toBeGreaterThan(station.walk - 0.05);
     expect(both.jam).toBeLessThan(station.jam + 0.03);
     expect(both.fill).toBeGreaterThan(0.9);
+
+    // Adding joined gates by a station takes nothing from its walkers: 2 gates to 10, the station by the new row.
+    // The 235k's arena: 9 avenue tiles round it, all joined (dead at the far corner), so cars reach every gate; the new
+    // station's entrance touches the new north row. Its fans stepped off straight onto that gate road and came in as
+    // traffic: 44% walking in became 17%, and the jam went from 23% to 41% (bronze).
+    const north = fillWith(false, 'north'), joined = fillWith('joined', 'north');
+    expect([north.gates, joined.gates]).toEqual([2, 10]);
+    expect(north.walk).toBeGreaterThan(0.2);
+    expect(joined.walk).toBeGreaterThan(north.walk - 0.05);
+    expect(joined.jam).toBeLessThan(north.jam + 0.03);
+    expect(joined.fill).toBeGreaterThan(0.95);
   });
 
   it('a venue with no gate on a piece of road any home drives from keeps all its gates (a road island, filled by train)', () => {

@@ -335,6 +335,7 @@ export class TransitSystem {
   private _lmAt = new Float32Array(0);       // per gate road: trips that walked in to a landmark there, this iteration (all three markets)
   private _walkOn = false;          // the market under way may use walking links (the stadium's fans; or a landmark's workers, shoppers and visitors)
   private _walkNode = new Uint8Array(0);     // 1 = a platform node with walking links
+  private _walkLinked = new Uint8Array(0);   // 1 = a platform node with fans' walking links, its way out open or not (see _flood)
   private _walkNodes: number[] = [];         // those nodes (to clear the flags)
   private _walkIn = new Float32Array(0);     // per gate road: traffic that walked in on this sweep (not yet taken off the tile)
   private _walkAt = new Float32Array(0);     // per gate road: fans on foot standing at this gate, this iteration (they go round to another gate on foot, _spill)
@@ -1083,7 +1084,7 @@ export class TransitSystem {
     // Walking in to the stadium (and the fairground, sim/bigEvents.ts): links from the platforms of the stations
     // near each to its nearest road gates. Only a pass's doors take walkers, so the fairground's gates matter on fair days only.
     const walk = BALANCE.leisure.event.walk;
-    for (const node of this._walkNodes) this._walkNode[node] = 0;
+    for (const node of this._walkNodes) { this._walkNode[node] = 0; this._walkLinked[node] = 0; }
     this._walkNodes.length = 0;
     this._openWalks = 0;
     this._lmLinks = 0;
@@ -1108,15 +1109,15 @@ export class TransitSystem {
       if (gates.length > 0) {
         if (this._lmAt.length !== n) this._lmAt = new Float32Array(n);
         if (this._lmNode.length !== NODES_PER_TILE * n) this._lmNode = new Uint8Array(NODES_PER_TILE * n);
-        if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
+        if (this._walkNode.length !== NODES_PER_TILE * n) { this._walkNode = new Uint8Array(NODES_PER_TILE * n); this._walkLinked = new Uint8Array(NODES_PER_TILE * n); this._walkIn = new Float32Array(NODES_PER_TILE * n); this._walkAt = new Float32Array(n); }
         for (const [station, sx, sy, node] of platforms) {
           let d = Infinity;
           for (const t of tiles) { const tx = t % width, ty = (t - tx) / width; d = Math.min(d, Math.abs(tx - sx) + Math.abs(ty - sy)); }
           if (!(d <= walk.tiles)) continue;
           const away = (g: number): number => Math.abs(g % width - sx) + Math.abs(((g / width) | 0) - sy);
           const nearest = [...gates].sort((a, b) => away(a) - away(b) || a - b).slice(0, Math.max(1, walk.gates));
-          if (landmark === 0 && !openExit) { this._walkNode[node] = 1; this._walkNodes.push(node); }
-          else if (landmark === 0) this._openWalks++;   // walking links that leave the station's road exit open
+          if (landmark === 0 && !openExit) { this._walkNode[node] = 1; this._walkLinked[node] = 1; this._walkNodes.push(node); }
+          else if (landmark === 0) { this._openWalks++; this._walkLinked[node] = 1; this._walkNodes.push(node); }   // walking links that leave the station's road exit open
           for (const g of nearest) {
             const time = walk.timePerTile * away(g), tag = landmark;
             this._addPortal(g, node, station); this._xWalk[this._xCount - 1] = time; this._xWalkTag[this._xCount - 1] = tag;
@@ -1757,7 +1758,7 @@ export class TransitSystem {
     const useRail = this._useRail, usePortals = this._usePortals;
     const xHead = this._xHead, xNext = this._xNext, xTo = this._xTo, xStation = this._xStation, xTime = this._xTime, boardTime = this._boardTime;
     const bHead = this._bHead;
-    const xWalk = this._xWalk, xTag = this._xWalkTag, walkTag = this._walkTag, walkOn = this._walkOn, walkNode = this._walkNode, n = this._n;
+    const xWalk = this._xWalk, xTag = this._xWalkTag, walkTag = this._walkTag, walkOn = this._walkOn, walkNode = this._walkNode, walkLinked = this._walkLinked, n = this._n;
     const lmNode = this._lmNode, lmOn = this._lmShift > 0;
     for (;;) {
       let key: number, cur: number;
@@ -1800,8 +1801,11 @@ export class TransitSystem {
           const walkT = xWalk[e];
           // A walking link: fans only, off the train (ni is the platform) and in at a gate that is a door.
           if (walkT >= 0) { if (!walkOn || (walkTag === 0 ? xTag[e] !== 0 : (xTag[e] & walkTag) === 0) || cur >= n || parent[cur] >= 0) continue; }
-          // Fans who get off at a station with walking links walk: its ordinary way out is closed to them.
-          else if (walkOn && walkTag === 0 && station && cur < n && walkNode[ni] === 1) continue;
+          // Fans who get off at a station with walking links walk: its ordinary way out is closed to them. Where it is
+          // left open (fans going on to another venue), not straight onto a gate: that is walking in, by its walking
+          // links (else a station whose entrance touches a gate road sent its fans in by road, as traffic: the 235k's
+          // arena, a ring of road by its new station, went from 44% walking in to 17%).
+          else if (walkOn && walkTag === 0 && station && cur < n && (walkNode[ni] === 1 || (walkLinked[ni] === 1 && parent[cur] < 0))) continue;
           // A platform with a head start to a landmark: nobody boards there, or a driver would gain the riders' head start by passing through the station.
           else if (lmOn && station && cur >= n && ni < n && lmNode[cur] === 1) continue;
           const nd = Math.fround(key + (station ? boardTime + Math.max(0, walkT) : xTime[e]) + (curCost + cost[ni]) * 0.5);
@@ -2218,7 +2222,7 @@ export class TransitSystem {
       // The same rules as the flood's: a walking link is for fans getting off, into a gate that is a door;
       // and a platform with walking links has no other way out for fans.
       if (walkT >= 0) { if (!walkOn || (this._walkTag === 0 ? this._xWalkTag[e] !== 0 : (this._xWalkTag[e] & this._walkTag) === 0) || ri < n || parent[ni] >= 0) continue; }
-      else if (walkOn && this._walkTag === 0 && station && ri >= n && this._walkNode[ri] === 1) continue;
+      else if (walkOn && this._walkTag === 0 && station && ri >= n && (this._walkNode[ri] === 1 || (this._walkLinked[ri] === 1 && parent[ni] < 0))) continue;
       else if (this._lmShift > 0 && station && ri < n && ni >= n && this._lmNode[ni] === 1) continue;   // nobody boards at a platform with a head start (as the flood)
       if (ni === parent[ri]) { parentStation = xStation[e]; parentWalk = walkT >= 0; }
       // A walking link with a head start counts as that much shorter (so its gate, a door, need not be nearer).
