@@ -4,7 +4,9 @@
 import { describe, it, expect } from 'vitest';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { BUILDING_DRIVE_IN, BUILDING_MUSEUM, ROAD_STREET } from '../sim/constants';
+import { BUILDING_BIG_PARK, BUILDING_DRIVE_IN, BUILDING_MUSEUM, BUILDING_PARK, ROAD_STREET } from '../sim/constants';
+import { coverageGroup, isServiceKind } from '../sim/serviceValue';
+import { serviceRange } from '../sim/capstones';
 import { footprintTiles, placementRules } from '../sim/buildingShapes';
 import { bigProjectPc, buildingUnlocked, countsAsPark, unlockPopulation } from '../sim/leisure';
 import { CommandHistory } from '../commands/CommandHistory';
@@ -28,6 +30,10 @@ describe('the drive-in theater', () => {
     expect(footprintTiles(48, 48, 10, 21, BUILDING_DRIVE_IN, 0)!.length).toBe(9);
     expect(placementRules(BUILDING_DRIVE_IN)).toMatchObject({ onePerCity: true, noRotation: true });
     expect(countsAsPark(BUILDING_DRIVE_IN)).toBe(true);
+    // A real park to the homes round it: park coverage (growth, park requests) with the big park's reach.
+    expect(coverageGroup(BUILDING_DRIVE_IN)).toBe(BUILDING_PARK);
+    expect(serviceRange(BUILDING_DRIVE_IN)).toBe(serviceRange(BUILDING_BIG_PARK));
+    expect(isServiceKind(BUILDING_DRIVE_IN)).toBe(true);
     expect(unlockPopulation(BUILDING_DRIVE_IN)).toBe(5000);
     expect(bigProjectPc(BUILDING_DRIVE_IN)).toBe(0);
     expect(price.cost).toBeGreaterThan(BALANCE.buildings[19].cost);
