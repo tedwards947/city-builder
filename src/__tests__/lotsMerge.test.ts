@@ -48,7 +48,7 @@ const mergedAt = (w: World, x: number, y: number): boolean => w.layers.lot[w.gri
 
 describe('as shipped', () => {
   it('merging is on at the owner-approved numbers, industry at its own lower chance', () => {
-    expect(BALANCE.lots).toMatchObject({ chancePerDay: 0.003, industryChancePerDay: 0.0006, streakDays: 10, minSatisfaction: 0.9, maxPerDay: 1, spacing: 4, minLandValue: 55, jobsRadius: 8, topJobsShare: 0.1, parkRadius: 2, waterRadius: 3 });
+    expect(BALANCE.lots).toMatchObject({ chancePerDay: 0.006, industryChancePerDay: 0.0006, streakDays: 10, minSatisfaction: 0.9, maxPerDay: 2, spacing: 4, minLandValue: 55, jobsRadius: 8, topJobsShare: 0.1, parkRadius: 2, waterRadius: 3 });
   });
 
   it('with both chances at 0 the system does nothing at all', () => {
@@ -160,6 +160,7 @@ describe('with merging on', () => {
 
   it('no more than the daily cap merge, however many are ready', () => {
     cfg.chancePerDay = cfg.industryChancePerDay = 1;
+    cfg.maxPerDay = 1;
     const w = city(48);
     const xs = [2, 12, 22, 32];
     for (const x of xs) block(w, x, 4);

@@ -15,7 +15,7 @@
 import type { World } from '../World';
 import { BALANCE } from '../../data/balance';
 import { ZONE_I, ZONE_R } from '../constants';
-import { LOT_LEVEL, clearOfLots, doorTile, mergeCandidates, mergeLot, updateLotStreaks } from '../lots';
+import { LOT_LEVEL, areaCapFor, areaFull, clearOfLots, doorTile, jobsNearby, mergeCandidates, mergeLot, updateLotStreaks } from '../lots';
 import { leisureGrowthMult } from '../leisureTraffic';
 
 export class LotMergeSystem {
@@ -24,17 +24,20 @@ export class LotMergeSystem {
     if ((cfg.chancePerDay <= 0 && cfg.industryChancePerDay <= 0) || world.tutorial) return;
     if (world.tick % BALANCE.ticksPerDay !== 0) return;
 
-    updateLotStreaks(world);
+    const jobs = jobsNearby(world);
+    updateLotStreaks(world, jobs);
     const zone = world.layers.zone;
     // Homes merging into a tower want leisure in reach, like homes growing to level 3 (sim/leisureTraffic.ts).
-    const won = mergeCandidates(world).filter((c) => world.rng() < (zone[c.anchor] === ZONE_I ? cfg.industryChancePerDay
-      : cfg.chancePerDay * (zone[c.anchor] === ZONE_R ? leisureGrowthMult(world, c.anchor, LOT_LEVEL, doorTile(world, c.anchor)) : 1)));
+    // Downtown (lots.ts blockDowntown) a block's chance is × its `mult`; elsewhere 1.
+    const won = mergeCandidates(world, jobs).filter((c) => world.rng() < (zone[c.anchor] === ZONE_I ? cfg.industryChancePerDay
+      : cfg.chancePerDay * c.mult * (zone[c.anchor] === ZONE_R ? leisureGrowthMult(world, c.anchor, LOT_LEVEL, doorTile(world, c.anchor)) : 1)));
     const { width } = world.grid;
     for (let merged = 0; merged < cfg.maxPerDay && won.length > 0;) {
       const c = won.splice(Math.floor(world.rng() * won.length), 1)[0];
       const x = c.anchor % width, y = (c.anchor - x) / width;
       // Not if a merge a moment ago took one of this block's tiles, or stands too close to it.
-      if (clearOfLots(world, x, y, c.shape) && mergeLot(world, x, y, false, c.shape)) merged++;
+      if (zone[c.anchor] !== ZONE_I && areaFull(world, x, y, areaCapFor(c.stations))) continue;   // the area's towers for the year (downtown.areaCap)
+      if (clearOfLots(world, x, y, c.shape, c.gap) && mergeLot(world, x, y, false, c.shape, c.mult > 1)) merged++;   // downtown: a tall look
     }
   }
 }

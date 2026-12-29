@@ -20,10 +20,13 @@
 // other tiles as empty zoned lots. Commands snapshot all its tiles
 // (Command.tilesClearedWith / lotSiblings) so one undo puts it back.
 
-import { isAccessRoad } from './roadRules';
+export { doorTile } from './lotDoor';
 import type { World } from './World';
 import { countsAsPark } from './leisure';
-import { BUILDING_NONE, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
+import { BUILDING_NONE, RAIL_ELEVATED, RAIL_GROUND, RAIL_SUBWAY, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
+import { LINK_E, LINK_N, LINK_S, LINK_W, railLinks, rampOther } from './rail';
+import { platformLevel, stationPlatform } from './buildingShapes';
+import { PAIR_TALL, canShowVibe, isTowerLook, pairDesign, towerDesign } from './lotLook';
 import { BALANCE } from '../data/balance';
 
 /** The devLevel of every tile of a merged lot. */
@@ -89,13 +92,15 @@ export function canMergeLot(world: World, tx: number, ty: number, force = false,
 /**
  * Merge the `shape` with its anchor at (tx, ty) into one building. Nobody is
  * displaced: the lots' residents and jobs are simply part of it. Returns
- * false, changing nothing, if it cannot merge (canMergeLot).
+ * false, changing nothing, if it cannot merge (canMergeLot). A `downtown` merge
+ * takes a tall look that doesn't repeat nearby (downtownLook).
  */
-export function mergeLot(world: World, tx: number, ty: number, force = false, shape: LotShape = 'square'): boolean {
+export function mergeLot(world: World, tx: number, ty: number, force = false, shape: LotShape = 'square', downtown = false): boolean {
   if (!canMergeLot(world, tx, ty, force, shape)) return false;
   const tiles = tilesOf(world, tx, ty, shape)!;
   const L = world.layers;
   const { width } = world.grid;
+  if (downtown && L.zone[tiles[0]] !== ZONE_I) L.visualVariant[tiles[0]] = downtownLook(world, tx, ty, shape);
   for (let q = 0; q < tiles.length; q++) {
     const i = tiles[q];
     L.devLevel[i] = LOT_LEVEL;
@@ -105,8 +110,105 @@ export function mergeLot(world: World, tx: number, ty: number, force = false, sh
     world.lotStreak[i] = 0;
     world.grid.markDirty(i % width, (i - (i % width)) / width);
   }
+  if (L.zone[tiles[0]] !== ZONE_I) {
+    // The area cap's record: this tower, and none older than a game year kept (so the save stays small).
+    const list = world.recentTowers, since = world.tick - YEAR_TICKS();
+    let old = 0;
+    while (old < list.length && list[old].tick <= since) old++;
+    if (old > 0) list.splice(0, old);
+    list.push({ tick: world.tick, x: tx, y: ty });
+  }
   world.events.emit('lotMerged', { tx, ty, zone: L.zone[tiles[0]], shape });
   return true;
+}
+
+/** How near (tiles across and down) a downtown tower looks at the towers already standing, so as not to repeat them. */
+const LOOK_NEAR = 8;
+
+/**
+ * The look byte (visualVariant, the drawing's only input: sim/lotLook.ts) for a downtown home or shop tower anchored
+ * at (tx, ty), of `shape`: always a tall design (a tower; for a pair one of the taller designs), and
+ *   - not an everyday design that a tower of the same kind within LOOK_NEAR tiles already shows, while another is free;
+ *   - not one that can show the area's vibe design if a tower within LOOK_NEAR already can (each vibe has one tall
+ *     design, so a second would repeat it): the vibe tower once, then everyday designs.
+ * The first byte that fits, from the anchor's own on in steps of 97 (every byte once): no rng, so the sim is unchanged.
+ */
+function downtownLook(world: World, tx: number, ty: number, shape: LotShape): number {
+  const L = world.layers, { width, height } = world.grid, anchor = ty * width + tx, zone = L.zone[anchor];
+  const designOf = (v: number): number => (shape === 'square' ? (isTowerLook(zone, v) ? towerDesign(zone, v) : -1) : PAIR_TALL.includes(pairDesign(v)) ? pairDesign(v) : -1);
+  const used = new Set<number>();
+  let vibeNear = false;
+  for (let y = Math.max(0, ty - LOOK_NEAR); y <= Math.min(height - 1, ty + LOOK_NEAR); y++) {
+    for (let x = Math.max(0, tx - LOOK_NEAR); x <= Math.min(width - 1, tx + LOOK_NEAR); x++) {
+      const i = y * width + x;
+      if (i === anchor || !isLotAnchor(L.lot[i]) || L.zone[i] !== zone || (shapeOfQuarter(L.lot[i]) === 'square') !== (shape === 'square')) continue;
+      const d = designOf(L.visualVariant[i]);
+      if (d < 0) continue;   // a low one
+      used.add(d);
+      if (canShowVibe(i, L.visualVariant[i])) vibeNear = true;
+    }
+  }
+  let best = -1, bestRank = 3;
+  for (let k = 0; k < 256 && bestRank > 0; k++) {
+    const v = (L.visualVariant[anchor] + 97 * k) & 255, d = designOf(v);
+    if (d < 0) continue;
+    const rank = (used.has(d) ? 1 : 0) + (vibeNear && canShowVibe(anchor, v) ? 2 : 0);
+    if (rank < bestRank) { best = v; bestRank = rank; }
+  }
+  return best >= 0 ? best : L.visualVariant[anchor];
+}
+
+/** A game year in ticks: how long the area cap remembers a tower (360 days: from its day to the same day a year on, not including it). */
+const YEAR_TICKS = (): number => 360 * BALANCE.ticksPerDay;
+
+/**
+ * World.recentTowers from a save's flat tick, x, y, tick, x, y… (SaveFormat.recentTowers): only whole entries on the
+ * map, from the last game year and not after the save's own tick, oldest first (mergeLot and areaFull rely on that).
+ * Anything else (an old save without it, a damaged one) gives none. World.tick must already be loaded.
+ */
+export function loadRecentTowers(world: World, flat: unknown): void {
+  const list: { tick: number; x: number; y: number }[] = [];
+  world.recentTowers = list;
+  if (!Array.isArray(flat)) return;
+  const since = world.tick - YEAR_TICKS();
+  for (let k = 0; k + 2 < flat.length; k += 3) {
+    const [tick, x, y] = [flat[k], flat[k + 1], flat[k + 2]];
+    if (!Number.isInteger(tick) || tick <= since || tick > world.tick) continue;
+    if (!Number.isInteger(x) || !Number.isInteger(y) || !world.grid.inBounds(x, y)) continue;
+    list.push({ tick, x, y });
+  }
+  list.sort((a, b) => a.tick - b.tick);
+}
+
+/**
+ * Whether a new home or shop tower anchored at (tx, ty) would be one too many: areaCap of the last game year's
+ * (World.recentTowers, saved) are anchored within areaSize − 1 tiles of it across and down. Then no areaSize×areaSize
+ * square (16×16) ever gets more than areaCap a year: any two anchors in one are that close, so the last of them saw
+ * the others. (Counting only round the middle, say within 8, still let one 16×16 fill up with 18–21.)
+ */
+export function areaFull(world: World, tx: number, ty: number, cap: number = BALANCE.lots.downtown.areaCap): boolean {
+  const cfg = BALANCE.lots.downtown, list = world.recentTowers;
+  if (list.length === 0 || !(cfg.areaCap > 0)) return false;
+  const since = world.tick - YEAR_TICKS(), h = cfg.areaSize;
+  let n = 0;
+  for (let k = list.length - 1; k >= 0; k--) {
+    const m = list[k];
+    if (m.tick <= since) break;
+    if (Math.abs(m.x - tx) < h && Math.abs(m.y - ty) < h) n++;
+  }
+  return n >= cap;
+}
+
+/**
+ * The area cap for a block with `stations` downtown stations in reach (0 if not downtown): areaCap, and more with more
+ * stations (downtown.capByStations, from minStations on: 6 at two, 9 at three, 12 at four or more). Each new tower
+ * counts against its own number (areaFull), so no 16×16 ever holds more than the highest number among its towers: a
+ * looser area beside a skyline gets nothing more once the square round it is at its own number.
+ */
+export function areaCapFor(stations: number): number {
+  const dt = BALANCE.lots.downtown, by = dt.capByStations;
+  if (by.length === 0 || stations < dt.minStations) return dt.areaCap;
+  return by[Math.min(by.length - 1, stations - dt.minStations)];
 }
 
 /** The other tiles of the merged lot that tile `i` is part of; empty for an ordinary tile. For commands to snapshot before they change `i`. */
@@ -196,6 +298,8 @@ export interface JobsNearby {
   top: number;
   /** The median over the city's developed, occupied home and shop lots. */
   median: number;
+  /** Downtown (BALANCE.lots.downtown): stations in use in reach of each tile, and the land value a lot needs; null while off or with no station. */
+  downtown: { score: Float32Array; landBar: number } | null;
 }
 
 let sums = new Int32Array(0);
@@ -207,7 +311,7 @@ export function jobsNearby(world: World): JobsNearby {
   const r = cfg.jobsRadius;
   const area = world.index.area(world);
   const aw = area.x1 - area.x0 + 1, ah = area.y1 - area.y0 + 1;
-  if (aw <= 0 || ah <= 0) return { at: () => 0, top: Infinity, median: 0 };
+  if (aw <= 0 || ah <= 0) return { at: () => 0, top: Infinity, median: 0, downtown: null };
   const sw = aw + 1;
   if (sums.length < sw * (ah + 1)) sums = new Int32Array(sw * (ah + 1));
   const S = sums;
@@ -247,7 +351,132 @@ export function jobsNearby(world: World): JobsNearby {
     for (let v = 0; v < hist.length; v++) { seen += hist[v]; if (seen >= want) return v; }
     return hist.length - 1;
   };
-  return { at, top: any ? Math.max(1, rank(1 - cfg.topJobsShare)) : Infinity, median: n > 0 ? rank(0.5) : 0 };
+  return { at, top: any ? Math.max(1, rank(1 - cfg.topJobsShare)) : Infinity, median: n > 0 ? rank(0.5) : 0, downtown: downtownOf(world) };
+}
+
+const scoreCache = new WeakMap<World, { key: string; score: Float32Array | null }>();
+
+/**
+ * Stations in use in reach of every tile (BALANCE.lots.downtown): a station with a road counts once it has carried
+ * riders, or once a station on its own track does (its line reaches somewhere people go: four stations on a stub of
+ * track that carries nobody count for nothing), but
+ * not one closer than `apart` (manhattan, anchor to anchor) to a station already counted, so stations side by side
+ * are one. Each counted station adds 1 to every tile within `radius` (manhattan) of its tiles. Null when off or with
+ * no station in use. Worked out again after a traffic pass or a change of track.
+ */
+export function downtownScore(world: World): Float32Array | null {
+  const cfg = BALANCE.lots.downtown, d = world.traffic;
+  if (!(cfg.chanceMult > 1) || !d || d.rail.stations.length === 0) return null;
+  const key = `${d.version}:${world.railVersion}:${cfg.radius}:${cfg.apart}`;
+  const hit = scoreCache.get(world);
+  if (hit && hit.key === key) return hit.score;
+  const { width, height } = world.grid, r = Math.floor(cfg.radius);
+  let score: Float32Array | null = null;
+  const kept: number[] = [];
+  // The track's pieces (as trains run: each level on its own, joined only by a ramp), and those that carry riders.
+  const piece = trackPieces(world), carrying = new Set<number>();
+  const pieceOf = (anchor: number): number => {
+    const b = world.buildingAt(anchor % width, (anchor - (anchor % width)) / width);
+    if (!b) return 0;
+    const off = stationPlatform(b.kind, b.rot ?? 0);
+    const level = off.length > 0 ? platformLevel(b.kind) : RAIL_GROUND;
+    const tiles = off.length > 0 ? off.map(([dx, dy]) => world.grid.idx(b.tx + dx, b.ty + dy)) : world.buildingTilesAt(b.tx, b.ty);
+    const slot = LEVELS.indexOf(level) * width * height;
+    for (const t of tiles) if (slot >= 0 && piece[slot + t] > 0) return piece[slot + t];
+    return 0;
+  };
+  for (const s of d.rail.stations) if (s.boardings > 0) { const p = pieceOf(s.anchor); if (p > 0) carrying.add(p); }
+  for (const s of d.rail.stations) {
+    if (s.roads.length === 0) continue;
+    if (!(s.boardings > 0) && !carrying.has(pieceOf(s.anchor))) continue;
+    const sx = s.anchor % width, sy = (s.anchor - sx) / width;
+    if (kept.some((a) => Math.abs(a % width - sx) + Math.abs((a - (a % width)) / width - sy) < cfg.apart)) continue;
+    kept.push(s.anchor);
+    score ??= new Float32Array(width * height);
+    // Each tile once per station, however many of its tiles reach it.
+    const seen = new Set<number>();
+    for (const i of world.buildingTilesAt(sx, sy)) {
+      const x = i % width, y = (i - x) / width;
+      for (let dy = -r; dy <= r; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= height) continue;
+        const reach = r - Math.abs(dy);
+        for (let xx = Math.max(0, x - reach); xx <= Math.min(width - 1, x + reach); xx++) { const t = yy * width + xx; if (!seen.has(t)) { seen.add(t); score[t] += 1; } }
+      }
+    }
+  }
+  scoreCache.set(world, { key, score });
+  return score;
+}
+
+/** The rail levels, in the order of trackPieces' slots. */
+const LEVELS: readonly number[] = [RAIL_GROUND, RAIL_ELEVATED, RAIL_SUBWAY];
+const pieceCache = new WeakMap<World, { key: number; piece: Int32Array }>();
+/**
+ * Each track node's piece of track: `piece[slot × tiles + i]` for the track of LEVELS[slot] on tile i (0 without track).
+ * Track joins as trains run (railLinks: its own level only, by the sides it joins on), and a ramp joins its two ends;
+ * so a subway passing under ground track is not one piece with it. Kept per World.railVersion.
+ */
+function trackPieces(world: World): Int32Array {
+  const key = world.railVersion, c = pieceCache.get(world);
+  if (c && c.key === key) return c.piece;
+  const rail = world.layers.rail, { width } = world.grid, tiles = rail.length;
+  const piece = new Int32Array(tiles * LEVELS.length), stack: number[] = [];
+  const steps: [number, number][] = [[LINK_N, -width], [LINK_E, 1], [LINK_S, width], [LINK_W, -1]];
+  let n = 0;
+  for (let s = 0; s < LEVELS.length; s++) {
+    for (let i = 0; i < tiles; i++) {
+      const node = s * tiles + i;
+      if (!(rail[i] & LEVELS[s]) || piece[node] !== 0) continue;
+      piece[node] = ++n; stack.push(node);
+      while (stack.length) {
+        const v = stack.pop()!, vs = (v / tiles) | 0, t = v - vs * tiles, level = LEVELS[vs];
+        const links = railLinks(world, t, level);
+        for (const [bit, step] of steps) {
+          if (!(links & bit)) continue;
+          const m = vs * tiles + t + step;
+          if (piece[m] === 0) { piece[m] = n; stack.push(m); }
+        }
+        // A ramp joins its two ends: from this end, if it carries `level` (rampOther seen from the other end says), to the other.
+        const r = rampOther(world, t);
+        if (r && rampOther(world, r.tile)?.level === level && (rail[r.tile] & r.level)) {
+          const m = LEVELS.indexOf(r.level) * tiles + r.tile;
+          if (piece[m] === 0) { piece[m] = n; stack.push(m); }
+        }
+      }
+    }
+  }
+  pieceCache.set(world, { key, piece });
+  return piece;
+}
+
+/** Downtown for the day: the station score and the land value bar (the city's landShare point among its top-level homes and shops). */
+function downtownOf(world: World): { score: Float32Array; landBar: number } | null {
+  const score = downtownScore(world);
+  if (!score) return null;
+  const L = world.layers, top = BALANCE.growth.maxLevel, { zoned, zonedCount } = world.index;
+  const hist = new Int32Array(256);
+  let n = 0;
+  for (let k = 0; k < zonedCount; k++) {
+    const i = zoned[k], z = L.zone[i];
+    if ((z !== ZONE_R && z !== ZONE_C) || L.devLevel[i] < top || L.abandoned[i] !== 0) continue;
+    hist[L.landValue[i]]++; n++;
+  }
+  if (n === 0) return null;
+  const want = Math.max(1, Math.ceil(BALANCE.lots.downtown.landShare * n));
+  let seen = 0, landBar = 255;
+  for (let v = 0; v < 256; v++) { seen += hist[v]; if (seen >= want) { landBar = v; break; } }
+  return { score, landBar };
+}
+
+/** Stations in reach of lot `i` if it is downtown (a home or shop on high enough land, enough stations in reach), else 0. */
+export function downtownAt(world: World, i: number, jobs: JobsNearby): number {
+  const dt = jobs.downtown;
+  if (!dt) return 0;
+  const L = world.layers;
+  if (L.zone[i] !== ZONE_R && L.zone[i] !== ZONE_C) return 0;
+  const s = dt.score[i];
+  return s >= BALANCE.lots.downtown.minStations && L.landValue[i] >= dt.landBar ? s : 0;
 }
 
 /** Whether something `test` accepts lies within `radius` tiles of tile `i` (a square). */
@@ -273,6 +502,7 @@ export function primeSpot(world: World, i: number, jobs: JobsNearby): boolean {
   const Lr = world.layers, cfg = BALANCE.lots;
   if (Lr.zone[i] === ZONE_I) return true;
   if (Lr.landValue[i] < cfg.minLandValue) return false;
+  if (downtownAt(world, i, jobs) > 0) return true;   // downtown: a new one can form where the jobs aren't yet
   const v = jobs.at(i);
   if (v >= jobs.top) return true;
   if (v < jobs.median) return false;
@@ -294,19 +524,18 @@ export function lotIsHappy(world: World, i: number, jobs: JobsNearby = jobsNearb
 }
 
 /** One game day passes: every lot that counts today (lotIsHappy) adds a day to its streak (world.lotStreak); every other lot starts again from 0. */
-export function updateLotStreaks(world: World): void {
+export function updateLotStreaks(world: World, jobs: JobsNearby = jobsNearby(world)): void {
   const streak = world.lotStreak;
   const { zoned, zonedCount } = world.index;
-  const jobs = jobsNearby(world);
   for (let k = 0; k < zonedCount; k++) {
     const i = zoned[k];
     streak[i] = lotIsHappy(world, i, jobs) ? Math.min(255, streak[i] + 1) : 0;
   }
 }
 
-/** Whether the `shape` with its anchor at (tx, ty) is far enough from every merged lot: none within BALANCE.lots.spacing tiles of it. */
-export function clearOfLots(world: World, tx: number, ty: number, shape: LotShape = 'square'): boolean {
-  const { width, height } = world.grid, lot = world.layers.lot, gap = BALANCE.lots.spacing;
+/** Whether the `shape` with its anchor at (tx, ty) is far enough from every merged lot: none within `gap` tiles of it (BALANCE.lots.spacing; downtown its own). */
+export function clearOfLots(world: World, tx: number, ty: number, shape: LotShape = 'square', gap: number = BALANCE.lots.spacing): boolean {
+  const { width, height } = world.grid, lot = world.layers.lot;
   const { w, h } = LOT_SIZE[shape];
   for (let y = Math.max(0, ty - gap); y <= Math.min(height - 1, ty + h - 1 + gap); y++) {
     for (let x = Math.max(0, tx - gap); x <= Math.min(width - 1, tx + w - 1 + gap); x++) if (lot[y * width + x] !== 0) return false;
@@ -332,8 +561,23 @@ export function canMergePair(world: World, tx: number, ty: number, shape: LotSha
   return !inSquare(world, tiles[0]) && !inSquare(world, tiles[1]);
 }
 
-/** A block that could merge today: its anchor tile and its shape. */
-export interface MergeCandidate { anchor: number; shape: LotShape }
+/**
+ * A block that could merge today: its anchor tile and its shape; the spacing it was checked at; and its chance × this
+ * (downtown: up to BALANCE.lots.downtown.chanceMult; 1 elsewhere).
+ */
+export interface MergeCandidate { anchor: number; shape: LotShape; gap: number; mult: number; stations: number }
+
+/** A block's downtown: the least of its tiles' (every lot must be downtown), and the spacing and chance it gets. */
+function blockDowntown(world: World, tiles: readonly number[], jobs: JobsNearby | null): { gap: number; mult: number; stations: number } {
+  const cfg = BALANCE.lots, dt = cfg.downtown;
+  if (!jobs?.downtown) return { gap: cfg.spacing, mult: 1, stations: 0 };
+  let s = Infinity;
+  for (const t of tiles) s = Math.min(s, downtownAt(world, t, jobs));
+  if (!(s > 0)) return { gap: cfg.spacing, mult: 1, stations: 0 };
+  // Some of the speed-up at minStations, all of it at fullStations.
+  const span = Math.max(1, dt.fullStations - dt.minStations + 1);
+  return { gap: dt.spacing, mult: 1 + (dt.chanceMult - 1) * Math.min(1, (s - dt.minStations + 1) / span), stations: s };
+}
 
 /**
  * Every block that could merge today: a 2×2 of one zone, or a pair of shops
@@ -341,8 +585,10 @@ export interface MergeCandidate { anchor: number; shape: LotShape }
  * for BALANCE.lots.streakDays in a row; and clear of every merged lot
  * (clearOfLots). Blocks may overlap.
  */
-export function mergeCandidates(world: World): MergeCandidate[] {
+export function mergeCandidates(world: World, jobs: JobsNearby | null = null): MergeCandidate[] {
   const streak = world.lotStreak, need = BALANCE.lots.streakDays;
+  // Downtown (BALANCE.lots.downtown) needs the day's numbers; without them every block is as before.
+  if (!jobs && BALANCE.lots.downtown.chanceMult > 1) jobs = jobsNearby(world);
   const { width, height } = world.grid;
   const { zoned, zonedCount } = world.index;
   const zone = world.layers.zone;
@@ -352,10 +598,19 @@ export function mergeCandidates(world: World): MergeCandidate[] {
     if (streak[a] < need) continue;
     const x = a % width, y = (a - x) / width;
     const east = x + 1 < width && streak[a + 1] >= need, south = y + 1 < height && streak[a + width] >= need;
-    if (east && south && streak[a + width + 1] >= need && canMergeLot(world, x, y) && clearOfLots(world, x, y)) out.push({ anchor: a, shape: 'square' });
+    if (east && south && streak[a + width + 1] >= need && canMergeLot(world, x, y)) {
+      const d = blockDowntown(world, [a, a + 1, a + width, a + width + 1], jobs);
+      if (clearOfLots(world, x, y, 'square', d.gap)) out.push({ anchor: a, shape: 'square', ...d });
+    }
     if (zone[a] !== ZONE_C) continue;
-    if (east && canMergePair(world, x, y, 'wide') && clearOfLots(world, x, y, 'wide')) out.push({ anchor: a, shape: 'wide' });
-    if (south && canMergePair(world, x, y, 'tall') && clearOfLots(world, x, y, 'tall')) out.push({ anchor: a, shape: 'tall' });
+    if (east && canMergePair(world, x, y, 'wide')) {
+      const d = blockDowntown(world, [a, a + 1], jobs);
+      if (clearOfLots(world, x, y, 'wide', d.gap)) out.push({ anchor: a, shape: 'wide', ...d });
+    }
+    if (south && canMergePair(world, x, y, 'tall')) {
+      const d = blockDowntown(world, [a, a + width], jobs);
+      if (clearOfLots(world, x, y, 'tall', d.gap)) out.push({ anchor: a, shape: 'tall', ...d });
+    }
   }
   return out;
 }
@@ -363,26 +618,6 @@ export function mergeCandidates(world: World): MergeCandidate[] {
 // ── One way in ───────────────────────────────────────────────────────────────
 
 /** Whether a street or avenue lies beside tile `i` (a highway gives no access). */
-function roadBeside(world: World, i: number): boolean {
-  const { width, height } = world.grid, road = world.layers.roadClass, x = i % width;
-  const ok = (j: number): boolean => isAccessRoad(road[j]);
-  return (x > 0 && ok(i - 1)) || (x < width - 1 && ok(i + 1)) || (i >= width && ok(i - width)) || (i < width * (height - 1) && ok(i + width));
-}
-
-/**
- * The tile whose neighbouring roads tile `i` uses: `i` itself, except for a
- * tile of a merged lot with no street or avenue of its own, which goes out
- * through the first tile of its building that has one. (Every lot has its own
- * road when it merges; this matters after the player takes a road away from
- * one side.) Traffic, accessibility and the "no road" warnings all ask this,
- * so they agree with AbandonmentSystem that the building still has a road.
- */
-export function doorTile(world: World, i: number): number {
-  if (world.layers.lot[i] === 0 || roadBeside(world, i)) return i;
-  for (const t of world.lotTilesAt(i)) if (t !== i && roadBeside(world, t)) return t;
-  return i;
-}
-
 /** How many merged lots the city has, by zone (index ZONE_R, ZONE_C, ZONE_I) and in all; `pairs` of them are pairs of shops, the rest 2×2. For the Balance Lab and the bench. */
 export function lotCounts(world: World): { total: number; byZone: number[]; pairs: number } {
   const L = world.layers, byZone = [0, 0, 0, 0];
