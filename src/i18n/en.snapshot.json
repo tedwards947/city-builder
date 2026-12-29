@@ -786,6 +786,7 @@
  "ui.games.why.jamCars": "Streets {pct} jammed, worst at the {venue}: {n} in 10 came by car, from homes with no station near ({medal} needs {max} or less).",
  "ui.games.why.jamAllCars": "Streets {pct} jammed, worst at the {venue}: everyone came by car ({medal} needs {max} or less).",
  "ui.games.why.jamCity": "Streets {pct} jammed, worst at the {venue}, most of it the city's everyday traffic ({medal} needs {max} or less).",
+ "ui.games.why.jamTrains": "Streets {pct} jammed, worst at the {venue}: the trains there were full, so {n} in 10 came by car ({medal} needs {max} or less).",
  "ui.games.hint.jam": "Build a station by {venue}: it counts from the next session.",
  "ui.games.hint.fill": "Add another road to the {venue}.",
  "ui.games.hint.stuck": "Give the {venue} crowd a road with no homes on it.",

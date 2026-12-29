@@ -513,6 +513,8 @@ export interface TranslationSchema {
         jamAllCars: string;
         /** The jam was mostly the city's everyday traffic. */
         jamCity: string;
+        /** The jam was the crowd's cars because the trains by the venue were full: `n` in 10 by car. */
+        jamTrains: string;
       };
       hint: {
         jam: string;

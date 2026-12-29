@@ -70,6 +70,22 @@ describe('the Games card', () => {
     expect(jammed(0.6, undefined)).toBe(t('ui.games.why.jam', args));   // a session saved before this was kept
   });
 
+  it('names full trains when the lines by the venue were full for most of the session, not homes with no station near', () => {
+    const jammed = (full: number, passes: number, walk = 0.1) => {
+      const x = tally({ crowd: 100, jammed: 44, fill: 1 }, 'silver');
+      const v = x.venues!.stadium;
+      v.rawJammed = 60; v.walkSum = walk; v.passes = 1; v.cityJammed = 3;
+      if (passes > 0) { v.linePasses = passes; v.lineFull = full; }
+      return sessionWhy(x).text;
+    };
+    const args = { pct: '44%', venue: t('ui.games.venue.stadium'), medal: t('ui.fair.medal.gold'), max: '20%', n: '9' };
+    expect(jammed(3, 4)).toBe(t('ui.games.why.jamTrains', args));   // full on 3 passes of 4
+    expect(jammed(1, 4)).toBe(t('ui.games.why.jamCars', args));     // full now and then: the homes far from a station
+    expect(jammed(0, 0)).toBe(t('ui.games.why.jamCars', args));     // no station by the venue
+    // Half walked in already, all rule 2 counts: fuller trains wouldn't lift more, so they aren't named.
+    expect(jammed(4, 4, 0.6)).toBe(t('ui.games.why.jamCars', { ...args, n: '4' }));
+  });
+
   it('in a break: the last medal, why, what is next and the best still possible', () => {
     const w = city();
     w.bigEvent = { ...preparing(), phase: 'running', session: 1, nextStart: w.tick + 100, missing: ['village'], tallies: [tally({ crowd: 100, jammed: 30, fill: 0.9 }, 'silver'), tally({ crowd: 0, jammed: 0, fill: 0 }, 'gold')] };
