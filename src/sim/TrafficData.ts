@@ -43,6 +43,12 @@ export interface TrafficField {
    * door on the way to a better one is passed through (its `parent` is not -1).
    */
   handicapped: boolean;
+  /**
+   * Each door's steering handicap (DoorProvider `steer`), at the doors (nodes with no `parent`), when a provider
+   * gave one; null otherwise. It steers which door a trip takes, but it is not travel: the reach is judged
+   * without it (TransitSystem._reachTimes).
+   */
+  doorStart?: Float32Array | null;
 }
 
 /**
@@ -153,8 +159,13 @@ export const MARKET_DEFS: readonly MarketDef[] = [
  * 0, so a door with a smaller handicap is preferred from further away (an
  * attraction's appeal is a head start: the best has handicap 0). Where two
  * buildings share a door tile the smaller handicap counts.
+ *
+ * `steer` (false if left out): the handicap only steers which door a trip takes
+ * and is not travel, so the market's reach is judged without it (a shared
+ * crowd's venues, sim/games.ts). A trip within reach of such a door is never
+ * stranded by its handicap.
  */
-export type DoorProvider = (world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number) => void) => void;
+export type DoorProvider = (world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number, steer?: boolean) => void) => void;
 
 const doorProviders: DoorProvider[] = [];
 
@@ -170,7 +181,7 @@ export function hasDoorProviders(): boolean {
 }
 
 /** Every extra door of `market`, from every provider. */
-export function extraDoors(world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number) => void): void {
+export function extraDoors(world: World, market: MarketKey, add: (roadTile: number, capacity: number, handicap?: number, steer?: boolean) => void): void {
   for (const provider of doorProviders) provider(world, market, add);
 }
 

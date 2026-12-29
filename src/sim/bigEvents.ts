@@ -1041,7 +1041,8 @@ addDoorProvider((world, market, add) => {
   const { roads } = bigEventVenue(world, def);
   const seats = sessionSeats(world, def);
   const shares = def.doorShares?.(world, roads), heads = def.doorHandicaps?.(world, roads);
-  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length), heads?.[k] ?? 0));
+  // The Games' heads steer the crowd between venues; they are not travel, so they leave the reach alone (DoorProvider `steer`).
+  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length), heads?.[k] ?? 0, heads !== undefined));
 });
 
 // The market's scale: a session's (× its fanScale) while one is on, else the stadium's (sim/eventDays.ts).
