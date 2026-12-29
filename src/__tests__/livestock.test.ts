@@ -91,7 +91,7 @@ describe('the frames grazing asks for', () => {
   beforeEach(() => beginFrameReport());
   it('none on a map without countryside, at any zoom', () => {
     const l = new Livestock(), ctx = {} as CanvasRenderingContext2D;
-    const w = { tick: 1, annex: null, buildings: [], grid: { width: 64, height: 64 } } as unknown as World;
+    const w = { tick: 1, annex: null, grid: { width: 64, height: 64 } } as unknown as World;
     for (const ts of [8, ANIM_MIN_TILE, 64]) l.draw(ctx, w, ts, (x) => x * ts, (y) => y * ts, 0, 0, 63, 63, 1000);
     expect(frameReport.fps).toBe(0);
     expect(GRAZE_FPS % 1 === 0 && 60 % GRAZE_FPS === 0).toBe(true);

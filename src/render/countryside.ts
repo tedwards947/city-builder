@@ -48,8 +48,7 @@ const rgb = (c: RGB, f = 1): string => `rgb(${Math.min(255, Math.round(c[0] * f)
 export const C_NONE = 0, C_FIELD = 1, C_LANE = 2, C_YARD = 3, C_DULL = 4, C_SAND = 5, C_ROAD = 6, C_DRIVE = 7, C_SCRUB = 8, C_PASTURE = 9;   // 8 dry grass (scrub), 9 pasture
 
 export interface Countryside {
-  /** The land to buy, or null in a city with none (one begun before annexing): there it holds the city's own farms only. */
-  state: AnnexState | null; version: number; farms: number; layout: number; fields: number;
+  state: AnnexState; version: number; farms: number; layout: number; fields: number;
   /** The farming season it was drawn for (SEASONS index); fields are redrawn when it turns. */
   season: number;
   /** Per tile, what the countryside makes of it (C_…). */
@@ -60,6 +59,8 @@ export interface Countryside {
   kinds: Uint8Array;
   /** The countryside's farmsteads (land not owned), by their yard's north-west tile. */
   steads: { x: number; y: number }[];
+  /** Nothing on any tile: all the city's land, no farmstead, no desert or scrub. An edit then costs nothing to follow. */
+  bare: boolean;
 }
 
 const memo = new WeakMap<World, Countryside>();
@@ -86,25 +87,29 @@ const sameArray = (p: Uint8Array, q: Uint8Array) => p.length === q.length && p.e
 
 /**
  * What the countryside makes of each tile, worked out again only when ownership, the farms (farmStatus version), the
- * layout or the fields' ground change. Null with no annexing and no farmstead: such a city looks as it always did.
+ * layout or the fields' ground change. Null with no annexing.
  */
 export function countryside(world: World): Countryside | null {
-  const a = world.annex, fs = farmStatus(world), hit = memo.get(world);
-  if (!a && !fs.any) {
-    // Its last farmstead went: the chunks look again, and the plain ground is back.
-    if (hit) { memo.delete(world); world.grid.markAllDirty(); }
-    return null;
-  }
-  const season = farmSeason(world), version = a?.version ?? 0;
-  if (hit && hit.state === a && hit.version === version && hit.farms === fs.version && hit.layout === world.layoutVersion && hit.fields === world.fieldVersion) {
+  const a = world.annex;
+  if (!a) return null;
+  const fs = farmStatus(world), hit = memo.get(world), season = farmSeason(world);
+  if (hit && hit.state === a && hit.version === a.version && hit.farms === fs.version && hit.layout === world.layoutVersion && hit.fields === world.fieldVersion) {
     // A season's turn: the fields look different, so the chunks look again (once).
     if (hit.season !== season) { hit.season = season; world.grid.markAllDirty(); }
     return hit;
   }
-  const { width: W, height: H } = world.grid, L = world.layers, S = a?.size ?? 1;
-  const owned = (tx: number, ty: number) => !a || a.owned[a.plotOf[Math.floor(ty / S) * a.cols + Math.floor(tx / S)]] === 1;
-  const ground = (tx: number, ty: number) => a!.ground[Math.floor(ty / S) * a!.cols + Math.floor(tx / S)];
-  const roads = a?.roads;
+  const { width: W, height: H } = world.grid, L = world.layers, S = a.size, key = { state: a, version: a.version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, season };
+  if (!fs.any && !a.owned.includes(0) && !a.ground.includes(GROUND_DESERT) && !a.ground.includes(GROUND_SCRUB)) {
+    if (hit?.bare) return Object.assign(hit, key);
+    const cells = Math.ceil(W / FIELD) * Math.ceil(H / FIELD);
+    const none: Countryside = { ...key, tiles: new Uint8Array(W * H), roles: new Uint8Array(cells), kinds: new Uint8Array(cells).fill(255), steads: [], bare: true };
+    if (hit) world.grid.markAllDirty();
+    memo.set(world, none);
+    return none;
+  }
+  const owned = (tx: number, ty: number) => a.owned[a.plotOf[Math.floor(ty / S) * a.cols + Math.floor(tx / S)]] === 1;
+  const ground = (tx: number, ty: number) => a.ground[Math.floor(ty / S) * a.cols + Math.floor(tx / S)];
+  const roads = a.roads;
   const open = (tx: number, ty: number) => {
     const i = ty * W + tx;
     return L.terrain[i] === TERRAIN_GRASS && L.roadClass[i] === 0 && L.building[i] === 0 && L.rail[i] === 0 && !(roads && roads[i]);
@@ -119,7 +124,7 @@ export function countryside(world: World): Countryside | null {
   // The countryside's farmsteads (annex.farmsteads) and their would-be fields: only those the engine placed. A map
   // with none (Very dry, some Dry maps) has none drawn either, so annexing never promises farms that are not there.
   if (fs.any) for (let i = 0; i < W * H; i++) if (fs.country[i] && !tiles[i]) tiles[i] = C_FIELD;
-  for (const s of a?.farmsteads ?? []) {
+  for (const s of a.farmsteads ?? []) {
     steads.push({ x: s.x, y: s.y });
     for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) if (s.x + dx < W && s.y + dy < H) tiles[(s.y + dy) * W + s.x + dx] = C_YARD;
   }
@@ -142,7 +147,7 @@ export function countryside(world: World): Countryside | null {
     for (const i of drop) tiles[i] = C_NONE;
   }
   // Country roads, and the desert: open ground in desert patches on land not owned, tile by tile.
-  if (a) for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
     const i = ty * W + tx;
     if (roads && roads[i] && !owned(tx, ty)) tiles[i] = C_ROAD;
     else if (!tiles[i] && open(tx, ty)) {
@@ -178,10 +183,9 @@ export function countryside(world: World): Countryside | null {
       roles[k] = kind === 'dairy' || kind === 'sheep' ? ROLE_PASTURE : kind === 'beef' ? (n === 0 ? ROLE_FEEDLOT : ROLE_PASTURE) : kind === 'pigs' && n === 0 ? ROLE_PENS : ROLE_CROP;
     });
   }
-  const out: Countryside = { state: a, version, farms: fs.version, layout: world.layoutVersion, fields: world.fieldVersion, season, tiles, roles, kinds, steads };
+  const out: Countryside = { ...key, tiles, roles, kinds, steads, bare: false };
   // It changed: have the chunks look again (a farm's change can reach 16 tiles from the edit that made it).
-  // The first farmstead of a city with no land to buy has no `hit` to compare with.
-  if (hit ? !sameArray(hit.tiles, tiles) : !a) world.grid.markAllDirty();
+  if (hit && !sameArray(hit.tiles, tiles)) world.grid.markAllDirty();
   memo.set(world, out);
   return out;
 }
@@ -608,18 +612,13 @@ function paintPens(ctx: CanvasRenderingContext2D, cx: number, cy: number, fx: nu
   paintHerd(ctx, cellHerd(cx, cy, ROLE_PENS, 'pigs', season, inField), ts, fade, X, Y);
 }
 
-/**
- * Mixed into chunk (cx, cy)'s signature: ownership, and what the farms make of the chunk's tiles and of those one
- * tile round it (a hedge on the chunk's edge falls half on this side). In a city with no land to buy, a chunk with
- * no farm in or beside it keeps 0, as with no farmstead at all: the first one placed redraws only the chunks near it.
- */
+/** Mixed into chunk (cx, cy)'s signature: ownership, and what the farms make of the chunk's tiles and those one tile round it (a hedge on its edge falls half on this side). */
 export function countrysideSignature(world: World, cx: number, cy: number, size: number): number {
   const c = countryside(world);
   if (!c) return 0;
   const W = world.grid.width, H = world.grid.height;
-  let h = (c.version * 2654435761 + 1) | 0, farm = false, any = false;
-  for (let ty = Math.max(0, cy * size - 1); ty < Math.min(H, (cy + 1) * size + 1); ty++) for (let tx = Math.max(0, cx * size - 1); tx < Math.min(W, (cx + 1) * size + 1); tx++) { const v = c.tiles[ty * W + tx]; if (v) any = true; h = (Math.imul(h, 31) + v) | 0; if (v === C_FIELD || v === C_DULL) farm = true; }
-  if (!any && !c.state) return 0;
+  let h = (c.version * 2654435761 + 1) | 0, farm = false;
+  for (let ty = Math.max(0, cy * size - 1); ty < Math.min(H, (cy + 1) * size + 1); ty++) for (let tx = Math.max(0, cx * size - 1); tx < Math.min(W, (cx + 1) * size + 1); tx++) { const v = c.tiles[ty * W + tx]; h = (Math.imul(h, 31) + v) | 0; if (v === C_FIELD || v === C_DULL) farm = true; }
   // A chunk with fields changes with the season; one without does not.
   return farm ? (Math.imul(h, 31) + c.season + 1) | 0 : h;
 }

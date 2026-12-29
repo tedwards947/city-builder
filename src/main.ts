@@ -108,7 +108,7 @@ import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/
 import { REQUEST_COLOUR } from './render/clay/requestBadges';
 import type { PcPreview } from './ui/pcPreview';
 import type { PcQuote } from './sim/politics';
-import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, landmarkButton, gamesTools, farmsteadTool } from './ui/Toolbar';
+import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, landmarkButton, gamesTools } from './ui/Toolbar';
 import { gamesToolShown } from './sim/games';
 import { buildingUnlocked, unlockPopulation } from './sim/leisure';
 import { EconPanel } from './ui/EconPanel';
@@ -123,12 +123,12 @@ import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
 import { awardMonument, openVillage } from './sim/gamesVenues';
 import { DEBUG, ANNEX, DISTRICTS } from './debug';
-import { startAnnex, plots as annexPlots, plotAt, buyPlot, ownedMask, firstPlotAffordable } from './sim/annex';
+import { startAnnex, ownWholeMap, plots as annexPlots, plotAt, buyPlot, ownedMask, firstPlotAffordable } from './sim/annex';
 import { shapeTiles } from './render/clay/bigBuildings';
 import { LandOverlay } from './render/landOverlay';
 import { ToolView } from './ui/toolView';
 import { legendPlace } from './render/legendPlace';
-import { LandPanel } from './ui/LandPanel';
+import { LandPanel, landToBuy } from './ui/LandPanel';
 import { setLiveCitySave } from './ui/LanguagePicker';
 import { mergeLot, mergeReport, nearestMergeable, type LotShape } from './sim/lots';
 import { MarkerPanel, markerZoomOf } from './ui/MarkerPanel';
@@ -530,6 +530,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   cityChanged();                                // every mode stops while the old city is still the one in play (app/cityScope.ts)
   if (titleUp && !behindTitle) closeTitle();
   if (!behindTitle) autosaveHeld = false;       // the player started or loaded a city: it is theirs to save
+  if (!isPractice(world)) ownWholeMap(world);   // a city from before annexing: all of it owned, with ground to paint
   if (world.bigEvent) cleanLoadedBigEvent(world);   // a big event under way in the save carries on (a debug-only kind only with ?debug=true)
   state.world     = world;
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
@@ -567,7 +568,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
     // A phone starts closer in (mobile audit A9): about 30 px a tile (was 40: too close, everyone pinched out), not the 24 px a fingertip cannot place on.
     if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600) camera.zoom = Math.max(camera.minZoom, Math.min(camera.maxZoom, 30 / TILE_SIZE));
     // A city with land still to buy (sim/annex.ts) opens on the land it owns.
-    const home = world.annex ? annexPlots(world).find((q) => q.owned) : undefined;
+    const home = landToBuy(world) ? annexPlots(world).find((q) => q.owned) : undefined;
     if (home) camera.centerOnTile(home.tile % world.grid.width, Math.floor(home.tile / world.grid.width));
     else camera.centerOnTile(world.grid.width / 2, world.grid.height / 2);
     // Once the HUD is laid out (and the title gone), a new city turns to the end of its highway.
@@ -844,7 +845,7 @@ const newGameDialog = new NewGameDialog((opts) => confirmReplace('newCity', () =
   startGame(world);
   // Once for each new city with land to buy: why the land round it is dimmed, and that its price is something to save toward
   // (PM 2026-12-24). A click opens the Land view.
-  if (world.annex) toastPanel.showToast(t('ui.toast.firstPlotTitle'), t('ui.toast.firstPlot'), 'info', undefined, { ms: 25000, full: true, keep: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
+  if (landToBuy(world)) toastPanel.showToast(t('ui.toast.firstPlotTitle'), t('ui.toast.firstPlot'), 'info', undefined, { ms: 25000, full: true, keep: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
 }));
 
 // Start with the default world so everything below has a world to point at.
@@ -1152,7 +1153,6 @@ freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
 // The Herculean Games' buildings: from the bid on (debug only until the Games ship; sim/games.ts gamesToolShown).
 gamesTools.shown = (tool) => { const k = buildingKindForTool(tool); return k !== undefined && gamesToolShown(state.world, k); };
-farmsteadTool.shown = () => !isPractice(state.world);
 // Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
 const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!, document.getElementById('pan-toggle') as HTMLButtonElement | null);
 hudCollapse.onPan = () => setTool('none');   // the Move button beside the folded toolbar: put the tool down, drag pans
@@ -1718,7 +1718,7 @@ setInterval(() => {
 // Once a city: say when the first plot can be paid for, since only the Land view shows the prices.
 setInterval(() => {
   const world = state.world, a = world.annex;
-  if (crashed || titleUp || tutorial.active || !a || a.toldAffordable || !firstPlotAffordable(world)) return;
+  if (crashed || titleUp || tutorial.active || !a || a.toldAffordable || !landToBuy(world) || !firstPlotAffordable(world)) return;
   a.toldAffordable = true;
   if (landPanel.view) return;   // already looking
   toastPanel.showToast(t('ui.toast.affordTitle'), t('ui.toast.afford'), 'info', undefined, { ms: 20000, full: true, onClick: () => { if (state.world === world && overlay !== 'land') toggleOverlay('land'); } });
@@ -1982,8 +1982,8 @@ function runFrame(now: number): void {
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
     underground,
     lowBuildings,
-    // The farms' beasts, and the land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
-    underGuides: (state.world.annex || farmStatus(state.world).any) && !underground ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
+    // The land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
+    underGuides: state.world.annex && !underground ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
   });
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
   landPanel.update();

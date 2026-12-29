@@ -126,12 +126,13 @@ export class LandOverlay {
   private readonly livestock = new Livestock();
 
   render(ctx: CanvasRenderingContext2D, world: World, camera: Camera, view: boolean, chosen: number, labels: readonly LandLabel[]): void {
+    const a = world.annex;
+    if (!a) return;
     const ts = TILE_SIZE * camera.zoom, px = (n: number) => n / ts;
     { const b = camera.visibleTileBounds(world.grid), X = (tx: number) => camera.worldToScreenX(tx * TILE_SIZE), Y = (ty: number) => camera.worldToScreenY(ty * TILE_SIZE);
       this.livestock.draw(ctx, world, ts, X, Y, b.x0, b.y0, b.x1, b.y1, performance.now());
       drawCountryFarmsteads(ctx, world, ts, X, Y, b.x0, b.y0, b.x1, b.y1); }
-    const a = world.annex;
-    if (!a) return;   // a city with no land to buy: its farms' beasts, no border and nothing dimmed
+    if (!a.owned.includes(0)) return;   // it is all the city's: no border, nothing to dim
     if (!this.shapes || this.shapes.state !== a || this.shapes.version !== a.version) this.shapes = this.build(world, a);
     const s = this.shapes;
     ctx.save();
