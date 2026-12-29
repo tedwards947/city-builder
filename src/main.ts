@@ -101,7 +101,7 @@ import { anyEventCardShown, eventCards, eventWarning, eventCardsSig, eventResult
 import { undoDraft, draftPoints, drawnRoute } from './sim/marathonDraw';
 import { finishTile } from './sim/marathon';
 import { ResultCard } from './ui/ResultCard';
-import { bidBigEvent, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
+import { bidBigEvent, bidBlocker, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
 import { progressView } from './ui/requestInfo';
 import type { AreaHighlight } from './render/CanvasRenderer';
 import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/tileOutline';
@@ -256,13 +256,24 @@ if (DEBUG) {
       award: (medal: 'gold' | 'silver' | 'bronze') => awardMonument(state.world, medal), openVillage: () => openVillage(state.world),
       /**
        * For the art's screenshots: the city as if session `k` of the Games were `into` ticks in (the venues must stand).
-       * Puts a running Games in place without the bid's checks; nothing is judged until the next traffic round.
+       * Bids for the Games if none is on (with the money and PC for it), or takes the Games being prepared, and starts it
+       * without the venue checks; nothing is judged until the next traffic round. Returns the session shown, or, changing
+       * nothing, why not: another event is on, or the bid is refused (bidBlocker: 'population', 'wait', 'tutorial'…).
        */
-      show: (k: number, into = 150) => {
+      show: (k: number, into = 150): number | string => {
         const w = state.world, n = BALANCE.games.sessions.length;
-        if (w.bigEvent?.kind !== 'games' || w.bigEvent.phase !== 'running') {
-          w.budget.money = Math.max(w.budget.money, 1e9); w.budget.politicalCapital = Math.max(w.budget.politicalCapital, 1e5);
-          if (!w.bigEvent) bidBigEvent(w, 'games');
+        const on = w.bigEvent && w.bigEvent.phase !== 'done' ? w.bigEvent : null;
+        if (on && on.kind !== 'games') return `refused: the ${on.kind} event is on`;
+        if (!on) {
+          const money = w.budget.money, pc = w.budget.politicalCapital;
+          w.budget.money = Math.max(money, 1e9); w.budget.politicalCapital = Math.max(pc, 1e5);
+          const why = bidBlocker(w, 'games');
+          if (why !== null || !bidBigEvent(w, 'games')) {
+            w.budget.money = money; w.budget.politicalCapital = pc;
+            return `refused: the bid is refused (${why ?? 'onBid'})`;
+          }
+        }
+        if (w.bigEvent!.phase !== 'running') {
           const e = w.bigEvent!;
           e.phase = 'running'; e.missing = []; e.programme = BALANCE.games.programme;
           e.tallies = Array.from({ length: n }, () => ({ start: -1, judged: 0, wanted: 0, arrived: 0, seats: 0, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, nearSum: 0, medal: null }));
