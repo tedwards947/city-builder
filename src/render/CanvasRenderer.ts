@@ -429,15 +429,16 @@ export class CanvasRenderer {
     // The countryside's fields (render/countryside.ts): worked out again after an edit, marking the chunks to look
     // again only when the fields changed.
     countryside(world);
-    // The standing layer reads the same dirty marks as the ground (which drains them): a change also touches the
-    // chunks around it, whose ring of neighbour tiles it may lean into.
+    // A change also touches the chunks around it: a tool marks only the chunk it worked in, but the ground of the next
+    // one reads a few tiles past its edge (how roads and track join, the forest floor's corners, the shore), and so
+    // does the standing layer, which reads the same dirty marks (the ground drains them). Marked means looked at, not redrawn.
     if (world.grid.dirtyChunks.size > 0) {
       const cols = world.grid.chunkCols, rows = world.grid.chunkRows;
       for (const id of world.grid.dirtyChunks) {
         const cx = id % cols, cy = (id - cx) / cols;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
           const nx = cx + dx, ny = cy + dy;
-          if (nx >= 0 && ny >= 0 && nx < cols && ny < rows) this.structures.markStale(ny * cols + nx);
+          if (nx >= 0 && ny >= 0 && nx < cols && ny < rows) { this.chunks.markStale(ny * cols + nx); this.structures.markStale(ny * cols + nx); }
         }
       }
     }
