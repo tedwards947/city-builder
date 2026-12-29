@@ -4,8 +4,8 @@
 //                  ground (owner: no fans on the streets, they would clash with the traffic). As on the stadium's plaza
 //                  on a match day (stadiumCrowd.ts).
 //   THE STADIUM    hosts the opening and the closing: its seats fill as for a match, and in place of the football the
-//                  athletes parade under their banners, the fire bowl is lit and fireworks end it (the closing: fewer
-//                  teams, two fireworks). At athletics and on finals night, runners go round the track.
+//                  athletes parade under their banners, the fire bowl is lit and fireworks burst above the stadium while
+//                  the teams stand and the stands are full (the closing: fewer teams, fewer fireworks). At athletics and on finals night, runners go round the track.
 //   HOW MANY       the session's crowd, coming and going, times how full the venue is getting (venueFull), so a venue
 //                  nobody can reach stands half empty.
 //
@@ -91,20 +91,30 @@ export function teamAt(n: number, t: number): { u: number; walking: boolean } | 
 }
 
 /** The athletes' parade on the stadium's field (the field's corners on screen, `side` the bowl's plot), `t` 0–1 through the session, `sec` on the game clock. */
+/**
+ * Whether the fireworks are on at `t` (0–1 through the session): while every team stands on the field and the stands are
+ * full, before anyone goes home (the PM, 2026-12-28: they went off over empty stands). The teams are all in by 0.3 and the
+ * first leaves at 0.72; the crowd drains from 0.8 (BALANCE.games.drain of a 300-tick ceremony).
+ */
+export function fireworksOn(t: number, closing = false): boolean { return t >= (closing ? 0.56 : 0.5) && t < 0.7; }
+
+/** The people's size on the field: a spectator's in the stands, about twice that for the parade and the runners, so they read from afar. */
+const FIELD_PEOPLE = 0.028;
+
 export function drawParade(ctx: CanvasRenderingContext2D, f: { x0: number; x1: number; far: number; near: number; side: number }, tile: number, t: number, sec: number, closing = false): void {
   if (tile <= 12) return;
-  const still = !ambientMoves(), h = f.side * 0.0155, wide = f.x1 - f.x0, deep = f.near - f.far, was = ctx.globalAlpha, fade = Math.min(1, (tile - 12) / 6);
+  const still = !ambientMoves(), h = f.side * FIELD_PEOPLE, wide = f.x1 - f.x0, deep = f.near - f.far, was = ctx.globalAlpha, fade = Math.min(1, (tile - 12) / 6);
   // The fire bowl at the far end: lit once the teams are in (a third of the way through), out at the closing's end.
-  drawFireBowl(ctx, (f.x0 + f.x1) / 2, f.far + deep * 0.12, h * 3, still ? 1 : closing ? (t < 0.85 ? 1 : 0) : t > 0.33 ? 1 : 0, sec, still);
+  drawFireBowl(ctx, (f.x0 + f.x1) / 2, f.far + deep * 0.1, f.side * 0.05, still ? 1 : closing ? (t < 0.85 ? 1 : 0) : t > 0.33 ? 1 : 0, sec, still);
   // The closing: half the teams, together.
   (closing ? TEAMS.slice(0, TEAMS.length / 2) : TEAMS).forEach((colour, n) => {
     const at = still ? { u: (n + 0.5) / TEAMS.length, walking: false } : teamAt(n, t);
     if (!at) return;
     ctx.globalAlpha = was * fade * Math.min(1, at.u * 25, (1 - at.u) * 25);
-    const x = f.x0 + at.u * wide, gap = wide / TEAMS.length * 0.3;
+    const x = f.x0 + at.u * wide, gap = wide / TEAMS.length * 0.32;
     for (let r = 0; r < FILES; r++) for (let k = 0; k < RANKS; k++) {
       const step = at.walking ? Math.abs(Math.sin(sec * 7 + k + r)) * h * 0.08 : 0;
-      person(ctx, x - k * gap, f.far + deep * (0.3 + r * 0.17) - step, h, n * 5 + r * 3 + k, [colour]);
+      person(ctx, x - k * gap, f.far + deep * (0.34 + r * 0.16) - step, h, n * 5 + r * 3 + k, [colour]);
     }
     // The flag, carried ahead.
     const px = x + gap, py = f.far + deep * 0.58, top = py - h * 2.6, wave = still ? 0 : Math.sin(sec * 3 + n) * h * 0.12;
@@ -113,8 +123,8 @@ export function drawParade(ctx: CanvasRenderingContext2D, f: { x0: number; x1: n
     ctx.fillStyle = colour; ctx.beginPath(); ctx.moveTo(px + h * 0.25, top); ctx.lineTo(px + h * 1.45, top + wave); ctx.lineTo(px + h * 1.45, top + h * 0.8 + wave); ctx.lineTo(px + h * 0.25, top + h * 0.8); ctx.closePath(); ctx.fill();
   });
   ctx.globalAlpha = was;
-  // Fireworks over the bowl at the end (none with Reduce animation): the opening's last tenth, the closing's last twentieth.
-  if (!still && t > (closing ? 0.93 : 0.88)) drawFireworks(ctx, f.x0, f.x1, f.far + deep * 0.1, f.side * 0.012, sec, closing ? 2 : 5);
+  // Fireworks above the stadium while the stands are full (none with Reduce animation): fewer at the closing.
+  if (!still && fireworksOn(t, closing)) drawFireworks(ctx, f.x0 - wide * 0.15, f.x1 + wide * 0.15, f.far - f.side * 0.3, f.side * 0.03, sec, closing ? 4 : 7);
 }
 
 /** The fire bowl on its stand at (x, y): a dark bowl, and over it a flame that flickers (`lit` 0–1; still: steady). */
@@ -135,16 +145,35 @@ function drawFireBowl(ctx: CanvasRenderingContext2D, x: number, y: number, h: nu
 }
 
 const SPARKS = ['#ffd24a', '#ff6f61', '#7fd8ff', '#c9a0ff', '#ffffff'];
-/** `n` bursts over the stand between x0 and x1 at `top`: each rises, opens into a ring of sparks and fades, 2.2 s a burst. */
+/**
+ * `n` bursts above the stadium between x0 and x1, at about `top` (`h` their scale): each climbs from the stands on a
+ * trail, opens into a glow and a double ring of sparks with streaks, and fades as it falls, 2.4 s a burst.
+ */
 function drawFireworks(ctx: CanvasRenderingContext2D, x0: number, x1: number, top: number, h: number, sec: number, n: number): void {
-  const was = ctx.globalAlpha;
+  const was = ctx.globalAlpha, rise = h * 9;
   for (let i = 0; i < n; i++) {
-    const t = (sec + i * 0.47) % 2.2, x = x0 + (x1 - x0) * ((i * 0.37 + 0.15) % 1), y = top + h * (i % 3) * 1.5;
-    if (t < 0.5) { ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.arc(x, y + h * 4 * (1 - t / 0.5), h * 0.2, 0, Math.PI * 2); ctx.fill(); continue; }
-    const k = (t - 0.5) / 1.7, r = h * 3.2 * Math.sqrt(k);
-    ctx.globalAlpha = was * (1 - k);
-    ctx.fillStyle = SPARKS[i % SPARKS.length]!;
-    for (let a = 0; a < 14; a++) { const ang = a / 14 * Math.PI * 2; ctx.beginPath(); ctx.arc(x + Math.cos(ang) * r, y + Math.sin(ang) * r + k * k * h * 0.8, h * 0.22, 0, Math.PI * 2); ctx.fill(); }
+    const t = (sec + i * 0.53) % 2.4, x = x0 + (x1 - x0) * ((i * 0.37 + 0.12) % 1), y = top - h * (i % 3) * 1.6;
+    const colour = SPARKS[i % SPARKS.length]!;
+    if (t < 0.6) {
+      // The climb: a bright head on a fading trail.
+      const k = t / 0.6, hy = y + rise * (1 - k);
+      ctx.strokeStyle = 'rgba(255,240,200,0.7)'; ctx.lineWidth = Math.max(1, h * 0.18);
+      ctx.beginPath(); ctx.moveTo(x, hy + h * 2.2); ctx.lineTo(x, hy); ctx.stroke();
+      ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.arc(x, hy, h * 0.32, 0, Math.PI * 2); ctx.fill();
+      continue;
+    }
+    const k = (t - 0.6) / 1.8, r = h * 5 * Math.sqrt(k), fall = k * k * h * 1.6, fade = 1 - k;
+    // The glow behind the burst, brightest as it opens.
+    ctx.globalAlpha = was * fade * 0.35;
+    ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x, y + fall, r * 1.15, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = was * fade;
+    ctx.strokeStyle = colour; ctx.lineWidth = Math.max(1, h * 0.16);
+    for (let a = 0; a < 18; a++) {
+      const ang = a / 18 * Math.PI * 2, cx = Math.cos(ang), cy = Math.sin(ang);
+      ctx.beginPath(); ctx.moveTo(x + cx * r * 0.55, y + cy * r * 0.55 + fall); ctx.lineTo(x + cx * r, y + cy * r + fall); ctx.stroke();
+      ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(x + cx * r, y + cy * r + fall, h * 0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + cx * r * 0.62, y + cy * r * 0.62 + fall, h * 0.16, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.globalAlpha = was;
   }
 }
@@ -155,7 +184,7 @@ function drawFireworks(ctx: CanvasRenderingContext2D, x0: number, x1: number, to
  */
 export function drawTrackRace(ctx: CanvasRenderingContext2D, f: { x0: number; x1: number; far: number; near: number; side: number }, tile: number, sec: number): void {
   if (tile <= 12) return;
-  const still = !ambientMoves(), h = f.side * 0.0155, was = ctx.globalAlpha, out = f.side * 0.018;
+  const still = !ambientMoves(), h = f.side * FIELD_PEOPLE * 1.2, was = ctx.globalAlpha, out = f.side * 0.018;
   ctx.globalAlpha = was * Math.min(1, (tile - 12) / 6);
   // The lane: a loop just outside the field, as a rectangle with round ends; u 0–1 round it.
   const x0 = f.x0 - out, x1 = f.x1 + out, y0 = f.far - out, y1 = f.near + out, r = (y1 - y0) / 2, straight = x1 - x0 - 2 * r;
