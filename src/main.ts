@@ -252,7 +252,28 @@ if (DEBUG) {
     renderer,
     tick: (n = 1) => { for (let k = 0; k < n; k++) state.scheduler.tick(); },
     /** The Herculean Games' buildings, until the event exists (sim/gamesVenues.ts): `games.award('gold')` gives the monument's medal, `games.openVillage()` turns the empty village into homes. */
-    games: { award: (medal: 'gold' | 'silver' | 'bronze') => awardMonument(state.world, medal), openVillage: () => openVillage(state.world) },
+    games: {
+      award: (medal: 'gold' | 'silver' | 'bronze') => awardMonument(state.world, medal), openVillage: () => openVillage(state.world),
+      /**
+       * For the art's screenshots: the city as if session `k` of the Games were `into` ticks in (the venues must stand).
+       * Puts a running Games in place without the bid's checks; nothing is judged until the next traffic round.
+       */
+      show: (k: number, into = 150) => {
+        const w = state.world, n = BALANCE.games.sessions.length;
+        if (w.bigEvent?.kind !== 'games' || w.bigEvent.phase !== 'running') {
+          w.budget.money = Math.max(w.budget.money, 1e9); w.budget.politicalCapital = Math.max(w.budget.politicalCapital, 1e5);
+          if (!w.bigEvent) bidBigEvent(w, 'games');
+          const e = w.bigEvent!;
+          e.phase = 'running'; e.missing = []; e.programme = BALANCE.games.programme;
+          e.tallies = Array.from({ length: n }, () => ({ start: -1, judged: 0, wanted: 0, arrived: 0, seats: 0, stuckNow: 0, stuckSum: 0, pop: 1, jamSum: 0, nearSum: 0, medal: null }));
+        }
+        const e = w.bigEvent!;
+        e.session = Math.max(0, Math.min(n - 1, k));
+        e.tallies[e.session].start = w.tick - into;
+        e.nextStart = w.tick - into;
+        return e.session;
+      },
+    },
     /** The marathon's finish arch: its map tile (−1 with none), and the drawn tile size (for finding it on screen). */
     finishTile: () => finishTile(state.world),
     /** The marathon's drawn route: its points and the joined loop (sim/marathonDraw.ts), and whether drawing is on. */

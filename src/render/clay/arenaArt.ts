@@ -1,6 +1,7 @@
 // The Herculean Games' arena, 4×4 (the owner's pick G, 2026-12-25): a ring of marble arches with a striped awning.
 // Drawn in code by art/clay-set/games (no painted art), a picture for each use:
-//   sport     the Games: a basketball court, with a game on it (clay/basketball.ts) while there is a crowd
+//   sport     a basketball court, with a game on it (clay/basketball.ts) while there is a crowd
+//   volleyball / gymnastics   the Games' sports on the same court: a net and a rally; a mat, a tumbler and the judges
 //   concert   what the city keeps: a stage, with a band and moving lights while there is a crowd
 //   theatre   the same with a play on; match: the court again, in the city's awning; quiet: nothing on, two cleaners
 // Which of the city's four is on, and the change from one to the next, is clay/arenaShows.ts (`drawArenaShow`).
@@ -16,7 +17,9 @@ import { ambientMoves } from '../ambient';
 import { drawClaySprite } from './ClaySprites';
 import { venueSprites } from './venueSprites';
 
-export type ArenaUse = 'sport' | 'concert' | 'theatre' | 'match' | 'quiet';
+export type ArenaUse = 'sport' | 'volleyball' | 'gymnastics' | 'concert' | 'theatre' | 'match' | 'quiet';
+/** The picture a use is drawn on: the Games' sports on the court. */
+const PIC: Partial<Record<ArenaUse, ArenaUse>> = { volleyball: 'sport', gymnastics: 'sport', match: 'sport' };
 export interface ArenaLook { use: ArenaUse; /** How much of the crowd is in: 0 none (and nothing on), 1 some, 2 all. */ crowd: 0 | 1 | 2 }
 
 /** Tile sizes (px) between which the people fade in. */
@@ -39,7 +42,7 @@ export function drawArenaShow(ctx: CanvasRenderingContext2D, show: ShowNow, L: n
 }
 
 function draw(ctx: CanvasRenderingContext2D, use: ArenaUse, full: number, act: number, next: ArenaUse | null, turn: number, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
-  const base = sprites.base(use);
+  const base = sprites.base(use === 'volleyball' || use === 'gymnastics' ? 'sport' : use);
   if (!base) return false;
   // The next show's floor is fetched ahead of its turn.
   const side = TILES * tile, coming = next ? sprites.get(next) : undefined, after = turn > 0 ? coming : undefined;
@@ -56,7 +59,7 @@ function draw(ctx: CanvasRenderingContext2D, use: ArenaUse, full: number, act: n
   const game = use === 'sport' || use === 'match' ? basketballAt(s) : null, eye = ARENA_PLACE.eye;
   for (const half of [0, 1]) {
     // The first half are in before the second start to come.
-    const there = Math.min(1, full * 2 - half), people = there > 0 ? sprites.get((use === 'match' ? 'sport' : use) + (half ? '-b' : '-a')) : undefined;
+    const there = Math.min(1, full * 2 - half), people = there > 0 ? sprites.get((PIC[use] ?? use) + (half ? '-b' : '-a')) : undefined;
     if (!people) continue;
     ctx.globalAlpha = alpha * there;
     drawClaySprite(ctx, people, L, T, side);
@@ -72,6 +75,8 @@ function draw(ctx: CanvasRenderingContext2D, use: ArenaUse, full: number, act: n
   ctx.globalAlpha = alpha * act;
   ctx.beginPath(); ctx.arc(L + eye.x * tile, T + eye.y * tile, eye.r * tile, 0, Math.PI * 2); ctx.clip();
   if (act <= 0) { /* nobody on */ } else if (game) drawGame(ctx, game, L, T, tile);
+  else if (use === 'volleyball') drawVolleyball(ctx, L, T, tile, s, still);
+  else if (use === 'gymnastics') drawGymnastics(ctx, L, T, tile, s, still);
   else if (use === 'theatre') drawPlay(ctx, L, T, tile, s, alpha * act);
   else if (use === 'quiet') drawCleaners(ctx, L, T, tile, s);
   else drawBand(ctx, L, T, tile, s, alpha * act);
@@ -110,6 +115,57 @@ function drawGame(ctx: CanvasRenderingContext2D, m: ReturnType<typeof basketball
   if (m.ball[2]! > 1.5) { ctx.fillStyle = 'rgba(30,20,10,0.25)'; ctx.beginPath(); ctx.ellipse(bx, by, h * 0.13, h * 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = '#5a2408'; ctx.beginPath(); ctx.arc(bx, by - up, h * 0.16, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#ff9436'; ctx.beginPath(); ctx.arc(bx, by - up, h * 0.12, 0, Math.PI * 2); ctx.fill();
+}
+
+/**
+ * Volleyball: a net across the middle of the court, six a side in two rows, and the ball going over and back (one
+ * crossing every 1.6 s, slower than life so the eye can follow). Still with Reduce animation: the ball at the top.
+ */
+function drawVolleyball(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number, still: boolean): void {
+  const c = ARENA_PLACE.court, X = (u: number): number => L + (c.x0 + u * (c.x1 - c.x0)) * tile, Y = (v: number): number => T + (c.y0 + v * (c.y1 - c.y0)) * tile;
+  const h = HEIGHT * tile, mid = X(0.5);
+  const rally = still ? 0.5 : (sec / 1.6) % 2, leg = rally % 1, toRight = rally < 1;
+  // The players: the far row first, so the near row stands in front.
+  for (const v of [0.25, 0.75]) for (const side of [0, 1]) for (let k = 0; k < 3; k++) {
+    const u = side === 0 ? 0.08 + k * 0.13 : 0.66 + k * 0.13, jump = !still && ((toRight && side === 1) || (!toRight && side === 0)) && k === 2 && leg > 0.75 ? h * 0.25 : 0;
+    person(ctx, X(u + (v - 0.5) * 0.03), Y(v) - jump, h, SHIRT[side]!, SHORTS[side]!, SKIN[(k + side * 3) % 5]!, still ? 0 : Math.sin(sec * 3 + k + side), jump > 0 ? 1 : 0);
+  }
+  // The net: posts at each side, the band between, drawn over the far row.
+  ctx.strokeStyle = '#f4f0e6'; ctx.lineWidth = Math.max(1, h * 0.08);
+  ctx.beginPath(); ctx.moveTo(mid, Y(-0.05)); ctx.lineTo(mid, Y(1.05)); ctx.stroke();
+  ctx.strokeStyle = 'rgba(244,240,230,0.55)'; ctx.lineWidth = Math.max(0.6, h * 0.04);
+  for (let i = 1; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(mid - i * h * 0.12, Y(-0.05) - h * 0.5); ctx.lineTo(mid - i * h * 0.12, Y(1.05) - h * 0.5); ctx.stroke(); }
+  ctx.fillStyle = '#3a3a40'; ctx.fillRect(mid - h * 0.06, Y(-0.05) - h * 0.9, h * 0.12, h * 0.9); ctx.fillRect(mid - h * 0.06, Y(1.05) - h * 0.9, h * 0.12, h * 0.9);
+  // The ball: from one side's back row over the net to the other's, high in the middle.
+  const from = toRight ? 0.3 : 0.7, to = toRight ? 0.7 : 0.3, u = from + (to - from) * leg, up = 4 * leg * (1 - leg) * h * 2.2;
+  const bx = X(u), by = Y(0.5);
+  ctx.fillStyle = 'rgba(30,20,10,0.22)'; ctx.beginPath(); ctx.ellipse(bx, by, h * 0.12, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f7f2d6'; ctx.beginPath(); ctx.arc(bx, by - up - h * 0.6, h * 0.13, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#2f6fb5'; ctx.lineWidth = Math.max(0.5, h * 0.035); ctx.beginPath(); ctx.arc(bx, by - up - h * 0.6, h * 0.08, 0.3, 2.4); ctx.stroke();
+}
+
+/**
+ * Gymnastics: a blue mat across the court, one tumbler going along it in turns (run, three flips, a bow), the next one
+ * waiting at the end, and three judges at a table on the near side. Still with Reduce animation: mid-flip.
+ */
+function drawGymnastics(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number, still: boolean): void {
+  const c = ARENA_PLACE.court, X = (u: number): number => L + (c.x0 + u * (c.x1 - c.x0)) * tile, Y = (v: number): number => T + (c.y0 + v * (c.y1 - c.y0)) * tile;
+  const h = HEIGHT * tile;
+  ctx.fillStyle = '#2f6fb5'; ctx.fillRect(X(0.08), Y(0.32), X(0.92) - X(0.08), Y(0.68) - Y(0.32));
+  ctx.strokeStyle = '#f4f0e6'; ctx.lineWidth = Math.max(0.6, h * 0.04); ctx.strokeRect(X(0.1), Y(0.35), X(0.9) - X(0.1), Y(0.65) - Y(0.35));
+  // The judges, facing the mat, and the next one waiting.
+  ctx.fillStyle = '#6b4a2e'; ctx.fillRect(X(0.36), Y(0.86) - h * 0.3, X(0.64) - X(0.36), h * 0.3);
+  for (let k = 0; k < 3; k++) person(ctx, X(0.4 + k * 0.1), Y(0.84), h, '#20262e', '#20262e', SKIN[(k + 2) % 5]!, 0, 0);
+  person(ctx, X(0.05), Y(0.5), h, '#d8483e', '#d8483e', SKIN[1]!, 0, 0);
+  // The routine: 7 s a turn. A run up, three flips along the mat, the arms up at the end.
+  const t = still ? 3 : sec % 7, run = Math.min(1, t / 1.5), flips = Math.max(0, Math.min(1, (t - 1.5) / 3));
+  const u = 0.14 + run * 0.16 + flips * 0.56, y = Y(0.5);
+  if (t < 1.5 || t >= 4.5) { person(ctx, X(u), y, h, '#f2c53d', '#f2c53d', SKIN[3]!, t < 1.5 && !still ? Math.sin(t * 14) : 0, t >= 4.5 ? 1 : 0); return; }
+  const turn = flips * 3 * Math.PI * 2, up = Math.abs(Math.sin(flips * 3 * Math.PI)) * h * 0.7;
+  ctx.save(); ctx.translate(X(u), y - h * 0.5 - up); ctx.rotate(turn);
+  ctx.fillStyle = '#f2c53d'; ctx.beginPath(); ctx.roundRect(-h * 0.14, -h * 0.4, h * 0.28, h * 0.6, h * 0.12); ctx.fill();
+  ctx.fillStyle = SKIN[3]!; ctx.beginPath(); ctx.arc(0, -h * 0.5, h * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 
 const LIGHTS = ['#ff4f8b', '#ffd24a', '#45d6ff', '#a56bff', '#45d6ff', '#ffd24a', '#ff4f8b'];

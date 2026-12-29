@@ -1211,7 +1211,7 @@ export class CanvasRenderer {
     if (isLeisureKind(kind)) {
       const tile = camera.zoom * TILE_SIZE, stadium = isStadiumKind(kind) ? stadiumStatus(world) : null, L = X(ax + box.minX), T = Y(ay + box.minY);   // exact: see the merged lots
       if (stadium) keepGamesPin(world, 'stadium', L + n * tile / 2, T - tile * 0.5, tile);
-      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], L, T, n, box.maxY - box.minY + 1, tile, now, stadium?.status ?? null, world.tick, this._speed, stadium?.ceremony)) return;
+      if (drawLeisureBuilding(ctx, kind, world.layers.visualVariant[anchor], L, T, n, box.maxY - box.minY + 1, tile, now, stadium?.status ?? null, world.tick, this._speed, stadium?.games ?? null)) return;
     }
     // A landmark's painted art (clay/landmarkArt.ts); one with none yet keeps its placeholder block.
     if (drawLandmarkArt(ctx, kind, X(ax + box.minX), Y(ay + box.minY), n, box.maxY - box.minY + 1, camera.zoom * TILE_SIZE)) return;

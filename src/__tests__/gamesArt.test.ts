@@ -71,6 +71,21 @@ describe('gamesLook', () => {
     }
   });
 
+  it('each session shows its own sport: swimming and diving at the pool, gymnastics and volleyball at the arena', () => {
+    const w = city(), k = (key: string) => G.sessions.findIndex((x) => x.key === key);
+    running(w, k('swimming'));
+    expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race' } });
+    running(w, k('diving'));
+    expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'dive' } });
+    running(w, k('athletics'));
+    expect(look(w, BUILDING_ARENA)).toMatchObject({ sport: 'gymnastics' });
+    running(w, k('volleyball'));
+    expect(look(w, BUILDING_ARENA)).toMatchObject({ sport: 'volleyball' });
+    running(w, k('finals'));
+    expect(look(w, BUILDING_AQUATICS)).toMatchObject({ look: { use: 'race' } });
+    expect(look(w, BUILDING_ARENA)).toMatchObject({ sport: 'volleyball' });
+  });
+
   it('the neighborhood the village became is quiet until it has what homes need', () => {
     const w = city();
     openVillage(w);

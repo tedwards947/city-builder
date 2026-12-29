@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { BALANCE } from '../data/balance';
 import { liftOver } from '../render/clay/fairPin';
 import { gamesLook } from '../render/clay/gamesArt';
-import { SHIRTS, stadiumStatus, teamAt, venueCrowd } from '../render/clay/gamesCrowd';
+import { SHIRTS, fireworksOn, stadiumStatus, teamAt, venueCrowd } from '../render/clay/gamesCrowd';
 import { bidBigEvent, setBigEventDebug, startBigEvent } from '../sim/bigEvents';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_STADIUM_SMALL, BUILDING_VILLAGE, ROAD_AVENUE } from '../sim/constants';
 import '../sim/games';
@@ -58,12 +58,31 @@ describe('the crowds', () => {
     expect(s.status).toMatchObject({ eventToday: true, stage: 'peak', intensity: 1 });
     expect(s.status!.fans / s.status!.seats).toBeCloseTo(0.5);
     at(1);
-    expect(stadiumStatus(w)).toMatchObject({ ceremony: false, status: { eventToday: false } });
+    expect(stadiumStatus(w)).toMatchObject({ ceremony: false, games: null, status: { eventToday: false } });
+    // At athletics and on finals night the stadium has the Games' crowd, with a race on the track, no parade.
+    at(G.sessions.findIndex((x) => x.key === 'athletics'));
+    expect(stadiumStatus(w)).toMatchObject({ ceremony: false, games: 'athletics' });
+    at(G.sessions.length - 1);
+    expect(stadiumStatus(w)).toMatchObject({ ceremony: true, games: 'closing' });
   });
 });
 
 it('the walkers are not all dressed alike', () => {
   expect(new Set(Array.from({ length: 20 }, (_, n) => SHIRTS[(n * 7 + 3) % SHIRTS.length])).size).toBeGreaterThan(5);
+});
+
+describe('the fireworks', () => {
+  it('go off while every team stands on the field and before the stands empty, at the opening and the closing', () => {
+    for (const closing of [false, true]) {
+      const on = Array.from({ length: 1001 }, (_, k) => k / 1000).filter((t) => fireworksOn(t, closing));
+      expect(on.length).toBeGreaterThan(100);
+      const drain = 1 - BALANCE.games.drain / (BALANCE.games.sessions.find((x) => x.key === (closing ? 'closing' : 'opening'))!.ticks);
+      for (const t of on) {
+        expect(Array.from({ length: 8 }, (_, n) => teamAt(n, t)).every((p) => p && !p.walking)).toBe(true);
+        expect(t).toBeLessThan(drain);
+      }
+    }
+  });
 });
 
 describe('the parade', () => {
