@@ -21,7 +21,7 @@
 // (Command.tilesClearedWith / lotSiblings) so one undo puts it back.
 
 export { doorTile } from './lotDoor';
-import type { World } from './World';
+import type { BuildingEntity, World } from './World';
 import { countsAsPark } from './leisure';
 import { BUILDING_NONE, RAIL_ELEVATED, RAIL_GROUND, RAIL_SUBWAY, ROAD_NONE, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from './constants';
 import { LINK_E, LINK_N, LINK_S, LINK_W, railLinks, rampOther } from './rail';
@@ -148,11 +148,14 @@ function downtownLook(world: World, tx: number, ty: number, shape: LotShape): nu
       if (canShowVibe(i, L.visualVariant[i])) vibeNear = true;
     }
   }
+  // A pair never takes a byte that can show the vibe: each pair shape has a low vibe design (tall: gritty, 1 floor;
+  // wide: communal, 2), and which vibe an area shows changes with it (CITY-ONCALL: a downtown pair one floor high).
+  const avoidVibe = vibeNear || shape !== 'square';
   let best = -1, bestRank = 3;
   for (let k = 0; k < 256 && bestRank > 0; k++) {
     const v = (L.visualVariant[anchor] + 97 * k) & 255, d = designOf(v);
     if (d < 0) continue;
-    const rank = (used.has(d) ? 1 : 0) + (vibeNear && canShowVibe(anchor, v) ? 2 : 0);
+    const rank = (used.has(d) ? 1 : 0) + (avoidVibe && canShowVibe(anchor, v) ? 2 : 0);
     if (rank < bestRank) { best = v; bestRank = rank; }
   }
   return best >= 0 ? best : L.visualVariant[anchor];
@@ -364,6 +367,11 @@ const scoreCache = new WeakMap<World, { key: string; score: Float32Array | null 
  * are one. Each counted station adds 1 to every tile within `radius` (manhattan) of its tiles. Null when off or with
  * no station in use. Worked out again after a traffic pass or a change of track.
  */
+/** downtownScore's marks: the last station that reached each tile (one array per World, kept). */
+const stampCache = new WeakMap<World, Int32Array>();
+/** The stamp of the next station reached: only ever goes up, so a mark from an earlier call, or another World, never matches. */
+let stampId = 0;
+
 export function downtownScore(world: World): Float32Array | null {
   const cfg = BALANCE.lots.downtown, d = world.traffic;
   if (!(cfg.chanceMult > 1) || !d || d.rail.stations.length === 0) return null;
@@ -372,11 +380,19 @@ export function downtownScore(world: World): Float32Array | null {
   if (hit && hit.key === key) return hit.score;
   const { width, height } = world.grid, r = Math.floor(cfg.radius);
   let score: Float32Array | null = null;
-  const kept: number[] = [];
+  // The stations kept, by cell of `apart` tiles (a station closer than `apart` to a kept one is in its cell or one
+  // beside it), and the buildings by anchor: one pass over each, not one per station (CITY-ONCALL: O(stations²)).
+  const apart = Math.max(1, cfg.apart), cell = (x: number, y: number) => `${Math.floor(x / apart)},${Math.floor(y / apart)}`;
+  const kept = new Map<string, number[]>();
+  const byAnchor = new Map<number, BuildingEntity>();
+  for (const b of world.buildings) byAnchor.set(b.ty * width + b.tx, b);
   // The track's pieces (as trains run: each level on its own, joined only by a ramp), and those that carry riders.
   const piece = trackPieces(world), carrying = new Set<number>();
+  let stamps = stampCache.get(world);
+  if (!stamps || stamps.length !== width * height) { stamps = new Int32Array(width * height); stampCache.set(world, stamps); }
+  const stamp = stamps;
   const pieceOf = (anchor: number): number => {
-    const b = world.buildingAt(anchor % width, (anchor - (anchor % width)) / width);
+    const b = byAnchor.get(anchor);
     if (!b) return 0;
     const off = stationPlatform(b.kind, b.rot ?? 0);
     const level = off.length > 0 ? platformLevel(b.kind) : RAIL_GROUND;
@@ -390,18 +406,23 @@ export function downtownScore(world: World): Float32Array | null {
     if (s.roads.length === 0) continue;
     if (!(s.boardings > 0) && !carrying.has(pieceOf(s.anchor))) continue;
     const sx = s.anchor % width, sy = (s.anchor - sx) / width;
-    if (kept.some((a) => Math.abs(a % width - sx) + Math.abs((a - (a % width)) / width - sy) < cfg.apart)) continue;
-    kept.push(s.anchor);
+    let near = false;
+    for (let cy = -1; cy <= 1 && !near; cy++) for (let cx = -1; cx <= 1 && !near; cx++) {
+      for (const a of kept.get(cell(sx + cx * apart, sy + cy * apart)) ?? []) if (Math.abs(a % width - sx) + Math.abs((a - (a % width)) / width - sy) < cfg.apart) { near = true; break; }
+    }
+    if (near) continue;
+    const at = cell(sx, sy);
+    (kept.get(at) ?? kept.set(at, []).get(at)!).push(s.anchor);
     score ??= new Float32Array(width * height);
-    // Each tile once per station, however many of its tiles reach it.
-    const seen = new Set<number>();
+    // Each tile once per station, however many of its tiles reach it: a tile is stamped with the station's number.
+    const id = ++stampId;
     for (const i of world.buildingTilesAt(sx, sy)) {
       const x = i % width, y = (i - x) / width;
       for (let dy = -r; dy <= r; dy++) {
         const yy = y + dy;
         if (yy < 0 || yy >= height) continue;
         const reach = r - Math.abs(dy);
-        for (let xx = Math.max(0, x - reach); xx <= Math.min(width - 1, x + reach); xx++) { const t = yy * width + xx; if (!seen.has(t)) { seen.add(t); score[t] += 1; } }
+        for (let xx = Math.max(0, x - reach); xx <= Math.min(width - 1, x + reach); xx++) { const t = yy * width + xx; if (stamp[t] !== id) { stamp[t] = id; score[t] += 1; } }
       }
     }
   }

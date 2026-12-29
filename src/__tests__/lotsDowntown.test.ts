@@ -80,6 +80,25 @@ describe('downtown: the stations that count', () => {
   });
 });
 
+describe('downtown: the score is the same however it is asked', () => {
+  it('two cities asked in turn, and again after a traffic pass, give the scores each gives fresh', () => {
+    const make = (n: number) => {
+      const w = landWorld(64);
+      const st = Array.from({ length: n }, (_, k) => station(w, 8 + 12 * (k % 4), 10 + 12 * Math.floor(k / 4))!);
+      traffic(w, st.map((a) => ({ anchor: a, boardings: 5 })));
+      return w;
+    };
+    // b has one station, so a's stations would take the numbers of their neighbours from a's last call if they repeated.
+    const fresh = [Array.from(downtownScore(make(9))!), Array.from(downtownScore(make(1))!)];
+    const a = make(9), b = make(1);
+    for (let round = 0; round < 3; round++) {
+      expect(Array.from(downtownScore(a)!)).toEqual(fresh[0]);
+      expect(Array.from(downtownScore(b)!)).toEqual(fresh[1]);
+      for (const w of [a, b]) (w.traffic as unknown as { version: number }).version++;
+    }
+  });
+});
+
 describe('downtown: the area cap', () => {
   const towers = (w: World, n: number, x: number, y: number, tick = w.tick) => { for (let k = 0; k < n; k++) w.recentTowers.push({ tick, x: x + k, y }); };
 

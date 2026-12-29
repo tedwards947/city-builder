@@ -59,13 +59,22 @@ describe('a downtown merge takes a tall look', () => {
     }
   });
 
-  it('a downtown pair of shops takes one of the taller pair designs', () => {
-    const w = landWorld(32);
-    for (const [k, x] of [10, 14, 18, 22].entries()) {
-      for (const dx of [0, 1]) { w.setZone(x + dx, 10, ZONE_C); w.layers.devLevel[w.grid.idx(x + dx, 10)] = BALANCE.growth.maxLevel; }
-      w.layers.visualVariant[w.grid.idx(x, 10)] = k * 61;
-      expect(mergeLot(w, x, 10, true, 'wide', true)).toBe(true);
-      expect(PAIR_TALL).toContain(pairDesign(w.layers.visualVariant[w.grid.idx(x, 10)]));
+  it('a downtown pair of shops takes one of the taller pair designs, and never one that can show a vibe (some are low)', () => {
+    // The reason: a vibe's pair design can be low, whatever the everyday one is.
+    expect(planPair('tall', 0, 'gritty').floors).toBeLessThan(5);
+    expect(planPair('wide', 0, 'communal').floors).toBeLessThan(5);
+    for (const shape of ['wide', 'tall'] as const) {
+      const w = landWorld(48);
+      for (let k = 0; k < 8; k++) {
+        const x = 4 + 4 * k, y = 10, tiles = shape === 'wide' ? [[x, y], [x + 1, y]] : [[x, y], [x, y + 1]];
+        for (const [tx, ty] of tiles) { w.setZone(tx, ty, ZONE_C); w.layers.devLevel[w.grid.idx(tx, ty)] = BALANCE.growth.maxLevel; }
+        w.layers.visualVariant[w.grid.idx(x, y)] = k * 61;
+        expect(mergeLot(w, x, y, true, shape, true)).toBe(true);
+        const i = w.grid.idx(x, y), v = w.layers.visualVariant[i];
+        expect(PAIR_TALL).toContain(pairDesign(v));
+        expect(canShowVibe(i, v)).toBe(false);   // so it draws its everyday design, 5 floors or more, in any vibe
+        expect(planPair(shape, v).floors).toBeGreaterThanOrEqual(5);
+      }
     }
   });
 
