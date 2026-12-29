@@ -361,7 +361,8 @@ function judgeVenues(world: World, tally: SessionTally): void {
     vt.crowd += crowd;
     vt.jammed += over * (1 - walkLift);
     vt.rawJammed = (vt.rawJammed ?? 0) + over;
-    vt.cityJammed = (vt.cityJammed ?? 0) + city;
+    // Only from a session's first pass: a tally saved mid-session before this was kept stays without it (the plain jam line).
+    if (vt.cityJammed !== undefined || vt.passes === 0) vt.cityJammed = (vt.cityJammed ?? 0) + city;
     vt.passes++;
     vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
     vt.seats = cap;

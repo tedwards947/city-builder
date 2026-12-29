@@ -1656,6 +1656,8 @@ export class TransitSystem {
         if (shut !== undefined && shut[ri] !== 0) return;   // a full door, on a limited market's second try
         const rc = roadClass[ri];
         if (rc === ROAD_NONE || (isLimitedAccess(rc) && !isEntryTile(world, ri))) return;   // a highway has doors only at an outside connection
+        // The tile's start before this door (Infinity for a new door): if this door lowers it, its kind of handicap is the tile's.
+        const before = handicapped && doorCap[ri] > 0 ? doorStart[ri] : Infinity;
         if (handicap > 0 && !handicapped) {
           // The first handicap of this flood: every door so far starts at 0.
           handicapped = true;
@@ -1665,11 +1667,11 @@ export class TransitSystem {
           const h = handicap > 0 ? handicap : 0;
           doorStart[ri] = doorCap[ri] > 0 ? Math.min(doorStart[ri], h) : h;
         }
-        // A steering handicap (DoorProvider `steer`) is kept apart for the reach: the door's share of it, below.
-        if (steer && handicap > 0) {
-          if (!doorHandicap) { doorHandicap = true; for (let k = 0; k < roadCount; k++) steerStart[roads[k]] = 0; }
-          steerStart[ri] = doorStart[ri];
-        }
+        // A steering handicap (DoorProvider `steer`) is kept apart for the reach. Where doors share a tile the smallest
+        // start counts, so the tile's steering part is that door's: a later door with a smaller start, steered or not,
+        // replaces it (CITY-ONCALL: steer 15 then 0 on one tile had stretched the reach by 15).
+        if (steer && handicap > 0 && !doorHandicap) { doorHandicap = true; for (let k = 0; k < roadCount; k++) steerStart[roads[k]] = 0; }
+        if (doorHandicap && handicapped && doorStart[ri] < before) steerStart[ri] = steer ? doorStart[ri] : 0;
         doorCap[ri] += cap; bldCap[ri] += cap;
       });
     }
@@ -1909,7 +1911,8 @@ export class TransitSystem {
     // Each node after its parent in `order` (as _freeTimes reads it): its door's handicap is its parent's.
     for (let k = 0; k < count; k++) {
       const i = order[k], p = parent[i];
-      const h = p < 0 ? fs[i] : root[p];
+      // A parent that is a door is read straight (a platform with a landmark's head start can come before its gate).
+      const h = p < 0 ? fs[i] : parent[p] < 0 ? fs[p] : root[p];
       root[i] = h;
       out[i] = base[i] - h;
     }
