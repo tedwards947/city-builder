@@ -225,7 +225,10 @@ describe('leisure and land value', () => {
 
   it('with every bonus at 0, leisure buildings change no land value', () => {
     for (const k in rows) rows[k].landValue.bonus = 0;
-    expect(leisureLandValueReach()).toBe(0);
+    // Only the Games' monument still reaches (its lift is the medal's, BALANCE.games.monumentLift, and null with no
+    // medal): its rule is registered wherever the place command is loaded, as it is in the game.
+    const L = BALANCE.games.monumentLift;
+    expect(leisureLandValueReach()).toBe(Math.ceil(Math.max(L.gold.radius, L.silver.radius, L.bronze.radius)));
     // Compare away from the building's own tiles and the ring a developed building would touch: nothing differs anywhere.
     const bare = settled(), plaza = settled(BUILDING_PLAZA);
     expect(Array.from(plaza.layers.landValue)).toEqual(Array.from(bare.layers.landValue));

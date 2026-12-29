@@ -575,7 +575,7 @@ export const en: TranslationSchema = {
     },
     games: {
       title: "Herculean Games",
-      offer: "Four sessions: opening, swimming and gymnastics, finals, closing.",
+      offer: "Seven sessions, from the opening ceremony to the closing ceremony, at the stadium, the aquatics center and the arena.",
       prep: "{days} days to prepare (about {min} min).",
       show: "Show",
       place: "Place",

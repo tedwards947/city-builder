@@ -764,7 +764,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     },
     games: {
       title: "赫拉克勒斯运动会",
-      offer: "四场赛事：开幕式、游泳与体操、决赛、闭幕式。",
+      offer: "七场赛事，从开幕式到闭幕式，在足球场、水上中心和体育馆举行。",
       prep: "准备期 {days} 天（约 {min} 分钟）。",
       show: "查看",
       place: "建造",

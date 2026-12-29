@@ -201,7 +201,7 @@ export const TOOLBAR: ToolbarEntry[] = [
   { family: 'unique', icon: 'stadium', items: [
     { key: 'museum', icon: 'museum', tool: 'museum', lockedAt: () => capstoneLocks.need('museum') },
     { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
-    // The Herculean Games' buildings (sim/gamesVenues.ts): ?debug=true only until the Games ship.
+    // The Herculean Games' buildings (sim/gamesVenues.ts): each from when it may be placed (gamesBuildingAllowed), or once one stands.
     { key: 'aquatics', icon: 'aquatics', tool: 'aquatics', sepBefore: true, shown: () => gamesTools.shown('aquatics') },
     { key: 'arena', icon: 'arena', tool: 'arena', shown: () => gamesTools.shown('arena') },
     { key: 'village', icon: 'village', tool: 'village', shown: () => gamesTools.shown('village') },
