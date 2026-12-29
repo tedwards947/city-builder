@@ -21,6 +21,8 @@ const ICONS = {
   police: p('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8.5l1 2.2 2.4.2-1.8 1.6.6 2.3-2.2-1.3-2.2 1.3.6-2.3-1.8-1.6 2.4-.2z'),
   fire: p('M12 3c1 4 5 6 5 11a5 5 0 01-10 0c0-2 1-3.5 2-4.5 0 2 .8 3 1.8 3C11 9 10 7 12 3z'),
   school: p('M2 9l10-5 10 5-10 5zM6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6'),
+  // A drive-in's screen on two posts, a car before it (ENGINE's placeholder: GRAPHICS may redraw it).
+  driveIn: '<rect x="4" y="3" width="16" height="9" rx="1"/>' + p('M7 12v5M17 12v5M5 21h14M8 21v-2l1-2h6l1 2v2'),
   // A columned museum front under a pediment.
   museum: p('M3 9l9-5 9 5zM4 20h16M3 22h18M6 10v9M10 10v9M14 10v9M18 10v9'),
   // A stadium bowl seen from above, with its pitch.

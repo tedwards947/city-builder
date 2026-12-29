@@ -919,6 +919,7 @@ export interface TranslationSchema {
       plaza: string;
       farmstead: string;
       museum: string;
+      driveIn: string;
       fairground: string;
       aquatics: string;
       arena: string;
@@ -1101,6 +1102,7 @@ title: string; request: string; charge: string; jam: string; fair: string; marat
       plaza: string;
       farmstead: string;
       museum: string;
+      driveIn: string;
       fairground: string;
       aquatics: string;
       arena: string;
@@ -1202,6 +1204,7 @@ title: string; request: string; charge: string; jam: string; fair: string; marat
     plaza: string;
     farmstead: string;
     museum: string;
+    driveIn: string;
     fairground: string;
     aquaticsCenter: string;
     arena: string;

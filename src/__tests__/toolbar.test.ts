@@ -12,7 +12,7 @@ const families = TOOLBAR.flatMap(e => e !== 'sep' && 'family' in e ? [e.family] 
 
 const LARGE: Tool[] = ['largePower', 'largeWater', 'largeSewage'];
 // Tools with no hotkey of their own.
-const NO_HOTKEY: Tool[] = [...LARGE, 'aquatics', 'arena', 'village', 'gamesMonument', 'seaport', 'airport', 'rail', 'station', 'stationL', 'railElevated', 'rampElevated', 'stationElevated', 'railSubway', 'rampSubway', 'subwayStation', 'subwayCross', 'addWater', 'removeWater', 'midPark', 'bigPark', 'beachPark', 'lido', 'plaza', 'museum', 'stadium', 'sewageWorks', 'waterworks', 'fireHq', 'policeHq', 'generalHospital', 'nuclearPlant', 'university', 'freeway', 'freewayRamp', 'freewayEnd', 'freewayCloverleaf', 'groundGrass', 'groundScrub', 'groundDesert'];
+const NO_HOTKEY: Tool[] = ['driveIn', ...LARGE, 'aquatics', 'arena', 'village', 'gamesMonument', 'seaport', 'airport', 'rail', 'station', 'stationL', 'railElevated', 'rampElevated', 'stationElevated', 'railSubway', 'rampSubway', 'subwayStation', 'subwayCross', 'addWater', 'removeWater', 'midPark', 'bigPark', 'beachPark', 'lido', 'plaza', 'museum', 'stadium', 'sewageWorks', 'waterworks', 'fireHq', 'policeHq', 'generalHospital', 'nuclearPlant', 'university', 'freeway', 'freewayRamp', 'freewayEnd', 'freewayCloverleaf', 'groundGrass', 'groundScrub', 'groundDesert'];
 
 describe('dimmed buttons (the practice town)', () => {
   const services = TOOLBAR.find(e => e !== 'sep' && 'family' in e && e.family === 'services') as { items: ToolbarItem[] };
@@ -34,7 +34,7 @@ describe('toolbar list', () => {
   });
 
   it('offers every tool exactly once', () => {
-    const all: Tool[] = ['aquatics', 'arena', 'village', 'gamesMonument', 'none', 'inspect', 'road', 'avenue', 'highway', 'zoneR', 'zoneC', 'zoneI',
+    const all: Tool[] = ['driveIn', 'aquatics', 'arena', 'village', 'gamesMonument', 'none', 'inspect', 'road', 'avenue', 'highway', 'zoneR', 'zoneC', 'zoneI',
       'power', 'water', 'sewage', 'largePower', 'largeWater', 'largeSewage', 'seaport', 'airport', 'rail', 'station', 'stationL', 'railElevated', 'rampElevated', 'stationElevated', 'railSubway', 'rampSubway', 'subwayStation', 'subwayCross', 'police', 'fire', 'school', 'hospital', 'park', 'midPark', 'bigPark', 'beachPark', 'lido', 'plaza', 'museum', 'stadium', 'sewageWorks', 'waterworks', 'fireHq', 'policeHq', 'generalHospital', 'nuclearPlant', 'university', 'bulldoze', 'trees', 'addWater', 'removeWater', 'freeway', 'freewayRamp', 'freewayEnd', 'freewayCloverleaf', 'farmstead', 'groundGrass', 'groundScrub', 'groundDesert'];
     const offered = items.flatMap(i => i.tool !== undefined ? [i.tool] : []);
     expect([...offered].sort()).toEqual([...all].sort());
@@ -133,7 +133,7 @@ describe('one-per-city items', () => {
     const { buildingKindForTool } = await import('../ui/Toolbar');
     const { placementRules } = await import('../sim/buildingShapes');
     const once = items.flatMap(i => { const k = i.tool !== undefined ? buildingKindForTool(i.tool) : undefined; return k !== undefined && placementRules(k).onePerCity ? [i.tool] : []; });
-    expect([...once].sort()).toEqual(['airport', 'aquatics', 'arena', 'fireHq', 'gamesMonument', 'generalHospital', 'museum', 'nuclearPlant', 'policeHq', 'sewageWorks', 'stadium', 'university', 'village', 'waterworks']);
+    expect([...once].sort()).toEqual(['airport', 'aquatics', 'arena', 'driveIn', 'fireHq', 'gamesMonument', 'generalHospital', 'museum', 'nuclearPlant', 'policeHq', 'sewageWorks', 'stadium', 'university', 'village', 'waterworks']);
   });
 });
 
