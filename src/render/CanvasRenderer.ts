@@ -42,6 +42,7 @@ import { tileSetEdges, clusterTiles, type TilePoint } from './clay/tileOutline';
 import { isLargeBuilding, placementRules, footprintTiles, footprintEdge, buildingShape, hasDocks, shapeRoles, overheadPlatform } from '../sim/buildingShapes';
 import { buildingKindForPlacing } from '../input/InputController';
 import { placementFor } from '../input/placement';
+import { placeTag, type Box } from './tagPlace';
 import { openWater } from '../sim/openWater';
 import { seaports, portTrade, shipRoute } from '../sim/seaport';
 import { shipRuns, shipsAt, SHIP_LENGTH, type Run, type Berth, type ShipState } from './clay/ships';
@@ -551,14 +552,14 @@ export class CanvasRenderer {
     // The key and the price tag go over the washes, so both stay readable.
     if (overlay !== 'none') this._drawOverlayLegend(ctx, world, overlay, camera.viewportW - legendPlace.clear, camera.viewportH - legendPlace.lift);
     // A building's tag waits until its ghost is drawn (below): a large ghost's wash would cover it.
-    if (pcPreview !== null) this._drawPcPreview(ctx, camera, ts, pcPreview, !pcPreview.building);
+    if (pcPreview !== null) this._drawPcPreview(ctx, camera, pcPreview, !pcPreview.building);
     if (roadPreview !== null) this._drawRoadPreview(ctx, world, camera, ts, roadPreview);
     if (zonePreview !== null) this._drawZonePreview(ctx, camera, ts, zonePreview);
     if (landscape !== null) this._drawLandscapePreview(ctx, world, camera, ts, landscape);
     drawConnectionHints(ctx, world, ox0, oy0, ts, now, tool === 'highway' ? 'highway' : tool === 'rail' ? 'rail' : tool === 'freeway' ? 'freeway' : null);
     // A Landscape brush shows its own shape: no box round the middle tile as well.
     if (hoverTile && landscape === null && world.grid.inBounds(hoverTile.tx, hoverTile.ty)) this._drawHover(ctx, world, camera, ts, hoverTile, tool, pcPreview !== null && !pcPreview.ok, pcPreview?.warning === true);
-    if (pcPreview?.building) this._drawPcTag(ctx, camera, ts, pcPreview);
+    if (pcPreview?.building) this._drawPcTag(ctx, camera, pcPreview);
 
     const tlsx = camera.worldToScreenX(0);
     const tlsy = camera.worldToScreenY(0);
@@ -1577,7 +1578,7 @@ export class CanvasRenderer {
       Math.floor(camera.worldToScreenY(Projection.tileToWorldY(start.ty))) + 1,
       Math.ceil(ts) - 1, Math.ceil(ts) - 1,
     );
-    if (label) this._drawPriceTag(ctx, camera, ts, end, label, ok, preview.pc);
+    if (label) this._drawPriceTag(ctx, camera, tiles, end, label, ok, preview.pc);
   }
 
   /** The lots a zone fill would zone: tinted in the zone's colour and outlined, the price by the pointer. */
@@ -1649,11 +1650,24 @@ export class CanvasRenderer {
     }
     ctx.setLineDash([]);
     ctx.restore();
-    this._drawTagLines(ctx, camera.worldToScreenX(Projection.tileToWorldX(p.at.tx)) + ts + 10, camera.worldToScreenY(Projection.tileToWorldY(p.at.ty)) + ts / 2, p.lines);
+    this._drawTagLines(ctx, camera, (p.brush.length > 0 ? p.brush : p.change).map((i) => ({ tx: i % W, ty: Math.floor(i / W) })), p.at, p.lines);
   }
 
-  /** A tag of lines beside the pointer in the game's tooltip style, kept on screen. */
-  private _drawTagLines(ctx: CanvasRenderingContext2D, x: number, y: number, lines: readonly { text: string; tone: TagTone }[]): void {
+  /** Where a `w` × `h` tag goes for what covers `tiles`, the pointer on `at`: beside it, never on it (render/tagPlace.ts). */
+  private _placeTag(camera: Camera, tiles: ReadonlyArray<{ tx: number; ty: number }>, at: { tx: number; ty: number }, w: number, h: number): { x: number; y: number } {
+    const box = (x0: number, y0: number, x1: number, y1: number): Box => ({
+      x0: camera.worldToScreenX(Projection.tileToWorldX(x0)), y0: camera.worldToScreenY(Projection.tileToWorldY(y0)),
+      x1: camera.worldToScreenX(Projection.tileToWorldX(x1 + 1)), y1: camera.worldToScreenY(Projection.tileToWorldY(y1 + 1)),
+    });
+    let x0 = at.tx, y0 = at.ty, x1 = at.tx, y1 = at.ty;
+    for (const t of tiles) { x0 = Math.min(x0, t.tx); y0 = Math.min(y0, t.ty); x1 = Math.max(x1, t.tx); y1 = Math.max(y1, t.ty); }
+    const p = placeTag(box(x0, y0, x1, y1), box(at.tx, at.ty, at.tx, at.ty), w, h, camera.viewportW, camera.viewportH, typeof document !== 'undefined' && document.body.classList.contains('hud-touch'));
+    this.priceTag = { x0: p.x, y0: p.y, x1: p.x + w, y1: p.y + h };
+    return p;
+  }
+
+  /** A tag of lines beside what is being placed, in the game's tooltip style. */
+  private _drawTagLines(ctx: CanvasRenderingContext2D, camera: Camera, tiles: ReadonlyArray<{ tx: number; ty: number }>, at: { tx: number; ty: number }, lines: readonly { text: string; tone: TagTone }[]): void {
     if (lines.length === 0) return;
     const COLOUR: Record<TagTone, string> = { title: '#ffffff', money: '#7dd87d', bad: '#ff7a6a', pc: '#7dd8c0', warn: '#e0b050', good: '#7dd87d', dim: '#9aabb8' };
     const font = (tone: TagTone) => (tone === 'title' ? '600 ' : '500 ') + '12px system-ui, ' + CJK_SANS;
@@ -1662,9 +1676,7 @@ export class CanvasRenderer {
     let w = 0;
     for (const l of lines) { ctx.font = font(l.tone); w = Math.max(w, ctx.measureText(l.text).width); }
     const LH = 17, h = lines.length * LH + 10, bw = w + 20;
-    const vw = ctx.canvas.width / (ctx.getTransform().a || 1), vh = ctx.canvas.height / (ctx.getTransform().d || 1);
-    if (x + bw > vw - 6) x = Math.max(6, x - bw - 40);
-    y = Math.max(6, Math.min(vh - h - 6, y - h / 2));
+    const { x, y } = this._placeTag(camera, tiles, at, bw, h);
     ctx.fillStyle = 'rgba(10,18,28,0.92)'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.roundRect(x + 0.5, y + 0.5, bw, h, 6); ctx.fill(); ctx.stroke();
     lines.forEach((l, k) => { ctx.font = font(l.tone); ctx.fillStyle = COLOUR[l.tone]; ctx.fillText(l.text, x + 10, y + 5 + LH / 2 + k * LH); });
@@ -1686,17 +1698,15 @@ export class CanvasRenderer {
       ctx.strokeStyle = ok && mine ? 'rgba(255,255,255,0.7)' : '#f66';
       ctx.strokeRect(sx + 0.5, sy + 0.5, size, size);
     }
-    if (label && tiles.length > 0) this._drawPriceTag(ctx, camera, ts, at, label, ok, preview.pc);
+    if (label && tiles.length > 0) this._drawPriceTag(ctx, camera, tiles, at, label, ok, preview.pc);
   }
 
   /**
-   * A small price label to the right of a tile: money in green, then political
+   * A small price label beside `tiles` (what is being placed): money in green, then political
    * capital in teal, each red if the city cannot cover it, and an optional
    * second line saying why.
    */
-  private _drawPriceTag(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, at: { tx: number; ty: number }, label: string, ok: boolean, pc?: PcTag): void {
-    let x = camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts + 8;
-    let y = camera.worldToScreenY(Projection.tileToWorldY(at.ty)) + ts / 2;
+  private _drawPriceTag(ctx: CanvasRenderingContext2D, camera: Camera, tiles: ReadonlyArray<{ tx: number; ty: number }>, at: { tx: number; ty: number }, label: string, ok: boolean, pc?: PcTag): void {
     const FONT = '600 12px system-ui, ' + CJK_SANS, SMALL = '500 10px system-ui, ' + CJK_SANS;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -1712,14 +1722,7 @@ export class CanvasRenderer {
     const note2 = note ? pc?.note2 ?? '' : '';
     const wNote = note ? Math.max(ctx.measureText(note).width, note2 ? ctx.measureText(note2).width : 0) : 0;
     const w = Math.max(wLabel + wPc + wUpkeep, wNote), bare = !label && !pcText && !upkeep, h = (note && !bare ? 34 : 20) + (note2 ? 13 : 0);   // bare: a note with no price, on one line
-    // Kept on screen: near the right edge (a phone, a long tag) it slides left over the ghost rather than off the edge.
-    if (x + w + 9 > camera.viewportW) x = Math.max(9, camera.viewportW - 9 - w);
-    // On a touch screen the finger covers the tile: the tag sits just above it, centred, where it can be read.
-    if (typeof document !== 'undefined' && document.body.classList.contains('hud-touch')) {
-      x = Math.max(9, Math.min(camera.viewportW - 9 - w, camera.worldToScreenX(Projection.tileToWorldX(at.tx)) + ts / 2 - w / 2));
-      y = Math.max(10, camera.worldToScreenY(Projection.tileToWorldY(at.ty)) - 36 - h + 10);
-    }
-    this.priceTag = { x0: x - 5, y0: y - 10, x1: x + w + 5, y1: y - 10 + h };
+    const tag = this._placeTag(camera, tiles, at, w + 10, h), x = tag.x + 5, y = tag.y + 10;
     ctx.fillStyle = 'rgba(10,18,28,0.92)';
     ctx.fillRect(x - 5, y - 10, w + 10, h);
     if (pc && !pc.ok) {
@@ -1752,7 +1755,7 @@ export class CanvasRenderer {
    * stepped outlines (manhattan distance, like service coverage): solid where
    * homes mind most, then dashed, then dotted. The price goes in the tag.
    */
-  private _drawPcPreview(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, preview: PcPreview, tag = true): void {
+  private _drawPcPreview(ctx: CanvasRenderingContext2D, camera: Camera, preview: PcPreview, tag = true): void {
     const { at, rings, tints, ok } = preview;
     const X = (tx: number) => Math.round(camera.worldToScreenX(Projection.tileToWorldX(tx)));
     const Y = (ty: number) => Math.round(camera.worldToScreenY(Projection.tileToWorldY(ty)));
@@ -1789,13 +1792,16 @@ export class CanvasRenderer {
       ctx.stroke();
     });
     ctx.setLineDash([]);
-    if (tag) this._drawPcTag(ctx, camera, ts, preview);
+    if (tag) this._drawPcTag(ctx, camera, preview);
   }
 
   /** The price tag of a PC preview: money, political capital and the lines under them. */
-  private _drawPcTag(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, preview: PcPreview): void {
+  private _drawPcTag(ctx: CanvasRenderingContext2D, camera: Camera, preview: PcPreview): void {
     if (preview.label || preview.money || preview.note) {
-      this._drawPriceTag(ctx, camera, ts, preview.at, preview.money ?? '', true, { text: preview.label, ok: preview.ok, note: preview.note, note2: preview.note2, warn: preview.warning, good: preview.good, upkeep: preview.upkeep });
+      const b = preview.building;
+      const tiles = !b ? [] : b.kind === BUILDING_STATION_ELEVATED ? overheadPlatform(b.kind, b.rot ?? 0).map(([dx, dy]) => ({ tx: b.tx + dx, ty: b.ty + dy }))
+        : isLargeBuilding(b.kind) ? shapeTiles(b.kind, b.tx, b.ty, b.rot ?? 0).map((t) => ({ tx: t.x, ty: t.y })) : [{ tx: b.tx, ty: b.ty }];
+      this._drawPriceTag(ctx, camera, tiles, preview.at, preview.money ?? '', true, { text: preview.label, ok: preview.ok, note: preview.note, note2: preview.note2, warn: preview.warning, good: preview.good, upkeep: preview.upkeep });
     }
   }
 
