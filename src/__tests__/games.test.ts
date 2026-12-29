@@ -5,12 +5,12 @@ import { newEventClock, eventStatus, tickEvents } from '../sim/eventDays';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, ROAD_STREET, ZONE_R } from '../sim/constants';
+import { BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_SUBWAY_STATION, RAIL_SUBWAY, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT, ROAD_STREET, ROAD_AVENUE, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays, cleanLoadedBigEvent, visitorsIn, bigSessionOn } from '../sim/bigEvents';
-import { eventOn } from '../sim/eventDays';
+import { eventOn, eventSeats } from '../sim/eventDays';
 import { pcCap } from '../sim/politics';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, sessionKey, liftedJam, GAMES_DEF } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, sessionKey, liftedJam, reachedGates, gamesVenue, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -82,6 +82,25 @@ describe('the Herculean Games', () => {
     expect(w.budget.money).toBe(10_000_000 - 2_000_000);
     expect(w.bigEvent!.deadlineTick - w.tick).toBe(360 * BALANCE.ticksPerDay);
     expect(gamesSeats(w)).toBe(875);
+  });
+
+  it('the crowd grows with the residents up to crowdResidents (125k), then stays; the stadium\'s own event days keep growing', () => {
+    city();
+    const at = (pop: number) => { w.stats.population = pop; return { games: gamesSeats(w), stadium: eventSeats(w) }; };
+    expect(BALANCE.games.crowdResidents).toBe(125_000);
+    expect(at(100_000).games).toBe(875);
+    expect(at(123_000).games).toBe(Math.round(0.7 * Math.round(0.0125 * 123_000)));   // the rail city: as before
+    expect(at(125_000).games).toBe(1094);
+    expect(at(189_000)).toEqual({ games: 1094, stadium: Math.round(0.0125 * 189_000) });
+    expect(at(235_000).games).toBe(1094);
+    // With crowdSlope, residents past the knee still count at that rate.
+    const g = G as unknown as { crowdSlope: number }, keep = g.crowdSlope;
+    expect(keep).toBe(0);
+    try {
+      g.crowdSlope = 0.5;
+      expect(at(125_000).games).toBe(1094);
+      expect(at(189_000).games).toBe(Math.round(0.7 * Math.round(0.0125 * (125_000 + 0.5 * 64_000))));
+    } finally { g.crowdSlope = keep; }
   });
 
   it('pays the broadcast rights once at the end: the bid\'s cash at gold, half at silver, nothing at bronze; not again after a save and load', () => {
@@ -756,6 +775,55 @@ describe('the Herculean Games', () => {
     expect(liftedJam(raw, walk.reduce((a, b) => a + b, 0), walk.length) / raw).toBeCloseTo(0.6, 9);
     expect(liftedJam(raw, 0.9 * 4, 4) / raw).toBeCloseTo(1 - BALANCE.games.walkLiftMax, 9);   // still at most walkLiftMax
     expect(liftedJam(raw, 0, 0)).toBe(raw);
+  });
+
+  it('places go to the gates people reach: a ring of road round the arena with a row joined to nothing takes none', () => {
+    // The owner's 235k: the arena reached by one road on its west side (two gates), then 13 avenue tiles round it, the
+    // south row meeting the east side only corner to corner: 14 gates, four of them on a piece of road no home drives
+    // from. With an equal share each, a quarter of the places stood empty and the fill fell from 94% to 71% here.
+    const fillWith = (ring: boolean) => {
+      w = landWorld(96);
+      for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
+      for (let r = 0; r < 25; r++) {
+        if (r > 0 && r % 2 === 0) for (let x = 2; x <= 93; x++) w.setRoad(x, ROW + 1 + r, ROAD_STREET);
+        else for (let k = 0; k < 70; k++) { const i = w.grid.idx(8 + k, ROW + 1 + r); w.layers.zone[i] = ZONE_R; w.layers.devLevel[i] = 3; }
+      }
+      for (let y = ROW; y <= ROW + 25; y++) { w.setRoad(2, y, ROAD_STREET); w.setRoad(93, y, ROAD_STREET); }
+      for (let y = 14; y <= 19; y++) w.setRoad(39, y, ROAD_STREET);
+      for (let x = 2; x <= 93; x++) w.setRoad(x, 14, ROAD_STREET);
+      for (let y = 14; y < ROW; y++) for (const x of [2, 10, 30, 50, 70, 90]) w.setRoad(x, y, ROAD_STREET);
+      expect(w.placeBuilding(60, 25, BUILDING_STADIUM_SMALL)).toBe(true);
+      expect(w.placeBuilding(20, 26, BUILDING_AQUATICS)).toBe(true);
+      expect(w.placeBuilding(40, 18, BUILDING_ARENA)).toBe(true);   // x 40–43, y 18–21
+      w.stats.population = 100_000; w.budget.money = 10_000_000; w.budget.politicalCapital = 5_000; w.tick = FLOW * 10;
+      transit = new TransitSystem();
+      bidBigEvent(w, 'games'); startBigEvent(w);
+      if (ring) {
+        for (let x = 40; x <= 44; x++) w.setRoad(x, 17, ROAD_AVENUE);
+        for (let y = 18; y <= 21; y++) w.setRoad(44, y, ROAD_AVENUE);
+        for (let x = 40; x <= 43; x++) w.setRoad(x, 22, ROAD_AVENUE);   // the row joined to nothing
+      }
+      const gates = gamesVenue(w, 'arena')!.gates;
+      run(at(S.volleyball) + 120);
+      const cap = w.traffic!.event.field.doorCap, stub = gates.filter((g) => Math.floor(g / w.grid.width) === 22);
+      run(len(S.volleyball) - 120 + 4);
+      return { gates: gates.length, stubCap: stub.reduce((a, g) => a + cap[g], 0), stubs: stub.length, fill: venueStats(w.bigEvent!.tallies[S.volleyball]).arena!.fill };
+    };
+    const plain = fillWith(false), ringed = fillWith(true);
+    expect([plain.gates, ringed.gates, ringed.stubs]).toEqual([2, 14, 4]);
+    expect(ringed.stubCap).toBe(0);
+    expect(reachedGates(w, gamesVenue(w, 'arena')!.gates).size).toBe(10);
+    expect(plain.fill).toBeGreaterThan(0.9);
+    expect(ringed.fill).toBeGreaterThanOrEqual(plain.fill - 0.02);
+  });
+
+  it('a venue with no gate on a piece of road any home drives from keeps all its gates (a road island, filled by train)', () => {
+    w = landWorld(48);
+    for (let x = 2; x <= 20; x++) w.setRoad(x, 10, ROAD_STREET);
+    expect(w.placeBuilding(4, 6, BUILDING_ARENA)).toBe(true);   // gates on y 10; no homes anywhere
+    const gates = gamesVenue(w, 'arena')!.gates;
+    expect(gates.length).toBeGreaterThan(0);
+    expect([...reachedGates(w, gates)].sort()).toEqual([...gates].sort());
   });
 
   it('walkers lift only their own venue\'s jam (rule 2 per venue): a station by the pool does nothing for the arena', () => {

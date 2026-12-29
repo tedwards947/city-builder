@@ -112,7 +112,11 @@ export function villageReady(world: World): boolean {
 
 /** The places for the opening: `crowd` × the stadium's own seats for the city. */
 export function gamesSeats(world: World): number {
-  return Math.round(G.crowd * eventSeats(world));
+  // Past crowdResidents the crowd grows at crowdSlope of the rate (0: it stops), as a city's roads and lines don't keep up
+  // (on the owner's 184k a very good build was 20 points; gold needs 23).
+  // The stadium's own event days keep growing.
+  const pop = world.stats.population, knee = G.crowdResidents;
+  return Math.round(G.crowd * eventSeats(world, pop <= knee ? pop : knee + G.crowdSlope * (pop - knee)));
 }
 
 /** Session k's key (BALANCE.games.sessions: 'opening', 'swimming', … 'closing'), for its name; '' past the end. */
@@ -235,10 +239,30 @@ function doors(world: World): number[] {
 function doorShares(world: World, list: readonly number[]): number[] {
   const out: number[] = [];
   for (const { v, share } of sessionVenues(world, currentSession(world))) {
-    const gates = gamesVenue(world, v)?.gates ?? [];
-    for (let k = 0; k < gates.length; k++) out.push(share / gates.length);
+    const gates = gamesVenue(world, v)?.gates ?? [], open = reachedGates(world, gates);
+    for (const g of gates) out.push(open.has(g) ? share / open.size : 0);
   }
   return out.length === list.length ? out : list.map(() => 1 / Math.max(1, list.length));
+}
+
+const homePieceCache = new WeakMap<World, { key: string; pieces: Set<number> }>();
+/**
+ * The gates of `gates` that hold a venue's places: those on a piece of road some home drives from. A gate on a stub
+ * joined to nothing kept an equal share nobody could use (the owner's 235k: 13 avenue tiles round the arena, four of
+ * them on a row that met the rest only corner to corner, took its fill from 87–100% to 71–74%). All of them where none
+ * is (a venue on a road island, filled by train).
+ */
+export function reachedGates(world: World, gates: readonly number[]): Set<number> {
+  const { piece } = roadPieces(world), key = `${world.layoutKey}|${world.growthKey()}`;
+  let c = homePieceCache.get(world);
+  if (!c || c.key !== key) {
+    const pieces = new Set<number>();
+    eachHome(world, (i) => { const p = homePiece(world, piece, i); if (p > 0) pieces.add(p); });
+    c = { key, pieces };
+    homePieceCache.set(world, c);
+  }
+  const open = new Set(gates.filter((g) => c!.pieces.has(piece[g])));
+  return open.size > 0 ? open : new Set(gates);
 }
 
 /**

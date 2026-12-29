@@ -1576,6 +1576,11 @@ export const BALANCE = {
     // Rule 1: the opening's places are `crowd` × the stadium's own seats (leisure.event: 0.0125 a resident, at
     // least 500), so 875 at 100k. Each session is `size` × that; the middle two split `shares` between the pool and the arena.
     crowd: 0.7,
+    // The residents the crowd grows with, at most (DRAFT for the owner, 2026-12-29: 125k, just above the rail city's
+    // 123k, whose careful play is one point from gold). 1,094 places at the opening from there on.
+    crowdResidents: 125_000,
+    // Past crowdResidents, residents count for the crowd at this rate (0: it stops growing). DRAFT: 0, 0.25 or 0.5.
+    crowdSlope: 0,
     // `goldJam`: a session's own gold line for the jam, in place of medals.gold.jam: firmer at a venue's second use
     // (diving, volleyball, finals night, the closing), where a fix made in the break is tested.
     // The programme (the owner, 2026-12-28: "it just needs to be richer"). Seven sessions, about 24½ minutes at 1×.

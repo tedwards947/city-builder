@@ -63,9 +63,9 @@ import { mulberry32 } from './rng';
 const cfg = () => BALANCE.leisure.event;
 
 /** The seats: `seats`, or more in a big city (seatsPerResident × the population). */
-export function eventSeats(world: World): number {
+export function eventSeats(world: World, residents: number = world.stats.population): number {
   const c = cfg();
-  return c.seats > 0 ? Math.max(c.seats, Math.round(c.seatsPerResident * world.stats.population)) : c.seats;
+  return c.seats > 0 ? Math.max(c.seats, Math.round(c.seatsPerResident * residents)) : c.seats;
 }
 
 /** Whether a station (train, elevated or subway) stands within walk.tiles of the venue: its fans walk in. */
