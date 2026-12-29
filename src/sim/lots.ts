@@ -106,27 +106,32 @@ export function mergeLot(world: World, tx: number, ty: number, force = false, sh
     world.grid.markDirty(i % width, (i - (i % width)) / width);
   }
   if (L.zone[tiles[0]] !== ZONE_I) {
-    let list = recent.get(world);
-    if (!list) { list = []; recent.set(world, list); }
+    // The area cap's record: this tower, and none older than a game year kept (so the save stays small).
+    const list = world.recentTowers, since = world.tick - YEAR_TICKS();
+    let old = 0;
+    while (old < list.length && list[old].tick < since) old++;
+    if (old > 0) list.splice(0, old);
     list.push({ tick: world.tick, x: tx, y: ty });
   }
   world.events.emit('lotMerged', { tx, ty, zone: L.zone[tiles[0]], shape });
   return true;
 }
 
-// DRAFT: the towers of the last game year, for the area cap (BALANCE.lots.downtown.areaCap). Not saved yet: a real
-// version keeps it in the save, or a reload forgets the year's towers.
-const recent = new WeakMap<World, { tick: number; x: number; y: number }[]>();
+/** A game year in ticks: how long the area cap remembers a tower. */
+const YEAR_TICKS = (): number => 360 * BALANCE.ticksPerDay;
 
-/** Whether the 16×16 (downtown.areaSize) round the block at (tx, ty) has had areaCap new home or shop towers in the last game year. */
+/**
+ * Whether the 16×16 (downtown.areaSize) round the block at (tx, ty) has had areaCap new home or shop towers in the last
+ * game year (World.recentTowers, saved).
+ */
 export function areaFull(world: World, tx: number, ty: number): boolean {
-  const cfg = BALANCE.lots.downtown, list = recent.get(world);
-  if (!list || !(cfg.areaCap > 0)) return false;
-  const since = world.tick - 360 * BALANCE.ticksPerDay, h = cfg.areaSize / 2;
+  const cfg = BALANCE.lots.downtown, list = world.recentTowers;
+  if (list.length === 0 || !(cfg.areaCap > 0)) return false;
+  const since = world.tick - YEAR_TICKS(), h = cfg.areaSize / 2;
   let n = 0;
   for (let k = list.length - 1; k >= 0; k--) {
     const m = list[k];
-    if (m.tick < since) { list.splice(0, k + 1); break; }
+    if (m.tick < since) break;
     if (Math.abs(m.x - tx) < h && Math.abs(m.y - ty) < h) n++;
   }
   return n >= cfg.areaCap;

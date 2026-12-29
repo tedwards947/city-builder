@@ -1321,7 +1321,7 @@ export const BALANCE = {
     // jobs nearby; its block merges at chancePerDay × up to `chanceMult` (from 1 + a share at minStations to all of it
     // at `fullStations`), and may stand `spacing` from other towers. At most `areaCap` new towers a game year in the
     // 16×16 round a block (`areaSize`). chanceMult 1 = off.
-    downtown: { radius: 8, minStations: 2, fullStations: 4, apart: 3, landShare: 0.5, chanceMult: 2.5, spacing: 1, areaCap: 4, areaSize: 16 },
+    downtown: { radius: 8, minStations: 2, fullStations: 4, apart: 3, landShare: 0.5, chanceMult: 2.5, spacing: 1, areaCap: 6, areaSize: 16 },
   },
 
   ticksPerDay: 8,

@@ -67,6 +67,7 @@ export function serialize(world: World): WorldSnapshot {
     ...(world.eventClock ? { eventClock: { ...world.eventClock } } : {}),
     ...(world.lastEvent ? { lastEvent: { ...world.lastEvent } } : {}),
     ...(world.landmarkHead ? { landmarkHead: world.landmarkHead } : {}),
+    ...(world.recentTowers.length > 0 ? { recentTowers: world.recentTowers.flatMap((m) => [m.tick, m.x, m.y]) } : {}),
     ...(world.bigEvent ? { bigEvent: copyBigEvent(world.bigEvent) } : {}),
     ...(Object.keys(world.bigEventLog).length > 0 ? { bigEventLog: JSON.parse(JSON.stringify(world.bigEventLog)) } : {}),
     ...(world.cutOff.size > 0 ? { cutOff: [...world.cutOff] } : {}),
@@ -174,6 +175,12 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   adoptCountryRoads(world);   // a save from when country roads were real street tiles (sim/countryRoads.ts)
   world.startDay = Number.isInteger(snapshot.startDay) && snapshot.startDay! >= 0 && snapshot.startDay! < 360 ? snapshot.startDay! : 0;
   world.landmarkHead = snapshot.landmarkHead ?? null;
+  world.recentTowers = [];
+  const towers = snapshot.recentTowers;
+  if (Array.isArray(towers)) for (let k = 0; k + 2 < towers.length; k += 3) {
+    const [tick, x, y] = [towers[k], towers[k + 1], towers[k + 2]];
+    if (Number.isFinite(tick) && Number.isInteger(x) && Number.isInteger(y)) world.recentTowers.push({ tick, x, y });
+  }
   world.lastEvent = snapshot.lastEvent ? { smooth: false, reward: 0, ...snapshot.lastEvent } : null;   // saves before 2026-11-20 have no smooth / reward
   world.bigEvent = snapshot.bigEvent ? copyBigEvent({ ...snapshot.bigEvent, tallies: snapshot.bigEvent.tallies ?? [] }) : null;
   world.bigEventLog = snapshot.bigEventLog ? JSON.parse(JSON.stringify(snapshot.bigEventLog)) : {};
