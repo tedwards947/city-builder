@@ -479,6 +479,25 @@ export function downtownAt(world: World, i: number, jobs: JobsNearby): number {
   return s >= BALANCE.lots.downtown.minStations && L.landValue[i] >= dt.landBar ? s : 0;
 }
 
+/** How a home or shop lot stands for downtown, for Inspect; `stations` in reach, and whether its land reaches the bar. */
+export interface DowntownStatus { stations: number; landOk: boolean; downtown: boolean }
+
+/**
+ * Downtown as the merge rule sees the home or shop at `i` (the least of its tiles, for a merged lot), or null with no
+ * station in reach, or no downtown anywhere (off, no station in use, no top-level home or shop to set the land bar).
+ */
+export function downtownStatus(world: World, i: number): DowntownStatus | null {
+  const L = world.layers;
+  if (L.zone[i] !== ZONE_R && L.zone[i] !== ZONE_C) return null;
+  const dt = downtownOf(world);
+  if (!dt) return null;
+  const tiles = [i, ...lotSiblings(world, i)];
+  const stations = Math.min(...tiles.map((t) => dt.score[t]));
+  if (!(stations > 0)) return null;
+  const jobs = { downtown: dt } as JobsNearby;   // downtownAt reads nothing else
+  return { stations, landOk: tiles.every((t) => L.landValue[t] >= dt.landBar), downtown: tiles.every((t) => downtownAt(world, t, jobs) > 0) };
+}
+
 /** Whether something `test` accepts lies within `radius` tiles of tile `i` (a square). */
 function near(world: World, i: number, radius: number, test: (j: number) => boolean): boolean {
   const { width, height } = world.grid;

@@ -71,7 +71,7 @@ import {coverOf} from "../sim/regionalCover";
 import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
 import {taxDemandMult, feltTax} from "../sim/tax";
 import {t, getLocale} from "../i18n";
-import {doorTile, lotSummary} from "../sim/lots";
+import {doorTile, lotSummary, downtownStatus } from "../sim/lots";
 import {DEBUG} from "../debug";
 import {trafficDebugHtml} from "./trafficDebug";
 import {lotProblems, PROBLEM_COLOUR} from "../render/clay/problemPins";
@@ -941,6 +941,15 @@ export class TileInfoPanel {
   }
 }
 
+/** Why towers do or don't come to this home or shop: one line, nothing with no station in reach (sim/lots.ts downtownStatus). */
+function downtownRow(world: World, i: number): string {
+  const s = downtownStatus(world, i);
+  if (!s) return "";
+  const enough = s.stations >= BALANCE.lots.downtown.minStations;
+  const key = s.downtown ? "downtown" : enough ? "downtownLowLand" : s.landOk ? "downtownOne" : "downtownOneLowLand";
+  return `<div class="ti-detail"${s.downtown ? ' style="color:#5c5"' : ""}>${t("ui.tileInfo." + key, {n: s.stations})}</div>`;
+}
+
 export function tileInfoHtml(world: World, tx: number, ty: number, paused = false, debug = DEBUG, detailsOpen = debug, touch = false): string {
     const i = world.grid.idx(tx, ty);
     const terrain = world.layers.terrain[i];
@@ -1243,6 +1252,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if ((L.zone[i] === ZONE_R || L.zone[i] === ZONE_C) && stationGrowthMask(world)?.[i] === 1) {
         html += `<div class="ti-detail" style="color:#5c5">${t("ui.tileInfo.nearStation", {pct: Math.round((BALANCE.rail.stationGrowth.mult - 1) * 100)})}</div>`;
       }
+      html += downtownRow(world, i);
       const elevatedIsHeading = L.building[i] === 0 && L.roadClass[i] === 0 && (L.rail[i] & RAIL_SURFACE) === RAIL_ELEVATED;
       // A subway station's own rows already show its platform's riders.
       if (L.building[i] !== BUILDING_SUBWAY_STATION && L.building[i] !== BUILDING_SUBWAY_CROSS) html += otherLevelRows(world, i, elevatedIsHeading);

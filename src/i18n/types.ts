@@ -136,6 +136,10 @@ export interface TranslationSchema {
       connectionCommutersRail: string;
       railTrack: string;
       nearStation: string;
+      downtown: string;
+      downtownOne: string;
+      downtownLowLand: string;
+      downtownOneLowLand: string;
       railElevated: string;
       railElevatedOver: string;
       railSubwayUnder: string;
