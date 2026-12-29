@@ -1621,6 +1621,9 @@ export const BALANCE = {
       silver: { pcShare: 0.4, spending: 1.25, lift: 12 },
       bronze: { pcShare: 0.2, spending: 1.1, lift: 0 },
     },
+    // The broadcast rights (the owner, 2026-12-28): paid once at the end, this share of the bid's cash. Gold pays it all
+    // back, silver half, bronze nothing.
+    broadcast: { gold: 1, silver: 0.5, bronze: 0 },
     boostDays: 360,
     liftRadius: 12,
     // Rule 9 (owner, 2026-12-28): the monument lifts the land round it for good, by the city's best medal, as a

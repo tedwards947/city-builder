@@ -6,7 +6,7 @@ import { bigEventDef, type Medal } from '../../sim/bigEvents';
 import { setGamesSplit, splitPair } from '../../sim/games';
 import { t, localeTag } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
-import { calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
+import { broadcastLine, calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
 import { lastingCase } from '../fairResult';
 import { pcAmount } from '../pcFormat';
 import { registerEventUi, type EventHost } from './registry';
@@ -64,7 +64,7 @@ registerEventUi({
       result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: medalWord(medal) }),
       lasting: lasting(medal, p.wasBest as Medal | null),
       sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k, e), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
-      won: [...villageLine(e.village), t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
+      won: [...(e.broadcast ? [broadcastLine(e.broadcast)] : []), ...villageLine(e.village), t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
       tip: medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
       cheer: bronze ? t('ui.games.cheer') : undefined,
       button: t('ui.eventResult.button'),

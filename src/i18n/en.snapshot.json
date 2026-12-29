@@ -825,6 +825,7 @@
  "ui.games.calledOffPlain": "Called off. The bid is lost.",
  "ui.games.bidAgain": "You can bid again in {n} days (about {min} min).",
  "ui.games.listSep": ", ",
+ "ui.games.broadcast": "Broadcast rights: +{money}",
  "ui.games.notReady": "Not ready in time: {what}. The bid is lost.",
  "ui.games.bidLost": "The bid is lost.",
  "ui.games.hasNoRoad": "{venue} has no road",

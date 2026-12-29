@@ -880,6 +880,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       calledOffPlain: "已取消。申办费不退还。",
       bidAgain: "{n} 天后（约 {min} 分钟）可以再次申办。",
       listSep: "、",
+      broadcast: "转播权收入：+{money}",
       notReady: "未按时就绪：{what}。申办费不退还。",
       bidLost: "申办费不退还。",
       hasNoRoad: "{venue}没有道路",

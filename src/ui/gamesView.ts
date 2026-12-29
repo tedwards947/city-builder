@@ -25,6 +25,10 @@ const pct1 = (x: number): string => +(x * 100).toFixed(1) + '%';
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
 const money = (n: number): string => '$' + num(n);
 export const medalWord = (m: Medal): string => t('ui.fair.medal.' + m);
+/** "$4.7M" from a million up (as the save list), else the whole sum. */
+const moneyShort = (n: number): string => n >= 1e6 ? '$' + (n / 1e6).toFixed(1) + 'M' : money(n);
+/** The broadcast rights paid at the end: "Broadcast rights: +$4.7M". */
+export const broadcastLine = (sum: number): string => t('ui.games.broadcast', { money: moneyShort(sum) });
 const venueName = (v: string): string => t('ui.games.venue.' + v);
 /** Session k's name; with `e`, under the programme that Games was held to (an old finished save keeps its names). */
 export const sessionName = (k: number, e?: { programme?: number; tallies: readonly unknown[] } | null): string => t(`ui.games.session.${sessionKey(k, e)}`);
@@ -328,7 +332,8 @@ export function gamesView(world: World): GamesView | null {
 
   if (e.phase === 'done') {
     if (e.medal === null) return { lines: calledOff(world), checks: monumentRow(world) };
-    return { lines: [{ text: t('ui.games.over', { medal: medalWord(e.medal) }), medals: [e.medal] }, ...rows(e)], checks: monumentRow(world) };
+    const paid = e.broadcast ? [{ text: broadcastLine(e.broadcast) }] : [];
+    return { lines: [{ text: t('ui.games.over', { medal: medalWord(e.medal) }), medals: [e.medal] }, ...paid, ...rows(e)], checks: monumentRow(world) };
   }
 
   const k = e.session, of = def.sessions.length, tally = e.tallies[k];

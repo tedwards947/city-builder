@@ -541,6 +541,8 @@ export interface TranslationSchema {
       calledOffPlain: string;
       bidAgain: string;
       listSep: string;
+      /** The broadcast rights, paid once at the end: `money` is the sum ("$4.7M"). */
+      broadcast: string;
       notReady: string;
       bidLost: string;
       hasNoRoad: string;

@@ -719,6 +719,12 @@ function liftPoints(world: World): { x: number; y: number }[] {
 /** At the end, with a medal: the athletes move out and the village becomes a neighborhood. Called off: it stays empty, for the next bid. */
 function onFinish(world: World, state: BigEventState): void {
   if (state.medal === null) return;
+  // The broadcast rights: paid here, once (finish runs once; a save after it keeps `broadcast` and pays nothing again).
+  if (state.broadcast === undefined) {
+    const sum = Math.round(G.broadcast[state.medal as Medal] * (state.moneyPaid ?? 0));
+    state.broadcast = sum;
+    if (sum > 0) world.budget.money += sum;
+  }
   const n = villageNeeds(world);
   if (n) state.village = { residents: n.residents, upTo: n.upTo };
   openVillage(world);

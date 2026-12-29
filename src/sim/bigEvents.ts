@@ -212,6 +212,8 @@ export interface BigEventState {
   repeat: boolean;
   /** The Games, done: who moves into the athletes' village (and its full number), read just before it opens. */
   village?: { residents: number; upTo: number };
+  /** The Games: the broadcast rights paid at the end (rewards' `broadcast` × the bid's cash), once; 0 at bronze. */
+  broadcast?: number;
   /** The key of the event's warning already shown as a toast (ui/events/index.ts eventWarning). */
   warned?: string;
   /** Running: the session under way or next, and the tick it starts (it may wait for a stadium game to end). */

@@ -18,6 +18,9 @@ import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { heldTiles, MEDAL_POINTS, tallyStuck, bigEventLifts, type SessionTally, type Medal } from '../sim/bigEvents';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
+import { broadcastLine, gamesView } from '../ui/gamesView';
+import { eventUi } from '../ui/events';
+import { t } from '../i18n';
 
 const FLOW = BALANCE.transit.flowInterval;
 const G = BALANCE.games;
@@ -78,6 +81,49 @@ describe('the Herculean Games', () => {
     expect(w.budget.money).toBe(10_000_000 - 2_000_000);
     expect(w.bigEvent!.deadlineTick - w.tick).toBe(360 * BALANCE.ticksPerDay);
     expect(gamesSeats(w)).toBe(875);
+  });
+
+  it('pays the broadcast rights once at the end: the bid\'s cash at gold, half at silver, nothing at bronze; not again after a save and load', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    const paid = w.bigEvent!.moneyPaid;
+    expect(paid).toBe(2_000_000);
+    run(wholeGames - 6);
+    expect(w.bigEvent!.phase).toBe('running');
+    // The toy town's own medal is bronze: the sessions before the closing won, so the result pays.
+    w.bigEvent!.tallies.slice(0, -1).forEach((x) => { x.medal = 'gold'; });
+    const before = w.budget.money;
+    run(6);
+    const e = w.bigEvent!;
+    expect(e.phase).toBe('done');
+    const sum = Math.round(G.broadcast[e.medal!] * paid);
+    expect(sum).toBeGreaterThan(0);
+    expect(e.broadcast).toBe(sum);
+    // Other money moves over those few ticks (upkeep, tickets): the payment is the step.
+    expect(w.budget.money - before).toBeGreaterThan(sum - 50_000);
+    expect(w.budget.money - before).toBeLessThan(sum + 50_000);
+    const back = deserialize(serialize(w));
+    cleanLoadedBigEvent(back);
+    expect(back.bigEvent!.broadcast).toBe(sum);
+    const m = back.budget.money;
+    w = back;
+    run(20);
+    expect(Math.abs(w.budget.money - m)).toBeLessThan(50_000);   // nothing paid twice
+    expect(G.broadcast).toEqual({ gold: 1, silver: 0.5, bronze: 0 });
+  });
+
+  it('names the broadcast rights on the result and the finished card', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(wholeGames);
+    const e = w.bigEvent!;
+    e.medal = 'gold'; e.broadcast = 4_712_000;
+    expect(broadcastLine(4_712_000)).toBe(t('ui.games.broadcast', { money: '$4.7M' }));
+    expect(gamesView(w)!.lines.map((l) => l.text)).toContain(broadcastLine(4_712_000));
+    const r = eventUi('games')!.result(w, { kind: 'games', medal: 'gold', wasBest: null, pc: 0, boostDays: 360, tx: 0, ty: 0 } as never)!;
+    expect(r.won).toContain(broadcastLine(4_712_000));
+    e.broadcast = 0;
+    expect(gamesView(w)!.lines.map((l) => l.text).some((x) => x.includes('+$'))).toBe(false);
   });
 
   it('can be opened only with every venue built and the village ready', () => {
