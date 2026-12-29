@@ -1240,13 +1240,13 @@ export const en: TranslationSchema = {
       toast: "The game hit an error. Tap or click for details.",
     },
     tips: {
-      games: "Your city can host the Herculean Games. The offer is in Requests.",
+      games: "Your city can host the Herculean Games! The offer is in Requests.",
       title: "Tip",
       request: "A resident is asking for something. Meeting a request earns political capital.",
       charge: "That cost political capital (◆): people living nearby object. It refills while residents are happy.",
       jam: "A street is jammed. The Traffic view shows where; an avenue carries four times as much.",
-      fair: "Your city can host a fair. The offer is in Requests.",
-      marathon: "Your city can host a marathon. Draw the route from the offer in Requests.",
+      fair: "Your city can host a fair! The offer is in Requests.",
+      marathon: "Your city can host a marathon! Draw the route from the offer in Requests.",
     },
     tutorial: {
       label: "Tutorial",
