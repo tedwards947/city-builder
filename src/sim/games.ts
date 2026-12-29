@@ -234,30 +234,61 @@ function doors(world: World): number[] {
 
 function doorShares(world: World, list: readonly number[]): number[] {
   const out: number[] = [];
+  const walkAt = world.traffic?.rail.eventWalkAt, seats = gamesSeats(world) * (G.sessions[currentSession(world)]?.size ?? 1);
   for (const { v, share } of sessionVenues(world, currentSession(world))) {
-    const gates = gamesVenue(world, v)?.gates ?? [], open = reachedGates(world, gates);
-    for (const g of gates) out.push(open.has(g) ? share / open.size : 0);
+    const gates = gamesVenue(world, v)?.gates ?? [], open = reachedGates(world, gates), drive = drivenGates(world, gates);
+    // A gate only walkers reach holds what its walkers used last pass, with room to spare (WALK_ROOM, at least
+    // WALK_FLOOR of an equal share); the rest go to the gates drivers reach. Before any traffic pass, or with no gate
+    // driven to, equal shares.
+    const even = share / Math.max(1, open.size), cap = new Map<number, number>();
+    let walkOnly = 0;
+    if (walkAt && seats > 0 && drive.size > 0) {
+      for (const g of open) if (!drive.has(g)) { const c = Math.max(WALK_FLOOR * even, WALK_ROOM * walkAt[g] / seats); cap.set(g, c); walkOnly += c; }
+      // Never more than the venue's share between them (the drivers keep at least a tenth).
+      const most = 0.9 * share;
+      if (walkOnly > most) { for (const [g, c] of cap) cap.set(g, c * most / walkOnly); walkOnly = most; }
+    }
+    const perDrive = cap.size > 0 ? (share - walkOnly) / drive.size : even;
+    for (const g of gates) out.push(!open.has(g) ? 0 : cap.has(g) ? cap.get(g)! : perDrive);
   }
   return out.length === list.length ? out : list.map(() => 1 / Math.max(1, list.length));
 }
 
-const homePieceCache = new WeakMap<World, { key: string; pieces: Set<number> }>();
 /**
- * The gates of `gates` that hold a venue's places: those on a piece of road some home drives from. A gate on a stub
- * joined to nothing kept an equal share nobody could use (the owner's 235k: 13 avenue tiles round the arena, four of
- * them on a row that met the rest only corner to corner, took its fill from 87–100% to 71–74%). All of them where none
- * is (a venue on a road island, filled by train).
+ * A gate only walkers reach holds this many times the walkers it had on the last pass (doorShares), and at least
+ * WALK_FLOOR of an equal share, so walkers always find some room and it grows with them pass by pass.
+ */
+const WALK_ROOM = 1.1, WALK_FLOOR = 0.25;
+
+/** The gates of `gates` on a piece of road some home drives from (reachedGates' drivers). */
+function drivenGates(world: World, gates: readonly number[]): Set<number> {
+  reachedGates(world, gates);
+  const { piece } = roadPieces(world), c = homePieceCache.get(world)!;
+  return new Set(gates.filter((g) => c.pieces.has(piece[g])));
+}
+
+const homePieceCache = new WeakMap<World, { key: string; pieces: Set<number>; stations: number[] }>();
+/**
+ * The gates of `gates` that hold a venue's places: those people reach. By car, on a piece of road some home drives
+ * from; on foot, within walking distance of a station (leisure.event.walk.tiles, as TransitSystem links the walk in). A
+ * gate on a stub joined to nothing kept an equal share nobody could use (the owner's 235k: 13 avenue tiles round the
+ * arena, four of them on a row that met the rest only corner to corner, took its fill from 87–100% to 71–74%); and a
+ * station's walkers whose walk reaches only such a row must still find room there (leaving them out took a test town
+ * from 39% walking in to none). All of them where none is reached (a venue on a road island, filled by train).
  */
 export function reachedGates(world: World, gates: readonly number[]): Set<number> {
-  const { piece } = roadPieces(world), key = `${world.layoutKey}|${world.growthKey()}`;
+  const { piece } = roadPieces(world), key = `${world.layoutKey}|${world.growthKey()}|${world.railVersion}`, W = world.grid.width;
   let c = homePieceCache.get(world);
   if (!c || c.key !== key) {
     const pieces = new Set<number>();
     eachHome(world, (i) => { const p = homePiece(world, piece, i); if (p > 0) pieces.add(p); });
-    c = { key, pieces };
+    const stations = world.buildings.filter((b) => hasPlatforms(b.kind) || stationPlatform(b.kind, 0).length > 0).map((b) => b.ty * W + b.tx);
+    c = { key, pieces, stations };
     homePieceCache.set(world, c);
   }
-  const open = new Set(gates.filter((g) => c!.pieces.has(piece[g])));
+  const walk = BALANCE.leisure.event.walk.tiles, cc = c;
+  const onFoot = (g: number) => cc.stations.some((s) => Math.abs(s % W - g % W) + Math.abs(Math.floor(s / W) - Math.floor(g / W)) <= walk);
+  const open = new Set(gates.filter((g) => cc.pieces.has(piece[g]) || onFoot(g)));
   return open.size > 0 ? open : new Set(gates);
 }
 
