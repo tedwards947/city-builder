@@ -101,6 +101,8 @@ export interface BigEventDef {
   doors?: (world: World) => number[];
   /** Each door's share of the places (same order as `doors`, summing to 1); equal shares when left out. */
   doorShares?: (world: World, doors: readonly number[]) => number[];
+  /** Each door's handicap in road tiles (same order as `doors`; DoorProvider): the Games steer the crowd so each venue draws its share. */
+  doorHandicaps?: (world: World, doors: readonly number[]) => number[];
   /** Tiles the bulldozer must leave while the event is running, besides a venue's (the marathon's course). */
   held?: (world: World, i: number) => boolean;
   /** The same tiles as a list (heldTiles: what every command, undo and redo is checked against). */
@@ -122,6 +124,11 @@ export interface BigEventDef {
    * listed calls it off (no sessions, no medal, the bid kept), the list kept in the state's `missing` for the card.
    */
   notReady?: (world: World) => readonly string[];
+  /**
+   * On load, for an event saved running: false drops it as if it had never been bid for, its money and PC refunded,
+   * nothing logged (the Games: a save from an older programme of sessions).
+   */
+  keepLoaded?: (world: World, state: BigEventState) => boolean;
   /** At the start, once it is running. */
   onStart?: (world: World, state: BigEventState) => void;
   /** The result from the sessions, in place of their average (the Games: points, and a medal less per missing venue). */
@@ -184,6 +191,8 @@ export interface SessionTally {
    */
   unreachSum?: number;
   unreachBase?: number;
+  /** The Games: which session of the programme this is (set when it starts), for its own medal lines. */
+  gamesK?: number;
   /** The Games: the traffic rounds finished when the session started (it is judged from its second own round on), and the passes it judged. */
   roundsAt?: number;
   gamesPasses?: number;
@@ -197,10 +206,14 @@ export interface BigEventState {
   deadlineTick: number;
   moneyPaid: number;
   pcPaid: number;
+  /** The Games: the programme of sessions it runs (BALANCE.games.programme); a save from another is dropped on load. */
+  programme?: number;
   /** A repeat of a kind the city has held before (its PC reward is × repeatPcMult). */
   repeat: boolean;
   /** The Games, done: who moves into the athletes' village (and its full number), read just before it opens. */
   village?: { residents: number; upTo: number };
+  /** The Games: the broadcast rights paid at the end (rewards' `broadcast` × the bid's cash), once; 0 at bronze. */
+  broadcast?: number;
   /** The key of the event's warning already shown as a toast (ui/events/index.ts eventWarning). */
   warned?: string;
   /** Running: the session under way or next, and the tick it starts (it may wait for a stadium game to end). */
@@ -276,9 +289,13 @@ export interface VenueTally {
   walkSum?: number;
   /** The jammed crowd before the walkers' lift (what the jam would be with nobody coming by train). */
   rawJammed?: number;
+  /** The Games: of rawJammed, what the city's everyday traffic alone would have jammed (its streets over capacity with no crowd on them). */
+  cityJammed?: number;
   /** The share of its places filled, summed over the passes at the session's full crowd, and those passes (the fill is their mean: one high pass, after a reload, decides nothing). */
   fillSum?: number;
   fillPasses?: number;
+  /** The Games: this venue's handicap for the crowd in road tiles (doorHandicaps), moved each pass so each venue draws its share. */
+  head?: number;
 }
 
 /** What cost a big event the most: nothing, visitors held up by the gate, held up on the way, or residents stuck. */
@@ -483,6 +500,14 @@ export function cleanLoadedBigEvent(world: World): void {
   if (!e) return;
   const def = defs.get(e.kind);
   if (!def || (def.debugOnly && !debugOn)) { world.bigEvent = null; return; }   // a debug-only kind saved in debug: dropped for a normal player
+  if (e.phase === 'running' && def.keepLoaded && !def.keepLoaded(world, e)) {
+    world.budget.money += e.moneyPaid;
+    // Back up to the cap, never below what the city holds (a save may be over the cap).
+    const pc = world.budget.politicalCapital;
+    world.budget.politicalCapital = Math.max(pc, Math.min(pcCap(world), pc + e.pcPaid));
+    world.bigEvent = null;
+    return;
+  }
   if (e.phase === 'running') {
     const n = def.sessions.length;
     while (e.tallies.length < n) e.tallies.push(newTally());
@@ -1019,8 +1044,9 @@ addDoorProvider((world, market, add) => {
   const def = defs.get(world.bigEvent!.kind)!;
   const { roads } = bigEventVenue(world, def);
   const seats = sessionSeats(world, def);
-  const shares = def.doorShares?.(world, roads);
-  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length)));
+  const shares = def.doorShares?.(world, roads), heads = def.doorHandicaps?.(world, roads);
+  // The Games' heads steer the crowd between venues; they are not travel, so they leave the reach alone (DoorProvider `steer`).
+  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length), heads?.[k] ?? 0, heads !== undefined));
 });
 
 // The market's scale: a session's (× its fanScale) while one is on, else the stadium's (sim/eventDays.ts).

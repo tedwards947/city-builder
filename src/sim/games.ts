@@ -1,19 +1,21 @@
 // The Herculean Games (EVENTS_DESIGN.md §3; rules docs/GAMES_DESIGN.md, 1–8 approved by the owner 2026-12-28).
 // Debug only (BigEventDef.debugOnly) until the owner has played it. Built on sim/bigEvents.ts; numbers BALANCE.games.
 //
-//   Four sessions: the opening at the city's football stadium, swimming and gymnastics at the pool and the arena at
-//   once, the same two bigger, the closing at the stadium. One `event` traffic market: the session's venues are its
-//   doors (bigEvents' `doors`), each venue's gates its share of the places (`doorShares`).
+//   Seven sessions (BALANCE.games.sessions, the owner 2026-12-28): the opening at the city's football stadium,
+//   swimming at the pool, athletics at the stadium and gymnastics at the arena at once, diving, volleyball, finals
+//   night at all three, the closing. The later session at a venue has the bigger crowd there, so a fix made in a break
+//   is tested by the next use. One `event` traffic market: the session's venues are its doors (bigEvents' `doors`),
+//   each venue's gates its share of the places (`doorShares`).
 //   Judged per venue (rule 4): its own streets' jam (jamRing tiles, gates as one tile), walkers lifting at most
 //   walkLiftMax of it (rule 2), and its fill; residents stuck counted once, city-wide (the shared pass). A session's
 //   jam is its venues' weighted by crowd, and every venue must reach the fill.
 //   All or nothing (rule 6, the owner 2026-12-28): the Games open only with the stadium, the pool, the arena and
 //   the village all standing and ready; anything not ready at the deadline calls them off (no sessions, no medal,
 //   the bid kept, `calledOffDays` before the next bid). gamesReadiness gives the card what each still lacks.
-//   The result (rule 3): points over the sessions, gold at goldPoints, silver at silverPoints; a medal less if the
-//   village stops being ready once they run (a venue lost then empties its part, as before).
-//   In a break (rule 5) the player may move the next pool-and-arena session's tickets, up to splitMax to one venue,
-//   unless the two share streets (splitBlocker: moving tickets between them then can't lower either's jam).
+//   The result (rule 3): points over the sessions × each one's weight (finals night 2), gold at goldPoints, silver
+//   at silverPoints; a medal less if the village stops being ready once they run (a venue lost then empties its part).
+//   In a break (rule 5) the player may move the next two-venue session's tickets, up to splitMax to one venue, where it
+//   can win something (splitBlocker). Not with three venues: finals night is won by building beforehand.
 //   Held from the start to the end (rule 7): the three venues, their gates and the village. The pool and the arena
 //   take no everyday visitors while they host a session. Stranding the crowd (cutting the roads it comes by) costs
 //   the fill: more stranded than when the venues were last used counts as seats left empty.
@@ -113,6 +115,23 @@ export function gamesSeats(world: World): number {
   return Math.round(G.crowd * eventSeats(world));
 }
 
+/** Session k's key (BALANCE.games.sessions: 'opening', 'swimming', … 'closing'), for its name; '' past the end. */
+export function sessionKey(k: number, e?: { programme?: number; tallies: readonly unknown[] } | null): string {
+  if (e && e.programme !== G.programme && e.tallies.length === OLD_SESSIONS.length) return OLD_SESSIONS[k] ?? '';
+  return G.sessions[k]?.key ?? '';
+}
+/** The four-session debug Games before programme 2: a save finished under it keeps its own session names. */
+const OLD_SESSIONS = ['opening', 'swimming', 'finals', 'closing'] as const;
+
+/** Session k's venues as the programme lists them (standing or not). */
+export function programmeVenues(k: number): readonly GamesVenue[] { return (G.sessions[k]?.venues ?? []) as GamesVenue[]; }
+
+/** The two venues of session k when it has exactly two (a split moves tickets between them), else null. */
+export function splitPair(k: number): [GamesVenue, GamesVenue] | null {
+  const v = programmeVenues(k);
+  return v.length === 2 ? [v[0], v[1]] : null;
+}
+
 /** Session k's venues that are standing and weren't missing at the start, with each one's share of the places. */
 export function sessionVenues(world: World, k: number): { v: GamesVenue; share: number }[] {
   const s = G.sessions[k];
@@ -121,30 +140,33 @@ export function sessionVenues(world: World, k: number): { v: GamesVenue; share: 
   const missing = e?.missing ?? [];
   const out: { v: GamesVenue; share: number }[] = [];
   s.venues.forEach((v, i) => { if (!missing.includes(v)) out.push({ v: v as GamesVenue, share: s.shares[i] }); });
-  // The player's split (both venues there): the pool's share, the arena the rest. A venue alone keeps its own share.
-  const split = e?.split?.[k];
-  if (split !== undefined && out.length === 2) for (const o of out) o.share = o.v === 'aquatics' ? split : 1 - split;
+  // The player's split (both venues there): the first venue's share, the second the rest. A venue alone keeps its own share.
+  const split = e?.split?.[k], pair = splitPair(k);
+  if (split !== undefined && pair && out.length === 2) for (const o of out) o.share = o.v === pair[0] ? split : 1 - split;
   return out;
 }
 
-/** The shares session k uses (the next one when left out): the player's split, or the shipped 55/45. */
-export function gamesSplit(world: World, k = world.bigEvent?.session ?? 1): { aquatics: number; arena: number } {
+/** The shares of session k's venues (the next session when left out): the player's split, or the programme's. */
+export function gamesSplit(world: World, k = world.bigEvent?.session ?? 1): Partial<Record<GamesVenue, number>> {
   const e = world.bigEvent?.kind === 'games' ? world.bigEvent : null;
-  const s = G.sessions[k], shipped = s && s.venues.length === 2 ? s.shares[0] : 0.55;
-  const a = e?.split?.[k] ?? shipped;
-  return { aquatics: a, arena: 1 - a };
+  const s = G.sessions[k], out: Partial<Record<GamesVenue, number>> = {};
+  if (!s) return out;
+  s.venues.forEach((v, i) => { out[v as GamesVenue] = s.shares[i]; });
+  const pair = splitPair(k), split = e?.split?.[k];
+  if (pair && split !== undefined) { out[pair[0]] = split; out[pair[1]] = 1 - split; }
+  return out;
 }
 
 /** Why the player can't move tickets now (null: they can). */
 export type SplitBlocker = 'notBreak' | 'venueGone' | 'shareStreets' | 'evenlyPlaced';
 
 /**
- * The share of the smaller of the pool's and the arena's street rings (jamRing) that is in both: 0 apart, 1 when one
- * ring lies inside the other. 0 with either not standing.
+ * The share of the smaller of two venues' street rings (jamRing) that is in both: 0 apart, 1 when one ring lies inside
+ * the other. 0 with either not standing.
  */
-export function venuesSharedStreets(world: World): number {
-  if (!gamesVenue(world, 'aquatics') || !gamesVenue(world, 'arena')) return 0;
-  const a = ringOfKinds(world, sites.kinds.aquatics, G.jamRing), b = ringOfKinds(world, sites.kinds.arena, G.jamRing);
+export function venuesSharedStreets(world: World, p: GamesVenue = 'aquatics', q: GamesVenue = 'arena'): number {
+  if (!gamesVenue(world, p) || !gamesVenue(world, q)) return 0;
+  const a = ringOfKinds(world, sites.kinds[p], G.jamRing), b = ringOfKinds(world, sites.kinds[q], G.jamRing);
   if (a.length === 0 || b.length === 0) return 0;
   const inA = new Set(a);
   let both = 0;
@@ -153,33 +175,37 @@ export function venuesSharedStreets(world: World): number {
 }
 
 /**
- * Whether where the pool and the arena stand lets a split win anything, and if not why. Not when they share at least
+ * Whether where session k's two venues stand lets a split win anything, and if not why. Not when they share at least
  * splitShared of their streets: venues that close judge their jam on largely the same streets and cars, so moving
  * tickets between them can't lower either's (ENG3's runs: 8 tiles apart both read 61% at every split; 12 apart,
  * 80/20 away from the pool took its jam from 5% to 22%). And only when exactly one has a station within walking
  * distance (stationNear): equally placed venues won no medal in 12 runs, so there it could only make the jam worse;
  * with the pool by a station and the arena without, 65/35 or 80/20 to the pool turned silver into gold.
  */
-function splitPlacement(world: World): Exclude<SplitBlocker, 'notBreak'> | null {
-  if (!gamesVenue(world, 'aquatics') || !gamesVenue(world, 'arena')) return 'venueGone';
-  if (venuesSharedStreets(world) >= G.splitShared) return 'shareStreets';
-  if (stationNear(world, 'aquatics') === stationNear(world, 'arena')) return 'evenlyPlaced';
+function splitPlacement(world: World, k: number): Exclude<SplitBlocker, 'notBreak'> | null {
+  const pair = splitPair(k);
+  if (!pair) return 'venueGone';
+  const [a, b] = pair;
+  if (!gamesVenue(world, a) || !gamesVenue(world, b)) return 'venueGone';
+  if (venuesSharedStreets(world, a, b) >= G.splitShared) return 'shareStreets';
+  if (stationNear(world, a) === stationNear(world, b)) return 'evenlyPlaced';
   return null;
 }
 
-/** Whether the player may move tickets now, and if not why: only in the break before a pool-and-arena session, and where it can win something (splitPlacement). */
+/** Whether the player may move tickets now, and if not why: only in the break before a two-venue session, and where it can win something (splitPlacement). */
 export function splitBlocker(world: World): SplitBlocker | null {
   const e = world.bigEvent;
   if (!e || e.kind !== 'games' || e.phase !== 'running') return 'notBreak';
   const k = e.session, t = e.tallies[k];
-  if (!t || t.start >= 0 || G.sessions[k]?.venues.length !== 2) return 'notBreak';
-  return splitPlacement(world);
+  if (!t || t.start >= 0 || !splitPair(k)) return 'notBreak';
+  return splitPlacement(world, k);
 }
 
 /** For the card: the venue to move tickets toward (the one with the station) while the split is offered; null otherwise. */
-export function splitToward(world: World): 'aquatics' | 'arena' | null {
+export function splitToward(world: World): GamesVenue | null {
   if (splitBlocker(world) !== null) return null;
-  return stationNear(world, 'aquatics') ? 'aquatics' : 'arena';
+  const [a, b] = splitPair(world.bigEvent!.session)!;
+  return stationNear(world, a) ? a : b;
 }
 
 /** Whether the player may move tickets now (splitBlocker says why not). */
@@ -189,11 +215,12 @@ export function canSplit(world: World): boolean { return splitBlocker(world) ===
  * Rule 5: in a break, send `share` of the next session's tickets to `to` (the other venue gets the rest), kept to
  * 1 − splitMax … splitMax. False (nothing changed) outside such a break.
  */
-export function setGamesSplit(world: World, to: 'aquatics' | 'arena', share: number): boolean {
+export function setGamesSplit(world: World, to: GamesVenue, share: number): boolean {
   if (!canSplit(world) || !Number.isFinite(share)) return false;
-  const e = world.bigEvent!, lo = 1 - G.splitMax, hi = G.splitMax;
+  const e = world.bigEvent!, pair = splitPair(e.session)!, lo = 1 - G.splitMax, hi = G.splitMax;
+  if (!pair.includes(to)) return false;
   const s = Math.max(lo, Math.min(hi, share));
-  (e.split ??= {})[e.session] = to === 'aquatics' ? s : 1 - s;
+  (e.split ??= {})[e.session] = to === pair[0] ? s : 1 - s;
   return true;
 }
 
@@ -212,6 +239,44 @@ function doorShares(world: World, list: readonly number[]): number[] {
     for (let k = 0; k < gates.length; k++) out.push(share / gates.length);
   }
   return out.length === list.length ? out : list.map(() => 1 / Math.max(1, list.length));
+}
+
+/**
+ * Each gate's handicap: its venue's `head` this session (0 for a session at one venue). With several venues the crowd
+ * would all go to the nearest first, and a venue few homes have nearest stood short however well the player served it
+ * (finals night: on golden-1 the pool filled 66%, an arena 19%). The heads move a little each pass (steerShares) so each
+ * venue draws its own share of the crowd; an empty one is then the fault of roads or stations the player can change.
+ */
+function doorHandicaps(world: World, list: readonly number[]): number[] {
+  const k = currentSession(world), venues = sessionVenues(world, k), tally = world.bigEvent?.tallies[k];
+  if (venues.length < 2 || !tally?.venues) return list.map(() => 0);
+  const out: number[] = [];
+  for (const { v } of venues) {
+    const gates = gamesVenue(world, v)?.gates ?? [], h = tally.venues[v]?.head ?? 0;
+    for (let g = 0; g < gates.length; g++) out.push(h);
+  }
+  return out.length === list.length ? out : list.map(() => 0);
+}
+
+/**
+ * After a judged pass of a session at several venues: each venue's share of the crowd against its share of the places.
+ * One under steerFull of the session's own fill comes a step nearer for the crowd (its handicap down), one over it by as
+ * much a step further (up, to steerMax). The least is kept at 0, so the way to the best-placed venue is as before.
+ */
+function steerShares(tally: SessionTally, fills: Partial<Record<GamesVenue, { came: number; cap: number }>>): void {
+  const vs = Object.entries(fills) as [GamesVenue, { came: number; cap: number }][];
+  if (vs.length < 2 || !tally.venues) return;
+  const came = vs.reduce((a, [, x]) => a + Math.min(x.came, x.cap), 0), cap = vs.reduce((a, [, x]) => a + x.cap, 0);
+  if (!(cap > 0) || !(came > 0)) return;
+  const avg = came / cap;
+  for (const [v, x] of vs) {
+    const t = tally.venues[v], r = x.cap > 0 ? Math.min(x.came, x.cap) / x.cap / avg : 1;
+    if (!t) continue;
+    const step = r < G.steerFull ? -G.steerStep : r > 2 - G.steerFull || x.came > x.cap * 1.001 ? G.steerStep : 0;
+    t.head = Math.max(0, Math.min(G.steerMax, (t.head ?? 0) + step));
+  }
+  const least = Math.min(...vs.map(([v]) => tally.venues![v]?.head ?? 0));
+  if (least > 0) for (const [v] of vs) { const t = tally.venues[v]; if (t) t.head = (t.head ?? 0) - least; }
 }
 
 /** A venue's gate may carry this many times its capacity before the crowd at the door counts (as bigEvents' GATE_SLACK). */
@@ -256,25 +321,29 @@ function judgeVenues(world: World, tally: SessionTally): void {
     tally.stuckSum += off * tally.pop;   // the stuck share (stuckSum ÷ passes ÷ pop) goes up by the share cut off
   }
   const full = sessionIntensity(world) >= 0.999;
+  const fills: Partial<Record<GamesVenue, { came: number; cap: number }>> = {};
   for (const { v, share } of sessionVenues(world, k)) {
     const site = gamesVenue(world, v);
     if (!site) { tally.lost = true; continue; }
     const ring = ringOfKinds(world, sites.kinds[v], G.jamRing);
-    let crowd = 0, over = 0, gCrowd = 0, gOver = 0;
+    // `city`: the part of `over` the everyday traffic alone puts over capacity (for the result's words only).
+    let crowd = 0, over = 0, city = 0, gCrowd = 0, gOver = 0, gCity = 0;
     for (const i of ring) {
       const c = vol[i];
       if (!(c > 0)) continue;
       const cap = roadCapacity(rc[i]);
       if (!(cap > 0)) continue;
-      crowd += c; over += Math.min(c, Math.max(0, trafficVolume(t, i) - load * cap));
+      const all = trafficVolume(t, i);
+      crowd += c; over += Math.min(c, Math.max(0, all - load * cap)); city += Math.min(c, Math.max(0, all - c - load * cap));
     }
     for (const i of site.gates) {
       const c = vol[i];
       if (!(c > 0)) continue;
-      gCrowd += c; gOver += Math.min(c, Math.max(0, trafficVolume(t, i) - load * GATE_SLACK * roadCapacity(rc[i])));
+      const all = trafficVolume(t, i), L = load * GATE_SLACK * roadCapacity(rc[i]);
+      gCrowd += c; gOver += Math.min(c, Math.max(0, all - L)); gCity += Math.min(c, Math.max(0, all - c - L));
     }
     const n = Math.max(1, site.gates.length);
-    crowd += gCrowd / n; over += gOver / n;
+    crowd += gCrowd / n; over += gOver / n; city += gCity / n;
     // Rule 2, per venue: the share of THIS venue's visitors who walked in from a station lifts at most walkLiftMax of
     // its jam (a station by the pool does nothing for the arena's streets).
     const walkAt = t.rail.eventWalkAt;
@@ -292,12 +361,16 @@ function judgeVenues(world: World, tally: SessionTally): void {
     vt.crowd += crowd;
     vt.jammed += over * (1 - walkLift);
     vt.rawJammed = (vt.rawJammed ?? 0) + over;
+    // Only from a session's first pass: a tally saved mid-session before this was kept stays without it (the plain jam line).
+    if (vt.cityJammed !== undefined || vt.passes === 0) vt.cityJammed = (vt.cityJammed ?? 0) + city;
     vt.passes++;
     vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
     vt.seats = cap;
     vt.fillMax = Math.max(vt.fillMax, cap > 0 ? served / cap : 1);
+    fills[v] = { came, cap };
     if (full) { vt.fillSum = (vt.fillSum ?? 0) + (cap > 0 ? served / cap : 1); vt.fillPasses = (vt.fillPasses ?? 0) + 1; }
   }
+  steerShares(tally, fills);
 }
 
 /**
@@ -404,17 +477,20 @@ export function mainNetShare(world: World): number {
   return all > 0 ? most / all : 1;
 }
 
+/** A venue's session: jam (after the walkers' lift), fill, the share who walked in from a station, the jam before the lift, and of that the share the city's everyday traffic alone made (null in a save from before it was kept). */
+export interface VenueStats { jam: number; fill: number; walk: number; rawJam: number; cityJam: number | null }
+
 /**
  * A venue's jam (the share of its crowd's travel jammed, over the session) and fill (against those who wanted to
  * come, less the crowd stranded beyond the last time: seats left empty by cutting the roads).
  */
-export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> {
-  const out: Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> = {};
+export function venueStats(t: SessionTally): Partial<Record<GamesVenue, VenueStats>> {
+  const out: Partial<Record<GamesVenue, VenueStats>> = {};
   const want = t.wanted > 0 && t.seats > 0 ? Math.min(1, t.wanted / t.seats) : 1;
   const lost = extraStranded(t);
   for (const [k, v] of Object.entries(t.venues ?? {})) {
     const filled = v.fillPasses ? (v.fillSum ?? 0) / v.fillPasses : v.fillMax;
-    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, filled / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0 };
+    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, filled / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0, cityJam: v.cityJammed !== undefined && (v.rawJammed ?? 0) > 0 ? v.cityJammed / v.rawJammed! : null };
   }
   return out;
 }
@@ -432,21 +508,36 @@ export function sessionFill(t: SessionTally): number {
   return fills.length ? Math.min(...fills) : 1;
 }
 
+/** A session's medal lines: the shared ones, with its own gold line for the jam where it has one (BALANCE.games.sessions goldJam). */
+type MedalLines = { gold: { fill: number; stuck: number; jam: number }; silver: { fill: number; stuck: number; jam: number } };
+export function sessionMedals(t: SessionTally | number): MedalLines {
+  const k = typeof t === 'number' ? t : t.gamesK, own = k !== undefined ? G.sessions[k]?.goldJam : undefined;
+  return own === undefined ? G.medals : { ...G.medals, gold: { ...G.medals.gold, jam: own } };
+}
+
 export function gamesSessionMedal(t: SessionTally): Medal {
   if (t.judged === 0 || t.lost || !t.venues || Object.keys(t.venues).length === 0) return 'bronze';
-  const fill = sessionFill(t), stuck = tallyStuck(t), jam = sessionJam(t), m = G.medals;
+  const fill = sessionFill(t), stuck = tallyStuck(t), jam = sessionJam(t), m = sessionMedals(t);
   const meets = (g: { fill: number; stuck: number; jam: number }) => fill >= g.fill && stuck <= g.stuck && jam <= g.jam;
   return meets(m.gold) ? 'gold' : meets(m.silver) ? 'silver' : 'bronze';
 }
 
 /** The result: points over the sessions, then a medal less for each of `missing` (the village no longer ready once running). */
 export function gamesResult(medals: readonly Medal[], missing: number): Medal {
-  const pts = medals.reduce((s, m) => s + MEDAL_POINTS[m], 0);
+  const pts = gamesPoints(medals);
   const earned = pts >= G.goldPoints ? 3 : pts >= G.silverPoints ? 2 : 1;
   const best = Math.max(1, 3 - missing);
   const p = Math.min(earned, best);
   return p >= 3 ? 'gold' : p >= 2 ? 'silver' : 'bronze';
 }
+
+/** Points over the sessions: each medal's (gold 3, silver 2, bronze 1) × its session's weight (finals night 2). */
+export function gamesPoints(medals: readonly Medal[]): number {
+  return medals.reduce((s, m, k) => s + MEDAL_POINTS[m] * (G.sessions[k]?.weight ?? 1), 0);
+}
+
+/** The most points the programme can give (all gold). */
+export function gamesMaxPoints(): number { return G.sessions.reduce((s, x) => s + 3 * (x.weight ?? 1), 0); }
 
 /** What cost the most: residents stuck, full trains, or the streets by a venue. */
 function causeOf(tallies: readonly SessionTally[]): BigEventCause {
@@ -574,9 +665,10 @@ function onBid(world: World, state: BigEventState): boolean {
 function onSessionStart(world: World, k: number): void {
   const e = world.bigEvent;
   if (!e) return;
+  if (e.tallies[k]) e.tallies[k].gamesK = k;
   // A split the player chose no longer applies once the venues are evenly placed (the second station built in the
   // break): the session goes back to the shipped shares, which did as well or better in every such run.
-  if (e.split?.[k] !== undefined && splitPlacement(world) !== null) delete e.split[k];
+  if (e.split?.[k] !== undefined && splitPlacement(world, k) !== null) delete e.split[k];
   if (villageReady(world)) return;
   e.missing ??= [];
   if (!e.missing.includes('village')) e.missing.push('village');
@@ -611,6 +703,12 @@ function notReady(world: World): string[] {
 
 function onStart(_world: World, state: BigEventState): void {
   state.missing = [];
+  state.programme = G.programme;
+}
+
+/** A Games saved running under another programme of sessions (the four-session debug Games) is dropped on load, its bid refunded. */
+function keepLoaded(_world: World, state: BigEventState): boolean {
+  return state.programme === G.programme && state.tallies.length === G.sessions.length;
 }
 
 /** The boom's land value lift goes round each venue standing at the end: the middles of the stadium, the pool and the arena. */
@@ -629,6 +727,12 @@ function liftPoints(world: World): { x: number; y: number }[] {
 /** At the end, with a medal: the athletes move out and the village becomes a neighborhood. Called off: it stays empty, for the next bid. */
 function onFinish(world: World, state: BigEventState): void {
   if (state.medal === null) return;
+  // The broadcast rights: paid here, once (finish runs once; a save after it keeps `broadcast` and pays nothing again).
+  if (state.broadcast === undefined) {
+    const sum = Math.round(G.broadcast[state.medal as Medal] * (state.moneyPaid ?? 0));
+    state.broadcast = sum;
+    if (sum > 0) world.budget.money += sum;
+  }
   const n = villageNeeds(world);
   if (n) state.village = { residents: n.residents, upTo: n.upTo };
   openVillage(world);
@@ -653,7 +757,7 @@ export const GAMES_DEF: BigEventDef = {
   repeatDays: G.repeatDays,
   calledOffDays: G.calledOffDays,
   repeatPcMult: G.repeatPcMult,
-  sessions: G.sessions.map((s) => ({ ticks: G.sessionTicks, ramp: G.ramp, drain: G.drain, size: s.size })),
+  sessions: G.sessions.map((s) => ({ ticks: s.ticks ?? G.sessionTicks, ramp: G.ramp, drain: G.drain, size: s.size })),
   breakTicks: G.breakTicks,
   venueKinds: [],
   seats: gamesSeats,
@@ -668,9 +772,11 @@ export const GAMES_DEF: BigEventDef = {
   liftRadius: G.liftRadius,
   doors,
   doorShares,
+  doorHandicaps,
   heldTiles,
   notReady,
   onStart,
+  keepLoaded,
   liftPoints,
   onFinish,
   onBid,

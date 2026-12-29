@@ -479,11 +479,15 @@ export interface TranslationSchema {
         hospital: string;
       };
       session: {
-        s1: string;
-        s2: string;
-        s3: string;
-        s4: string;
+        opening: string;
+        swimming: string;
+        athletics: string;
+        diving: string;
+        volleyball: string;
+        finals: string;
+        closing: string;
       };
+      then: string;
       best: string;
       
       
@@ -503,6 +507,12 @@ export interface TranslationSchema {
         stuck: string;
         fill: string;
         jam: string;
+        /** The jam was the crowd's cars, some came by train: `n` in 10 by car. */
+        jamCars: string;
+        /** The jam was the crowd's cars, and nobody came by train. */
+        jamAllCars: string;
+        /** The jam was mostly the city's everyday traffic. */
+        jamCity: string;
       };
       hint: {
         jam: string;
@@ -537,6 +547,8 @@ export interface TranslationSchema {
       calledOffPlain: string;
       bidAgain: string;
       listSep: string;
+      /** The broadcast rights, paid once at the end: `money` is the sum ("$4.7M"). */
+      broadcast: string;
       notReady: string;
       bidLost: string;
       hasNoRoad: string;

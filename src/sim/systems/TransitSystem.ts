@@ -183,6 +183,9 @@ export class TransitSystem {
   private _wasOpen: boolean[] = [];  // per market: whether buildings gave it doors on the last pass (see MarketDef.occasional)
   private _bldCap!: Float32Array;   // the part of each door's capacity that buildings added, this market
   private _doorStart!: Float32Array; // the handicap of each building door, this market (see DoorProvider)
+  private _steerStart!: Float32Array; // the steering part of each door's handicap, this market (DoorProvider `steer`)
+  private _rootStart: Float32Array | null = null;   // _reachTimes: each node's door handicap (scratch)
+  private _reachTime: Float32Array | null = null;   // _reachTimes: the times the reach is judged on (scratch)
   private _onward!: Float32Array;   // trips leaving full building doors for the zones (see _passOn)
   // Scratch for one market's round: the way to its zone doors only (_passOn), or a limited market's second
   // try (_retry). A market needs one or the other, never both, and each floods it afresh.
@@ -584,6 +587,7 @@ export class TransitSystem {
       this._room = new Float32Array(nn);
       this._bldCap = new Float32Array(n);
       this._doorStart = new Float32Array(n);
+      this._steerStart = new Float32Array(n);
       this._onward = new Float32Array(nn);
       this._route = null;
       this._spare = null;
@@ -1635,13 +1639,13 @@ export class TransitSystem {
     }
 
     // Building doors may start at more than 0 (a handicap: see DoorProvider). Zone doors never do.
-    let handicapped = false;
-    const doorStart = this._doorStart;
+    let handicapped = false, doorHandicap = false;
+    const doorStart = this._doorStart, steerStart = this._steerStart;
     const fwEntry = this._fwEntry;
     if (market !== undefined && hasDoorProviders()) {
       const bldCap = this._bldCap;
       for (let k = 0; k < roadCount; k++) bldCap[roads[k]] = 0;
-      extraDoors(world, market, (ri, cap, handicap = 0) => {
+      extraDoors(world, market, (ri, cap, handicap = 0, steer = false) => {
         if (!(cap > 0) || ri < 0 || ri >= roadClass.length) return;
         // An open freeway point (connections.ts): its door is on the freeway's node over the pair's lead tile.
         if (roadClass[ri] === ROAD_NONE && fwEntry.length > 0 && fwEntry.includes(ri)) {
@@ -1652,6 +1656,8 @@ export class TransitSystem {
         if (shut !== undefined && shut[ri] !== 0) return;   // a full door, on a limited market's second try
         const rc = roadClass[ri];
         if (rc === ROAD_NONE || (isLimitedAccess(rc) && !isEntryTile(world, ri))) return;   // a highway has doors only at an outside connection
+        // The tile's start before this door (Infinity for a new door): if this door lowers it, its kind of handicap is the tile's.
+        const before = handicapped && doorCap[ri] > 0 ? doorStart[ri] : Infinity;
         if (handicap > 0 && !handicapped) {
           // The first handicap of this flood: every door so far starts at 0.
           handicapped = true;
@@ -1661,6 +1667,11 @@ export class TransitSystem {
           const h = handicap > 0 ? handicap : 0;
           doorStart[ri] = doorCap[ri] > 0 ? Math.min(doorStart[ri], h) : h;
         }
+        // A steering handicap (DoorProvider `steer`) is kept apart for the reach. Where doors share a tile the smallest
+        // start counts, so the tile's steering part is that door's: a later door with a smaller start, steered or not,
+        // replaces it (CITY-ONCALL: steer 15 then 0 on one tile had stretched the reach by 15).
+        if (steer && handicap > 0 && !doorHandicap) { doorHandicap = true; for (let k = 0; k < roadCount; k++) steerStart[roads[k]] = 0; }
+        if (doorHandicap && handicapped && doorStart[ri] < before) steerStart[ri] = steer ? doorStart[ri] : 0;
         doorCap[ri] += cap; bldCap[ri] += cap;
       });
     }
@@ -1725,6 +1736,12 @@ export class TransitSystem {
       }
     }
     if (shift > 0) { for (let k = 0; k < count; k++) dist[order[k]] -= shift; handicapped = true; }   // doors are no longer first in `order`
+    // The doors' steering handicaps, kept with the map for the reach (_reachTimes): only a flood that had one.
+    if (doorHandicap) {
+      const fs = field.doorStart && field.doorStart.length === dist.length ? field.doorStart : (field.doorStart = new Float32Array(dist.length));
+      const nr = steerStart.length;
+      for (let k = 0; k < count; k++) { const i = order[k]; fs[i] = parent[i] < 0 && i < nr ? steerStart[i] : 0; }
+    } else if (field.doorStart) field.doorStart = null;
     if (spare) {
       // Whole: swap it in. What the field held becomes the spare for the next flood.
       spare.dist = field.dist; spare.parent = field.parent; spare.order = field.order; spare.doorCap = field.doorCap;
@@ -1879,6 +1896,30 @@ export class TransitSystem {
   }
 
   /**
+   * The times the reach is judged on: `base` (the map's times, or _freeTimes) less the handicap of the door each
+   * node's way ends at. A handicap steers which door a trip takes (a shared crowd's venues, sim/games.ts); it is
+   * not time on the way, so a fan within reach of a steered venue is never stranded by it. `base` itself when no
+   * door of the map had a handicap.
+   */
+  private _reachTimes(field: TrafficField, base: Float32Array): Float32Array {
+    const fs = field.doorStart;
+    if (!fs) return base;
+    const n = base.length;
+    const root = this._rootStart && this._rootStart.length === n ? this._rootStart : (this._rootStart = new Float32Array(n));
+    const out = this._reachTime && this._reachTime.length === n ? this._reachTime : (this._reachTime = new Float32Array(n));
+    const { order, parent, count } = field;
+    // Each node after its parent in `order` (as _freeTimes reads it): its door's handicap is its parent's.
+    for (let k = 0; k < count; k++) {
+      const i = order[k], p = parent[i];
+      // A parent that is a door is read straight (a platform with a landmark's head start can come before its gate).
+      const h = p < 0 ? fs[i] : parent[p] < 0 ? fs[p] : root[p];
+      root[i] = h;
+      out[i] = base[i] - h;
+    }
+    return out;
+  }
+
+  /**
    * Put each origin zone's trips on its best adjacent road. Returns the total.
    * An origin further than `reach` from the nearest door sends nothing. With
    * `market` given, the trips buildings send in it are added too, each times
@@ -1898,7 +1939,7 @@ export class TransitSystem {
     let total = 0, stranded = 0;
     if (rate !== 0) {
       const access = this._lotAccess(world), dist = field.dist;
-      const far = freeReach && reach < Infinity && !nowhere ? this._freeTimes(world, field) : dist;
+      const far = reach < Infinity && !nowhere ? this._reachTimes(field, freeReach ? this._freeTimes(world, field) : dist) : dist;
       for (let q = 0; q < lotCount; q++) {
         const i = lots[q];
         if (zone[i] !== originZone) continue;
@@ -1913,7 +1954,7 @@ export class TransitSystem {
       }
     }
     if (market !== undefined) {
-      const far = freeReach && reach < Infinity && !nowhere ? this._freeTimes(world, field) : field.dist;
+      const far = reach < Infinity && !nowhere ? this._reachTimes(field, freeReach ? this._freeTimes(world, field) : field.dist) : field.dist;
       extraTrips(world, market, (ri, n, railLevel = 0) => {
         if (!(n > 0) || ri < 0 || ri >= roadClass.length) return;
         if (railLevel === ON_FREEWAY) {
@@ -2042,7 +2083,7 @@ export class TransitSystem {
     // Trips with no way to an open door, or one beyond the market's reach, stay home. The reach on the way's
     // uncongested time where a provider asks for it (setRetryReachUncongested; the Games), as on the first try.
     const reach = marketReach(def);
-    const far = def.reachUncongested === true && reach < Infinity && retryReachUncongested(world, def.key) ? this._freeTimes(world, route) : route.dist;
+    const far = reach < Infinity ? this._reachTimes(route, def.reachUncongested === true && retryReachUncongested(world, def.key) ? this._freeTimes(world, route) : route.dist) : route.dist;
     const nodes = this._nodes, nodeCount = this._nodeCount;
     let trying = 0;
     for (let k = 0; k < nodeCount; k++) {

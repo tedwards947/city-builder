@@ -6,7 +6,7 @@ import type { Tool } from '../input/InputController';
 import { BALANCE } from '../data/balance';
 import { BUILDING_AQUATICS, BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_VILLAGE, isStadiumKind } from '../sim/constants';
 import { bigEventDef, bigEventDebug, bigSessionOn, bidBlocker, bidPcCost, readyToStart, repeatWaitDays, sessionSeats, tallyStuck, visitorsShown, type Medal, type SessionTally } from '../sim/bigEvents';
-import { canSplit, splitToward, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationHint, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue } from '../sim/games';
+import { canSplit, splitToward, splitPair, sessionKey, sessionMedals, cutOffMean, gamesReadiness, gamesResult, gamesSessionMedal, gamesSplit, stationNear, streetsJammed, venueJoinsCity, gamesSites, gamesVenue, gamesVillageLacks, sessionVenues, venueStats, GAMES_VENUES, type GamesVenue, type VenueStats } from '../sim/games';
 import { monumentMedal, villageNeeds } from '../sim/gamesVenues';
 import { gamePaused, realSeconds } from '../gameSpeed';
 import { eventOn } from '../sim/eventDays';
@@ -25,8 +25,20 @@ const pct1 = (x: number): string => +(x * 100).toFixed(1) + '%';
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
 const money = (n: number): string => '$' + num(n);
 export const medalWord = (m: Medal): string => t('ui.fair.medal.' + m);
+/** "$4.7M" from a million up (as the save list), else the whole sum. */
+const moneyShort = (n: number): string => n >= 1e6 ? '$' + (n / 1e6).toFixed(1) + 'M' : money(n);
+/** The broadcast rights paid at the end: "Broadcast rights: +$4.7M". */
+export const broadcastLine = (sum: number): string => t('ui.games.broadcast', { money: moneyShort(sum) });
 const venueName = (v: string): string => t('ui.games.venue.' + v);
-export const sessionName = (k: number): string => t(`ui.games.session.s${k + 1}`);
+/** Session k's name; with `e`, under the programme that Games was held to (an old finished save keeps its names). */
+export const sessionName = (k: number, e?: { programme?: number; tallies: readonly unknown[] } | null): string => t(`ui.games.session.${sessionKey(k, e)}`);
+/** "a, b and c" (zh "a、b和c", ja "a、bとc"). */
+const listOf = (items: readonly string[]): string => items.length <= 1 ? items.join('') : items.slice(0, -1).join(t('ui.games.listSep')) + t('ui.games.and') + items[items.length - 1];
+/** Where the crowd goes in the session after `k`, for the card: a single-venue session leaves time to work on the others. */
+function thenLine(world: World, k: number): GamesText | null {
+  const venues = sessionVenues(world, k + 1).map((x) => venueName(x.v));
+  return venues.length ? { text: t('ui.games.then', { name: sessionName(k + 1), venues: listOf(venues) }) } : null;
+}
 
 export type GamesAct = { do: 'bid' } | { do: 'split'; share: number } | { do: 'start' } | { do: 'pick'; tool: Tool } | { do: 'show'; x: number; y: number };
 export interface GamesButton { label: string; act: GamesAct }
@@ -141,7 +153,7 @@ function checks(world: World): NonNullable<GamesView['checks']> {
   if (lacks === null) out.push({ done: false, text: name, button: { label: t('ui.games.place'), act: { do: 'pick', tool: 'village' } } });
   else out.push({
     done: lacks.length === 0,
-    text: lacks.length === 0 ? villageReady(world, name) : t('ui.games.needs', { name, what: lacks.map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) }),
+    text: lacks.length === 0 ? villageReady(world, name) : t('ui.games.needs', { name, what: listOf(lacks.map((n) => t('ui.games.need.' + n))) }),
     button: show(placeOf(world, [BUILDING_VILLAGE])),
   });
   return out;
@@ -158,8 +170,8 @@ type Why = { key: 'gold' | 'lost' | 'stuck' | 'fill' | 'jam'; venue: GamesVenue 
 /** What held a judged session back from the next medal up (rule 4: fill at every venue, residents stuck, the jam). */
 export function sessionWhy(tally: SessionTally): Why {
   const medal = tally.medal ?? gamesSessionMedal(tally);
-  const next: 'silver' | 'gold' = medal === 'bronze' ? 'silver' : 'gold', need = G.medals[next], word = medalWord(next);
-  const stats = Object.entries(venueStats(tally)) as [GamesVenue, { jam: number; fill: number }][];
+  const next: 'silver' | 'gold' = medal === 'bronze' ? 'silver' : 'gold', need = sessionMedals(tally)[next], word = medalWord(next);
+  const stats = Object.entries(venueStats(tally)) as [GamesVenue, VenueStats][];
   if (tally.lost) return { key: 'lost', venue: null, text: t('ui.games.why.lost') };
   if (medal !== 'gold') {
     const stuck = tallyStuck(tally);
@@ -168,7 +180,13 @@ export function sessionWhy(tally: SessionTally): Why {
     const jam = stats.length ? sessionJamOf(tally) : 0;
     if (stuck > need.stuck) return { key: 'stuck', venue: fullest?.[0] ?? null, text: t('ui.games.why.stuck', { pct: pct1Up(stuck), medal: word, max: pct1(need.stuck) }) };
     if (emptiest && emptiest[1].fill < need.fill) return { key: 'fill', venue: emptiest[0], text: t('ui.games.why.fill', { pct: pctDown(emptiest[1].fill), venue: venueName(emptiest[0]), medal: word, min: pct(need.fill) }) };
-    if (fullest && jam > need.jam) return { key: 'jam', venue: fullest[0], text: t('ui.games.why.jam', { pct: pctUp(jam), venue: venueName(fullest[0]), medal: word, max: pct(need.jam) }) };
+    if (fullest && jam > need.jam) {
+      // What the jam was made of, once it has happened: the city's own traffic, or the crowd's cars (rule 2's walkers
+      // lift it; the others drove). Plain words, no forecast. A session saved before this was kept says only the jam.
+      const v = fullest[1], args = { pct: pctUp(jam), venue: venueName(fullest[0]), medal: word, max: pct(need.jam) };
+      const key = v.cityJam === null ? 'jam' : v.cityJam >= 0.5 ? 'jamCity' : v.walk < 0.05 ? 'jamAllCars' : 'jamCars';
+      return { key: 'jam', venue: fullest[0], text: t(`ui.games.why.${key}`, { ...args, n: String(Math.max(1, Math.min(10, Math.round(10 * (1 - v.walk))))) }) };
+    }
   }
   return { key: 'gold', venue: null, text: t('ui.games.why.gold') };
 }
@@ -178,29 +196,11 @@ function sessionJamOf(tally: SessionTally): number {
   return crowd > 0 ? vs.reduce((s, v) => s + v.jammed, 0) / crowd : 0;
 }
 
-/**
- * One thing worth doing in the break before session `next`, about a venue that session uses: a station by it where
- * sim/games.ts says one would help (wider streets barely do in a break), else what the latest session there lacked
- * besides room on the streets. Nothing when that went well, or when there has been none yet.
- */
-function hint(world: World, tallies: readonly SessionTally[], next: number): GamesText | null {
-  const station = stationHint(world);
-  if (station) return { text: t('ui.games.hint.jam', { venue: t('ui.games.late.' + station) }), fix: true, button: showVenue(world, station) };
-  const going = sessionVenues(world, next).map((x) => x.v);
-  for (let k = next - 1; k >= 0; k--) {
-    if (!sessionVenues(world, k).some((x) => going.includes(x.v))) continue;
-    const why = sessionWhy(tallies[k]);
-    if (why.key === 'gold' || why.key === 'lost' || why.key === 'jam' || !why.venue || !going.includes(why.venue)) return null;
-    return { text: t('ui.games.hint.' + why.key, { venue: venueName(why.venue) }), fix: true, button: showVenue(world, why.venue) };
-  }
-  return null;
-}
-
 /** A judged session in one line: its medal, its jam, and the line the next medal up draws where the jam is over it. */
-function sessionRow(tally: SessionTally, k: number): GamesText {
+function sessionRow(tally: SessionTally, k: number, e: { programme?: number; tallies: readonly SessionTally[] }): GamesText {
   const medal = tally.medal!, next: 'silver' | 'gold' = medal === 'bronze' ? 'silver' : 'gold';
-  const jam = sessionJamOf(tally), max = G.medals[next].jam;
-  const head = t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(medal) });
+  const jam = sessionJamOf(tally), max = sessionMedals(tally)[next].jam;
+  const head = t('ui.games.sessionMedal', { name: sessionName(k, e), medal: medalWord(medal) });
   const over = medal !== 'gold' && jam > max;
   let text = t(over ? 'ui.games.rowNeeds' : 'ui.games.row', { medal: head, pct: pctUp(jam), next: medalWord(next), max: pct(max) });
   // Held back by something other than the jam: say what.
@@ -210,10 +210,10 @@ function sessionRow(tally: SessionTally, k: number): GamesText {
 }
 
 /** Every judged session, a line each. */
-const rows = (tallies: readonly SessionTally[]): GamesText[] => tallies.flatMap((x, k) => (x.medal ? [sessionRow(x, k)] : []));
+const rows = (e: { programme?: number; tallies: readonly SessionTally[] }): GamesText[] => e.tallies.flatMap((x, k) => (x.medal ? [sessionRow(x, k, e)] : []));
 
-/** The steps offered, as the pool's share: from 80/20 to 20/80 with the shipped 55/45 among them. */
-const SPLIT_STEPS = [0.8, 0.65, 0.55, 0.35, 0.2];
+/** The steps offered, as the first venue's share: from 80/20 to 20/80, with the programme's 60/40 among them. */
+const SPLIT_STEPS = [0.8, 0.6, 0.5, 0.35, 0.2];
 
 /** The split for the next session: the steps, and each venue's visitors at the split in force and its jam last time. */
 function splitView(world: World, tallies: readonly SessionTally[], k: number): GamesSplitView | undefined {
@@ -221,15 +221,16 @@ function splitView(world: World, tallies: readonly SessionTally[], k: number): G
   const toward = canSplit(world) ? splitToward(world) : null;
   if (!toward) return undefined;
   const there = t('ui.games.late.' + toward);
-  const now = gamesSplit(world, k), seats = sessionSeats(world, bigEventDef('games')!, k);
+  const pair = splitPair(k)!, now = gamesSplit(world, k), seats = sessionSeats(world, bigEventDef('games')!, k);
   return {
     title: t('ui.games.split.title'),
     advice: t('ui.games.split.move', { venue: there.charAt(0).toUpperCase() + there.slice(1) }),
-    steps: SPLIT_STEPS.map((share) => ({ label: `${Math.round(share * 100)}/${Math.round((1 - share) * 100)}`, share, on: Math.abs(share - now.aquatics) < 0.001 })),
-    venues: (['aquatics', 'arena'] as const).map((v) => {
+    // Each step is the first venue's share (the stadium's, at athletics and gymnastics).
+    steps: SPLIT_STEPS.map((share) => ({ label: `${Math.round(share * 100)}/${Math.round((1 - share) * 100)}`, share, on: Math.abs(share - (now[pair[0]] ?? 0)) < 0.001 })),
+    venues: pair.map((v) => {
       let jam: number | null = null;
       for (let i = k - 1; i >= 0 && jam === null; i--) jam = venueStats(tallies[i])[v]?.jam ?? null;
-      return { name: venueName(v), lines: [t('ui.games.split.visitors', { n: num(seats * now[v]) }), jam === null ? t(stationNear(world, v) ? 'ui.games.split.station' : 'ui.games.split.unused') : t('ui.games.split.lastJam', { pct: pctUp(jam) })] };
+      return { name: venueName(v), lines: [t('ui.games.split.visitors', { n: num(seats * (now[v] ?? 0)) }), jam === null ? t(stationNear(world, v) ? 'ui.games.split.station' : 'ui.games.split.unused') : t('ui.games.split.lastJam', { pct: pctUp(jam) })] };
     }),
   };
 }
@@ -245,14 +246,14 @@ function warnings(world: World): GamesText[] {
 
 /** Which number marks a venue as in trouble (the worse of the two against gold), or null. */
 function troubleLine(v: GamesVenue, tally: SessionTally): GamesText | null {
-  const s = venueStats(tally)[v], g = G.medals.gold;
+  const s = venueStats(tally)[v], g = sessionMedals(tally).gold;
   if (!s) return null;
   if (s.fill < g.fill) return { text: t('ui.games.trouble.fill', { venue: venueName(v) }), lead: true };
   return s.jam > g.jam ? { text: t('ui.games.trouble.jam', { venue: venueName(v) }), lead: true } : null;
 }
 
 function column(world: World, v: GamesVenue, tally: SessionTally): GamesVenueColumn {
-  const s = venueStats(tally)[v] ?? { jam: 0, fill: 1, rawJam: 0 }, g = G.medals.gold, sv = G.medals.silver;
+  const s = venueStats(tally)[v] ?? { jam: 0, fill: 1, rawJam: 0 }, lines = sessionMedals(tally), g = lines.gold, sv = lines.silver;
   const medal: Medal = s.jam <= g.jam && s.fill >= g.fill ? 'gold' : s.jam <= sv.jam && s.fill >= sv.fill ? 'silver' : 'bronze';
   return {
     name: venueName(v),
@@ -337,12 +338,13 @@ export function gamesView(world: World): GamesView | null {
 
   if (e.phase === 'done') {
     if (e.medal === null) return { lines: calledOff(world), checks: monumentRow(world) };
-    return { lines: [{ text: t('ui.games.over', { medal: medalWord(e.medal) }), medals: [e.medal] }, ...rows(e.tallies)], checks: monumentRow(world) };
+    const paid = e.broadcast ? [{ text: broadcastLine(e.broadcast) }] : [];
+    return { lines: [{ text: t('ui.games.over', { medal: medalWord(e.medal) }), medals: [e.medal] }, ...paid, ...rows(e)], checks: monumentRow(world) };
   }
 
   const k = e.session, of = def.sessions.length, tally = e.tallies[k];
   const judged = e.tallies.map((x) => x.medal).filter((m): m is Medal => m !== null);
-  const after: GamesText[] = [...rows(e.tallies), bestLine(judged, of)];
+  const after: GamesText[] = [...rows(e), bestLine(judged, of)];
 
   if (tally && tally.start >= 0 && bigSessionOn(world)) {
     const venues = sessionVenues(world, k).map((x) => column(world, x.v, tally));
@@ -355,6 +357,8 @@ export function gamesView(world: World): GamesView | null {
     }
     const trouble = sessionVenues(world, k).map(({ v }) => troubleLine(v, tally)).filter((x): x is GamesText => x !== null);
     const left = realSeconds(tally.start + def.sessions[k].ticks - world.tick);
+    const then = thenLine(world, k);
+    if (then) lines.push(then);
     return { lines, venues, checks: monumentRow(world), after: [...trouble, ...after], time: t('ui.fair.secondsLeft', { n: left }) };
   }
 
@@ -364,14 +368,16 @@ export function gamesView(world: World): GamesView | null {
   const next = wait === 0 && eventOn(world) ? t('ui.fair.waitingGame') : wait === 0 && gamePaused() ? t('ui.games.unpause', { name: sessionName(k) }) : t('ui.games.next', { name: sessionName(k), s: wait });
   const lines: GamesText[] = [{ text: next, lead: true }];
   if (where) lines.push(line(t('ui.games.where', { venues: where, n: num(sessionSeats(world, def, k)) })));
+  const then = thenLine(world, k);
+  if (then) lines.push(then);
   // Homes cut off by a removed road, where that was most of who was stuck: still to be put right before the next one.
   const cut = e.tallies[k - 1];
   if (cut && tallyStuck(cut) > G.medals.gold.stuck && cutOffMean(cut) >= 0.5 * tallyStuck(cut)) lines.push({ text: '⚠ ' + t('ui.games.warn.cutOff'), warn: true });
-  const h = hint(world, e.tallies, k), at = sessionVenues(world, k)[0];
-  if (h) lines.push(h);
+  // No hint of what to fix (the owner, 2026-12-28: hard, and people may fail and try again): the results say why.
+  const at = sessionVenues(world, k)[0];
   // The last break: what the village will be short of once it is homes.
   const short = k === of - 1 ? villageNeeds(world)?.short ?? [] : [];
-  if (short.length) lines.push(line(t('ui.games.village.willNeed', { what: short.map((n) => t('ui.games.need.' + n)).join(t('ui.games.and')) })));
+  if (short.length) lines.push(line(t('ui.games.village.willNeed', { what: listOf(short.map((n) => t('ui.games.need.' + n))) })));
   // With nothing to fix, the button goes to where the crowd is headed next.
-  return { lines, checks: monumentRow(world), split: splitView(world, e.tallies, k), after: [...rows(e.tallies), bestLine(judged, of)], button: !h && at ? showVenue(world, at.v) : undefined };
+  return { lines, checks: monumentRow(world), split: splitView(world, e.tallies, k), after: [...rows(e), bestLine(judged, of)], button: at ? showVenue(world, at.v) : undefined };
 }

@@ -3,13 +3,15 @@
 import { BALANCE } from '../../data/balance';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, isStadiumKind } from '../../sim/constants';
 import { bigEventDef, type Medal } from '../../sim/bigEvents';
-import { setGamesSplit } from '../../sim/games';
+import { setGamesSplit, splitPair } from '../../sim/games';
 import { t, localeTag } from '../../i18n';
 import { gamesCard, gamesCardSig } from '../GamesCard';
-import { calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
+import { broadcastLine, calledOffWords, deadlineWarning, gamesCardShown, medalWord, sessionName } from '../gamesView';
 import { lastingCase } from '../fairResult';
 import { pcAmount } from '../pcFormat';
-import { registerEventUi } from './registry';
+import { registerEventUi, type EventHost } from './registry';
+import type { World } from '../../sim/World';
+import type { GamesAct } from '../gamesView';
 
 const title = (medal: Medal): string => t(`ui.toast.games${medal === 'gold' ? 'Gold' : medal === 'silver' ? 'Silver' : 'Bronze'}Title`);
 
@@ -26,19 +28,23 @@ function villageLine(v: { residents: number; upTo: number } | undefined): string
   return [t(v.residents === 0 ? 'ui.games.village.nobody' : v.residents < v.upTo ? 'ui.games.village.movePart' : 'ui.games.village.move', { n, max })];
 }
 
+/** What a press on the Games card does (exported for the tests: they have no DOM to click in). */
+export function gamesAct(world: World, host: EventHost, a: GamesAct): void {
+  if (a.do === 'bid') host.bid('games');
+  else if (a.do === 'start') host.start();
+  // The steps are the first venue's share (SPLIT_STEPS), so the tickets go toward the session's first venue.
+  else if (a.do === 'split') host.change(() => { const pair = splitPair(world.bigEvent?.session ?? -1); if (pair) setGamesSplit(world, pair[0], a.share); });
+  else if (a.do === 'pick') host.place(a.tool);
+  else host.show(a.x, a.y);
+}
+
 registerEventUi({
   kind: 'games',
 
   cardShown: gamesCardShown,
   cardSig: gamesCardSig,
   holdsOthers: () => t('ui.games.afterGames'),
-  card: (world, host) => gamesCard(world, (a) => {
-    if (a.do === 'bid') host.bid('games');
-    else if (a.do === 'start') host.start();
-    else if (a.do === 'split') host.change(() => setGamesSplit(world, 'aquatics', a.share));
-    else if (a.do === 'pick') host.place(a.tool);
-    else host.show(a.x, a.y);
-  }),
+  card: (world, host) => gamesCard(world, (a) => gamesAct(world, host, a)),
 
   // For good (rule 9): the monument, which lifts land value round it by the best medal. The airport part isn't decided.
   result: (world, p) => {
@@ -57,8 +63,8 @@ registerEventUi({
       headline: title(medal),
       result: t(bronze ? 'ui.eventResult.wonBronze' : 'ui.eventResult.won', { medal: medalWord(medal) }),
       lasting: lasting(medal, p.wasBest as Medal | null),
-      sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
-      won: [...villageLine(e.village), t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
+      sessions: e.tallies.map((x, k) => ({ label: t('ui.games.sessionMedal', { name: sessionName(k, e), medal: medalWord(x.medal ?? 'bronze') }), medal: x.medal ?? 'bronze' })),
+      won: [...(e.broadcast ? [broadcastLine(e.broadcast)] : []), ...villageLine(e.village), t('ui.eventResult.pc', { pc: pcAmount(p.pc) }), t(def.rewards[medal].lift > 0 ? 'ui.eventResult.spendingAndLand' : 'ui.eventResult.spending', { days: p.boostDays })],
       tip: medal !== 'gold' && e.cause && e.cause !== 'coped' && e.cause !== 'way' ? t('ui.games.cause.' + e.cause) : undefined,
       cheer: bronze ? t('ui.games.cheer') : undefined,
       button: t('ui.eventResult.button'),

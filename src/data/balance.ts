@@ -1567,13 +1567,27 @@ export const BALANCE = {
     // Rule 1: the opening's places are `crowd` × the stadium's own seats (leisure.event: 0.0125 a resident, at
     // least 500), so 875 at 100k. Each session is `size` × that; the middle two split `shares` between the pool and the arena.
     crowd: 0.7,
+    // `goldJam`: a session's own gold line for the jam, in place of medals.gold.jam: firmer at a venue's second use
+    // (diving, volleyball, finals night, the closing), where a fix made in the break is tested.
+    // The programme (the owner, 2026-12-28: "it just needs to be richer"). Seven sessions, about 24½ minutes at 1×.
+    // `key` names it (ui.games.session.<key>); `size` × the opening's places, `shares` between its venues; `ticks` its
+    // length (120 = 1 min at 1×); `weight` its points in the result. The later session at a venue has the bigger crowd
+    // there (pool: swimming 1.0 then diving 1.3; arena: gymnastics 0.6 then volleyball 1.2; the stadium's crowd peaks at
+    // the closing), so a fix made in a break is tested by the next use. Finals night (the PM's, 2026-12-28; the owner
+    // has not seen it yet): delete its line to drop it.
     sessions: [
-      { venues: ['stadium'], size: 1, shares: [1] },
-      { venues: ['aquatics', 'arena'], size: 1.1, shares: [0.55, 0.45] },
-      { venues: ['aquatics', 'arena'], size: 1.65, shares: [0.55, 0.45] },
-      { venues: ['stadium'], size: 2, shares: [1] },
-    ],
-    sessionTicks: 300,            // 2½ min at 1×
+      { key: 'opening', venues: ['stadium'], size: 1, shares: [1], ticks: 300, weight: 1 },
+      { key: 'swimming', venues: ['aquatics'], size: 1, shares: [1], ticks: 240, weight: 1 },
+      { key: 'athletics', venues: ['stadium', 'arena'], size: 1.5, shares: [0.6, 0.4], ticks: 300, weight: 1 },
+      { key: 'diving', venues: ['aquatics'], size: 1.3, shares: [1], ticks: 240, weight: 1, goldJam: 0.15 },
+      { key: 'volleyball', venues: ['arena'], size: 1.2, shares: [1], ticks: 240, weight: 1, goldJam: 0.15 },
+      { key: 'finals', venues: ['stadium', 'aquatics', 'arena'], size: 2.2, shares: [0.5, 0.25, 0.25], ticks: 360, weight: 2, goldJam: 0.15 },
+      { key: 'closing', venues: ['stadium'], size: 2, shares: [1], ticks: 300, weight: 1, goldJam: 0.15 },
+    ] as { key: string; venues: string[]; size: number; shares: number[]; ticks: number; weight: number; goldJam?: number }[],
+    // Which programme a running Games was saved under: a save from another (the four-session debug Games before
+    // 2026-12-28) is dropped on load with its bid refunded (games.ts keepLoaded).
+    programme: 2,
+    sessionTicks: 300,            // 2½ min at 1× (a session with no `ticks` of its own)
     ramp: 60,
     drain: 60,
     breakTicks: 160,              // 80 s
@@ -1585,11 +1599,19 @@ export const BALANCE = {
     walkLiftMax: 0.5,
     // Rule 4: per venue, as at the fair; a session's jam is its venues' weighted by crowd, every venue must reach the fill.
     medals: { gold: { fill: 0.75, stuck: 0.005, jam: 0.2 }, silver: { fill: 0.5, stuck: 0.02, jam: 0.4 } },
-    // Rule 3: points over the four sessions (gold 3, silver 2, bronze 1).
-    goldPoints: 11,
-    silverPoints: 6,
+    // Rule 3: points over the sessions (gold 3, silver 2, bronze 1), × each session's weight (finals night 2): 24 at
+    // most. Gold at 23 (the owner, 2026-12-28): at most one silver in an ordinary session, every other session gold,
+    // so no bronze and no silver finals night. Silver at 15.
+    goldPoints: 23,
+    silverPoints: 15,
     // Rule 5: the most a break can move toward one venue.
     splitMax: 0.8,
+    // Sessions at several venues (athletics, finals night): each venue's handicap for the crowd (road tiles) moves
+    // steerStep a pass, down while it is under steerFull of its places and another is full, up while it is full, to
+    // steerMax at most, so each draws its own share (games.ts steerShares).
+    steerStep: 3,
+    steerFull: 0.97,
+    steerMax: 24,
     // No split when the pool and the arena share at least this share of the smaller one's streets (jamRing).
     splitShared: 0.25,
     // The card warns at the offer and while preparing when everyday traffic already jams this share of a venue's streets.
@@ -1600,6 +1622,9 @@ export const BALANCE = {
       silver: { pcShare: 0.4, spending: 1.25, lift: 12 },
       bronze: { pcShare: 0.2, spending: 1.1, lift: 0 },
     },
+    // The broadcast rights (the owner, 2026-12-28): paid once at the end, this share of the bid's cash. Gold pays it all
+    // back, silver half, bronze nothing.
+    broadcast: { gold: 1, silver: 0.5, bronze: 0 },
     boostDays: 360,
     liftRadius: 12,
     // Rule 9 (owner, 2026-12-28): the monument lifts the land round it for good, by the city's best medal, as a
