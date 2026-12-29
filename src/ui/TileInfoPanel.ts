@@ -1217,6 +1217,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
           det += `<div class="ti-growth-ok">${t("ui.tileInfo.allMetGrowing", {pct: effectivePct})}</div>`;
         }
       }
+      html += downtownRow(world, i);
       html += `<details class="ti-details"${detailsOpen ? " open" : ""}><summary style="cursor:pointer;color:#9ab">${t("ui.tileInfo.details")}</summary>${det}</details>`;
       // The hint says how to open Details: Shift on a desktop, a tap on a touch screen (and, there, how to close it again).
       if (touch || !detailsOpen) html += `<div class="ti-hint" style="color:#789;font-size:${touch ? 11 : 10}px">${t(touch ? (detailsOpen ? "ui.tileInfo.detailsHintTouchOpen" : "ui.tileInfo.detailsHintTouch") : "ui.tileInfo.detailsHint")}</div>`;
@@ -1252,7 +1253,6 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       if ((L.zone[i] === ZONE_R || L.zone[i] === ZONE_C) && stationGrowthMask(world)?.[i] === 1) {
         html += `<div class="ti-detail" style="color:#5c5">${t("ui.tileInfo.nearStation", {pct: Math.round((BALANCE.rail.stationGrowth.mult - 1) * 100)})}</div>`;
       }
-      html += downtownRow(world, i);
       const elevatedIsHeading = L.building[i] === 0 && L.roadClass[i] === 0 && (L.rail[i] & RAIL_SURFACE) === RAIL_ELEVATED;
       // A subway station's own rows already show its platform's riders.
       if (L.building[i] !== BUILDING_SUBWAY_STATION && L.building[i] !== BUILDING_SUBWAY_CROSS) html += otherLevelRows(world, i, elevatedIsHeading);
