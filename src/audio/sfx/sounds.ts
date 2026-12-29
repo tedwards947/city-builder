@@ -9,6 +9,7 @@ import type { Bed } from './synth';
 import { cheer, fullTime, kickoff } from './stadium';
 import { littleFeet, onePlinkEach, paperHorn, softPileUp } from './marathon';
 import { feltHush, steppingStones, type MedalRank } from './clay';
+import { balloonBall, cannonball, frontOfHouse, hopSkipSand, hushThenGlow, kalimbaRockets, teamHuddle, tumblingRun } from './games';
 
 type Play = (ac: BaseAudioContext, out: AudioNode, t: number, arg?: number) => void;
 export interface OneShot { /** Seconds until it has died away. */ len: number; play: Play }
@@ -312,6 +313,14 @@ export const SOUNDS = {
   raceStuck: { len: 1.6, play: (ac, o, t) => softPileUp(ac, level(ac, o, 0.78), t) },
   /** A marathon's or a Games' result: `arg` 0 called off, 1 bronze, 2 silver, 3 gold. */
   eventMedal: { len: 3.7, play: (ac, o, t, rank = 1) => steppingStones(ac, level(ac, o, 0.8), t, rank as MedalRank) },
+  gamesSession: { len: 1.9, play: (ac, o, t) => frontOfHouse(ac, level(ac, o, 0.5), t) },
+  gamesFire: { len: 4.8, play: (ac, o, t) => hushThenGlow(ac, level(ac, o, 0.73), t) },
+  gamesFireworks: { len: 5.6, play: (ac, o, t) => kalimbaRockets(ac, level(ac, o, 1.35), t) },
+  gamesDive: { len: 3.2, play: (ac, o, t) => cannonball(ac, level(ac, o, 0.95), t) },
+  gamesHop: { len: 2.6, play: (ac, o, t) => hopSkipSand(ac, o, t) },
+  gamesTumble: { len: 2.7, play: (ac, o, t) => tumblingRun(ac, level(ac, o, 0.77), t) },
+  gamesBalloon: { len: 2.7, play: (ac, o, t) => balloonBall(ac, o, t) },
+  gamesHuddle: { len: 1.9, play: (ac, o, t) => teamHuddle(ac, level(ac, o, 0.76), t) },
 } satisfies Record<string, OneShot>;
 
 export type SfxName = keyof typeof SOUNDS;

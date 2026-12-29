@@ -290,6 +290,14 @@ describe('SoundEffects', () => {
     expect(fx.names()).toEqual(['milestone']);
   });
 
+  it('plays the medal\'s own tune for a games, a kind one when it is called off', () => {
+    const duck = vi.fn();
+    fx.setMusic({ duck });
+    for (const medal of [null, 'bronze', 'silver', 'gold']) { (fx as any).lastPlayed.clear(); world.events.emit('bigEventEnded', { kind: 'games', medal, wasBest: null, pc: 0, boostDays: 0, tx: 1, ty: 1 }); }
+    expect(fx.played.map(p => [p.name, p.arg])).toEqual([0, 1, 2, 3].map(k => ['eventMedal', k]));
+    expect(duck).toHaveBeenCalledTimes(4);
+  });
+
   describe('trains', () => {
     const train = (key: string, phase: string, x = 32.5, y = 32.5) => ({ x, y, a: 1, phase, key });
     const listen = (now: number) => (fx as any).listenTrains(world, now);

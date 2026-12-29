@@ -38,6 +38,7 @@ import { rungs } from '../sim/growthLadder';
 import { gameClockNow } from '../render/clay/stadiumField';
 import { MarathonSounds } from './marathonSounds';
 import { MEDAL_DUCK, medalRank, type BigEventSounds, type EventEar } from './eventEar';
+import { GamesSounds } from './gamesSounds';
 
 /** Overall level of the effects at full volume, set by ear against the music. */
 const SFX_BASE = 0.45;
@@ -68,6 +69,7 @@ const COVERS_TOAST = new Set<SfxName>([
   'fireStart', 'fireSpread', 'fireOut', 'abandoned',
   'raceStart',
   'eventMedal',
+  'gamesSession',
 ]);
 
 /** The loops the big events run. */
@@ -157,6 +159,7 @@ export class SoundEffects {
   private readonly bigEvents: Partial<Record<string, BigEventSounds>> = {
     marathon: new MarathonSounds(),
     // One event is on at a time, so only one of these listens.
+    games: new GamesSounds(),
   };
 
   // A drag: tiles built since the pointer went down, and taps waiting to be counted.
