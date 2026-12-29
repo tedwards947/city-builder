@@ -108,7 +108,7 @@ import { clusterTiles, type ClusterFields, type TilePoint } from './render/clay/
 import { REQUEST_COLOUR } from './render/clay/requestBadges';
 import type { PcPreview } from './ui/pcPreview';
 import type { PcQuote } from './sim/politics';
-import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, landmarkButton, gamesTools } from './ui/Toolbar';
+import { toolPrice, buildingKindForTool, capstoneLocks, onePerCity, builtOnce, landmarkButton, gamesTools, farmsteadTool } from './ui/Toolbar';
 import { gamesToolShown } from './sim/games';
 import { buildingUnlocked, unlockPopulation } from './sim/leisure';
 import { EconPanel } from './ui/EconPanel';
@@ -1152,6 +1152,7 @@ freewayUnlock.skip = DEBUG;
 onePerCity.built = (tool) => builtOnce(state.world, tool);
 // The Herculean Games' buildings: from the bid on (debug only until the Games ship; sim/games.ts gamesToolShown).
 gamesTools.shown = (tool) => { const k = buildingKindForTool(tool); return k !== undefined && gamesToolShown(state.world, k); };
+farmsteadTool.shown = () => !isPractice(state.world);
 // Phone play: the toolbar folds behind one button, the city pane to its main figures (ui/hudCollapse.ts).
 const hudCollapse = new HudCollapse(document.getElementById('tools-toggle') as HTMLButtonElement, document.getElementById('citystats')!, document.getElementById('pan-toggle') as HTMLButtonElement | null);
 hudCollapse.onPan = () => setTool('none');   // the Move button beside the folded toolbar: put the tool down, drag pans
@@ -1981,8 +1982,8 @@ function runFrame(now: number): void {
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
     underground,
     lowBuildings,
-    // The land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
-    underGuides: state.world.annex && !underground ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
+    // The farms' beasts, and the land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
+    underGuides: (state.world.annex || farmStatus(state.world).any) && !underground ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
   });
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
   landPanel.update();

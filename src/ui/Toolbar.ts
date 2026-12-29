@@ -128,6 +128,9 @@ function blockedLabel(item: ToolbarItem): string | null {
   return need > 0 ? t('ui.toolbar.lockedAt', { n: need.toLocaleString('en-US') }) : null;
 }
 
+/** Whether the Farmstead tool is offered: in every city but the practice town (main.ts sets it). */
+export const farmsteadTool = { shown: (): boolean => true };
+
 const isShown = (i: ToolbarItem): boolean => i.shown === undefined || i.shown();
 
 export const TOOLBAR: ToolbarEntry[] = [
@@ -171,8 +174,8 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'res', icon: 'res', tool: 'zoneR', cls: 'tb-r', hotkey: '3' },
     { key: 'com', icon: 'com', tool: 'zoneC', cls: 'tb-c', hotkey: '4' },
     { key: 'ind', icon: 'ind', tool: 'zoneI', cls: 'tb-i', hotkey: '5' },
-    // A farmstead (sim/farmland.ts; owner's pick C, 2026-12-13): only in a city with land still to buy, like the Land view.
-    { key: 'farmstead', icon: 'farmstead', tool: 'farmstead', hotkey: 'y', sepBefore: true, shown: landViewShown },
+    // A farmstead (sim/farmland.ts; owner's pick C, 2026-12-13): in every city, with land to buy or not (owner, 2026-12-29).
+    { key: 'farmstead', icon: 'farmstead', tool: 'farmstead', hotkey: 'y', sepBefore: true, shown: () => farmsteadTool.shown() },
   ] },
   { family: 'utilities', icon: 'power', items: [
     { key: 'plant', icon: 'power', tool: 'power', hotkey: '6' },
