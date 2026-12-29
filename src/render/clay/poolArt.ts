@@ -127,7 +127,7 @@ function flat(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, a:
 }
 
 /** Metres above the water of each board, as it is drawn. */
-const BOARDS = POOL_PLACE.boards.map((b) => (POOL_PLACE.foot - b.y) * 17 / 0.68);
+export const BOARDS = POOL_PLACE.boards.map((b) => (POOL_PLACE.foot - b.y) * 17 / 0.68);
 function drawDiver(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, h: number, sec: number): void {
   const d = diverAt(sec, BOARDS), board = POOL_PLACE.boards[d.board]!, metre = tile / 17;
   const x = L + board.x * tile - d.out * metre, water = T + POOL_PLACE.foot * tile, y = water - Math.max(0, d.up) * 0.68 * metre;

@@ -60,8 +60,8 @@ describe('sound recipes', () => {
       sound.play(ctx, ctx.destination as unknown as AudioNode, 0, 2);
       expect(made.oscillators + made.sources, name).toBeGreaterThan(0);
       expect(sound.len, name).toBeGreaterThan(0);
-      // a far-off train and the stadium crowd are long swells
-      expect(sound.len, name).toBeLessThan(name === 'railRumble' || name.startsWith('stadium') ? 10 : 3);
+      // a far-off train and the stadium crowd are long swells; the big events' moments play out once each
+      expect(sound.len, name).toBeLessThan(name === 'railRumble' || name.startsWith('stadium') ? 10 : /^(event|race|games)[A-Z]/.test(name) ? 6 : 3);
     }
   });
 
@@ -260,6 +260,42 @@ describe('SoundEffects', () => {
     expect(fx.names()).toEqual([]);
     world.events.emit('requestOpened', { id: 1, kind: 'park', x0: 0, y0: 0, x1: 1, y1: 1, deadlineTick: 10 });
     expect(fx.names()).toEqual(['requestOpened']);
+  });
+
+  it('plays the medal\'s own tune for a marathon, a kind one when it is called off', () => {
+    const duck = vi.fn();
+    fx.setMusic({ duck });
+    for (const medal of [null, 'bronze', 'silver', 'gold']) { (fx as any).lastPlayed.clear(); world.events.emit('bigEventEnded', { kind: 'marathon', medal, wasBest: null, pc: 0, boostDays: 0, tx: 1, ty: 1 }); }
+    expect(fx.played.map(p => [p.name, p.arg])).toEqual([0, 1, 2, 3].map(k => ['eventMedal', k]));
+    expect(duck).toHaveBeenCalledTimes(4);
+  });
+
+  it('runs no event sounds or loops with no event on, and stops the loops in a hidden tab', () => {
+    const loops: [string, number][] = [];
+    (fx as any).runLoop = (id: string, _n: string, _b: unknown, gain: number) => loops.push([id, gain]);
+    (fx as any).listenBigEvent(world, null);
+    expect(loops).toEqual([['venueHush', 0], ['littleFeet', 0]]);
+    loops.length = 0;
+    world.bigEvent = { kind: 'marathon' } as any;
+    (fx as any).bigEvents.marathon.listen = () => ({ venueHush: 0.5, littleFeet: 0.7 });
+    (fx as any).listenBigEvent(world, null);
+    expect(loops).toEqual([['venueHush', 0.5], ['littleFeet', 0.7]]);
+    vi.stubGlobal('document', { hidden: true });
+    try { loops.length = 0; (fx as any).listenBigEvent(world, null); } finally { vi.unstubAllGlobals(); }
+    expect(loops).toEqual([['venueHush', 0], ['littleFeet', 0]]);
+  });
+
+  it('leaves the fair its fanfare, for gold and silver', () => {
+    for (const medal of ['gold', 'bronze', null]) world.events.emit('bigEventEnded', { kind: 'fair', medal, wasBest: null, pc: 0, boostDays: 0, tx: 1, ty: 1 });
+    expect(fx.names()).toEqual(['milestone']);
+  });
+
+  it('plays the medal\'s own tune for a games, a kind one when it is called off', () => {
+    const duck = vi.fn();
+    fx.setMusic({ duck });
+    for (const medal of [null, 'bronze', 'silver', 'gold']) { (fx as any).lastPlayed.clear(); world.events.emit('bigEventEnded', { kind: 'games', medal, wasBest: null, pc: 0, boostDays: 0, tx: 1, ty: 1 }); }
+    expect(fx.played.map(p => [p.name, p.arg])).toEqual([0, 1, 2, 3].map(k => ['eventMedal', k]));
+    expect(duck).toHaveBeenCalledTimes(4);
   });
 
   describe('trains', () => {

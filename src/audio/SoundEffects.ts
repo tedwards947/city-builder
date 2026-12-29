@@ -20,6 +20,8 @@
 // - Stadium events (stadium review page): heard only while the stadium is on screen. The
 //   kick-off plays as the event starts, one to three short cheers fall at random through
 //   the peak (never a loop), and the final whistle plays as the crowd starts to leave.
+// - The marathon and the Herculean Games (marathonSounds.ts, gamesSounds.ts): only near and in
+//   view, timed to the drawing, with limits so nothing nags.
 
 import { LOOPS, SOUNDS } from './sfx/sounds';
 import type { LoopHandle, LoopName, SfxName } from './sfx/sounds';
@@ -33,6 +35,10 @@ import { eventStatus, eventVenue } from '../sim/eventDays';
 import { buildingShape } from '../sim/buildingShapes';
 import { BALANCE } from '../data/balance';
 import { rungs } from '../sim/growthLadder';
+import { gameClockNow } from '../render/clay/stadiumField';
+import { MarathonSounds } from './marathonSounds';
+import { MEDAL_DUCK, medalRank, type BigEventSounds, type EventEar } from './eventEar';
+import { GamesSounds } from './gamesSounds';
 
 /** Overall level of the effects at full volume, set by ear against the music. */
 const SFX_BASE = 0.45;
@@ -61,7 +67,16 @@ const COVERS_TOAST = new Set<SfxName>([
   'refused', 'milestone', 'cityRung', 'biggerThan', 'gavel', 'suspended', 'requestOpened', 'requestMet', 'requestFailed',
   'powerOut', 'powerBack', 'waterOut', 'waterBack', 'moneyLow', 'debtCleared', 'crime', 'health',
   'fireStart', 'fireSpread', 'fireOut', 'abandoned',
+  'raceStart',
+  'eventMedal',
+  'gamesSession',
 ]);
+
+/** The loops the big events run. */
+const EVENT_LOOPS: readonly LoopName[] = [
+  'venueHush',
+  'littleFeet',
+];
 
 /** The view tools; every other tool builds something. */
 const VIEW_TOOLS = new Set<Tool>(['none', 'inspect']);
@@ -139,6 +154,13 @@ export class SoundEffects {
   private trains = new Map<string, { phase: string; inSince: number; sighed: boolean; rumbledAt: number }>();
   /** The stadium event being heard: its clock's start, the stage last seen, cheers still to come (as event phases), the last cheer played. */
   private stadium: { key: number; stage: string; cheers: number[]; last: number } | null = null;
+
+  /** The big events with sounds of their own, by kind (the fair has none). Each remembers what it has played. */
+  private readonly bigEvents: Partial<Record<string, BigEventSounds>> = {
+    marathon: new MarathonSounds(),
+    // One event is on at a time, so only one of these listens.
+    games: new GamesSounds(),
+  };
 
   // A drag: tiles built since the pointer went down, and taps waiting to be counted.
   private dragRoads = 0;
@@ -365,6 +387,7 @@ export class SoundEffects {
   private attach(world: World): void {
     this.unsubscribe?.();
     this.world = world;
+    for (const e of Object.values(this.bigEvents)) e?.reset();
     const subs: [string, (p: Record<string, unknown>) => void][] = [];
     const on = (type: string, fn: (p: Record<string, any>) => void) => { world.events.on(type, fn); subs.push([type, fn]); };
     const at = (p: Record<string, any>) => (typeof p.tx === 'number' ? { tx: p.tx, ty: p.ty } : undefined);
@@ -381,8 +404,15 @@ export class SoundEffects {
     // A new city title can come with a PC milestone in the same step (5k, 50k): the milestone comes first,
     // so it waits a microtask and stays quiet if a title sting played, and the two fanfares never stack.
     let rungThisStep = false;
-    // A big event won with gold or silver: the milestone fanfare.
-    on('bigEventEnded', (p) => { if ((p.medal === 'gold' || p.medal === 'silver') && this.play('milestone')) this.music?.duck(2.4); });
+    // Their result: the medal's own tune, or a kind one if it was called off.
+    // Another big event won with gold or silver: the milestone fanfare.
+    on('bigEventEnded', (p) => {
+      if (this.bigEvents[p.kind]) {
+        const rank = medalRank(p.medal);
+        if (this.play('eventMedal', { arg: rank })) this.music?.duck(MEDAL_DUCK[rank]);
+      } else if ((p.medal === 'gold' || p.medal === 'silver') && this.play('milestone')) this.music?.duck(2.4);
+    });
+    on('bigEventSession', p => { if (p.start) this.bigEvents[p.kind]?.sessionStarts(world, p.session, this.ear()); });
     on('populationMilestone', () => queueMicrotask(() => { if (!rungThisStep && this.play('milestone')) this.music?.duck(2.4); }));
     on('cityRung', p => {
       const r = Math.max(0, rungs().findIndex(x => x.id === p.id));
@@ -519,6 +549,30 @@ export class SoundEffects {
 
     this.listenTrains(world, performance.now());
     this.listenStadium(world);
+    this.listenBigEvent(world, this.ambience);
+  }
+
+  /** What the big events' sounds hear with (eventEar.ts). */
+  private ear(): EventEar {
+    const cam = this.deps.camera;
+    return {
+      now: performance.now(), speed: this.deps.getSpeed(), tile: TILE_SIZE * cam.zoom,
+      onScreen: at => this.spatial(at.tx, at.ty).onScreen,
+      nearness: at => {
+        const x = cam.worldToScreenX(Projection.tileToWorldX(at.tx) + TILE_SIZE / 2) / cam.viewportW - 0.5;
+        const y = cam.worldToScreenY(Projection.tileToWorldY(at.ty) + TILE_SIZE / 2) / cam.viewportH - 0.5;
+        return 1 - smoothstep(0.3, 0.75, Math.hypot(x, y));
+      },
+      play: (name, opts) => this.play(name, { ...opts, far: 'skip' }),
+    };
+  }
+
+  /** The big event's sounds, and its loops: off with none on, while paused and in a hidden tab. */
+  private listenBigEvent(world: World, bus: GainNode): void {
+    const sounds = world.bigEvent ? this.bigEvents[world.bigEvent.kind] : undefined;
+    let loops = sounds?.listen(world, this.ear(), gameClockNow());
+    if (typeof document !== 'undefined' && document.hidden) loops = undefined;
+    for (const id of EVENT_LOOPS) this.runLoop(id, id, bus, loops?.[id] ?? 0, 0);
   }
 
   /** The middle of the city's stadium, as a tile spatial() takes, or null if it has none. */

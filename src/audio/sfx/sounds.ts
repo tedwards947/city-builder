@@ -7,6 +7,9 @@
 import { N, R, bed, bell, bird, brownNoise, carPass, fm, horn, kalimba, marimba, noise, poisson, tone } from './synth';
 import type { Bed } from './synth';
 import { cheer, fullTime, kickoff } from './stadium';
+import { littleFeet, onePlinkEach, paperHorn, softPileUp } from './marathon';
+import { feltHush, steppingStones, type MedalRank } from './clay';
+import { balloonBall, cannonball, frontOfHouse, hopSkipSand, hushThenGlow, kalimbaRockets, teamHuddle, tumblingRun } from './games';
 
 type Play = (ac: BaseAudioContext, out: AudioNode, t: number, arg?: number) => void;
 export interface OneShot { /** Seconds until it has died away. */ len: number; play: Play }
@@ -303,6 +306,21 @@ export const SOUNDS = {
   stadiumCheer: { len: 4.4, play: (ac, o, t, which = 0) => cheer(ac, level(ac, o, 0.4), t, which) },
   /** The event ends: three whistles, a last cheer, and applause thinning out as the crowd leaves. */
   stadiumFullTime: { len: 7.6, play: (ac, o, t) => fullTime(ac, level(ac, o, 0.4), t) },
+
+  // ── The big events: the marathon, their result, the Herculean Games ──
+  raceStart: { len: 2.1, play: (ac, o, t) => paperHorn(ac, level(ac, o, 0.8), t) },
+  raceFinish: { len: 3.2, play: (ac, o, t) => onePlinkEach(ac, level(ac, o, 0.78), t) },
+  raceStuck: { len: 1.6, play: (ac, o, t) => softPileUp(ac, level(ac, o, 0.78), t) },
+  /** A marathon's or a Games' result: `arg` 0 called off, 1 bronze, 2 silver, 3 gold. */
+  eventMedal: { len: 3.7, play: (ac, o, t, rank = 1) => steppingStones(ac, level(ac, o, 0.8), t, rank as MedalRank) },
+  gamesSession: { len: 1.9, play: (ac, o, t) => frontOfHouse(ac, level(ac, o, 0.5), t) },
+  gamesFire: { len: 4.8, play: (ac, o, t) => hushThenGlow(ac, level(ac, o, 0.73), t) },
+  gamesFireworks: { len: 5.6, play: (ac, o, t) => kalimbaRockets(ac, level(ac, o, 1.35), t) },
+  gamesDive: { len: 3.2, play: (ac, o, t) => cannonball(ac, level(ac, o, 0.95), t) },
+  gamesHop: { len: 2.6, play: (ac, o, t) => hopSkipSand(ac, o, t) },
+  gamesTumble: { len: 2.7, play: (ac, o, t) => tumblingRun(ac, level(ac, o, 0.77), t) },
+  gamesBalloon: { len: 2.7, play: (ac, o, t) => balloonBall(ac, o, t) },
+  gamesHuddle: { len: 1.9, play: (ac, o, t) => teamHuddle(ac, level(ac, o, 0.76), t) },
 } satisfies Record<string, OneShot>;
 
 export type SfxName = keyof typeof SOUNDS;
@@ -318,6 +336,14 @@ export interface LoopDef {
   events(ac: BaseAudioContext, out: AudioNode, t0: number, t1: number, v: number): void;
 }
 const follow = (ac: BaseAudioContext, b: Bed, gain: (v: number) => number) => (v: number) => b.g.gain.setTargetAtTime(gain(v), ac.currentTime, 0.3);
+
+const loopLevels = new WeakMap<AudioNode, GainNode>();
+/** As `level`, but the same node each time for one running loop: its events are scheduled over and over. */
+const loopLevel = (ac: BaseAudioContext, o: AudioNode, k: number): GainNode => {
+  let g = loopLevels.get(o);
+  if (!g) loopLevels.set(o, g = level(ac, o, k));
+  return g;
+};
 
 export const LOOPS = {
   /** Breeze, birds and the odd car passing. */
@@ -358,6 +384,10 @@ export const LOOPS = {
     },
     events: (ac, o, t0, t1, v) => poisson(t0, t1, 0.3 + 2 * v, t => horn(ac, o, t, R(260, 520), R(0.06, 0.35), R(0.015, 0.035), R(-0.9, 0.9))),
   },
+  /** People at a big event's venue, or along the marathon's finish. */
+  venueHush: { start: (ac, o) => feltHush.start(ac, loopLevel(ac, o, 0.68)), events: (ac, o, t0, t1) => feltHush.events(ac, loopLevel(ac, o, 0.68), t0, t1) },
+  /** The marathon's runners, close by. */
+  littleFeet: { start: () => littleFeet.start(), events: (ac, o, t0, t1) => littleFeet.events(ac, loopLevel(ac, o, 1.25), t0, t1) },
 } satisfies Record<string, LoopDef>;
 
 export type LoopName = keyof typeof LOOPS;
