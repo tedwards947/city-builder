@@ -1488,8 +1488,10 @@ export const BALANCE = {
       // Rest after a request closes, in game days (owner 2026-12-15: a miss must not nag). The same
       // neighbourhood (request cell) does not ask for the same kind for cellAfterMiss days after a miss and
       // cellAfterMet days after it is met; after a miss no neighbourhood asks for that kind for kindAfterMiss
-      // days (a kind's own cooldownDays wins). 0 = no rest.
-      cooldown: { kindAfterMiss: 20, cellAfterMiss: 60, cellAfterMet: 30 },
+      // days (a kind's own cooldownDays wins). 0 = no rest. kindAfterMiss 20 → 180 (owner 2026-12-29: "fix the traffic
+      // comes up in perpetuity, and maybe i don't want to fix it"): a kind the player lets lapse asks at most twice a
+      // year; a met one keeps the short rests, since a player who answers wants more.
+      cooldown: { kindAfterMiss: 180, cellAfterMiss: 60, cellAfterMet: 30 },
       // Per kind: a neighbourhood asks only when its need is above askAt (so
       // a well-served city goes quiet), and the request is met once the need
       // is down to metAt. Need is 0–1, see requests.ts.

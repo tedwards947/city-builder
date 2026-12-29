@@ -810,6 +810,12 @@ export interface TranslationSchema {
         outOfReach: Record<'park' | 'police' | 'fire' | 'school' | 'hospital', string>;
       };
       show: string;
+      /** "Stop asking" on a request row, and its tooltip (no PC either way; turned back on from the list below). */
+      mute: string;
+      muteTitle: string;
+      /** The line listing the kinds the player stopped, each a button; and that button's tooltip. */
+      muted: string;
+      unmuteTitle: string;
       where: Record<'centre' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw', string>;
       want: string;
       daysLeft: string;

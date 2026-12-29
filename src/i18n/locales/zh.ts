@@ -1172,6 +1172,10 @@ export const zh: DeepPartial<TranslationSchema> = {
         },
       },
       show: "在地图上显示",
+      mute: "不再提出",
+      muteTitle: "居民将不再提出这类诉求。不会失去也不会获得政治资本。可以在本面板底部重新开启。",
+      muted: "不再提出：",
+      unmuteTitle: "让居民重新提出这类诉求",
       where: {
         centre: "市中心",
         n: "北部",

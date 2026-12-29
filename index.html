@@ -570,6 +570,14 @@
     .rq-days { color: #fff; font-weight: 600; } .rq-days.soon { color: #ffd166; }
     .rq-show { margin-top: 4px; font: inherit; font-size: 11px; padding: 2px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22); background: none; color: #dde; cursor: pointer; }
     .rq-show:hover { background: rgba(255,255,255,0.12); }
+    /* "Stop asking" (quieter than Show), and the line of kinds stopped at the foot of the panel. */
+    .rq-mute { margin-top: 4px; font: inherit; font-size: 10px; padding: 1px 7px; border-radius: 6px; border: none; background: none; color: #99a; cursor: pointer; text-decoration: underline; }
+    .rq-mute:hover { color: #dde; }
+    .rq-right .rq-mute { display: block; margin-left: auto; }
+    @media (pointer: coarse) { .rq-right .rq-mute { font-size: 12px; padding: 8px 6px; margin-top: 12px; } .rq-unmute { padding: 6px 10px; } }
+    .rq-muted { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); font-size: 11px; color: #99a; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+    .rq-unmute { font: inherit; font-size: 11px; padding: 1px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.22); background: none; color: #dde; cursor: pointer; }
+    .rq-unmute:hover { background: rgba(255,255,255,0.12); }
     /* The county fair's card (src/ui/FairCard.ts; ?debug=true only for now): text, then its buttons; on a phone the buttons go below. */
     .rq-row.fair-card { grid-template-columns: 1fr auto; }
     .fair-card .fair-icon { display: none; }

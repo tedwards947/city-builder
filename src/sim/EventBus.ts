@@ -104,6 +104,8 @@ export type CityEvents = {
   /** `reward`: the PC paid; `openedTick`: when it was asked (CommandHistory takes the reward back if the step that met it is undone). */
   requestMet:    { id: number; kind: string; x0: number; y0: number; x1: number; y1: number; deadlineTick: number; reward?: number; openedTick?: number };
   requestFailed: { id: number; kind: string; x0: number; y0: number; x1: number; y1: number; deadlineTick: number };
+  /** The player muted `kind` ("Stop asking about this"; `closed`: the open requests of it that closed, no penalty or reward), or turned it back on (`muted` false). */
+  requestMuted:  { kind: string; muted: boolean; closed: number[] };
   // Healthcare
   deathEvent:       { tx: number; ty: number };
   healthcareCrisis: { avgSickness: number; threshold: number; affectedTiles: number; tx: number; ty: number };  // tx, ty: the sickest home
