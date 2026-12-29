@@ -22,22 +22,22 @@ import { SIDES, PACE, archPlace, courseAt, crossingCar, crossingTurn, inPack, ty
 
 type Ctx = CanvasRenderingContext2D;
 const RED = '#d8483e', CREAM = '#f8f2e2', BLUE = '#3f78c4', GOLD = '#e3b23c';
-const VEST = ['#f4f0e6', '#f2c53d', '#d8483e', '#3f78c4', '#5aa35a', '#e98a3a', '#8e5aa8'], SKIN = ['#e8b993', '#8c5f42', '#c99069'];
+export const VEST = ['#f4f0e6', '#f2c53d', '#d8483e', '#3f78c4', '#5aa35a', '#e98a3a', '#8e5aa8'], SKIN = ['#e8b993', '#8c5f42', '#c99069'];
 /** A person's height in tiles: 1.5 × life, as at the stadium and the fair. */
-const H = 0.104;
+export const H = 0.104;
 /** Runners to a tile of a pack. */
 const RUNNERS = 22;
 /** How far the barriers stand in from the kerb of a wide road while it is closed: its pavement is too narrow for the crowd. */
-const inset = (cls: number, wave: boolean): number => (wave && cls >= 2 ? 0.085 : 0);
+export const inset = (cls: number, wave: boolean): number => (wave && cls >= 2 ? 0.085 : 0);
 
-const hash = (n: number): number => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const hash = (n: number): number => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
 /** Pictures are baked at these tile sizes (device px) and drawn from the nearest, so zooming bakes nothing anew for long. */
 const SIZES = [24, 48, 96, 160];
-const sizeFor = (px: number): number => SIZES.find((s) => s >= px * 0.8) ?? SIZES[SIZES.length - 1];
+export const sizeFor = (px: number): number => SIZES.find((s) => s >= px * 0.8) ?? SIZES[SIZES.length - 1];
 
-function person(c: Ctx, x: number, y: number, h: number, shirt: string, skin: string, arms: boolean): void {
+export function person(c: Ctx, x: number, y: number, h: number, shirt: string, skin: string, arms: boolean): void {
   const w = h * 0.48;
   c.fillStyle = 'rgba(30,28,24,0.25)'; c.beginPath(); c.ellipse(x + w * 0.4, y, w * 0.75, w * 0.3, 0, 0, Math.PI * 2); c.fill();
   if (arms) { c.fillStyle = skin; c.fillRect(x - w * 0.68, y - h * 1.05, w * 0.26, h * 0.5); c.fillRect(x + w * 0.42, y - h * 1.05, w * 0.26, h * 0.5); }
@@ -47,7 +47,7 @@ function person(c: Ctx, x: number, y: number, h: number, shirt: string, skin: st
 }
 
 /** A length of red and white barrier between two points on the ground. */
-function barrier(c: Ctx, x0: number, y0: number, x1: number, y1: number, T: number): void {
+export function barrier(c: Ctx, x0: number, y0: number, x1: number, y1: number, T: number): void {
   const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(len / (T * 0.055))), up = T * 0.035, th = Math.max(1, T * 0.028);
   c.lineCap = 'butt';
   c.strokeStyle = 'rgba(20,22,26,0.28)'; c.lineWidth = th; c.beginPath(); c.moveTo(x0 + th * 0.6, y0 + th * 0.3); c.lineTo(x1 + th * 0.6, y1 + th * 0.3); c.stroke();
@@ -63,7 +63,7 @@ function barrier(c: Ctx, x0: number, y0: number, x1: number, y1: number, T: numb
 // ── What stands still on a tile ─────────────────────────────────────────────
 
 /** Room round a baked tile for what leans out of it, in tiles. */
-const PAD = 0.5;
+export const PAD = 0.5;
 interface Still { under: HTMLCanvasElement; over: HTMLCanvasElement; size: number }
 const stills = new Map<string, Still>();
 
@@ -119,8 +119,11 @@ function still(t: CourseTile, k: number, crowd: number, cheer: number, size: num
 }
 
 /** A string of pennants over the road between two poles. */
-function bunting(c: Ctx, t: CourseTile, hw: number, T: number): void {
-  const a = courseAt(t.from, t.to, 0.5, hw + 0.03), b = courseAt(t.from, t.to, 0.5, -hw - 0.03), up = 0.36 * T;
+function bunting(c: Ctx, t: CourseTile, hw: number, T: number): void { pennants(c, courseAt(t.from, t.to, 0.5, hw + 0.03), courseAt(t.from, t.to, 0.5, -hw - 0.03), T); }
+
+/** A string of pennants between poles standing at `a` and `b` (in tiles). */
+export function pennants(c: Ctx, a: { x: number; y: number }, b: { x: number; y: number }, T: number): void {
+  const up = 0.36 * T;
   const [p, q] = a.y < b.y || (a.y === b.y && a.x < b.x) ? [a, b] : [b, a], level = Math.abs(p.y - q.y) < 0.01;
   c.strokeStyle = CREAM; c.lineWidth = Math.max(1, T * 0.018);
   for (const m of [p, q]) { c.beginPath(); c.moveTo(m.x * T, m.y * T); c.lineTo(m.x * T, m.y * T - up); c.stroke(); }
