@@ -9,7 +9,7 @@ import { BALANCE } from '../data/balance';
 import { bidBigEvent, bidBlocker, startBigEvent, tickBigEvents, readyToStart, bigEventTargets, setBigEventDebug, repeatWaitDays, cleanLoadedBigEvent, visitorsIn, bigSessionOn } from '../sim/bigEvents';
 import { eventOn } from '../sim/eventDays';
 import { pcCap } from '../sim/politics';
-import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, GAMES_DEF } from '../sim/games';
+import { setGamesSites, resetGamesSites, gamesToolShown, venueJoinsCity, setGamesSplit, gamesSplit, canSplit, extraStranded, venueStats, adviseVenue, stationHint, streetsJammed, mainNetShare, cutOffShare, gamesResult, gamesPoints, gamesMaxPoints, gamesSeats, sessionVenues, gamesReadiness, splitBlocker, splitToward, venuesSharedStreets, sessionKey, GAMES_DEF } from '../sim/games';
 import { landWorld } from './pcTestWorld';
 import { ROAD_NONE } from '../sim/constants';
 import { walkVenues } from '../sim/TrafficData';
@@ -18,6 +18,9 @@ import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { heldTiles, MEDAL_POINTS, tallyStuck, bigEventLifts, type SessionTally, type Medal } from '../sim/bigEvents';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 import { serialize, deserialize } from '../persistence/Serializer';
+import { broadcastLine, gamesView } from '../ui/gamesView';
+import { eventUi } from '../ui/events';
+import { t } from '../i18n';
 
 const FLOW = BALANCE.transit.flowInterval;
 const G = BALANCE.games;
@@ -78,6 +81,49 @@ describe('the Herculean Games', () => {
     expect(w.budget.money).toBe(10_000_000 - 2_000_000);
     expect(w.bigEvent!.deadlineTick - w.tick).toBe(360 * BALANCE.ticksPerDay);
     expect(gamesSeats(w)).toBe(875);
+  });
+
+  it('pays the broadcast rights once at the end: the bid\'s cash at gold, half at silver, nothing at bronze; not again after a save and load', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    const paid = w.bigEvent!.moneyPaid;
+    expect(paid).toBe(2_000_000);
+    run(wholeGames - 6);
+    expect(w.bigEvent!.phase).toBe('running');
+    // The toy town's own medal is bronze: the sessions before the closing won, so the result pays.
+    w.bigEvent!.tallies.slice(0, -1).forEach((x) => { x.medal = 'gold'; });
+    const before = w.budget.money;
+    run(6);
+    const e = w.bigEvent!;
+    expect(e.phase).toBe('done');
+    const sum = Math.round(G.broadcast[e.medal!] * paid);
+    expect(sum).toBeGreaterThan(0);
+    expect(e.broadcast).toBe(sum);
+    // Other money moves over those few ticks (upkeep, tickets): the payment is the step.
+    expect(w.budget.money - before).toBeGreaterThan(sum - 50_000);
+    expect(w.budget.money - before).toBeLessThan(sum + 50_000);
+    const back = deserialize(serialize(w));
+    cleanLoadedBigEvent(back);
+    expect(back.bigEvent!.broadcast).toBe(sum);
+    const m = back.budget.money;
+    w = back;
+    run(20);
+    expect(Math.abs(w.budget.money - m)).toBeLessThan(50_000);   // nothing paid twice
+    expect(G.broadcast).toEqual({ gold: 1, silver: 0.5, bronze: 0 });
+  });
+
+  it('names the broadcast rights on the result and the finished card', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(wholeGames);
+    const e = w.bigEvent!;
+    e.medal = 'gold'; e.broadcast = 4_712_000;
+    expect(broadcastLine(4_712_000)).toBe(t('ui.games.broadcast', { money: '$4.7M' }));
+    expect(gamesView(w)!.lines.map((l) => l.text)).toContain(broadcastLine(4_712_000));
+    const r = eventUi('games')!.result(w, { kind: 'games', medal: 'gold', wasBest: null, pc: 0, boostDays: 360, tx: 0, ty: 0 } as never)!;
+    expect(r.won).toContain(broadcastLine(4_712_000));
+    e.broadcast = 0;
+    expect(gamesView(w)!.lines.map((l) => l.text).some((x) => x.includes('+$'))).toBe(false);
   });
 
   it('can be opened only with every venue built and the village ready', () => {
@@ -210,8 +256,10 @@ describe('the Herculean Games', () => {
 
   it('an old debug save in the middle of a four-session Games: dropped on load, its bid refunded, nothing logged', () => {
     city();
+    w.budget.politicalCapital = Math.round(pcCap(w) * 0.9);   // under the cap, so the refund shows
     const money = w.budget.money, pc = w.budget.politicalCapital;
     bidBigEvent(w, 'games'); startBigEvent(w);
+    expect(w.bigEvent!.pcPaid).toBeGreaterThan(0);
     run(at(S.swimming) + 30);
     // As the four-session programme saved it: no programme number, four tallies, in its second session.
     const e = w.bigEvent!;
@@ -221,9 +269,33 @@ describe('the Herculean Games', () => {
     cleanLoadedBigEvent(back);   // what a load does (main.ts)
     expect(back.bigEvent).toBeNull();
     expect(back.budget.money).toBe(money);
-    expect(back.budget.politicalCapital).toBeCloseTo(Math.min(pc, pcCap(back)), 6);   // back up to its cap
+    expect(back.budget.politicalCapital).toBeGreaterThanOrEqual(pc - 1);   // the PC paid comes back (regrowth meanwhile aside)
+    expect(back.budget.politicalCapital).toBeLessThanOrEqual(pcCap(back));
     expect(back.bigEventLog.games).toBeUndefined();   // no called-off entry, so no four-year wait
     expect(bidBlocker(back, 'games')).toBeNull();
+  });
+
+  it('the refund of an old save never lowers PC that was already over the cap', () => {
+    city();
+    bidBigEvent(w, 'games'); startBigEvent(w);
+    run(at(S.swimming) + 30);
+    const e = w.bigEvent!;
+    delete e.programme;
+    e.tallies.length = 4;
+    const back = deserialize(serialize(w));
+    const over = pcCap(back) + 50;
+    back.budget.politicalCapital = over;
+    cleanLoadedBigEvent(back);
+    expect(back.bigEvent).toBeNull();
+    expect(back.budget.politicalCapital).toBe(over);
+  });
+
+  it('an old four-session Games finished in a save keeps its own session names', () => {
+    const done = { medal: 'gold' } as SessionTally;
+    const old = { tallies: [done, done, done, done] };
+    expect([0, 1, 2, 3].map((k) => sessionKey(k, old))).toEqual(['opening', 'swimming', 'finals', 'closing']);
+    const now = { programme: G.programme, tallies: G.sessions.map(() => done) };
+    expect(G.sessions.map((_, k) => sessionKey(k, now))).toEqual(G.sessions.map((x) => x.key));
   });
 
   it('a save of this programme mid-session loads and carries on', () => {
@@ -697,14 +769,18 @@ describe('the Herculean Games', () => {
     expect(s.arena!.walk).toBe(0);
   });
 
-  it('points: finals night counts twice, 24 at most; gold at 22 (two silvers, or a silver finals night), silver at 15', () => {
+  it('points: finals night counts twice, 24 at most; gold at 23 (one ordinary silver at most, no bronze), silver at 15', () => {
     const all = (m: Medal) => Array<Medal>(7).fill(m);
     const with_ = (base: Medal, at: Record<number, Medal>) => all(base).map((m, k) => at[k] ?? m);
     expect(gamesMaxPoints()).toBe(24);
     expect(gamesPoints(all('gold'))).toBe(24);
     expect(gamesResult(all('gold'), 0)).toBe('gold');
-    expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver' }), 0)).toBe('gold');   // 22
-    expect(gamesResult(with_('gold', { [S.finals]: 'silver' }), 0)).toBe('gold');                           // 22
+    expect(gamesResult(with_('gold', { [S.swimming]: 'silver' }), 0)).toBe('gold');                         // 23
+    expect(gamesResult(with_('gold', { [S.closing]: 'silver' }), 0)).toBe('gold');                          // 23
+    expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver' }), 0)).toBe('silver');   // 22
+    expect(gamesResult(with_('gold', { [S.finals]: 'silver' }), 0)).toBe('silver');                         // 22
+    // A bronze session never leaves gold (CITY-ONCALL's review: at 22, six golds and a bronze closing were gold).
+    for (const k of G.sessions.keys()) expect(gamesResult(with_('gold', { [k]: 'bronze' }), 0)).toBe('silver');
     expect(gamesResult(with_('gold', { [S.swimming]: 'silver', [S.diving]: 'silver', [S.volleyball]: 'silver' }), 0)).toBe('silver');   // 21
     expect(gamesResult(with_('gold', { [S.swimming]: 'bronze', [S.diving]: 'silver' }), 0)).toBe('silver');   // 21
     expect(gamesPoints(all('silver'))).toBe(16);

@@ -28,7 +28,7 @@ Seven sessions, about 24½ minutes at 1× (`BALANCE.games.sessions`). The openin
 | 3 | Athletics and gymnastics | stadium and arena at once (60/40) | ×1.5 | 2½ min | 1 |
 | 4 | Diving | pool | ×1.3 | 2 min | 1 |
 | 5 | Volleyball | arena | ×1.2 | 2 min | 1 |
-| 6 | Finals night | all three at once (36/32/32) | ×2.2 | 3 min | 2 |
+| 6 | Finals night | all three at once (50/25/25) | ×2.2 | 3 min | 2 |
 | 7 | Closing ceremony | stadium | ×2 | 2½ min | 1 |
 
 - **Breaks** are 80 s, as before.
@@ -36,15 +36,17 @@ Seven sessions, about 24½ minutes at 1× (`BALANCE.games.sessions`). The openin
 - **The second session at a venue is the harder one**, so a fix made in a break is tested:
   - the pool: 1.0 at swimming, then 1.3 at diving;
   - the arena: 0.6 at gymnastics, then 1.2 at volleyball;
-  - the stadium: 1.0 at the opening, 0.9 at athletics, 0.8 on finals night, and 2.0 at the closing, the biggest crowd of the Games.
+  - the stadium: 1.0 at the opening, 0.9 at athletics, 1.1 on finals night (the PM, 2026-12-28: its biggest share, so a stadium short of trains shows it there, before the closing), and 2.0 at the closing, the biggest crowd of the Games. The pool and the arena get 0.55 each that night.
 - **Single-venue sessions leave the other venues free:** the card says what comes next, where, and where the crowd goes after that.
 - **No hint of what to fix** (the owner: hard, and people may fail and try again); results say why.
 - **Points** (rule 3 below, now): each session's medal × its weight, 24 at most.
-  - **Gold at 22:** every session gold but two silvers, or a silver finals night.
+  - **Gold at 23** (the owner, 2026-12-28): every session gold but one silver in an ordinary session. A bronze session, or a silver finals night, leaves silver at best. (At 22, CITY-ONCALL found six golds and a bronze gave gold.)
   - **Silver at 15.**
+- **The broadcast rights** (the owner, 2026-12-28): paid once at the end, gold the bid's cash back, silver half, bronze nothing (`BALANCE.games.broadcast`). The result and the finished card name the sum. Paid in `onFinish` and kept on the event, so a save and load after it pays nothing again.
+- **A jam miss says what the jam was made of**, from what happened, not as a forecast: "n in 10 came by car, from homes with no station near", "everyone came by car", or "most of it the city's everyday traffic" (each venue's tally keeps the part its everyday traffic alone would have jammed, `cityJammed`).
 - **Ticket split** (rule 5): in the break before a two-venue session (athletics and gymnastics). Not on finals night: three venues are too fiddly to split on a phone, and that night should be won by building beforehand.
 - **Gold lines:** a venue's second use (diving, volleyball, finals night, the closing) has a firmer gold line for the jam, 15% against 20% (`goldJam`), so what was fixed in the break is what's tested. Silver's lines are the same everywhere.
-- **Each venue draws its own share of a shared session's crowd** (athletics, finals night). Fans go to the nearest venue first, so a venue few homes have nearest stood short however well it was served: on golden-1, the pool filled 66% and an arena 19% on finals night. Each venue's gates now get a handicap for the crowd that moves 3 road tiles each pass: down while the venue fills less than the session as a whole, up while it fills more, up to 24 tiles (`steerStep`, `steerMax`). With the venues apart, every venue then fills 95–100% on finals night on both rail cities. One that still stays empty is one no road reaches, which the player can fix. It is in the Games' own code; the traffic engine is unchanged (an extra try for turned-away fans was tried first, and dropped for this).
+- **Each venue draws its own share of a shared session's crowd** (athletics, finals night). Fans go to the nearest venue first, so a venue few homes have nearest stood short however well it was served: on golden-1, the pool filled 66% and an arena 19% on finals night. Each venue's gates now get a handicap for the crowd that moves 3 road tiles each pass: down while the venue fills less than the session as a whole, up while it fills more, up to 24 tiles (`steerStep`, `steerMax`). With the venues apart, every venue then fills 95–100% on finals night on both rail cities. One that still stays empty is one no road reaches, which the player can fix. It is in the Games' own code, with one change to the traffic engine (its own commit): the handicap is marked as steering (`DoorProvider` `steer`), so it decides which venue a fan picks but the reach (120) is judged without it, on the first try and on the retry. An attraction's appeal still counts towards the reach. With no steering handicap a pass is unchanged: the same results and pass time on the rail city and a 126k city.
 - **Old debug saves** in the middle of the four-session Games are dropped on load, with the bid's money and PC refunded, and nothing logged.
 
 ## The rules

@@ -116,7 +116,12 @@ export function gamesSeats(world: World): number {
 }
 
 /** Session k's key (BALANCE.games.sessions: 'opening', 'swimming', … 'closing'), for its name; '' past the end. */
-export function sessionKey(k: number): string { return G.sessions[k]?.key ?? ''; }
+export function sessionKey(k: number, e?: { programme?: number; tallies: readonly unknown[] } | null): string {
+  if (e && e.programme !== G.programme && e.tallies.length === OLD_SESSIONS.length) return OLD_SESSIONS[k] ?? '';
+  return G.sessions[k]?.key ?? '';
+}
+/** The four-session debug Games before programme 2: a save finished under it keeps its own session names. */
+const OLD_SESSIONS = ['opening', 'swimming', 'finals', 'closing'] as const;
 
 /** Session k's venues as the programme lists them (standing or not). */
 export function programmeVenues(k: number): readonly GamesVenue[] { return (G.sessions[k]?.venues ?? []) as GamesVenue[]; }
@@ -321,21 +326,24 @@ function judgeVenues(world: World, tally: SessionTally): void {
     const site = gamesVenue(world, v);
     if (!site) { tally.lost = true; continue; }
     const ring = ringOfKinds(world, sites.kinds[v], G.jamRing);
-    let crowd = 0, over = 0, gCrowd = 0, gOver = 0;
+    // `city`: the part of `over` the everyday traffic alone puts over capacity (for the result's words only).
+    let crowd = 0, over = 0, city = 0, gCrowd = 0, gOver = 0, gCity = 0;
     for (const i of ring) {
       const c = vol[i];
       if (!(c > 0)) continue;
       const cap = roadCapacity(rc[i]);
       if (!(cap > 0)) continue;
-      crowd += c; over += Math.min(c, Math.max(0, trafficVolume(t, i) - load * cap));
+      const all = trafficVolume(t, i);
+      crowd += c; over += Math.min(c, Math.max(0, all - load * cap)); city += Math.min(c, Math.max(0, all - c - load * cap));
     }
     for (const i of site.gates) {
       const c = vol[i];
       if (!(c > 0)) continue;
-      gCrowd += c; gOver += Math.min(c, Math.max(0, trafficVolume(t, i) - load * GATE_SLACK * roadCapacity(rc[i])));
+      const all = trafficVolume(t, i), L = load * GATE_SLACK * roadCapacity(rc[i]);
+      gCrowd += c; gOver += Math.min(c, Math.max(0, all - L)); gCity += Math.min(c, Math.max(0, all - c - L));
     }
     const n = Math.max(1, site.gates.length);
-    crowd += gCrowd / n; over += gOver / n;
+    crowd += gCrowd / n; over += gOver / n; city += gCity / n;
     // Rule 2, per venue: the share of THIS venue's visitors who walked in from a station lifts at most walkLiftMax of
     // its jam (a station by the pool does nothing for the arena's streets).
     const walkAt = t.rail.eventWalkAt;
@@ -353,6 +361,7 @@ function judgeVenues(world: World, tally: SessionTally): void {
     vt.crowd += crowd;
     vt.jammed += over * (1 - walkLift);
     vt.rawJammed = (vt.rawJammed ?? 0) + over;
+    vt.cityJammed = (vt.cityJammed ?? 0) + city;
     vt.passes++;
     vt.walkSum = (vt.walkSum ?? 0) + (arrived > 0 ? Math.min(1, walked / arrived) : 0);
     vt.seats = cap;
@@ -467,17 +476,20 @@ export function mainNetShare(world: World): number {
   return all > 0 ? most / all : 1;
 }
 
+/** A venue's session: jam (after the walkers' lift), fill, the share who walked in from a station, the jam before the lift, and of that the share the city's everyday traffic alone made (null in a save from before it was kept). */
+export interface VenueStats { jam: number; fill: number; walk: number; rawJam: number; cityJam: number | null }
+
 /**
  * A venue's jam (the share of its crowd's travel jammed, over the session) and fill (against those who wanted to
  * come, less the crowd stranded beyond the last time: seats left empty by cutting the roads).
  */
-export function venueStats(t: SessionTally): Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> {
-  const out: Partial<Record<GamesVenue, { jam: number; fill: number; walk: number; rawJam: number }>> = {};
+export function venueStats(t: SessionTally): Partial<Record<GamesVenue, VenueStats>> {
+  const out: Partial<Record<GamesVenue, VenueStats>> = {};
   const want = t.wanted > 0 && t.seats > 0 ? Math.min(1, t.wanted / t.seats) : 1;
   const lost = extraStranded(t);
   for (const [k, v] of Object.entries(t.venues ?? {})) {
     const filled = v.fillPasses ? (v.fillSum ?? 0) / v.fillPasses : v.fillMax;
-    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, filled / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0 };
+    out[k as GamesVenue] = { jam: v.crowd > 0 ? v.jammed / v.crowd : 0, fill: Math.max(0, Math.min(1, filled / Math.max(1e-9, want)) - lost), walk: v.passes > 0 ? (v.walkSum ?? 0) / v.passes : 0, rawJam: v.crowd > 0 ? (v.rawJammed ?? v.jammed) / v.crowd : 0, cityJam: v.cityJammed !== undefined && (v.rawJammed ?? 0) > 0 ? v.cityJammed / v.rawJammed! : null };
   }
   return out;
 }
@@ -714,6 +726,12 @@ function liftPoints(world: World): { x: number; y: number }[] {
 /** At the end, with a medal: the athletes move out and the village becomes a neighborhood. Called off: it stays empty, for the next bid. */
 function onFinish(world: World, state: BigEventState): void {
   if (state.medal === null) return;
+  // The broadcast rights: paid here, once (finish runs once; a save after it keeps `broadcast` and pays nothing again).
+  if (state.broadcast === undefined) {
+    const sum = Math.round(G.broadcast[state.medal as Medal] * (state.moneyPaid ?? 0));
+    state.broadcast = sum;
+    if (sum > 0) world.budget.money += sum;
+  }
   const n = villageNeeds(world);
   if (n) state.village = { residents: n.residents, upTo: n.upTo };
   openVillage(world);

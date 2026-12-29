@@ -7,7 +7,7 @@ import { deadlineWarning, gamesView, sessionWhy } from '../ui/gamesView';
 import { gamesCardSig } from '../ui/GamesCard';
 import { World } from '../sim/World';
 import { setBigEventDebug, type BigEventState, type SessionTally } from '../sim/bigEvents';
-import { setGamesSplit } from '../sim/games';
+import { gamesSplit, setGamesSplit } from '../sim/games';
 import { BUILDING_GAMES_MONUMENT, BUILDING_ARENA, BUILDING_STADIUM, BUILDING_STATION, BUILDING_VILLAGE, ROAD_STREET } from '../sim/constants';
 import { landWorld } from './pcTestWorld';
 import { t } from '../i18n';
@@ -26,7 +26,8 @@ const tally = (stadium: { crowd: number; jammed: number; fill: number }, medal: 
 });
 const preparing = (): BigEventState => ({ kind: 'games', phase: 'preparing', deadlineTick: 10_000, session: 0, tallies: [], medal: null }) as unknown as BigEventState;
 
-import { eventUi, eventWarning } from '../ui/events';
+import { eventUi, eventWarning, type EventHost } from '../ui/events';
+import { gamesAct } from '../ui/events/games';
 import { serialize, deserialize } from '../persistence/Serializer';
 
 import { setGameSpeed } from '../gameSpeed';
@@ -52,6 +53,21 @@ describe('the Games card', () => {
     expect(sessionWhy(tally({ crowd: 100, jammed: 30, fill: 0.9 }, 'silver')).key).toBe('jam');
     expect(sessionWhy(tally({ crowd: 100, jammed: 5, fill: 0.6 }, 'silver')).key).toBe('fill');
     expect(sessionWhy(tally({ crowd: 100, jammed: 5, fill: 0.9 }, 'gold')).key).toBe('gold');
+  });
+
+  it('says what a jam was made of, once it has happened: the crowd\'s cars, everyone by car, or the city\'s own traffic', () => {
+    const jammed = (walk: number, city: number | undefined) => {
+      const x = tally({ crowd: 100, jammed: 44, fill: 1 }, 'silver');
+      const v = x.venues!.stadium;
+      v.rawJammed = 60; v.walkSum = walk; v.passes = 1;
+      if (city !== undefined) v.cityJammed = city;
+      return sessionWhy(x).text;
+    };
+    const args = { pct: '44%', venue: t('ui.games.venue.stadium'), medal: t('ui.fair.medal.gold'), max: '20%' };
+    expect(jammed(0.6, 3)).toBe(t('ui.games.why.jamCars', { ...args, n: '4' }));   // 4 in 10 by car
+    expect(jammed(0, 0)).toBe(t('ui.games.why.jamAllCars', args));
+    expect(jammed(0.6, 40)).toBe(t('ui.games.why.jamCity', args));   // two thirds of it the city's own traffic
+    expect(jammed(0.6, undefined)).toBe(t('ui.games.why.jam', args));   // a session saved before this was kept
   });
 
   it('in a break: the last medal, why, what is next and the best still possible', () => {
@@ -130,8 +146,16 @@ describe('the Games card', () => {
     expect(split().steps.find((s) => s.on)!.label).toBe('60/40');   // the programme's
     expect(split().venues.map((v) => v.name)).toEqual([t('ui.games.venue.stadium'), t('ui.games.venue.arena')]);
     const before = split().venues[0].lines[0];
-    expect(setGamesSplit(w, 'stadium', 0.8)).toBe(true);
+    // Through the card's own handler, as a click on the phone or the desktop does.
+    const host = { change: (f: () => void) => f() } as unknown as EventHost;
+    const press = (label: string) => gamesAct(w, host, { do: 'split', share: split().steps.find((s) => s.label === label)!.share });
+    press('80/20');
+    expect(gamesSplit(w)).toEqual({ stadium: 0.8, arena: expect.closeTo(0.2, 9) });
     expect(split().venues[0].lines[0]).not.toBe(before);
+    press('35/65');
+    expect(gamesSplit(w).stadium).toBe(0.35);
+    expect(split().steps.find((s) => s.on)!.label).toBe('35/65');
+    expect(setGamesSplit(w, 'stadium', 0.8)).toBe(true);
     w.bigEvent.session = BALANCE.games.sessions.length - 1;
     expect(gamesView(w)!.split).toBeUndefined();   // the closing is at the stadium alone
   });

@@ -212,6 +212,8 @@ export interface BigEventState {
   repeat: boolean;
   /** The Games, done: who moves into the athletes' village (and its full number), read just before it opens. */
   village?: { residents: number; upTo: number };
+  /** The Games: the broadcast rights paid at the end (rewards' `broadcast` × the bid's cash), once; 0 at bronze. */
+  broadcast?: number;
   /** The key of the event's warning already shown as a toast (ui/events/index.ts eventWarning). */
   warned?: string;
   /** Running: the session under way or next, and the tick it starts (it may wait for a stadium game to end). */
@@ -287,6 +289,8 @@ export interface VenueTally {
   walkSum?: number;
   /** The jammed crowd before the walkers' lift (what the jam would be with nobody coming by train). */
   rawJammed?: number;
+  /** The Games: of rawJammed, what the city's everyday traffic alone would have jammed (its streets over capacity with no crowd on them). */
+  cityJammed?: number;
   /** The share of its places filled, summed over the passes at the session's full crowd, and those passes (the fill is their mean: one high pass, after a reload, decides nothing). */
   fillSum?: number;
   fillPasses?: number;
@@ -498,7 +502,9 @@ export function cleanLoadedBigEvent(world: World): void {
   if (!def || (def.debugOnly && !debugOn)) { world.bigEvent = null; return; }   // a debug-only kind saved in debug: dropped for a normal player
   if (e.phase === 'running' && def.keepLoaded && !def.keepLoaded(world, e)) {
     world.budget.money += e.moneyPaid;
-    world.budget.politicalCapital = Math.min(pcCap(world), world.budget.politicalCapital + e.pcPaid);
+    // Back up to the cap, never below what the city holds (a save may be over the cap).
+    const pc = world.budget.politicalCapital;
+    world.budget.politicalCapital = Math.max(pc, Math.min(pcCap(world), pc + e.pcPaid));
     world.bigEvent = null;
     return;
   }
@@ -1039,7 +1045,8 @@ addDoorProvider((world, market, add) => {
   const { roads } = bigEventVenue(world, def);
   const seats = sessionSeats(world, def);
   const shares = def.doorShares?.(world, roads), heads = def.doorHandicaps?.(world, roads);
-  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length), heads?.[k] ?? 0));
+  // The Games' heads steer the crowd between venues; they are not travel, so they leave the reach alone (DoorProvider `steer`).
+  roads.forEach((ri, k) => add(ri, seats * (shares ? shares[k] : 1 / roads.length), heads?.[k] ?? 0, heads !== undefined));
 });
 
 // The market's scale: a session's (× its fanScale) while one is on, else the stadium's (sim/eventDays.ts).
