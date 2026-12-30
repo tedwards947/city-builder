@@ -37,10 +37,10 @@ function strung(p: Painter, x0: number, y0: number, x1: number, y1: number): voi
 function hammock(p: Painter, x: number, y: number, col: string): void {
   p.at(y, () => { for (const d of [-0.1, 0.1]) { p.disc(x + d + 0.008, y, 0.016, 'rgba(28,46,30,0.25)', 0.5); p.rect(x + d - 0.006, y - 0.12, 0.012, 0.12, '#6d4a30'); } p.line([x - 0.1, y - 0.1, x - 0.05, y - 0.055, x + 0.05, y - 0.055, x + 0.1, y - 0.1], col, 0.026); });
 }
-/** Three big letters on a board. */
-function letters(p: Painter, x: number, y: number, which: number): void {
+/** Three big letters on a board, its middle at (x, y + 0.08). */
+export function letters(p: Painter, x: number, y: number, which: number, size = 0.8): void {
   p.at(1.1, () => {
-    const c = p.c, h = 0.115, w = 0.1, W = 0.36; c.save(); c.translate(x, y + 0.08); c.scale(0.8, 0.8); c.translate(-x, -y - 0.08); p.rect(x - W / 2 + 0.01, y + 0.012, W, h + 0.045, 'rgba(24,20,40,0.35)'); p.rect(x - W / 2, y, W, h + 0.045, ['#2f3f6e', '#8e2f45'][which]); p.rect(x - W / 2, y, W, 0.01, '#f3d48a');
+    const c = p.c, h = 0.115, w = 0.1, W = 0.36; c.save(); c.translate(x, y + 0.08); c.scale(size, size); c.translate(-x, -y - 0.08); p.rect(x - W / 2 + 0.01, y + 0.012, W, h + 0.045, 'rgba(24,20,40,0.35)'); p.rect(x - W / 2, y, W, h + 0.045, ['#2f3f6e', '#8e2f45'][which]); p.rect(x - W / 2, y, W, 0.01, '#f3d48a');
     [...LETTERS[which]].forEach((l, k) => {
       const X = x + (k - 1) * 0.112, Y = y + 0.026;
       if (l === 'X') { p.rect(X - w / 2 + 0.006, Y, w - 0.012, 0.024, '#ffe9a8'); p.rect(X - w / 2 + 0.02, Y + h / 2 - 0.013, w - 0.04, 0.024, '#ffe9a8'); p.rect(X - w / 2 + 0.006, Y + h - 0.026, w - 0.012, 0.024, '#ffe9a8'); }
