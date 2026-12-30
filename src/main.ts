@@ -35,7 +35,7 @@ localizeHTML();
 
 import { CommandHistory } from './commands/CommandHistory';
 import { reduceAnimation, setReduceAnimation, SAVER_FPS } from './render/ambient';
-import { advanceDaylight, daylight, dayNight, setDayNight, enableDaylight } from './render/daylight';
+import { advanceDaylight, daylight, dayNight, setDayNight, enableDaylight, startDaylightAt, DAY_SECONDS, DUSK_SECONDS } from './render/daylight';
 import { mountDaylightDebug } from './ui/daylightDebug';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
@@ -1701,6 +1701,7 @@ const debtWatch = newDebtWatch();
 const governor = new FrameGovernor();
 // Day and night (render/daylight.ts): ?debug=true until the owner has played it.
 enableDaylight(DEBUG);
+if (DEBUG) startDaylightAt(DAY_SECONDS - DUSK_SECONDS - 60);   // PREVIEW BRANCH ONLY: a minute of play before sunset, so the owner sees it
 if (DEBUG) mountDaylightDebug(() => { governor.poke(performance.now()); wakeLoop(); });
 /** The light in steps fine enough not to be seen: a map at rest is drawn again only when it has moved one. */
 function lightStep(): number {
