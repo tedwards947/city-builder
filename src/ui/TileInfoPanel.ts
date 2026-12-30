@@ -2,6 +2,7 @@
 // Displays terrain, zone, development level, coverage status, and a clear
 // breakdown of what's blocking the next level of growth.
 
+import { suburbsOn, suburbRead, isNicerHouse } from '../sim/suburbs';
 import { underBars } from './underBars';
 import { abandonCauses, type AbandonCause } from "../sim/abandonCauses";
 import { landmarkKinds, landmarkRow, isLandmarkKind } from '../sim/landmarks';
@@ -1108,6 +1109,11 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       let det = "";
       if (!lot && debug && BALANCE.lots.chancePerDay > 0 && world.lotStreak[i] > 0) {
         det += `<div class="ti-detail">${t("ui.tileInfo.bigLotStreak", {days: Math.min(world.lotStreak[i], BALANCE.lots.streakDays), need: BALANCE.lots.streakDays})}</div>`;
+      }
+      // Suburbs (sim/suburbs.ts; prototype): debug only, English working words until the owner names things.
+      if (debug && suburbsOn()) {
+        const r = suburbRead(world, tx, ty);
+        det += `<div class="ti-detail">${isNicerHouse(world, i) ? "Nicer house. " : ""}${r.suburb ? "Suburb" : "Not a suburb"}: ${Math.round(r.room * 100)}% of the land nearby open (needs ${Math.round(BALANCE.suburbs.room * 100)}%)${r.station ? ", a station close by" : ""}, ${r.shops} shop tiles (${BALANCE.suburbs.shops} push upward), ${r.towers} tower tiles (${BALANCE.suburbs.towers}), ${Math.round(r.together * 100)}% of homes nearby alike (needs ${Math.round(BALANCE.suburbs.together * 100)}%)</div>`;
       }
       det += establishedRow(world, i);
       if (!districtViewOn()) det += districtRow(world, tx, ty);

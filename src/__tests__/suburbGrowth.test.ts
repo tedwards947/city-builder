@@ -5,6 +5,8 @@ import { BALANCE } from '../data/balance';
 import { suburbAt, isNicerHouse, suburbsOn } from '../sim/suburbs';
 import { lotIsHappy, updateLotStreaks } from '../sim/lots';
 import { ZoneGrowthSystem } from '../sim/systems/ZoneGrowthSystem';
+import { CommandHistory } from '../commands/CommandHistory';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
 import { loadCityText, saveCityText } from '../bench/harness';
 import { ZONE_R, ZONE_C, ROAD_STREET, TERRAIN_GRASS, BUILDING_SUBWAY_STATION } from '../sim/constants';
 
@@ -91,6 +93,32 @@ describe('suburb growth rule', () => {
     for (const i of homes) w.lotStreak[i] = 200;
     updateLotStreaks(w);
     expect(homes.map((i) => w.lotStreak[i])).toEqual(homes.map(() => 0));
+  });
+
+  it('a bulldozed nicer house comes back nicer on undo; one rebuilt from empty starts plain', () => {
+    S.enabled = true;
+    passes(600);
+    const i = homes[2], x = i % 64, y = (i - x) / 64;
+    const history = new CommandHistory(w);
+    history.run(new BulldozeCommand(x, y));
+    expect(isNicerHouse(w, i)).toBe(false);
+    history.undo();
+    expect(w.layers.devLevel[i]).toBe(2);
+    expect(isNicerHouse(w, i)).toBe(true);
+    // Cleared and zoned again: it grows from empty, and the old mark is gone by the time it is a level-2 home.
+    w.clearTile(x, y); w.setZone(x, y, ZONE_R);
+    S.enabled = false;
+    for (let k = 0; k < 400 && w.layers.devLevel[i] < 2; k++) passes(1);
+    expect(w.layers.devLevel[i]).toBeGreaterThanOrEqual(2);
+    expect(w.house[i]).toBe(0);
+  });
+
+  it('a home that an event or the tax pushes down a level is no longer a nicer house, and never a marked block', () => {
+    S.enabled = true;
+    passes(600);
+    w.budget.taxLevel = BALANCE.tax.level.max;
+    for (let k = 0; k < 200; k++) { passes(1); for (const i of homes) expect(w.layers.devLevel[i] === 3 && w.house[i] !== 0).toBe(false); }
+    for (const i of homes) expect(isNicerHouse(w, i)).toBe(w.house[i] !== 0 && w.layers.devLevel[i] === 2);
   });
 
   it('the save holds the mark only when a city has one, and gives it back', () => {
