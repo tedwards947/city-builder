@@ -13,7 +13,7 @@ import { markDeveloped } from '../established';
 import { taxExodusChance, feltTax } from '../tax';
 import { runSteps, type Steps } from '../Scheduler';
 import { trafficHeld } from '../TrafficData';
-import { HOUSE_LEVEL, suburbMask, suburbsOn } from '../suburbs';
+import { HOUSE_LEVEL, suburbMask, suburbSteps, suburbsOn } from '../suburbs';
 
 /** How many zoned tiles a step of the growth pass looks at (System.steps). */
 const TILES_A_STEP = 4096;
@@ -69,6 +69,9 @@ export class ZoneGrowthSystem {
 
   /** update() in steps (System.steps): the growth pass pauses every TILES_A_STEP tiles, in the same order with the same rolls. */
   *steps(world: World): Steps {
+    // Suburbs (sim/suburbs.ts; prototype): count them again after a layout change here, in steps, every tick, so
+    // neither the growth pass nor the day's merges (LotMergeSystem, later in the tick) count them all at once.
+    if (suburbsOn()) yield* suburbSteps(world);
     if (world.tick % BALANCE.growth.tickInterval !== 0) return;
     const pass = this._growth(world);
     for (let k = 0; k < pass.count; k += TILES_A_STEP) {

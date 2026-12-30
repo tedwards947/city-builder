@@ -257,7 +257,7 @@ export const en: TranslationSchema = {
       modeFeel: "Feel", modePeople: "People",
       line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
       one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
-      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", food: "Food street", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
       group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
     },
     badge: {
@@ -361,6 +361,21 @@ export const en: TranslationSchema = {
     music: {
       nowPlaying: "Now Playing", none: "None", trackLoading: "Loading…", pickSong: "Pick a song", musicVolume: "Music volume", effectsVolume: "Effects volume", songs: "Songs", loading: "Songs are still loading…",
       styles: { ambient: "Ambient", classical: "Classical", country: "Country", edm: "Electronic", molam: "Molam", tropical: "Tropical House", zydeco: "Zydeco" },
+    },
+    otherTab: {
+      title: "This city was saved in another tab",
+      body: "The save from the other tab has {pop} people, at {time}. Autosave is off here until you choose. Loading that city replaces the one on this screen.",
+      newer: "The other tab runs a newer version of the game. Its save has {pop} people, at {time}. Refresh to get the new version. Autosave is off here.",
+      load: "Load that city",
+      keepCopy: "Keep mine as a copy",
+      refresh: "Refresh",
+      later: "Not now",
+      sign: "Autosave off: saved in another tab",
+      copyName: "Copy from another tab",
+      copiedTitle: "Copy saved",
+      copied: "This tab's city is in save slot {n}.",
+      copyFailed: "The copy couldn't be saved. Nothing has changed.",
+      slotChanged: "Another tab saved this slot since it was listed, so nothing was saved. Check what it holds now, then save again.",
     },
     saveLoad: {
       saveGame: "Save Game",

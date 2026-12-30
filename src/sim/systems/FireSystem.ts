@@ -127,6 +127,7 @@ export class FireSystem {
             // A merged 2×2 lot is one building: gutted, the whole of it comes down to four empty lots.
             const newLevel = world.razeLot(i) ? 0 : Math.max(0, level - b.damageLevels);
             dev[i] = newLevel;
+            world.house[i] = 0;
             if (newLevel === 0) {
               // Burned to the ground: the lot is empty again (ruins included).
               world.layers.abandoned[i] = 0;
