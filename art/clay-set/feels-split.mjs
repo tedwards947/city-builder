@@ -73,11 +73,49 @@ build('res-3-loft-c', HOME, SHOP, 21.4, 34, [202, 146, 78]);
 
 // The second sheet (paid image 2026-12-30): four outlines unlike the lofts and each other. Its glass came back mint: to the lofts' blue.
 const two = sheet('gentrified-sheet-2.png');
+const mint = (c) => {
+  const w = Math.min(1, Math.max(0, (Math.min(c[1], c[2]) - c[0] - 14) / 40)) * (c[1] - c[2] < 34 ? 1 : 0);
+  if (w) for (let i = 0; i < 3; i++) c[i] = c[i] * (1 - 0.75 * w) + [140, 200, 222][i] * ((c[0] + c[1] + c[2]) / 520) * 0.75 * w;
+};
 ['com-3-studio', 'res-3-terrace', 'res-3-stack', 'com-3-gables'].forEach((id, q) => {
-  const px = cell(two, q, (c) => {
-    const w = Math.min(1, Math.max(0, (Math.min(c[1], c[2]) - c[0] - 14) / 40)) * (c[1] - c[2] < 34 ? 1 : 0);
-    if (w) for (let i = 0; i < 3; i++) c[i] = c[i] * (1 - 0.75 * w) + [140, 200, 222][i] * ((c[0] + c[1] + c[2]) / 520) * 0.75 * w;
-  });
+  const px = cell(two, q, mint);
   const rgba = new Uint8Array(S * S * 4); for (let i = 0; i < S * S; i++) { for (let k = 0; k < 3; k++) rgba[i * 4 + k] = Math.max(0, Math.min(255, Math.round(px[i * 3 + k]))); rgba[i * 4 + 3] = 255; }
   writePng(join_(id), { w: S, h: S, rgba });
 });
+
+// The wooden steps were painted 79 wide with little roof, where the buildings beside them are about 50 (owner: narrower).
+// Put together again from the same picture, nothing stretched: five floors still, fewer windows a floor, each step half as
+// deep, and the roof's own floor repeated to make it deeper. Pieces are [x0, x1] and [y0, y1] in sprite px.
+{
+  const from = cell(two, 1, mint), rgba = new Uint8Array(S * S * 4), left = 36, drop = 9;
+  const put = (x, y, [x0, x1], [y0, y1]) => {
+    for (let v = Math.round(y * U); v < Math.round((y + y1 - y0) * U); v++) for (let u = Math.round(x * U); u < Math.round((x + x1 - x0) * U); u++) {
+      const j = (Math.min(S - 1, v + Math.round((y0 - y) * U)) * S + Math.min(S - 1, u + Math.round((x0 - x) * U))) * 3, d = (v * S + u) * 4;
+      for (let k = 0; k < 3; k++) rgba[d + k] = Math.round(from[j + k]); rgba[d + 3] = 255;
+    }
+    return x + x1 - x0;
+  };
+  put(0, 0, [0, 128], [0, 128]);
+  for (let x = 28; x < 101; x += 10) put(x, 0, [16, 26], [0, 128]);   // clear lawn over the old building
+  put(101, 0, [16, 24], [0, 128]); put(108.8, 50, [16, 19.4], [50, 95]);
+  // Its shade, as beside the other buildings.
+  for (let y = Math.round(56 * U); y < 90 * U; y++) for (let x = Math.round(80 * U); x < 112.4 * U; x++) {
+    const X = x / U, Y = y / U, k = 0.27 * Math.min(1, Math.max(0, (Y - 57) / 5)) * Math.min(1, Math.max(0, (90 - (X - 90) * 0.6 - Y) / 3)), d = (y * S + x) * 4;
+    for (let c = 0; c < 3; c++) rgba[d + c] = Math.round(rgba[d + c] * (1 - k));
+  }
+  const floors = [   // rows, pieces across, and the hedge on the step to its right
+    [[32.7, 42.7], [[30, 60]], [60, 72.2]],
+    [[42.7, 52.7], [[30, 52.6], [63, 67.5], [63, 72]], [72, 84.2]],
+    [[52.7, 62.7], [[30, 63.2], [74.8, 84]], [84, 96.2]],
+    [[52.7, 62.7], [[30, 73.6], [79.5, 84]], [95.9, 108.2]],
+    [[72.7, 92.8], [[30, 83.8], [106.8, 108]]],
+  ];
+  floors.forEach(([rows, across, hedge], i) => {
+    const y = 32.7 + i * 10, right = across.reduce((x, piece) => put(x, y, piece, rows), left);
+    if (hedge) put(put(right, y + 2.2, [hedge[0], hedge[0] + 3.1], [34.9 + i * 10, 42.8 + i * 10]), y + 2.2, [hedge[1] - 3.1, hedge[1]], [34.9 + i * 10, 42.8 + i * 10]);
+  });
+  put(left - 0.7, 19.6 - drop, [29.3, 60.8], [19.6, 28.8]);
+  for (let k = 0; k < drop / 0.6; k++) put(left - 0.7, 28.8 - drop + k * 0.6, [29.3, 60.8], [28.8, 29.4]);
+  put(left - 0.7, 28.8, [29.3, 60.8], [28.8, 32.8]);
+  writePng(join_('res-3-terrace'), { w: S, h: S, rgba });
+}
