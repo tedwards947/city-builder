@@ -7,6 +7,9 @@
 //            only the ones that change are painted or rubbed out.
 //   soft     pools of light, blurred, so a few pixels a tile will do; added over the map, brighter as it gets dark.
 //            Near: street lamps and shop fronts. Far out the lamps fade back and each building's own glow takes over.
+//            Each look is one picture, so most zooms lay a single one over the map.
+// While the map is panned, places come into view faster than their lights can be made. A frame does one kind of work, for
+// a moment only, and what is still missing shows a few frames later; a strip around the view is made ready beforehand.
 // By day (sleep) it holds nothing and does nothing.
 
 import type { World } from '../sim/World';
@@ -19,7 +22,7 @@ import { clayArtEpoch, noteSprites } from './clay/ClaySprites';
 import { shapeBox } from './clay/bigBuildings';
 import { shopFront } from './clay/shopFront';
 import { nightDesign, TONES } from './clay/nightDesigns';
-import { chunkLights, lightsSignature, type ChunkLights, type Placed, type SoftLayer } from './nightChunk';
+import { chunkLights, lightsSignature, type ChunkLights, type Placed } from './nightChunk';
 import { eveningTime, EVENING_SECONDS } from './nightClock';
 import { CUT, freeGlows, glowPicture } from './clay/shopGlow';
 import { awakeAt, nightStep } from './clay/shopProps';
@@ -29,10 +32,20 @@ import { noteSettling } from './frameReport';
 const PLOT_ASPECT = 0.905;
 /** Window pictures are made no larger than this (px a tile), and stretched beyond it. */
 const MAX_TILE = 48;
-/** Soft light, px a tile, by layer. */
-const SOFT_TILE: Record<SoftLayer, number> = { street: 6, front: 6, far: 4 };
+/** The soft light seen from near and from far out, and its px a tile. */
+type SoftLook = 'near' | 'far';
+const SOFT_TILE: Record<SoftLook, number> = { near: 6, far: 4 };
+/** How much of the street lamps' light is left from far out. */
+const FAR_LAMPS = 0.28;
 /** Time for making pictures, ms a frame. */
-const BUDGET_MS = 1.2;
+const BUDGET_MS = 0.8;
+/**
+ * Pictures painted on a frame at most. Each is paid for again when the browser hands it to the graphics card, after
+ * this code has returned, so a time budget alone does not see it (panning over a big city: 8 to 15 ms on one frame).
+ */
+const PICTURES = 2;
+/** New lights fade in over this long, ms. */
+const FADE_MS = 260;
 /** Seconds between a chunk's changes; chunks take turns. */
 const STEP = 1.5;
 /** Chunks' lists kept that are off screen, and soft sheets. */
@@ -48,10 +61,10 @@ const FRONTS_FROM = 4;
 
 interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number }
 /** One picture of windows: `at` is the second each of its chunks shows, `made` the list it was painted from. */
-interface Sheet { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; col: number; row: number; parts: Map<number, { at: number; made: number; lit: number }>; seen: number }
+interface Sheet { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; col: number; row: number; parts: Map<number, { at: number; made: number; lit: number }>; seen: number; /** When it first came into view, ms: it fades in from then. */ born: number }
 /** All the window sheets at one size. */
 interface SheetSet { ts: number; n: number; sheets: Map<number, Sheet> }
-interface Soft { canvas: HTMLCanvasElement; layer: SoftLayer; col: number; row: number; parts: Map<number, number>; seen: number }
+interface Soft { canvas: HTMLCanvasElement; layer: SoftLook; col: number; row: number; parts: Map<number, number>; seen: number; born: number }
 
 const glows = new Map<string, HTMLCanvasElement>();
 function glowOf(rgb: string): HTMLCanvasElement {
@@ -81,8 +94,12 @@ export class NightLights {
   private frame = 0;
   private looked = 0;
   private made = 0;
+  /** Something else was made this frame: no more. */
+  private busy = false;
   /** The cars drawn this frame, for their lights. */
   readonly cars = new CarLights();
+  /** Where the map lay when looking ahead last: which way it is being panned. */
+  private at = { x: 0, y: 0, ts: 0 };
   private zoom = { ts: 0, since: 0 };
 
   /** Daylight: let everything go. */
@@ -92,6 +109,8 @@ export class NightLights {
     freeSet(this.shown); freeSet(this.next); this.shown = this.next = null;
     for (const s of this.soft.values()) freeSoft(s);
     freeGlows(); this.cars.free();
+    for (const l of spare.values()) for (const c of l) c.width = c.height = 0;
+    spare.clear();
     this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
   }
 
@@ -120,6 +139,40 @@ export class NightLights {
     };
   }
 
+  private read(world: World, c: Chunk, cx: number, cy: number): void {
+    c.lights = chunkLights(world, cx, cy, this.bigNear(cx, cy), this.low, this.hidden);
+    c.sig = lightsSignature(world, cx, cy); c.stale = false; c.made = ++this.made;
+  }
+
+  /**
+   * With nothing else to do, one thing for the chunks just out of view: a list; and on the side the map is being panned
+   * to, its windows and soft light too, so that they are there when it comes into view.
+   */
+  private ahead(world: World, camera: Camera, [x0, y0, x1, y1]: readonly number[], ts: number, set: SheetSet, e: number, layers: readonly SoftLook[]): void {
+    const { chunkCols, chunkRows } = world.grid, x = camera.worldToScreenX(0), y = camera.worldToScreenY(0), still = this.at.ts !== ts;
+    const dx = still ? 0 : Math.sign(this.at.x - x), dy = still ? 0 : Math.sign(this.at.y - y);
+    this.at = { x, y, ts };
+    for (let cy = Math.max(0, y0 - 1); cy <= Math.min(chunkRows - 1, y1 + 1); cy++) for (let cx = Math.max(0, x0 - 1); cx <= Math.min(chunkCols - 1, x1 + 1); cx++) {
+      if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) continue;
+      const id = cy * chunkCols + cx;
+      let c = this.chunks.get(id);
+      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0 });
+      c.seen = Math.max(c.seen, this.frame - 1);
+      if (c.stale) { this.read(world, c, cx, cy); return; }
+      if (!c.lights || !((dx > 0 && cx > x1) || (dx < 0 && cx < x0) || (dy > 0 && cy > y1) || (dy < 0 && cy < y0))) continue;
+      const sheet = sheetFor(set, cx, cy);
+      if (sheet.parts.get(id)?.made !== c.made) { paintWindows(sheet, set, c.lights, id, c.made, dueAt(e, id), true); return; }
+      for (const layer of layers) {
+        const col = (cx / WIDE) | 0, row = (cy / WIDE) | 0, key = softKey(layer, col, row);
+        let s = this.soft.get(key);
+        if (!s) this.soft.set(key, s = newSoft(layer, col, row));
+        if (s.parts.get(id) === c.made) continue;
+        paintSoft(s, c.lights, cx - col * WIDE, cy - row * WIDE); s.parts.set(id, c.made);
+        return;
+      }
+    }
+  }
+
   /** `low`: the Low buildings view. `faded`: the buildings (by anchor) shown faint because the pointer is behind them. */
   draw(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, dark: number, low: boolean, faded: readonly number[]): void {
     const e = eveningTime();
@@ -134,6 +187,10 @@ export class NightLights {
 
     const ts = TILE_SIZE * camera.zoom, start = performance.now(), frame = ++this.frame, cols = world.grid.chunkCols;
     const over = (): boolean => performance.now() - start > BUDGET_MS;
+    let lists = 0;
+    const touched = new Set<HTMLCanvasElement>();
+    /** Whether there is time left to paint on this picture: another part of one already begun costs little. */
+    const mayPaint = (c: HTMLCanvasElement): boolean => { if (lists > 0 || over() || (touched.size >= PICTURES && !touched.has(c))) return false; touched.add(c); return true; };
     const cx0 = (bounds.x0 / CHUNK_SIZE) | 0, cy0 = (bounds.y0 / CHUNK_SIZE) | 0, cx1 = Math.min(cols - 1, (bounds.x1 / CHUNK_SIZE) | 0), cy1 = Math.min(world.grid.chunkRows - 1, (bounds.y1 / CHUNK_SIZE) | 0);
 
     // 1. The lists. A road, a fire or a power cut marks nothing here: one chunk a frame is looked at, in turn.
@@ -147,9 +204,11 @@ export class NightLights {
       if (k === look && !c.stale && lightsSignature(world, cx, cy) !== c.sig) c.stale = true;
       if (!c.stale) continue;
       if (over()) { late = true; continue; }
-      c.lights = chunkLights(world, cx, cy, this.bigNear(cx, cy), low, this.hidden);
-      c.sig = lightsSignature(world, cx, cy); c.stale = false; c.made = ++this.made;
+      this.read(world, c, cx, cy); lists++;
     }
+
+    // (A list only when there is time for it, and no pictures on a frame that made any, but for the first look at a place.)
+    this.busy = lists > 0;
 
     // 2. The windows, at the size on screen once the zoom has settled; until all of them are ready the old ones are stretched.
     if (ts !== this.zoom.ts) this.zoom = { ts, since: start };
@@ -162,32 +221,35 @@ export class NightLights {
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       const id = cy * cols + cx, c = this.chunks.get(id)!;
       if (!c.lights) { ready = false; continue; }
-      const sheet = sheetFor(target, cx, cy), part = sheet.parts.get(id), due = Math.floor((e + (id * 0.618 % 1) * STEP) / STEP) * STEP;
-      sheet.seen = frame;
+      const sheet = sheetFor(target, cx, cy), part = sheet.parts.get(id), due = dueAt(e, id);
+      sheet.seen = frame; if (target === this.shown) sheet.born ||= start;
       if (part && part.made === c.made && part.at === due) continue;
       const whole = !part || part.made !== c.made || due < part.at || due - part.at > 12;
-      if (whole && over()) { late = true; if (!part) ready = false; continue; }
+      if (whole && !mayPaint(sheet.canvas)) { late = true; if (!part) ready = false; continue; }
       paintWindows(sheet, target, c.lights, id, c.made, due, whole);
     }
-    if (this.next && ready) { freeSet(this.shown); this.shown = this.next; this.next = null; }
+    if (this.next && ready) { freeSet(this.shown); this.shown = this.next; this.next = null; for (const q of this.shown.sheets.values()) q.born = 1; }   // (the same lights at another size: no fade)
 
     // 3. The soft light: only the layers this zoom shows.
     const far = Math.max(0, Math.min(1, (NEAR - ts) / (NEAR - FAR)));
-    const layers = ([['street', 1 - 0.72 * far], ['front', 1 - far], ['far', far]] as const).filter(([, a]) => a > 0);
+    const layers = ([['near', 1 - far], ['far', far]] as const).filter(([, a]) => a > 0);
     for (const [layer] of layers) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-      const id = cy * cols + cx, c = this.chunks.get(id)!, col = (cx / WIDE) | 0, row = (cy / WIDE) | 0, key = (row * 4096 + col) * 3 + LAYERS.indexOf(layer);
+      const id = cy * cols + cx, c = this.chunks.get(id)!, col = (cx / WIDE) | 0, row = (cy / WIDE) | 0, key = softKey(layer, col, row);
       if (!c.lights) continue;
       let s = this.soft.get(key);
-      if (!s) this.soft.set(key, s = { canvas: newCanvas(WIDE * CHUNK_SIZE * SOFT_TILE[layer] + 2), layer, col, row, parts: new Map(), seen: 0 });
-      s.seen = frame;
+      if (!s) this.soft.set(key, s = newSoft(layer, col, row));
+      s.seen = frame; s.born ||= start;
       if (s.parts.get(id) === c.made) continue;
-      if (over()) { late = true; continue; }
+      if (!mayPaint(s.canvas)) { late = true; continue; }
       paintSoft(s, c.lights, cx - col * WIDE, cy - row * WIDE);
       s.parts.set(id, c.made);
     }
-    if (late) noteSettling();
+    this.busy ||= touched.size > 0;
+    if (late) noteSettling(); else if (!this.busy) this.ahead(world, camera, [cx0, cy0, cx1, cy1], ts, target, e, layers.map(([l]) => l));
 
     // 4. Onto the map.
+    let fading = false;
+    const fadeIn = (born: number): number => { const f = Math.min(1, (start - born) / FADE_MS); if (f < 1) fading = true; return Math.max(0, f); };
     const smooth = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation, alpha = ctx.globalAlpha, side = WIDE * CHUNK_SIZE;
     const strength = Math.max(0, Math.min(1, (dark - 0.35) / 0.55));
     if (strength > 0) {
@@ -195,8 +257,7 @@ export class NightLights {
       ctx.globalCompositeOperation = 'lighter';
       for (const [layer, a] of layers) {
         const px = side * SOFT_TILE[layer];
-        ctx.globalAlpha = strength * a;
-        for (const s of this.soft.values()) if (s.seen === frame && s.layer === layer) ctx.drawImage(s.canvas, 1, 1, px, px, camera.worldToScreenX(s.col * side * TILE_SIZE), camera.worldToScreenY(s.row * side * TILE_SIZE), side * ts, side * ts);
+        for (const s of this.soft.values()) if (s.seen === frame && s.layer === layer) { ctx.globalAlpha = strength * a * fadeIn(s.born); ctx.drawImage(s.canvas, 1, 1, px, px, camera.worldToScreenX(s.col * side * TILE_SIZE), camera.worldToScreenY(s.row * side * TILE_SIZE), side * ts, side * ts); }
       }
       ctx.globalCompositeOperation = op;
       ctx.globalAlpha = alpha;
@@ -209,8 +270,12 @@ export class NightLights {
       if (x >= camera.viewportW || y >= camera.viewportH || x + w <= 0 || y + w <= 0) continue;
       let lit = false;
       for (const q of s.parts.values()) if (q.lit > 0) { lit = true; break; }
-      if (lit) ctx.drawImage(s.canvas, x, y, w, w);
+      if (!lit) continue;
+      ctx.globalAlpha = alpha * fadeIn(s.born);
+      ctx.drawImage(s.canvas, x, y, w, w);
     }
+    ctx.globalAlpha = alpha;
+    if (fading) noteSettling();
     if (ts > FRONTS_FROM) this.fronts(ctx, camera, ts, e, [cx0, cy0, cx1, cy1], cols);
     ctx.imageSmoothingEnabled = smooth;
     this.forget(count, frame);
@@ -221,7 +286,7 @@ export class NightLights {
     const was = ctx.globalAlpha, px = ts * (ctx.getTransform().a || 1);
     ctx.imageSmoothingEnabled = true;
     const step = nightStep();
-    let fresh = 1;   // pictures made this frame
+    let fresh = this.busy ? 0 : 1;   // pictures made this frame
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) for (const f of this.chunks.get(cy * cols + cx)?.lights?.fronts ?? []) {
       const g = f.glow, up = g.up, high = g.up + g.down, on = 18 + (f.seed * 0.618 % 1) * 14, T = f.whole ? Math.ceil(ts) : ts;
       if (ts <= g.from || (g.feel === 'nightlife' ? !awakeAt(f.seed, step) : e < on || e > EVENING_SECONDS - 32 + on / 2)) continue;
@@ -249,8 +314,8 @@ export class NightLights {
       for (const [id, v] of map) { if (v.seen === frame) continue; drop(v); map.delete(id); if (map.size <= keep) break; }
     };
     trim(this.chunks, inView + KEEP, () => undefined);
-    trim(this.soft, Math.ceil(inView / (WIDE * WIDE)) * 4 + KEEP_SOFT, freeSoft);
-    if (this.shown) { const per = this.shown.n * this.shown.n; trim(this.shown.sheets, Math.ceil(inView / per) * 2 + 8, (s) => { s.canvas.width = s.canvas.height = 0; }); }
+    trim(this.soft, Math.ceil(inView / (WIDE * WIDE)) * 3 + KEEP_SOFT, freeSoft);
+    if (this.shown) { const per = this.shown.n * this.shown.n; trim(this.shown.sheets, Math.ceil(inView / per) * 2 + 8, (s) => letGo(s.canvas)); }
   }
 
   private bigNear(cx: number, cy: number): Placed[] {
@@ -264,16 +329,35 @@ export class NightLights {
   }
 }
 
-function newCanvas(w: number): HTMLCanvasElement { const c = document.createElement('canvas'); c.width = c.height = w; return c; }
-const LAYERS: readonly SoftLayer[] = ['street', 'front', 'far'];
-function freeSoft(s: Soft): void { s.canvas.width = s.canvas.height = 0; }
+/** Canvases let go of, by size, to use again: a new one costs more than wiping an old one. */
+const spare = new Map<number, HTMLCanvasElement[]>();
+const SPARE = 12;
+function newCanvas(w: number): HTMLCanvasElement {
+  const had = spare.get(w)?.pop();
+  if (had) { had.getContext('2d')!.clearRect(0, 0, w, w); return had; }
+  const c = document.createElement('canvas'); c.width = c.height = w; return c;
+}
+function letGo(c: HTMLCanvasElement): void {
+  let list = spare.get(c.width);
+  if (!list) { freeSpare(); spare.set(c.width, list = []); if (c.width !== SOFT_NEAR && c.width !== SOFT_FAR) sheetSize = c.width; }
+  if (list.length < SPARE) list.push(c); else c.width = c.height = 0;
+}
+/** Window pictures of another zoom are no use any more. */
+function freeSpare(): void { const l = spare.get(sheetSize); if (l) { for (const c of l) c.width = c.height = 0; spare.delete(sheetSize); } }
+const SOFT_NEAR = WIDE * CHUNK_SIZE * SOFT_TILE.near + 2, SOFT_FAR = WIDE * CHUNK_SIZE * SOFT_TILE.far + 2;
+let sheetSize = 0;
+const softKey = (layer: SoftLook, col: number, row: number): number => (row * 4096 + col) * 2 + (layer === 'far' ? 1 : 0);
+/** The second of the evening chunk `id` shows now: chunks change in turns. */
+const dueAt = (e: number, id: number): number => Math.floor((e + (id * 0.618 % 1) * STEP) / STEP) * STEP;
+function newSoft(layer: SoftLook, col: number, row: number): Soft { return { canvas: newCanvas(WIDE * CHUNK_SIZE * SOFT_TILE[layer] + 2), layer, col, row, parts: new Map(), seen: 0, born: 0 }; }
+function freeSoft(s: Soft): void { letGo(s.canvas); }
 function newSet(ts: number): SheetSet { return { ts, n: ts <= FAR_TILE ? WIDE : 1, sheets: new Map() }; }
 function freeSet(s: SheetSet | null): void { if (s) for (const k of s.sheets.values()) k.canvas.width = k.canvas.height = 0; }
 
 function sheetFor(set: SheetSet, cx: number, cy: number): Sheet {
   const col = (cx / set.n) | 0, row = (cy / set.n) | 0, key = row * 4096 + col;
   let s = set.sheets.get(key);
-  if (!s) { const canvas = newCanvas(Math.ceil(set.n * CHUNK_SIZE * set.ts) + 1); set.sheets.set(key, s = { canvas, ctx: canvas.getContext('2d')!, col, row, parts: new Map(), seen: 0 }); }
+  if (!s) { const canvas = newCanvas(Math.ceil(set.n * CHUNK_SIZE * set.ts) + 1); set.sheets.set(key, s = { canvas, ctx: canvas.getContext('2d')!, col, row, parts: new Map(), seen: 0, born: 0 }); }
   return s;
 }
 
@@ -287,18 +371,22 @@ function paintSoft(s: Soft, l: ChunkLights, i: number, j: number): void {
   x.translate(1 + i * n, 1 + j * n);
   x.beginPath(); x.rect(a, b, n + c - a, n + d - b); x.clip();
   x.clearRect(a, b, n + c - a, n + d - b);
-  for (const p of l.ground) {
-    if ('rx' in p) {
-      if (p.layer !== layer) continue;
-      x.globalCompositeOperation = 'lighter';
-      x.globalAlpha = p.strength;
-      x.drawImage(glowOf(p.tint ?? (p.cool ? COOL : WARM)), (p.x - p.rx) * T, (p.y - p.ry) * T, p.rx * 2 * T, p.ry * 2 * T);
-    } else if (layer !== 'far') {
-      x.globalCompositeOperation = 'destination-out';
-      x.globalAlpha = 0.85;
-      x.fillRect(p.x0 * T, p.top * T, (p.x1 - p.x0) * T, (p.bottom - p.top) * T);
+  const pools = (street: boolean, front: boolean, far: boolean, k: number): void => {
+    for (const p of l.ground) {
+      if ('rx' in p) {
+        if (!(p.layer === 'street' ? street : p.layer === 'front' ? front : far)) continue;
+        x.globalCompositeOperation = 'lighter';
+        x.globalAlpha = p.strength * k;
+        x.drawImage(glowOf(p.tint ?? (p.cool ? COOL : WARM)), (p.x - p.rx) * T, (p.y - p.ry) * T, p.rx * 2 * T, p.ry * 2 * T);
+      } else if (!far) {
+        x.globalCompositeOperation = 'destination-out';
+        x.globalAlpha = 0.85;
+        x.fillRect(p.x0 * T, p.top * T, (p.x1 - p.x0) * T, (p.bottom - p.top) * T);
+      }
     }
-  }
+  };
+  if (layer === 'near') pools(true, true, false, 1);
+  else { pools(true, false, false, FAR_LAMPS); pools(false, false, true, 1); }
   x.restore();
 }
 

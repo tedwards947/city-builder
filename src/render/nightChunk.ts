@@ -141,6 +141,16 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   };
   const inside = (x: number, y: number, by: number): boolean => x > ox - by && x < ox + CHUNK_SIZE + by && y > oy - by && y < oy + CHUNK_SIZE + by;
 
+  /** Whether any of a sprite's windows or its light can show in this chunk. */
+  function reaches(s: Placed, d: NonNullable<ReturnType<typeof nightDesign>>, Y: (v: number) => number): boolean {
+    const m = 1.5, front = s.y + s.side;
+    if (s.x > ox + CHUNK_SIZE + m || s.x + s.side < ox - m || front < oy - m - s.side) return false;
+    if (front - s.side <= oy + CHUNK_SIZE + m) return true;
+    let top = Infinity;
+    for (let c = 0; c < 16; c++) if (d.skyline[c] < top) top = d.skyline[c];
+    return Y(top) <= oy + CHUNK_SIZE + m;
+  }
+
   for (let k = steps.length - 1; k >= 0; k--) {
     const s = steps[k], r = (s.at / W) | 0;
     if (r !== row) { row = r; before.set(cover); solidBefore.set(solid); }
@@ -158,19 +168,21 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     const glow = s.glow ?? landmarkGlow(s.id, s.side);
     if (!s.dark && glow) lightFront(s, glow);
     const panes = s.panes ?? d.panes;
-    if (!s.dark && panes.length) {
+    // (Most of what is read lies outside the chunk, there for what it hides: its windows need no look.)
+    if (!s.dark && panes.length && reaches(s, d, Y)) {
       const at = items.length, trees = s.sprite ? gardenTrees(s.sprite, s.variant ?? 0) : [];
       let shown = 0;
+      let floorAt = NaN, floor = 1;
       for (let n = 0; n < panes.length; n++) {
-        const [a, b, w, h] = panes[n][0], gf = s.panes !== undefined || d.ground[n] === 1;
+        const pane = panes[n][0], a = pane[0], b = pane[1], w = pane[2], h = pane[3], gf = s.panes !== undefined || d.ground[n] === 1;
         // Lit rooms gather on the same floors, so a front is not an even sprinkle.
-        const floor = d.use === 'home' ? 1 : 0.35 + 1.3 * draw(s.seed, 5000 + Math.round(b / 5));
+        if (d.use !== 'home' && b !== floorAt) { floorAt = b; floor = 0.35 + 1.3 * draw(s.seed, 5000 + Math.round(b / 5)); }
         // (A shop front is one light, but for the slices behind a tree.)
         const one = !s.panes && n >= d.frontFrom ? d.frontFrom : n;
         if (draw(s.seed, one) >= (one < n || one === d.frontFrom ? 0.92 : gf ? d.groundShare : d.share * floor)) continue;
         const mx = X(a + w / 2), my = Y(b + h * 0.6);
         if (!inside(mx, my, 0.5) || covered(X(a + 1), my) || covered(X(a + w - 1), my)) continue;
-        if (trees.some(([tx0, ty0, tx1, ty1]) => a + w > tx0 && a < tx1 && b + h > ty0 && b < ty1)) continue;
+        if (trees.length && trees.some(([tx0, ty0, tx1, ty1]) => a + w > tx0 && a < tx1 && b + h > ty0 && b < ty1)) continue;
         const use = gf && d.use === 'office' ? 'shop' : d.use, { on, off } = lightHours(d.small || s.panes ? 'house' : use, draw(s.seed + 7919, one), draw(s.seed + 104729, one));
         const tone = d.use === 'home' ? Math.floor(draw(s.seed + 31, n) * 3) : use === 'shop' ? TONE_SHOP : TONE_OFFICE;
         lights.push({ item: at, pane: n, on, off, tone, draw: Math.floor(draw(s.seed + 1299709, n) * 255) });
