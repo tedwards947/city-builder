@@ -67,6 +67,7 @@ import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { DistrictMap, districtViewOn, CHARACTERS, CHARACTER_RGB } from './districtMap';
 import { PeopleView, peopleViewOn } from './peopleView';
+import { peopleMap } from '../sim/people';
 import { feelDesigns, updateFeelLooks } from './clay/feelLook';
 import { districts } from '../sim/districts';
 import { legendPlace, wrapText } from './legendPlace';
@@ -89,7 +90,7 @@ import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
 import { drawPerson, drawWalkers, walkersShow } from './walkers';
 import { gardenPeople } from './clay/suburbProps';
-import { withFeelProps } from './clay/shopProps';
+import { drawMergedFront, nightStep, withFeelProps } from './clay/shopProps';
 import { drawClubLine, drawRiders, drawStreetSide, streetAt, streetPropsShow } from './streetProps';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
@@ -319,6 +320,7 @@ export class CanvasRenderer {
   private _structureLow = false;
   /** Merged lots faded because the pointer is behind them: left out of the standing layer and drawn per frame. */
   private readonly _fadedLots = new Set<number>();
+  private _nightStep = 8;
   private readonly canvas: HTMLCanvasElement;
 
   private _clayEffects: ClayEffect[] = [];
@@ -660,6 +662,11 @@ export class CanvasRenderer {
     const cols = world.grid.chunkCols;
     // ?debug=true: buildings that suit a place's feel. At every zoom: close up they are drawn per tile, not from the cache.
     updateFeelLooks(world, (id) => this.structures.markStale(id));
+    // Nightlife wakes at sunset and goes in at sunrise (clay/shopProps.ts), some lots at each step.
+    if (peopleMap(world) && nightStep() !== this._nightStep) {
+      this._nightStep = nightStep();
+      for (let id = 0; id < world.grid.chunkCols * world.grid.chunkRows; id++) this.structures.markStale(id);
+    }
     if (structured) {
       const epoch = clayArtEpoch() * 4 + wildTreesEpoch();
       if (epoch !== this._structureEpoch || this._lowBuildings !== this._structureLow) {
@@ -803,6 +810,8 @@ export class CanvasRenderer {
               ctx.fillRect(sxi, syi, clayTile, clayTile);
             }
           }
+          // The club's line, on its own forecourt (streetProps.ts).
+          if (people && clay.id.startsWith('com-2-d/') && !clay.id.endsWith('z')) drawClubLine(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
           // Someone out in a suburb garden (clay/suburbProps.ts); the child on the trampoline keeps jumping.
           if (people && fireV === 0) for (const g of gardenPeople(world, i)) {
             const jump = g.pose === 'bounce' ? 0.03 + 0.055 * Math.abs(Math.sin(this._ambientSec * 3.2 + i)) : 0;
@@ -850,7 +859,6 @@ export class CanvasRenderer {
           let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? (cruise && cruiseArms(cruise, i, around)) ?? around, congestion > 8 ? load : 0,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
           if (street) drawStreetSide(ctx, street.back, sxi, syi, ts, dpr);
-          if (street?.back === 'club' && people) drawClubLine(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           if (count > 0) noteMotion(MOTION_FPS);
           // People on its pavements and crossings (render/walkers.ts).
@@ -1193,6 +1201,7 @@ export class CanvasRenderer {
     const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay)));
     if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe);
     else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
+    if (alpha === 1) drawMergedFront(ctx, world, anchor, LOT_SIZE[shape].w, sx, sy + (LOT_SIZE[shape].h - 1) * tile, tile);
   }
 
   /** The game's speed this frame (RenderOptions.speed). */

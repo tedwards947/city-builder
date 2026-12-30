@@ -1,16 +1,18 @@
 // What stands along the pavements where a neighbourhood has a feel of its own (NEIGHBORHOODS_DESIGN.md; owner
 // 2026-12-30, ?debug=true only: no feels, no props). Close up only, from the size at which people show.
-//   nightlife  paving to the shop doors, strings of bulbs, chatting people, food trucks, and the club's line
+// Nightlife sleeps by day (awakeAt): nobody about but those walking by.
+//   nightlife  paving to the shop doors, strings of bulbs, chatting people
 //   hipster    paving, coffee carts, crates of records, bikes, benches, planters, street trees, people on bikes
 //   suburb     street trees, now and then a basketball hoop or an ice cream cart, children on bikes
-// Only on plain straight streets (sim ROAD_STREET), which have a grass verge to stand on; wide roads have none.
+// A little extra on plain straight streets (sim ROAD_STREET), which have a grass verge to stand on; what carries a feel is
+// on the lots themselves, whatever road they face (clay/shopProps.ts). The club's line is drawn here, on the club's lot.
 // Each arrangement is painted once per size (`picture`), so a tile costs one or two drawImages.
 
 import type { World } from '../sim/World';
 import { feelAt } from '../sim/people';
 import { lotDraw } from '../sim/lotLook';
 import { RAIL_GROUND, ROAD_NONE, ROAD_STREET, TERRAIN_WATER, ZONE_C, ZONE_R } from '../sim/constants';
-import { feelDesigns, feelLookAt } from './clay/feelLook';
+import { awakeAt } from './clay/shopProps';
 import { Painter } from './clay/propKit';
 import { clayTreeImage } from './clay/ClaySprites';
 import { drawPerson } from './walkers';
@@ -21,8 +23,8 @@ type Ctx = CanvasRenderingContext2D;
 const FROM = 22, FULL = 32;
 export const streetPropsShow = (ts: number): boolean => ts > FROM;
 
-type Kind = 'n-pave' | 'n-swag' | 'n-planters' | 'n-chat' | 'club' | 'h-swag' | 'h-cart' | 'h-crates' | 'h-bikes' | 'h-bench' | 'h-planters' | 's-hoop' | 's-ice'
-  | 'truck-a' | 'truck-b' | 'chat' | 'tree' | 'tree-autumn' | 'tree-suburb' | 'sides';
+export type Kind = 'n-pave' | 'n-swag' | 'n-planters' | 'n-chat' | 'n-tubs' | 'h-swag' | 'h-cart' | 'h-crates' | 'h-bikes' | 'h-bench' | 'h-planters' | 's-hoop' | 's-ice'
+  | 'chat' | 'tree' | 'tree-autumn' | 'tree-suburb' | 'sides';
 const BACK_H = ['n-swag', 'n-planters', 'n-swag', 'n-chat', 'n-pave'] as const, BACK_HIP = ['h-cart', 'h-crates', 'h-bikes', 'h-bench', 'h-planters', 'h-swag'] as const;
 /** What a street tile has: `back` on the pavement in front of the buildings to its north, `front` on its other side; `riders`: people on bikes pass. */
 export interface Street { back: Kind | null; front: Kind | null; riders: boolean }
@@ -52,17 +54,12 @@ export function streetAt(world: World, tx: number, ty: number): Street | null {
   // Bulbs hang over whole stretches of four tiles, not here and there.
   const hung = hash01((tx >> 2) * 31 + ty * 1009);
   if (at.feel === 'nightlife') {
-    const club = shops && isClub(world, n);
-    return { back: !shops ? null : club ? 'club' : hung < 0.55 ? 'n-swag' : BACK_H[Math.floor(d * BACK_H.length)], front: e < 0.05 ? 'truck-a' : e < 0.1 ? 'truck-b' : e < 0.45 ? 'chat' : null, riders: false };
+    const awake = awakeAt(i);
+    return { back: !shops ? null : hung < 0.55 ? 'n-swag' : !awake ? (d < 0.5 ? 'n-tubs' : 'n-pave') : BACK_H[Math.floor(d * BACK_H.length)], front: awake && e < 0.35 ? 'chat' : null, riders: false };
   }
   if (at.feel === 'hipster') return { back: !shops ? null : hung < 0.35 ? 'h-swag' : BACK_HIP[Math.floor(d * BACK_HIP.length)], front: e < 0.45 ? 'tree' : e < 0.8 ? 'tree-autumn' : null, riders: true };
   return { back: d < 0.05 ? 's-hoop' : d < 0.09 ? 's-ice' : null, front: 'tree-suburb', riders: true };
 }
-/** The club: a level-2 shop showing the design with the big sign (clay/shopProps.ts). */
-const isClub = (world: World, n: number): boolean => {
-  const L = world.layers, d = L.zone[n] === ZONE_C && L.lot[n] === 0 && feelLookAt(world, n) === 'nightlife' ? feelDesigns(world, n) : undefined;
-  return d !== undefined && d[L.visualVariant[n] % d.length] === 'com-2-d';
-};
 
 const PAVE = '#b7b1a4', MUTED = ['#e0785a', '#f0c25a', '#3f8f8a', '#f3e6cc', '#2d4a5e', '#d99aa0'];
 function paint(p: Painter, k: Kind): void {
@@ -70,20 +67,8 @@ function paint(p: Painter, k: Kind): void {
   switch (k) {
     case 'n-pave': pave(); break;
     case 'n-swag': case 'h-swag': pave(); p.swags(0, 1, 0.145, 2); if (k === 'h-swag') p.planter(0.42, 0.05, 0.16, MUTED[2], 1); break;
-    case 'n-planters': pave(); p.planter(0.06, 0.05, 0.16, '#4a3f5e', 0); p.planter(0.78, 0.05, 0.16, '#4a3f5e', 2); p.who(0.5, 0.1, 1, 3); break;
+    case 'n-planters': case 'n-tubs': pave(); p.planter(0.06, 0.05, 0.16, '#4a3f5e', 0); p.planter(0.78, 0.05, 0.16, '#4a3f5e', 2); if (k === 'n-planters') p.who(0.5, 0.1, 1, 3); break;
     case 'n-chat': pave(); p.board(0.14, 0.05, '#2d3a35'); p.who(0.46, 0.1, 0, 2); p.who(0.54, 0.105, 2, 9); p.who(0.62, 0.09, 1, 12); break;
-    case 'club': {
-      pave(); p.at(-0.5, () => { p.rect(0.425, 0, 0.15, 0.13, '#7a2f9c'); p.rect(0.436, 0, 0.128, 0.13, '#a03fc4'); });
-      const rope = (x0: number, x1: number): void => p.at(0.15, () => {
-        const n = Math.max(1, Math.round((x1 - x0) / 0.18)), e = (x1 - x0) / n, c = p.c;
-        for (let i = 0; i <= n; i++) {
-          const x = x0 + e * i;
-          if (i < n) { c.strokeStyle = '#d8344f'; c.lineWidth = 0.013; c.beginPath(); c.moveTo(x, 0.084); c.quadraticCurveTo(x + e / 2, 0.12, x + e, 0.084); c.stroke(); }
-          p.rect(x - 0.005, 0.075, 0.01, 0.075, '#d9b44a'); p.disc(x, 0.073, 0.01, '#f3d678');
-        }
-      });
-      rope(0.02, 0.4); rope(0.6, 0.96); break;
-    }
     case 'h-cart': pave(); p.cart(0.4, 0.13, MUTED[2], 'coffee', 5); p.who(0.33, 0.14, 0, 8); p.who(0.25, 0.145, 0, 1); p.board(0.72, 0.05, '#2d3a35'); break;
     case 'h-crates': pave(); p.crates(0.3, 0.07, MUTED); p.who(0.36, 0.14, 3, 10); p.planter(0.7, 0.05, 0.16, MUTED[0], 1); break;
     case 'h-bikes': pave(); p.bikes(0.2, 0.12, 5, 1); p.planter(0.68, 0.05, 0.16, MUTED[1], 3); break;
@@ -91,7 +76,6 @@ function paint(p: Painter, k: Kind): void {
     case 'h-planters': pave(); p.planter(0.1, 0.05, 0.16, MUTED[0], 2); p.board(0.5, 0.05, MUTED[2]); p.planter(0.74, 0.05, 0.16, MUTED[1], 1); break;
     case 's-hoop': p.hoop(0.6, 0.12); p.who(0.5, 0.15, 0, 4); break;
     case 's-ice': p.cart(0.4, 0.13, '#c75a8a', 'ice', 5); p.who(0.33, 0.14, 0, 11); break;
-    case 'truck-a': case 'truck-b': pave(0.84); p.foodTruck(0.2, 0.955, k === 'truck-a' ? '#2ea39a' : '#e0683a'); for (const [x, y, l] of [[0.33, 0.985, 2], [0.42, 0.99, 7], [0.12, 0.96, 11], [0.7, 0.965, 4]]) p.who(x, y, 3, l); break;
     case 'chat': pave(0.84); p.who(0.3, 0.92, 0, 6); p.who(0.38, 0.925, 2, 14); break;
     case 'tree': p.tree(0.45, 0.95, 'tree', 0.3); break;
     case 'tree-autumn': p.tree(0.45, 0.95, 'tree-autumn', 0.3); break;
@@ -133,9 +117,15 @@ export function drawStreetSide(ctx: Ctx, k: Kind | null, sx: number, sy: number,
 
 /** Seconds between two people let into the club, and the room each takes in the line, in tiles. */
 const LET_IN = 9, PLACE = 0.098, LINE = 11;
-/** The line outside the club whose door is over road tile (tx, ty): it shuffles up each time someone goes in. */
+/**
+ * The line outside the club: it shuffles up each time someone goes in. It stands
+ * on the forecourt of the club at (tx, ty) and of the shops to its west.
+ */
 export function drawClubLine(ctx: Ctx, world: World, tx: number, ty: number, sx: number, sy: number, ts: number, dpr: number, sec: number, moving: boolean): void {
-  let room = 0.3; while (room < LINE * PLACE && straight(world, tx - 1 - Math.floor(room - 0.3), ty)) room += 1;
+  const L = world.layers, W = world.grid.width;
+  const goes = (x: number): boolean => x >= 0 && L.zone[ty * W + x] === ZONE_C && L.devLevel[ty * W + x] > 0 && L.lot[ty * W + x] === 0;
+  let room = 0.3; while (room < LINE * PLACE && goes(tx - 1 - Math.floor(room - 0.3))) room += 1;
+  sy += 0.84 * ts;
   const i = ty * world.grid.width + tx, t = sec / LET_IN + hash01(i), n = Math.floor(t), f = (t - n) * LET_IN, up = Math.min(1, f / 1.2), count = Math.min(LINE, Math.floor(room / PLACE));
   for (let k = count; k >= 0; k--) {
     const who = n + k, step = up < 1 ? 1 + (Math.floor(f * 6) & 1) * 2 : 1;
