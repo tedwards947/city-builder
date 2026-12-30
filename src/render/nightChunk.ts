@@ -12,7 +12,7 @@ import { lotShape } from '../sim/lots';
 import { CLAY_SPRITE_DATA } from './clay/claySpriteData';
 import { dressingTrees, LOOK_NO_POWER, type ClaySprite } from './clay/ClaySprites';
 import { mergedLotSprite, pairSprite } from './clay/bigLots';
-import { nightDesign, TONE_LAMP, TONE_OFFICE, TONE_SHOP } from './clay/nightDesigns';
+import { nightDesign, plainDesign, TONE_LAMP, TONE_OFFICE, TONE_SHOP } from './clay/nightDesigns';
 import { hasWildTree, mergedLotDrawnAt, mergedLotVibe, tileSprite } from './structurePainter';
 import { drawnRoadAt } from './drawnRoads';
 import { FREEWAY_LIFT } from './freewayArt';
@@ -76,7 +76,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     }
     if (hasWildTree(world, i)) { steps.push({ at: i, x: tx, top: ty + 0.12, tree: true }); continue; }
     const s = tileSprite(world, i);
-    if (s) steps.push({ id: s.clay.id, x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant });
+    if (s) steps.push({ id: plainDesign(s.clay.id), x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant });
   }
   if (big.length) { for (const b of big) steps.push({ ...b, dark: b.dark || L.fire[b.seed] > 0 }); steps.sort((a, b) => a.at - b.at); }
 
