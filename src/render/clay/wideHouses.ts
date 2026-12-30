@@ -97,8 +97,8 @@ export function standOf(kind: HouseKind, step: 1 | 2 | 3, v: number): Stand {
   return { foot, mirror, left, door, drive: 81, low };
 }
 
-export function drawWideHouse(p: Painter, kind: HouseKind, step: 1 | 2 | 3, v: number): void {
-  const s = standOf(kind, step, v), k = COLOURS[(v * 5 + kind.length) % COLOURS.length], F = s.foot, q = s.left;
+export function drawWideHouse(p: Painter, kind: HouseKind, step: 1 | 2 | 3, v: number, colours?: Colours): void {
+  const s = standOf(kind, step, v), k = colours ?? COLOURS[(v * 5 + kind.length) % COLOURS.length], F = s.foot, q = s.left;
   p.at(F / 90.5, () => {
     const c = p.c; c.save(); c.scale(0.01, 1 / 90.5);
     const h = new Kit(c, k, s.mirror);
