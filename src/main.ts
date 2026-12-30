@@ -1783,6 +1783,9 @@ function hudChanged(panning: boolean): boolean {
 const PAN_STILL_MS = 100;
 let pannedAt = -Infinity;
 let lastPanAt = 0;
+const viewWas = { x: NaN, y: NaN, zoom: NaN };
+let viewMovedAt = -Infinity;
+const VIEW_MOVING_MS = 200;
 const crashScreen = new CrashScreen();
 const reportText = (err: unknown): string => crashDetails(err, {
   userAgent: navigator.userAgent,
@@ -1856,6 +1859,10 @@ function runFrame(now: number): void {
   const pd = keyPan.direction(performance.now());
   if ((pd.x !== 0 || pd.y !== 0) && !panBlocked()) { const st = panStep(pd, Math.min(0.05, (now - lastPanAt) / 1000)); camera.panBy(-st.x, -st.y); }   // (the loop may have slept: one frame's step at most)
   lastPanAt = now;
+  // While the view moves (a drag, the arrow keys, a zoom), the sim takes a small share of each frame and may run a
+  // little late (Scheduler.gentle); a fifth of a second after it stops, the usual pace again.
+  if (camera.x !== viewWas.x || camera.y !== viewWas.y || camera.zoom !== viewWas.zoom) { viewWas.x = camera.x; viewWas.y = camera.y; viewWas.zoom = camera.zoom; viewMovedAt = now; }
+  state.scheduler.gentle = now - viewMovedAt < VIEW_MOVING_MS;
   // A road edit shows in the traffic within a quarter of a second, even while paused, spread over
   // frames so a burst of edits does not stall the game (TransitSystem.refreshInFrames). Before the
   // tick, so a tick never meets an edit the traffic has not started on (it would settle it whole).

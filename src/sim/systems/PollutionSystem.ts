@@ -13,11 +13,15 @@
 
 import { levelWeight } from '../lots';
 import { World } from '../World';
+import { runSteps, type Steps } from '../Scheduler';
 import { ZONE_I, BUILDING_POWER_PLANT, BUILDING_LARGE_POWER_PLANT, isSeaportKind, TERRAIN_WATER, VEG_NONE } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { ordinanceModifier } from '../ordinances';
 import { FieldBounds, unionRect, growRect } from '../FieldBounds';
 import { freewayNuisanceIfAny } from '../freewayNuisance';
+
+/** Rows of a pass between two pauses of steps(). */
+const ROWS = 64;
 
 export class PollutionSystem {
   // Reuse buffers to avoid per-tick GC pressure.
@@ -26,7 +30,10 @@ export class PollutionSystem {
   // Where pollution is non-zero.
   private readonly live = new FieldBounds();
 
-  update(world: World): void {
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /** update() in steps (System.steps): each pass pauses every ROWS rows. Same order, same numbers. */
+  *steps(world: World): Steps {
     const { width, height } = world.grid;
     const n = width * height;
     const pol = world.layers.pollution;
@@ -70,6 +77,7 @@ export class PollutionSystem {
     }
 
     for (let y = src.y0; y <= src.y1; y++) {
+      if (y > src.y0 && (y - src.y0) % ROWS === 0) yield;
       for (let i = y * width + src.x0, rowEnd = y * width + src.x1; i <= rowEnd; i++) {
         // 1. Decay — multiply by decayRate (faster where there are trees).
         let rate = decayRate;
@@ -89,7 +97,9 @@ export class PollutionSystem {
     // 3. Conserving diffusion (Laplacian step).
     //    Each tile transfers diffusionRate × its value to each neighbour,
     //    and subtracts the same amount — so total pollution only decreases via decay.
+    yield;
     for (let y = src.y0; y <= src.y1; y++) {
+      if (y > src.y0 && (y - src.y0) % ROWS === 0) yield;
       for (let x = src.x0; x <= src.x1; x++) {
         const i = y * width + x;
         if (pol[i] === 0) continue;
@@ -103,7 +113,9 @@ export class PollutionSystem {
       }
     }
 
+    yield;
     for (let y = work.y0; y <= work.y1; y++) {
+      if (y > work.y0 && (y - work.y0) % ROWS === 0) yield;
       for (let x = work.x0; x <= work.x1; x++) {
         const i = y * width + x;
         pol[i] = Math.min(255, Math.max(0, pol[i] + Math.round(diffBuf[i])));
