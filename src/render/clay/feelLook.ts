@@ -21,7 +21,9 @@ import { lotDraw } from '../../sim/lotLook';
 import { BALANCE } from '../../data/balance';
 import { CHUNK_SIZE } from '../../sim/Grid';
 
-const STRONG = 0.75, QUIET = 0.35;
+const STRONG = 0.75;
+/** A food street or a tourist strip is its stalls: too few shops and nothing reads from far out. */
+const STREET = 0.6;
 interface Look { share: number; designs: Readonly<Record<string, readonly string[]>> }
 
 const DETACHED = ['res-1', 'res-1-b', 'res-1-c', 'res-1-d', 'res-1-e'];
@@ -48,14 +50,20 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     house: DETACHED,
     'com-1': ['com-1-b', 'com-1-c'],
   } },
-  food: { share: QUIET, designs: {
+  food: { share: STREET, designs: {
     'res-3': ['res-3-g', 'res-3-d', 'res-3-f-communal'],
     'com-1': ['com-1-b', 'com-1-c', 'com-1-c-green', 'com-1-e', 'com-1-e-communal', 'com-1-communal'],
     'com-2': ['com-2-b', 'com-2-communal', 'com-2-e-communal'],
     'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-j-communal', 'com-3-communal'],
   } },
+  // Mostly the same shops as anywhere, the grander fronts for the hotels and the sights.
+  tourist: { share: STREET, designs: {
+    'com-1': ['com-1-b', 'com-1-c', 'com-1-e'],
+    'com-2': ['com-2-b', 'com-2-c', 'com-2-e'],
+    'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-c-wealthy'],
+  } },
 };
-const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb'), NIGHTLIFE = FEELS.indexOf('nightlife'), HIPSTER = FEELS.indexOf('hipster');
+const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb'), NIGHTLIFE = FEELS.indexOf('nightlife'), HIPSTER = FEELS.indexOf('hipster'), FOOD = FEELS.indexOf('food'), TOURIST = FEELS.indexOf('tourist');
 
 /** The most of a street that may share `n` designs: 1 → 30%, 2 → 50%, 3 → 70%. */
 const roomFor = (n: number): number => 0.1 + 0.2 * n;
@@ -91,7 +99,8 @@ function wanted(world: World, i: number, map: NonNullable<ReturnType<typeof peop
   if (L.lot[i] !== 0) {
     if (L.zone[i] !== ZONE_C) return 0;
     const q = Math.floor(y / S) * map.cols + Math.floor(x / S), f = map.feel[q];
-    return (f === NIGHTLIFE || f === HIPSTER) && lotDraw(i, 1003) < STRONG * (0.6 + 0.4 * map.strength[q] / 255) + (f === now ? KEEP : 0) ? f : 0;
+    const full = f === NIGHTLIFE || f === HIPSTER ? STRONG : f === FOOD || f === TOURIST ? STREET : 0;
+    return full > 0 && lotDraw(i, 1003) < full * (0.6 + 0.4 * map.strength[q] / 255) + (f === now ? KEEP : 0) ? f : 0;
   }
   const house = L.zone[i] === ZONE_R && L.devLevel[i] <= 2 && L.lot[i] === 0;
   if (house && (isNicerHouse(world, i) || map.feel[Math.floor(y / S) * map.cols + Math.floor(x / S)] === SUBURB)) return SUBURB;

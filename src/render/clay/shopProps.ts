@@ -13,11 +13,14 @@ import { dressedPicture, PLOT_ASPECT, type ClaySprite } from './ClaySprites';
 import { feelLookAt } from './feelLook';
 import { withGarden } from './suburbProps';
 import { houseToScale } from './houseScale';
+import { EMBLEMS, balloons, emblem, fairForecourt, foodOpen, lateStep, type FairFeel } from './foodTourProps';
 import { neonLines, paintOver, shade, Painter, type Neon } from './propKit';
 
 /** Dressings per design (each with its own garden plan too). */
 const VARIANTS = 6;
-export type ShopFeel = 'nightlife' | 'hipster';
+export type ShopFeel = 'nightlife' | 'hipster' | FairFeel;
+const isShopFeel = (f: string | null): f is ShopFeel => f === 'nightlife' || f === 'hipster' || f === 'food' || f === 'tourist';
+const isFair = (f: ShopFeel): f is FairFeel => f === 'food' || f === 'tourist';
 
 /** Sprite px (128 px art) to tiles from the lot's corner. */
 export function lotPoint(s: Pick<ClaySprite, 'meta'>, x: number, y: number): [number, number] {
@@ -133,7 +136,7 @@ const GROUND = { nightlife: '#8f86a3', hipster: '#c99a78' }, HOT = ['#d8457a', '
 /** Designs whose own picture fills their front. */
 const FULL = new Set(['com-3-c-wealthy', 'com-3-j-communal', 'com-2-a-wealthy', 'com-2-d']);
 /** What stands along the front of a lot, `w` tiles wide, whatever road it is on. `truck`: the colour of a food truck there, or -1. */
-function forecourt(p: Painter, w: number, feel: ShopFeel, v: number, awake: boolean, truck: number, y0 = 0.86): void {
+function forecourt(p: Painter, w: number, feel: 'nightlife' | 'hipster', v: number, awake: boolean, truck: number, y0 = 0.86): void {
   // Some hipster fronts have a painted pavement, big blocky shapes that show from further out.
   p.at(0.005, () => { if (feel === 'hipster' && v % 3 !== 1) p.mural(0.005, y0, w - 0.01, 0.985 - y0, MUTED, 90 + v, 0.125); else p.paving(0.005, y0, w - 0.01, 0.985 - y0, GROUND[feel], 0.12); });
   const night = feel === 'nightlife', strung = night ? v % 3 !== 2 : v % 2 === 0;
@@ -197,6 +200,12 @@ export const nightStep = (): number => (!daylightEnabled() || !dayNight() ? 8 : 
 export const awakeAt = (i: number): boolean => nightStep() > lotDraw(i, 1302) * 7.99;
 
 const HIP = new Set(['res-3-b', 'res-3-e']);
+/** Whether what stands on tile `i`'s front is open: nightlife from its moment in the sunset, tourists until then. */
+const openAt = (feel: ShopFeel, i: number): boolean => feel === 'nightlife' ? awakeAt(i) : feel === 'food' ? foodOpen(i)
+  : feel !== 'tourist' || !daylightEnabled() || !dayNight() || !awakeAt(i);
+/** Changes when anything a front shows by the clock does: the map's pictures are then looked at again. */
+export const shopStep = (): number => nightStep() + 9 * lateStep();
+
 /** The food truck on tile `i`'s lot, as a colour, or -1: at most one in every 5 × 4 tiles, the next one's another colour. */
 function truckAt(world: World, i: number): number {
   const W = world.grid.width, x = i % W, y = (i - x) / W, bx = Math.floor(x / 5), by = Math.floor(y / 4), pick = Math.floor(lotDraw(by * 4099 + bx, 1303) * 20);
@@ -204,15 +213,15 @@ function truckAt(world: World, i: number): number {
 }
 
 /** 0, or a number that changes with what drawMergedFront draws there. */
-export const mergedFrontCode = (world: World, i: number): number => { const f = world.layers.zone[i] === ZONE_C ? feelLookAt(world, i) : null; return f === 'hipster' ? 1 : f === 'nightlife' ? (awakeAt(i) ? 2 : 3) : 0; };
+export const mergedFrontCode = (world: World, i: number): number => { const f = world.layers.zone[i] === ZONE_C ? feelLookAt(world, i) : null; return !isShopFeel(f) ? 0 : f === 'hipster' ? 1 : f === 'nightlife' ? (openAt(f, i) ? 2 : 3) : f === 'food' ? (openAt(f, i) ? 4 : 5) : (openAt(f, i) ? 6 : 7); };
 
 const fronts = new Map<string, { canvas: HTMLCanvasElement; w: number }>();
 /** The front of the merged lot (anchor `i`, `w` tiles wide), drawn over its picture: (sx, sy) the top-left of its front row, `T` px a tile. */
 export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: number, w: number, sx: number, sy: number, T: number): void {
   if (T < 12 || world.layers.zone[i] !== ZONE_C || world.layers.abandoned[i] !== 0) return;
   const feel = feelLookAt(world, i);
-  if (feel !== 'nightlife' && feel !== 'hipster') return;
-  const v = shopVariant(i), awake = feel === 'hipster' || awakeAt(i), px = T <= 60 ? 64 : 128, key = `${feel}/${w}/${v}/${awake}/${px}`;
+  if (!isShopFeel(feel)) return;
+  const v = shopVariant(i), awake = openAt(feel, i), px = T <= 60 ? 64 : 128, key = `${feel}/${w}/${v}/${awake}/${px}`;
   let f = fronts.get(key);
   if (!f) {
     const canvas = document.createElement('canvas');
@@ -221,7 +230,9 @@ export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: 
     if (!c) return;
     c.setTransform(px, 0, 0, px, 0, px * 0.1);
     const p = new Painter(c, px);
-    forecourt(p, w, feel, v, awake, -1, 0.9); p.paint();
+    if (isFair(feel)) fairForecourt(p, w, feel, v, awake, false);
+    else forecourt(p, w, feel, v, awake, -1, 0.9);
+    p.paint();
     fronts.set(key, f = { canvas, w });
   }
   ctx.drawImage(f.canvas, sx, sy - 0.1 * T, w * T, 1.1 * T);
@@ -229,18 +240,45 @@ export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: 
 const made = new Map<string, ClaySprite>();
 export const shopVariant = (i: number): number => Math.floor(lotDraw(i, 1301) * VARIANTS);
 
+const roofs = new Map<string, number>();
+/** Where the roof of design `s` begins, in tiles from the lot's top (negative above it), read from its own picture. */
+function roofOf(s: ClaySprite): number {
+  const had = roofs.get(s.id);
+  if (had !== undefined) return had;
+  const c = document.createElement('canvas');
+  c.width = s.meta.w; c.height = s.meta.h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  let row = 24;
+  if (x && s.image) {
+    x.drawImage(s.image, 0, 0, s.meta.w, s.meta.h);
+    const d = x.getImageData(s.meta.w >> 1, 0, 1, s.meta.h).data;
+    for (let y = 0; y < s.meta.h; y++) if (d[y * 4 + 3] > 128) { row = y; break; }
+  }
+  const at = lotPoint(s, 64, row)[1];
+  roofs.set(s.id, at);
+  return at;
+}
+
 /** The sprite to draw on tile `i` instead of `clay`: the same building, with what its street gives it. `clay` itself where that is nothing. */
 export function withShopProps(world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined {
   const feel = clay ? feelLookAt(world, i) : null;
   if (!clay || !feel || world.layers.abandoned[i] !== 0) return clay;
   const shop = clay.id.startsWith('com-');
-  if ((!shop && !HIP.has(clay.id)) || (feel !== 'nightlife' && feel !== 'hipster') || (feel === 'nightlife' && !shop)) return clay;
-  const v = shopVariant(i), awake = feel === 'hipster' || awakeAt(i), front = shop && !FULL.has(clay.id), truck = front ? truckAt(world, i) : -1;
-  const key = `${clay.id}/${feel}-${v}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
+  if ((!shop && !HIP.has(clay.id)) || !isShopFeel(feel) || (feel !== 'hipster' && !shop)) return clay;
+  const v = shopVariant(i), awake = openAt(feel, i), front = shop && !FULL.has(clay.id), truck = front ? truckAt(world, i) : -1;
+  const top = feel === 'food' && v % 2 === 0 ? `e${Math.floor(lotDraw(i, 1306) * 4)}` : '';
+  const key = `${clay.id}/${feel}-${v}${truck < 0 ? '' : `t${truck}`}${top}${awake ? '' : 'z'}`, had = made.get(key);
   if (had) return had;
   // Shops are painted on their bare picture: the usual lot's street trees would hide the front.
   const picture = shop ? clay.image : dressedPicture(clay, v);
   const s = picture && paintOver(clay, key.slice(clay.id.length + 1), picture, (p) => {
+    if (isFair(feel)) {
+      // A great loaf or cup on some roofs; the bus where the others have a food truck.
+      if (feel === 'food' && v % 2 === 0) emblem(p, 0.5, roofOf(clay) + 0.07, EMBLEMS[(v / 2 + Math.floor(lotDraw(i, 1306) * 4)) % 4]);
+      if (feel === 'tourist' && v % 2) balloons(p, 0.5, roofOf(clay) + 0.05, v);
+      if (front) fairForecourt(p, 1, feel, v, awake, truck >= 0);
+      return;
+    }
     if (feel === 'nightlife') dressNight(p, clay, v, awake); else dressHipster(p, clay, v);
     if (front) forecourt(p, 1, feel, v, awake, truck);
     else if (shop && clay.id !== 'com-2-d') p.lights(0.03, 0.97, 0.972, BULBS[feel], awake);
