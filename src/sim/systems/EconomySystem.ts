@@ -90,7 +90,7 @@ export class EconomySystem {
     const lmTax = landmarkTax(world, shopIncome, industryIncome);
     income += lmTax;
     // The event's part of shop tax (before the tax level), for the money breakdown's own line.
-    noteEventShopTax(world, (eventShops !== 1 ? (shopTax - cruiseExtra * eventShops) * (1 - 1 / eventShops) + (lmTax - landmarkTax(world, shopBase, industryIncome)) : 0) + cruiseExtra);
+    noteEventShopTax(world, (eventShops !== 1 ? (shopTax - cruiseExtra) * (1 - 1 / eventShops) + (lmTax - landmarkTax(world, shopBase, industryIncome)) : 0) + cruiseExtra);
     population += landmarkResidents(world);
     // The city's tax level scales all tax income (exactly 1 at the neutral level).
     const taxBase = income;

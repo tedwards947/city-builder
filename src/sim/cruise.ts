@@ -10,7 +10,7 @@
 //               (TrafficData.roadClosure): its tiles stay roads and a car entering one pays `closureCost` street
 //               tiles of time. The loop and the drive-in are held: no command, undo or redo may take them away
 //               (bigEvents heldTiles). The crowd is for looks only (cruiseCrowd): no trips, no stadium clock.
-//   THE BONUS   From the start, for `bonusDays`: shops within `reach` tiles of the loop pay `shopBonus` more tax
+//   THE BONUS   While the cars are out and for `bonusDays` after they are back: shops within `reach` tiles of the loop pay `shopBonus` more tax
 //               (EconomySystem). That is all it pays.
 //   WHEN        `repeatDays` after the last one started. Not while a big event (fair, marathon, Games) is running;
 //               and a big event's session waits for a cruise to end, as it waits for a stadium game.
@@ -269,6 +269,14 @@ const ticksPerDay = () => BALANCE.ticksPerDay;
 
 /** Cars are out now. */
 export function cruiseOn(world: World): boolean { return world.cruise?.on === true; }
+/**
+ * Whether a cruise under way has lost its loop: a tile of it is no longer a road a cruise may use (gone, made a
+ * highway, crossed by a track). CommandHistory refuses whatever would do that, as it refuses taking a held tile away.
+ */
+export function cruiseLoopBroken(world: World): boolean {
+  const c = world.cruise;
+  return !!c && c.on && c.tiles.some((i) => !cruiseRoad(world, i));
+}
 
 /** Days until the next cruise may start (0: now, as far as the calendar goes). */
 export function cruiseWaitDays(world: World): number {
@@ -320,6 +328,7 @@ export function cleanLoadedCruise(world: World): void {
   const N = world.grid.width * world.grid.height;
   if (!Array.isArray(c.tiles) || !Number.isFinite(c.start) || c.tiles.some((i) => !Number.isInteger(i) || i < 0 || i >= N)) { world.cruise = null; return; }
   c.on = c.on === true && c.tiles.length > 0;
+  c.start = Math.min(c.start, world.tick);   // never in the future: it would hold the loop, and every big event's session, until then
 }
 
 // ── For the picture (render/clay), read only ──
@@ -357,7 +366,9 @@ const bonusCache = new WeakMap<World, { start: number; edits: number; at: Uint8A
 export function cruiseBonusDays(world: World): number {
   const c = world.cruise;
   if (!c || c.tiles.length === 0) return 0;
-  return Math.max(0, Math.ceil((c.start + C.bonusDays * ticksPerDay() - world.tick) / ticksPerDay()));
+  // From the END of the cruise (the start, while its cars are still out): what the end message says is what is left.
+  if (c.on) return C.bonusDays;
+  return Math.max(0, Math.ceil((c.start + C.ticks + C.bonusDays * ticksPerDay() - world.tick) / ticksPerDay()));
 }
 
 /**
