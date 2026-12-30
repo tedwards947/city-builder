@@ -25,7 +25,7 @@ export function townGlow(id: string): ShopGlow | null {
 
 /** The stalls before the shop drawn as sprite `id`, as boxes in its design's sprite pixels (x0, y0, x1, y1): the glass behind them does not show. */
 export function stallBoxes(id: string): [number, number, number, number][] {
-  const m = /^([^/]+)\/tourist-(\d+)/.exec(id), meta = m && CLAY_SPRITE_DATA[m[1]];
+  const m = /^([^/]+)\/tourist-(\d+)s/.exec(id), meta = m && CLAY_SPRITE_DATA[m[1]];   // `s`: this lot has a stall
   if (!m || !meta || FULL.has(m[1])) return [];
   const plot = meta.right - meta.left + 1, Y = (y: number): number => meta.bottom + 1 - (1 - y) * plot * PLOT_ASPECT;
   return stallsOf(Number(m[2])).map(([x, w]) => [meta.left + x * plot, Y(0.535), meta.left + (x + w) * plot, Y(0.97)]);

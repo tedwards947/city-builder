@@ -208,8 +208,8 @@ describe('hotels and student houses', () => {
   });
 
   it('hides the glass behind a stall, where one stands', () => {
-    expect(stallBoxes('com-3-c/tourist-2z').length).toBe(2);
-    expect(stallBoxes('com-3-c/tourist-5z')).toEqual([]);
+    expect(stallBoxes('com-3-c/tourist-2sz').length).toBe(1);
+    expect(stallBoxes('com-3-c/tourist-2z')).toEqual([]);   // no stall on this lot
     expect(stallBoxes('com-3-c/nightlife-2')).toEqual([]);
   });
 });

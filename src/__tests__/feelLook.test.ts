@@ -4,6 +4,7 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { FEELS, peopleMap, settlePeople } from '../sim/people';
 import { feelDesigns, feelLookAt, feelLookVersion, updateFeelLooks } from '../render/clay/feelLook';
+import { HOTELS } from '../render/clay/tourProps';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 import { ROAD_STREET, TERRAIN_GRASS, ZONE_C, ZONE_R } from '../sim/constants';
 
@@ -98,6 +99,22 @@ describe('designs by feel', () => {
       if (id.includes('loft')) for (const j of [i - 1, i + 1, i - W, i + W]) expect(at.get(j) ?? '').not.toContain('loft');
     }
     expect([...at.values()].filter((id) => id.includes('loft')).length / at.size).toBeLessThan(0.4);
+  });
+
+  it('on a tourist strip one dressed shop in five is a hotel, never two side by side or straight across a street, and no other design takes over', () => {
+    const w = block(FEELS.indexOf('tourist')), W = w.grid.width, L = w.layers, hotels = new Set<number>(), others = new Map<string, number>();
+    days(w, 2);
+    const shops = Array.from(L.zone.keys()).filter((i) => L.zone[i] === ZONE_C && feelDesigns(w, i));   // the ones in the look
+    for (const i of shops) {
+      const d = feelDesigns(w, i)!;
+      if (d.every((id) => HOTELS[id])) hotels.add(i); else { expect(d).toHaveLength(1); expect(HOTELS[d[0]]).toBeUndefined(); others.set(d[0], (others.get(d[0]) ?? 0) + 1); }
+    }
+    expect(hotels.size / shops.length).toBeGreaterThan(0.15);
+    expect(hotels.size / shops.length).toBeLessThan(0.25);
+    // Side by side, corner to corner, and straight across a street of one or two tiles.
+    for (const i of hotels) for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1], [2, 0], [0, 2], [3, 0], [0, 3]]) expect(hotels.has(i + dy * W + dx), `${dx},${dy}`).toBe(false);
+    expect(others.size).toBe(4);
+    expect(Math.max(...others.values()) / shops.length).toBeLessThan(0.27);
   });
 
   it('in a suburb every level 1 or 2 home is a detached house, the same one as it goes up', () => {

@@ -8,8 +8,8 @@ import { FREEWAY_LIFT } from './freewayArt';
 import type { ChunkLights } from './nightChunk';
 import { ROOF_COLS } from './nightChunk';
 
-/** Off unless the page is opened with `?headlights=1`, until panning is smooth and the owner has said yes to them. */
-export const CAR_LIGHTS_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('headlights') === '1';
+/** On; `?headlights=0` on the page address turns them off. They only show where night does (?debug=true). */
+export const CAR_LIGHTS_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('headlights') !== '0';
 /** From this size on, px a tile; fully there a few px later. Smaller, a car is a few pixels and its lights none. */
 export const CAR_LIGHTS_FROM = 20;
 /** How far a beam reaches ahead of the car, and how wide it gets, in tiles. */

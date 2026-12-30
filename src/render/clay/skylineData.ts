@@ -139,7 +139,7 @@ export const SKYLINE_DATA: Record<string, string> = {
   'res-3-loft-b': '/ygmJiYkJCQkJCQmJib//w==',
   'res-3-loft-c': '/ygmJiYmJiYmJiYmJib//w==',
   'res-3-stack': '/ygkJAwMDAwMDAwkJCT//w==',
-  'res-3-terrace': '/ygkJCQkJCQkJCQkJCT//w==',
+  'res-3-terrace': '/ygkJBYWFhYkJCQkJCT//w==',
   'res-3-wealthy': '/ygmJiYYGBgYGBgmJib//w==',
   'res-3': '/ygmJhgYGBgYFBQYJib//w==',
   'school': '/ygmJiYmJiYmJiYmJib//w==',
