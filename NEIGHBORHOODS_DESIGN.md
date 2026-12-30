@@ -48,6 +48,12 @@ A place is a suburb only if there is **room** (at least a third of the land near
 - Don't add logic just to protect cities that exist today (owner). Pick the simplest rule. Tell the PM where it changes an existing city in a way a player would notice.
 - Tension between groups (noise, rising rents) is for later.
 
+## Nightlife (owner, 2026-12-30)
+On the street: a line outside a club, neon, bars, food trucks, and some ambient noise when you zoom in. A dusk glow over nightlife areas is being tried; a real night mode would be its own feature.
+
+## Later
+- **Trouble on busy nights:** nightlife brings a little more crime, and a police station nearby handles it. It comes from the late crowds, never from who lives there. Agreed, but after the first version.
+
 ## Still open
 - How places change over time. The first story: factories close, artists move in, it gets cool, techies follow, land values climb, the artists leave and start again elsewhere. The PM's suggestion is that a player can slow it but not freeze it; not decided.
 - What each feel looks like on the street.
