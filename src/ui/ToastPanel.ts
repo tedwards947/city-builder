@@ -221,12 +221,14 @@ export class ToastPanel {
         this.farmWarned = true;
         this.showToast(t('ui.toast.farmNoRoadTitle'), t('ui.toast.farmNoRoadMsg'), 'warning', tile(p.tx, p.ty));
       }
-      // The first drive-in: its yearly cruise has a card in Requests. Said while the city has held none (a rebuilt drive-in after a cruise says nothing).
-      if (this.world && p.kind === BUILDING_DRIVE_IN && this.world.cruise === null) {
-        this.showToast(t('ui.toast.driveInBuiltTitle'), t('ui.toast.driveInBuiltMsg', { panel: t('ui.toolbar.requests') }), 'info', tile(p.tx, p.ty));
-      }
       if (this.world && residentsOnlyWarning(this.world, p.kind)) {
         this.showToast(t('ui.toast.residentsOnlyTitle'), t('ui.toast.residentsOnlyMsg'), 'warning', tile(p.tx, p.ty));
+      }
+      // The first drive-in: its yearly cruise has a card in Requests. Said while the city has held none (a rebuilt drive-in after a cruise says nothing).
+      // After the warning above and `now`: it answers what the player just did, so on a phone (one toast) it shows at once and the
+      // warning takes its turn after it. `keep`: pushed out by an alert, it comes back.
+      if (this.world && p.kind === BUILDING_DRIVE_IN && this.world.cruise === null) {
+        this.showToast(t('ui.toast.driveInBuiltTitle'), t('ui.toast.driveInBuiltMsg', { panel: t('ui.toolbar.requests') }), 'info', tile(p.tx, p.ty), { now: true, keep: true, full: true });
       }
     };
     this.handlers['eventStarted'] = (p: CityEvents['eventStarted']) => {
@@ -247,7 +249,7 @@ export class ToastPanel {
     // and save "they're off" for when it really begins.
     // The drive-in's car cruise (sim/cruise.ts): out, and back with what the shops get.
     this.handlers['cruiseStart'] = (p: CityEvents['cruiseStart']) => this.showEvent({ title: t('ui.toast.cruiseStartTitle'), message: t('ui.toast.cruiseStartMsg'), type: 'info' }, tile(p.tx, p.ty));
-    this.handlers['cruiseOver'] = (p: CityEvents['cruiseOver']) => this.showEvent({ title: t('ui.toast.cruiseOverTitle'), message: p.shops > 0 ? t('ui.toast.cruiseOverMsg', { shops: p.shops, pct: Math.round(100 * BALANCE.cruise.shopBonus), days: p.days }) : t('ui.toast.cruiseOverNone'), type: 'info' });
+    this.handlers['cruiseOver'] = (p: CityEvents['cruiseOver']) => this.showEvent({ title: t('ui.toast.cruiseOverTitle'), message: p.shops > 0 ? t('ui.toast.cruiseOverMsg', { shops: p.shops, pct: Math.round(100 * BALANCE.cruise.shopBonus), days: p.days }) : t('ui.toast.cruiseOverNone'), type: 'info' }, undefined, { keep: true });   // keep: on a phone a newer info would replace it unseen
     this.handlers['bigEventStarted'] = (p: CityEvents['bigEventStarted']) => {
       const ui = eventUi(p.kind);
       if (!ui) return;
