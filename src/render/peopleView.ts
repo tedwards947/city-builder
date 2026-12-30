@@ -8,12 +8,13 @@ import type { World } from '../sim/World';
 import type { Camera } from './Camera';
 import { FEELS, RESIDENTS, feelClusters, peopleMap, type Feel, type PeopleMap, type Resident } from '../sim/people';
 import { placeLabels } from './districtMap';
+import { DEBUG } from '../debug';
 import { TILE_SIZE } from './Projection';
 import { CJK_SANS } from './canvasFont';
 import { getLocale, t } from '../i18n';
 
 /** The people map and the mix in Inspect are for tuning: only with `?people=1` as well as ?debug=true. */
-export const PEOPLE_MIX_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('people') === '1';
+export const PEOPLE_MIX_ON = DEBUG && typeof location !== 'undefined' && new URLSearchParams(location.search).get('people') === '1';
 export type PeopleMode = 'feel' | 'people';
 export const PEOPLE_VIEW: { mode: PeopleMode } = { mode: 'feel' };
 export const peopleViewOn = (world: World): boolean => peopleMap(world) !== null;
