@@ -1,12 +1,323 @@
-// What glows at night: windows, street lights, headlights, neon (GRAPHICS). Drawn after the night's shade over the
-// map (render/nightShade.ts) and before pins, badges, previews and guides; called only when `dark` > 0.
+// What glows at night: windows, street lamps and the light they throw. Drawn after the night's shade over the map
+// (render/nightShade.ts) and before pins, badges, previews and guides; called only when `dark` > 0.
+//
+// What shines in each 16×16 chunk is a list (render/nightChunk.ts). It is painted on sheets of its own, apart from the
+// map's cached chunks, so a sunset redraws none of those:
+//   windows  at the map's size. Each light has a second it goes on and one it goes off (nightClock.ts), so as time passes
+//            only the ones that change are painted or rubbed out.
+//   soft     pools of light, blurred, so a few pixels a tile will do; added over the map, brighter as it gets dark.
+//            Near: street lamps and shop fronts. Far out the lamps fade back and each building's own glow takes over.
+// By day (sleep) it holds nothing and does nothing.
 
 import type { World } from '../sim/World';
-import type { Camera } from './Camera';
+import type { Camera, TileBounds } from './Camera';
+import { CHUNK_SIZE } from '../sim/Grid';
+import { isLargeBuilding } from '../sim/buildingShapes';
+import { TILE_SIZE } from './Projection';
+import { CLAY_SPRITE_DATA } from './clay/claySpriteData';
+import { clayArtEpoch, noteSprites } from './clay/ClaySprites';
+import { shapeBox } from './clay/bigBuildings';
+import { nightDesign, TONES } from './clay/nightDesigns';
+import { chunkLights, lightsSignature, type ChunkLights, type Placed, type SoftLayer } from './nightChunk';
+import { eveningTime } from './nightClock';
+import { noteSettling } from './frameReport';
 
-export interface TileBounds { x0: number; y0: number; x1: number; y1: number }
+const PLOT_ASPECT = 0.905;
+/** Window pictures are made no larger than this (px a tile), and stretched beyond it. */
+const MAX_TILE = 48;
+/** Soft light, px a tile, by layer. */
+const SOFT_TILE: Record<SoftLayer, number> = { street: 6, front: 6, far: 4 };
+/** Time for making pictures, ms a frame. */
+const BUDGET_MS = 1.2;
+/** Seconds between a chunk's changes; chunks take turns. */
+const STEP = 1.5;
+/** Chunks' lists kept that are off screen, and soft sheets. */
+const KEEP = 160, KEEP_SOFT = 12;
+/** A soft sheet covers this many chunks a side; so does a window sheet up to FAR_TILE px a tile (else one). Few pictures to copy when zoomed out. */
+const WIDE = 4, FAR_TILE = 12;
+/** Windows are painted at a new size once the zoom has held still this long. */
+const SETTLE_MS = 120;
+/** The fade from the near look to the far one, px a tile. */
+const NEAR = 15, FAR = 7;
 
-/** `dark`: 0 to 1, smooth through a sunset (render/daylight.ts). `now`: the frame's time, ms. */
-export function drawNightLights(_ctx: CanvasRenderingContext2D, _world: World, _camera: Camera, _bounds: TileBounds, _dark: number, _now: number): void {
-  // Graphics fills this in.
+interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number }
+/** One picture of windows: `at` is the second each of its chunks shows, `made` the list it was painted from. */
+interface Sheet { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; col: number; row: number; parts: Map<number, { at: number; made: number; lit: number }>; seen: number }
+/** All the window sheets at one size. */
+interface SheetSet { ts: number; n: number; sheets: Map<number, Sheet> }
+interface Soft { canvas: HTMLCanvasElement; layer: SoftLayer; col: number; row: number; parts: Map<number, number>; seen: number }
+
+let glow: { warm: HTMLCanvasElement; cool: HTMLCanvasElement } | null = null;
+function glows(): NonNullable<typeof glow> {
+  if (glow) return glow;
+  const make = (rgb: string): HTMLCanvasElement => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [at, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.035], [1, 0]]) g.addColorStop(at, `rgba(${rgb},${a})`);
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return c;
+  };
+  return (glow = { warm: make('255,158,66'), cool: make('226,206,178') });
+}
+
+export class NightLights {
+  private world: World | null = null;
+  private readonly chunks = new Map<number, Chunk>();
+  /** What is on screen, and the same at another size while it is being painted. */
+  private shown: SheetSet | null = null;
+  private next: SheetSet | null = null;
+  private readonly soft = new Map<number, Soft>();
+  /** Big buildings by anchor: where each put its sprite when last drawn, and the kind and art it was then. */
+  private readonly big = new Map<number, { key: number; placed: Placed | null }>();
+  private hidden: ReadonlySet<number> = new Set();
+  private epoch = -1;
+  private low = false;
+  private frame = 0;
+  private looked = 0;
+  private made = 0;
+  private zoom = { ts: 0, since: 0 };
+
+  /** Daylight: let everything go. */
+  sleep(): void {
+    if (this.world === null) return;
+    this.world = null;
+    freeSet(this.shown); freeSet(this.next); this.shown = this.next = null;
+    for (const s of this.soft.values()) freeSoft(s);
+    this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
+  }
+
+  /** What stands in chunk `id` was drawn again: its lights may have changed. */
+  markStale(id: number): void { const c = this.chunks.get(id); if (c) c.stale = true; }
+
+  /** The chunks a building anchored at `anchor` can show in. */
+  private touch(world: World, anchor: number, x0: number, y0: number, x1: number, y1: number): void {
+    const W = world.grid.width, ax = anchor % W, ay = (anchor - ax) / W;
+    for (let cy = ((ay + y0 - 5) / CHUNK_SIZE) | 0; cy <= (ay + y1 + 2) / CHUNK_SIZE; cy++) for (let cx = ((ax + x0 - 3) / CHUNK_SIZE) | 0; cx <= (ax + x1 + 3) / CHUNK_SIZE; cx++) this.markStale(cy * world.grid.chunkCols + cx);
+  }
+
+  /** Around the drawing of a big building, at night only: learns where its picture goes. Null when that is known. */
+  learn(world: World, anchor: number, kind: number, sx: number, sy: number, ts: number): (() => void) | null {
+    const key = kind * 65536 + (clayArtEpoch() & 65535);
+    if (this.world !== world || this.big.get(anchor)?.key === key) return null;
+    const W = world.grid.width, ax = anchor % W, ay = (anchor - ax) / W, box = shapeBox(kind, world.buildingRotAt(anchor));
+    let placed: Placed | null = null;
+    noteSprites((id, x, y, tile) => {
+      if (!placed && nightDesign(id)) placed = { id, x: ax + (x - sx) / ts, y: ay + (y - sy) / ts, side: tile / ts, at: anchor + box.drawDx + box.drawDy * W, seed: anchor, whole: false, dark: world.layers.abandoned[anchor] !== 0 };
+    });
+    return () => {
+      noteSprites(null);
+      this.big.set(anchor, { key, placed });
+      this.touch(world, anchor, box.minX, box.minY, box.maxX, box.maxY);
+    };
+  }
+
+  /** `low`: the Low buildings view. `faded`: the buildings (by anchor) shown faint because the pointer is behind them. */
+  draw(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, dark: number, low: boolean, faded: readonly number[]): void {
+    const e = eveningTime();
+    if (e < 0) return;
+    if (this.world !== world) { this.sleep(); this.world = world; }
+    const epoch = clayArtEpoch();
+    if (epoch !== this.epoch || low !== this.low) { this.epoch = epoch; this.low = low; for (const c of this.chunks.values()) c.stale = true; }
+    if (faded.length !== this.hidden.size || faded.some((a) => !this.hidden.has(a))) {
+      for (const a of [...faded, ...this.hidden]) if (!this.hidden.has(a) || !faded.includes(a)) this.touch(world, a, 0, 0, 8, 8);
+      this.hidden = new Set(faded);
+    }
+
+    const ts = TILE_SIZE * camera.zoom, start = performance.now(), frame = ++this.frame, cols = world.grid.chunkCols;
+    const over = (): boolean => performance.now() - start > BUDGET_MS;
+    const cx0 = (bounds.x0 / CHUNK_SIZE) | 0, cy0 = (bounds.y0 / CHUNK_SIZE) | 0, cx1 = Math.min(cols - 1, (bounds.x1 / CHUNK_SIZE) | 0), cy1 = Math.min(world.grid.chunkRows - 1, (bounds.y1 / CHUNK_SIZE) | 0);
+
+    // 1. The lists. A road, a fire or a power cut marks nothing here: one chunk a frame is looked at, in turn.
+    let late = false;
+    const count = (cx1 - cx0 + 1) * (cy1 - cy0 + 1), look = this.looked++ % count;
+    for (let cy = cy0, k = 0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++, k++) {
+      const id = cy * cols + cx;
+      let c = this.chunks.get(id);
+      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0 });
+      c.seen = frame;
+      if (k === look && !c.stale && lightsSignature(world, cx, cy) !== c.sig) c.stale = true;
+      if (!c.stale) continue;
+      if (over()) { late = true; continue; }
+      c.lights = chunkLights(world, cx, cy, this.bigNear(cx, cy), low, this.hidden);
+      c.sig = lightsSignature(world, cx, cy); c.stale = false; c.made = ++this.made;
+    }
+
+    // 2. The windows, at the size on screen once the zoom has settled; until all of them are ready the old ones are stretched.
+    if (ts !== this.zoom.ts) this.zoom = { ts, since: start };
+    const size = Math.min(ts, MAX_TILE), settled = start - this.zoom.since >= SETTLE_MS;
+    if (!this.shown) this.shown = newSet(size);
+    if (this.next && this.next.ts !== size) { freeSet(this.next); this.next = null; }
+    if (this.shown.ts !== size) { if (settled) this.next ??= newSet(size); else late = true; }
+    const target = this.next ?? this.shown;
+    let ready = true;
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const id = cy * cols + cx, c = this.chunks.get(id)!;
+      if (!c.lights) { ready = false; continue; }
+      const sheet = sheetFor(target, cx, cy), part = sheet.parts.get(id), due = Math.floor((e + (id * 0.618 % 1) * STEP) / STEP) * STEP;
+      sheet.seen = frame;
+      if (part && part.made === c.made && part.at === due) continue;
+      const whole = !part || part.made !== c.made || due < part.at || due - part.at > 12;
+      if (whole && over()) { late = true; if (!part) ready = false; continue; }
+      paintWindows(sheet, target, c.lights, id, c.made, due, whole);
+    }
+    if (this.next && ready) { freeSet(this.shown); this.shown = this.next; this.next = null; }
+
+    // 3. The soft light: only the layers this zoom shows.
+    const far = Math.max(0, Math.min(1, (NEAR - ts) / (NEAR - FAR)));
+    const layers = ([['street', 1 - 0.72 * far], ['front', 1 - far], ['far', far]] as const).filter(([, a]) => a > 0);
+    for (const [layer] of layers) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const id = cy * cols + cx, c = this.chunks.get(id)!, col = (cx / WIDE) | 0, row = (cy / WIDE) | 0, key = (row * 4096 + col) * 3 + LAYERS.indexOf(layer);
+      if (!c.lights) continue;
+      let s = this.soft.get(key);
+      if (!s) this.soft.set(key, s = { canvas: newCanvas(WIDE * CHUNK_SIZE * SOFT_TILE[layer] + 2), layer, col, row, parts: new Map(), seen: 0 });
+      s.seen = frame;
+      if (s.parts.get(id) === c.made) continue;
+      if (over()) { late = true; continue; }
+      paintSoft(s, c.lights, cx - col * WIDE, cy - row * WIDE);
+      s.parts.set(id, c.made);
+    }
+    if (late) noteSettling();
+
+    // 4. Onto the map.
+    const smooth = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation, alpha = ctx.globalAlpha, side = WIDE * CHUNK_SIZE;
+    const strength = Math.max(0, Math.min(1, (dark - 0.35) / 0.55));
+    if (strength > 0) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [layer, a] of layers) {
+        const px = side * SOFT_TILE[layer];
+        ctx.globalAlpha = strength * a;
+        for (const s of this.soft.values()) if (s.seen === frame && s.layer === layer) ctx.drawImage(s.canvas, 1, 1, px, px, camera.worldToScreenX(s.col * side * TILE_SIZE), camera.worldToScreenY(s.row * side * TILE_SIZE), side * ts, side * ts);
+      }
+      ctx.globalCompositeOperation = op;
+      ctx.globalAlpha = alpha;
+    }
+    const k = ts / this.shown.ts, n = this.shown.n * CHUNK_SIZE * TILE_SIZE;
+    ctx.imageSmoothingEnabled = k !== 1;
+    for (const s of this.shown.sheets.values()) {
+      const x = Math.floor(camera.worldToScreenX(s.col * n)), y = Math.floor(camera.worldToScreenY(s.row * n)), w = s.canvas.width * k;
+      if (x >= camera.viewportW || y >= camera.viewportH || x + w <= 0 || y + w <= 0) continue;
+      let lit = false;
+      for (const q of s.parts.values()) if (q.lit > 0) { lit = true; break; }
+      if (lit) ctx.drawImage(s.canvas, x, y, w, w);
+    }
+    ctx.imageSmoothingEnabled = smooth;
+    this.forget(count, frame);
+  }
+
+  /** Lets go of what has been off screen longest. */
+  private forget(inView: number, frame: number): void {
+    const trim = <T extends { seen: number }>(map: Map<number, T>, keep: number, drop: (v: T) => void): void => {
+      if (map.size <= keep) return;
+      for (const [id, v] of map) { if (v.seen === frame) continue; drop(v); map.delete(id); if (map.size <= keep) break; }
+    };
+    trim(this.chunks, inView + KEEP, () => undefined);
+    trim(this.soft, Math.ceil(inView / (WIDE * WIDE)) * 4 + KEEP_SOFT, freeSoft);
+    if (this.shown) { const per = this.shown.n * this.shown.n; trim(this.shown.sheets, Math.ceil(inView / per) * 2 + 8, (s) => { s.canvas.width = s.canvas.height = 0; }); }
+  }
+
+  private bigNear(cx: number, cy: number): Placed[] {
+    const out: Placed[] = [], world = this.world!, x = cx * CHUNK_SIZE, y = cy * CHUNK_SIZE;
+    for (const b of world.buildings) {
+      if (!isLargeBuilding(b.kind) || b.tx > x + 32 || b.tx < x - 16 || b.ty > y + 32 || b.ty < y - 16) continue;
+      const p = this.big.get(b.ty * world.grid.width + b.tx)?.placed;
+      if (p && p.x < x + CHUNK_SIZE + 2 && p.x + p.side > x - 2 && p.y + p.side > y - 1 && p.y - 5 < y + CHUNK_SIZE + 6) out.push(p);
+    }
+    return out;
+  }
+}
+
+function newCanvas(w: number): HTMLCanvasElement { const c = document.createElement('canvas'); c.width = c.height = w; return c; }
+const LAYERS: readonly SoftLayer[] = ['street', 'front', 'far'];
+function freeSoft(s: Soft): void { s.canvas.width = s.canvas.height = 0; }
+function newSet(ts: number): SheetSet { return { ts, n: ts <= FAR_TILE ? WIDE : 1, sheets: new Map() }; }
+function freeSet(s: SheetSet | null): void { if (s) for (const k of s.sheets.values()) k.canvas.width = k.canvas.height = 0; }
+
+function sheetFor(set: SheetSet, cx: number, cy: number): Sheet {
+  const col = (cx / set.n) | 0, row = (cy / set.n) | 0, key = row * 4096 + col;
+  let s = set.sheets.get(key);
+  if (!s) { const canvas = newCanvas(Math.ceil(set.n * CHUNK_SIZE * set.ts) + 1); set.sheets.set(key, s = { canvas, ctx: canvas.getContext('2d')!, col, row, parts: new Map(), seen: 0 }); }
+  return s;
+}
+
+/** One chunk's part of a soft sheet, painted whole: `i`, `j` its place in the sheet. */
+function paintSoft(s: Soft, l: ChunkLights, i: number, j: number): void {
+  const { layer } = s, T = SOFT_TILE[layer], n = CHUNK_SIZE * T, g = glows();
+  const x = s.canvas.getContext('2d')!;
+  x.save();
+  // The rim outside the sheet is painted too: stretched, its edge pixels blend with it.
+  const a = i === 0 ? -1 : 0, b = j === 0 ? -1 : 0, c = i === WIDE - 1 ? 1 : 0, d = j === WIDE - 1 ? 1 : 0;
+  x.translate(1 + i * n, 1 + j * n);
+  x.beginPath(); x.rect(a, b, n + c - a, n + d - b); x.clip();
+  x.clearRect(a, b, n + c - a, n + d - b);
+  for (const p of l.ground) {
+    if ('rx' in p) {
+      if (p.layer !== layer) continue;
+      x.globalCompositeOperation = 'lighter';
+      x.globalAlpha = p.strength;
+      x.drawImage(p.cool ? g.cool : g.warm, (p.x - p.rx) * T, (p.y - p.ry) * T, p.rx * 2 * T, p.ry * 2 * T);
+    } else if (layer !== 'far') {
+      x.globalCompositeOperation = 'destination-out';
+      x.globalAlpha = 0.85;
+      x.fillRect(p.x0 * T, p.top * T, (p.x1 - p.x0) * T, (p.bottom - p.top) * T);
+    }
+  }
+  x.restore();
+}
+
+/** Brings a chunk's windows to second `to`: only what changed since, or all of them (`whole`). */
+function paintWindows(sheet: Sheet, set: SheetSet, l: ChunkLights, id: number, made: number, to: number, whole: boolean): void {
+  const ts = set.ts, x = sheet.ctx, n = l.item.length, px = Math.round((l.ox - sheet.col * set.n * CHUNK_SIZE) * ts), py = Math.round((l.oy - sheet.row * set.n * CHUNK_SIZE) * ts), w = Math.ceil(CHUNK_SIZE * ts) + (set.n === 1 ? 1 : 0);
+  const part = sheet.parts.get(id) ?? { at: -1, made: 0, lit: 0 };
+  sheet.parts.set(id, part);
+  const from = whole ? -1 : part.at;
+  if (whole) part.lit = 0;
+  part.at = to; part.made = made;
+  if (!whole && !changes(l, from, to)) return;
+  x.save();
+  x.translate(px, py);
+  x.beginPath(); x.rect(0, 0, w, w); x.clip();
+  if (whole) x.clearRect(0, 0, w, w);
+  const org = originOf(l, ts);
+  let tone = -1;
+  for (let q = 0; q < n; q++) {
+    const was = from >= l.on[q] && from < l.off[q], is = to >= l.on[q] && to < l.off[q];
+    if (was === is) continue;
+    part.lit += is ? 1 : -1;
+    if (is && l.tone[q] !== tone) { tone = l.tone[q]; x.fillStyle = TONES[tone]; }
+    if (l.item[q] < 0) {
+      if (ts < 14) continue;   // from further out the pools say it
+      const r = Math.max(1, Math.round(ts * 0.07)), a = Math.round(l.lamps[l.pane[q] * 2] * ts - r / 2), b = Math.round(l.lamps[l.pane[q] * 2 + 1] * ts - r / 2);
+      if (is) x.fillRect(a, b, r, r); else x.clearRect(a, b, r, r);
+      continue;
+    }
+    const o = l.item[q] * 4, L = org[o], T = org[o + 1], kx = org[o + 2], ky = org[o + 3], panes = nightDesign(l.items[l.item[q]].id)!.panes[l.pane[q]];
+    const [, , w0, h0] = panes[0], area = w0 * kx * h0 * ky;
+    // Far out a window is a fraction of a pixel: that share of them shows, a pixel each.
+    if (area < 0.8 && l.draw[q] > area * 380) continue;
+    for (const [a, b, wide, high] of panes) {
+      const xa = Math.round(L + a * kx), ya = Math.round(T + b * ky), xb = Math.max(xa + 1, Math.round(L + (a + wide) * kx)), yb = Math.max(ya + 1, Math.round(T + (b + high) * ky));
+      if (is) x.fillRect(xa, ya, xb - xa, yb - ya); else x.clearRect(xa, ya, xb - xa, yb - ya);
+      if (area < 0.8) break;
+    }
+  }
+  x.restore();
+}
+
+/** Whether any light goes on or off between two seconds. */
+function changes(l: ChunkLights, from: number, to: number): boolean {
+  for (let q = 0; q < l.item.length; q++) if ((from >= l.on[q] && from < l.off[q]) !== (to >= l.on[q] && to < l.off[q])) return true;
+  return false;
+}
+
+/** Per item: its sprite's left and top on the chunk's picture and its pixels per sprite pixel, exactly as drawClaySprite places it. */
+function originOf(l: ChunkLights, ts: number): Float64Array {
+  const out = new Float64Array(l.items.length * 4);
+  l.items.forEach((p, i) => {
+    const m = CLAY_SPRITE_DATA[p.id], plot = m.right - m.left + 1, tile = p.whole ? Math.ceil(ts) : p.side * ts, kx = tile / plot, ky = kx / PLOT_ASPECT;
+    out[i * 4] = Math.floor((p.x - l.ox) * ts) - Math.round(m.left * kx);
+    out[i * 4 + 1] = Math.floor((p.y - l.oy) * ts) - Math.round((m.bottom + 1 - plot * PLOT_ASPECT) * ky);
+    out[i * 4 + 2] = kx; out[i * 4 + 3] = ky;
+  });
+  return out;
 }

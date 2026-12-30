@@ -310,6 +310,7 @@ export function bigClaySprite(kind: number): ClaySprite | undefined {
  * bits) shows it without power.
  */
 export function drawClaySprite(ctx: CanvasRenderingContext2D, s: ClaySprite, sx: number, sy: number, tile: number, variant = 0, look = 0, crisp = false): void {
+  if (spriteNote) spriteNote(s.id, sx, sy, tile);
   const slot = look ? lookSlot(s, variant, look) : dressSlot(s, variant);
   const m = s.meta;
   const plotW = m.right - m.left + 1;
@@ -336,6 +337,22 @@ export function drawClaySprite(ctx: CanvasRenderingContext2D, s: ClaySprite, sx:
   if (!image) return;
   if (!ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = true;
   ctx.drawImage(image, sx - m.left * kx, sy - (m.bottom + 1 - plotH) * ky, m.w * kx, m.h * ky);
+}
+
+/** While set, told of every sprite drawn: how the night's lights learn where a big building puts its picture (render/nightLights.ts). */
+let spriteNote: ((id: string, sx: number, sy: number, tile: number) => void) | null = null;
+export function noteSprites(fn: typeof spriteNote): void { spriteNote = fn; }
+
+/** The garden trees in front of a dressed lot's building, as [x0, y0, x1, y1] boxes of leaves in sprite pixels; none until the lot has been drawn. */
+export function dressingTrees(s: ClaySprite, variant: number): readonly (readonly [number, number, number, number])[] {
+  if (!s.lot) return [];
+  const k = s.meta.w / PLAN_SPACE, out: [number, number, number, number][] = [];
+  for (const p of planLot(s.lot.field, dressingSeed(s.id, variant % CLAY_DRESSING_COUNT), s.vibe === 'gritty').props) {
+    if (p.k !== 'tree') continue;
+    const top = p.y + p.R * 0.35 - p.h * p.base;
+    out.push([(p.x - p.w * 0.42) * k, (top + p.h * 0.06) * k, (p.x + p.w * 0.42) * k, (top + p.h * 0.8) * k]);
+  }
+  return out;
 }
 
 // ── Zoom smoothing ────────────────────────────────────────────────────────────

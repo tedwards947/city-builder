@@ -34,7 +34,7 @@ import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise
 import { LateDraws, OVER_LOTS, drawAround, type Rect } from './lateDraws';
 import { daylight } from './daylight';
 import { drawNightShade } from './nightShade';
-import { drawNightLights } from './nightLights';
+import { NightLights } from './nightLights';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
@@ -314,8 +314,10 @@ export class CanvasRenderer {
       groundTileSize: (w, tx, ty) => this.chunks.tileSizeAt(w, tx, ty), clayTreeMinTile: CLAY_TREE_MIN_TILE,
       low: () => this._lowBuildings, excluded: () => this._fadedLots,
     }),
-    { externalDirty: true, contentBudget: STRUCTURE_REPAINTS_PER_FRAME, capBytes: structureCapBytes(), evictOnZoom: true },
+    { externalDirty: true, contentBudget: STRUCTURE_REPAINTS_PER_FRAME, capBytes: structureCapBytes(), evictOnZoom: true, onPaint: (id) => this.nightLights.markStale(id) },
   );
+  /** What glows at night (render/nightLights.ts); empty by day. */
+  readonly nightLights = new NightLights();
   private _structureEpoch = -1;
   private _structureLow = false;
   /** Merged lots faded because the pointer is behind them: left out of the standing layer and drawn per frame. */
@@ -512,8 +514,10 @@ export class CanvasRenderer {
     const light = daylight();
     if (options.night !== false && overlay === 'none' && !underground && (light.dark > 0 || light.warm > 0)) {
       drawNightShade(ctx, light, cw, ch);
-      if (light.dark > 0) drawNightLights(ctx, world, camera, bounds, light.dark, now);
+      if (light.dark > 0 && ts > STRUCTURE_MAX_TILE) this._updateFadedLots(world);   // else done with the standing layer
+      if (light.dark > 0) this.nightLights.draw(ctx, world, camera, bounds, light.dark, this._lowBuildings, this._fadedBig >= 0 ? [...this._fadedLots, this._fadedBig] : [...this._fadedLots]);
     }
+    if (light.dark <= 0) this.nightLights.sleep();
 
     // 2b. A marathon's course as a bold line (render/marathonRoute.ts), and over its start its board (none until fairStats
     // knows the marathon).
@@ -1071,7 +1075,13 @@ export class CanvasRenderer {
 
   /** A big building as this frame shows it: whole, or faded while the pointer is behind it. */
   private _drawBig(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {
-    if (anchor !== this._fadedBig) { this._drawBigBuilding(ctx, world, camera, anchor, kind, now); return; }
+    if (anchor !== this._fadedBig) {
+      const ax = anchor % world.grid.width, learnt = this.nightLights.learn(world, anchor, kind,
+        Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), Math.floor(camera.worldToScreenY(Projection.tileToWorldY((anchor - ax) / world.grid.width))), camera.zoom * TILE_SIZE);
+      this._drawBigBuilding(ctx, world, camera, anchor, kind, now);
+      learnt?.();
+      return;
+    }
     // Drawn whole on the side first, so its parts (trees, lights, a parked helicopter) do not show through each other.
     const W = world.grid.width, box = shapeBox(kind, world.buildingRotAt(anchor)), ax = anchor % W, ay = (anchor - ax) / W, ts = camera.zoom * TILE_SIZE;
     const x0 = Math.max(0, Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax + box.minX - 1)))), y0 = Math.max(0, Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay + box.minY - RISE_ROWS))));

@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest';
+import { World } from '../sim/World';
+import { ROAD_STREET } from '../sim/constants';
+import { CYCLE_SECONDS, DAY_SECONDS, DUSK_SECONDS } from '../render/daylight';
+import { draw, eveningTime, EVENING_SECONDS, lightHours } from '../render/nightClock';
+import { chunkLights, lightsSignature, type Placed } from '../render/nightChunk';
+import { nightDesign } from '../render/clay/nightDesigns';
+import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
+
+const W = 64;
+const world = (): World => new World(W, W);
+/** A tower on tiles (x, y) to (x + 1, y + 1). */
+const tower = (x: number, y: number, dark = false): Placed => ({ id: 'lots/c-tower-a', x, y, side: 2, at: (y + 1) * W + x, seed: y * W + x, whole: false, dark });
+const windows = (l: ReturnType<typeof chunkLights>, seed: number): number => [...l.item].filter((i) => i >= 0 && l.items[i].seed === seed).length;
+
+describe('when lights are on', () => {
+  it('has no evening by day', () => {
+    expect(eveningTime(0)).toBe(-1);
+    expect(eveningTime(DAY_SECONDS - DUSK_SECONDS - 1)).toBe(-1);
+    expect(eveningTime(DAY_SECONDS - DUSK_SECONDS)).toBe(0);
+    expect(eveningTime(CYCLE_SECONDS - 1)).toBe(EVENING_SECONDS - 1);
+  });
+
+  it('goes on after the sunset has begun and off before the sunrise ends, whatever the draws', () => {
+    for (const use of ['home', 'shop', 'office', 'civic', 'lamp'] as const) for (let k = 0; k < 400; k++) {
+      const { on, off } = lightHours(use, draw(k, 1), draw(k, 2));
+      expect(on).toBeGreaterThan(5);
+      expect(off).toBeGreaterThan(on);
+      expect(off).toBeLessThan(EVENING_SECONDS);
+    }
+  });
+
+  it('sends more homes than shops to bed by the middle of the night', () => {
+    const lit = (use: 'home' | 'shop'): number => { let n = 0; for (let k = 0; k < 1000; k++) if (lightHours(use, 0.5, draw(k, 9)).off > 150) n++; return n; };
+    expect(lit('home')).toBeLessThan(lit('shop') * 0.75);
+  });
+});
+
+describe("a chunk's lights", () => {
+  it('is the same list every time', () => {
+    const w = world(), a = chunkLights(w, 0, 0, [tower(5, 6)], false), b = chunkLights(w, 0, 0, [tower(5, 6)], false);
+    expect(a.item.length).toBeGreaterThan(10);
+    expect(b).toEqual(a);
+  });
+
+  it('lights only a share of a glass tower', () => {
+    const l = chunkLights(world(), 0, 0, [tower(5, 6)], false), all = nightDesign('lots/c-tower-a')!.panes.length;
+    expect(l.item.length).toBeLessThan(all * 0.4);
+  });
+
+  it('hides the windows behind a tower in front, and shows them again when it is faded', () => {
+    const w = world(), back = tower(5, 6), front = tower(5, 8), alone = windows(chunkLights(w, 0, 0, [back], false), back.seed);
+    const both = windows(chunkLights(w, 0, 0, [back, front], false), back.seed);
+    expect(both).toBeLessThan(alone * 0.6);
+    const faded = chunkLights(w, 0, 0, [back, front], false, new Set([front.seed]));
+    expect(windows(faded, back.seed)).toBe(alone);
+    expect(windows(faded, front.seed)).toBe(0);
+  });
+
+  it('keeps a dark or burning building dark', () => {
+    const w = world();
+    expect(chunkLights(w, 0, 0, [tower(5, 6, true)], false).item.length).toBe(0);
+    w.layers.fire[6 * W + 5] = 3;
+    expect(chunkLights(w, 0, 0, [tower(5, 6)], false).item.length).toBe(0);
+  });
+
+  it('puts lamps along a street but not on its crossing, and notices a new road', () => {
+    const w = world(), before = lightsSignature(w, 0, 0);
+    for (let k = 0; k < 16; k++) { w.layers.roadClass[8 * W + k] = ROAD_STREET; w.layers.roadClass[k * W + 8] = ROAD_STREET; }
+    const l = chunkLights(w, 0, 0, [], false);
+    expect(l.lamps.length / 2).toBeGreaterThan(8);
+    for (let k = 0; k < l.lamps.length; k += 2) expect(Math.floor(l.lamps[k]) === 8 && Math.floor(l.lamps[k + 1]) === 8).toBe(false);
+    expect(lightsSignature(w, 0, 0)).not.toBe(before);
+  });
+});
+
+it('knows the skyline of every design', () => {
+  for (const id of Object.keys(CLAY_SPRITE_DATA)) expect(nightDesign(id), id).toBeDefined();
+});
