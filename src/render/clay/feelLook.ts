@@ -40,6 +40,27 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-2': ['com-2-c'],
     'com-3': ['com-3-i', 'com-3-green', 'com-3-communal'],
   } },
+  // Never was anything else: the pale, polished designs.
+  bougie: { share: STRONG, designs: {
+    'res-2': ['res-2-wealthy', 'res-2-d-wealthy'],
+    'res-3': ['res-3-wealthy', 'res-3-d-wealthy', 'res-3-c'],
+    'com-1': ['com-1-b-wealthy', 'com-1-wealthy'],
+    'com-2': ['com-2-a-wealthy', 'com-2-wealthy'],
+    'com-3': ['com-3-wealthy', 'com-3-b', 'com-3-c-wealthy'],
+  } },
+  // The hipster street ten years on: mostly the same brick buildings (twice, so most lots draw them), and a new one among them.
+  gentrified: { share: STRONG, designs: {
+    'res-3': ['res-3-b', 'res-3-b', 'res-3-c'],
+    'com-1': ['com-1-b'],
+    'com-2': ['com-2-c'],
+    'com-3': ['com-3-i', 'com-3-i', 'com-3-f'],
+  } },
+  college: { share: QUIET, designs: {
+    'res-3': ['res-3-b', 'res-3-g'],
+    'com-1': ['com-1-b', 'com-1-e'],
+    'com-2': ['com-2-e', 'com-2-c'],
+    'com-3': ['com-3', 'com-3-communal'],
+  } },
   // Always detached houses (owner, 2026-12-30: no terraces or blocks in a suburb), at levels 1 and 2 and for a nicer house
   // alike, so a lot keeps the same house as it goes up. The garden painted round it shows how nice it is.
   suburb: { share: STRONG, designs: {
@@ -56,6 +77,8 @@ const LOOKS: Partial<Record<Feel, Look>> = {
   } },
 };
 const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb'), NIGHTLIFE = FEELS.indexOf('nightlife'), HIPSTER = FEELS.indexOf('hipster');
+/** Feels a merged shop's front can take. */
+const FRONTS = new Set([NIGHTLIFE, HIPSTER, FEELS.indexOf('bougie'), FEELS.indexOf('gentrified')]);
 
 /** The most of a street that may share `n` designs: 1 → 30%, 2 → 50%, 3 → 70%. */
 const roomFor = (n: number): number => 0.1 + 0.2 * n;
@@ -91,7 +114,7 @@ function wanted(world: World, i: number, map: NonNullable<ReturnType<typeof peop
   if (L.lot[i] !== 0) {
     if (L.zone[i] !== ZONE_C) return 0;
     const q = Math.floor(y / S) * map.cols + Math.floor(x / S), f = map.feel[q];
-    return (f === NIGHTLIFE || f === HIPSTER) && lotDraw(i, 1003) < STRONG * (0.6 + 0.4 * map.strength[q] / 255) + (f === now ? KEEP : 0) ? f : 0;
+    return FRONTS.has(f) && lotDraw(i, 1003) < STRONG * (0.6 + 0.4 * map.strength[q] / 255) + (f === now ? KEEP : 0) ? f : 0;
   }
   const house = L.zone[i] === ZONE_R && L.devLevel[i] <= 2 && L.lot[i] === 0;
   if (house && (isNicerHouse(world, i) || map.feel[Math.floor(y / S) * map.cols + Math.floor(x / S)] === SUBURB)) return SUBURB;
