@@ -84,8 +84,20 @@ describe('designs by feel', () => {
     expect(shops.filter((i) => feelLookAt(w, i) === 'nightlife').length / shops.length).toBeGreaterThan(0.6);
     expect([...shops, ...homes].some((i) => feelDesigns(w, i))).toBe(false);
     expect(homes.some((i) => feelLookAt(w, i))).toBe(false);
-    paintFeel(w, FEELS.indexOf('food')); days(w, 45);   // only nightlife and hipster stand on a merged lot's front
+    paintFeel(w, FEELS.indexOf('college')); days(w, 45);   // a feel with nothing to stand on a merged lot's front
     expect(shops.some((i) => feelLookAt(w, i))).toBe(false);
+  });
+
+  it('on a post-gentrified street no design has its own like nearby, and no two glass-topped ones are neighbours', () => {
+    const w = block(FEELS.indexOf('gentrified')), W = w.grid.width, at = new Map<number, string>();
+    days(w, 2);
+    w.layers.zone.forEach((_, i) => { const d = feelDesigns(w, i); if (d) { expect(d).toHaveLength(1); at.set(i, d[0]); } });
+    expect(at.size).toBeGreaterThan(50);
+    for (const [i, id] of at) {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx || dy) expect(at.get(i + dy * W + dx)).not.toBe(id);
+      if (id.includes('loft')) for (const j of [i - 1, i + 1, i - W, i + W]) expect(at.get(j) ?? '').not.toContain('loft');
+    }
+    expect([...at.values()].filter((id) => id.includes('loft')).length / at.size).toBeLessThan(0.4);
   });
 
   it('in a suburb every level 1 or 2 home is a detached house, the same one as it goes up', () => {
