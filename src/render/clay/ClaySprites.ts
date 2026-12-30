@@ -256,6 +256,9 @@ const BIG_ID: Record<number, string> = {
   [BUILDING_LARGE_SEWAGE_PLANT]: 'sewage-large',
 };
 
+/** A sprite by its id, or undefined until it has loaded. */
+export const claySpriteById = (id: string): ClaySprite | undefined => sprites.get(id);
+
 /** A merged 2×2 lot's clay sprite (public/sprites/clay/lots/<name>.png), or undefined until it has loaded. Draw it with `tile` = two tiles. */
 export function lotClaySprite(name: string): ClaySprite | undefined {
   return sprites.get('lots/' + name);
