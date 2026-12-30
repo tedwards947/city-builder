@@ -48,12 +48,6 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     house: DETACHED,
     'com-1': ['com-1-b', 'com-1-c'],
   } },
-  food: { share: QUIET, designs: {
-    'res-3': ['res-3-g', 'res-3-d', 'res-3-f-communal'],
-    'com-1': ['com-1-b', 'com-1-c', 'com-1-c-green', 'com-1-e', 'com-1-e-communal', 'com-1-communal'],
-    'com-2': ['com-2-b', 'com-2-communal', 'com-2-e-communal'],
-    'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-j-communal', 'com-3-communal'],
-  } },
   // Bougie was always polished: cream stone and red carpets. Post-gentrified shows what it used to be: old brick with
   // new glass beside it. They share no design (the owner found them alike, 2026-12-30).
   bougie: { share: STRONG, designs: {
