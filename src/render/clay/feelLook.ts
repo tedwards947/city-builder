@@ -26,7 +26,7 @@ interface Look { share: number; designs: Readonly<Record<string, readonly string
 
 const DETACHED = ['res-1', 'res-1-b', 'res-1-c', 'res-1-d', 'res-1-e'];
 
-/** By zone and level; 'house' is a suburb's nicer house. Clay sprite ids. A feel not here changes no buildings (yet). */
+/** By zone and level; 'house' is a suburb's nicer house. Clay sprite ids. A feel not here (everyday, industrial) changes no buildings. */
 const LOOKS: Partial<Record<Feel, Look>> = {
   nightlife: { share: STRONG, designs: {
     'res-3': ['res-3-e', 'res-3-b', 'res-3-g'],
@@ -53,6 +53,31 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-1': ['com-1-b', 'com-1-c', 'com-1-c-green', 'com-1-e', 'com-1-e-communal', 'com-1-communal'],
     'com-2': ['com-2-b', 'com-2-communal', 'com-2-e-communal'],
     'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-j-communal', 'com-3-communal'],
+  } },
+  // Bougie was always polished: cream stone and red carpets. Post-gentrified shows what it used to be: old brick with
+  // new glass beside it. They share no design (the owner found them alike, 2026-12-30).
+  bougie: { share: STRONG, designs: {
+    'res-3': ['res-3-wealthy', 'res-3-d-wealthy', 'res-3-d', 'res-3-j'],
+    'com-1': ['com-1-wealthy', 'com-1-b-wealthy'],
+    'com-2': ['com-2-a-wealthy', 'com-2-wealthy'],
+    'com-3': ['com-3-wealthy', 'com-3-c-wealthy'],
+  } },
+  gentrified: { share: STRONG, designs: {
+    'res-3': ['res-3-b', 'res-3-c', 'res-3-e', 'res-3-c-green'],
+    'com-1': ['com-1-b'],
+    'com-2': ['com-2-c'],
+    'com-3': ['com-3-i', 'com-3-f', 'com-3-b', 'com-3-f-green'],
+  } },
+  college: { share: QUIET, designs: {
+    'res-3': ['res-3-b', 'res-3-f', 'res-3-f-communal'],
+    'com-1': ['com-1-b', 'com-1-d', 'com-1-e', 'com-1-e-communal'],
+    'com-2': ['com-2-c', 'com-2-e', 'com-2-e-communal'],
+    'com-3': ['com-3', 'com-3-d', 'com-3-i'],
+  } },
+  tourist: { share: QUIET, designs: {
+    'res-3': ['res-3-d', 'res-3-j'],
+    'com-1': ['com-1', 'com-1-communal', 'com-1-c', 'com-1-d', 'com-1-e', 'com-1-e-communal'],
+    'com-3': ['com-3-c', 'com-3-c-wealthy', 'com-3-g', 'com-3-e', 'com-3-j'],
   } },
 };
 const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb');
