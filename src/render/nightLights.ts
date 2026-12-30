@@ -24,6 +24,7 @@ import { clayArtEpoch, noteSprites } from './clay/ClaySprites';
 import { shapeBox } from './clay/bigBuildings';
 import { shopFront } from './clay/shopFront';
 import { nightDesign, TONES } from './clay/nightDesigns';
+import { drawStreetLights, freeStreetLights, type EventStreets } from './clay/streetLights';
 import { freeVenueGlows, venueGlow } from './clay/venueGlow';
 import { chunkLights, lightsSignature, type ChunkLights, type Placed } from './nightChunk';
 import { eveningTime, EVENING_SECONDS } from './nightClock';
@@ -114,7 +115,7 @@ export class NightLights {
     this.world = null;
     freeSet(this.shown); freeSet(this.next); this.shown = this.next = null;
     for (const s of this.soft.values()) freeSoft(s);
-    freeGlows(); freeVenueGlows(); this.cars.free(); this.coarse.free(); this.last = { x: 0, y: 0, ts: 0, moved: 0 };
+    freeGlows(); freeVenueGlows(); freeStreetLights(); this.cars.free(); this.coarse.free(); this.last = { x: 0, y: 0, ts: 0, moved: 0 };
     for (const l of spare.values()) for (const c of l) c.width = c.height = 0;
     spare.clear();
     this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
@@ -191,7 +192,7 @@ export class NightLights {
   }
 
   /** `low`: the Low buildings view. `faded`: the buildings (by anchor) shown faint because the pointer is behind them. */
-  draw(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, dark: number, low: boolean, faded: readonly number[], now = 0, speed = 1): void {
+  draw(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, dark: number, low: boolean, faded: readonly number[], now = 0, speed = 1, streets: EventStreets | null = null): void {
     const e = eveningTime();
     if (e < 0) return;
     if (this.world !== world) { this.sleep(); this.world = world; }
@@ -333,6 +334,7 @@ export class NightLights {
     }
     ctx.globalAlpha = alpha;
     if (fading) noteSettling();
+    if (streets && strength > 0) drawStreetLights(ctx, streets, X, Y, ts, strength, camera.viewportW, camera.viewportH, (x, y) => this.chunks.get(((y / CHUNK_SIZE) | 0) * cols + ((x / CHUNK_SIZE) | 0))?.lights);
     if (ts > FRONTS_FROM) this.fronts(ctx, camera, ts, e, [cx0, cy0, cx1, cy1], cols, { world, now, speed, strength });
     ctx.imageSmoothingEnabled = smooth;
     this.forget(count, frame);

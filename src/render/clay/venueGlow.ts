@@ -21,7 +21,7 @@ import { DRIVE_IN_META } from './driveInData';
 import { fairLook, wheelTurn, WHEEL_CABINS } from './fairArt';
 import { FAIR_META, FAIR_WHEEL } from './fairData';
 import { gamesLook } from './gamesArt';
-import { stadiumStatus } from './gamesCrowd';
+import { drawFireworksAgain, stadiumStatus } from './gamesCrowd';
 import { PLOT_ASPECT } from './ClaySprites';
 import { POOL_META, POOL_PLACE } from './poolData';
 import { drawVillageFire } from './villageArt';
@@ -78,8 +78,11 @@ function fair(world: World): Lights | null {
     f(329, 320, 390, 370, 0.4);
     f(329, 235, 330, 62, 0.5); f(168, 350, 78, 190, 0.5); f(490, 350, 78, 190, 0.5); f(329, 500, 90, 110, 0.6);
     for (const [x, y] of [[265, 325], [395, 325], [265, 400], [395, 400]] as const) f(x, y, 105, 85, 0.42, WHITE);
-    for (const y of [274, 322, 371]) { f(100, y, 72, 36, 0.6, AMBER); f(552, y, 72, 36, 0.6, AMBER); }
-    f(527, 408, 50, 34, 0.5, AMBER);
+    // Each stall has a lamp under its awning: the counter lit, and a little warm light on who stands at it.
+    for (const [x, ys] of [[77, [289, 338, 386]], [126, [289, 338, 386]], [527, [280, 328, 376, 424]], [577, [289, 338, 386]]] as const) for (const y of ys) {
+      f(x, y + 4, 40, 27, 0.92, AMBER);
+      l.panes.push([X(x - 8), Y(y - 4), 0.17, 0.075, '#ffc566']);
+    }
     // Tents glow from inside.
     f(121, 512, 66, 62, 0.95); f(412, 138, 58, 52, 0.9); f(501, 515, 112, 60, 0.9);
     // Barn doors stand open, lit.
@@ -126,8 +129,8 @@ function stadium(world: World, small: boolean): Lights | null {
   if (!s?.eventToday) return null;
   return kept(small ? 'stadium/small' : 'stadium', (l) => {
     const n = small ? 4 : 6, f = (u: number, v: number, ru: number, rv: number, a: number, tint = WHITE): void => { l.floods.push({ soft: [u * n, (1 - v) * n, ru * n, rv * n], a, tint }); };
-    // The field brightest, the stands a little less, the wall and the forecourt in the light of its own arches.
-    f(0.505, 0.5, 0.34, 0.22, 1); f(0.505, 0.58, 0.47, 0.39, 0.95); f(0.505, 0.27, 0.42, 0.13, 0.6, WARM); f(0.505, 0.06, 0.24, 0.15, 0.7, WARM);
+    // The bowl under its masts (the field has their glow by day too: no more of it here), the wall and the forecourt in the light of its own arches.
+    f(0.505, 0.58, 0.47, 0.39, 0.74); f(0.505, 0.27, 0.42, 0.13, 0.6, WARM); f(0.505, 0.06, 0.24, 0.15, 0.7, WARM);
     for (const [u, v] of [[0.146, 0.975], [0.865, 0.975], [0.129, 0.435], [0.883, 0.435]] as const) for (const [dx, dy] of [[-0.05, 0], [0.05, 0], [-0.05, 0.06], [0.05, 0.06]] as const) l.bulbs.push({ x: u * n + dx, y: (1 - v) * n + dy, col: '#f4f8ff', r: 1.7 });
     for (const u of [0.42, 0.59]) for (const v of [0.03, 0.12]) l.bulbs.push({ x: u * n, y: (1 - v) * n, col: BULB, r: 1.2 });
   });
@@ -198,8 +201,8 @@ function monument(): Lights {
 const VENUES: Record<number, { w: number; d: number; look: (world: World, anchor: number) => Lights | null; live?: (f: VenueFrame, l: Lights, a: number) => void }> = {
   [BUILDING_FAIRGROUND]: { w: 6, d: 6, look: fair, live: wheelLights },
   [BUILDING_DRIVE_IN]: { w: 3, d: 3, look: driveIn, live: filmLight },
-  [BUILDING_STADIUM]: { w: 6, d: 7, look: (w) => stadium(w, false) },
-  [BUILDING_STADIUM_SMALL]: { w: 4, d: 5, look: (w) => stadium(w, true) },
+  [BUILDING_STADIUM]: { w: 6, d: 7, look: (w) => stadium(w, false), live: fireworks },
+  [BUILDING_STADIUM_SMALL]: { w: 4, d: 5, look: (w) => stadium(w, true), live: fireworks },
   [BUILDING_ARENA]: { w: 4, d: 4, look: arena },
   [BUILDING_AQUATICS]: { w: 5, d: 4, look: pool },
   [BUILDING_VILLAGE]: { w: 8, d: 6, look: (w, a) => village(w, BUILDING_VILLAGE, a), live: villageFire },
@@ -252,6 +255,9 @@ function filmLight(f: VenueFrame, _l: Lights, a: number): void {
   if (spill) mix(f.ctx, on, 'color-dodge', () => { f.ctx.drawImage(spill, f.L - 0.2 * f.tile, f.T - 0.2 * f.tile, 3.4 * f.tile, 2.4 * f.tile); });
   mix(f.ctx, on, 'source-over', () => { drawFilm(f.ctx, f.L, f.T, f.tile); });
 }
+
+/** The opening's and the closing's fireworks, over the dark. */
+function fireworks(f: VenueFrame, _l: Lights, a: number): void { mix(f.ctx, a, 'source-over', () => { drawFireworksAgain(f.ctx); }); }
 
 function villageFire(f: VenueFrame, l: Lights, a: number): void {
   if (l.key === 'village/games') mix(f.ctx, a, 'source-over', () => { drawVillageFire(f.ctx, f.L, f.T, f.tile, f.now, f.speed); });

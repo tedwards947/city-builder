@@ -79,8 +79,15 @@ function fullness(t: CourseTile, crowd: number, finish: number): number {
   return crowd <= 0.02 ? 0 : Math.max(1, Math.round(3 * near * Math.min(1, crowd * 1.15)));
 }
 
+/** Whether pennants hang over course tile `k`, `finish` tiles from the finish (−1: no one place), `at` the arch's tile. */
+export const hasPennants = (t: CourseTile, k: number, finish: number, at: number): boolean =>
+  (k % 5 === 2 || (finish > 0 && finish < 6 && finish % 2 === 0)) && k !== at && t.corner > 0 && (t.from + 2) % 4 === t.to;
+/** The poles they hang between, in tiles. */
+export const pennantPoles = (t: CourseTile): [Spot, Spot] => { const hw = ROAD_WIDTH[t.cls] / 2 + 0.03; return [courseAt(t.from, t.to, 0.5, hw), courseAt(t.from, t.to, 0.5, -hw)]; };
+type Spot = { x: number; y: number };
+
 function still(t: CourseTile, k: number, crowd: number, cheer: number, size: number, wave: boolean, finish: number, at: number): Still {
-  const full = fullness(t, crowd, finish), look = k % 4, strings = (k % 5 === 2 || (finish > 0 && finish < 6 && finish % 2 === 0)) && k !== at && t.corner > 0 && (t.from + 2) % 4 === t.to ? 1 : 0;
+  const full = fullness(t, crowd, finish), look = k % 4, strings = hasPennants(t, k, finish, at) ? 1 : 0;
   const key = [t.from, t.to, t.cls, t.arms.map((a) => (a === ROAD_NONE ? 0 : 1)).join(''), full, look, full ? cheer : 0, strings, size, wave ? 1 : 0].join();
   let s = stills.get(key);
   if (s) { stills.delete(key); stills.set(key, s); return s; }
@@ -111,15 +118,12 @@ function still(t: CourseTile, k: number, crowd: number, cheer: number, size: num
     }
     items.sort((a, b) => a.y - b.y);
     for (const i of items) i.draw(i.front ? o : u);
-    if (strings) bunting(o, t, ROAD_WIDTH[t.cls] / 2, size);
+    if (strings) pennants(o, ...pennantPoles(t), size);
   }
   stills.set(key, s);
   if (stills.size > 260) stills.delete(stills.keys().next().value!);
   return s;
 }
-
-/** A string of pennants over the road between two poles. */
-function bunting(c: Ctx, t: CourseTile, hw: number, T: number): void { pennants(c, courseAt(t.from, t.to, 0.5, hw + 0.03), courseAt(t.from, t.to, 0.5, -hw - 0.03), T); }
 
 /** A string of pennants between poles standing at `a` and `b` (in tiles). */
 export function pennants(c: Ctx, a: { x: number; y: number }, b: { x: number; y: number }, T: number): void {
@@ -195,7 +199,7 @@ function runnersOn(c: Course, k: number, sec: number, share: number): number {
 /** The race as it stands this frame. */
 export interface RaceDay { course: Course; wave: boolean; crowd: number; sec: number; tile: number; dpr: number }
 
-const alphaOf = (tile: number): number => Math.max(0, Math.min(1, (tile - RACE_FROM) / (RACE_FULL - RACE_FROM)));
+export const alphaOf = (tile: number): number => Math.max(0, Math.min(1, (tile - RACE_FROM) / (RACE_FULL - RACE_FROM)));
 /** Whether race day is drawn at this tile size at all. */
 export const raceShows = (tile: number): boolean => tile > RACE_FROM;
 
@@ -342,7 +346,7 @@ export function arch(ctx: Ctx, t: CourseTile, x: number, y: number, T: number): 
   }
   for (const [ex, ey] of ends) { ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(ex, ey - up - T * 0.17, T * 0.06, 0, Math.PI * 2); ctx.fill(); }
 }
-const ARCH = 0.42;
+export const ARCH = 0.42;
 
 /** Where the scoreboard pin's point goes: just over the arch, in tiles from the map's corner. */
 export function marathonPinAt(c: Course): { x: number; y: number } {
