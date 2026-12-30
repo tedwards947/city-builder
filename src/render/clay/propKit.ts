@@ -1,6 +1,7 @@
 // Small things painted into other pictures: what stands in a suburb's gardens, in front of shops and along the pavements
 // (clay/suburbProps.ts, clay/shopProps.ts, streetProps.ts). Everything is in tiles, and painted once, not per frame.
 
+import { houseScale } from './houseScale';
 import { clayTreeImage, plainClaySprite, PLOT_ASPECT, type ClaySprite } from './ClaySprites';
 import type { TreeName } from './lotDressing';
 import { carPicture } from './roads';
@@ -65,10 +66,12 @@ export class Painter {
   }
   porch(x: number, y: number, w: number, roof: string): void {
     this.at(y, () => {
+      const c = this.c, k = houseScale(); c.save(); c.translate(x, y); c.scale(k, k); c.translate(-x, -y); w /= k;
       const white = '#fbf8f0';
       this.rect(x, y - 0.03, w, 0.055, '#b98a5a'); this.rect(x, y + 0.025, w, 0.012, '#8a6040'); this.rect(x - 0.012, y - 0.2, w + 0.024, 0.05, roof); this.rect(x - 0.012, y - 0.152, w + 0.024, 0.012, shade(roof));
       for (let i = 0; i < 5; i++) if (i !== 2) this.rect(x + (w - 0.012) * i / 4, y - 0.145, 0.012, 0.165, white);
       for (const a of [0, 0.62]) { this.rect(x + w * a, y - 0.035, w * 0.38, 0.008, white); for (let i = 1; i < 5; i++) this.rect(x + w * (a + 0.076 * i), y - 0.03, 0.005, 0.045, white); }
+      c.restore();
     });
   }
   pool(x: number, y: number, w: number, h: number): void {
@@ -171,11 +174,11 @@ export function swagBulbs(x0: number, x1: number, y: number, n: number): { x: nu
   return out;
 }
 
-/** Pictures are painted at twice the sprite's own size, with this much more room above (sprite px) for what stands tall. */
-const SCALE = 2, HEADROOM = 16;
+/** Pictures are painted SIZE px wide (twice most sprites' own size), with this much more room above for what stands tall. */
+const SIZE = 256, HEADROOM = 32;
 /** A new sprite: `source` (the building's picture, at the sprite's size) with `add` painted over it, in tiles from the lot's corner. */
 export function paintOver(base: ClaySprite, name: string, source: CanvasImageSource, add: (p: Painter) => void): ClaySprite | null {
-  const m = base.meta, k = SCALE, pad = HEADROOM * k, plot = (m.right - m.left + 1) * k;
+  const m = base.meta, k = SIZE / base.meta.w, pad = HEADROOM, plot = (m.right - m.left + 1) * k;
   const canvas = document.createElement('canvas');
   canvas.width = m.w * k; canvas.height = m.h * k + pad;
   const c = canvas.getContext('2d');
