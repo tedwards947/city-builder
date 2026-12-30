@@ -976,6 +976,7 @@ export interface TranslationSchema {
       undergroundView: string;
       lowBuildings: string;
       reduceAnimation: string;
+      dayNight: string;
       police: string;
       fireStation: string;
       school: string;
@@ -1165,6 +1166,7 @@ title: string; request: string; charge: string; jam: string; fair: string; marat
       undergroundViewTouch: string;
       lowBuildings: string;
       reduceAnimation: string;
+      dayNight: string;
       police: string;
       fireStation: string;
       school: string;

@@ -32,6 +32,9 @@ import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { columnRises, hidesRoad, RISE_ROWS, standsOver } from './bigRise';
 import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise } from './inFront';
 import { LateDraws, OVER_LOTS, drawAround, type Rect } from './lateDraws';
+import { daylight } from './daylight';
+import { drawNightShade } from './nightShade';
+import { drawNightLights } from './nightLights';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
@@ -176,6 +179,8 @@ export interface RenderOptions {
   requestOutcomes?: readonly RequestOutcome[];
   /** Areas to outline (tiles, inclusive corners), each at `alpha` 0–1: where the camera just jumped to, or the request under the pointer. */
   areaHighlights?: readonly AreaHighlight[];
+  /** False: keep daylight (a map view drawn after the renderer, which it is told nothing of). */
+  night?: boolean;
   /** The title screen: the city alone. No problem badges, district pins, request marks, tile grid or other guides. */
   bare?: boolean;
   /** Views › Low buildings: towers on merged 2×2 lots are drawn a few floors high, so the city behind them shows. */
@@ -498,6 +503,14 @@ export class CanvasRenderer {
         drawSubwayLayer(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
         drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_SUBWAY);
       }
+    }
+
+    // Night (render/daylight.ts): the picture so far is shaded in one pass, then what glows is drawn; all that follows
+    // stays as by day. A map view (and the underground) is for reading, so it keeps daylight.
+    const light = daylight();
+    if (options.night !== false && overlay === 'none' && !underground && (light.dark > 0 || light.warm > 0)) {
+      drawNightShade(ctx, light, cw, ch);
+      if (light.dark > 0) drawNightLights(ctx, world, camera, bounds, light.dark, now);
     }
 
     // 2b. A marathon's course as a bold line (render/marathonRoute.ts), and over its start its board (none until fairStats

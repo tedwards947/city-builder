@@ -7,6 +7,7 @@
 // a family; to add a family, add an entry.
 
 import { reduceAnimation } from '../render/ambient';
+import { dayNight, daylightEnabled } from '../render/daylight';
 import { VERSION_LABEL } from '../version';
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
@@ -39,7 +40,7 @@ import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
 export type ToolbarOverlay = 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'landValue' | 'land';
-export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings' | 'reduceAnimation';
+export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings' | 'reduceAnimation' | 'dayNight';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
 export interface ToolbarItem {
@@ -262,6 +263,7 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'tutorial', icon: 'tutorial', action: 'tutorial' },
     // The battery saver (render/ambient.ts).
     { key: 'reduceAnimation', icon: 'reduceAnimation', action: 'reduceAnimation', on: reduceAnimation, sepBefore: true },
+    { key: 'dayNight', icon: 'dayNight', action: 'dayNight', on: dayNight, shown: daylightEnabled },
   ] },
 ];
 
