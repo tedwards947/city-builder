@@ -9,13 +9,13 @@ export const PEOPLE_CHANGE = {
   /** Artists round a place count from this many times their share of the whole city… */
   sceneFrom: 1.25,
   /** …and never from fewer than this share of the people round about (a town with hardly any artists has no scene). */
-  sceneAtLeast: 0.15,
+  sceneAtLeast: 0.1,
   /** …and make a full-strength scene this much (times their share, and at least sceneAtLeast) above that. */
   sceneSpan: 2.3,
   /** Neighbouring places' artists count this much each (a place's own count once). */
   sceneSpread: 0.25,
   /** Per year: how fast it grows at full strength, and how much of it fades. */
-  sceneRise: 0.5,
+  sceneRise: 0.8,
   sceneFade: 0.3,
   sceneMax: 3,
   /** A city loaded without these numbers: a Hipster place where people live starts with this much scene (more and techies rush in),
