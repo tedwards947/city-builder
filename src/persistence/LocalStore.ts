@@ -74,7 +74,12 @@ export class LocalStore implements IStore {
           if (guard(held)) objects.put(record);
           else refused = held;
         };
-      } else objects.put(record);
+      } else {
+        objects.put(record);
+        // Commit now: left to itself, a transaction commits only once the page has handled the put's success, and a
+        // page being refreshed or closed never does, so the write is lost.
+        tx.commit?.();
+      }
       await done;
       if (refused) throw new SaveConflictError(refused);
     } catch (err) {

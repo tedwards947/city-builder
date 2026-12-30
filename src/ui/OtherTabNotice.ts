@@ -36,7 +36,7 @@ export class OtherTabNotice {
     if (!other) return;
     this.close();
     const newer = other.version > SAVE_VERSION;
-    const time = new Date(other.meta.savedAt).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
+    const time = new Date(other.meta.savedAt).toLocaleString(localeTag(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const root = document.createElement('div');
     root.id = 'other-tab';
     root.className = 'modal';
@@ -67,9 +67,9 @@ export class OtherTabNotice {
     b.id = 'other-tab-sign';
     b.className = 'btn';
     b.textContent = t('ui.otherTab.sign');
-    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom, 0px));z-index:60;pointer-events:auto;background:#5a3a10;border-color:#d69a30;color:#ffe2a8;white-space:nowrap';
     b.addEventListener('click', () => this.open());
     document.body.appendChild(b);
+    document.body.classList.add('other-tab-sign-on');   // the phone's messages move up over it (index.html)
     this.sign = b;
   }
 
@@ -80,6 +80,7 @@ export class OtherTabNotice {
   clear(): void {
     this.close();
     this.sign?.remove();
+    document.body.classList.remove('other-tab-sign-on');
     this.sign = null;
     this.other = null;
   }
