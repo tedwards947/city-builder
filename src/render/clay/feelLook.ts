@@ -56,12 +56,20 @@ const LOOKS: Partial<Record<Feel, Look>> = {
   // The hipster street ten years on: mostly the same brick buildings (twice, so most lots draw them), and a new one among them.
   // The glass-topped ones are three lots in ten, never side by side (owner: "repetitive"); old brick, cafes and lofts between.
   gentrified: { share: STRONG, mix: true, designs: {
-    'res-3': ['res-3-loft', 'res-3-b', 'res-3-green', 'res-3-g', 'res-3-loft-b', 'res-3-communal', 'res-3-d', 'res-3-e', 'res-3-loft-c', 'res-3-c'],
+    'res-3': ['res-3-loft', 'res-3-b', 'res-3-terrace', 'res-3-g', 'res-3-loft-b', 'res-3-stack', 'res-3-communal', 'res-3-e', 'res-3-loft-c', 'res-3-green'],
     'com-1': ['com-1-b'],
     'com-2': ['com-2-c'],
-    'com-3': ['com-3-loft', 'com-3-i', 'com-3-green', 'com-3', 'com-3-loft-b', 'com-3-communal', 'com-3-b', 'com-3-j', 'com-3-loft-c', 'com-3-d'],
+    'com-3': ['com-3-loft', 'com-3-i', 'com-3-studio', 'com-3-communal', 'com-3-loft-b', 'com-3-gables', 'com-3-d', 'com-3-j', 'com-3-loft-c', 'com-3-green'],
   } },
-  // College town is not here: it looks like everyday until it has a new look (owner, 2026-12-30: "too governmental").
+  // Students: bright shared houses on the small lots (studentHouses.ts), stalls and long tables before the shops.
+  college: { share: STRONG, designs: {
+    'res-1': ['res-1', 'res-1-b', 'res-1-c'],
+    'res-2': ['res-1', 'res-1-b', 'res-1-c'],
+    'res-3': ['res-3-b', 'res-3-communal', 'res-3-g'],
+    'com-1': ['com-1-b', 'com-1-e'],
+    'com-2': ['com-2-communal', 'com-2-b', 'com-2-e'],
+    'com-3': ['com-3-communal', 'com-3-d', 'com-3'],
+  } },
   // Always detached houses (owner, 2026-12-30: no terraces or blocks in a suburb), at levels 1 and 2 and for a nicer house
   // alike, so a lot keeps the same house as it goes up. The garden painted round it shows how nice it is.
   suburb: { share: STRONG, designs: {
