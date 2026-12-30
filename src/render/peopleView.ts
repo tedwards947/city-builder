@@ -19,7 +19,7 @@ export const peopleViewOn = (world: World): boolean => peopleMap(world) !== null
 /** The PM's mock's colours, checked there for colour blindness. */
 export const FEEL_COLOR: Record<Feel, string> = {
   everyday: '#4d4f6e', industrial: '#6b5a48', college: '#5cc8ff', nightlife: '#e0408f', hipster: '#f08030', gentrified: '#c9b2ff',
-  food: '#e03c31', bougie: '#fff09a', tourist: '#ffffff', suburb: '#0f7f4f',
+  bougie: '#fff09a', tourist: '#ffffff', suburb: '#0f7f4f',
 };
 export const RESIDENT_COLOR: Record<Resident, string> = {
   students: '#5cc8ff', singles: '#e0408f', artists: '#f08030', techies: '#c9b2ff', working: '#5f5be0', comfortable: '#0f7f4f', wealthy: '#fff09a', shopkeepers: '#e03c31',
