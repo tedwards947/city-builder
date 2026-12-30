@@ -252,12 +252,12 @@ export const en: TranslationSchema = {
       why: { parksAndTrees: "Parks and trees keep it green.", parks: "Parks keep it green.", trees: "Trees keep it green.", nearby: "Parks and trees nearby keep it green.", industry: "{n}% of its lots are industry.", pollution: "Pollution is high here.", upscale: "Land under its homes is worth {n}% more than the city average.", affordable: "Land under its homes is worth {n}% less than the city average." },
       key: { leafy: "Leafy: parks and trees", industrial: "Industrial: factories, pollution", upscale: "Upscale: homes on pricier land", affordable: "Affordable: homes on cheaper land", note: "Faint outline: nothing stands out yet. No outline: too small or too mixed to be a district.", none: "No districts yet. When enough similar lots stand together, they become a district with a name." },
     },
-    // Working names, English in every language for now (debug only).
+    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
     people: {
-      modeFeel: "Feel", modePeople: "People",
-      line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
-      one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
-      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      modeFeel: "Feel", modePeople: "People", tourists: "visitors",
+      none: "No place stands out yet. Places get a name as the city grows.",
+      why: { shops: "lots of shops", towers: "towers close together", downtown: "downtown towers nearby", station: "a station nearby", university: "a university nearby", universityReach: "within reach of a university", factories: "factories nearby", affordable: "affordable land", pricey: "pricey land", priciest: "the priciest land in town", water: "the water close by", park: "a big park nearby", landmark: "a landmark or venue nearby", beach: "a beach nearby", houses: "houses with room around them", mostlyFactories: "mostly factories", line: "{feel}: {why}.", both: "{a} and {b}" },
+      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Trendy", bougie: "Upscale", tourist: "Tourist strip", suburb: "Suburb" },
       group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
     },
     badge: {
