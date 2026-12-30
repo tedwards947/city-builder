@@ -17,6 +17,7 @@ import type { TreeName } from './lotDressing';
 import { paintOver, type Painter } from './propKit';
 import { feelDesigns, feelLookAt } from './feelLook';
 import { bareLawn, houseScale } from './houseScale';
+import { lettersAt, paintStudent, studentKind } from './studentHouses';
 import { doorAt, drawWideHouse, HOUSE_KIND, housesReady, standOf, wideHousePanes } from './wideHouses';
 
 export type GardenStep = 1 | 2 | 3;
@@ -35,19 +36,24 @@ export function gardenStep(world: World, i: number): GardenStep | 0 {
   const dev = L.devLevel[i];
   return isNicerHouse(world, i) ? 3 : dev === 1 ? 1 : dev === 2 ? 2 : 0;
 }
+/** 2, a house with its wing, for a student house in a college town at level 1 or 2 (studentHouses.ts); 0 for any other lot. */
+export function studentStep(world: World, i: number): 2 | 0 {
+  const L = world.layers, dev = L.devLevel[i];
+  return L.zone[i] !== ZONE_R || L.abandoned[i] !== 0 || L.lot[i] !== 0 || dev < 1 || dev > 2 || !wide() || feelLookAt(world, i) !== 'college' ? 0 : 2;
+}
 const variantOf = (i: number): number => Math.floor(lotDraw(i, 1201) * VARIANTS);
 
 const made = new Map<string, ClaySprite>();
 /** The sprite to draw on tile `i` instead of `clay`: the same house in its garden. `clay` itself where there is none. */
 export function withGarden(world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined {
   if (!clay || !hasGarden(clay.id)) return clay;
-  const step = gardenStep(world, i);
+  const student = studentStep(world, i), step = student || gardenStep(world, i);
   if (!step) return clay;
-  const v = variantOf(i), key = `${clay.id}/${step}/${v}/${houseScale()}`, had = made.get(key);
+  const v = variantOf(i), which = student ? lettersAt(i) : -1, key = `${clay.id}/${step}/${v}/${houseScale()}${student ? `s${which}` : ''}`, had = made.get(key);
   if (had) return had;
   // The trees load with the sprites; clayArtEpoch goes up as each arrives, so the lot is painted again.
   const trees = (['tree', 'pine', 'tree-autumn', 'tree-blossom'] as const).every((n) => clayTreeImage(n));
-  const s = trees ? (wide() ? paintWide : paintGarden)(clay, step, v) : null;
+  const s = !trees ? null : student ? paintStudent(clay, student, v, which) : (wide() ? paintWide : paintGarden)(clay, step, v);
   if (!s) return clay;
   made.set(key, s);
   return s;
@@ -66,7 +72,9 @@ export function paintWide(house: ClaySprite, step: GardenStep, v: number): ClayS
 }
 /** The window panes of the wide house drawn on tile `i` for `clay`, for the night lights: x, y, w, h in tiles from the lot's top-left corner; null where another house stands (windows.ts has its panes). */
 export function wideLotPanes(world: World, i: number, clay: Pick<ClaySprite, 'id'>): ReturnType<typeof wideHousePanes> | null {
-  const step = hasGarden(clay.id) && wide() && housesReady() ? gardenStep(world, i) : 0;
+  if (!hasGarden(clay.id) || !wide() || !housesReady()) return null;
+  const student = studentStep(world, i), step = student || gardenStep(world, i);
+  if (student) return wideHousePanes(studentKind(clay.id, lettersAt(i)), student, variantOf(i));
   return step ? wideHousePanes(HOUSE_KIND[clay.id], step, variantOf(i)) : null;
 }
 /** What a lot with a wide house has: a low house leaves a back yard, a high one a garden beside and before it. */

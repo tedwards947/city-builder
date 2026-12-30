@@ -100,6 +100,17 @@ function noticeboard(p: Painter, x: number, y: number, v: number): void {
   p.at(y, () => { const c = p.c; c.save(); c.translate(x, y); c.scale(0.6, 0.6); c.translate(-x, -y); for (const d of [0.01, 0.2]) p.rect(x + d, y - 0.2, 0.014, 0.2, '#6d4a30'); p.rect(x, y - 0.2, 0.224, 0.13, '#8a5a34'); p.rect(x + 0.01, y - 0.19, 0.204, 0.11, '#c99b62'); p.rect(x - 0.012, y - 0.216, 0.248, 0.02, '#5c3f2a'); for (let i = 0; i < 8; i++) p.rect(x + 0.018 + (i % 4) * 0.049, y - 0.184 + (i >> 2) * 0.052, 0.036, 0.042 - (i * 3 + v) % 3 * 0.006, ['#ffffff', '#f3d04a', '#ff8f8f', '#8fd0e8', '#b7e08a', '#ffffff', '#ffb35c'][(i * 5 + v) % 7]); c.restore(); });
 }
 
+const CAMPUS = ['#ffdf7a', '#ffdf7a'], SEATS = ['#e2776a', '#4f8fd0', '#5cb07a'], SPINES = ['#e2453c', '#f2a81d', '#2f9e63', '#2f78c8', '#fbf6ea', '#8a5ab0'];
+/** Second-hand books in a box on legs. */
+function bookstall(p: Painter, x: number, y: number, v: number): void {
+  p.at(y, () => { p.rect(x + 0.01, y - 0.004, 0.2, 0.016, 'rgba(28,26,40,0.2)'); for (const d of [0.01, 0.18]) p.rect(x + d, y - 0.05, 0.012, 0.05, '#6d4a30'); for (let i = 0; i < 12; i++) p.rect(x + 0.006 + i * 0.0155, y - 0.1 + (i * 3 + v) % 3 * 0.006, 0.0135, 0.045, SPINES[(i * 5 + v) % 6]); p.rect(x, y - 0.066, 0.2, 0.034, '#a8733c'); p.rect(x, y - 0.066, 0.2, 0.008, '#c9975a'); });
+}
+/** A long table with a bench full of people behind it. */
+function longTable(p: Painter, x: number, y: number, v: number): void {
+  for (let i = 0; i < 5; i++) p.sit(x + 0.04 + i * 0.068, y - 0.035, ((v + i) % 3) as 0 | 1 | 2, v * 3 + i * 5);
+  p.at(y, () => { p.rect(x + 0.01, y - 0.004, 0.36, 0.016, 'rgba(28,26,40,0.2)'); for (const d of [0.02, 0.33]) p.rect(x + d, y - 0.04, 0.014, 0.04, '#6d4a30'); p.rect(x, y - 0.056, 0.36, 0.024, '#c08a4e'); p.rect(x, y - 0.036, 0.36, 0.008, '#8a5a34'); for (let i = 0; i < 5; i++) p.disc(x + 0.045 + i * 0.066, y - 0.05, 0.008, i % 2 ? '#fbf6ea' : '#e2776a'); });
+}
+
 // ---- lots ----
 /** Flat roofs that take a glass floor (levels 1 and 2; level 3 has painted ones, com-3-loft and res-3-loft) or a chimney: where its front wall stands, and how deep it is (sprite px). */
 const GLASS: Record<string, readonly [Box, number]> = { 'com-3-i': [[44, 21, 86, 33], 13], 'com-2-c': [[34, 35, 94, 47], 11], 'res-3-b': [[44, 25, 85, 36], 12], 'com-1-b': [[42, 41, 86, 53], 13] };
@@ -125,9 +136,14 @@ export function feelForecourt(p: Painter, w: number, feel: LotFeel, v: number, y
       else { p.planter(i + 0.06, 0.965, 0.24, '#565e64', v); laptop(p, i + 0.42, 0.962, v + 1); scooters(p, i + 0.58, 0.965, 4, '#f0a030'); }
     }
   } else {
+    p.at(0.005, () => p.paving(0.005, y0, w - 0.01, 0.985 - y0, '#d9c7a0', 0.12));
+    p.lights(0.03, w - 0.03, y0 + 0.02, CAMPUS, true);
     for (let i = 0; i < w; i++) {
-      if ((v + i) % 2) { noticeboard(p, i + 0.08, 0.965, v); p.who(i + 0.38, 0.97, 1, v + 2); p.bikes(i + 0.52, 0.96, 8, v); }
-      else { p.bikes(i + 0.08, 0.96, 10, v); laptop(p, i + 0.72, 0.962, v); p.who(i + 0.87, 0.968, 3, v + 6); }
+      const k = (v + i * 2) % 4;
+      if (k === 0) { bookstall(p, i + 0.05, 0.962, v); bookstall(p, i + 0.29, 0.962, v + 2); p.crowd(i + 0.56, i + 0.92, 0.95, 0.98, 3, v); }
+      else if (k === 1) { longTable(p, i + 0.08, 0.955, v); longTable(p, i + 0.52, 0.955, v + 3); }
+      else if (k === 2) { for (const x of [0.16, 0.4, 0.64]) p.table(i + x, 0.962, SEATS[(v + Math.round(x * 10)) % 3], v + Math.round(x * 20)); p.bikes(i + 0.76, 0.96, 4, v); }
+      else { p.bikes(i + 0.06, 0.96, 8, v); noticeboard(p, i + 0.56, 0.965, v); p.who(i + 0.76, 0.97, 1, v + 2); p.who(i + 0.84, 0.965, 2, v + 5); }
     }
   }
 }
