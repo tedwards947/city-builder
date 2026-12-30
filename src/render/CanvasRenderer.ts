@@ -64,6 +64,7 @@ import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { DistrictMap, districtViewOn, CHARACTERS, CHARACTER_RGB } from './districtMap';
 import { PeopleView, peopleViewOn } from './peopleView';
+import { feelDesigns, updateFeelLooks } from './clay/feelLook';
 import { districts } from '../sim/districts';
 import { legendPlace, wrapText } from './legendPlace';
 import { VIBE_COLORS } from './vibeColors';
@@ -87,7 +88,6 @@ import { drawWalkers, walkersShow } from './walkers';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
 import { ambientClock, ambientMoves } from './ambient';
-import { suburbsOn, isNicerHouse } from '../sim/suburbs';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar, type CarHold } from './clay/roads';
@@ -642,6 +642,8 @@ export class CanvasRenderer {
     // `window.__liveStructures = true` (debug, for comparing and measuring) draws them per tile as before.
     const structured = ts <= STRUCTURE_MAX_TILE && !(globalThis as { __liveStructures?: boolean }).__liveStructures;
     const cols = world.grid.chunkCols;
+    // ?debug=true: buildings that suit a place's feel. At every zoom: close up they are drawn per tile, not from the cache.
+    updateFeelLooks(world, (id) => this.structures.markStale(id));
     if (structured) {
       const epoch = clayArtEpoch() * 4 + wildTreesEpoch();
       if (epoch !== this._structureEpoch || this._lowBuildings !== this._structureLow) {
@@ -762,7 +764,7 @@ export class CanvasRenderer {
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
         // In a cached chunk the sprite is already on screen: it is only picked to be put back over track or a freeway behind it.
-        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, suburbsOn() && isNicerHouse(world, i));
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, feelDesigns(world, i));
         if (cached && !big && !merged && building === BUILDING_NONE && zone !== ZONE_NONE && dev > 0) markerQueue.push(i, sxi, syi);
 
         if (clay && cached) {

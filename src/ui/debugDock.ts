@@ -48,15 +48,16 @@ export function debugDock(): HTMLElement {
   // The graphics session's Budget, Ordinances and Requests panels open left of this id when it exists.
   el.id = 'debug-dock';
   el.style.cssText = 'position:absolute;top:10px;max-height:calc(100vh - 20px);overflow:auto;'
-    + 'display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:40;';
+    // Clicks pass through its empty parts: beside the tab it lies over the speed buttons on a narrower window.
+    + 'display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:40;pointer-events:none;';
 
   // The tab that folds the whole dock away.
   const tab = document.createElement('button');
   tab.type = 'button';
   tab.style.cssText = 'flex:none;font:bold 11px system-ui,sans-serif;color:#9ad;background:rgba(0,0,0,0.8);'
-    + 'border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:4px 9px;cursor:pointer;';
+    + 'border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:4px 9px;cursor:pointer;pointer-events:auto;';
   const list = document.createElement('div');
-  list.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:270px;';
+  list.style.cssText = 'display:flex;flex-direction:column;gap:8px;width:270px;pointer-events:auto;';
   let open = foldOpen('dock', true);
   const apply = () => {
     list.style.display = open ? 'flex' : 'none';

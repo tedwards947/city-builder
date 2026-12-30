@@ -232,21 +232,18 @@ export function lotVibe(vibe: VibeState, abandoned: boolean, tile: number, lotId
 /**
  * The sprite for a tile (`lotId` picks among the designs for that slot), or undefined if there is none (empty zone, unknown
  * building) or it has not loaded yet; the chunk layer's flat drawing then
- * shows instead. `tile` (its index) mixes vibe variants in among the everyday designs (clayVibeShare). `nicer`: a nicer house.
+ * shows instead. `tile` (its index) mixes vibe variants in among the everyday designs (clayVibeShare). `preferred`: the
+ * designs its place's feel would rather have (feelLook.ts), over both; a ruin keeps its own look.
  */
-export function pickClaySprite(zone: number, building: number, dev: number, vibe: VibeState, abandoned: boolean, lotId = 0, tile = 0, nicer = false): ClaySprite | undefined {
+export function pickClaySprite(zone: number, building: number, dev: number, vibe: VibeState, abandoned: boolean, lotId = 0, tile = 0, preferred?: readonly string[]): ClaySprite | undefined {
   if (sprites.size === 0) return undefined;
   if (building === BUILDING_PARK) return sprites.get(PARK_DESIGNS[lotId % PARK_DESIGNS.length]) ?? sprites.get('park');
   if (building !== BUILDING_NONE) return sprites.get(BUILDING_ID[building]);
   const prefix = ZONE_PREFIX[zone];
   if (!prefix || dev < 1) return undefined;
+  const chosen = preferred && !abandoned ? sprites.get(preferred[lotId % preferred.length]) : undefined;
+  if (chosen) return chosen;
   const base = `${prefix}-${Math.min(3, dev)}`;
-  // A nicer house (sim/suburbs.ts; prototype): a level-2 home in its wealthy or green design, whatever the area's vibe,
-  // until Graphics' own designs arrive. Still a level-2 picture, so never an apartment block.
-  if (nicer && !abandoned) {
-    const nice = lotId % 2 === 0 ? groups.get(`${base}|wealthy`) ?? groups.get(`${base}|green`) : groups.get(`${base}|green`) ?? groups.get(`${base}|wealthy`);
-    if (nice) return nice[(lotId >> 1) % nice.length];
-  }
   const v = lotVibe(vibe, abandoned, tile, lotId);
   const list = (v && groups.get(`${base}|${v}`)) || groups.get(`${base}|`);
   return list && list[lotId % list.length];
