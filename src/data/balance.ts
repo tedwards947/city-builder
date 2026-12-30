@@ -1572,6 +1572,21 @@ export const BALANCE = {
   },
   // The Herculean Games (sim/games.ts; rules 1–8 approved by the owner 2026-12-28, docs/GAMES_DESIGN.md). Debug only
   // until the owner has played it. Numbers from ENG3's 112 stand-in runs (2026-12-27); still open to tuning.
+  // The classic car cruise from the drive-in theater (sim/cruise.ts; owner 2026-12-29). PLACEHOLDERS.
+  cruise: {
+    lengthMin: 16,        // road tiles: round one block of 3×3 lots
+    lengthMax: 40,
+    lengthTarget: 24,     // the suggested loop, between loops with as many shops, is the nearest this
+    suggestVias: 60,      // tiles tried as the far point of a suggested loop
+    ticks: 240,           // 30 game days: 2 minutes at 1×
+    closureCost: 6,       // street tiles of time a car pays to enter a loop tile (the marathon's course: 24). Measured
+                          // 2026-12-29 at 12, 6 and 3: 6 clears most cars off the loop and halves the hold-up round it
+    repeatDays: 360,      // one game year from the last one's start
+    shopBonus: 0.10,      // shops within `reach` of the loop pay this much more tax…
+    bonusDays: 90,        // …for this long from the start (6 minutes at 1×)
+    reach: 2,
+    crowdShops: 30,       // shops along the loop for the fullest crowd (looks only)
+  },
   games: {
     minPopulation: 100_000,
     bidMoneyPerResident: 20,      // $2M at 100k

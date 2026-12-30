@@ -14,8 +14,7 @@ import { ROAD_NONE, BUILDING_NONE, BUILDING_VILLAGE } from '../sim/constants';
  */
 type Held = { i: number; road: number; building: number }[];
 function heldNow(world: World): Held | null {
-  if (world.bigEvent?.phase !== 'running') return null;
-  const tiles = heldTiles(world);
+  const tiles = heldTiles(world);   // a big event running, or the drive-in's car cruise (sim/cruise.ts)
   if (tiles.length === 0) return null;
   const L = world.layers;
   return tiles.map((i) => ({ i, road: L.roadClass[i], building: L.building[i] }));

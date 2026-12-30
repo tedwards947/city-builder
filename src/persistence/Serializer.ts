@@ -15,6 +15,7 @@ import { cleanMarkers } from '../sim/markers';
 import { cleanConnections, generateConnections } from '../sim/connections';
 import { DERIVED_LAYERS, type WorldSnapshot } from './SaveFormat';
 import type { BigEventState } from '../sim/bigEvents';
+import { cleanLoadedCruise } from '../sim/cruise';
 
 /** A big event's own copy: its tallies, the Games' per-venue tallies and missing venues aren't shared with the save. */
 function copyBigEvent(e: BigEventState): BigEventState {
@@ -77,6 +78,7 @@ export function serialize(world: World): WorldSnapshot {
     ...(world.landmarkHead ? { landmarkHead: world.landmarkHead } : {}),
     ...(world.recentTowers.length > 0 ? { recentTowers: world.recentTowers.flatMap((m) => [m.tick, m.x, m.y]) } : {}),
     ...(world.bigEvent ? { bigEvent: copyBigEvent(world.bigEvent) } : {}),
+    ...(world.cruise ? { cruise: { tiles: [...world.cruise.tiles], start: world.cruise.start, on: world.cruise.on } } : {}),
     ...(Object.keys(world.bigEventLog).length > 0 ? { bigEventLog: JSON.parse(JSON.stringify(world.bigEventLog)) } : {}),
     ...(world.cutOff.size > 0 ? { cutOff: [...world.cutOff] } : {}),
     ...(world.districts.length > 0 ? { namedDistricts: world.districts.map((d) => ({ ...d })) } : {}),
@@ -188,6 +190,8 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.lastEvent = snapshot.lastEvent ? { smooth: false, reward: 0, ...snapshot.lastEvent } : null;   // saves before 2026-11-20 have no smooth / reward
   world.bigEvent = snapshot.bigEvent ? copyBigEvent({ ...snapshot.bigEvent, tallies: snapshot.bigEvent.tallies ?? [] }) : null;
   world.bigEventLog = snapshot.bigEventLog ? JSON.parse(JSON.stringify(snapshot.bigEventLog)) : {};
+  world.cruise = snapshot.cruise ? { tiles: [...(snapshot.cruise.tiles ?? [])], start: snapshot.cruise.start, on: snapshot.cruise.on === true } : null;
+  cleanLoadedCruise(world);
   cleanLots(world);
   if (snapshot.layers.power) l.power.set(snapshot.layers.power);
   if (snapshot.layers.water) l.water.set(snapshot.layers.water);
