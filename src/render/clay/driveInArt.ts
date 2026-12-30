@@ -6,11 +6,15 @@
 // go home again. That follows the city's ticks: still while the game is paused, nothing in the save. Each layer fades in
 // and out, and only then does it ask for frames, so a quiet city can rest (render/frameReport.ts).
 // With Reduce animation it stays as it is mid-film. Without a road nobody can get in.
+// Each showing is the next of four films (driveInFilms.ts); after dark they run one after another till morning.
 
 import { ambientMoves } from '../ambient';
+import { daylight } from '../daylight';
 import { MOTION_FPS, noteMotion } from '../frameReport';
-import { drawClaySprite } from './ClaySprites';
+import { drawClaySprite, PLOT_ASPECT } from './ClaySprites';
 import { DRIVE_IN_META } from './driveInData';
+import { FILM_FPS, FILM_REEL, filmLight, filmPicture, type FilmLight } from './driveInFilms';
+import { gameClockNow } from './stadiumField';
 import { venueSprites } from './venueSprites';
 
 /** In ticks (two a second at 1×): the quiet day, the cars arriving, the film, the cars leaving. */
@@ -23,7 +27,7 @@ export function driveInAt(tick: number): [boolean, boolean, boolean, boolean] {
   const t = ((tick % DRIVE_IN_ROUND) + DRIVE_IN_ROUND) % DRIVE_IN_ROUND, start = DAY + ARRIVE, end = start + FILM;
   return [t >= start && t < end, true, t >= DAY && t < end + LEAVE - 4, t >= DAY + ARRIVE / 2 && t < end + LEAVE / 3];
 }
-/** Mid-film, everyone in: during the car cruise, and while nothing moves. */
+/** Mid-film, everyone in: during the car cruise, after dark, and while nothing moves. */
 const FULL = [true, true, true, true] as const;
 
 /** Milliseconds a layer takes to fade in or out; and with no draw for this long (off screen), it changes at once. */
@@ -61,8 +65,27 @@ export const driveInShares = (): readonly number[] => last;
 
 /** The film alone, for the night: it shines (clay/venueGlow.ts). */
 export function drawFilm(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number): void {
+  const { left, right, bottom } = DRIVE_IN_META, k = 3 * tile / (right - left + 1), w = SCREEN.w * k;
+  const im = moves(tile) ? filmPicture(reel.no, reel.sec, w * (ctx.getTransform().a || 1)) : null;
+  if (im) { ctx.drawImage(im, L + (SCREEN.x - left) * k, T + 3 * tile - (bottom + 1 - SCREEN.y) * k / PLOT_ASPECT, w, SCREEN.h * k / PLOT_ASPECT); return; }
   const s = sprites.get('film');
   if (s) drawClaySprite(ctx, s, L, T, 3 * tile);
+}
+/** The colour the film throws now; null: the still picture's. */
+export const filmGlow = (tile: number): FilmLight | null => (moves(tile) ? filmLight(reel.no, reel.sec) : null);
+
+/** The screen on the drive-in's pictures, in their pixels. */
+const SCREEN = { x: 99, y: 48.2, w: 157, h: 36.6 } as const;
+/** Smaller than this (px a tile) the screen shows one still picture, as it does with Reduce animation. */
+const FILM_FROM = 18;
+const moves = (tile: number): boolean => tile >= FILM_FROM && ambientMoves();
+/** The film on now, and how many seconds in; it stands still while the game does. */
+const reel = { no: -1, from: 0, sec: 0, on: false };
+/** The next film for each showing, and when one ends with the screen still on. */
+function roll(on: boolean, tick: number): void {
+  const sec = gameClockNow();
+  if (on && (!reel.on || sec - reel.from >= FILM_REEL || sec < reel.from)) { reel.no = reel.no < 0 ? Math.floor(tick / DRIVE_IN_ROUND) : reel.no + 1; reel.from = sec; }
+  reel.on = on; reel.sec = sec - reel.from;
 }
 
 /**
@@ -77,9 +100,12 @@ export function drawDriveIn(ctx: CanvasRenderingContext2D, anchor: number, open:
   drawClaySprite(ctx, base.sprite, L, T, side);
   if (!open) { last = [0, 0, 0, 0]; return true; }
   if (of !== anchor) { fades = new Fades(); of = anchor; }
-  const shares = fades.step(ambientMoves() && !party ? driveInAt(tick) : FULL, now), was = ctx.globalAlpha;
+  const shares = fades.step(ambientMoves() && !party && daylight().dark < 0.4 ? driveInAt(tick) : FULL, now), was = ctx.globalAlpha;
   last = shares;
+  roll(shares[0]! > 0, tick);
+  if (shares[0]! > 0 && moves(tile)) noteMotion(FILM_FPS);
   LAYERS.forEach((name, k) => {
+    if (k === 0) { if (shares[0]! > 0) { ctx.globalAlpha = was * shares[0]!; drawFilm(ctx, L, T, tile); } return; }
     const s = shares[k]! > 0 ? sprites.get(name) : undefined;
     if (!s) return;
     ctx.globalAlpha = was * shares[k]!;

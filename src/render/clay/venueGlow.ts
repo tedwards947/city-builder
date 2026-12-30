@@ -16,7 +16,8 @@ import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_DRIVE_IN, BUILDING_FAIRGROU
 import { MOTION_FPS, noteMotion } from '../frameReport';
 import { draw as fixed } from '../nightClock';
 import { ARENA_META, ARENA_PLACE } from './arenaData';
-import { drawFilm, driveInShares } from './driveInArt';
+import { drawFilm, driveInShares, filmGlow } from './driveInArt';
+import type { FilmLight } from './driveInFilms';
 import { DRIVE_IN_META } from './driveInData';
 import { fairLook, wheelTurn, WHEEL_CABINS } from './fairArt';
 import { FAIR_META, FAIR_WHEEL } from './fairData';
@@ -244,13 +245,16 @@ function wheelLights(f: VenueFrame, l: Lights, a: number): void {
   });
 }
 
-/** The film in its own colours, and its light on the front rows. */
+/** What each scene's light adds, as the floods do. */
+const FILM_TINTS: Record<FilmLight, RGB> = { moon: COOL, green: [0.22, 0.58, 0.24], violet: [0.56, 0.3, 0.42], gold: [0.68, 0.5, 0.14], rose: [0.7, 0.4, 0.3], fire: [0.74, 0.34, 0.04] };
+
+/** The film in its own colours, and its light on the front rows, which changes with the scene. */
 function filmLight(f: VenueFrame, _l: Lights, a: number): void {
   const on = driveInShares()[0]! * a;
   if (on <= 0) return;
-  const { X, Y } = placer(DRIVE_IN_META, 3, 3), spill = picture('drivein/spill', f, 3.4, 2.4, 0.4, (c) => {
+  const light = filmGlow(f.tile) ?? 'moon', tint = FILM_TINTS[light], { X, Y } = placer(DRIVE_IN_META, 3, 3), spill = picture(`drivein/spill/${light}`, f, 3.4, 2.4, 0.4, (c) => {
     c.translate(0.2, 0.2);
-    soft(c, X(178), Y(74), 1.25, 0.62, COOL, 0.5); soft(c, X(178), Y(150), 1.25, 0.75, COOL, 0.75);
+    soft(c, X(178), Y(74), 1.25, 0.62, tint, 0.5); soft(c, X(178), Y(150), 1.25, 0.75, tint, 0.75);
   });
   if (spill) mix(f.ctx, on, 'color-dodge', () => { f.ctx.drawImage(spill, f.L - 0.2 * f.tile, f.T - 0.2 * f.tile, 3.4 * f.tile, 2.4 * f.tile); });
   mix(f.ctx, on, 'source-over', () => { drawFilm(f.ctx, f.L, f.T, f.tile); });
