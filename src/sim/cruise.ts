@@ -145,7 +145,24 @@ function way(world: World, from: number, to: number, block: Set<number>, limit: 
   return out.reverse();
 }
 
-const suggestCache = new WeakMap<World, { key: string; loops: number[][] }>();
+const suggestCache = new WeakMap<World, { key: string; near: number; loops: number[][] }>();
+
+/**
+ * All that a loop and its shops can be read from, as one number: where the drive-in is, and which tiles within a
+ * loop's reach of it a cruise may drive on or hold an open shop. A loop passes beside the drive-in and is at most
+ * `lengthMax` long, so none of its tiles is more than half that away.
+ */
+function nearDriveIn(world: World): number {
+  const d = driveIn(world);
+  if (!d) return 0;
+  const { width: W, height: H } = world.grid, L = world.layers, r = Math.ceil(C.lengthMax / 2) + 3 + C.reach;
+  let h = d.ty * W + d.tx;
+  for (let y = Math.max(0, d.ty - r); y <= Math.min(H - 1, d.ty + r); y++) for (let x = Math.max(0, d.tx - r); x <= Math.min(W - 1, d.tx + r); x++) {
+    const i = y * W + x, road = cruiseRoad(world, i), shop = L.zone[i] === ZONE_C && L.devLevel[i] > 0 && L.abandoned[i] === 0;
+    if (road || shop) h = (Math.imul(h, 31) + i * 4 + (road ? 1 : 0) + (shop ? 2 : 0)) | 0;
+  }
+  return h;
+}
 
 /**
  * A loop to offer: from a road tile by the drive-in (its entrance's first) out by one of its roads and back by
@@ -166,8 +183,9 @@ export function suggestCruiseLoops(world: World): number[][] {
   const key = `${world.roadNetVersion}|${world.layoutKey}`;
   const hit = suggestCache.get(world);
   if (hit && hit.key === key) return hit.loops;
-  const loops = findLoops(world);
-  suggestCache.set(world, { key, loops });
+  // The map changed, maybe nowhere near: the search is the costly part (10 ms and more on a big city).
+  const near = nearDriveIn(world), loops = hit && hit.near === near ? hit.loops : findLoops(world);
+  suggestCache.set(world, { key, near, loops });
   return loops;
 }
 

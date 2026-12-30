@@ -78,6 +78,16 @@ export class SaveManager {
     return id === seen || (this.own.get(slot)?.has(id) ?? false);
   }
 
+  /**
+   * Note what `slot` holds, for a slot this tab is about to write without having loaded it: a save made on leaving
+   * then names it, and is adopted even if the first write never landed. No effect once the tab knows the slot.
+   */
+  async see(slot: number): Promise<void> {
+    if (this.seen.has(slot)) return;
+    const held = await this.store.load(this.userId, slot);
+    if (!this.seen.has(slot)) this.seen.set(slot, held?.meta ? saveIdentity(held.meta) : null);
+  }
+
   /** What another tab has saved in `slot` since this one last read or wrote it; null if nothing. */
   async otherTabsSave(slot: number): Promise<SaveConflictError | null> {
     const held = await this.store.load(this.userId, slot);

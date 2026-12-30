@@ -55,4 +55,16 @@ describe('the practice town', () => {
 
     expect(serialize((await manager.loadGame(AUTOSAVE_SLOT))!)).toEqual(left);
   });
+
+  it('a refresh before a new practice town\'s first save does not open the old one', async () => {
+    const store = new MemoryStore(), disk = storage();
+    const town = (tick: number) => { const w = new World(48, 48, 2); beginTutorial(w); w.tutorial!.v = 2; w.tick = tick; return w; };
+    await new SaveManager(store).saveGame(town(700), PRACTICE_SLOT, AUTOSAVE_NAME);   // an earlier session's
+    const manager = new SaveManager(store);
+    await manager.see(PRACTICE_SLOT);
+    keepLeaveSave(disk, manager, town(3), 1, AUTOSAVE_NAME);   // the new town's first save never landed
+    await new Promise((r) => setTimeout(r, 0));
+    await adoptLeaveSave(disk, new SaveManager(store), AUTOSAVE_SLOT);
+    expect(store.records.get(PRACTICE_SLOT)?.snapshot.tick).toBe(3);
+  });
 });

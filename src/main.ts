@@ -820,6 +820,7 @@ async function startTutorial(): Promise<void> {
   }
   if (!world.tutorial) beginTutorial(world);
   if (isPractice(world) && !await keepRealCity()) return;
+  if (isPractice(world)) await manager.see(PRACTICE_SLOT).catch((err) => console.warn('Could not look at the practice town\'s save:', err));
   // Open where the first street starts: on a phone the middle of the map has the highway off the screen.
   const path = streetPath(world)?.path;
   if (path && path.length > 1) {

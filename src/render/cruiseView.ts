@@ -6,6 +6,7 @@ import type { World } from '../sim/World';
 import { cruiseDay, type CruiseDay } from './clay/cruiseArt';
 import { layCourse, type Course } from './clay/marathonCourse';
 import { drawnRoadAt } from './drawnRoads';
+import { noteSettling } from './frameReport';
 
 let handMade: CruiseShow | null = null;
 /** For looking at the art (dev scripts): shows this cruise on any city; null: none. */
@@ -27,5 +28,7 @@ export function cruiseToDraw(world: World, ms: number, sec: number, moving: bool
   }
   now.shown = Math.max(0, Math.min(1, now.shown + (view ? dt : -dt) / FADE));
   if (!view && now.shown === 0) now.view = now.course = null;
+  // Part faded: draw again even with the game paused and the loop off screen, or it would stay so.
+  if (now.shown > 0 && now.shown < 1) noteSettling();
   return now.course && now.view && (now.shown > 0 || view) ? cruiseDay(now.course, now.view.crowd, now.shown, sec, moving, tile, dpr()) : null;
 }
