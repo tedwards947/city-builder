@@ -22,7 +22,7 @@ describe('suburbs', () => {
   it('a few homes in open country are a suburb; the middle of a fully zoned block is not', () => {
     zoneBox(30, 30, 33, 31, ZONE_R);
     expect(suburbAt(w, 30, 30)).toBe(true);
-    expect(suburbRead(w, 30, 30)).toMatchObject({ station: false, shops: 0, towers: 0, pressure: false, suburb: true });
+    expect(suburbRead(w, 30, 30)).toMatchObject({ station: false, shops: 0, towers: 0, pressure: false, together: 1, suburb: true });
     zoneBox(20, 20, 44, 44, ZONE_R);
     const mid = suburbRead(w, 32, 32);
     expect(mid.room).toBe(0);
@@ -63,12 +63,12 @@ describe('suburbs', () => {
     for (let y = 34; y <= 36; y++) for (let x = 27; x <= 34; x++) w.setZone(x, y, ZONE_NONE);
     expect(suburbAt(w, 30, 30)).toBe(true);
 
-    // A station just out of reach, then one in reach.
-    const i = w.grid.idx(30 + S.stationReach + 1, 30);
+    // A station just out of reach of every home, then one in reach of the nearest.
+    const i = w.grid.idx(33 + S.stationReach + 1, 30);
     w.layers.building[i] = BUILDING_SUBWAY_STATION; w.invalidateIndex();
-    expect(suburbAt(w, 30, 30)).toBe(true);
+    expect(suburbAt(w, 33, 30)).toBe(true);
     w.layers.building[i] = 0; w.layers.building[i - 1] = BUILDING_SUBWAY_STATION; w.invalidateIndex();
-    expect(suburbRead(w, 30, 30)).toMatchObject({ station: true, suburb: false });
+    expect(suburbRead(w, 33, 30)).toMatchObject({ station: true, suburb: false });
     w.layers.building[i - 1] = 0; w.invalidateIndex();
     expect(suburbAt(w, 30, 30)).toBe(true);
 
@@ -90,6 +90,21 @@ describe('suburbs', () => {
       later();
       expect(Array.from(suburbMask(w))).toEqual(Array.from(before));
     }
+  });
+
+  it('a place, not an edge: the outer rows of a dense grid facing open country are not a suburb', () => {
+    zoneBox(10, 10, 50, 40, ZONE_R);
+    const rim = suburbRead(w, 30, 40);
+    expect(rim.room).toBeGreaterThan(S.room);
+    expect(rim.pressure).toBe(false);
+    expect(rim.together).toBeLessThan(S.together);
+    expect(rim.suburb).toBe(false);
+    // Along all four sides, away from the corners (a corner has open land on three sides of four, and stays one).
+    for (let k = 18; k <= 42; k++) { expect(suburbAt(w, k, 10)).toBe(false); expect(suburbAt(w, k, 40)).toBe(false); }
+    for (let k = 18; k <= 32; k++) { expect(suburbAt(w, 10, k)).toBe(false); expect(suburbAt(w, 50, k)).toBe(false); }
+    // A loose group of homes beside it, across open land, still is one.
+    zoneBox(20, 52, 23, 53, ZONE_R);
+    expect(suburbAt(w, 21, 52)).toBe(true);
   });
 
   it('off the map is not a suburb, and the map’s edge is cut, not wrapped', () => {

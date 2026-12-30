@@ -114,6 +114,7 @@ export function serialize(world: World): WorldSnapshot {
       vibePlanned:     new Uint8Array(l.vibePlanned),
       developedSince:  new Uint16Array(world.developedSince),
       lotStreak:       new Uint8Array(world.lotStreak),
+      ...(world.house.some((v) => v !== 0) ? { house: new Uint8Array(world.house) } : {}),
       eventStrain:     new Uint8Array(world.eventStrain),
       eventStuck:      new Uint8Array(world.eventStuck),
     },
@@ -173,6 +174,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   l.devLevel.set(snapshot.layers.devLevel);
   if (snapshot.layers.lot) l.lot.set(snapshot.layers.lot);
   if (snapshot.layers.lotStreak) world.lotStreak.set(snapshot.layers.lotStreak);
+  if (snapshot.layers.house) world.house.set(snapshot.layers.house);
   if (snapshot.layers.eventStrain) world.eventStrain.set(snapshot.layers.eventStrain);
   if (snapshot.layers.eventStuck) world.eventStuck.set(snapshot.layers.eventStuck);
   // Outside connections: as saved, or (a save from before them) worked out from the loaded map.
