@@ -65,10 +65,11 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-3': ['com-3-loft', 'com-3-i', 'com-3-studio', 'com-3-communal', 'com-3-loft-b', 'com-3-gables', 'com-3-d', 'com-3-j', 'com-3-loft-c', 'com-3-green'],
   } },
   // Students: bright shared houses on the small lots (studentHouses.ts), stalls and long tables before the shops.
-  college: { share: STRONG, designs: {
+  // Dorms on the dense ones, seven in ten, with one big fraternity house in ten.
+  college: { share: STRONG, mix: true, designs: {
     'res-1': ['res-1', 'res-1-b', 'res-1-c'],
     'res-2': ['res-1', 'res-1-b', 'res-1-c'],
-    'res-3': ['res-3-b', 'res-3-communal', 'res-3-g'],
+    'res-3': ['res-3-dorm', 'res-3-b', 'res-3-dorm-b', 'res-3-communal', 'res-3-dorm-c', 'res-3-dorm', 'res-3-greek', 'res-3-dorm-b', 'res-3-g', 'res-3-dorm-c'],
     'com-1': ['com-1-b', 'com-1-e'],
     'com-2': ['com-2-communal', 'com-2-b', 'com-2-e'],
     'com-3': ['com-3-communal', 'com-3-d', 'com-3'],
