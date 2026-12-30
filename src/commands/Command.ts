@@ -78,6 +78,8 @@ export interface TileSnapshot {
   rot?: number;
   /** world.layers.lot: which quarter of a merged 2×2 lot the tile is. Missing = 0, an ordinary tile. */
   lot?: number;
+  /** world.house: the tile is a nicer house (sim/suburbs.ts). Missing = 0. */
+  house?: number;
 }
 
 export function snapshotTile(world: World, tx: number, ty: number): TileSnapshot {
@@ -96,6 +98,7 @@ export function snapshotTile(world: World, tx: number, ty: number): TileSnapshot
     buildingId:    world.buildingId[i],
     rot:           world.buildingRot[i],
     lot:           world.layers.lot[i],
+    house:         world.house[i],
   };
 }
 
@@ -157,6 +160,7 @@ export function restoreTile(world: World, tx: number, ty: number, snap: TileSnap
   world.layers.building[i]  = snap.building;
   world.layers.devLevel[i]  = snap.dev;
   world.layers.lot[i]       = snap.lot ?? 0;
+  world.house[i]            = snap.house ?? 0;
   world.layers.abandoned[i]     = snap.abandoned ?? 0;
   world.layers.distress[i]      = snap.distress ?? 0;
   world.layers.vegetation[i]    = snap.vegetation ?? 0;

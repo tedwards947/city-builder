@@ -58,6 +58,10 @@ export interface SaveMeta {
   money: number;
   /** The version and commit that wrote it (src/version.ts). Added without a version bump: missing = older. */
   build?: string;
+  /** A random id for this one write, so two tabs' saves are never taken for each other (SaveManager). Added without a version bump: missing = written by an older build. */
+  writeId?: string;
+  /** Only on a copy made on leaving, never in a slot: the writes it was built on (persistence/leaveSave.ts). */
+  base?: string[];
   // Optional — informational only. Terrain is restored from saved bytes,
   // not regenerated, so these don't affect loading.
   mapSettings?: {
@@ -263,13 +267,39 @@ export interface IStore {
    * there. Does nothing if `from` is empty.
    */
   copy(userId: string, from: number, to: number): Promise<void>;
-  save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void>;
+  /**
+   * With `guard`: the record the slot holds is read and, if `guard` allows it, replaced, as ONE step that no other
+   * tab's write can come between. If it refuses, nothing is written and this rejects with SaveConflictError.
+   */
+  save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot, guard?: SaveGuard): Promise<void>;
   load(userId: string, slot: number): Promise<SaveRecord | null>;
   list(userId: string): Promise<SlotInfo[]>;
   delete(userId: string, slot: number): Promise<void>;
 }
 
 // ── Migration ─────────────────────────────────────────────────────────────────
+
+export type SaveGuard = (held: SaveRecord | null) => boolean;
+
+/** The slot was written by another tab since this one last read or wrote it: nothing was written. */
+export class SaveConflictError extends Error {
+  readonly slot: number;
+  /** What the slot holds now. */
+  readonly meta: SaveMeta;
+  readonly version: number;
+  constructor(held: SaveRecord) {
+    super('This slot was saved by another tab.');
+    this.name = 'SaveConflictError';
+    this.slot = held.slot;
+    this.meta = held.meta;
+    this.version = held.version;
+  }
+}
+
+/** Which write a stored save is: its own id, or for one from an older build the time it was made. Compared for equality only. */
+export function saveIdentity(meta: SaveMeta): string {
+  return meta.writeId ?? `t${meta.savedAt}`;
+}
 
 /** A save written by a newer build than this one: it cannot be read here, and must not be half-loaded. */
 export class NewerSaveError extends Error {

@@ -200,7 +200,7 @@ export interface TranslationSchema {
       key: Record<'leafy' | 'industrial' | 'upscale' | 'affordable' | 'note' | 'none', string> };
     /** The people and feels view (render/peopleView.ts, sim/people.ts; ?debug=true). English WORKING NAMES in every language until the owner picks them. */
     people: { modeFeel: string; modePeople: string; line: string; lineEveryday: string; lineShops: string; one: string; two: string; tourists: string; none: string;
-      feel: Record<'everyday' | 'industrial' | 'college' | 'nightlife' | 'hipster' | 'gentrified' | 'food' | 'bougie' | 'tourist' | 'suburb', string>;
+      feel: Record<'everyday' | 'industrial' | 'college' | 'nightlife' | 'hipster' | 'gentrified' | 'bougie' | 'tourist' | 'suburb', string>;
       group: Record<'students' | 'singles' | 'artists' | 'techies' | 'working' | 'comfortable' | 'wealthy' | 'shopkeepers', string> };
     /** Map badges: `name` is the chip / tooltip title, `tip` what it means and what to do. */
     badge: Record<'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road' | 'death' | 'freeway', { name: string; tip: string }> & { lots: string };
@@ -260,6 +260,21 @@ export interface TranslationSchema {
     music: {
       nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
       styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical' | 'zydeco', string>;
+    };
+    otherTab: {
+      title: string;
+      body: string;
+      newer: string;
+      load: string;
+      keepCopy: string;
+      refresh: string;
+      later: string;
+      sign: string;
+      copyName: string;
+      copiedTitle: string;
+      copied: string;
+      copyFailed: string;
+      slotChanged: string;
     };
     saveLoad: {
       saveGame: string;

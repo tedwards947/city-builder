@@ -39,7 +39,7 @@ export const RESIDENTS = ['students', 'singles', 'artists', 'techies', 'working'
 export type Resident = typeof RESIDENTS[number];
 export type ResidentMix = Record<Resident, number>;
 /** 'everyday' first: it is feel number 0 in PeopleMap.feel. */
-export const FEELS = ['everyday', 'industrial', 'college', 'nightlife', 'hipster', 'gentrified', 'food', 'bougie', 'tourist', 'suburb'] as const;
+export const FEELS = ['everyday', 'industrial', 'college', 'nightlife', 'hipster', 'gentrified', 'bougie', 'tourist', 'suburb'] as const;
 export type Feel = typeof FEELS[number];
 
 const NG = RESIDENTS.length, NF = FEELS.length, P = 4;
@@ -446,7 +446,7 @@ function ease(live: Float32Array, goal: Float32Array, on: Uint8Array, was: (q: n
 
 /** Every feel's score where the people round about are `m` (at `a`) and the place is `f` (at `b`), into `out`. */
 export function feelScores(m: ArrayLike<number>, a: number, f: ArrayLike<number>, b: number, out: Float64Array): void {
-  const stu = m[a + STU], sin = m[a + SIN], art = m[a + ART], tec = m[a + TEC], wor = m[a + WOR], com = m[a + COM], wea = m[a + WEA], key = m[a + KEY];
+  const stu = m[a + STU], sin = m[a + SIN], art = m[a + ART], tec = m[a + TEC], wor = m[a + WOR], com = m[a + COM], wea = m[a + WEA];
   const ind = f[b + P_IND], shop = f[b + P_SHOP], tour = f[b + P_TOUR];
   out[0] = 0;
   out[1] = 4 * ind - 1;   // half of its lots
@@ -454,10 +454,9 @@ export function feelScores(m: ArrayLike<number>, a: number, f: ArrayLike<number>
   out[3] = 1.725 * (sin + 0.7 * stu + 0.6 * art + 0.3 * tec) * Math.min(1, shop / 0.33) - 0.55 * (wor + com);
   out[4] = 2.6 * art + 0.3 * sin + 0.25 * f[b + P_NEAR_IND] - 0.3 * wea;
   out[5] = 1.75 * tec + 0.5 * wea + 0.7 * Math.min(art, 0.2) - 0.25 * wor - 0.08 + 0.3 * f[b + P_NEAR_IND];   // near old industry, until places remember what they were
-  out[6] = 2.3 * key * Math.min(1, shop / 0.3);
-  out[7] = 1.9 * wea + 0.25 * f[b + P_WATER] - 0.2 * shop;
-  out[8] = 1.5 * tour * Math.min(1, 0.35 + 2 * shop) - 0.1;
-  out[9] = ind < 0.3 && wea < 0.35 ? f[b + P_LOOSE] * (1 + 0.6 * com + 0.4 * f[b + P_SPACE]) : 0;
+  out[6] = 1.9 * wea + 0.25 * f[b + P_WATER] - 0.2 * shop;
+  out[7] = 1.5 * tour * Math.min(1, 0.35 + 2 * shop) - 0.1;
+  out[8] = ind < 0.3 && wea < 0.35 ? f[b + P_LOOSE] * (1 + 0.6 * com + 0.4 * f[b + P_SPACE]) : 0;
 }
 
 const scores = new Float64Array(NF);
