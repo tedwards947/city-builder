@@ -11,6 +11,7 @@ import { SAVE_VERSION, migrate, saveIdentity, type SaveMeta, type SaveRecord, ty
 import { decodeSaveFile, encodeSaveFile } from './SaveFile';
 import { isPractice, slotFor } from './practice';
 import type { SaveManager } from './SaveManager';
+import { PLAYER_SLOTS } from './slots';
 import type { World } from '../sim/World';
 
 /** The one key older builds used (their copy names no write it was built on). Each tab's own is this and `:` its key. */
@@ -93,11 +94,34 @@ function follows(copy: Copy, held: SaveRecord | null): boolean {
 }
 
 /**
+ * Whether `copy` holds play that `held` does not and will never be adopted: a tab closed without saving, and another
+ * tab (or a New city) has written the slot since. Judged by the city's own clock, so that a tab's older copy of what
+ * it saved later says nothing.
+ */
+function lost(copy: Copy, held: SaveRecord | null): boolean {
+  return !!held && !!copy.meta.base && !isPractice(copy.snapshot) && !follows(copy, held) && copy.snapshot.tick > held.snapshot.tick;
+}
+
+/** What became of a copy that could not go back: the player's slot it is in now, or null with no slot free. */
+export type Rescued = (slot: number | null) => void;
+
+async function rescue(target: SaveManager, copy: Copy, name: string, told: Rescued): Promise<boolean> {
+  let free: number | undefined;
+  for (const slot of PLAYER_SLOTS) if (!(await target.record(slot))) { free = slot; break; }
+  if (free === undefined) { told(null); return false; }
+  const { base: _base, ...meta } = copy.meta;
+  await target.putRecord(free, { version: SAVE_VERSION, userId: '', slot: free, meta: { ...meta, name }, snapshot: copy.snapshot }, (now) => !now);
+  told(free);
+  return true;
+}
+
+/**
  * At startup, before the autosave is loaded: put the save made on leaving into its slot (`slot`, or the practice
  * town's) if the slot still holds what it was built on, and forget them all. Resolves true if one was put there.
  * Never rejects.
  */
-export async function adoptLeaveSave(storage: Storage | null, target: SaveManager, slot: number): Promise<boolean> {
+export async function adoptLeaveSave(storage: Storage | null, target: SaveManager, slot: number,
+  spare?: { name: string; told: Rescued }): Promise<boolean> {
   let adopted = false;
   const copies: Copy[] = [];
   try {
@@ -120,7 +144,11 @@ export async function adoptLeaveSave(storage: Storage | null, target: SaveManage
           (now) => (now ? saveIdentity(now.meta) : null) === was);
         adopted = true;
       }
-      for (const copy of group) await copy.forget();
+      // One that cannot go back but holds play the slot does not: the last made is kept in a free slot.
+      const stranded = spare ? group.filter((c) => c !== best && lost(c, held)).sort((a, b) => b.meta.savedAt - a.meta.savedAt)[0] : undefined;
+      const waits = stranded && !(await rescue(target, stranded, spare!.name, spare!.told));
+      // With no slot free it waits for one.
+      for (const copy of group) if (!(waits && copy === stranded)) await copy.forget();
     }
   } catch (err) {
     // Kept for the next start: IndexedDB may only be busy, or another tab got there first.

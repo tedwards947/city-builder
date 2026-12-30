@@ -157,4 +157,52 @@ describe('the save made on leaving', () => {
     expect(await manager.leaveRecords()).toHaveLength(1);
     warn.mockRestore();
   });
+
+  describe('a closed tab\'s city that can no longer go back', () => {
+    /** Tab 1 is left with play it never saved (up to tick 500); then tab 2 saves. */
+    const stranded = async (laterTick: number) => {
+      const store = new MemoryStore(), ls = new MemoryStorage();
+      const a = await tab(store, ls, 1); await a.save();
+      const b = await tab(store, ls, 2);
+      road(a.world, 10); a.world.tick = 500;
+      a.leave();
+      await settle();
+      b.world.tick = laterTick;
+      await b.save();
+      return { store, ls };
+    };
+    const boot = async (store: MemoryStore, ls: MemoryStorage) => {
+      const told = vi.fn();
+      await adoptLeaveSave(asStorage(ls), new SaveManager(store), AUTOSAVE_SLOT, { name: 'Closed', told });
+      return told;
+    };
+
+    it('is kept in the first free slot, and said so', async () => {
+      const { store, ls } = await stranded(100);
+      const told = await boot(store, ls);
+      expect(told).toHaveBeenCalledExactlyOnceWith(1);
+      expect(store.records.get(1)?.meta.name).toBe('Closed');
+      expect(store.records.get(1)?.snapshot.tick).toBe(500);
+      expect(store.records.get(AUTOSAVE_SLOT)?.snapshot.tick).toBe(100);
+      expect(ls.items.size).toBe(0);
+    });
+
+    it('waits, without overwriting anything, while every slot is full', async () => {
+      const { store, ls } = await stranded(100);
+      const manager = new SaveManager(store);
+      for (let slot = 1; slot <= 5; slot++) await manager.saveGame(city(), slot, `Mine ${slot}`, null);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null);
+      expect(store.records.get(1)?.meta.name).toBe('Mine 1');
+      store.records.delete(3);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(3);
+      expect(store.records.get(3)?.snapshot.tick).toBe(500);
+    });
+
+    it('says nothing of a copy the saved city has since gone past', async () => {
+      const { store, ls } = await stranded(900);
+      expect(await boot(store, ls)).not.toHaveBeenCalled();
+      expect(store.records.has(1)).toBe(false);
+      expect(ls.items.size).toBe(0);
+    });
+  });
 });
