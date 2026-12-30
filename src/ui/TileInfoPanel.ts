@@ -81,6 +81,7 @@ import {pcQuote} from "../sim/politics";
 import {districtAt, districtName} from "../sim/districts";
 import {districtViewOn} from "../render/districtMap";
 import {districtPlainLine} from "./districtLine";
+import {peopleLine} from "./peopleLine";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
@@ -972,7 +973,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         ? t(BUILDING_NAME[building])
         : `${t("buildings.building")} #${building}`;
       html += `<div class="ti-type">${name}</div>`;
-      if (districtViewOn()) html += districtPlainLine(world, tx, ty);
+      html += peopleLine(world, tx, ty) || (districtViewOn() ? districtPlainLine(world, tx, ty) : '');
       html += verdictHtml(tileVerdict(world, tx, ty));
       // Show coverage radius for service buildings
       if (building >= BUILDING_POLICE && BALANCE.service.coverageRange[building] !== undefined) {
@@ -1094,7 +1095,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const lot = lotSummary(world, i);
       const levelText = lot ? t(lot.shape === "square" ? "ui.tileInfo.bigLot" : "ui.tileInfo.bigLotPair") : t("ui.tileInfo.levelOf", {level: dev, max: BALANCE.growth.maxLevel});
       html += `<div class="ti-type">${zoneName} ${levelText}</div>`;
-      if (districtViewOn()) html += districtPlainLine(world, tx, ty);
+      html += peopleLine(world, tx, ty) || (districtViewOn() ? districtPlainLine(world, tx, ty) : '');
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);
       html += verdictHtml(tileVerdict(world, tx, ty));

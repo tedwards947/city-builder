@@ -198,6 +198,10 @@ export interface TranslationSchema {
       character: Record<'leafy' | 'industrial' | 'upscale' | 'affordable', string>; both: string; line: string; plainLine: string;
       why: Record<'parksAndTrees' | 'parks' | 'trees' | 'nearby' | 'industry' | 'pollution' | 'upscale' | 'affordable', string>;
       key: Record<'leafy' | 'industrial' | 'upscale' | 'affordable' | 'note' | 'none', string> };
+    /** The people and feels view (render/peopleView.ts, sim/people.ts; ?debug=true). English WORKING NAMES in every language until the owner picks them. */
+    people: { modeFeel: string; modePeople: string; line: string; lineEveryday: string; lineShops: string; one: string; two: string; tourists: string; none: string;
+      feel: Record<'everyday' | 'industrial' | 'college' | 'nightlife' | 'hipster' | 'gentrified' | 'food' | 'bougie' | 'tourist' | 'suburb', string>;
+      group: Record<'students' | 'singles' | 'artists' | 'techies' | 'working' | 'comfortable' | 'wealthy' | 'shopkeepers', string> };
     /** Map badges: `name` is the chip / tooltip title, `tip` what it means and what to do. */
     badge: Record<'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road' | 'death' | 'freeway', { name: string; tip: string }> & { lots: string };
     /** Labels on the trip drawn when a lot is inspected. */

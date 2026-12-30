@@ -215,8 +215,11 @@ class Survey {
   }
 }
 
-/** Each value's place among the `on` ones, 0 to 1, flattened toward the middle where they span less than `spread`. */
-function ranked(v: Float32Array, on: readonly number[], spread: number): Float32Array {
+/**
+ * Each value's place among the `on` ones, 0 to 1. Where they span less than `spread` a place means little: it is
+ * flattened toward the middle, or for a `count` (towers, shops) toward 0, and none of it is always 0.
+ */
+function ranked(v: Float32Array, on: readonly number[], spread: number, count = false): Float32Array {
   const out = new Float32Array(v.length), sorted = Float32Array.from(on, (m) => v[m]).sort(), M = sorted.length;
   if (M === 0) return out;
   const firm = Math.min(1, (sorted[Math.floor(0.95 * (M - 1))] - sorted[Math.floor(0.05 * (M - 1))]) / spread);
@@ -225,7 +228,10 @@ function ranked(v: Float32Array, on: readonly number[], spread: number): Float32
     while (lo < hi) { const k = (lo + hi) >> 1; if (sorted[k] < x || (after && sorted[k] === x)) lo = k + 1; else hi = k; }
     return lo;
   };
-  for (const m of on) out[m] = 0.5 + ((bound(v[m], false) + bound(v[m], true)) / 2 / M - 0.5) * firm;   // ties share their middle place
+  for (const m of on) {
+    out[m] = count ? firm * bound(v[m], false) / M
+      : 0.5 + ((bound(v[m], false) + bound(v[m], true)) / 2 / M - 0.5) * firm;   // ties share their middle place
+  }
   return out;
 }
 
@@ -319,8 +325,8 @@ function* lookSteps(world: World, s: State): Steps {
     space[m] = open[m] / Math.max(1, land[m]);
   }
   const R = PEOPLE.spread;
-  const rRent = ranked(rent, homes, R.rent), rShop = ranked(shopShare, homes, R.shops), rTower = ranked(towers, homes, R.towers);
-  const rJam = ranked(jam, homes, R.jam), rGreen = ranked(greenery, homes, R.green), rCore = ranked(shopTowers, homes, R.core);
+  const rRent = ranked(rent, homes, R.rent), rShop = ranked(shopShare, homes, R.shops, true), rTower = ranked(towers, homes, R.towers, true);
+  const rJam = ranked(jam, homes, R.jam), rGreen = ranked(greenery, homes, R.green), rCore = ranked(shopTowers, homes, R.core, true);
   yield;
 
   // What each group makes of each place with homes: its wants, as a weight.
@@ -337,7 +343,7 @@ function* lookSteps(world: World, s: State): Steps {
     u[COM] = 1.5 * (1 - c) + 0.8 * park + 0.7 * g + 0.5 * e - 1.6 * ind - 0.6 * j - 0.6 * t + 3.2 * Math.max(0, space[m] - 0.3);
     // Either the waterfront and the parks, or a tower downtown.
     u[WEA] = Math.max(2.2 * e + 2.4 * water + 0.9 * park + 0.6 * g - 2.2 * ind - 0.9 * j - 0.6 * free, 2.4 * e + 1.6 * core + 1.1 * t - ind - 0.6 * j - 0.3);
-    u[KEY] = 3 * Math.max(0, 1 - Math.abs(shopShare[m] - 0.42) / 0.3) + 0.6 * stn - 0.9 * e - 0.7 * t - 0.4 * ind;
+    u[KEY] = 3 * Math.max(0, 1 - Math.abs(shopShare[m] - 0.42) / 0.3) + 0.6 * stn - 1.5 * e - 2 * t - 0.4 * ind;   // not where the towers are: that is nightlife's
     for (let g2 = 0; g2 < NG; g2++) K[k * NG + g2] = Math.exp(u[g2] / PEOPLE.sharpness);
   }
   yield;
@@ -475,8 +481,7 @@ function readOff(s: State): void {
     }
     if (top !== s.top[q] || feel !== s.feel[q]) changed = true;
     s.top[q] = top; s.feel[q] = feel;
-    if (strength >> 4 !== s.strength[q] >> 4) changed = true;
-    s.strength[q] = strength;
+    if (Math.abs(strength - s.strength[q]) >= 14 || (strength === 0) !== (s.strength[q] === 0)) { s.strength[q] = strength; changed = true; }
     s.tourists[q] = s.built[q] ? Math.round(255 * clamp01(s.place[q * NP + P_TOUR])) : 0;
   }
   if (changed) s.version++;

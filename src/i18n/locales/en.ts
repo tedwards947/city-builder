@@ -252,6 +252,14 @@ export const en: TranslationSchema = {
       why: { parksAndTrees: "Parks and trees keep it green.", parks: "Parks keep it green.", trees: "Trees keep it green.", nearby: "Parks and trees nearby keep it green.", industry: "{n}% of its lots are industry.", pollution: "Pollution is high here.", upscale: "Land under its homes is worth {n}% more than the city average.", affordable: "Land under its homes is worth {n}% less than the city average." },
       key: { leafy: "Leafy: parks and trees", industrial: "Industrial: factories, pollution", upscale: "Upscale: homes on pricier land", affordable: "Affordable: homes on cheaper land", note: "Faint outline: nothing stands out yet. No outline: too small or too mixed to be a district.", none: "No districts yet. When enough similar lots stand together, they become a district with a name." },
     },
+    // Working names, English in every language for now (debug only).
+    people: {
+      modeFeel: "Feel", modePeople: "People",
+      line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
+      one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
+      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", food: "Food street", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
+    },
     badge: {
       crime: { name: "High crime", tip: "Crime is high here, which holds back growth and land value. Build a police station nearby." },
       health: { name: "Sick residents", tip: "People here are ill and may die. Build a hospital nearby and cut pollution." },

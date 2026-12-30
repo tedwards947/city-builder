@@ -118,7 +118,8 @@ import { EconPanel } from './ui/EconPanel';
 import { ToastPanel } from './ui/ToastPanel';
 import { firstDistrictFormed } from './ui/firstDistrict';
 import { districtName } from './sim/districts';
-import { PeopleSystem } from './sim/people';
+import { PeopleSystem, settlePeople } from './sim/people';
+import { PeopleKey } from './ui/PeopleKey';
 import { DemandChart } from './ui/DemandChart';
 import { TrafficOverlay } from './render/TrafficOverlay';
 import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
@@ -553,6 +554,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   sim.transit.recompute(world);
   // A city saved while paused may hold coverage from before its last edits.
   refreshCoverage(world, sim);
+  if (DEBUG) settlePeople(world);   // so a city that loads paused shows its people too
   state.scheduler = new Scheduler(world, sim.systems);
   // A tick's work is spread over the frames before the next one (sim/Scheduler.ts); an edit, an undo or a save
   // finishes the tick in hand first. ?spread=off runs each tick in one frame, as before, to compare.
@@ -934,6 +936,7 @@ const marathon = createMarathonDrawing({
 const drawing = marathon.mode;
 // Focus markers (sim/markers.ts), ?debug=true only: the Focus tool and the bulldozer edit them,
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
+const peopleKey = DEBUG ? new PeopleKey(document.getElementById('game')!.parentElement!, () => wakeLoop()) : null;
 const markerPanel = DEBUG ? new MarkerPanel({
   getWorld: () => state.world,
   getHistory: () => { dropAim(); return state.history; },
@@ -2050,6 +2053,7 @@ function updatePinned(): void {
  * (hudChanged), while the player is doing something, and a few times a second otherwise (frameGovernor.ts).
  */
 function updatePanels(now: number): void {
+  peopleKey?.update(state.world, overlay === 'vibe');
   hudSeen.x = camera.x; hudSeen.y = camera.y;
   markerPanel?.update();
   trafficTuning?.update();

@@ -63,6 +63,7 @@ import { resolvePalette, resolveTilePalette } from './CharacterPalette';
 import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { DistrictMap, districtViewOn, CHARACTERS, CHARACTER_RGB } from './districtMap';
+import { PeopleView, peopleViewOn } from './peopleView';
 import { districts } from '../sim/districts';
 import { legendPlace, wrapText } from './legendPlace';
 import { VIBE_COLORS } from './vibeColors';
@@ -359,6 +360,7 @@ export class CanvasRenderer {
   /** Where the last frame drew its price tag, on screen, if it did: the ✓ and ✗ keep clear of it (ui/AimConfirm.ts). */
   priceTag: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private readonly _districtMap = new DistrictMap();
+  private readonly _peopleView = new PeopleView();
   private _ambientSec = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -513,7 +515,10 @@ export class CanvasRenderer {
     drawFairPin(ctx);
 
     // 2c'. The Vibe view: the map dimmed, each district in the colour of its character (render/districtMap.ts).
-    const districtView = overlay === 'vibe' && districtViewOn() && !bare && !underground;
+    // ?debug=true: the feels and the people take its place (render/peopleView.ts; its key is ui/PeopleKey.ts).
+    const peopleView = overlay === 'vibe' && peopleViewOn(world) && !bare && !underground;
+    if (peopleView) this._peopleView.drawView(ctx, world, camera, cw, ch);
+    const districtView = overlay === 'vibe' && districtViewOn() && !bare && !underground && !peopleView;
     if (districtView) this._districtMap.drawView(ctx, world, camera, cw, ch);
     // 2c'. Fire, police, school, health: what the buildings reach (render/coverageView.ts), under their pins.
     this._coverageOn = isCoverageOverlay(overlay) && !bare && !underground;
@@ -542,6 +547,7 @@ export class CanvasRenderer {
       if (h.alpha > 0) noteMotion(MOTION_FPS);   // it fades
     }
     if (districtView) this._districtMap.drawNames(ctx, world, camera, cw, ch);   // over the pins
+    if (peopleView) this._peopleView.drawNames(ctx, world, camera, cw, ch);
     // The tutorial's fire drill: an arrow to the building that burns.
     const drill = drillFireTile(world);
     if (drill >= 0) {
@@ -1393,6 +1399,7 @@ export class CanvasRenderer {
   }
 
   private _drawOverlayLegend(ctx: CanvasRenderingContext2D, world: World, overlay: Exclude<MapOverlay, 'none'>, viewportW: number, viewportH: number): void {
+    if (overlay === 'vibe' && peopleViewOn(world)) return;
     const districtView = overlay === 'vibe' && districtViewOn();
     if (overlay === 'vibe' && !districtView) { this._drawVibeLegend(ctx, viewportH); return; }
     // The land value key has a line under its bands saying what the value does (owner, 2026-12-06).

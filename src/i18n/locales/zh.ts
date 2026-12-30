@@ -303,6 +303,14 @@ export const zh: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公园和树木让这里充满绿意。", parks: "公园让这里充满绿意。", trees: "树木让这里充满绿意。", nearby: "附近的公园和树木让这里充满绿意。", industry: "{n}%的地块是工业。", pollution: "这里污染严重。", upscale: "住宅的土地价值比全市平均高{n}%。", affordable: "住宅的土地价值比全市平均低{n}%。" },
       key: { leafy: "绿意：公园和树木", industrial: "工业：工厂、污染", upscale: "高地价：住宅地段较贵", affordable: "低地价：住宅地段较便宜", note: "淡边框：暂时没有突出的特点。无边框：太小或太混杂，不成街区。", none: "还没有街区。足够多相似的地块聚在一起，就会形成有名字的街区。" },
     },
+    // Working names, English in every language for now (debug only).
+    people: {
+      modeFeel: "Feel", modePeople: "People",
+      line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
+      one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
+      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", food: "Food street", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
+    },
     badge: {
       crime: {
         name: "高犯罪",

@@ -253,6 +253,14 @@ export const ja: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公園と木々が緑を保っています。", parks: "公園が緑を保っています。", trees: "木々が緑を保っています。", nearby: "近くの公園や木々が緑を保っています。", industry: "区画の{n}%が工業です。", pollution: "汚染がひどい場所です。", upscale: "住宅の地価は街の平均より{n}%高いです。", affordable: "住宅の地価は街の平均より{n}%低いです。" },
       key: { leafy: "緑豊か：公園と木々", industrial: "工業：工場、汚染", upscale: "地価高め：住宅の土地が高い", affordable: "地価安め：住宅の土地が安い", note: "薄い枠：まだ目立った特色なし。枠なし：小さすぎるか混在していて地区になっていません。", none: "まだ地区はありません。似た区画が十分に集まると、名前の付いた地区になります。" },
     },
+    // Working names, English in every language for now (debug only).
+    people: {
+      modeFeel: "Feel", modePeople: "People",
+      line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
+      one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
+      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", food: "Food street", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
+    },
     badge: {
       crime: { name: "犯罪多発", tip: "ここは犯罪が多く、成長と地価を押さえています。近くに警察署を建ててください。" },
       health: { name: "病人の多発", tip: "ここの人々は病気で、死者も出るかもしれません。近くに病院を建て、汚染を減らしてください。" },
