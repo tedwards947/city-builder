@@ -126,6 +126,7 @@ import { ToastPanel } from './ui/ToastPanel';
 import { firstDistrictFormed } from './ui/firstDistrict';
 import { districtName } from './sim/districts';
 import { PeopleSystem, settlePeople } from './sim/people';
+import { PEOPLE_CHANGE } from './data/peopleChange';
 import { PeopleKey } from './ui/PeopleKey';
 import { DemandChart } from './ui/DemandChart';
 import { TrafficOverlay } from './render/TrafficOverlay';
@@ -243,6 +244,8 @@ if (DEBUG) Object.assign(BALANCE.suburbs, { enabled: true });
 // Detached houses nearer their true size (render/clay/houseScale.ts), with ?debug=true only: 80%, and in
 // suburbs the wide ones at two thirds (render/clay/wideHouses.ts).
 if (DEBUG) setHouseScale(0.8);
+// How neighbourhoods change over the years (sim/peopleChange.ts): with the people, ?debug=true only; ?change=off leaves it out.
+if (DEBUG && new URLSearchParams(location.search).get('change') !== 'off') PEOPLE_CHANGE.enabled = true;
 if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts): every new city starts on one plot (owner 2026-12-24). BALANCE.annex.enabled stays off for the lab, the tests
 // and the golden city; the game turns it on here. ?annex=off leaves it off (debugging). A city keeps the plots it has either way.

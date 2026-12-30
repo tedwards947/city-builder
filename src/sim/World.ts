@@ -2,6 +2,7 @@
 // Each named layer is a flat Uint8Array of length width*height.
 // Adding a new simulation concern = adding a new layer, not restructuring.
 
+import type { PeopleChangeSaved } from './peopleChange';
 import type { AnnexState } from './annex';
 import type { SavedDistrict } from './districts';
 import { isAccessRoad } from './roadRules';
@@ -272,6 +273,11 @@ export class World {
    */
   house: Uint8Array;
   /**
+   * Per patch (4 × 4 tiles): how neighbourhoods change (sim/peopleChange.ts), debug only. null while it is off or not
+   * started. Saved only while it is on.
+   */
+  peopleChange: PeopleChangeSaved | null = null;
+  /**
    * Per tile: how many events (net of good ones) the home has been stuck in the stadium's
    * jam (sim/eventDays.ts). Saved. Outside `layers` because nothing draws it.
    */
@@ -490,6 +496,7 @@ export class World {
     this.developedSince = new Uint16Array(n);
     this.lotStreak = new Uint8Array(n);
     this.house = new Uint8Array(n);
+    this.peopleChange = null;
     this.eventStrain = new Uint8Array(n);
     this.eventStuck = new Uint8Array(n);
     this.politics = { peakPopulation: 0, regen: 0, ordinances: { active: [], suspended: [] }, requestNotBefore: {}, requestsMuted: [], requests: [], nextRequestId: 1 };

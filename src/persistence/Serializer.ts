@@ -1,6 +1,7 @@
 // Converts a live World to a point-in-time WorldSnapshot and back.
 // All typed arrays are copied (not referenced) so the snapshot is immutable.
 
+import { savePeopleChange, loadPeopleChange, type PeopleChangeSnapshot } from '../sim/peopleChange';
 import { BALANCE } from '../data/balance';
 import { PRACTICE_OVER, TUTORIAL } from '../tutorial/rules';
 import { adoptCountryRoads } from '../sim/countryRoads';
@@ -47,6 +48,12 @@ function withoutMuted(p: World['politics']): Omit<World['politics'], 'requestsMu
   return rest;
 }
 
+/** How neighbourhoods change (sim/peopleChange.ts): written only while it is on, so a city saves as before without it. */
+function peopleChangeField(world: World): { peopleChange?: PeopleChangeSnapshot } {
+  const p = savePeopleChange(world);
+  return p ? { peopleChange: p } : {};
+}
+
 export function serialize(world: World): WorldSnapshot {
   const l = world.layers;
   const annex = packAnnex(world);
@@ -58,6 +65,7 @@ export function serialize(world: World): WorldSnapshot {
     budget: { ...world.budget },
     stats:  { ...world.stats },
     character: { ...world.character },
+    ...peopleChangeField(world),
     politics: {
       ...withoutMuted(world.politics),
       ordinances: {
@@ -141,6 +149,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.politics.requests = (requests ?? []).map(r => ({ ...r, needAtOpen: r.needAtOpen ?? NaN, ...(r.homes ? { homes: [...r.homes] } : {}), ...(r.samples ? { samples: [...r.samples] } : {}), ...(r.builtAtOpen ? { builtAtOpen: [...r.builtAtOpen] } : {}) }));
   world.politics.nextRequestId = nextRequestId ?? 1;
   world.politics.requestNotBefore = { ...(snapshot.politics.requestNotBefore ?? {}) };
+  loadPeopleChange(world, snapshot.peopleChange);
   world.politics.requestsMuted = Array.isArray(snapshot.politics.requestsMuted) ? snapshot.politics.requestsMuted.filter((k) => typeof k === 'string') : [];
 
   world.buildings = snapshot.buildings.map(b => ({ ...b }));

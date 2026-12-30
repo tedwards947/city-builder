@@ -26,6 +26,7 @@ import { PEOPLE } from '../data/people';
 import { BALANCE } from '../data/balance';
 import { runSteps, type Steps, type System } from './Scheduler';
 import { suburbSteps } from './suburbs';
+import { changeDay, changeFeel, changeLikings, doneUpRank, loadFeel, peopleChangeOn, restChange } from './peopleChange';
 import type { World } from './World';
 import {
   BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_BEACH_PARK, BUILDING_BIG_PARK, BUILDING_DRIVE_IN, BUILDING_FAIRGROUND,
@@ -290,6 +291,9 @@ function* lookSteps(world: World, s: State): Steps {
 
   const dUni = survey.toNearest((i) => L.building[i] === BUILDING_UNIVERSITY); yield;
   const dInd = survey.toNearest((i) => dev(i, ZONE_I)); yield;
+  // Artists also see factories that stand empty (sim/peopleChange.ts, only while it is on).
+  const dOld = peopleChangeOn() ? survey.toNearest((i) => L.zone[i] === ZONE_I && L.devLevel[i] > 0) : dInd;
+  if (dOld !== dInd) yield;
   const dWater = survey.toNearest((i) => L.terrain[i] === TERRAIN_WATER); yield;
   const dPark = survey.toNearest(is(BIG_PARKS)); yield;
   const dStn = survey.toNearest(is(STATIONS)); yield;
@@ -336,17 +340,18 @@ function* lookSteps(world: World, s: State): Steps {
   const M = homes.length, K = new Float64Array(M * NG), u = new Float64Array(NG);
   const near = (d: Float32Array, m: number, r: number): number => Math.exp(-d[m] / r);
   for (let k = 0; k < M; k++) {
-    const m = homes[k], e = rRent[m], c = rShop[m], t = rTower[m], j = rJam[m], g = rGreen[m], core = rCore[m];
+    const m = homes[k], e = doneUpRank(world, ids[m], rRent[m]), c = rShop[m], t = rTower[m], j = rJam[m], g = rGreen[m], core = rCore[m];
     const uni = near(dUni, m, 22), ind = near(dInd, m, 7), water = near(dWater, m, 7), park = near(dPark, m, 5), stn = near(dStn, m, 6), free = near(dFree, m, 6), venue = near(dVenue, m, 10);
     u[STU] = 5 * uni + 0.8 * stn + 0.6 * c - 1.2 * e;
     u[SIN] = 1.6 * c + 1.3 * t + 2.4 * stn + 0.8 * venue - 0.4 * e - 0.4 * ind;
-    u[ART] = 3.2 * ind + 0.7 * c + 0.8 * stn - 1.8 * e;
+    u[ART] = 3.2 * (dOld === dInd ? ind : near(dOld, m, 7)) + 0.7 * c + 0.8 * stn - 1.8 * e;
     u[TEC] = 1.5 * core + 1.9 * stn + 0.9 * e + 0.7 * t + 0.5 * c + 0.6 * uni + 0.5 * ind - 0.6 * j;
     u[WOR] = 0.7 * ind - 1.5 * e + 0.6 * j + 0.4 * free + 0.3 * (1 - c);
     u[COM] = 1.5 * (1 - c) + 0.8 * park + 0.7 * g + 0.5 * e - 1.6 * ind - 0.6 * j - 0.6 * t + 3.2 * Math.max(0, space[m] - 0.3);
     // Either the waterfront and the parks, or a tower downtown.
     u[WEA] = Math.max(2.2 * e + 2.4 * water + 0.9 * park + 0.6 * g - 2.2 * ind - 0.9 * j - 0.6 * free, 2.4 * e + 1.6 * core + 1.1 * t - ind - 0.6 * j - 0.3);
     u[KEY] = 3 * Math.max(0, 1 - Math.abs(shopShare[m] - 0.42) / 0.3) + 0.6 * stn - 1.5 * e - 2 * t - 0.4 * ind;   // not where the towers are: that is nightlife's
+    changeLikings(world, ids[m], cols, u);   // how places change over the years (sim/peopleChange.ts): nothing while it is off
     for (let g2 = 0; g2 < NG; g2++) K[k * NG + g2] = Math.exp(u[g2] / PEOPLE.sharpness);
   }
   yield;
@@ -456,7 +461,7 @@ export function feelScores(m: ArrayLike<number>, a: number, f: ArrayLike<number>
 
 const scores = new Float64Array(NF);
 /** Read the feel, the top group and the visitors off the live numbers. */
-function readOff(s: State): void {
+function readOff(world: World, s: State): void {
   const { feelAt: at, feelHold: hold } = PEOPLE;
   let changed = false;
   for (let q = 0; q < s.n; q++) {
@@ -470,10 +475,11 @@ function readOff(s: State): void {
     let feel = 255, strength = 0;
     if (s.built[q]) {
       feelScores(s.round, q * NG, s.place, q * NP, scores);
+      changeFeel(world, q, s.round, q * NG, scores);
       let best = 1;
       for (let k = 2; k < NF; k++) if (scores[k] > scores[best]) best = k;
       const was = s.feel[q];
-      if (was === 255) feel = scores[best] >= at ? best : 0;
+      if (was === 255) feel = loadFeel(world, q, scores[best] >= at ? best : 0);   // a city just loaded keeps the feel it had
       else if (was === 0) feel = scores[best] >= at + hold ? best : 0;
       else {
         feel = was;
@@ -490,12 +496,21 @@ function readOff(s: State): void {
   if (changed) s.version++;
 }
 
-function moveIn(s: State, rate: number): void {
+/** The feel people.ts alone gives patch q from its goals (no history, no holding on): for sim/peopleChange.ts to start from. */
+function plainFeel(s: State, q: number): number {
+  if (!s.built[q]) return 255;
+  feelScores(s.goalRound, q * NG, s.goalPlace, q * NP, scores);
+  let best = 1;
+  for (let k = 2; k < NF; k++) if (scores[k] > scores[best]) best = k;
+  return scores[best] >= PEOPLE.feelAt ? best : 0;
+}
+
+function moveIn(world: World, s: State, rate: number): void {
   // `top` and `feel` still say who was there before: 255 is a patch with nothing yet.
   ease(s.mix, s.goalMix, s.lives, (q) => s.top[q] !== 255, NG, rate);
   ease(s.round, s.goalRound, s.built, (q) => s.feel[q] !== 255, NG, rate);
   ease(s.place, s.goalPlace, s.built, (q) => s.feel[q] !== 255, NP, rate);
-  readOff(s);
+  readOff(world, s);
 }
 
 function stateOf(world: World): State {
@@ -520,8 +535,9 @@ export function settlePeople(world: World): void {
   states.delete(world);
   const s = stateOf(world);
   runSteps(lookSteps(world, s));
+  while (restChange(world, s, (q) => plainFeel(s, q))) runSteps(lookSteps(world, s));
   s.lookedOn = dayOf(world); s.settled = true;
-  moveIn(s, 1);
+  moveIn(world, s, 1);
 }
 
 /** Keeps it going, tick by tick. Last in the tick; only main.ts adds it, and only with ?debug=true. */
@@ -532,8 +548,9 @@ export class PeopleSystem implements System {
     const s = stateOf(world);
     if (!s.settled) {   // a city just begun or loaded: all of it in this tick, a piece at a time
       yield* lookSteps(world, s);
+      while (restChange(world, s, (q) => plainFeel(s, q))) yield* lookSteps(world, s);
       s.lookedOn = dayOf(world); s.settled = true;
-      moveIn(s, 1);
+      moveIn(world, s, 1);
       return;
     }
     if (!s.job && dayOf(world) - s.lookedOn >= PEOPLE.lookEveryDays) { s.job = lookSteps(world, s); s.lookedOn = dayOf(world); }
@@ -542,6 +559,8 @@ export class PeopleSystem implements System {
       yield;
     }
     // Once a day, half a day after the day's own work.
-    if (world.tick % BALANCE.ticksPerDay === BALANCE.ticksPerDay >> 1) moveIn(s, 1 - Math.pow(0.5, 1 / PEOPLE.halfLifeDays));
+    if (world.tick % BALANCE.ticksPerDay === BALANCE.ticksPerDay >> 1) moveIn(world, s, 1 - Math.pow(0.5, 1 / PEOPLE.halfLifeDays));
+    // Places change over the years (sim/peopleChange.ts), once a day on a tick of its own: nothing while it is off.
+    if (world.tick % BALANCE.ticksPerDay === BALANCE.ticksPerDay - 2) changeDay(world, s);
   }
 }
