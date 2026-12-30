@@ -854,6 +854,15 @@ export const BALANCE = {
   //   homeGrowth    homes grow up to this much faster on a quiet street and this much slower at full noise (× growth chance).
   //   shopGrowth    shops grow up to this much faster fronting a busy road.
   // Industry is indifferent (its tax does not read land value).
+  // Suburbs (sim/suburbs.ts; NEIGHBORHOODS_DESIGN.md, owner 2026-12-30): a place with room and nothing pushing it
+  // upward. Counted over the square of `reach` tiles round a tile, from what the player has laid out.
+  suburbs: {
+    reach: 5,          // tiles each way that count as "nearby" (5 = an 11 × 11 square) [3–8]
+    room: 1 / 3,       // at least this share of the land nearby is open or green [0.2–0.5]
+    stationReach: 6,   // a station this close pushes a place upward (as far as people walk to one) [4–10]
+    shops: 12,         // …or this many shop-zoned tiles nearby [6–30]
+    towers: 4,         // …or this many tiles of merged home or shop lots nearby (4 = one 2 × 2) [2–16]
+  },
   roads: {
     hierarchy: {
       enabled: true as boolean,
