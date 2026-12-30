@@ -13,7 +13,7 @@ import {
   BUILDING_UNIVERSITY, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_R,
 } from './constants';
 
-export type PlaceReason = 'shops' | 'towers' | 'downtown' | 'station' | 'university' | 'factories' | 'affordable' | 'pricey' | 'priciest'
+export type PlaceReason = 'shops' | 'towers' | 'downtown' | 'station' | 'university' | 'universityReach' | 'factories' | 'affordable' | 'pricey' | 'priciest'
   | 'water' | 'park' | 'landmark' | 'beach' | 'houses' | 'mostlyFactories';
 
 const STATIONS = new Set([BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS]);
@@ -23,8 +23,9 @@ const BEACHES = new Set([BUILDING_BEACH_PARK, BUILDING_LIDO]);
 const SIGHTS = new Set([...Array.from({ length: 21 }, (_, k) => 39 + k), BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_STADIUM_SMALL,
   BUILDING_FAIRGROUND, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_GAMES_MONUMENT, BUILDING_DRIVE_IN]);
 
-/** "Near": within the distance at which the rule's pull has fallen to about a third (its `r`), in tiles. */
-export const NEAR = { station: 6, university: 22, factories: 7, water: 7, park: 5, sight: 11, beach: 8 } as const;
+/** "Near": within the distance at which the rule's pull has fallen to about a third (its `r`), in tiles. Students still
+ *  live twice that far out and make it a college town, so there it is "within reach". */
+export const NEAR = { station: 6, university: 22, universityReach: 44, factories: 7, water: 7, park: 5, sight: 11, beach: 8 } as const;
 
 interface Land { rank: number }
 
@@ -104,7 +105,7 @@ export function placeReasons(world: World, tx: number, ty: number, feel: Feel): 
     case 'hipster': return two(['factories', factories], ['station', station], ['affordable', affordable]);
     case 'gentrified': return two(['station', station], ['downtown', downtown], ['factories', factories], ['pricey', pricey]);
     case 'bougie': return two(['water', water], ['park', park], ['priciest', priciest]);
-    case 'college': return two(['university', university]);
+    case 'college': return university() ? ['university'] : near(NEAR.universityReach, (i) => L.building[i] === BUILDING_UNIVERSITY) ? ['universityReach'] : [];
     case 'tourist': {
       // What people come to see; the water only counts with shops by it (sim/people.ts).
       const by = two(['landmark', landmark], ['beach', beach], ['water', () => water() && shops()]);

@@ -201,7 +201,7 @@ export interface TranslationSchema {
     /** The people and feels view (render/peopleView.ts, sim/people.ts; ?debug=true). `group` is for tuning (?people=1): English in every language. */
     people: { modeFeel: string; modePeople: string; tourists: string; none: string;
       /** Why a place has its name (sim/placeReasons.ts): `line` takes {feel} and {why}; `both` takes {a} and {b}. */
-      why: Record<'shops' | 'towers' | 'downtown' | 'station' | 'university' | 'factories' | 'affordable' | 'pricey' | 'priciest' | 'water' | 'park' | 'landmark' | 'beach' | 'houses' | 'mostlyFactories' | 'line' | 'both', string>;
+      why: Record<'shops' | 'towers' | 'downtown' | 'station' | 'university' | 'universityReach' | 'factories' | 'affordable' | 'pricey' | 'priciest' | 'water' | 'park' | 'landmark' | 'beach' | 'houses' | 'mostlyFactories' | 'line' | 'both', string>;
       feel: Record<'everyday' | 'industrial' | 'college' | 'nightlife' | 'hipster' | 'gentrified' | 'bougie' | 'tourist' | 'suburb', string>;
       group: Record<'students' | 'singles' | 'artists' | 'techies' | 'working' | 'comfortable' | 'wealthy' | 'shopkeepers', string> };
     /** Map badges: `name` is the chip / tooltip title, `tip` what it means and what to do. */

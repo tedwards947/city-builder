@@ -307,7 +307,7 @@ export const zh: DeepPartial<TranslationSchema> = {
     people: {
       modeFeel: "Feel", modePeople: "People", tourists: "visitors",
       none: "暂时还没有突出的街区。随着城市发展，各处会有自己的名称。",
-      why: { shops: "商店很多", towers: "高楼密集", downtown: "附近有市中心的高楼", station: "附近有车站", university: "附近有大学", factories: "附近有工厂", affordable: "地价实惠", pricey: "地价较高", priciest: "地价在全市名列前茅", water: "临近水边", park: "附近有大公园", landmark: "附近有地标或大型场馆", beach: "附近有海滩", houses: "房屋周围空间宽敞", mostlyFactories: "以工厂为主", line: "{feel}：{why}。", both: "{a}，{b}" },
+      why: { shops: "商店很多", towers: "高楼密集", downtown: "附近有市中心的高楼", station: "附近有车站", university: "附近有大学", universityReach: "离大学不远", factories: "附近有工厂", affordable: "地价实惠", pricey: "地价较高", priciest: "地价在全市名列前茅", water: "临近水边", park: "附近有大公园", landmark: "附近有地标或大型场馆", beach: "附近有海滩", houses: "房屋周围空间宽敞", mostlyFactories: "以工厂为主", line: "{feel}：{why}。", both: "{a}，{b}" },
       feel: { everyday: "Everyday", industrial: "工业区", college: "大学城", nightlife: "娱乐街区", hipster: "文艺街区", gentrified: "热门街区", bougie: "高级街区", tourist: "观光街", suburb: "郊区" },
       group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
     },

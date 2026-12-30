@@ -3,6 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../sim/World';
 import { NEAR, placeReasons, type PlaceReason } from '../sim/placeReasons';
 import type { Feel } from '../sim/people';
+import { BALANCE } from '../data/balance';
+import { tileInfoHtml } from '../ui/TileInfoPanel';
 import {
   BUILDING_BEACH_PARK, BUILDING_BIG_PARK, BUILDING_MUSEUM, BUILDING_STATION, BUILDING_UNIVERSITY, TERRAIN_GRASS, TERRAIN_WATER,
   ZONE_C, ZONE_I, ZONE_R,
@@ -77,6 +79,27 @@ describe('why a place has its name', () => {
     w.placeBuilding(AT + 12, AT, BUILDING_UNIVERSITY);
     expect(why(w, 'college')).toEqual(['university']);
     expect(why(w, 'nightlife')).toEqual(['university']);
+  });
+
+  it('a university within reach, for a college town that is not next door', () => {
+    const w = grass();
+    w.placeBuilding(AT + NEAR.university + 8, AT, BUILDING_UNIVERSITY);
+    expect(why(w, 'college')).toEqual(['universityReach']);
+    expect(why(w, 'nightlife')).toEqual([]);
+    const far = grass();
+    far.placeBuilding(AT + NEAR.universityReach + 1, AT, BUILDING_UNIVERSITY);
+    expect(why(far, 'college')).toEqual([]);
+  });
+
+  it('the suburb numbers in Details are for ?debug=true alone', () => {
+    const w = grass();
+    lots(w, AT - 1, AT - 1, 3, 3, ZONE_R);
+    const was = BALANCE.suburbs.enabled;
+    Object.assign(BALANCE.suburbs, { enabled: true });
+    try {
+      expect(tileInfoHtml(w, AT, AT, false, true)).toContain('of the land nearby open');
+      expect(tileInfoHtml(w, AT, AT, false, false)).not.toMatch(/suburb|of the land nearby/i);
+    } finally { Object.assign(BALANCE.suburbs, { enabled: was }); }
   });
 
   it('factories nearby, and mostly factories', () => {
