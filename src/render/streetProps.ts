@@ -1,5 +1,6 @@
 // What stands along the pavements where a neighbourhood has a feel of its own (NEIGHBORHOODS_DESIGN.md; owner
 // 2026-12-30, ?debug=true only: no feels, no props). Close up only, from the size at which people show.
+// Nightlife sleeps by day (awakeAt): no line, no trucks, nobody about but those walking by.
 //   nightlife  paving to the shop doors, strings of bulbs, chatting people, food trucks, and the club's line
 //   hipster    paving, coffee carts, crates of records, bikes, benches, planters, street trees, people on bikes
 //   suburb     street trees, now and then a basketball hoop or an ice cream cart, children on bikes
@@ -11,6 +12,7 @@ import { feelAt } from '../sim/people';
 import { lotDraw } from '../sim/lotLook';
 import { RAIL_GROUND, ROAD_NONE, ROAD_STREET, TERRAIN_WATER, ZONE_C, ZONE_R } from '../sim/constants';
 import { feelDesigns, feelLookAt } from './clay/feelLook';
+import { awakeAt } from './clay/shopProps';
 import { Painter } from './clay/propKit';
 import { clayTreeImage } from './clay/ClaySprites';
 import { drawPerson } from './walkers';
@@ -21,7 +23,7 @@ type Ctx = CanvasRenderingContext2D;
 const FROM = 22, FULL = 32;
 export const streetPropsShow = (ts: number): boolean => ts > FROM;
 
-type Kind = 'n-pave' | 'n-swag' | 'n-planters' | 'n-chat' | 'club' | 'h-swag' | 'h-cart' | 'h-crates' | 'h-bikes' | 'h-bench' | 'h-planters' | 's-hoop' | 's-ice'
+export type Kind = 'n-pave' | 'n-swag' | 'n-planters' | 'n-chat' | 'n-tubs' | 'club' | 'club-shut' | 'h-swag' | 'h-cart' | 'h-crates' | 'h-bikes' | 'h-bench' | 'h-planters' | 's-hoop' | 's-ice'
   | 'truck-a' | 'truck-b' | 'chat' | 'tree' | 'tree-autumn' | 'tree-suburb' | 'sides';
 const BACK_H = ['n-swag', 'n-planters', 'n-swag', 'n-chat', 'n-pave'] as const, BACK_HIP = ['h-cart', 'h-crates', 'h-bikes', 'h-bench', 'h-planters', 'h-swag'] as const;
 /** What a street tile has: `back` on the pavement in front of the buildings to its north, `front` on its other side; `riders`: people on bikes pass. */
@@ -53,13 +55,17 @@ export function streetAt(world: World, tx: number, ty: number): Street | null {
   const hung = hash01((tx >> 2) * 31 + ty * 1009);
   if (at.feel === 'nightlife') {
     const club = shops && isClub(world, n);
-    return { back: !shops ? null : club ? 'club' : hung < 0.55 ? 'n-swag' : BACK_H[Math.floor(d * BACK_H.length)], front: e < 0.05 ? 'truck-a' : e < 0.1 ? 'truck-b' : e < 0.45 ? 'chat' : null, riders: false };
+    const awake = awakeAt(i);
+    // One food truck to a stretch of eight tiles, the next stretch's another colour, and none by day.
+    const stretch = tx >> 3, truck = tx - (stretch << 3) === 2 + Math.floor(hash01(stretch * 977 + ty * 31) * 4);
+    if (!awake) return { back: !shops ? null : club ? 'club-shut' : hung < 0.55 ? 'n-swag' : d < 0.5 ? 'n-tubs' : 'n-pave', front: null, riders: false };
+    return { back: !shops ? null : club ? 'club' : hung < 0.55 ? 'n-swag' : BACK_H[Math.floor(d * BACK_H.length)], front: truck ? ((stretch + ty) & 1 ? 'truck-a' : 'truck-b') : e < 0.35 ? 'chat' : null, riders: false };
   }
   if (at.feel === 'hipster') return { back: !shops ? null : hung < 0.35 ? 'h-swag' : BACK_HIP[Math.floor(d * BACK_HIP.length)], front: e < 0.45 ? 'tree' : e < 0.8 ? 'tree-autumn' : null, riders: true };
   return { back: d < 0.05 ? 's-hoop' : d < 0.09 ? 's-ice' : null, front: 'tree-suburb', riders: true };
 }
 /** The club: a level-2 shop showing the design with the big sign (clay/shopProps.ts). */
-const isClub = (world: World, n: number): boolean => {
+export const isClub = (world: World, n: number): boolean => {
   const L = world.layers, d = L.zone[n] === ZONE_C && L.lot[n] === 0 && feelLookAt(world, n) === 'nightlife' ? feelDesigns(world, n) : undefined;
   return d !== undefined && d[L.visualVariant[n] % d.length] === 'com-2-d';
 };
@@ -70,10 +76,11 @@ function paint(p: Painter, k: Kind): void {
   switch (k) {
     case 'n-pave': pave(); break;
     case 'n-swag': case 'h-swag': pave(); p.swags(0, 1, 0.145, 2); if (k === 'h-swag') p.planter(0.42, 0.05, 0.16, MUTED[2], 1); break;
-    case 'n-planters': pave(); p.planter(0.06, 0.05, 0.16, '#4a3f5e', 0); p.planter(0.78, 0.05, 0.16, '#4a3f5e', 2); p.who(0.5, 0.1, 1, 3); break;
+    case 'n-planters': case 'n-tubs': pave(); p.planter(0.06, 0.05, 0.16, '#4a3f5e', 0); p.planter(0.78, 0.05, 0.16, '#4a3f5e', 2); if (k === 'n-planters') p.who(0.5, 0.1, 1, 3); break;
     case 'n-chat': pave(); p.board(0.14, 0.05, '#2d3a35'); p.who(0.46, 0.1, 0, 2); p.who(0.54, 0.105, 2, 9); p.who(0.62, 0.09, 1, 12); break;
-    case 'club': {
+    case 'club': case 'club-shut': {
       pave(); p.at(-0.5, () => { p.rect(0.425, 0, 0.15, 0.13, '#7a2f9c'); p.rect(0.436, 0, 0.128, 0.13, '#a03fc4'); });
+      if (k === 'club-shut') break;
       const rope = (x0: number, x1: number): void => p.at(0.15, () => {
         const n = Math.max(1, Math.round((x1 - x0) / 0.18)), e = (x1 - x0) / n, c = p.c;
         for (let i = 0; i <= n; i++) {
@@ -133,9 +140,15 @@ export function drawStreetSide(ctx: Ctx, k: Kind | null, sx: number, sy: number,
 
 /** Seconds between two people let into the club, and the room each takes in the line, in tiles. */
 const LET_IN = 9, PLACE = 0.098, LINE = 11;
-/** The line outside the club whose door is over road tile (tx, ty): it shuffles up each time someone goes in. */
-export function drawClubLine(ctx: Ctx, world: World, tx: number, ty: number, sx: number, sy: number, ts: number, dpr: number, sec: number, moving: boolean): void {
-  let room = 0.3; while (room < LINE * PLACE && straight(world, tx - 1 - Math.floor(room - 0.3), ty)) room += 1;
+/**
+ * The line outside the club: it shuffles up each time someone goes in. On a plain street (`own` false) it stands on the
+ * pavement of road tile (tx, ty) under the door; else on the club's own forecourt, (tx, ty) being the club, and the next.
+ */
+export function drawClubLine(ctx: Ctx, world: World, tx: number, ty: number, sx: number, sy: number, ts: number, dpr: number, sec: number, moving: boolean, own = false): void {
+  const L = world.layers, W = world.grid.width;
+  const goes = (x: number): boolean => (own ? x >= 0 && L.zone[ty * W + x] === ZONE_C && L.devLevel[ty * W + x] > 0 && L.lot[ty * W + x] === 0 : straight(world, x, ty));
+  let room = 0.3; while (room < LINE * PLACE && goes(tx - 1 - Math.floor(room - 0.3))) room += 1;
+  if (own) sy += 0.84 * ts;
   const i = ty * world.grid.width + tx, t = sec / LET_IN + hash01(i), n = Math.floor(t), f = (t - n) * LET_IN, up = Math.min(1, f / 1.2), count = Math.min(LINE, Math.floor(room / PLACE));
   for (let k = count; k >= 0; k--) {
     const who = n + k, step = up < 1 ? 1 + (Math.floor(f * 6) & 1) * 2 : 1;

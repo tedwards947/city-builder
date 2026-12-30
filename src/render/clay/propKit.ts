@@ -110,10 +110,10 @@ export class Painter {
   who(x: number, y: number, head: 0 | 1 | 2 | 3, look: number, when = y): void { this.at(when, () => { const c = this.c; c.save(); c.translate(x, y); person(c, H, GROWN[look % GROWN.length], head, look & 3); c.restore(); }); }
   /** Someone sitting: from the knees up. */
   sit(x: number, y: number, head: 0 | 1 | 2 | 3, look: number): void { this.at(y, () => { const c = this.c; c.save(); c.beginPath(); c.rect(x - 0.1, y - 0.2, 0.2, 0.182); c.clip(); c.translate(x, y + 0.022); person(c, H, GROWN[look % GROWN.length], head, 1); c.restore(); }); }
-  /** A cafe table with two people at it. */
-  table(x: number, y: number, chair: string, look: number): void {
+  /** A cafe table, with two people at it unless `busy` is false. */
+  table(x: number, y: number, chair: string, look: number, busy = true): void {
     this.at(y - 0.03, () => { for (const s of [-1, 1]) { this.rect(x + s * 0.062 - 0.016, y - 0.055, 0.032, 0.035, shade(chair)); this.rect(x + s * 0.062 - 0.016, y - 0.03, 0.032, 0.012, chair); } });
-    this.sit(x - 0.062, y - 0.022, 0, look); this.sit(x + 0.062, y - 0.021, 2, look + 4);
+    if (busy) { this.sit(x - 0.062, y - 0.022, 0, look); this.sit(x + 0.062, y - 0.021, 2, look + 4); }
     this.at(y, () => { this.disc(x + 0.02, y, 0.05, 'rgba(28,26,40,0.2)', 0.4); this.rect(x - 0.005, y - 0.045, 0.01, 0.045, '#5a5a60'); this.disc(x, y - 0.045, 0.036, '#cfc4b0', 0.62); this.disc(x, y - 0.049, 0.036, '#f1e8d6', 0.62); this.disc(x - 0.012, y - 0.054, 0.008, '#ffffff'); this.disc(x + 0.014, y - 0.05, 0.008, '#c8683e'); });
   }
   planter(x: number, y: number, w: number, col: string, s: number): void { this.at(y, () => { this.box(x, y, w, 0.045, 0.04, '#4a3426', col); const n = Math.max(2, Math.round(w / 0.035)); for (let i = 0; i < n; i++) { const q = x + (i + 0.5) * w / n; this.disc(q, y - 0.062, 0.026, i % 2 ? '#4f9a48' : '#64b054'); this.disc(q + 0.004, y - 0.074, 0.009, FLOWERS[(i + s) % 4]); } }); }

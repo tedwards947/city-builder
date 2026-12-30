@@ -1,10 +1,13 @@
 // What the buildings of a nightlife or hipster street carry (NEIGHBORHOODS_DESIGN.md; owner 2026-12-30, ?debug=true
-// only): signs, tables, bikes and painted walls, on the designs feelLook.ts picks there. Painted once per design and
+// only): signs, tables, bikes and painted walls, on the designs feelLook.ts picks there. Nightlife sleeps by day: nobody at
+// the tables or on the door. Painted once per design and
 // variant into one sprite, like the suburb's gardens. By day the signs are off, their tubes dull; `signs` says where
 // they are, for the night lights to light.
 
 import type { World } from '../../sim/World';
 import { lotDraw } from '../../sim/lotLook';
+import { ROAD_STREET } from '../../sim/constants';
+import { dayNight, daylight, daylightEnabled } from '../daylight';
 import { dressedPicture, PLOT_ASPECT, type ClaySprite } from './ClaySprites';
 import { feelLookAt } from './feelLook';
 import { withGarden } from './suburbProps';
@@ -109,7 +112,29 @@ function yard(p: Painter, s: ClaySprite, from: number, col: string): void {
   p.at(0, () => p.paving(x0, y0, x1 - x0, y1 - y0, col, (x1 - x0) / 7));
 }
 
-function dressNight(p: Painter, s: ClaySprite, v: number): void {
+/** What stands on a shop's own forecourt where no plain street runs in front of it (streetProps.ts dresses those): wide roads have no verge. */
+function forecourt(p: Painter, s: ClaySprite, feel: ShopFeel, v: number, awake: boolean): void {
+  const y0 = 0.86;
+  if (s.id !== 'com-2-d') p.at(0.005, () => p.paving(0.02, y0, 0.96, 0.98 - y0, feel === 'nightlife' ? '#b4aebb' : '#b9aa9a', 0.12));
+  if (feel === 'nightlife') {
+    if (s.id !== 'com-2-d') {
+      if (v % 2 === 0) p.swags(0.03, 0.97, 0.965, 2);
+      if (v % 3 === 0) { p.planter(0.04, 0.95, 0.15, '#4a3f5e', v); p.planter(0.81, 0.95, 0.15, '#4a3f5e', v + 2); }
+      if (awake && v % 3 === 1) { p.who(0.2, 0.95, 0, v); p.who(0.28, 0.955, 2, v + 6); p.who(0.74, 0.945, 1, v + 3); }
+      if (awake && v % 3 === 2 && s.id !== 'com-2-c' && s.id !== 'com-2-a-wealthy') { p.table(0.2, 0.95, '#8e3f5e', v); p.table(0.8, 0.95, '#8e3f5e', v + 5); }
+    }
+    return;
+  }
+  if (s.id === 'com-2-c') { if (v % 2) p.swags(0.03, 0.97, 0.965, 2); return; }
+  if (v === 0) { p.cart(0.18, 0.95, MUTED[2], 'coffee', 5); p.who(0.11, 0.96, 0, 8); p.planter(0.76, 0.95, 0.16, MUTED[0], 1); }
+  else if (v === 1) { p.crates(0.12, 0.94, MUTED); p.who(0.2, 0.975, 3, 10); p.board(0.72, 0.94, MUTED[2]); }
+  else if (v === 2) { p.bikes(0.1, 0.95, 4, 2); p.planter(0.78, 0.95, 0.16, MUTED[1], 3); }
+  else if (v === 3) { p.bench(0.1, 0.95); p.sit(0.145, 0.932, 1, 6); p.planter(0.76, 0.95, 0.16, MUTED[2], 0); }
+  else if (v === 4) p.swags(0.03, 0.97, 0.965, 2);
+  else { p.table(0.18, 0.95, '#3f8f8a', 3); p.planter(0.76, 0.95, 0.16, MUTED[0], 2); }
+}
+
+function dressNight(p: Painter, s: ClaySprite, v: number, awake: boolean): void {
   const all = signs(s, v);
   for (const t of all.tubes) p.at(0.69, () => p.line(t.pts, dull(t.col), t.w * 0.8));
   for (const q of all.signs) hang(p, q);
@@ -117,10 +142,10 @@ function dressNight(p: Painter, s: ClaySprite, v: number): void {
     yard(p, s, 80, '#a9a2b4');
     const [x, y] = lotPoint(s, 63, 80);
     p.at(0.01, () => { p.rect(x - 0.075, y, 0.15, 1 - y, '#7a2f9c'); p.rect(x - 0.064, y, 0.128, 1 - y, '#a03fc4'); });
-    // Two on the door.
-    for (const d of [-0.115, 0.115]) p.at(0.8, () => { const X = x + d, Y = 0.79, c = p.c; p.disc(X + 0.012, Y, 0.035, 'rgba(28,26,30,0.28)', 0.4); c.fillStyle = '#1c1d24'; c.beginPath(); c.roundRect(X - 0.03, Y - 0.115, 0.06, 0.115, 0.012); c.fill(); p.disc(X, Y - 0.13, 0.02, d < 0 ? '#c08a5e' : '#8c5f42'); p.rect(X - 0.006, Y - 0.108, 0.012, 0.03, '#f4f0e6'); });
+    // Two on the door, at night.
+    if (awake) for (const d of [-0.115, 0.115]) p.at(0.8, () => { const X = x + d, Y = 0.79, c = p.c; p.disc(X + 0.012, Y, 0.035, 'rgba(28,26,30,0.28)', 0.4); c.fillStyle = '#1c1d24'; c.beginPath(); c.roundRect(X - 0.03, Y - 0.115, 0.06, 0.115, 0.012); c.fill(); p.disc(X, Y - 0.13, 0.02, d < 0 ? '#c08a5e' : '#8c5f42'); p.rect(X - 0.006, Y - 0.108, 0.012, 0.03, '#f4f0e6'); });
   }
-  if (s.id === 'com-2-c' || s.id === 'com-2-a-wealthy') { yard(p, s, 82, '#bab4bd'); for (let i = 0; i < 3; i++) if (i !== v % 4) p.table(0.2 + i * 0.3, 0.88, '#8e3f5e', v * 3 + i); }
+  if (s.id === 'com-2-c' || s.id === 'com-2-a-wealthy') { yard(p, s, 82, '#bab4bd'); for (let i = 0; i < 3; i++) if (i !== v % 4) p.table(0.2 + i * 0.3, 0.88, '#8e3f5e', v * 3 + i, awake); }
 }
 
 function dressHipster(p: Painter, s: ClaySprite, v: number): void {
@@ -138,19 +163,29 @@ function dressHipster(p: Painter, s: ClaySprite, v: number): void {
   }
 }
 
-const NIGHT = new Set([...Object.keys(PLACES), ...Object.keys(TUBES)]), HIP = new Set(['com-2-c', ...Object.keys(ROOFS)]);
+/** Whether the nightlife at tile `i` is up: from its own moment in the sunset till the sunrise. Always, for a player who has day and night switched off. */
+export function awakeAt(i: number): boolean {
+  if (!daylightEnabled() || !dayNight()) return true;
+  return daylight().dark > 0.25 + 0.5 * lotDraw(i, 1302);
+}
+
+const HIP = new Set(['res-3-b', 'res-3-e']);
 const made = new Map<string, ClaySprite>();
 export const shopVariant = (i: number): number => Math.floor(lotDraw(i, 1301) * VARIANTS);
 
 /** The sprite to draw on tile `i` instead of `clay`: the same building, with what its street gives it. `clay` itself where that is nothing. */
 export function withShopProps(world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined {
-  if (!clay || !(NIGHT.has(clay.id) || HIP.has(clay.id)) || world.layers.abandoned[i] !== 0) return clay;
+  if (!clay || !(clay.id.startsWith('com-') || HIP.has(clay.id)) || world.layers.abandoned[i] !== 0) return clay;
   const feel = feelLookAt(world, i);
-  if (!(feel === 'nightlife' && NIGHT.has(clay.id)) && !(feel === 'hipster' && HIP.has(clay.id))) return clay;
-  const v = shopVariant(i), key = `${clay.id}/${feel}/${v}`, had = made.get(key);
+  if (feel !== 'nightlife' && feel !== 'hipster' || (feel === 'nightlife' && !clay.id.startsWith('com-'))) return clay;
+  const v = shopVariant(i), W = world.grid.width, own = i + W >= world.layers.roadClass.length || world.layers.roadClass[i + W] !== ROAD_STREET;
+  const awake = feel === 'hipster' || awakeAt(i), key = `${clay.id}/${feel}-${v}${own && clay.id.startsWith('com-') ? 'f' : ''}${awake ? '' : 'z'}`, had = made.get(key);
   if (had) return had;
   const picture = dressedPicture(clay, v);
-  const s = picture && paintOver(clay, `${feel}-${v}`, picture, (p) => (feel === 'nightlife' ? dressNight : dressHipster)(p, clay, v));
+  const s = picture && paintOver(clay, key.slice(clay.id.length + 1), picture, (p) => {
+    if (feel === 'nightlife') dressNight(p, clay, v, awake); else dressHipster(p, clay, v);
+    if (own && clay.id.startsWith('com-')) forecourt(p, clay, feel, v, awake);
+  });
   if (!s) return clay;
   made.set(key, s);
   return s;
