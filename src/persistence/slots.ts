@@ -9,5 +9,3 @@ export const AUTOSAVE_SLOT = 0;
 export const AUTOSAVE_BACKUP_SLOT = -1;
 /** The practice town (persistence/practice.ts). Not shown in the Load panel. */
 export const PRACTICE_SLOT = -2;
-/** The player's own slots. */
-export const PLAYER_SLOTS = [1, 2, 3, 4, 5] as const;
