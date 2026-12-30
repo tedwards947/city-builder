@@ -54,7 +54,7 @@ export function cruiseView(world: World): CruiseView | null {
   }
   const lines: string[] = [];
   const bonus = cruiseBonusDays(world);
-  if (bonus > 0) lines.push(t('ui.cruise.bonus', { pct, days: bonus }));
+  if (bonus > 0 && loopShops(world, world.cruise!.tiles).length > 0) lines.push(t('ui.cruise.bonus', { pct, days: bonus }));   // nothing to say with no shop by the loop
   const wait = cruiseWaitDays(world);
   if (wait > 0) { lines.push(t('ui.cruise.wait', { days: wait, min: minutes(wait) })); return { lines, buttons: [], loop: null }; }
   if (bonus === 0) lines.push(t('ui.cruise.about', { pct, days: C.bonusDays }));

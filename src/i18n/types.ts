@@ -605,6 +605,7 @@ export interface TranslationSchema {
       cruiseStartMsg: string;
       cruiseOverTitle: string;
       cruiseOverMsg: string;
+      cruiseOverNone: string;
       marathonBidTitle: string;
       marathonBidMsg: string;
       marathonStartTitle: string;

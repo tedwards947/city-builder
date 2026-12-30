@@ -402,6 +402,9 @@ describe('the card', () => {
         expect(shared).toBeLessThanOrEqual(C.differShare * Math.max(offers[a].length, offers[b].length));
       }
     }
+    // A loop with no shops comes only after every loop with some.
+    const shops = offers.map((o) => loopShops(w, o).length);
+    for (let k = 1; k < shops.length; k++) if (shops[k] > 0) expect(shops[k - 1]).toBeGreaterThan(0);
     expect(cruiseView(w)!.buttons).toEqual(['show', 'another', 'start']);
     const sigs = new Set<string>();
     for (let k = 0; k < offers.length; k++) {
