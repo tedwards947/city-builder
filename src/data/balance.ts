@@ -1586,6 +1586,10 @@ export const BALANCE = {
     bonusDays: 90,        // …for this long from the start (6 minutes at 1×)
     reach: 2,
     crowdShops: 30,       // shops along the loop for the fullest crowd (looks only)
+    offers: 4,            // loops the card steps through ("Try another loop")…
+    differShare: 0.6,     // …each sharing at most this much of the longer loop's tiles with every one before it
+    busyAt: 128,          // "closes a busy road": congestion (0–255) this high or over…
+    busyTiles: 3,         // …on this many of the loop's tiles
   },
   games: {
     minPopulation: 100_000,

@@ -59,6 +59,9 @@ export type CityEvents = {
   /** A stadium event began (sim/eventDays.ts); `duration` in sim ticks. `eventDayEnded` is its end. */
   eventStarted:     { tick: number; tx: number; ty: number; duration: number };
   /** Big events (sim/bigEvents.ts): the bid, the start of the sessions, each session's start and end (with its medal), the result (medal null: called off). */
+  /** The drive-in's car cruise (sim/cruise.ts): cars out, and back. */
+  cruiseStart:      { tx: number; ty: number; tiles: number; shops: number };
+  cruiseOver:       { shops: number; days: number };
   bigEventBid:      { kind: string; deadlineTick: number; money: number; pc: number };
   bigEventStarted:  { kind: string; sessions: number; tx: number; ty: number };
   bigEventSession:  { kind: string; session: number; of: number; start: boolean; medal: string | null; tx: number; ty: number };
