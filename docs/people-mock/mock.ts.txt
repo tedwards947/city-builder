@@ -1,0 +1,72 @@
+// The PM's throwaway mock-up of who lives where (2026-12-30): a snapshot, tuned by hand on two big cities. Not game code.
+// To run it: copy to src/__tests__/zzprobe.test.ts, make /tmp/people/, run that one test, then delete it.
+import { it } from 'vitest';
+import { readFileSync, writeFileSync, appendFileSync } from 'fs';
+import { loadCityText, startCity } from '../bench/harness';
+import { BALANCE } from '../data/balance';
+import { districts, districtPatches, districtName } from '../sim/districts';
+import { loadDistrictNames } from '../data/districtNames';
+const OUT='/tmp/people/';
+const G=['students','singles','artists','techies','working','comfortable','wealthy','shopkeepers'];const NG=8;
+const SUPPLY=[0.09,0.14,0.06,0.10,0.27,0.19,0.08,0.07];
+for(const [f,name] of [['golden-1.citysave.json','golden1'],['smallercity.citysave.json','smaller']]) it(name,async()=>{
+ (BALANCE.districts as any).enabled=true; await loadDistrictNames('en');
+ const w:any=loadCityText(readFileSync('cities/'+f,'utf8')); const c=startCity(w); c.tick(480);
+ const L=w.layers,W=w.grid.width,H=w.grid.height,N=W*H;
+ // distance (tiles, straight) to a set, by two-pass chamfer
+ const dist=(is:(i:number)=>boolean)=>{const d=new Float32Array(N).fill(999);for(let i=0;i<N;i++)if(is(i))d[i]=0;const R=1.41;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(x)d[i]=Math.min(d[i],d[i-1]+1);if(y){d[i]=Math.min(d[i],d[i-W]+1);if(x)d[i]=Math.min(d[i],d[i-W-1]+R);if(x<W-1)d[i]=Math.min(d[i],d[i-W+1]+R);}}
+  for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(x<W-1)d[i]=Math.min(d[i],d[i+1]+1);if(y<H-1){d[i]=Math.min(d[i],d[i+W]+1);if(x<W-1)d[i]=Math.min(d[i],d[i+W+1]+R);if(x)d[i]=Math.min(d[i],d[i+W-1]+R);}} return d;};
+ const dev=(i:number,z:number)=>L.zone[i]===z&&L.devLevel[i]>0&&!L.abandoned[i];
+ const B=(...k:number[])=>(i:number)=>k.includes(L.building[i]);
+ const dUni=dist(B(32)),dInd=dist(i=>dev(i,3)),dWater=dist(i=>L.terrain[i]===1),dPark=dist(B(19,20,24,25)),dStn=dist(B(14,15,18,33,38)),dSchool=dist(B(6)),dFree=dist(i=>L.freeway[i]!==0),dVenue=dist(B(22,101,105,106,110));
+ // box means
+ const box=(v:(i:number)=>number,R:number)=>{const s=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let r=0;for(let x=0;x<W;x++){r+=v(y*W+x);s[(y+1)*(W+1)+x+1]=s[y*(W+1)+x+1]+r;}}
+  return (x:number,y:number)=>{const a=Math.max(0,x-R),b=Math.max(0,y-R),e=Math.min(W,x+R+1),g=Math.min(H,y+R+1);return s[g*(W+1)+e]-s[b*(W+1)+e]-s[g*(W+1)+a]+s[b*(W+1)+a];};};
+ const shops=box(i=>dev(i,2)?1:0,7),homes=box(i=>dev(i,1)?1:0,7),tower=box(i=>(dev(i,1)||dev(i,2))&&L.devLevel[i]===4?1:0,6),lv=box(i=>dev(i,1)?L.landValue[i]:0,3),h3=box(i=>dev(i,1)?1:0,3),cong=box(i=>L.roadClass[i]?L.congestion[i]:0,4),rds=box(i=>L.roadClass[i]?1:0,4),ctow=box(i=>dev(i,2)&&L.devLevel[i]===4?1:0,9),green=box(i=>L.vegetation[i]||B(8,19,20,24)(i)?1:0,6);
+ const openB=box(i=>L.terrain[i]!==1&&!L.roadClass[i]&&!L.freeway[i]&&(!L.building[i]||[8,19,20,24].includes(L.building[i]))&&!(L.zone[i]&&L.devLevel[i])?1:0,5),landB=box(i=>L.terrain[i]!==1&&!L.roadClass[i]?1:0,5);const space=(x:number,y:number)=>openB(x,y)/Math.max(1,landB(x,y));
+ // patches
+ const P=4,cols=W/P,rows=H/P; const ids:number[]=[],pop:number[]=[]; const raw:number[][]=[];
+ for(let py=0;py<rows;py++)for(let px=0;px<cols;px++){let n=0,sh=0;for(let y=py*P;y<py*P+P;y++)for(let x=px*P;x<px*P+P;x++){const i=y*W+x;if(dev(i,1))n+=L.devLevel[i]===4?5:L.devLevel[i];}
+  if(n<4)continue; const x=px*P+2,y=py*P+2,i=y*W+x; ids.push(py*cols+px);pop.push(n);
+  const s=shops(x,y),h=homes(x,y);
+  raw.push([lv(x,y)/Math.max(1,h3(x,y)), s/(s+h), tower(x,y), cong(x,y)/Math.max(1,rds(x,y)), green(x,y), dUni[i],dInd[i],dWater[i],dPark[i],dStn[i],dFree[i],dVenue[i],ctow(x,y),space(x,y)]);}
+ const M=ids.length;
+ // percentiles for the first 5
+ const pct=(k:number)=>{const v=raw.map(r=>r[k]),o=[...v].sort((a,b)=>a-b);return v.map(q=>{let lo=0,hi=M;while(lo<hi){const m=(lo+hi)>>1;if(o[m]<q)lo=m+1;else hi=m;}return lo/M;});};
+ const [rent,shop,tow,jam,grn]=[0,1,2,3,4].map(pct);const core=pct(12); const near=(k:number,r:number)=>raw.map(q=>Math.exp(-q[k]/r));
+ const uni=near(5,22),ind=near(6,7),water=near(7,7),park=near(8,5),stn=near(9,5),free=near(10,6),ven=near(11,10);
+ const U=Array.from({length:M},(_,m)=>[
+  5.0*uni[m]+0.8*stn[m]+0.6*shop[m]-1.2*rent[m],
+  1.6*shop[m]+1.3*tow[m]+1.2*stn[m]+0.8*ven[m]-0.4*rent[m]-0.4*ind[m],
+  3.2*ind[m]+0.7*shop[m]+0.8*stn[m]-1.8*rent[m],
+  1.5*core[m]+1.0*stn[m]+0.9*rent[m]+0.7*tow[m]+0.5*shop[m]+0.6*uni[m]+0.5*ind[m]-0.6*jam[m]-0.6,
+  0.7*ind[m]-1.5*rent[m]+0.6*jam[m]+0.4*free[m]+0.3*(1-shop[m]),
+  1.5*(1-shop[m])+0.8*park[m]+0.7*grn[m]+0.5*rent[m]-1.6*ind[m]-0.6*jam[m]-0.6*tow[m]+3.2*Math.max(0,raw[m][13]-0.3),
+  Math.max(2.2*rent[m]+2.4*water[m]+0.9*park[m]+0.6*grn[m]-2.2*ind[m]-0.9*jam[m]-0.6*free[m],2.4*rent[m]+1.6*core[m]+1.1*tow[m]-1.0*ind[m]-0.6*jam[m]-0.3),
+  3.0*Math.max(0,1-Math.abs(raw[m][1]-0.42)/0.3)+0.6*stn[m]-0.9*rent[m]-0.7*tow[m]-0.4*ind[m]-0.6]);
+ const T=0.33,tot=pop.reduce((a,b)=>a+b,0); const K=U.map(u=>u.map(v=>Math.exp(v/T))); const g=Array(NG).fill(1); let X:number[][]=[];
+ for(let it=0;it<400;it++){X=K.map((k,m)=>{const z=k.reduce((a,v,j)=>a+v*g[j],0);return k.map((v,j)=>pop[m]*v*g[j]/z);});for(let j=0;j<NG;j++){const s=X.reduce((a,r)=>a+r[j],0);g[j]*=SUPPLY[j]*tot/s;}}
+ // smooth shares with neighbours
+ let sh=X.map((r,m)=>r.map(v=>v/pop[m])); const at=new Map(ids.map((q,m)=>[q,m]));
+ for(let k=0;k<2;k++)sh=sh.map((r,m)=>{const acc=r.map(v=>v*2);let n=2;for(const d of [-1,1,-cols,cols]){const o=at.get(ids[m]+d);if(o!==undefined){sh[o].forEach((v,j)=>acc[j]+=v);n++;}}return acc.map(v=>v/n);});
+ const own=districtPatches(w).own; const ds=districts(w).map((d:any)=>{const z=Array(NG).fill(0);let n=0;ids.forEach((q,m)=>{if(own[q]===d.index){n+=pop[m];sh[m].forEach((v,j)=>z[j]+=v*pop[m]);}});return{name:districtName(d,'en' as any),x:d.labelX,y:d.labelY,lots:d.lots,n,mix:z.map(v=>+(v/Math.max(1,n)).toFixed(2))};});
+ // tourists: they visit, they don't live here
+ const LM=(i:number)=>(L.building[i]>=39&&L.building[i]<=48)||[22,101,104,105,106,109,110].includes(L.building[i]);const dLm=dist(LM),dBeach=dist(B(20,25)),dAir=dist(B(13));
+ const all:number[]=[],mixA:number[][]=[],feat:number[][]=[]; const sm=box(i=>L.building[i]===8?1:0,7),ave=box(i=>L.roadClass[i]===2?1:0,5),lowB=box(i=>dev(i,1)&&L.devLevel[i]<=2?1:0,3),indB=box(i=>dev(i,3)?1:0,2);
+ for(let py=0;py<rows;py++)for(let px=0;px<cols;px++){let b=0,z=[0,0,0,0];for(let y=py*P;y<py*P+P;y++)for(let x=px*P;x<px*P+P;x++){const i=y*W+x;for(const k of [1,2,3])if(dev(i,k)){z[k]++;b++;}}
+  if(b<3)continue;const x=px*P+2,y=py*P+2,i=y*W+x;const acc=Array(NG).fill(0);let wt=0;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const q=at.get((py+dy)*cols+px+dx);if(px+dx<0||px+dx>=cols||q===undefined)continue;const g2=pop[q]*Math.exp(-(dx*dx+dy*dy)/2);wt+=g2;sh[q].forEach((v,j)=>acc[j]+=v*g2);}
+  const s=shops(x,y),h=homes(x,y);const e=(d:Float32Array,r:number)=>Math.exp(-d[i]/r);
+  const tour=1.0*e(dLm,7)+0.45*e(dBeach,5)+0.35*e(dWater,4)*(s/(s+h+1))*2+0.25*(s/(s+h+1))*e(dStn,4);
+  all.push(py*cols+px);mixA.push(acc.map(v=>+(v/Math.max(1e-9,wt)).toFixed(3)));feat.push([z[3]/b,s/(s+h+1),e(dInd,7),ctow(x,y),sm(x,y),ave(x,y),e(dWater,6),Math.min(1,tour),e(dUni,22),z[2]/b,h>0?lv(x,y)/Math.max(1,h3(x,y)):0,tower(x,y),lowB(x,y)/Math.max(1,h3(x,y)),space(x,y),dStn[i]/20].map(v=>+v.toFixed(2)));}
+ {const c=[0,0,0,0,0];for(let i=0;i<N;i++)if(dev(i,1))c[L.devLevel[i]]++;appendFileSync(OUT+'lev.txt',name+' home tiles by level '+c.join(' ')+' pop '+w.stats.population+'\n');}
+ const base=new Array(N);for(let i=0;i<N;i++)base[i]=L.terrain[i]===1?'~':L.freeway[i]?'F':L.roadClass[i]?'r':dev(i,3)?'i':dev(i,2)?'c':dev(i,1)?'h':L.building[i]===32?'U':[8,19,20,24].includes(L.building[i])?'p':L.building[i]?'b':'.';
+ let x0=W,x1=0,y0=H,y1=0;for(let i=0;i<N;i++)if('hic'.includes(base[i])){const x=i%W,y=(i-x)/W;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+ const top=Array(NG).fill(0);sh.forEach((r,m)=>{top[r.indexOf(Math.max(...r))]+=pop[m];});
+ const purity=sh.reduce((a,r,m)=>a+Math.max(...r)*pop[m],0)/tot;
+ // moran-like: share of neighbouring patches with the same top
+ let same=0,pairs=0;sh.forEach((r,m)=>{for(const d of [1,cols]){const o=at.get(ids[m]+d);if(o!==undefined){pairs++;if(r.indexOf(Math.max(...r))===sh[o].indexOf(Math.max(...sh[o])))same++;}}});
+ console.log(name,'pop',w.stats.population,'patches',M,'top share',G.map((q,j)=>q+' '+Math.round(100*top[j]/tot)).join(', '),'purity',purity.toFixed(2),'same-neighbour',(same/pairs).toFixed(2));
+ for(const d of ds.sort((a:any,b:any)=>b.n-a.n).slice(0,40))console.log((d.name||'-').padEnd(22),d.lots,d.mix.join(' '));
+ writeFileSync(OUT+name+'.json',JSON.stringify({W,H,cols,box:[x0,y0,x1,y1],base:base.join(''),ids,shares:sh.map(r=>r.map(v=>+v.toFixed(3))),raw:raw.map(r=>r.map(v=>+v.toFixed(2))),all,mixA,feat,rent,ds,pop:w.stats.population}));
+},300000);

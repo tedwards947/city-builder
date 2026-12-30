@@ -1,0 +1,23 @@
+# What a place feels like, from the JSON mock.ts.txt writes. Throwaway.
+import json,collections
+G=['stu','sin','art','tec','wor','com','wea','key']
+F=['Industrial','College town','Nightlife','Hipster','Post-gentrified','Food street','Bougie','Tourist strip','Suburban']
+def score(m,f):
+  stu,sin,art,tec,wor,com,wea,key=m; ind,shop,nind,ctow,park,ave,water,tour,uni,cz,lv,tow,low,space,stn=f
+  fam=wor+com
+  return [2 if ind>=.5 else 0,
+   1.9*stu,
+   (1.15*(sin+stu*.7+art*.6+tec*.3))*(min(1,shop/.4)**1)*1.5-.55*fam,
+   2.6*art+.3*sin+.25*nind-.3*wea,
+   1.75*tec+.5*wea+.7*min(art,.2)-.25*wor,
+   2.3*key*min(1,shop/.3),
+   1.9*wea+.25*water-.2*shop,
+   1.5*tour*min(1,.4+shop*1.6)-.1,
+   (1.0+.6*com+.4*space if ind<.3 and space>=.33 and tow<2 and shop<.42 and stn*20>5 and wea<.35 else 0)]
+if __name__=='__main__':
+  for n in('golden1','smaller'):
+    d=json.load(open(n+'.json'));c=collections.Counter()
+    for m,f in zip(d['mixA'],d['feat']):
+      s=score(m,f);b=max(s);c[F[s.index(b)] if b>=.62 else 'Everyday']+=1
+    print(n,len(d['all']),{k:round(100*v/len(d['all'])) for k,v in c.most_common()})
+    t=[max(range(8),key=lambda j:r[j]) for r in d['shares']];print({g:round(100*t.count(j)/len(t)) for j,g in enumerate(G)})
