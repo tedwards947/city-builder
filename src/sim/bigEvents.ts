@@ -471,11 +471,21 @@ function gateSet(world: World, def: BigEventDef): Set<number> {
   return setOf(bigEventVenue(world, def).roads);
 }
 
+// Held tiles and waits from outside the big events (the drive-in's car cruise, sim/cruise.ts): it is no BigEventDef,
+// but while its cars are out its loop is held as a marathon's course is, and a big event's session waits for it.
+const holders: ((world: World) => readonly number[])[] = [];
+const waits: ((world: World) => boolean)[] = [];
+/** Register tiles held whatever big event is or isn't on (empty list: none now). */
+export function setHeldTiles(f: (world: World) => readonly number[]): void { holders.push(f); }
+/** Register something a big event's session waits for, as it waits for a stadium game. */
+export function setEventWait(f: (world: World) => boolean): void { waits.push(f); }
+
 /**
  * Whether tile `i` is held for the event under way: while it runs, its venue and the roads at its gates can't be
  * bulldozed (BulldozeCommand refuses with 'eventOn'). Nothing is held with no event running.
  */
 export function heldForEvent(world: World, i: number): boolean {
+  for (const f of holders) if (f(world).includes(i)) return true;
   const e = world.bigEvent;
   if (!e || e.phase !== 'running') return false;
   const def = defs.get(e.kind);
@@ -491,11 +501,13 @@ export function heldForEvent(world: World, i: number): boolean {
  * checks each action against it: a held road must still be a road afterwards, a held building the same building.
  */
 export function heldTiles(world: World): number[] {
+  const others: number[] = [];
+  for (const f of holders) others.push(...f(world));
   const e = world.bigEvent;
-  if (!e || e.phase !== 'running') return [];
+  if (!e || e.phase !== 'running') return others;
   const def = defs.get(e.kind);
-  if (!def) return [];
-  const out = [...(def.heldTiles?.(world) ?? [])];
+  if (!def) return others;
+  const out = [...others, ...(def.heldTiles?.(world) ?? [])];
   const { venue, roads } = bigEventVenue(world, def);
   if (venue) out.push(...roads, ...world.buildingTilesAt(venue.tx, venue.ty));
   return out;
@@ -849,7 +861,7 @@ export function tickBigEvents(world: World): void {
   if (!tally || !def.sessions[e.session]) { cleanLoadedBigEvent(world); return; }
   if (tally.start < 0) {
     if (world.tick < e.nextStart) { holdStadium(world, def); return; }
-    if (eventOn(world)) return;   // a stadium game is on: the session waits for it to end
+    if (eventOn(world) || waits.some((f) => f(world))) return;   // a stadium game is on (or a car cruise, sim/cruise.ts): the session waits for it to end
     tally.start = world.tick;
     tally.pop = Math.max(1, world.stats.population);
     def.onSessionStart?.(world, e.session);

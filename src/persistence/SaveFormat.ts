@@ -168,6 +168,8 @@ export interface WorldSnapshot {
   lastEvent?: { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number; smooth?: boolean; reward?: number; byTrain?: number; fares?: number };
   /** world.bigEvent and world.bigEventLog (sim/bigEvents.ts). Added without a version bump: missing = none, as every save before them. */
   bigEvent?: import('../sim/bigEvents').BigEventState;
+  /** world.cruise (sim/cruise.ts). Missing = none, as every save before it. */
+  cruise?: import('../sim/cruise').CruiseState;
   bigEventLog?: Partial<Record<import('../sim/bigEvents').BigEventKind, import('../sim/bigEvents').BigEventRecord>>;
   /**
    * Never saved: set by an upgrade step (migrate) that changed something the
