@@ -266,6 +266,12 @@ export class World {
    */
   lotStreak: Uint8Array;
   /**
+   * Per tile: 1 on a level-2 home that is a NICER HOUSE (sim/suburbs.ts): in a suburb it won the roll for level 3 and
+   * stayed a house. Counts only while the tile is a level-2 home. Saved when any is set. Outside `layers` so the drawing's
+   * layer list is as before.
+   */
+  house: Uint8Array;
+  /**
    * Per tile: how many events (net of good ones) the home has been stuck in the stadium's
    * jam (sim/eventDays.ts). Saved. Outside `layers` because nothing draws it.
    */
@@ -483,6 +489,7 @@ export class World {
     this.character = { egalitarian: 0, green: 0, planned: 0 };
     this.developedSince = new Uint16Array(n);
     this.lotStreak = new Uint8Array(n);
+    this.house = new Uint8Array(n);
     this.eventStrain = new Uint8Array(n);
     this.eventStuck = new Uint8Array(n);
     this.politics = { peakPopulation: 0, regen: 0, ordinances: { active: [], suspended: [] }, requestNotBefore: {}, requestsMuted: [], requests: [], nextRequestId: 1 };

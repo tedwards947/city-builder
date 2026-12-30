@@ -44,7 +44,7 @@ function restoreSaved(world: World, saved: WorldSnapshot): void {
   Object.assign(world.stats, saved.stats);
   world.cutOff = new Set(saved.cutOff ?? []);
   const same = (a: ArrayLike<number>, b: ArrayLike<number>) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
-  const live: Record<string, Uint8Array | Uint16Array> = { ...(world.layers as unknown as Record<string, Uint8Array | Uint16Array>), developedSince: world.developedSince, lotStreak: world.lotStreak, eventStrain: world.eventStrain, eventStuck: world.eventStuck };
+  const live: Record<string, Uint8Array | Uint16Array> = { ...(world.layers as unknown as Record<string, Uint8Array | Uint16Array>), developedSince: world.developedSince, lotStreak: world.lotStreak, house: world.house, eventStrain: world.eventStrain, eventStuck: world.eventStuck };
   let changed = false;
   for (const [name, was] of Object.entries(saved.layers) as [string, Uint8Array | Uint16Array | undefined][]) {
     const now = live[name];
@@ -52,6 +52,8 @@ function restoreSaved(world: World, saved: WorldSnapshot): void {
     now.set(was);
     changed = true;
   }
+  // Nicer houses are saved only when there are any: a state with none has no layer, and means none.
+  if (!saved.layers.house && world.house.some((v) => v !== 0)) { world.house.fill(0); changed = true; }
   const buildingsSame = world.buildings.length === saved.buildings.length && world.buildings.every((b, k) => JSON.stringify(b) === JSON.stringify(saved.buildings[k]));
   if (!buildingsSame) { world.buildings = saved.buildings.map((b) => ({ ...b })); changed = true; }
   // What else a command's undo can write: the farms' plans, the markers, the land (the ground brush) and the politics.

@@ -7,23 +7,37 @@
 //   PRESSURE  a station within `stationReach` tiles, or at least `shops` shop-zoned tiles within `reach`, or at
 //             least `towers` tiles of merged home or shop lots (sim/lots.ts) within `reach`.
 //
+//   A PLACE  and it is a place, not an edge: of the home-zoned tiles within `reach`, at least `together` (half) pass
+//             the two tests above themselves. The outer row or two of a dense grid that faces open country has
+//             room, but most homes round it do not, so it is not a suburb.
+//
 // Everything is counted over a square round the tile (so `reach` 5 is 11 × 11), from what the PLAYER has laid out:
 // zoned land counts as used whether or not anything has grown on it, and shops count from the day they are zoned.
 // So a lot growing, declining or emptying never changes the answer; the edge of a suburb moves only when the
 // player zones, builds or bulldozes, or when a lot merges (rare, and it does not come undone by itself). Nothing
 // is remembered and nothing is saved: the same city always gives the same answer.
 //
-// Read-only. Worked out for the whole map at once and kept until the layout changes (World.growthKey: a merge
-// shows within 80 ticks).
+// THE GROWTH RULE (PROTOTYPE: BALANCE.suburbs.enabled, on with ?debug=true; ZoneGrowthSystem, LotMergeSystem):
+//   - in a suburb a level-2 home that wins the usual roll for level 3 (same needs, same chance) stays level 2 and
+//     becomes a NICER HOUSE (World.house). So it counts everywhere as a level-2 home: half a level-3 block's
+//     residents, two thirds of its tax weight, trips and service load. It adds `niceLandValue` to its own tile.
+//   - shops in a suburb build to level 1 and stop; nothing merges there.
+//   - `stepDown`: a level-3 home standing in a suburb comes down to a nicer house, at the chance it grew by.
+//   - when the place stops being a suburb, level-2 homes roll for level 3 as ever, and lose the mark as they grow.
+// Off: none of this, no extra random rolls, and nothing is ever marked.
+//
+// suburbAt is read-only. Worked out for the whole map at once and kept until the layout changes (World.layoutKey) or the number
+// of merged-lot tiles does (looked at every 80 ticks: World.growthKey).
 
 import type { World } from './World';
 import { BALANCE } from '../data/balance';
 import {
-  ZONE_NONE, ZONE_C, ZONE_I, TERRAIN_WATER,
+  ZONE_NONE, ZONE_R, ZONE_C, ZONE_I, TERRAIN_WATER,
   BUILDING_NONE, BUILDING_PARK, BUILDING_BIG_PARK, BUILDING_MID_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_FARMSTEAD,
   BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS,
 } from './constants';
 import { LOT_LEVEL } from './lots';
+import { runSteps, type Steps } from './Scheduler';
 
 const S = () => BALANCE.suburbs;
 
@@ -43,11 +57,13 @@ export interface SuburbRead {
   towers: number;
   /** Something pushes this place upward: a station, many shops or towers. */
   pressure: boolean;
-  /** Room and no pressure. */
+  /** Share of the home-zoned tiles nearby that have room and no pressure themselves, 0–1 (1 with no homes nearby). */
+  together: number;
+  /** Room, no pressure, and most homes nearby the same. */
   suburb: boolean;
 }
 
-interface Sums { key: string; w: number; h: number; land: Int32Array; open: Int32Array; station: Int32Array; shops: Int32Array; towers: Int32Array; mask: Uint8Array | null }
+interface Sums { layout: string; age: number; towerTiles: number; w: number; h: number; land: Int32Array; open: Int32Array; station: Int32Array; shops: Int32Array; towers: Int32Array; homes: Int32Array; mask: Uint8Array | null; loose: Int32Array | null }
 const cache = new WeakMap<World, Sums>();
 
 /** A summed-area table of `v` over the map: (w + 1) × (h + 1). */
@@ -69,39 +85,110 @@ function around(s: Int32Array, w: number, h: number, x: number, y: number, r: nu
   return s[g * W + e] - s[b * W + e] - s[g * W + a] + s[b * W + a];
 }
 
-function sums(world: World): Sums {
+/** How many tiles of merged home or shop lots the map has: all that growth by itself can change here. */
+function towerTiles(world: World): number {
+  const { devLevel, zone } = world.layers;
+  let n = 0;
+  for (let i = 0; i < devLevel.length; i++) if (devLevel[i] === LOT_LEVEL && zone[i] !== ZONE_I && zone[i] !== ZONE_NONE) n++;
+  return n;
+}
+
+/** What is kept for `world` if it is still good, else null. */
+function kept(world: World): Sums | null {
   const { width: w, height: h } = world.grid;
-  const key = `${world.growthKey()}:${w}:${h}`;
   const hit = cache.get(world);
-  if (hit && hit.key === key) return hit;
-  const L = world.layers;
-  const land = (i: number) => L.terrain[i] !== TERRAIN_WATER && L.roadClass[i] === 0;
-  const made: Sums = {
-    key, w, h, mask: null,
-    land: table(w, h, (i) => land(i) ? 1 : 0),
-    open: table(w, h, (i) => land(i) && L.zone[i] === ZONE_NONE && L.freeway[i] === 0 && (L.building[i] === BUILDING_NONE || GREEN.has(L.building[i])) ? 1 : 0),
-    station: table(w, h, (i) => STATION.has(L.building[i]) ? 1 : 0),
-    shops: table(w, h, (i) => L.zone[i] === ZONE_C ? 1 : 0),
-    towers: table(w, h, (i) => L.devLevel[i] === LOT_LEVEL && L.zone[i] !== ZONE_I && L.zone[i] !== ZONE_NONE ? 1 : 0),
-  };
-  cache.set(world, made);
-  return made;
+  if (!hit || hit.layout !== `${world.layoutKey}:${w}:${h}`) return null;
+  const age = world.growthKey();
+  if (hit.age === age) return hit;
+  // Only a merge can have changed the answer since: count the towers, and keep everything if there are as many.
+  hit.age = age;
+  return towerTiles(world) === hit.towerTiles ? hit : null;
+}
+
+/** Count the map again, pausing after each table. Kept only when finished, and only if the layout did not change meanwhile. */
+function* count(world: World): Steps<Sums> {
+  for (;;) {
+    const { width: w, height: h } = world.grid;
+    const layout = `${world.layoutKey}:${w}:${h}`;
+    const L = world.layers;
+    const land = (i: number) => L.terrain[i] !== TERRAIN_WATER && L.roadClass[i] === 0;
+    const made: Sums = { layout, age: world.growthKey(), towerTiles: towerTiles(world), w, h, mask: null, loose: null,
+      homes: table(w, h, (i) => L.zone[i] === ZONE_R ? 1 : 0), land: EMPTY, open: EMPTY, station: EMPTY, shops: EMPTY, towers: EMPTY };
+    yield;
+    made.land = table(w, h, (i) => land(i) ? 1 : 0);
+    yield;
+    made.open = table(w, h, (i) => land(i) && L.zone[i] === ZONE_NONE && L.freeway[i] === 0 && (L.building[i] === BUILDING_NONE || GREEN.has(L.building[i])) ? 1 : 0);
+    yield;
+    made.station = table(w, h, (i) => STATION.has(L.building[i]) ? 1 : 0);
+    made.shops = table(w, h, (i) => L.zone[i] === ZONE_C ? 1 : 0);
+    yield;
+    made.towers = table(w, h, (i) => L.devLevel[i] === LOT_LEVEL && L.zone[i] !== ZONE_I && L.zone[i] !== ZONE_NONE ? 1 : 0);
+    yield;
+    made.loose = looseTable(world, made);
+    yield;
+    const c = S(), mask = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      if (y > 0 && y % MASK_ROWS === 0) yield;
+      for (let x = 0; x < w; x++) {
+        if (!raw(made, x, y)) continue;
+        const homes = around(made.homes, w, h, x, y, c.reach);
+        if (homes > 0 && around(made.loose, w, h, x, y, c.reach) < c.together * homes) continue;
+        mask[y * w + x] = 1;
+      }
+    }
+    made.mask = mask;
+    // A command between two pauses changed the map: what was counted is part old, part new. Count again.
+    if (`${world.layoutKey}:${world.grid.width}:${world.grid.height}` !== layout || towerTiles(world) !== made.towerTiles) { yield; continue; }
+    cache.set(world, made);
+    return made;
+  }
+}
+const EMPTY = new Int32Array(0);
+/** Rows of the mask between two pauses of suburbSteps. */
+const MASK_ROWS = 128;
+
+function sums(world: World): Sums { return kept(world) ?? runSteps(count(world)); }
+
+/**
+ * suburbMask in steps (System.steps), for a caller that spreads its work over frames: pauses after each table
+ * and every MASK_ROWS rows of the mask, and returns the mask. Nothing to do, and no pause, while what is kept is good.
+ */
+export function* suburbSteps(world: World): Steps<Uint8Array> {
+  const hit = kept(world);
+  return (hit ?? (yield* count(world))).mask!;
+}
+
+/** Room and no pressure at (x, y), before asking whether it is a place. */
+function raw(t: Sums, x: number, y: number): boolean {
+  const c = S(), { w, h } = t;
+  const land = around(t.land, w, h, x, y, c.reach);
+  if (land === 0 || around(t.open, w, h, x, y, c.reach) < c.room * land) return false;
+  if (around(t.station, w, h, x, y, c.stationReach) > 0) return false;
+  return around(t.shops, w, h, x, y, c.reach) < c.shops && around(t.towers, w, h, x, y, c.reach) < c.towers;
+}
+
+/** A table of the home-zoned tiles that have room and no pressure themselves. */
+function looseTable(world: World, t: Sums): Int32Array {
+  const zone = world.layers.zone;
+  return table(t.w, t.h, (i) => zone[i] === ZONE_R && raw(t, i % t.w, (i - (i % t.w)) / t.w) ? 1 : 0);
 }
 
 /** What decides whether (tx, ty) is in a suburb, with the answer. Off the map: no room, not a suburb. */
 export function suburbRead(world: World, tx: number, ty: number): SuburbRead {
   const t = sums(world), c = S();
-  if (tx < 0 || ty < 0 || tx >= t.w || ty >= t.h) return { room: 0, station: false, shops: 0, towers: 0, pressure: false, suburb: false };
+  if (tx < 0 || ty < 0 || tx >= t.w || ty >= t.h) return { room: 0, station: false, shops: 0, towers: 0, pressure: false, together: 0, suburb: false };
   const land = around(t.land, t.w, t.h, tx, ty, c.reach);
   const room = land > 0 ? around(t.open, t.w, t.h, tx, ty, c.reach) / land : 0;
   const station = around(t.station, t.w, t.h, tx, ty, c.stationReach) > 0;
   const shops = around(t.shops, t.w, t.h, tx, ty, c.reach);
   const towers = around(t.towers, t.w, t.h, tx, ty, c.reach);
   const pressure = station || shops >= c.shops || towers >= c.towers;
-  return { room, station, shops, towers, pressure, suburb: room >= c.room && !pressure };
+  const homes = around(t.homes, t.w, t.h, tx, ty, c.reach);
+  const together = homes > 0 ? around(t.loose!, t.w, t.h, tx, ty, c.reach) / homes : 1;
+  return { room, station, shops, towers, pressure, together, suburb: suburbAt(world, tx, ty) };
 }
 
-/** Whether the tile (tx, ty) is in a suburb: room nearby, and no station, many shops or towers pushing it upward. */
+/** Whether the tile (tx, ty) is in a suburb: room nearby, nothing pushing it upward, and most homes nearby the same. */
 export function suburbAt(world: World, tx: number, ty: number): boolean {
   const { width: w, height: h } = world.grid;
   if (tx < 0 || ty < 0 || tx >= w || ty >= h) return false;
@@ -109,20 +196,20 @@ export function suburbAt(world: World, tx: number, ty: number): boolean {
 }
 
 /** suburbAt for every tile, 1 or 0. The array is kept and reused: read it, don't write to it. */
-export function suburbMask(world: World): Uint8Array {
-  const t = sums(world);
-  if (t.mask) return t.mask;
-  const c = S(), { w, h } = t;
-  const mask = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const land = around(t.land, w, h, x, y, c.reach);
-      if (land === 0 || around(t.open, w, h, x, y, c.reach) < c.room * land) continue;
-      if (around(t.station, w, h, x, y, c.stationReach) > 0) continue;
-      if (around(t.shops, w, h, x, y, c.reach) >= c.shops || around(t.towers, w, h, x, y, c.reach) >= c.towers) continue;
-      mask[y * w + x] = 1;
-    }
-  }
-  t.mask = mask;
-  return mask;
+export function suburbMask(world: World): Uint8Array { return sums(world).mask!; }
+
+/** Whether the suburb growth rule is on (BALANCE.suburbs.enabled: ?debug=true). */
+export function suburbsOn(): boolean { return S().enabled === true; }
+
+/** The level at which a home in a suburb is a house and stays one (levels 1 and 2 are houses; 3 is an apartment block). */
+export const HOUSE_LEVEL = 2;
+
+/** Whether tile `i` is a nicer house: a level-2 home with the mark (World.house). */
+export function isNicerHouse(world: World, i: number): boolean {
+  return world.house[i] !== 0 && world.layers.zone[i] === ZONE_R && world.layers.devLevel[i] === HOUSE_LEVEL;
+}
+
+/** The land value a nicer house adds to its own tile while the rule is on (LandValueSystem). */
+export function nicerHouseLandValue(world: World, i: number): number {
+  return isNicerHouse(world, i) ? S().niceLandValue : 0;
 }

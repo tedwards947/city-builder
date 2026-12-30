@@ -13,6 +13,7 @@ import { markDeveloped } from '../established';
 import { taxExodusChance, feltTax } from '../tax';
 import { runSteps, type Steps } from '../Scheduler';
 import { trafficHeld } from '../TrafficData';
+import { HOUSE_LEVEL, suburbMask, suburbsOn } from '../suburbs';
 
 /** How many zoned tiles a step of the growth pass looks at (System.steps). */
 const TILES_A_STEP = 4096;
@@ -111,6 +112,10 @@ export class ZoneGrowthSystem {
     const n = width * height;
     const step = 97;
     const nearStation = stationGrowthMask(world);
+    // Suburbs (sim/suburbs.ts; prototype, null while off): homes there stay houses and shops stay small.
+    const suburb = suburbsOn() ? suburbMask(world) : null;
+    const house = world.house;
+    const stepDown = suburb !== null && BALANCE.suburbs.stepDown ? BALANCE.growth.homeProbabilityByLevel[HOUSE_LEVEL] ?? BALANCE.growth.probability : 0;
     let idx = Math.floor(world.rng() * n);
     // Only zoned tiles can grow, so visit just those — in the order the
     // stepped scan would reach them, which keeps the random rolls identical.
@@ -121,6 +126,21 @@ export class ZoneGrowthSystem {
       const i = visit ? visit[k] : (idx + k * step) % n;
       if (zone[i] === ZONE_NONE) continue;
       if (abandoned[i] !== 0) continue;
+      const inSuburb = suburb !== null && suburb[i] === 1;
+      if (inSuburb) {
+        if (zone[i] === ZONE_C && dev[i] >= 1) continue;                            // a corner shop stays one
+        if (zone[i] === ZONE_R && dev[i] === HOUSE_LEVEL && house[i] !== 0) continue; // a nicer house already
+        // An apartment block standing in a suburb comes down to a nicer house (a merged lot never does).
+        if (zone[i] === ZONE_R && dev[i] === HOUSE_LEVEL + 1 && world.layers.lot[i] === 0) {
+          if (stepDown > 0 && world.rng() < stepDown) {
+            dev[i] = HOUSE_LEVEL; house[i] = 1;
+            const sx = i % width;
+            world.grid.markDirty(sx, (i - sx) / width);
+            world.events.emit('tileDeclined', { tx: sx, ty: (i - sx) / width, zone: ZONE_R, level: HOUSE_LEVEL, reason: 'suburb' });
+          }
+          continue;
+        }
+      }
       if (dev[i] >= BALANCE.growth.maxLevel) continue;
       
       // Basic requirements for any growth (level 0 -> 1)
@@ -183,7 +203,15 @@ export class ZoneGrowthSystem {
       // Road hierarchy (sim/roadHierarchy.ts; prototype, 1 while off): homes like quiet streets, shops busy roads.
       const roadFeel = roadGrowthMult(world, i);
       if (world.rng() < baseP * demandMult * congestionMult * accessMult * shortagePenalty * ordinance * station * leisure * roadFeel) {
+        if (inSuburb && zone[i] === ZONE_R && dev[i] === HOUSE_LEVEL) {
+          // In a suburb the step to level 3 is a nicer house, not a taller one.
+          house[i] = 1;
+          world.grid.markDirty(x, y);
+          world.events.emit('tileDeveloped', { tx: x, ty: y, zone: ZONE_R, level: HOUSE_LEVEL });
+          continue;
+        }
         dev[i]++;
+        if (house[i] !== 0) house[i] = 0;   // it grew: whatever it was, it is not a nicer house now
         if (dev[i] === 1) markDeveloped(world, i);   // built up from empty: its years start now
         world.grid.markDirty(x, y);
         world.events.emit('tileDeveloped', { tx: x, ty: y, zone: zone[i], level: dev[i] });
@@ -207,6 +235,7 @@ export class ZoneGrowthSystem {
         if (world.rng() >= exodus) continue;
         if (world.layers.lot[i] !== 0) continue;        // a merged 2×2 lot never drops a level: it declines as one building (sim/lots.ts)
         dev[i]--;
+        if (world.house[i] !== 0) world.house[i] = 0;
         const x = i % width;
         world.grid.markDirty(x, (i - x) / width);
         world.events.emit('tileDeclined', { tx: x, ty: (i - x) / width, zone: ZONE_R, level: dev[i], reason: 'tax' });

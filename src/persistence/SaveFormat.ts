@@ -225,6 +225,8 @@ export interface WorldSnapshot {
     developedSince?:  Uint16Array;
     /** world.lotStreak (sim/lots.ts). Added without a version bump: missing = every streak starts from 0. */
     lotStreak?:       Uint8Array;
+    /** world.house (sim/suburbs.ts): nicer houses. Added without a version bump: written only when a city has one, missing = none. */
+    house?:           Uint8Array;
     /** world.eventStrain (sim/eventDays.ts). Added without a version bump: missing = no strain anywhere. */
     eventStrain?:     Uint8Array;
     /** world.eventStuck (sim/eventDays.ts). Added without a version bump: missing = nobody stuck yet. */
