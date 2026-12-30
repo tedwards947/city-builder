@@ -18,6 +18,6 @@ export function peopleLine(world: World, tx: number, ty: number): string {
   const who = order[1][1] > 0.6 * order[0][1] ? t('ui.people.two', { a: group(0), b: group(1) }) : t('ui.people.one', { a: group(0) });
   const tourists = touristsAt(world, tx, ty);
   const small = order.filter(([, v]) => v >= 0.05).slice(0, 5).map(([g, v]) => `${t(`ui.people.group.${g}`)} ${Math.round(100 * v)}%`);
-  if (tourists >= 0.2) small.push(`+ ${t('ui.people.tourists')} ${Math.round(100 * tourists)}`);
+  if (tourists >= 0.2) small.push(`<span style="white-space:nowrap">+ ${t('ui.people.tourists')} ${Math.round(100 * tourists)}</span>`);
   return div(everyday ? t('ui.people.lineEveryday', { who }) : t('ui.people.line', { feel: name, who })) + div(small.join(' · '), 'color:#999;font-size:11px');
 }
