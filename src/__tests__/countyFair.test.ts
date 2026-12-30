@@ -19,7 +19,9 @@ import { jamLine } from '../ui/jamInfo';
 import { fairStats } from '../ui/fairStats';
 import { tileInfoHtml } from '../ui/TileInfoPanel';
 import { landWorld } from './pcTestWorld';
-import { expectUndoRefusedExactly } from './heldUndoHelper';
+import { expectUndoRefusedExactly, expectLikeTwin } from './heldUndoHelper';
+import { BUILDING_FREEWAY_CLOVERLEAF } from '../sim/constants';
+import { LINK_S, LINK_W } from '../sim/rail';
 import { pcCap } from '../sim/politics';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 
@@ -328,6 +330,64 @@ describe('county fair', () => {
         expect(w.layers.roadClass[w.grid.idx(42, 30)]).toBe(ROAD_STREET);
         expect(w.layers.roadClass[w.grid.idx(60, 31)]).toBe(ROAD_STREET);
       }
+    });
+
+    // The twin that never pressed undo (CITY-ONCALL on #1179): after the fair, the real undo pays out the same.
+    /** Build with `lay`, press undo during the fair if `press`, end the fair, undo for real. `during` changes the city while the fair runs (both twins). */
+    function after(lay: (h: CommandHistory) => void, during: () => void = () => {}): (press: boolean) => { w: World; h: CommandHistory } {
+      return (press) => {
+        const h = fairOn(lay);
+        during();
+        if (press) for (let k = 0; k < 3; k++) expect(h.undo()).toBe('eventOn');
+        run(20);
+        w.budget.politicalCapital += 1;   // it has regenerated a little since
+        w.bigEvent = null;
+        expect(h.undo()).toBeNull();
+        return { w, h };
+      };
+    }
+
+    it('MF1: a stroke redone with money for only one of its roads refunds one road, not two', () => {
+      expectLikeTwin(after((h) => {
+        h.beginBatch(); gateRoad(h); expect(h.run(new BuildRoadCommand(60, 31, ROAD_STREET))).toBe(true); h.endBatch();
+        expect(h.undo()).toBeNull();
+        const money = w.budget.money;
+        w.budget.money = BALANCE.costs.road;   // enough for one
+        expect(h.redo()).toBeNull();
+        expect(w.layers.roadClass[w.grid.idx(42, 30)]).toBe(ROAD_STREET);
+        expect(w.layers.roadClass[w.grid.idx(60, 31)]).toBe(ROAD_NONE);
+        w.budget.money = money;
+      }));
+    });
+
+    it('MF2: a home that grew beside the road is still charged for when the road is really undone', () => {
+      let charged = 0;
+      const grow = () => { const home = w.grid.idx(42, 31); w.layers.zone[home] = ZONE_R; w.layers.devLevel[home] = 3; w.clearTile(41, 31); w.clearTile(43, 31); };
+      const out = after(gateRoad, grow);
+      expectLikeTwin((press) => { const r = out(press); charged = 1001 - r.w.budget.politicalCapital; return r; });
+      expect(charged).toBeGreaterThan(0);
+    });
+
+    it('MF3: a road paved over a home gives the same political capital back', () => {
+      expectLikeTwin(after((h) => {
+        const home = w.grid.idx(42, 30);
+        w.layers.zone[home] = ZONE_R; w.layers.devLevel[home] = 2;
+        gateRoad(h);
+        expect(w.budget.politicalCapital).toBeLessThan(1000);   // paving it cost something
+      }));
+    });
+
+    it('MF4: a cloverleaf placed with no money for its gap deck does not refund a deck', () => {
+      expectLikeTwin(after((h) => {
+        w.connections = []; w.politics.peakPopulation = 1_000_000;
+        for (let x = 10; x <= 27; x++) { expect(w.layFreeway(x, 62, { kind: 'pair', side: LINK_S })).toBe(true); if (x > 10) expect(w.linkFreeway(w.grid.idx(x, 62), LINK_W)).toBe(true); }
+        const money = w.budget.money, clover = BALANCE.buildings[BUILDING_FREEWAY_CLOVERLEAF].cost;
+        w.budget.money = clover + BALANCE.costs.road + 5;   // the road and the piece, not the deck
+        h.beginBatch(); gateRoad(h); expect(h.run(new PlaceBuildingCommand(30, 60, BUILDING_FREEWAY_CLOVERLEAF))).toBe(true); h.endBatch();
+        expect(w.budget.money).toBe(5);
+        expect(w.layers.freeway[w.grid.idx(28, 62)]).toBe(0);   // the gap stayed open
+        w.budget.money = money;
+      }));
     });
 
     it('with homes it would strand: no political capital is charged, and they are not marked cut off', () => {
