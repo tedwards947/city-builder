@@ -1,9 +1,9 @@
-// The key of the people and feels view (render/peopleView.ts, ?debug=true), with the switch between the two. It stands
-// where the other views' keys are drawn, bottom left, above the music bar on a phone.
+// The key of the places view (render/peopleView.ts, ?debug=true); with ?people=1 also the switch to the people map. It
+// stands where the other views' keys are drawn, bottom left, above the music bar on a phone.
 
 import type { World } from '../sim/World';
 import { FEELS, RESIDENTS, feelClusters } from '../sim/people';
-import { FEEL_COLOR, PEOPLE_VIEW, RESIDENT_COLOR, peopleViewOn, type PeopleMode } from '../render/peopleView';
+import { FEEL_COLOR, PEOPLE_MIX_ON, PEOPLE_VIEW, RESIDENT_COLOR, peopleViewOn, type PeopleMode } from '../render/peopleView';
 import { legendPlace } from '../render/legendPlace';
 import { t } from '../i18n';
 
@@ -38,9 +38,9 @@ export class PeopleKey {
     this.el.style.maxWidth = `min(430px, calc(100vw - ${legendPlace.clear + 20}px))`;
     const button = (m: PeopleMode, label: string): string => `<button data-mode="${m}" aria-pressed="${m === mode}" style="font:inherit;font-weight:700;min-height:32px;padding:4px 14px;margin-right:6px;border:1px solid #5a6b7c;border-radius:4px;cursor:pointer;background:${m === mode ? '#e8e4d8' : 'transparent'};color:${m === mode ? '#111' : '#ddd'}">${label}</button>`;
     const rows = mode === 'feel'
-      ? FEELS.map((f) => [FEEL_COLOR[f], t(`ui.people.feel.${f}`)])
+      ? FEELS.filter((f) => f !== 'everyday').map((f) => [FEEL_COLOR[f], t(`ui.people.feel.${f}`)])
       : RESIDENTS.map((g) => [RESIDENT_COLOR[g], cap(t(`ui.people.group.${g}`))]);
-    this.el.innerHTML = `<div style="margin-bottom:5px">${button('feel', t('ui.people.modeFeel'))}${button('people', t('ui.people.modePeople'))}</div>`
+    this.el.innerHTML = (PEOPLE_MIX_ON ? `<div style="margin-bottom:5px">${button('feel', t('ui.people.modeFeel'))}${button('people', t('ui.people.modePeople'))}</div>` : '')
       + `<div style="display:flex;flex-wrap:wrap;gap:1px 13px">${rows.map(([c, s]) => `<span style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;margin-right:5px;background:${c}"></i>${s}</span>`).join('')}</div>`
       + (empty ? `<div style="color:#999;margin-top:3px">${t('ui.people.none')}</div>` : '');
     for (const b of this.el.querySelectorAll('button')) b.addEventListener('click', () => {
