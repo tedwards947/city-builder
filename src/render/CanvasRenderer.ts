@@ -64,6 +64,7 @@ import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { DistrictMap, districtViewOn, CHARACTERS, CHARACTER_RGB } from './districtMap';
 import { PeopleView, peopleViewOn } from './peopleView';
+import { feelDesigns, updateFeelLooks } from './clay/feelLook';
 import { districts } from '../sim/districts';
 import { legendPlace, wrapText } from './legendPlace';
 import { VIBE_COLORS } from './vibeColors';
@@ -650,6 +651,7 @@ export class CanvasRenderer {
         for (let id = 0; id < cols * world.grid.chunkRows; id++) this.structures.markStale(id);
       }
       this._updateFadedLots(world);
+      updateFeelLooks(world, (id) => this.structures.markStale(id));   // ?debug=true: buildings that suit a place's feel
       this.structures.update(world, bounds, camera.zoom, now);
       this.structures.draw(ctx, world, camera, bounds);
     }
@@ -762,7 +764,7 @@ export class CanvasRenderer {
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
         // In a cached chunk the sprite is already on screen: it is only picked to be put back over track or a freeway behind it.
-        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, suburbsOn() && isNicerHouse(world, i));
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, suburbsOn() && isNicerHouse(world, i), feelDesigns(world, i));
         if (cached && !big && !merged && building === BUILDING_NONE && zone !== ZONE_NONE && dev > 0) markerQueue.push(i, sxi, syi);
 
         if (clay && cached) {
