@@ -100,6 +100,8 @@ import { RequestLog, requestLogState } from './ui/RequestLog';
 import { muteRequestKind, unmuteRequestKind } from './sim/requests';
 import { anyEventCardShown, eventCards, eventWarning, eventCardsSig, eventResult, eventUi, heldKeyFor, type EventHost } from './ui/events';
 import { undoDraft, draftPoints, drawnRoute } from './sim/marathonDraw';
+import { cruiseCard, cruiseCardShown, cruiseCardSig, type CruiseActions } from './ui/CruiseCard';
+import { cruiseOffered, cruiseOn, nextCruiseOffer, startCruise } from './sim/cruise';
 import { finishTile } from './sim/marathon';
 import { ResultCard } from './ui/ResultCard';
 import { bidBigEvent, bidBlocker, startBigEvent, cleanLoadedBigEvent, setBigEventDebug } from './sim/bigEvents';
@@ -895,7 +897,7 @@ function notifyRejected(reason: FailReason, at: { tx: number; ty: number } | nul
   const siteBlocked = reason === 'siteBlocked' ? (blockedAt ? siteBlockedText(state.world, blockedKind!, blockedAt.tx, blockedAt.ty, blockedAt.rot) : t('ui.toast.siteClearFirst')) : undefined;
   toastPanel.showToast(
     t('ui.toast.cantBuildTitle'),
-    siteBlocked ?? roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'gamesLocked' ? 'ui.toast.gamesLocked' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? heldKeyFor(state.world.bigEvent?.kind) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
+    siteBlocked ?? roadLost ?? (reason.startsWith('needs') ? t(`ui.toast.${reason as LandmarkNeed}`, landmarkNeedParams(buildingKindForTool(currentTool) ?? -1)) : t(reason === 'funds' ? 'ui.toast.noFunds' : reason === 'noWater' ? 'ui.toast.needsWater' : reason === 'notOpenWater' ? 'ui.toast.needsOpenWater' : reason === 'alreadyBuilt' ? 'ui.toast.onePerCity' : reason === 'locked' ? 'ui.toast.lockedBuilding' : reason === 'gamesLocked' ? 'ui.toast.gamesLocked' : reason === 'reservedHighway' ? 'ui.toast.reservedHighway' : reason === 'reservedFreeway' ? 'ui.toast.reservedFreeway' : reason === 'reservedRail' ? 'ui.toast.reservedRail' : reason === 'unowned' ? 'ui.toast.unowned' : reason === 'eventOn' ? (cruiseOn(state.world) && state.world.bigEvent?.phase !== 'running' ? 'ui.toast.cruiseOn' as const : heldKeyFor(state.world.bigEvent?.kind)) : 'ui.toast.noPoliticalCapital', reason === 'locked' ? { n: capstoneLocks.need(currentTool).toLocaleString('en-US') } : undefined)),
     'warning',
     undefined,
     { now: true },   // the answer to the player's own tap: not behind an alert (ui/ToastPanel.ts)
@@ -981,7 +983,35 @@ const eventHost: EventHost = {
   show: (x, y) => marathon.show(x, y),
   change: (apply) => { state.scheduler.finishTick(); apply(); },
 };
-requestLog.extraCard = { sig: eventCardsSig, card: (w) => eventCards(w, eventHost) };
+// The car cruise's card (ui/CruiseCard.ts) under them: ?debug=true only until the owner has played it.
+const cruiseActions: CruiseActions = {
+  start: (tiles) => { state.scheduler.finishTick(); startCruise(state.world, tiles); },
+  another: () => { nextCruiseOffer(state.world); const loop = cruiseOffered(state.world); if (loop) cruiseActions.show(loop); },
+  show: (tiles) => {
+    const W = state.world.grid.width, xs = tiles.map((i) => i % W), ys = tiles.map((i) => Math.floor(i / W));
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+    camera.focusOn(x0, y0, x1, y1);
+    // The quest log is open (the button is on it): slide the loop into the taller clear band above or below it.
+    const log = document.getElementById('request-log')?.getBoundingClientRect();
+    if (log && log.height > 0) {
+      const top = document.body.classList.contains('hud-touch') ? (document.getElementById('citystats')?.getBoundingClientRect().bottom ?? 0) : 0;
+      const above = log.top - top, below = camera.viewportH - log.bottom;
+      camera.panBy(0, (above > below ? top + above / 2 : log.bottom + below / 2) - camera.viewportH / 2);
+    }
+    arrival = { x0, y0, x1, y1, at: performance.now(), tiles: tiles.map((i) => ({ x: i % W, y: Math.floor(i / W) })) };
+  },
+};
+const cruiseShown = (w: World): boolean => DEBUG && cruiseCardShown(w);
+requestLog.extraCard = {
+  sig: (w) => eventCardsSig(w) + (cruiseShown(w) ? '#' + cruiseCardSig(w) : ''),
+  card: (w) => {
+    const events = eventCards(w, eventHost), cruise = cruiseShown(w) ? cruiseCard(w, cruiseActions) : null;
+    if (!events || !cruise) return events ?? cruise;
+    const all = document.createElement('div');
+    all.append(events, cruise);
+    return all;
+  },
+};
 
 // Where the pointer is over the map, for outlining the request whose badge it is on.
 const pointer = { x: 0, y: 0, inside: false };
@@ -2042,7 +2072,7 @@ function updatePanels(now: number): void {
   tileInfoPanel.update(state.world, hoverTile, state.scheduler.speed === 0);
   if (document.body.classList.contains('hud-touch')) tileInfoPanel.clearBars(topBars);
   requestLogState.open = state.world.politics.requests.length;
-  requestLogState.extra = anyEventCardShown(state.world);
+  requestLogState.extra = anyEventCardShown(state.world) || cruiseShown(state.world);
   marathon.frame();
   toolbar.syncShown();
   requestLog.update();

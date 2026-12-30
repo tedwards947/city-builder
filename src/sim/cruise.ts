@@ -145,7 +145,7 @@ function way(world: World, from: number, to: number, block: Set<number>, limit: 
   return out.reverse();
 }
 
-const suggestCache = new WeakMap<World, { key: string; loop: number[] | null }>();
+const suggestCache = new WeakMap<World, { key: string; loops: number[][] }>();
 
 /**
  * A loop to offer: from a road tile by the drive-in (its entrance's first) out by one of its roads and back by
@@ -155,25 +155,32 @@ const suggestCache = new WeakMap<World, { key: string; loop: number[] | null }>(
  * roads or the buildings change.
  */
 export function suggestCruiseLoop(world: World): number[] | null {
-  const key = `${world.roadNetVersion}|${world.layoutKey}`;
-  const hit = suggestCache.get(world);
-  if (hit && hit.key === key) return hit.loop;
-  const loop = findLoop(world);
-  suggestCache.set(world, { key, loop });
-  return loop;
+  return suggestCruiseLoops(world)[0] ?? null;
 }
 
-function findLoop(world: World): number[] | null {
+/**
+ * The loops to offer, best first (suggestCruiseLoop's is the first), each clearly different from those before it: it
+ * shares at most `differShare` of the longer one's tiles (a block added is different; a corner moved is not). At most `offers`. Empty when no loop passes the drive-in.
+ */
+export function suggestCruiseLoops(world: World): number[][] {
+  const key = `${world.roadNetVersion}|${world.layoutKey}`;
+  const hit = suggestCache.get(world);
+  if (hit && hit.key === key) return hit.loops;
+  const loops = findLoops(world);
+  suggestCache.set(world, { key, loops });
+  return loops;
+}
+
+function findLoops(world: World): number[][] {
   const W = world.grid.width, N = W * world.grid.height;
   for (const s of driveInRoads(world)) {
     const x = s % W;
     const out = [s - W, s + 1, s + W, s - 1].filter((j) => j >= 0 && j < N && !(j === s + 1 && x === W - 1) && !(j === s - 1 && x === 0) && cruiseRoad(world, j));
     if (out.length < 2) continue;
-    let best: number[] | null = null, bestScore = -Infinity;
+    const found: { tiles: number[]; score: number }[] = [];
     const take = (tiles: number[]) => {
       if (loopRefusal(world, tiles)) return;
-      const score = loopShops(world, tiles).length * 1000 - Math.abs(tiles.length - C.lengthTarget);
-      if (score > bestScore) { bestScore = score; best = tiles; }
+      found.push({ tiles, score: loopShops(world, tiles).length * 1000 - Math.abs(tiles.length - C.lengthTarget) });
     };
     const only = new Set([s]);
     // Round the block: out by one road, back by another.
@@ -207,9 +214,53 @@ function findLoop(world: World): number[] | null {
         }
       }
     }
-    if (best) return best;
+    if (found.length === 0) continue;
+    // Best first (the first found wins a tie, so the order is steady), then only those clearly different from the ones kept.
+    found.sort((p, q) => q.score - p.score);
+    const kept: number[][] = [];
+    for (const f of found) {
+      if (kept.length >= C.offers) break;
+      const mine = new Set(f.tiles);
+      if (kept.every((k) => k.filter((i) => mine.has(i)).length <= C.differShare * Math.max(k.length, f.tiles.length))) kept.push(f.tiles);
+    }
+    return kept;
   }
-  return null;
+  return [];
+}
+
+/** Whether the loop closes a busy road: `busyTiles` or more of its tiles at congestion `busyAt` or over on the last traffic pass. */
+export function loopBusy(world: World, tiles: readonly number[]): boolean {
+  const c = world.layers.congestion;
+  let n = 0;
+  for (const i of tiles) if (c[i] >= C.busyAt) n++;
+  return n >= C.busyTiles;
+}
+
+// ── The loop on offer (the card's choice: not saved) ──
+
+const picks = new WeakMap<World, { key: string; k: number }>();
+const pickKey = (world: World) => `${world.roadNetVersion}|${world.layoutKey}|${world.cruise?.start ?? -1}`;
+
+/** The loops the card offers: last year's first while it still holds, then the suggested ones clearly different from it. */
+export function cruiseOffers(world: World): number[][] {
+  const sug = suggestCruiseLoops(world), last = world.cruise?.tiles;
+  if (!last || last.length === 0 || loopRefusal(world, last) !== null) return sug;
+  const mine = new Set(last);
+  return [fromDriveIn(world, last), ...sug.filter((k) => k.filter((i) => mine.has(i)).length <= C.differShare * Math.max(k.length, last.length))].slice(0, C.offers);
+}
+/** Which of cruiseOffers the card shows now (0 again after any change to the map, and after a cruise). */
+export function cruisePick(world: World): number {
+  const p = picks.get(world), n = cruiseOffers(world).length;
+  return p && p.key === pickKey(world) && p.k < n ? p.k : 0;
+}
+/** Step to the next loop on offer, round to the first again. */
+export function nextCruiseOffer(world: World): void {
+  const n = cruiseOffers(world).length;
+  if (n > 0) picks.set(world, { key: pickKey(world), k: (cruisePick(world) + 1) % n });
+}
+/** The loop a cruise started from the card would take: the one picked. Null: none. */
+export function cruiseOffered(world: World): number[] | null {
+  return cruiseOffers(world)[cruisePick(world)] ?? null;
 }
 
 // ── When, and starting one ──
