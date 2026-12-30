@@ -24,6 +24,7 @@ import { railArtReady } from './clay/rail';
 import { resolvePalette } from './CharacterPalette';
 import { BALANCE } from '../data/balance';
 import type { VibeState } from './SpriteTypes';
+import { feelDesigns } from './clay/feelLook';
 
 /** What the painter needs from the renderer. */
 export interface StructureDeps {
@@ -69,7 +70,7 @@ export function tileSprite(world: World, i: number): TileSprite | null {
   vibe.green = (L.vibeGreen[i] - 128) / 128;
   vibe.planned = (L.vibePlanned[i] - 128) / 128;
   const abandoned = L.abandoned[i] !== 0, dev = L.devLevel[i], variant = L.visualVariant[i];
-  const clay = pickClaySprite(zone, building, dev, vibe, abandoned, variant, i, suburbsOn() && isNicerHouse(world, i));
+  const clay = pickClaySprite(zone, building, dev, vibe, abandoned, variant, i, suburbsOn() && isNicerHouse(world, i), feelDesigns(world, i));
   if (!clay) return null;
   const look = building === BUILDING_NONE && !abandoned && L.power[i] === 0 ? LOOK_NO_POWER : 0;
   let tint: string | null = null;

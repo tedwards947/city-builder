@@ -1,0 +1,84 @@
+// Which designs lots take on by their place's feel (render/clay/feelLook.ts): look only, slow, and never flickering.
+import { describe, it, expect } from 'vitest';
+import { World } from '../sim/World';
+import { BALANCE } from '../data/balance';
+import { FEELS, peopleMap, settlePeople } from '../sim/people';
+import { feelDesigns, feelLookAt, feelLookVersion, updateFeelLooks } from '../render/clay/feelLook';
+import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
+import { ROAD_STREET, TERRAIN_GRASS, ZONE_C, ZONE_R } from '../sim/constants';
+
+const DAY = BALANCE.ticksPerDay, HIP = FEELS.indexOf('hipster'), NIGHT = FEELS.indexOf('nightlife');
+/** Homes and shops at level 3 on 64 × 64, with every place set to one feel. */
+function block(feel: number): World {
+  const w = new World(64, 64, 3);
+  w.layers.terrain.fill(TERRAIN_GRASS);
+  for (let y = 8; y < 56; y++) for (let x = 8; x < 56; x++) {
+    if (y % 5 === 0) { w.setRoad(x, y, ROAD_STREET); continue; }
+    w.setZone(x, y, x % 9 < 6 ? ZONE_R : ZONE_C);
+    w.layers.devLevel[w.grid.idx(x, y)] = 3;
+  }
+  w.stats.population = 50_000; w.invalidateIndex();
+  settlePeople(w);
+  paintFeel(w, feel);
+  return w;
+}
+const paintFeel = (w: World, feel: number, half = false): void => {
+  const m = peopleMap(w)!;
+  for (let q = 0; q < m.feel.length; q++) if (m.feel[q] !== 255) { m.feel[q] = half && q % m.cols >= 8 ? 0 : feel; m.strength[q] = 255; }
+};
+const looks = (w: World): (string | null)[] => Array.from({ length: 64 * 64 }, (_, i) => feelLookAt(w, i));
+const days = (w: World, n: number, each?: () => void): void => { for (let k = 0; k < n * DAY; k++) { w.tick++; updateFeelLooks(w, () => {}); each?.(); } };
+
+describe('designs by feel', () => {
+  it('does nothing while people are not running', () => {
+    const w = new World(32, 32, 1);
+    updateFeelLooks(w, () => { throw new Error('nothing may be redrawn'); });
+    expect(feelDesigns(w, 40)).toBeUndefined();
+    expect(feelLookAt(w, 40)).toBeNull();
+  });
+
+  it('most lots take the look at once on a loaded city, the rest keep their own; only real designs of their level', () => {
+    const w = block(NIGHT);
+    updateFeelLooks(w, () => {});
+    let lots = 0, taken = 0;
+    looks(w).forEach((f, i) => {
+      if (!w.layers.devLevel[i]) { expect(f).toBeNull(); return; }
+      lots++; if (f) taken++;
+      for (const id of feelDesigns(w, i) ?? []) { expect(CLAY_SPRITE_DATA[id], id).toBeDefined(); expect(id).toMatch(/^(res|com)-3/); }
+    });
+    expect(taken / lots).toBeGreaterThan(0.6);
+    expect(taken / lots).toBeLessThan(0.82);
+  });
+
+  it('a feel that comes and goes changes nothing; one that stays turns the street lot by lot', () => {
+    const w = block(0);
+    updateFeelLooks(w, () => {});
+    expect(looks(w).every((f) => f === null)).toBe(true);
+    for (let k = 0; k < 6; k++) { paintFeel(w, k % 2 ? 0 : HIP); days(w, 10); }
+    expect(feelLookVersion(w)).toBe(0);
+    paintFeel(w, HIP);
+    let before = 0, most = 0;
+    days(w, 45, () => { const v = feelLookVersion(w); most = Math.max(most, v - before); before = v; });
+    const changed = looks(w).filter(Boolean).length;
+    expect(changed).toBeGreaterThan(800);
+    expect(feelLookVersion(w)).toBe(changed);          // each lot changed once
+    expect(most).toBeLessThan(changed / 20);           // never the whole street in a tick
+    days(w, 60);
+    expect(feelLookVersion(w)).toBe(changed);          // and then holds
+  });
+
+  it('the edge of a feel is mixed', () => {
+    const w = block(0);
+    paintFeel(w, HIP, true);                           // the west half, up to x = 32
+    updateFeelLooks(w, () => {});
+    const share = (x0: number, x1: number): number => {
+      let n = 0, on = 0;
+      for (let y = 8; y < 56; y++) for (let x = x0; x < x1; x++) { const i = y * 64 + x; if (w.layers.devLevel[i]) { n++; if (feelLookAt(w, i)) on++; } }
+      return on / n;
+    };
+    expect(share(20, 28)).toBeGreaterThan(0.6);
+    expect(share(30, 32)).toBeGreaterThan(0.3); expect(share(30, 32)).toBeLessThan(share(20, 28));
+    expect(share(32, 34)).toBeGreaterThan(0.05); expect(share(32, 34)).toBeLessThan(share(30, 32));
+    expect(share(35, 56)).toBe(0);
+  });
+});
