@@ -9,8 +9,9 @@
 // No other code changes needed. The store interface already carries userId
 // on every call, so LocalStore and a future RemoteStore both work the same way.
 
-import type { IStore, SlotInfo, SaveMeta, SaveRecord } from './SaveFormat';
-import { SAVE_VERSION, migrate } from './SaveFormat';
+import type { IStore, SlotInfo, SaveMeta, SaveRecord, SaveGuard, WorldSnapshot } from './SaveFormat';
+import { SAVE_VERSION, migrate, saveIdentity, SaveConflictError } from './SaveFormat';
+import { AUTOSAVE_SLOT, PRACTICE_SLOT } from './slots';
 import { serialize, deserialize, type VibeBootstrapper } from './Serializer';
 import type { World, TerrainOptions } from '../sim/World';
 import { encodeSaveFile, decodeSaveFile } from './SaveFile';
@@ -18,6 +19,14 @@ import { rememberView, type SavedView } from './savedView';
 import { VERSION_LABEL } from '../version';
 
 export const DEFAULT_USER_ID = 'local';
+
+/** A random id for one write, or for one tab. */
+export function randomId(): string {
+  return Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+}
+
+/** The slots the game writes by itself, and so must never write over another tab's save. */
+const isAutomatic = (slot: number): boolean => slot === AUTOSAVE_SLOT || slot === PRACTICE_SLOT;
 
 /** The map settings a save's meta kept (the terrain itself is saved as bytes), so saving the loaded city again keeps them. */
 function terrainOptionsOf(meta: SaveMeta | undefined): TerrainOptions {
@@ -47,17 +56,90 @@ export class SaveManager {
   /** Called before a city is written out (a slot or a file): the game finishes a sim tick spread over frames. */
   beforeSave: ((world: World) => void) | null = null;
 
-  async saveGame(world: World, slot: number, name?: string): Promise<void> {
+  // ── Which save each slot holds, as this tab knows it (two tabs on one city) ──
+  // Kept in memory only, so a duplicated tab is a second tab. `seen`: what this tab last read or wrote in a slot
+  // (null: it saw the slot empty; no entry: it has not looked). `own`: every write it has begun, landed or not, so
+  // that a tab coming back from the background never takes its own save for another's.
+  private readonly seen = new Map<number, string | null>();
+  private readonly own = new Map<number, Set<string>>();
+  private readonly pending = new Map<number, Set<string>>();
+
+  private _set(map: Map<number, Set<string>>, slot: number): Set<string> {
+    let set = map.get(slot);
+    if (!set) map.set(slot, set = new Set());
+    return set;
+  }
+
+  /** Whether `held`, what `slot` holds now, is nothing this tab would lose by writing over it. */
+  private _ours(slot: number, held: SaveRecord | null): boolean {
+    const seen = this.seen.get(slot);
+    if (!held || seen === undefined) return true;
+    const id = saveIdentity(held.meta);
+    return id === seen || (this.own.get(slot)?.has(id) ?? false);
+  }
+
+  /** What another tab has saved in `slot` since this one last read or wrote it; null if nothing. */
+  async otherTabsSave(slot: number): Promise<SaveConflictError | null> {
+    const held = await this.store.load(this.userId, slot);
+    return held && !this._ours(slot, held) ? new SaveConflictError(held) : null;
+  }
+
+  /**
+   * Save `world` to `slot`. A slot the game writes by itself is left alone if another tab has written it since
+   * (SaveConflictError). For the player's own slots, `expect` is what they were shown in it (saveIdentity, or null
+   * for empty): refused the same way if it holds something else by now.
+   */
+  async saveGame(world: World, slot: number, name?: string, expect?: string | null): Promise<void> {
     this.beforeSave?.(world);
-    const meta = this._meta(world, name ?? `City ${slot}`);
-    await this.store.save(this.userId, slot, meta, serialize(world));
+    const meta = { ...this._meta(world, name ?? `City ${slot}`), writeId: randomId() };
+    const guard: SaveGuard | undefined =
+      expect !== undefined ? (held) => !held || saveIdentity(held.meta) === expect
+      : isAutomatic(slot) ? (held) => this._ours(slot, held)
+      : undefined;
+    this._set(this.own, slot).add(meta.writeId);
+    this._set(this.pending, slot).add(meta.writeId);
+    try {
+      await this.store.save(this.userId, slot, meta, serialize(world), guard);
+      this.seen.set(slot, meta.writeId);
+    } finally {
+      this._set(this.pending, slot).delete(meta.writeId);
+    }
     this._stamp(world, slot, meta.savedAt);
   }
 
-  /** The savedAt of what `slot` holds now (not of a world in play); null if empty. For the save made on leaving (leaveSave.ts). */
-  async savedAtOfSlot(slot: number): Promise<number | null> {
-    const held = (await this.store.list(this.userId)).find((s) => s.slot === slot);
-    return held && typeof held.meta?.savedAt === 'number' ? held.meta.savedAt : null;
+  /**
+   * The city as a copy to keep as the page is left (persistence/leaveSave.ts): tagged with the writes of `slot` it
+   * was built on, and counted as one of this tab's own, since another tab may put it in the slot.
+   */
+  leaveRecord(world: World, slot: number, name: string): { meta: SaveMeta; snapshot: WorldSnapshot } {
+    this.beforeSave?.(world);
+    const seen = this.seen.get(slot);
+    const meta = { ...this._meta(world, name), writeId: randomId(), base: [...(seen ? [seen] : []), ...(this.pending.get(slot) ?? [])] };
+    this._set(this.own, slot).add(meta.writeId);
+    return { meta, snapshot: serialize(world) };
+  }
+
+  /** Keep a copy made on leaving, apart from the slots (under a userId of its own, so no slot list has it). */
+  async putLeaveRecord(key: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
+    await this.store.save(`${this.userId}:leave`, key, meta, snapshot);
+  }
+
+  async leaveRecords(): Promise<SaveRecord[]> {
+    const user = `${this.userId}:leave`, out: SaveRecord[] = [];
+    for (const { slot } of await this.store.list(user)) {
+      const record = await this.store.load(user, slot);
+      if (record) out.push(record);
+    }
+    return out;
+  }
+
+  async deleteLeaveRecord(key: number): Promise<void> {
+    await this.store.delete(`${this.userId}:leave`, key);
+  }
+
+  /** What `slot` holds, as stored. */
+  async record(slot: number): Promise<SaveRecord | null> {
+    return this.store.load(this.userId, slot);
   }
 
   /** Copy what `from` holds, as it is, to `to`. */
@@ -66,8 +148,8 @@ export class SaveManager {
   }
 
   /** Write a save record, as read from a save file, into `slot`. */
-  async putRecord(slot: number, record: SaveRecord): Promise<void> {
-    await this.store.save(this.userId, slot, record.meta, record.snapshot);
+  async putRecord(slot: number, record: SaveRecord, guard?: SaveGuard): Promise<void> {
+    await this.store.save(this.userId, slot, record.meta, record.snapshot, guard);
   }
 
   /** The savedAt of the save in `slot` that `world` was last written to or loaded from; null if none. */
@@ -128,6 +210,8 @@ export class SaveManager {
    */
   async loadGame(slot: number, backupSlot?: number): Promise<World | null> {
     const raw = await this.store.load(this.userId, slot);
+    // What this tab has now seen there, whether or not it can be read.
+    this.seen.set(slot, raw?.meta ? saveIdentity(raw.meta) : null);
     if (!raw) return null;
     const keep = async (): Promise<void> => {
       if (backupSlot === undefined) return;

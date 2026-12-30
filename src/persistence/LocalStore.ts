@@ -1,8 +1,8 @@
 // IndexedDB-backed save store.
 // DB: "city-builder", object store: "saves", compound key: [userId, slot].
 
-import type { IStore, SaveMeta, SaveRecord, SlotInfo, WorldSnapshot } from './SaveFormat';
-import { SAVE_VERSION } from './SaveFormat';
+import type { IStore, SaveGuard, SaveMeta, SaveRecord, SlotInfo, WorldSnapshot } from './SaveFormat';
+import { SAVE_VERSION, SaveConflictError } from './SaveFormat';
 
 const DB_NAME    = 'city-builder';
 const DB_VERSION = 1;
@@ -50,7 +50,7 @@ export class LocalStore implements IStore {
     return db;
   }
 
-  async save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
+  async save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot, guard?: SaveGuard): Promise<void> {
     // No await when the connection is already open: the write is queued before this returns to the caller.
     const db = this.shared ?? await this.connection();
     const record: SaveRecord = { version: SAVE_VERSION, userId, slot, meta, snapshot };
@@ -63,9 +63,29 @@ export class LocalStore implements IStore {
         tx.onerror    = () => reject(tx.error);
         tx.onabort    = () => reject(tx.error ?? new Error('Save was aborted.'));
       });
-      tx.objectStore(STORE_NAME).put(record);
+      const objects = tx.objectStore(STORE_NAME);
+      // `held` may be null (the slot was emptied), so the refusal is kept apart from it.
+      let refused: { held: SaveRecord | null } | null = null;
+      if (guard) {
+        // Read and write in this one transaction: the browser runs read-write transactions on a store one at a time,
+        // across tabs, so no other write can come between them.
+        const get = objects.get([userId, slot]);
+        get.onsuccess = () => {
+          const held = (get.result as SaveRecord | undefined) ?? null;
+          if (guard(held)) objects.put(record);
+          else refused = { held };
+        };
+      } else {
+        objects.put(record);
+        // Commit now: left to itself, a transaction commits only once the page has handled the put's success, and a
+        // page being refreshed or closed never does, so the write is lost.
+        tx.commit?.();
+      }
       await done;
+      const no = refused as { held: SaveRecord | null } | null;
+      if (no) throw no.held ? new SaveConflictError(no.held) : new Error('The slot was emptied meanwhile: nothing was written.');
     } catch (err) {
+      if (err instanceof SaveConflictError) throw err;   // the connection is fine
       // A connection that has gone bad is dropped; the next save opens a new one.
       if (this.shared === db) { this.shared = null; try { db.close(); } catch { /* already closed */ } }
       throw err;

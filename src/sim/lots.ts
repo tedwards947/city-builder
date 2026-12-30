@@ -274,7 +274,7 @@ export function cleanLots(world: World): void {
   for (let i = 0; i < L.lot.length; i++) {
     if (good[i]) continue;
     L.lot[i] = 0;
-    if (L.devLevel[i] > top) L.devLevel[i] = top;
+    if (L.devLevel[i] > top) { L.devLevel[i] = top; world.house[i] = 0; }
   }
 }
 
