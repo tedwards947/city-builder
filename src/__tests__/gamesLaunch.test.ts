@@ -17,7 +17,7 @@ import { serialize, deserialize } from '../persistence/Serializer';
 import { SAVE_VERSION, migrate, NewerSaveError, type SaveRecord } from '../persistence/SaveFormat';
 import { VERSION } from '../version';
 import { landWorld } from './pcTestWorld';
-import { expectUndoRefusedExactly } from './heldUndoHelper';
+import { expectUndoRefusedExactly, expectLikeTwin } from './heldUndoHelper';
 
 const MIN = BALANCE.games.minPopulation;
 beforeEach(() => setBigEventDebug(false));
@@ -219,6 +219,44 @@ describe('an undo the Games refuse leaves the city exactly as it was', () => {
       expect(w.buildings.some((b) => b.kind === BUILDING_VILLAGE)).toBe(true);
       expect(w.layers.roadClass[w.grid.idx(20, 38)]).toBe(ROAD_STREET);
     }
+  });
+
+  // The twin that never pressed undo (CITY-ONCALL on #1179): after the Games, the real undo pays out the same.
+  function after(build: (h: CommandHistory, w: World) => void, during: (w: World) => void = () => {}): (press: boolean) => { w: World; h: CommandHistory } {
+    return (press) => {
+      const { w, h } = gamesOn(build);
+      during(w);
+      if (press) for (let k = 0; k < 3; k++) expect(h.undo()).toBe('eventOn');
+      w.tick += 200;
+      w.budget.politicalCapital += 1;
+      w.bigEvent = null;
+      w.bigEventLog.games = { tick: w.tick, medal: null, held: 1 };
+      expect(h.undo()).toBeNull();
+      return { w, h };
+    };
+  }
+
+  it('runs on like a twin that never pressed undo: a venue, a half-redone stroke, a street beside a home that grew, a venue over homes', () => {
+    for (const kind of [BUILDING_VILLAGE, BUILDING_AQUATICS, BUILDING_ARENA]) expectLikeTwin(after((h) => { expect(place(h, kind, 20).ok).toBe(true); }));
+    // MF1: the stroke redone with money for the village but not the street after it.
+    expectLikeTwin(after((h, w) => {
+      h.beginBatch(); expect(place(h, BUILDING_VILLAGE, 20).ok).toBe(true); road(h, 50, 31); h.endBatch();
+      expect(h.undo()).toBeNull();
+      const money = w.budget.money;
+      w.budget.money = BALANCE.buildings[BUILDING_VILLAGE].cost + 5;
+      expect(h.redo()).toBeNull();
+      expect(w.buildings.some((b) => b.kind === BUILDING_VILLAGE)).toBe(true);
+      expect(w.layers.roadClass[w.grid.idx(50, 31)]).toBe(0);
+      w.budget.money = money;
+    }));
+    // MF2: a home beside the stroke's street grew since.
+    expectLikeTwin(after((h) => { h.beginBatch(); road(h, 50, 31); expect(place(h, BUILDING_VILLAGE, 20).ok).toBe(true); h.endBatch(); },
+      (w) => { const home = w.grid.idx(50, 32); w.layers.zone[home] = ZONE_R; w.layers.devLevel[home] = 3; }));
+    // MF3: the stroke's street paved over a home.
+    expectLikeTwin(after((h, w) => {
+      const home = w.grid.idx(50, 31); w.layers.zone[home] = ZONE_R; w.layers.devLevel[home] = 2;
+      h.beginBatch(); road(h, 50, 31); expect(place(h, BUILDING_VILLAGE, 20).ok).toBe(true); h.endBatch();
+    }));
   });
 
   it('with homes it would strand: no political capital is charged', () => {

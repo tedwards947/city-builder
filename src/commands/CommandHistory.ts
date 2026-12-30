@@ -1,4 +1,4 @@
-import { asPutBack, type Command } from './Command';
+import { Command } from './Command';
 import type { World } from '../sim/World';
 import { NOT_PLAYER_ACTION } from '../sim/politics';
 import { BatchCommand } from './BatchCommand';
@@ -8,6 +8,9 @@ import { roadSnapshot, cutOffSince, type RoadSnapshot, type CutOffBuilding } fro
 import { heldTiles } from '../sim/bigEvents';
 import { cruiseLoopBroken } from '../sim/cruise';
 import { serialize } from '../persistence/Serializer';
+import { packFarmPlans, unpackFarmPlans } from '../sim/farmland';
+import { packAnnex, unpackAnnex } from '../sim/annex';
+import type { Rng } from '../sim/rng';
 import type { WorldSnapshot } from '../persistence/SaveFormat';
 import { ROAD_NONE, BUILDING_NONE, BUILDING_VILLAGE } from '../sim/constants';
 
@@ -31,7 +34,8 @@ function heldBroken(world: World, held: Held): boolean {
 
 /**
  * Put the city back as `saved` (serialize, taken a moment ago on this same world: same size, same tick): the money
- * and its tallies, the stats, the cut-off marks, the buildings and every saved layer, IN PLACE (the arrays and the
+ * and its tallies, the stats, the cut-off marks, the buildings, every saved layer, the farms' plans, the markers, the
+ * land and the politics, IN PLACE (the arrays and the
  * budget object keep their identity). Whatever differed is marked changed, so the derived layers, the building index
  * and the drawing follow. Not for loading a save: deserialize does that.
  */
@@ -50,6 +54,14 @@ function restoreSaved(world: World, saved: WorldSnapshot): void {
   }
   const buildingsSame = world.buildings.length === saved.buildings.length && world.buildings.every((b, k) => JSON.stringify(b) === JSON.stringify(saved.buildings[k]));
   if (!buildingsSame) { world.buildings = saved.buildings.map((b) => ({ ...b })); changed = true; }
+  // What else a command's undo can write: the farms' plans, the markers, the land (the ground brush) and the politics.
+  // Each only if it differs, which is rare, so the objects keep their identity otherwise.
+  const text = (v: unknown) => JSON.stringify(v ?? null);
+  if (text(packFarmPlans(world)) !== text(saved.farms ?? [])) { world.farmPlans = unpackFarmPlans(world, saved.farms); world.fieldVersion++; changed = true; }
+  if (text(world.markers) !== text(saved.markers ?? [])) world.markers = (saved.markers ?? []).map((m) => ({ ...m })) as World["markers"];
+  if (text(packAnnex(world)) !== text(saved.annex)) { world.annex = unpackAnnex(world, saved.annex); changed = true; }
+  const politics = serialize(world).politics;
+  if (text(politics) !== text(saved.politics)) Object.assign(world.politics, structuredClone(saved.politics));
   if (!changed) return;
   world.rebuildBuildingIds();
   world.recomputeFireCount();
@@ -58,6 +70,28 @@ function restoreSaved(world: World, saved: WorldSnapshot): void {
   world.roadNetDirty = true;
   world.invalidateIndex();
   world.grid.markAllDirty();
+}
+
+/**
+ * Copy a step's own state (what its execute remembered for its undo: prices paid, tiles as they were, which parts of
+ * a stroke ran), the parts of a stroke and a command inside a command included. The function returned puts it all
+ * back, in place. A command's fields are plain data, other commands, or lists of commands: nothing else.
+ */
+function keepCommand(cmd: Command): () => void {
+  const own = cmd as unknown as Record<string, unknown>;
+  const kept: Record<string, unknown> = {};
+  const inner: (() => void)[] = [];
+  for (const key of Object.keys(own)) {
+    const v = own[key];
+    if (v instanceof Command) { kept[key] = v; inner.push(keepCommand(v)); }
+    else if (Array.isArray(v) && v.some((x) => x instanceof Command)) { kept[key] = [...v]; for (const x of v) if (x instanceof Command) inner.push(keepCommand(x)); }
+    else kept[key] = structuredClone(v);
+  }
+  return () => {
+    for (const key of Object.keys(own)) if (!(key in kept)) delete own[key];
+    Object.assign(own, kept);
+    for (const f of inner) f();
+  };
 }
 
 const MAX_STACK = 200;
@@ -255,23 +289,20 @@ export class CommandHistory {
     this._pcReset();
     const held = heldNow(this.world);
     if (held) {
-      // Tried, and if it broke what is held the city is put back EXACTLY as it was: nothing it emitted is heard.
-      // The whole saved city is copied first (only here: an undo while an event holds tiles), because a refused undo
-      // must leave everything as it was whatever the state of the city: money, political capital, cut-off marks.
-      const before = serialize(this.world);
+      // Tried, and if it broke what is held everything is put back EXACTLY as it was: the city, the step itself and
+      // the random numbers. Copies of all three are taken first (only here: an undo while tiles are held). The step
+      // is NOT run again: a second run would refuse in debt, half work in a stroke, and remember the city wrongly
+      // (CITY-ONCALL on #1177 and #1179), so a later undo would pay out what was never paid.
+      const before = serialize(this.world), rng = (this.world.rng as Partial<Rng>).state, step = keepCommand(cmd);
       this.world.events.hold();
       let back = false;
       try {
         cmd.undo(this.world);
         back = heldBroken(this.world, held);
         if (back) {
-          // The command is run again so that it knows it stands (a later undo works), with nothing able to refuse
-          // it: no gate on money or political capital (a city in debt), none that asks isPuttingBack. Then the city
-          // is restored from the copy, so nothing that run did or failed to do (half a stroke) can show.
-          this.world.budget.money = Number.MAX_VALUE;
-          this.world.budget.politicalCapital = Number.MAX_VALUE;
-          asPutBack(() => cmd.execute(this.world));
           restoreSaved(this.world, before);
+          step();
+          if (rng !== undefined) (this.world.rng as Rng).state = rng;
         }
       } finally {
         this.world.events.release(!back);
