@@ -514,7 +514,8 @@ export class CanvasRenderer {
     const light = daylight();
     if (options.night !== false && overlay === 'none' && !underground && (light.dark > 0 || light.warm > 0)) {
       drawNightShade(ctx, light, cw, ch);
-      if (light.dark > 0) this.nightLights.draw(ctx, world, camera, bounds, light.dark, this._lowBuildings);
+      if (light.dark > 0 && ts > STRUCTURE_MAX_TILE) this._updateFadedLots(world);   // else done with the standing layer
+      if (light.dark > 0) this.nightLights.draw(ctx, world, camera, bounds, light.dark, this._lowBuildings, this._fadedBig >= 0 ? [...this._fadedLots, this._fadedBig] : [...this._fadedLots]);
     }
     if (light.dark <= 0) this.nightLights.sleep();
 
