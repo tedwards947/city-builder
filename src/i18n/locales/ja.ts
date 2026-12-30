@@ -257,7 +257,7 @@ export const ja: DeepPartial<TranslationSchema> = {
     people: {
       modeFeel: "Feel", modePeople: "People", tourists: "visitors",
       none: "まだ目立つ街はありません。街が発展すると、それぞれに名前が付きます。",
-      why: { shops: "店が多い", towers: "タワーが集まっている", downtown: "近くに都心のタワーがある", station: "駅が近い", university: "大学が近い", universityReach: "大学の近くにある", factories: "工場が近い", affordable: "地価が手頃", pricey: "地価が高め", priciest: "街で最も地価が高い", water: "水辺が近い", park: "大きな公園が近い", landmark: "名所や大型施設が近い", beach: "ビーチが近い", houses: "住宅の周りにゆとりがある", mostlyFactories: "工場が中心", line: "{feel}：{why}。", both: "{a}うえ、{b}" },
+      why: { shops: "店が多い", towers: "タワーが集まっている", downtown: "近くに都心のタワーがある", station: "駅が近い", university: "大学が近い", universityReach: "大学に通える距離にある", factories: "工場が近い", affordable: "地価が手頃", pricey: "地価が高め", priciest: "街で最も地価が高い", water: "水辺が近い", park: "大きな公園が近い", landmark: "名所や大型施設が近い", beach: "ビーチが近い", houses: "住宅の周りにゆとりがある", mostlyFactories: "工場が中心", line: "{feel}：{why}。", both: "{a}うえ、{b}" },
       feel: { everyday: "Everyday", industrial: "工業地区", college: "学生街", nightlife: "ナイトライフ街", hipster: "クリエイターの街", gentrified: "人気の街", bougie: "高級エリア", tourist: "観光通り", suburb: "郊外" },
       group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
     },
