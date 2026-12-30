@@ -87,6 +87,7 @@ import { drawWalkers, walkersShow } from './walkers';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
 import { ambientClock, ambientMoves } from './ambient';
+import { suburbsOn, isNicerHouse } from '../sim/suburbs';
 import { clayArtEpoch, loadClaySprites, beginClayFrame, pickClaySprite, lotVibe, bigClaySprite, drawClaySprite, LOOK_NO_POWER, collectClayEffects, drawClayEffects, drawClayFire, drawClaySmolder, type ClayEffect } from './clay/ClaySprites';
 import { wildTreesEpoch, loadWildTrees, wildTreesReady, beginWildTreeFrame, drawWildTrees, wildDensity, wildVariant } from './clay/wildTrees';
 import { roadTrafficCars, beginTrafficFrame, drawTrafficCars, type TrafficCar, type CarHold } from './clay/roads';
@@ -761,7 +762,7 @@ export class CanvasRenderer {
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
         // In a cached chunk the sprite is already on screen: it is only picked to be put back over track or a freeway behind it.
-        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i);
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, suburbsOn() && isNicerHouse(world, i));
         if (cached && !big && !merged && building === BUILDING_NONE && zone !== ZONE_NONE && dev > 0) markerQueue.push(i, sxi, syi);
 
         if (clay && cached) {
