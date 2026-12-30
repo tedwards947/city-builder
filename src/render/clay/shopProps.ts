@@ -13,7 +13,7 @@ import { dressedPicture, PLOT_ASPECT, type ClaySprite } from './ClaySprites';
 import { feelLookAt } from './feelLook';
 import { withGarden } from './suburbProps';
 import { houseToScale } from './houseScale';
-import { neonLines, paintOver, shade, Painter, type Neon } from './propKit';
+import { lightBulbs, neonLines, paintOver, shade, Painter, type Neon } from './propKit';
 
 /** Dressings per design (each with its own garden plan too). */
 const VARIANTS = 6;
@@ -203,6 +203,14 @@ function truckAt(world: World, i: number): number {
   return x % 5 === pick % 5 && y % 4 === Math.floor(pick / 5) ? (bx + by * 2) % TRUCKS.length : -1;
 }
 
+/** What shines on a front, in tiles from its corner: bulbs, and the food truck's foot. `w`: a merged lot's width, else 0. */
+export function frontLights(design: string, feel: ShopFeel, v: number, truck: number, w = 0): { bulbs: { x: number; y: number; col: string }[]; truck: [number, number] | null } {
+  const own = !w && FULL.has(design), strung = own ? design !== 'com-2-d' : feel === 'nightlife' ? v % 3 !== 2 : v % 2 === 0;
+  const bulbs: { x: number; y: number; col: string }[] = [];
+  if (strung) for (let i = 0; i < (w || 1); i++) lightBulbs(i + 0.03, i + 0.97, 0.972).forEach((b, k) => bulbs.push({ x: b.x, y: b.y + 0.008, col: BULBS[feel][k % BULBS[feel].length] }));
+  return { bulbs, truck: truck >= 0 ? [0.5, 0.955] : null };
+}
+
 /** 0, or a number that changes with what drawMergedFront draws there. */
 export const mergedFrontCode = (world: World, i: number): number => { const f = world.layers.zone[i] === ZONE_C ? feelLookAt(world, i) : null; return f === 'hipster' ? 1 : f === 'nightlife' ? (awakeAt(i) ? 2 : 3) : 0; };
 
@@ -212,19 +220,24 @@ export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: 
   if (T < 12 || world.layers.zone[i] !== ZONE_C || world.layers.abandoned[i] !== 0) return;
   const feel = feelLookAt(world, i);
   if (feel !== 'nightlife' && feel !== 'hipster') return;
-  const v = shopVariant(i), awake = feel === 'hipster' || awakeAt(i), px = T <= 60 ? 64 : 128, key = `${feel}/${w}/${v}/${awake}/${px}`;
+  const im = mergedFrontPicture(feel, w, shopVariant(i), feel === 'hipster' || awakeAt(i), T);
+  if (im) ctx.drawImage(im, sx, sy - 0.1 * T, w * T, 1.1 * T);
+}
+/** That front's picture, from 0.1 tile above its row down. */
+export function mergedFrontPicture(feel: ShopFeel, w: number, v: number, awake: boolean, T: number): HTMLCanvasElement | null {
+  const px = T <= 60 ? 64 : 128, key = `${feel}/${w}/${v}/${awake}/${px}`;
   let f = fronts.get(key);
   if (!f) {
     const canvas = document.createElement('canvas');
     canvas.width = w * px; canvas.height = px * 1.1;
     const c = canvas.getContext('2d');
-    if (!c) return;
+    if (!c) return null;
     c.setTransform(px, 0, 0, px, 0, px * 0.1);
     const p = new Painter(c, px);
     forecourt(p, w, feel, v, awake, -1, 0.9); p.paint();
     fronts.set(key, f = { canvas, w });
   }
-  ctx.drawImage(f.canvas, sx, sy - 0.1 * T, w * T, 1.1 * T);
+  return f.canvas;
 }
 const made = new Map<string, ClaySprite>();
 export const shopVariant = (i: number): number => Math.floor(lotDraw(i, 1301) * VARIANTS);
@@ -235,7 +248,25 @@ export function withShopProps(world: World, i: number, clay: ClaySprite | undefi
   if (!clay || !feel || world.layers.abandoned[i] !== 0) return clay;
   const shop = clay.id.startsWith('com-');
   if ((!shop && !HIP.has(clay.id)) || (feel !== 'nightlife' && feel !== 'hipster') || (feel === 'nightlife' && !shop)) return clay;
-  const v = shopVariant(i), awake = feel === 'hipster' || awakeAt(i), front = shop && !FULL.has(clay.id), truck = front ? truckAt(world, i) : -1;
+  return dressShop(clay, feel, shopVariant(i), feel === 'hipster' || awakeAt(i), shop && !FULL.has(clay.id) ? truckAt(world, i) : -1);
+}
+
+/** The bare pictures the dressed ones came from. */
+const bare = new Map<string, ClaySprite>();
+/** The dressed sprite `id` as it is with its people out and its lights on. */
+export function awakeShop(id: string): ClaySprite | undefined {
+  const d = readDressed(id), clay = d && bare.get(d.design);
+  return clay ? dressShop(clay, d.feel, d.v, true, d.truck) : undefined;
+}
+/** What a dressed sprite's id says: `com-3-g/nightlife-2t1z`. */
+export function readDressed(id: string): { design: string; feel: ShopFeel; v: number; truck: number } | null {
+  const m = /^([^/]+)\/(nightlife|hipster)-(\d+)(?:t(\d+))?z?$/.exec(id);
+  return m && { design: m[1], feel: m[2] as ShopFeel, v: Number(m[3]), truck: m[4] === undefined ? -1 : Number(m[4]) };
+}
+
+function dressShop(clay: ClaySprite, feel: ShopFeel, v: number, awake: boolean, truck: number): ClaySprite {
+  const shop = clay.id.startsWith('com-'), front = shop && !FULL.has(clay.id);
+  bare.set(clay.id, clay);
   const key = `${clay.id}/${feel}-${v}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
   if (had) return had;
   // Shops are painted on their bare picture: the usual lot's street trees would hide the front.

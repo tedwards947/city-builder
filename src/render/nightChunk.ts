@@ -6,9 +6,9 @@
 
 import type { World } from '../sim/World';
 import { CHUNK_SIZE } from '../sim/Grid';
-import { ROAD_NONE, ROAD_AVENUE, ROAD_HIGHWAY, RAIL_ELEVATED } from '../sim/constants';
+import { ROAD_NONE, ROAD_AVENUE, ROAD_HIGHWAY, RAIL_ELEVATED, ZONE_C } from '../sim/constants';
 import { hasFreeway } from '../sim/freeway';
-import { lotShape } from '../sim/lots';
+import { lotShape, LOT_SIZE } from '../sim/lots';
 import { CLAY_SPRITE_DATA } from './clay/claySpriteData';
 import { CLAY_DRESSING_COUNT, dressingTrees, LOOK_NO_POWER, type ClaySprite } from './clay/ClaySprites';
 import { mergedLotSprite, pairSprite } from './clay/bigLots';
@@ -17,6 +17,7 @@ import { hasWildTree, mergedLotDrawnAt, mergedLotVibe, tileSprite } from './stru
 import { drawnRoadAt } from './drawnRoads';
 import { FREEWAY_LIFT } from './freewayArt';
 import { draw, lightHours } from './nightClock';
+import { CUT, GLOW_SIDE, GLOW_UP, mergedGlow, shopGlow, type ShopGlow } from './clay/shopGlow';
 
 /** The plot is drawn a little shorter than it is wide (ClaySprites). */
 const PLOT_ASPECT = 0.905;
@@ -28,6 +29,8 @@ export interface Placed {
   at: number; seed: number;
   /** Drawn at a whole tile size (one-tile lots). */
   whole: boolean;
+  /** Its lit front, and how many tiles down that starts. */
+  glow?: ShopGlow | null; down?: number;
   /** Dark: no power, abandoned, or burning. */
   dark: boolean;
   sprite?: ClaySprite; variant?: number;
@@ -36,7 +39,7 @@ export interface Placed {
 /** Which picture a soft light belongs to: street lamps; the light in front of a building, seen from near; a whole building's glow, seen from far out. */
 export type SoftLayer = 'street' | 'front' | 'far';
 /** A soft light, in tiles from the chunk's corner. */
-export interface Pool { x: number; y: number; rx: number; ry: number; strength: number; cool: boolean; layer: SoftLayer }
+export interface Pool { x: number; y: number; rx: number; ry: number; strength: number; cool: boolean; layer: SoftLayer; /** Its colour (r,g,b), where not warm or cool. */ tint?: string }
 /** What hides pools behind it: columns `x0` to `x1`, from `top` to `bottom`. */
 export interface Cover { x0: number; x1: number; top: number; bottom: number }
 
@@ -50,11 +53,17 @@ export interface ChunkLights {
   lamps: number[];
   /** Pools and what covers them, back to front. */
   ground: (Pool | Cover)[];
+  /** Shop fronts with signs, bulbs or a truck (nightlife and hipster places), back to front. */
+  fronts: LitFront[];
 }
+/** A glow picture at (x, y), tiles on the map. `cut`: where something in front hides it, per CUT-th of a tile across the picture: nothing shows below that (tiles from y). */
+export interface LitFront { x: number; y: number; whole: boolean; seed: number; glow: ShopGlow; cut: Float32Array | null }
 
 const COLS = 8, LEFT = 6, SPAN = CHUNK_SIZE + 12;
 const BELOW = 6, ABOVE = 2, SIDE = 4;
 const cover = new Float32Array(SPAN * COLS);
+/** The same as it was before the row being read: only what stands in front. */
+const before = new Float32Array(SPAN * COLS);
 
 /** Garden trees by design and dressing (planning a garden is slow). Kept once the lot's ground has been read. */
 const gardens = new WeakMap<ClaySprite, (ReturnType<typeof dressingTrees> | undefined)[]>();
@@ -84,16 +93,18 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
       const zone = L.zone[la], variant = L.visualVariant[la], dark = L.abandoned[la] !== 0 || L.power[la] === 0 || L.fire[la] > 0;
       const sprite = shape === 'square' ? mergedLotSprite(zone, variant, low, vibe) : pairSprite(shape, variant, vibe);
       const side = shape === 'tall' ? 1 : 2, deep = shape === 'wide' ? 1 : 2;
-      if (sprite) steps.push({ id: sprite.id, x: ax, y: ay + deep - side, side, at: i, seed: la, whole: false, dark });
+      if (sprite) steps.push({ id: sprite.id, x: ax, y: ay + deep - side, side, at: i, seed: la, whole: false, dark, glow: mergedGlow(world, la, LOT_SIZE[shape].w), down: side - 1 });
       continue;
     }
     if (hasWildTree(world, i)) { steps.push({ at: i, x: tx, top: ty + 0.12, tree: true }); continue; }
     const s = tileSprite(world, i);
-    if (s) steps.push({ id: plainDesign(s.clay.id), x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant });
+    if (s) steps.push({ id: plainDesign(s.clay.id), x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant, glow: shopGlow(s.clay.id, () => [1, 2].some((k) => tx + k < W && L.zone[i + k] === ZONE_C && tileSprite(world, i + k)?.clay.id.startsWith('com-2-d/nightlife') === true)) });
   }
   if (big.length) { for (const b of big) if (!hidden.has(b.seed)) steps.push({ ...b, dark: b.dark || L.fire[b.seed] > 0 }); steps.sort((a, b) => a.at - b.at); }
 
   cover.fill(Infinity);
+  const fronts: LitFront[] = [];
+  let row = -1;
   const left = ox - LEFT, items: Placed[] = [], lamps: number[] = [], ground: (Pool | Cover)[] = [];
   const lights: { item: number; pane: number; on: number; off: number; tone: number; draw: number }[] = [];
   const covered = (x: number, y: number): boolean => { const c = Math.floor((x - left) * COLS); return c >= 0 && c < cover.length && y >= cover[c]; };
@@ -103,7 +114,8 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   const inside = (x: number, y: number, by: number): boolean => x > ox - by && x < ox + CHUNK_SIZE + by && y > oy - by && y < oy + CHUNK_SIZE + by;
 
   for (let k = steps.length - 1; k >= 0; k--) {
-    const s = steps[k];
+    const s = steps[k], r = (s.at / W) | 0;
+    if (r !== row) { row = r; before.set(cover); }
     if ('road' in s) { roadLights(s.at, s.road); continue; }
     if ('tree' in s) {
       hide(s.x + (s.tree ? 0.15 : 0), s.x + (s.tree ? 0.85 : 1), s.top);
@@ -114,6 +126,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     if (!d || !m) continue;
     const plot = m.right - m.left + 1, kx = s.side / plot, ky = kx / PLOT_ASPECT, px = s.x - m.left * kx, py = s.y - (m.bottom + 1) * ky + s.side;
     const X = (v: number): number => px + v * kx, Y = (v: number): number => py + v * ky;
+    if (!s.dark && s.glow) lightFront(s, s.glow);
     if (!s.dark && d.panes.length) {
       const at = items.length, trees = s.sprite ? gardenTrees(s.sprite, s.variant ?? 0) : [];
       let shown = 0;
@@ -125,7 +138,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
         const mx = X(a + w / 2), my = Y(b + h * 0.6);
         if (!inside(mx, my, 0.5) || covered(X(a + 1), my) || covered(X(a + w - 1), my)) continue;
         if (trees.some(([tx0, ty0, tx1, ty1]) => a + w > tx0 && a < tx1 && b + h > ty0 && b < ty1)) continue;
-        const use = gf && d.use === 'office' ? 'shop' : d.use, { on, off } = lightHours(use, draw(s.seed + 7919, n), draw(s.seed + 104729, n));
+        const use = gf && d.use === 'office' ? 'shop' : d.use, { on, off } = lightHours(d.small ? 'house' : use, draw(s.seed + 7919, n), draw(s.seed + 104729, n));
         const tone = d.use === 'home' ? Math.floor(draw(s.seed + 31, n) * 3) : use === 'shop' ? TONE_SHOP : TONE_OFFICE;
         lights.push({ item: at, pane: n, on, off, tone, draw: Math.floor(draw(s.seed + 1299709, n) * 255) });
         shown++;
@@ -152,6 +165,21 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     }
   }
 
+  /** Signs, bulbs and a truck: a picture of their own (clay/shopGlow.ts), and their light on the pavement. */
+  function lightFront(s: Placed, g: ShopGlow): void {
+    const y = s.y + (s.down ?? 0);
+    for (const p of g.pools) if (inside(s.x + p.x, y + p.y, 2)) ground.push({ ...p, x: s.x + p.x - ox, y: y + p.y - oy });
+    // (Its own chunk's only: pictures may reach over the edge.)
+    if (s.x < ox || s.x >= ox + CHUNK_SIZE || y < oy || y >= oy + CHUNK_SIZE) return;
+    const n = Math.ceil((g.w + 2 * GLOW_SIDE) * CUT), cut = new Float32Array(n).fill(Infinity);
+    let some = false, all = true;
+    for (let c = 0; c < n; c++) {
+      const v = before[Math.floor((s.x - GLOW_SIDE + (c + 0.5) / CUT - left) * COLS)] - y;
+      if (v < 1.25) { cut[c] = v; some = true; if (v > -GLOW_UP) all = false; } else all = false;
+    }
+    if (!all) fronts.push({ x: s.x, y, whole: s.whole, seed: s.seed, glow: g, cut: some ? cut : null });
+  }
+
   /** Lamps every other tile of a street, both sides of an avenue, sparser on a highway; none on a crossing. */
   function roadLights(i: number, cls: number): void {
     const tx = i % W, ty = (i - tx) / W, on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && L.roadClass[y * W + x] !== ROAD_NONE;
@@ -171,9 +199,9 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   }
 
   lights.sort((a, b) => a.tone - b.tone);
-  ground.reverse();
+  ground.reverse(); fronts.reverse();
   return {
-    ox, oy, items, lamps, ground,
+    ox, oy, items, lamps, ground, fronts,
     item: Int16Array.from(lights, (l) => l.item), pane: Uint16Array.from(lights, (l) => l.pane), on: Uint8Array.from(lights, (l) => l.on),
     off: Uint8Array.from(lights, (l) => l.off), tone: Uint8Array.from(lights, (l) => l.tone), draw: Uint8Array.from(lights, (l) => l.draw),
   };

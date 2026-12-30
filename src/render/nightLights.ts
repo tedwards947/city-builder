@@ -19,7 +19,9 @@ import { clayArtEpoch, noteSprites } from './clay/ClaySprites';
 import { shapeBox } from './clay/bigBuildings';
 import { nightDesign, TONES } from './clay/nightDesigns';
 import { chunkLights, lightsSignature, type ChunkLights, type Placed, type SoftLayer } from './nightChunk';
-import { eveningTime } from './nightClock';
+import { eveningTime, EVENING_SECONDS } from './nightClock';
+import { CUT, freeGlows, glowPicture, GLOW_DOWN, GLOW_SIDE, GLOW_UP } from './clay/shopGlow';
+import { awakeAt } from './clay/shopProps';
 import { noteSettling } from './frameReport';
 
 const PLOT_ASPECT = 0.905;
@@ -39,6 +41,8 @@ const WIDE = 4, FAR_TILE = 12;
 const SETTLE_MS = 120;
 /** The fade from the near look to the far one, px a tile. */
 const NEAR = 15, FAR = 7;
+/** Signs and bulbs show from this size on (px a tile); from further out their street's colour says it. */
+const FRONTS_FROM = 11;
 
 interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number }
 /** One picture of windows: `at` is the second each of its chunks shows, `made` the list it was painted from. */
@@ -47,18 +51,18 @@ interface Sheet { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; col:
 interface SheetSet { ts: number; n: number; sheets: Map<number, Sheet> }
 interface Soft { canvas: HTMLCanvasElement; layer: SoftLayer; col: number; row: number; parts: Map<number, number>; seen: number }
 
-let glow: { warm: HTMLCanvasElement; cool: HTMLCanvasElement } | null = null;
-function glows(): NonNullable<typeof glow> {
-  if (glow) return glow;
-  const make = (rgb: string): HTMLCanvasElement => {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    for (const [at, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.035], [1, 0]]) g.addColorStop(at, `rgba(${rgb},${a})`);
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    return c;
-  };
-  return (glow = { warm: make('255,158,66'), cool: make('226,206,178') });
+const glows = new Map<string, HTMLCanvasElement>();
+function glowOf(rgb: string): HTMLCanvasElement {
+  const had = glows.get(rgb);
+  if (had) return had;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.035], [1, 0]]) g.addColorStop(at, `rgba(${rgb},${a})`);
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  glows.set(rgb, c);
+  return c;
 }
+const WARM = '255,158,66', COOL = '226,206,178';
 
 export class NightLights {
   private world: World | null = null;
@@ -83,6 +87,7 @@ export class NightLights {
     this.world = null;
     freeSet(this.shown); freeSet(this.next); this.shown = this.next = null;
     for (const s of this.soft.values()) freeSoft(s);
+    freeGlows();
     this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
   }
 
@@ -201,8 +206,34 @@ export class NightLights {
       for (const q of s.parts.values()) if (q.lit > 0) { lit = true; break; }
       if (lit) ctx.drawImage(s.canvas, x, y, w, w);
     }
+    if (ts > FRONTS_FROM) this.fronts(ctx, camera, ts, e, [cx0, cy0, cx1, cy1], cols);
     ctx.imageSmoothingEnabled = smooth;
     this.forget(count, frame);
+  }
+
+  /** Signs, bulbs and trucks, each lot's from the moment it wakes: sharp, so drawn straight to the screen. */
+  private fronts(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, e: number, [cx0, cy0, cx1, cy1]: readonly number[], cols: number): void {
+    const was = ctx.globalAlpha, px = ts * (ctx.getTransform().a || 1), up = GLOW_UP, high = GLOW_UP + GLOW_DOWN;
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = was * Math.min(1, (ts - FRONTS_FROM) / 4);
+    let fresh = 1;   // pictures made this frame
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) for (const f of this.chunks.get(cy * cols + cx)?.lights?.fronts ?? []) {
+      const g = f.glow, on = 18 + (f.seed * 0.618 % 1) * 14, T = f.whole ? Math.ceil(ts) : ts;
+      if (g.feel === 'nightlife' ? !awakeAt(f.seed) : e < on || e > EVENING_SECONDS - 32 + on / 2) continue;
+      const sx = Math.floor(camera.worldToScreenX(f.x * TILE_SIZE)), sy = Math.floor(camera.worldToScreenY(f.y * TILE_SIZE)), left = sx - GLOW_SIDE * T, wide = (g.w + 2 * GLOW_SIDE) * T;
+      if (left > camera.viewportW || left + wide < 0 || sy - up * T > camera.viewportH || sy + GLOW_DOWN * T < 0) continue;
+      const im = glowPicture(g, px, fresh > 0);
+      if (im === 'later') { noteSettling(); continue; }
+      if (im.fresh) fresh--;
+      if (!f.cut) { ctx.drawImage(im.canvas, left, sy - up * T, wide, high * T); continue; }
+      for (let a = 0, n = f.cut.length; a < n;) {
+        let b = a + 1; while (b < n && f.cut[b] === f.cut[a]) b++;
+        const h = Math.min(high, f.cut[a] + up), k = im.canvas.width / (g.w + 2 * GLOW_SIDE), x0 = a / CUT, x1 = Math.min(b / CUT, g.w + 2 * GLOW_SIDE);
+        if (h > 0.01) ctx.drawImage(im.canvas, x0 * k, 0, (x1 - x0) * k, h * k, left + x0 * T, sy - up * T, (x1 - x0) * T, h * T);
+        a = b;
+      }
+    }
+    ctx.globalAlpha = was;
   }
 
   /** Lets go of what has been off screen longest. */
@@ -242,7 +273,7 @@ function sheetFor(set: SheetSet, cx: number, cy: number): Sheet {
 
 /** One chunk's part of a soft sheet, painted whole: `i`, `j` its place in the sheet. */
 function paintSoft(s: Soft, l: ChunkLights, i: number, j: number): void {
-  const { layer } = s, T = SOFT_TILE[layer], n = CHUNK_SIZE * T, g = glows();
+  const { layer } = s, T = SOFT_TILE[layer], n = CHUNK_SIZE * T;
   const x = s.canvas.getContext('2d')!;
   x.save();
   // The rim outside the sheet is painted too: stretched, its edge pixels blend with it.
@@ -255,7 +286,7 @@ function paintSoft(s: Soft, l: ChunkLights, i: number, j: number): void {
       if (p.layer !== layer) continue;
       x.globalCompositeOperation = 'lighter';
       x.globalAlpha = p.strength;
-      x.drawImage(p.cool ? g.cool : g.warm, (p.x - p.rx) * T, (p.y - p.ry) * T, p.rx * 2 * T, p.ry * 2 * T);
+      x.drawImage(glowOf(p.tint ?? (p.cool ? COOL : WARM)), (p.x - p.rx) * T, (p.y - p.ry) * T, p.rx * 2 * T, p.ry * 2 * T);
     } else if (layer !== 'far') {
       x.globalCompositeOperation = 'destination-out';
       x.globalAlpha = 0.85;

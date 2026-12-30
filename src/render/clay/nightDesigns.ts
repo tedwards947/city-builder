@@ -14,6 +14,8 @@ export type NightUse = 'home' | 'shop' | 'office' | 'civic';
 
 export interface NightDesign {
   use: NightUse;
+  /** A house with a handful of windows: most are lit, and for longer, or a suburb would look empty. */
+  small: boolean;
   panes: readonly (readonly PaneRect[])[];
   /** Per pane: 1 on the ground floor (a shop front, a lobby). */
   ground: Uint8Array;
@@ -30,6 +32,7 @@ const useOf = (id: string): NightUse =>
     : /^com|c-mall|c-wide|c-tall|market-hall|mega-mall|grand-hotel|mudweiser/.test(id) ? 'shop'
       : /c-tower|signature-office|research-park|uniformal/.test(id) ? 'office' : 'civic';
 
+const SMALL = 8;
 /** Upstairs and ground-floor shares, and the pool of light in front, by use. */
 const SHARES: Record<NightUse, [number, number, number]> = { home: [0.4, 0.45, 0.22], shop: [0.4, 0.85, 0.8], office: [0.2, 0.55, 0.45], civic: [0.35, 0.6, 0.35] };
 
@@ -50,9 +53,9 @@ export function nightDesign(id: string): NightDesign | undefined {
   // The ground floor: a storey of the lowest windows (a tile is `plot` wide for one-tile designs, half of it for a merged lot).
   const storey = id.includes('/') ? plot * 0.07 : plot * 0.13;
   const ground = Uint8Array.from(panes, (p) => (p[0][1] + p[0][3] > low - storey ? 1 : 0));
-  const [share, groundShare, pool] = SHARES[use];
+  const small = use === 'home' && panes.length <= SMALL, [share, groundShare, pool] = small ? [0.7, 0.75, SHARES.home[2]] : SHARES[use];
   const d: NightDesign = {
-    use, panes, ground, groundShare, pool: panes.length ? pool : 0,
+    use, small, panes, ground, groundShare, pool: panes.length ? pool : 0,
     // A whole glass front has hundreds of panes: a lower share, or it outshines everything around it.
     share: use === 'home' || panes.length < 60 ? share : share * Math.max(0.6, Math.sqrt(60 / panes.length)),
     skyline: Float32Array.from({ length: 16 }, (_, c) => { const v = bytes.charCodeAt(c); return v === 255 ? Infinity : v / 254 * m.h; }),
