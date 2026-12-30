@@ -253,12 +253,12 @@ export const ja: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公園と木々が緑を保っています。", parks: "公園が緑を保っています。", trees: "木々が緑を保っています。", nearby: "近くの公園や木々が緑を保っています。", industry: "区画の{n}%が工業です。", pollution: "汚染がひどい場所です。", upscale: "住宅の地価は街の平均より{n}%高いです。", affordable: "住宅の地価は街の平均より{n}%低いです。" },
       key: { leafy: "緑豊か：公園と木々", industrial: "工業：工場、汚染", upscale: "地価高め：住宅の土地が高い", affordable: "地価安め：住宅の土地が安い", note: "薄い枠：まだ目立った特色なし。枠なし：小さすぎるか混在していて地区になっていません。", none: "まだ地区はありません。似た区画が十分に集まると、名前の付いた地区になります。" },
     },
-    // Working names, English in every language for now (debug only).
+    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
     people: {
-      modeFeel: "Feel", modePeople: "People",
-      line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
-      one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
-      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      modeFeel: "Feel", modePeople: "People", tourists: "visitors",
+      none: "まだ目立つ街はありません。街が発展すると、それぞれに名前が付きます。",
+      why: { shops: "店が多い", towers: "タワーが集まっている", downtown: "近くに都心のタワーがある", station: "駅が近い", university: "大学が近い", factories: "工場が近い", affordable: "地価が手頃", pricey: "地価が高め", priciest: "街で最も地価が高い", water: "水辺が近い", park: "大きな公園が近い", landmark: "名所や大型施設が近い", beach: "ビーチが近い", houses: "住宅の周りにゆとりがある", mostlyFactories: "工場が中心", line: "{feel}：{why}。", both: "{a}うえ、{b}" },
+      feel: { everyday: "Everyday", industrial: "工業地区", college: "学生街", nightlife: "ナイトライフ街", hipster: "クリエイターの街", gentrified: "人気の街", bougie: "高級エリア", tourist: "観光通り", suburb: "郊外" },
       group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
     },
     badge: {

@@ -303,12 +303,12 @@ export const zh: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公园和树木让这里充满绿意。", parks: "公园让这里充满绿意。", trees: "树木让这里充满绿意。", nearby: "附近的公园和树木让这里充满绿意。", industry: "{n}%的地块是工业。", pollution: "这里污染严重。", upscale: "住宅的土地价值比全市平均高{n}%。", affordable: "住宅的土地价值比全市平均低{n}%。" },
       key: { leafy: "绿意：公园和树木", industrial: "工业：工厂、污染", upscale: "高地价：住宅地段较贵", affordable: "低地价：住宅地段较便宜", note: "淡边框：暂时没有突出的特点。无边框：太小或太混杂，不成街区。", none: "还没有街区。足够多相似的地块聚在一起，就会形成有名字的街区。" },
     },
-    // Working names, English in every language for now (debug only).
+    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
     people: {
-      modeFeel: "Feel", modePeople: "People",
-      line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
-      one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
-      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      modeFeel: "Feel", modePeople: "People", tourists: "visitors",
+      none: "暂时还没有突出的街区。随着城市发展，各处会有自己的名称。",
+      why: { shops: "商店很多", towers: "高楼密集", downtown: "附近有市中心的高楼", station: "附近有车站", university: "附近有大学", factories: "附近有工厂", affordable: "地价实惠", pricey: "地价较高", priciest: "地价在全市名列前茅", water: "临近水边", park: "附近有大公园", landmark: "附近有地标或大型场馆", beach: "附近有海滩", houses: "房屋周围空间宽敞", mostlyFactories: "以工厂为主", line: "{feel}：{why}。", both: "{a}，{b}" },
+      feel: { everyday: "Everyday", industrial: "工业区", college: "大学城", nightlife: "娱乐街区", hipster: "文艺街区", gentrified: "热门街区", bougie: "高级街区", tourist: "观光街", suburb: "郊区" },
       group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
     },
     badge: {

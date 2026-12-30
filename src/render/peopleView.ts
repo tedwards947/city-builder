@@ -1,5 +1,5 @@
-// The Vibe view with ?debug=true: what each place feels like, or who lives there (sim/people.ts, NEIGHBORHOODS_DESIGN.md).
-// Plain on purpose: a colour a patch over a dimmed map, stronger where the feel is stronger or one group stands out more,
+// The Vibe view with ?debug=true: what each place feels like (sim/people.ts, NEIGHBORHOODS_DESIGN.md), or with ?people=1
+// who lives there. Plain on purpose: a colour a patch over a dimmed map, stronger where the feel is stronger or one group stands out more,
 // and the feel's name on each cluster big enough. Its key, with the switch between the two, is ui/PeopleKey.ts.
 //
 // Static: the patches are painted into a small canvas, one pixel each, only when the picture changes (PeopleMap.version).
@@ -12,6 +12,8 @@ import { TILE_SIZE } from './Projection';
 import { CJK_SANS } from './canvasFont';
 import { getLocale, t } from '../i18n';
 
+/** The people map and the mix in Inspect are for tuning: only with `?people=1` as well as ?debug=true. */
+export const PEOPLE_MIX_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('people') === '1';
 export type PeopleMode = 'feel' | 'people';
 export const PEOPLE_VIEW: { mode: PeopleMode } = { mode: 'feel' };
 export const peopleViewOn = (world: World): boolean => peopleMap(world) !== null;
@@ -97,8 +99,8 @@ function paint(m: Readonly<PeopleMap>, mode: PeopleMode, reuse?: HTMLCanvasEleme
     let colour: readonly number[], alpha: number;
     if (mode === 'feel') {
       const f = m.feel[q];
-      if (f === 255) continue;
-      colour = FEEL_RGB[f]; alpha = f === 0 ? 0.3 : 0.45 + 0.35 * m.strength[q] / 255;
+      if (f === 255 || f === 0) continue;   // an everyday place takes no colour
+      colour = FEEL_RGB[f]; alpha = 0.45 + 0.35 * m.strength[q] / 255;
     } else {
       const g = m.top[q];
       if (g === 255) continue;
