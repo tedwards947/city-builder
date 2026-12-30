@@ -428,7 +428,7 @@ export const BALANCE = {
       // The drive-in theater (owner 2026-12-29). PLACEHOLDER numbers: between the big park and the museum, a small ticket.
       // A real park to the homes round it (owner 2026-12-29): park coverage with the big park's reach (service.coverageRange),
       // and a park for the 2×2 lots' prime spot. Its lift is the 2×2 park's amount over the big park's radius.
-      110: { category: 'unique', unlockPopulation: 5000, pcCost: 0, landValue: { bonus: 20, radius: 5 }, countsAsPark: true, capacity: 30, appeal: 30, pull: 6, ticket: 1, shopShare: 0.5 },
+      110: { category: 'unique', unlockPopulation: 5000, pcCost: 0, landValue: { bonus: 20, radius: 5 }, countsAsPark: true, capacity: 30, appeal: 30, pull: 6, ticket: 1, shopShare: 0 },
       24: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 4 }, countsAsPark: true,  capacity: 14,  appeal: 12, pull: 2,  ticket: 0, shopShare: 0.5 }, // 2×2 park
       25: { category: 'parks',  unlockPopulation: 0,     pcCost: 0,   landValue: { bonus: 20, radius: 5 }, countsAsPark: true,  capacity: 40,  appeal: 35, pull: 10, ticket: 0, shopShare: 0.5 }, // lido (as the beach park until tuned)
     } as Record<number, LeisureRow>,
