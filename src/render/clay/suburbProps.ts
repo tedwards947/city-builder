@@ -79,7 +79,7 @@ function dress(g: Painter, id: string, step: GardenStep, v: number): void {
     if (back === 0) g.trampoline(BACK_X, 0.68); else if (back === 1) g.grill(0.1, 0.7); else g.vegetables(0.06, 0.7);
     return;
   }
-  if (!d) g.porch(0.34, 0.69, 0.33, roof);
+  if (!d) g.porch(0.505 - 0.25 * houseScale(), 0.69, 0.5 * houseScale(), roof);
   // One nicer house in three has a pool, and the two are not alike.
   if (v === 0) { g.pool(0.05, 0.69, 0.17, 0.28); g.lounger(0.055, 0.83, '#f4f0e6'); g.lounger(0.125, 0.83, '#f0b63a'); }
   else if (v === 3) { g.pool(0.04, 0.8, 0.2, 0.14); g.lounger(0.05, 0.62, '#3fa7d6'); g.lounger(0.115, 0.62, '#f4f0e6'); }
