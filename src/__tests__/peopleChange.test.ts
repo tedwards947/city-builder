@@ -30,7 +30,7 @@ function town(): World {
 }
 const DAY = BALANCE.ticksPerDay, YEAR = 360;
 const live = (w: World, sys: PeopleSystem, days: number): void => { for (let k = 0; k < days * DAY; k++) { w.tick++; sys.update(w); } };
-const GEN = FEELS.indexOf('gentrified');
+const GEN = FEELS.indexOf('gentrified'), HIP = FEELS.indexOf('hipster');
 
 describe('neighbourhood change', () => {
   it('does nothing while it is off: nothing kept, nothing saved', () => {
@@ -40,13 +40,34 @@ describe('neighbourhood change', () => {
     expect('peopleChange' in serialize(w)).toBe(false);
   });
 
-  it('a city loaded without its numbers starts with no scene and nothing done up', () => {
+  it('a city loaded without its numbers keeps today\'s picture: the same feels, seeded, and they last the first year', () => {
+    const plain = town();
+    settlePeople(plain);
+    const before = Array.from(peopleMap(plain)!.feel);
     PEOPLE_CHANGE.enabled = true;
-    const w = town();
-    settlePeople(w);
-    expect(w.peopleChange).not.toBeNull();
-    expect(w.peopleChange!.scene.every((v) => v === 0)).toBe(true);
-    expect(w.peopleChange!.doneUp.every((v) => v === 0)).toBe(true);
+    const w = town(), sys = new PeopleSystem();
+    live(w, sys, 1);
+    expect(Array.from(peopleMap(w)!.feel)).toEqual(before);
+    const c = w.peopleChange!;
+    for (let q = 0; q < before.length; q++) {
+      if (before[q] === GEN) expect(c.doneUp[q]).toBeGreaterThan(0.3);
+      else expect(c.doneUp[q]).toBe(0);
+      if (before[q] !== HIP) expect(c.scene[q]).toBeLessThan(0.05);
+      else expect(c.scene[q]).toBeGreaterThan(0.2);
+    }
+    const art0 = Array.from(peopleMap(w)!.mix.filter((_, k) => k % 8 === 2));
+    live(w, sys, YEAR - 1);
+    const m = peopleMap(w)!, after = m.feel;
+    // A year on (24 real minutes): every Post-gentrified place still is; Hipster places keep their artists (at least half
+    // of them) and nearly all keep the feel. In this made-up town one at the edge of the quarter loses it as artists gather in.
+    let hip = 0, kept = 0;
+    for (let q = 0; q < before.length; q++) {
+      if (before[q] === GEN) expect(after[q], `patch ${q}`).toBe(GEN);
+      if (before[q] !== HIP) continue;
+      hip++; if (after[q] === HIP) kept++;
+      if (art0[q] > 0) expect(m.mix[q * 8 + 2], `patch ${q}`).toBeGreaterThan(0.5 * art0[q]);
+    }
+    expect(kept).toBeGreaterThanOrEqual(0.9 * hip);
   });
 
   it('a scene grows where artists gather, techies follow, and homes there are done up while they arrive', () => {
@@ -68,9 +89,10 @@ describe('neighbourhood change', () => {
   it('Post-gentrified needs a place to have been done up', () => {
     PEOPLE_CHANGE.enabled = true;
     const w = town();
-    settlePeople(w);   // nothing done up anywhere yet
-    expect(Array.from(peopleMap(w)!.feel).filter((f) => f === GEN)).toEqual([]);
-    // And with every group's share at its most for that feel, the score is still nothing without it.
+    settlePeople(w);
+    // With every group's share at its most for that feel, the score is nothing where nothing is done up.
+    w.peopleChange!.doneUp.fill(0);
+    live(w, new PeopleSystem(), 1);
     const scores = new Float64Array(FEELS.length), round = new Float32Array([0, 0, 0, 0.9, 0, 0, 0.1, 0]);
     changeFeel(w, 0, round, 0, scores);
     expect(scores[GEN]).toBe(0);

@@ -20,6 +20,8 @@ import { DAYS_PER_YEAR } from './established';
 import type { World } from './World';
 
 const NG = 8, SIN = 1, ART = 2, TEC = 3, WOR = 4, WEA = 6, P = 4;
+/** people.ts FEELS: hipster, gentrified. */
+const HIPSTER = 4, GENTRIFIED = 5;
 
 /** What people.ts keeps per world, as far as this file needs it. */
 export interface PeopleState {
@@ -42,6 +44,10 @@ interface Run {
   roundScene: Float32Array; roundUp: Float32Array;
   /** The people right round each patch (itself twice, its 8 neighbours once), RESIDENTS order; −1 first where nobody lives. */
   roundMix: Float32Array;
+  /** A city loaded without numbers: the feel people.ts gave each patch at load (255: none), kept for its first reading. */
+  loadFeel: Uint8Array | null;
+  /** False until a loaded city's numbers are seeded: until then places have no quirk, so the load reads as people.ts alone. */
+  ready: boolean;
 }
 const runs = new WeakMap<World, Run>();
 
@@ -53,7 +59,7 @@ function runOf(world: World): Run {
   let r = runs.get(world);
   const n = sizeOf(world);
   if (!r || r.rank.length !== n) {
-    r = { rank: new Float32Array(n).fill(0.5), rich: new Float32Array(n).fill(-1), roundScene: new Float32Array(n), roundUp: new Float32Array(n), roundMix: new Float32Array(n * NG) };
+    r = { rank: new Float32Array(n).fill(0.5), rich: new Float32Array(n).fill(-1), roundScene: new Float32Array(n), roundUp: new Float32Array(n), roundMix: new Float32Array(n * NG), loadFeel: null, ready: false };
     runs.set(world, r);
   }
   return r;
@@ -87,7 +93,7 @@ export function changeLikings(world: World, q: number, cols: number, u: Float64A
   const sc = world.peopleChange?.scene[q] ?? 0;
   u[ART] += C.artScene * sc - C.artFame * sc * sc;
   u[TEC] += C.tecScene * sc;
-  if (C.quirk) { const px = q % cols, py = (q - px) / cols; for (let j = 0; j < NG; j++) u[j] += C.quirk * quirkOf(px, py, j); }
+  if (C.quirk && runOf(world).ready) { const px = q % cols, py = (q - px) / cols; for (let j = 0; j < NG; j++) u[j] += C.quirk * quirkOf(px, py, j); }
 }
 
 /**
@@ -100,7 +106,7 @@ export function changeFeel(world: World, q: number, round: ArrayLike<number>, a:
   // These two read the people right round the place (people.ts reads a wider circle): a scene is a block or two.
   const t = q * NG, tight = r.roundMix[t] >= 0;
   const at = (j: number): number => (tight ? r.roundMix[t + j] : round[a + j]);
-  scores[4] += 2.6 * (at(ART) - round[a + ART]) + 0.3 * (at(SIN) - round[a + SIN]) - 0.3 * (at(WEA) - round[a + WEA]) + C.hipsterScene * Math.min(1, r.roundScene[q]);
+  scores[4] += C.hipsterTight * (2.6 * (at(ART) - round[a + ART]) + 0.3 * (at(SIN) - round[a + SIN]) - 0.3 * (at(WEA) - round[a + WEA])) + C.hipsterScene * Math.min(1, r.roundScene[q]);
   // people.ts's own score, with "done up" in place of its stand-in for history (near old industry), and needed in full.
   const tec = at(TEC), wea = at(WEA), wor = at(WOR), art = at(ART), up = Math.min(1, r.roundUp[q] / C.gentrifiedDoneUp);
   scores[5] = (1.75 * tec + 0.5 * wea + 0.7 * Math.min(art, 0.2) - 0.25 * wor - 0.08 + 0.3) * up;
@@ -134,29 +140,54 @@ function rounds(world: World, s: PeopleState, mix: Float32Array): void {
       sc += f * saved.scene[o]; up += f * saved.doneUp[o]; w += f;
       for (let j = 0; j < NG; j++) rm[t + j] += f * mix[o * NG + j];
     }
-    r.roundScene[q] = w ? sc / w : 0; r.roundUp[q] = w ? up / w : 0;
+    // The place's own, or the places round it on average, whichever is more.
+    r.roundScene[q] = Math.max(saved.scene[q], w ? sc / w : 0); r.roundUp[q] = Math.max(saved.doneUp[q], w ? up / w : 0);
     if (w) for (let j = 0; j < NG; j++) rm[t + j] /= w;
     else rm[t] = -1;
   }
 }
 
 /**
- * Right after people.ts has settled a city it has just begun or loaded. A city without saved numbers starts with no scene
- * and nothing done up: its people are where people.ts puts them, nothing jumps at load, and scenes build from there.
- * Returns true if people.ts should look again (it never needs to now; kept so the hook can settle more if it must).
+ * Right after people.ts has settled a city it has just begun or loaded. A city without saved numbers is seeded from
+ * today's picture (`todayFeel`: the feel people.ts alone gives each patch, FEELS order, 255 none): a Post-gentrified place
+ * starts done up, a Hipster place starts with a scene (seedScene), and every place keeps its feel at load.
+ * Returns true if people.ts should look again straight away (it never needs to now).
  */
-export function restChange(world: World, s: PeopleState): boolean {
+export function restChange(world: World, s: PeopleState, todayFeel: (q: number) => number): boolean {
   if (!C.enabled) return false;
-  if (!world.peopleChange || world.peopleChange.scene.length !== s.n) world.peopleChange = emptyPeopleChange(world);
+  const r = runOf(world);
+  if (!world.peopleChange || world.peopleChange.scene.length !== s.n) {
+    const saved = world.peopleChange = emptyPeopleChange(world);
+    r.loadFeel = new Uint8Array(s.n).fill(255);
+    for (let q = 0; q < s.n; q++) {
+      const f = todayFeel(q);
+      r.loadFeel[q] = f;
+      // The place itself only (an empty one too: its feel reads its own numbers), so no neighbour changes its feel.
+      if (f === GENTRIFIED) saved.doneUp[q] = C.seedDoneUp;
+      // A Hipster place where nobody lives (shops among the artists) moves nobody: it gets a full scene, so it keeps its feel.
+      else if (f === HIPSTER) saved.scene[q] = s.lives[q] ? C.seedScene : 1;
+    }
+    // No second look: the people stay where people.ts put them, and the seeds (and quirks) come in with its next look,
+    // a few game days on, easing in over the weeks after.
+  }
+  r.ready = true;
   rounds(world, s, s.goalMix);
-  runOf(world).rich.fill(-1);
+  r.rich.fill(-1);
   return false;
+}
+
+/** The feel a patch shows on its first reading: for a city just loaded without numbers, the one it had (`plain` otherwise). */
+export function loadFeel(world: World, q: number, plain: number): number {
+  if (!C.enabled) return plain;
+  const f = runs.get(world)?.loadFeel;
+  return f && q < f.length && f[q] !== 255 ? f[q] : plain;
 }
 
 /** A game day: scenes grow and fade, homes are done up where the rich are arriving, and every home ages a day. */
 export function changeDay(world: World, s: PeopleState): void {
   if (!C.enabled || !world.peopleChange) return;
   const r = runOf(world), saved = world.peopleChange, dt = 1 / DAYS_PER_YEAR;
+  r.loadFeel = null;   // read once, at load
   for (let q = 0; q < s.n; q++) {
     if (!s.lives[q]) {
       if (saved.scene[q] !== 0 || saved.doneUp[q] !== 0) { saved.scene[q] *= 1 - C.sceneFade * dt; saved.doneUp[q] *= 1 - C.doneUpFade * dt; }

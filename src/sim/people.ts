@@ -26,7 +26,7 @@ import { PEOPLE } from '../data/people';
 import { BALANCE } from '../data/balance';
 import { runSteps, type Steps, type System } from './Scheduler';
 import { suburbSteps } from './suburbs';
-import { changeDay, changeFeel, changeLikings, doneUpRank, peopleChangeOn, restChange } from './peopleChange';
+import { changeDay, changeFeel, changeLikings, doneUpRank, loadFeel, peopleChangeOn, restChange } from './peopleChange';
 import type { World } from './World';
 import {
   BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_BEACH_PARK, BUILDING_BIG_PARK, BUILDING_DRIVE_IN, BUILDING_FAIRGROUND,
@@ -480,7 +480,7 @@ function readOff(world: World, s: State): void {
       let best = 1;
       for (let k = 2; k < NF; k++) if (scores[k] > scores[best]) best = k;
       const was = s.feel[q];
-      if (was === 255) feel = scores[best] >= at ? best : 0;
+      if (was === 255) feel = loadFeel(world, q, scores[best] >= at ? best : 0);   // a city just loaded keeps the feel it had
       else if (was === 0) feel = scores[best] >= at + hold ? best : 0;
       else {
         feel = was;
@@ -495,6 +495,15 @@ function readOff(world: World, s: State): void {
     s.tourists[q] = s.built[q] ? Math.round(255 * clamp01(s.place[q * NP + P_TOUR])) : 0;
   }
   if (changed) s.version++;
+}
+
+/** The feel people.ts alone gives patch q from its goals (no history, no holding on): for sim/peopleChange.ts to start from. */
+function plainFeel(s: State, q: number): number {
+  if (!s.built[q]) return 255;
+  feelScores(s.goalRound, q * NG, s.goalPlace, q * NP, scores);
+  let best = 1;
+  for (let k = 2; k < NF; k++) if (scores[k] > scores[best]) best = k;
+  return scores[best] >= PEOPLE.feelAt ? best : 0;
 }
 
 function moveIn(world: World, s: State, rate: number): void {
@@ -527,7 +536,7 @@ export function settlePeople(world: World): void {
   states.delete(world);
   const s = stateOf(world);
   runSteps(lookSteps(world, s));
-  while (restChange(world, s)) runSteps(lookSteps(world, s));
+  while (restChange(world, s, (q) => plainFeel(s, q))) runSteps(lookSteps(world, s));
   s.lookedOn = dayOf(world); s.settled = true;
   moveIn(world, s, 1);
 }
@@ -540,7 +549,7 @@ export class PeopleSystem implements System {
     const s = stateOf(world);
     if (!s.settled) {   // a city just begun or loaded: all of it in this tick, a piece at a time
       yield* lookSteps(world, s);
-      while (restChange(world, s)) yield* lookSteps(world, s);
+      while (restChange(world, s, (q) => plainFeel(s, q))) yield* lookSteps(world, s);
       s.lookedOn = dayOf(world); s.settled = true;
       moveIn(world, s, 1);
       return;

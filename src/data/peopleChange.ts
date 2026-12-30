@@ -9,15 +9,19 @@ export const PEOPLE_CHANGE = {
   /** Artists round a place count from this many times their share of the whole city… */
   sceneFrom: 1.25,
   /** …and never from fewer than this share of the people round about (a town with hardly any artists has no scene). */
-  sceneAtLeast: 0.1,
+  sceneAtLeast: 0.15,
   /** …and make a full-strength scene this much (times their share, and at least sceneAtLeast) above that. */
   sceneSpan: 2.3,
   /** Neighbouring places' artists count this much each (a place's own count once). */
   sceneSpread: 0.25,
   /** Per year: how fast it grows at full strength, and how much of it fades. */
-  sceneRise: 0.8,
+  sceneRise: 0.5,
   sceneFade: 0.3,
   sceneMax: 3,
+  /** A city loaded without these numbers: a Hipster place where people live starts with this much scene (more and techies rush in),
+   *  a Post-gentrified one this much done up. */
+  seedScene: 0.3,
+  seedDoneUp: 0.4,
 
   /** Artists like a new scene and go off a famous one: + artScene × scene − artFame × scene². */
   artScene: 2.5,
@@ -37,5 +41,7 @@ export const PEOPLE_CHANGE = {
 
   // The feel. Hipster gains this much at a full scene round about; Post-gentrified needs this much done up round about to show in full.
   hipsterScene: 0.25,
+  /** How far Hipster reads the people right round a place (1) rather than people.ts's wider circle (0). Post-gentrified always reads them. */
+  hipsterTight: 0,
   gentrifiedDoneUp: 0.25,
 };
