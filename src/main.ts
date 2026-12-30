@@ -55,7 +55,10 @@ import { loadRoadMode, saveRoadMode } from './ui/RoadModeMenu';
 import { Toolbar, toolbarItems } from './ui/Toolbar';
 import { LocalStore } from './persistence/LocalStore';
 import { SaveManager } from './persistence/SaveManager';
-import { writeLeaveSave, adoptLeaveSave, clearLeaveSave } from './persistence/leaveSave';
+import { keepLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
+import { SaveConflictError, SAVE_VERSION } from './persistence/SaveFormat';
+import { OtherTabNotice } from './ui/OtherTabNotice';
+import { askBeforeLeaving } from './persistence/leavePrompt';
 import { isPractice, slotFor, inPractice, setInPractice } from './persistence/practice';
 import { PRACTICE_SLOT } from './persistence/slots';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
@@ -87,6 +90,7 @@ import { gainLevel, pcOutlook } from './ui/ordinanceGain';
 import { moneyTrend, TREND_GLYPH } from './ui/moneyTrend';
 import { pcTrend, PC_TREND_GLYPH, SteadyTrend } from './ui/pcTrend';
 import { DOCK_CHANGED } from './ui/debugDock';
+import { UndergroundView } from './ui/undergroundView';
 import { pcCap, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
@@ -448,8 +452,86 @@ const manager = new SaveManager(store, 'local', {
 // Every save (slot, autosave, file) keeps the camera view, so a loaded city opens where it was left.
 manager.viewSource = (world) => (world === state.world ? playerView() : null);
 manager.beforeSave = (world) => { if (world === state.world) state.scheduler.finishTick(); };
-const autosave = new Autosave(manager, () => state.world, undefined, () =>
+// Another tab has saved the city since this one last did: autosave is off here until the player chooses
+// (persistence/SaveManager.ts, ui/OtherTabNotice.ts).
+let otherTab: SaveConflictError | null = null;
+/** The player chose to keep a copy and every slot is full: the next Save from the panel is that copy. */
+let copyPending = false;
+const otherTabNotice = new OtherTabNotice({ load: () => void loadOtherTabs(), keepCopy: () => void keepCopy(), refresh: () => {
+  if (copiedAt === state.history.changes) askBeforeLeaving(window, false);   // this city is in its slot, unbuilt on since
+  location.reload();
+} });
+/** The edit count when a copy of this tab's city was kept (-1: none). */
+let copiedAt = -1;
+function foundOtherTab(conflict: SaveConflictError): void {
+  const told = otherTab !== null;
+  otherTab = conflict;
+  askBeforeLeaving(window, true);   // this tab's city is not being saved
+  if (!told) otherTabNotice.show(conflict);
+}
+/** The other tab's save is dealt with: autosave is on again. */
+function otherTabSettled(): void {
+  otherTab = null;
+  askBeforeLeaving(window, false);
+  otherTabNotice.clear();
+}
+const autosave = new Autosave(manager, () => (otherTab ? null : state.world), undefined, () =>
   toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert'));
+autosave.onOtherTab = foundOtherTab;
+
+/** Play the city the other tab saved, in place of this tab's. */
+async function loadOtherTabs(): Promise<void> {
+  if (!otherTab) return;
+  const { slot } = otherTab;
+  let world: World | null;
+  try { world = await manager.loadGame(slot, slot === AUTOSAVE_SLOT ? AUTOSAVE_BACKUP_SLOT : undefined); } catch (err) {
+    console.warn("Could not load the other tab's city:", err);
+    toastPanel.showToast(t('ui.toast.savedCityUnreadableTitle'), t('ui.toast.savedCityUnreadable'), 'alert');
+    return;
+  }
+  otherTabSettled();
+  if (!world) return;   // the slot has been emptied since: there is nothing to write over now
+  startGame(world, false, savedViewOf(world));
+  setSpeed(1);
+  showLoadNotes(world);
+}
+
+/** This tab's city is safe in slot `slot`: say where, then go on to the other one. */
+async function copyKept(slot: number): Promise<void> {
+  copyPending = false;
+  toastPanel.showToast(t('ui.otherTab.copiedTitle'), t('ui.otherTab.copied', { n: slot }), 'info', undefined, { ms: 15000, full: true, keep: true });
+  if (otherTab && otherTab.version > SAVE_VERSION) {   // only a refresh can open that one
+    copiedAt = state.history.changes;
+    otherTabNotice.keptCopy();
+  }
+  else await loadOtherTabs();
+}
+
+async function keepCopy(): Promise<void> {
+  try {
+    const used = new Set((await manager.listSlots()).map((s) => s.slot));
+    const free = [1, 2, 3, 4, 5].find((n) => !used.has(n));
+    if (free === undefined) {
+      otherTabNotice.close();
+      saveLoadPanel.showSave();
+      copyPending = true;
+      return;
+    }
+    await manager.saveGame(state.world, free, t('ui.otherTab.copyName'), null);
+    await copyKept(free);
+  } catch (err) {
+    console.warn('Could not keep a copy:', err);
+    toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.otherTab.copyFailed'), 'alert');
+  }
+}
+
+/** A Save panel closed without saving: its next Save is an ordinary one, not the copy that was asked for. */
+function forgetCopyAsked(): void { copyPending = false; }
+/** Back on screen: see whether another tab has saved meanwhile, before the player builds any more. */
+function lookForOtherTab(): void {
+  if (document.visibilityState !== 'visible' || titleUp || autosaveHeld || crashed || otherTab) return;
+  manager.otherTabsSave(slotFor(state.world)).then((c) => { if (c) foundOtherTab(c); }).catch((err) => console.warn('Could not look at the save:', err));
+}
 
 function syncSpeedButtons(): void {
   const speed = state.scheduler.speed;
@@ -648,13 +730,17 @@ function showLoadNotes(world: World): void {
   world.loadNotes = {};
 }
 
-const saveLoadPanel = new SaveLoadPanel(
+const saveLoadPanel: SaveLoadPanel = new SaveLoadPanel(
   manager,
   () => state.world,
   (world) => confirmReplace('load', () => startGame(world, false, savedViewOf(world))),
   // A Save also refreshes the autosave, so a refresh right after it reopens what was saved (owner, 2026-12-07).
-  (world, slot, name) => saveToSlot(manager, world === state.world && !titleUp && !autosaveHeld ? autosave : null, world, slot, name),
+  async (world, slot, name, expect) => {
+    await saveToSlot(manager, world === state.world && !titleUp && !autosaveHeld ? autosave : null, world, slot, name, expect);
+    if (copyPending) await copyKept(slot);
+  },
 );
+saveLoadPanel.onClose = forgetCopyAsked;
 
 // ── Tutorial (TUTORIAL_DESIGN.md) ─────────────────────────────────────────────
 // A guided first city: one goal at a time on a card, the toolbar button for it
@@ -754,12 +840,13 @@ async function keepRealCity(): Promise<boolean> {
   const real = titleUp ? savedWorld : state.world;
   realCity = real && !isPractice(real) && atRisk() ? real : null;
   if (!realCity || titleUp || autosaveHeld) return true;
+  if (otherTab) { otherTabNotice.open(); return false; }
   try { await manager.saveGame(realCity, AUTOSAVE_SLOT, AUTOSAVE_NAME); } catch (err) {
+    if (err instanceof SaveConflictError) { foundOtherTab(err); return false; }
     console.warn('Could not put the city away:', err);
     toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert');
     return false;
   }
-  clearLeaveSave(titleStore);
   return true;
 }
 
@@ -1218,7 +1305,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'ordinances': togglePanel('ordinances'); break;
       case 'requests':   togglePanel('requests'); break;
       case 'landmarks':  landmarkButton.open(); break;   // the landmark picker (its hooks: ui/Toolbar.ts landmarkButton)
-      case 'underground': setUnderground(!underground); break;
+      case 'underground': toggleUnderground(); break;
       case 'lowBuildings': lowBuildings = !lowBuildings; break;
       case 'reduceAnimation': setReduceAnimation(!reduceAnimation()); break;
     }
@@ -1289,20 +1376,21 @@ function toggleOverlay(which: Exclude<Overlay, 'none'>): void {
 
 // The underground view: the surface fades and subway tunnels show (drawn by the renderer).
 // While it is on, the bulldozer takes out subway track instead of clearing the surface.
-let underground = false;
+const undergroundView = new UndergroundView();
 // Views › Low buildings: the towers on merged 2×2 lots drawn a few floors high (render/clay/bigLots.ts).
 let lowBuildings = false;
-function setUnderground(on: boolean): void {
-  underground = on;
-  input.underground = on;
+function toggleUnderground(): void {
+  undergroundView.toggle();
+  input.underground = undergroundView.on;
 }
 
 function setTool(tool: Tool): void {
   { const lm = landmarkToolKind(tool); if (!DEBUG && lm !== undefined && !landmarkReleased(lm)) return; }   // unreleased landmarks: ?debug=true only
   if (tool !== 'none') drawing.stop();   // a tool ends drawing the marathon's route (the draft stays: Keep drawing)
   if (tool !== currentTool) resetPlacementTurn();
-  // The subway tools work underground: show it. (The player turns the view off again with U.)
-  if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
+  // The subway tools work underground: they show it while in hand (ui/undergroundView.ts).
+  undergroundView.toolPicked(tool);
+  input.underground = undergroundView.on;
   if (tool !== 'none' && tutorial.active) tutorial.ui.toolPicked = true;
   if (tool !== 'none') landPanel.setView(false);   // the Land view is for looking and buying: picking a tool leaves it
   currentTool = tool;
@@ -1455,7 +1543,7 @@ window.addEventListener('keydown', (e) => {
     setSpeed(state.scheduler.speed === 0 ? 1 : 0);
     return;
   }
-  if (key === 'u') { setUnderground(!underground); return; }
+  if (key === 'u') { toggleUnderground(); return; }
   // Tool and overlay keys come from the toolbar list, so the tooltips cannot lie.
   const item = toolbarItems().find(i => i.hotkey === key || i.altHotkey === key);
   if (item?.action === 'ordinances') { if (ordinancesShown()) togglePanel('ordinances'); }
@@ -1723,7 +1811,7 @@ function fatal(err: unknown): void {
   try { setSpeed(0); } catch { /* the screen matters more */ }
   crashScreen.show(reportText(err), true, crashSaveToFile);
   void keepCity({
-    canSave: !titleUp && !autosaveHeld && !isPractice(state.world),
+    canSave: !titleUp && !autosaveHeld && !otherTab && !isPractice(state.world),
     ranMs: performance.now() - cityStartedAt,
     held: async () => {
       const slots = (await manager.listSlots()).map((s) => s.slot);
@@ -2016,10 +2104,10 @@ function runFrame(now: number): void {
     areaHighlights: timedMarks(areaHighlights(performance.now())),
     hoverTile, tool: currentTool, coveragePreview: allUnowned ? null : coveragePreview, builtReach: inspectedReach(), now, roadPreview, zonePreview, landscape,
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
-    underground,
+    underground: undergroundView.on,
     lowBuildings,
     // The land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
-    underGuides: state.world.annex && !underground ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
+    underGuides: state.world.annex && !undergroundView.on ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
   });
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
   landPanel.update();
@@ -2181,10 +2269,12 @@ function updatePanels(now: number): void {
 
 // That save does not land before a refresh or a closed tab is gone (IndexedDB is asynchronous), so the
 // camera view is also kept synchronously in localStorage for the autosave it goes with (savedView.ts).
+/** A number of this page's own, for the copies it keeps on leaving. */
+const TAB_KEY = Math.floor(Math.random() * 1e12);
 function saveOnLeave(): void {
-  if (titleUp || autosaveHeld || crashed) return;
-  // First, the copy that cannot be lost: localStorage is synchronous, IndexedDB's write often is not done before the page is gone.
-  try { writeLeaveSave(titleStore, manager.exportGame(state.world, AUTOSAVE_NAME)); } catch (err) { console.warn('Could not keep the city on leaving:', err); }
+  if (titleUp || autosaveHeld || crashed || otherTab) return;
+  // First, the copies that cannot be lost: the autosave reads the slot before it writes, and often is not done before the page is gone.
+  keepLeaveSave(titleStore, manager, state.world, TAB_KEY, AUTOSAVE_NAME);
   const savedAt = manager.savedAtOf(state.world, slotFor(state.world));
   if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt);
   void autosave.saveNow();
@@ -2198,6 +2288,8 @@ setLiveCitySave(async () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
 window.addEventListener('pagehide', saveOnLeave);
+document.addEventListener('visibilitychange', lookForOtherTab);
+window.addEventListener('focus', lookForOtherTab);
 
 /**
  * The showcase must never fail while it sits behind the title: its funds are

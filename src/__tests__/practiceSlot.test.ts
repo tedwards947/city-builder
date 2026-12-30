@@ -6,25 +6,11 @@ import { serialize } from '../persistence/Serializer';
 import { SaveManager } from '../persistence/SaveManager';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME } from '../persistence/Autosave';
 import { PRACTICE_SLOT } from '../persistence/slots';
-import { adoptLeaveSave, writeLeaveSave } from '../persistence/leaveSave';
+import { adoptLeaveSave, keepLeaveSave } from '../persistence/leaveSave';
 import { beginTutorial, endTutorial } from '../tutorial/rules';
-import type { IStore, SaveMeta, SaveRecord, SlotInfo, WorldSnapshot } from '../persistence/SaveFormat';
-import { SAVE_VERSION } from '../persistence/SaveFormat';
+import { asStorage, MemoryStorage, MemoryStore } from './memoryStore';
 
-class MemoryStore implements IStore {
-  readonly records = new Map<number, SaveRecord>();
-  async save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
-    this.records.set(slot, { version: SAVE_VERSION, userId, slot, meta, snapshot });
-  }
-  async load(_u: string, slot: number): Promise<SaveRecord | null> { return this.records.get(slot) ?? null; }
-  async copy(): Promise<void> {}
-  async list(): Promise<SlotInfo[]> { return []; }
-  async delete(_u: string, slot: number): Promise<void> { this.records.delete(slot); }
-}
-const storage = (): Storage => {
-  const items = new Map<string, string>();
-  return { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => { items.set(k, v); }, removeItem: (k: string) => { items.delete(k); } } as unknown as Storage;
-};
+const storage = (): Storage => asStorage(new MemoryStorage());
 
 describe('the practice town', () => {
   it('leaves the real autosave alone while it is started, played, left and finished', async () => {
@@ -43,7 +29,8 @@ describe('the practice town', () => {
     expect(store.records.get(PRACTICE_SLOT)?.snapshot.tutorial?.v).toBe(2);      // and a reload keeps the flag
     endTutorial(practice);
     await autosave.saveNow();                                                    // finished
-    writeLeaveSave(disk, manager.exportGame(practice, AUTOSAVE_NAME));           // the page is left in it
+    keepLeaveSave(disk, manager, practice, 1, AUTOSAVE_NAME);           // the page is left in it
+    await new Promise((r) => setTimeout(r, 0));
     store.records.delete(PRACTICE_SLOT);
     await adoptLeaveSave(disk, manager, AUTOSAVE_SLOT);
     expect(store.records.has(PRACTICE_SLOT)).toBe(true);
