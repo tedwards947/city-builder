@@ -115,7 +115,7 @@ describe('designs by feel', () => {
     expect(at(2, 1)).toEqual(one);
   });
 
-  it('every feel with a look has real designs of the lot\'s own level; bougie and post-gentrified share none', () => {
+  it('every feel with a look has real designs of the lot\'s own level (detached houses in a suburb or a college town); bougie and post-gentrified share none', () => {
     const w = block(0), L = w.layers, used: Record<string, Set<string>> = {};
     for (const [f, feel] of FEELS.entries()) {
       const set = used[feel] = new Set<string>();
@@ -124,7 +124,7 @@ describe('designs by feel', () => {
         paintFeel(w, f); days(w, 2);   // rebuilt, so they choose at once
         for (let i = 0; i < L.zone.length; i++) if (L.zone[i] && feelLookAt(w, i) === feel) for (const id of feelDesigns(w, i)!) {
           expect(CLAY_SPRITE_DATA[id], id).toBeDefined();
-          expect(id.slice(0, 5), feel).toBe(feel === 'suburb' && L.zone[i] === ZONE_R ? 'res-1' : `${L.zone[i] === ZONE_R ? 'res' : 'com'}-${level}`);
+          expect(id.slice(0, 5), feel).toBe((feel === 'suburb' || (feel === 'college' && level < 3)) && L.zone[i] === ZONE_R ? 'res-1' : `${L.zone[i] === ZONE_R ? 'res' : 'com'}-${level}`);
           set.add(id);
         }
       }
