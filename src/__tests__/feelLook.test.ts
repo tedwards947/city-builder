@@ -97,6 +97,24 @@ describe('designs by feel', () => {
     expect(at(2, 1)).toEqual(one);
   });
 
+  it('every feel with a look has real designs of the lot\'s own level; bougie and post-gentrified share none', () => {
+    const w = block(0), L = w.layers, used: Record<string, Set<string>> = {};
+    for (const [f, feel] of FEELS.entries()) {
+      const set = used[feel] = new Set<string>();
+      for (const level of [1, 2, 3]) {
+        for (let i = 0; i < L.zone.length; i++) if (L.zone[i]) L.devLevel[i] = level;
+        paintFeel(w, f); days(w, 2);   // rebuilt, so they choose at once
+        for (let i = 0; i < L.zone.length; i++) if (L.zone[i] && feelLookAt(w, i) === feel) for (const id of feelDesigns(w, i)!) {
+          expect(CLAY_SPRITE_DATA[id], id).toBeDefined();
+          expect(id.slice(0, 5), feel).toBe(feel === 'suburb' && L.zone[i] === ZONE_R ? 'res-1' : `${L.zone[i] === ZONE_R ? 'res' : 'com'}-${level}`);
+          set.add(id);
+        }
+      }
+      expect(set.size > 0, feel).toBe(feel !== 'everyday' && feel !== 'industrial');
+    }
+    expect([...used.bougie].filter((id) => used.gentrified.has(id))).toEqual([]);
+  });
+
   it('the edge of a feel is mixed', () => {
     const w = block(0);
     paintFeel(w, HIP, true);                           // the west half, up to x = 32
