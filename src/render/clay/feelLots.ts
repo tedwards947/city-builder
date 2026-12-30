@@ -108,15 +108,17 @@ function queue(p: Painter, x0: number, x1: number, y: number, seed: number): voi
 /** Someone lying on the grass, on a blanket, reading. */
 function lying(p: Painter, x: number, y: number, look: number): void {
   const col = ['#fbf6ea', '#ffd9a8', '#ffffff', '#f3c4cf', '#d7ecd2'][look % 5], rug = ['#d9774f', '#4f8fa8', '#e0b455'][look % 3], f = look % 2 ? -1 : 1, X = (d: number, w: number): number => (f > 0 ? x + d : x - d - w);
-  // Big enough to read from further out: a blanket two people wide, one lying on it.
+  // Drawn large, then brought down to the size of the people standing about: a blanket is as long as they are tall.
   p.at(y - 0.05, () => {
+    const c = p.c; c.save(); c.translate(x, y); c.scale(0.46, 0.46); c.translate(-x, -y);
     p.rect(X(-0.045, 0.27) + 0.01, y - 0.09, 0.27, 0.13, 'rgba(28,46,30,0.2)'); p.rect(X(-0.045, 0.27), y - 0.1, 0.27, 0.13, rug); p.rect(X(-0.045, 0.27), y + 0.02, 0.27, 0.01, 'rgba(60,40,50,0.18)');
     p.rect(X(0.115, 0.095), y - 0.068, 0.095, 0.022, '#34507a'); p.rect(X(0.115, 0.095), y - 0.036, 0.095, 0.02, '#34507a'); p.rect(X(0.035, 0.09), y - 0.075, 0.09, 0.066, col);
     p.disc(x + f * 0.008, y - 0.043, 0.029, ['#3a2a20', '#c98a3a', '#23202a'][look % 3]); p.disc(x + f * 0.016, y - 0.041, 0.024, ['#c08a5e', '#f0c8a0', '#8c5f42'][look % 3]);
+    c.restore();
   });
 }
 function noticeboard(p: Painter, x: number, y: number, v: number): void {
-  p.at(y, () => { for (const d of [0.01, 0.2]) p.rect(x + d, y - 0.2, 0.014, 0.2, '#6d4a30'); p.rect(x, y - 0.2, 0.224, 0.13, '#8a5a34'); p.rect(x + 0.01, y - 0.19, 0.204, 0.11, '#c99b62'); p.rect(x - 0.012, y - 0.216, 0.248, 0.02, '#5c3f2a'); for (let i = 0; i < 8; i++) p.rect(x + 0.018 + (i % 4) * 0.049, y - 0.184 + (i >> 2) * 0.052, 0.036, 0.042 - (i * 3 + v) % 3 * 0.006, ['#ffffff', '#f3d04a', '#ff8f8f', '#8fd0e8', '#b7e08a', '#ffffff', '#ffb35c'][(i * 5 + v) % 7]); });
+  p.at(y, () => { const c = p.c; c.save(); c.translate(x, y); c.scale(0.6, 0.6); c.translate(-x, -y); for (const d of [0.01, 0.2]) p.rect(x + d, y - 0.2, 0.014, 0.2, '#6d4a30'); p.rect(x, y - 0.2, 0.224, 0.13, '#8a5a34'); p.rect(x + 0.01, y - 0.19, 0.204, 0.11, '#c99b62'); p.rect(x - 0.012, y - 0.216, 0.248, 0.02, '#5c3f2a'); for (let i = 0; i < 8; i++) p.rect(x + 0.018 + (i % 4) * 0.049, y - 0.184 + (i >> 2) * 0.052, 0.036, 0.042 - (i * 3 + v) % 3 * 0.006, ['#ffffff', '#f3d04a', '#ff8f8f', '#8fd0e8', '#b7e08a', '#ffffff', '#ffb35c'][(i * 5 + v) % 7]); c.restore(); });
 }
 
 // ---- lots ----
