@@ -40,8 +40,8 @@ export interface ChunkCacheOptions {
   capBytes?: number;
   /** Drop every off-screen canvas when the zoom settles at a new size (they would only be redrawn at it). */
   evictOnZoom?: boolean;
-  /** Called after chunk `id` is drawn again (another layer that depends on it can check itself). */
-  onPaint?: (id: number) => void;
+  /** Called after chunk `id` is drawn again, for any reason; its signature tells whether it shows something else (another layer that depends on it can check itself). */
+  onPaint?: (id: number, signature: number) => void;
 }
 const ZOOM_SETTLE_MS = 120;               // zoom must hold still this long before chunks are redrawn at the new size
 const CHUNK_RESIZES_PER_FRAME = 6;        // chunks redrawn per frame only to change size
@@ -204,7 +204,7 @@ export class ChunkCache {
           this._sig[chunkId] = sig;
           this._drawnTs[chunkId] = drawTs;
           stale[chunkId] = 0;
-          this._opts.onPaint?.(chunkId);
+          this._opts.onPaint?.(chunkId, sig);
         }
       }
     }

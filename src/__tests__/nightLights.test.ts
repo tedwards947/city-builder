@@ -7,6 +7,7 @@ import { chunkLights, lightsSignature, type Placed } from '../render/nightChunk'
 import { nightDesign } from '../render/clay/nightDesigns';
 import { landmarkGlow, LANDMARKS_LIT } from '../render/clay/landmarkGlow';
 import { CarLights, NONE_AT } from '../render/carLights';
+import { NightLights } from '../render/nightLights';
 import { shopGlow } from '../render/clay/shopGlow';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 
@@ -155,5 +156,16 @@ describe('car lights', () => {
     const at = (l: ReturnType<typeof chunkLights>) => Math.min(...l.roofs.slice((5 * 16 + 5) * 4, (5 * 16 + 5) * 4 + 4));
     expect(at(chunkLights(w, 0, 0, [], false))).toBeGreaterThanOrEqual(6);
     expect(at(chunkLights(w, 0, 0, [tower(5, 6)], false))).toBeLessThan(5.5);
+  });
+});
+
+describe('lights made ahead', () => {
+  it('are kept when the map piece is only drawn again, and read again when it shows something else', () => {
+    const n = new NightLights(), chunks = (n as unknown as { chunks: Map<number, { stale: boolean; paint: number | null }> }).chunks;
+    const c = { stale: false, paint: 7 };
+    chunks.set(3, c);
+    n.painted(3, 7); expect(c.stale).toBe(false);
+    n.painted(3, 8); expect(c.stale).toBe(true); expect(c.paint).toBe(8);
+    n.painted(99, 1);   // a piece whose lights were never read
   });
 });

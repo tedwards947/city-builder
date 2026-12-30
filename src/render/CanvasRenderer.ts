@@ -316,10 +316,10 @@ export class CanvasRenderer {
       groundTileSize: (w, tx, ty) => this.chunks.tileSizeAt(w, tx, ty), clayTreeMinTile: CLAY_TREE_MIN_TILE,
       low: () => this._lowBuildings, excluded: () => this._fadedLots,
     }),
-    { externalDirty: true, contentBudget: STRUCTURE_REPAINTS_PER_FRAME, capBytes: structureCapBytes(), evictOnZoom: true, onPaint: (id) => this.nightLights.markStale(id) },
+    { externalDirty: true, contentBudget: STRUCTURE_REPAINTS_PER_FRAME, capBytes: structureCapBytes(), evictOnZoom: true, onPaint: (id, sig) => this.nightLights.painted(id, sig) },
   );
   /** What glows at night (render/nightLights.ts); empty by day. */
-  readonly nightLights = new NightLights();
+  readonly nightLights = new NightLights((world, cx, cy) => this.structures.painter.signature(world, cx, cy));
   private _structureEpoch = -1;
   private _structureLow = false;
   /** Merged lots faded because the pointer is behind them: left out of the standing layer and drawn per frame. */

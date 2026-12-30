@@ -38,12 +38,7 @@ const SOFT_TILE: Record<SoftLook, number> = { near: 6, far: 4 };
 /** How much of the street lamps' light is left from far out. */
 const FAR_LAMPS = 0.28;
 /** Time for making pictures, ms a frame. */
-const BUDGET_MS = 0.8;
-/**
- * Pictures painted on a frame at most. Each is paid for again when the browser hands it to the graphics card, after
- * this code has returned, so a time budget alone does not see it (panning over a big city: 8 to 15 ms on one frame).
- */
-const PICTURES = 2;
+const BUDGET_MS = 1.2;
 /** New lights fade in over this long, ms. */
 const FADE_MS = 260;
 /** Seconds between a chunk's changes; chunks take turns. */
@@ -59,7 +54,7 @@ const NEAR = 15, FAR = 7;
 /** Glow pictures are looked at from this size on (px a tile); each has its own `from`. */
 const FRONTS_FROM = 4;
 
-interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number }
+interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number; /** The signature of the map's piece the list goes with (ChunkCache). */ paint: number | null }
 /** One picture of windows: `at` is the second each of its chunks shows, `made` the list it was painted from. */
 interface Sheet { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; col: number; row: number; parts: Map<number, { at: number; made: number; lit: number }>; seen: number; /** When it first came into view, ms: it fades in from then. */ born: number }
 /** All the window sheets at one size. */
@@ -96,6 +91,8 @@ export class NightLights {
   private made = 0;
   /** Something else was made this frame: no more. */
   private busy = false;
+  /** Pictures wait for their turn: the frame before made lists. */
+  private owed = false;
   /** The cars drawn this frame, for their lights. */
   readonly cars = new CarLights();
   /** Where the map lay when looking ahead last: which way it is being panned. */
@@ -114,7 +111,18 @@ export class NightLights {
     this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
   }
 
-  /** What stands in chunk `id` was drawn again: its lights may have changed. */
+  /** `signature`: what the map's piece (cx, cy) shows, as its cache reckons it. */
+  private readonly signature: (world: World, cx: number, cy: number) => number;
+  constructor(signature: (world: World, cx: number, cy: number) => number = () => 0) { this.signature = signature; }
+
+  /** The map's piece `id` was drawn: anew, at another size, or because it shows something else. Only then do its lights change. */
+  painted(id: number, signature: number): void {
+    const c = this.chunks.get(id);
+    if (!c || c.paint === signature) return;
+    c.paint = signature; c.stale = true;
+  }
+
+  /** What stands in chunk `id` may have changed: its lights are read again. */
   markStale(id: number): void { const c = this.chunks.get(id); if (c) c.stale = true; }
 
   /** The chunks a building anchored at `anchor` can show in. */
@@ -156,9 +164,9 @@ export class NightLights {
       if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) continue;
       const id = cy * chunkCols + cx;
       let c = this.chunks.get(id);
-      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0 });
+      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0, paint: null });
       c.seen = Math.max(c.seen, this.frame - 1);
-      if (c.stale) { this.read(world, c, cx, cy); return; }
+      if (c.stale) { c.paint = this.signature(world, cx, cy); this.read(world, c, cx, cy); return; }
       if (!c.lights || !((dx > 0 && cx > x1) || (dx < 0 && cx < x0) || (dy > 0 && cy > y1) || (dy < 0 && cy < y0))) continue;
       const sheet = sheetFor(set, cx, cy);
       if (sheet.parts.get(id)?.made !== c.made) { paintWindows(sheet, set, c.lights, id, c.made, dueAt(e, id), true); return; }
@@ -188,9 +196,8 @@ export class NightLights {
     const ts = TILE_SIZE * camera.zoom, start = performance.now(), frame = ++this.frame, cols = world.grid.chunkCols;
     const over = (): boolean => performance.now() - start > BUDGET_MS;
     let lists = 0;
-    const touched = new Set<HTMLCanvasElement>();
-    /** Whether there is time left to paint on this picture: another part of one already begun costs little. */
-    const mayPaint = (c: HTMLCanvasElement): boolean => { if (lists > 0 || over() || (touched.size >= PICTURES && !touched.has(c))) return false; touched.add(c); return true; };
+    let painted = 0;
+    const mayPaint = (): boolean => { if (lists > 0 || over()) return false; painted++; return true; };
     const cx0 = (bounds.x0 / CHUNK_SIZE) | 0, cy0 = (bounds.y0 / CHUNK_SIZE) | 0, cx1 = Math.min(cols - 1, (bounds.x1 / CHUNK_SIZE) | 0), cy1 = Math.min(world.grid.chunkRows - 1, (bounds.y1 / CHUNK_SIZE) | 0);
 
     // 1. The lists. A road, a fire or a power cut marks nothing here: one chunk a frame is looked at, in turn.
@@ -199,16 +206,17 @@ export class NightLights {
     for (let cy = cy0, k = 0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++, k++) {
       const id = cy * cols + cx;
       let c = this.chunks.get(id);
-      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0 });
+      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0, paint: null });
       c.seen = frame;
       if (k === look && !c.stale && lightsSignature(world, cx, cy) !== c.sig) c.stale = true;
       if (!c.stale) continue;
-      if (over()) { late = true; continue; }
+      if (this.owed || over()) { late = true; continue; }
       this.read(world, c, cx, cy); lists++;
     }
 
-    // (A list only when there is time for it, and no pictures on a frame that made any, but for the first look at a place.)
+    // (Lists on one frame, pictures on the next: neither waits for all of the other.)
     this.busy = lists > 0;
+    this.owed = lists > 0;
 
     // 2. The windows, at the size on screen once the zoom has settled; until all of them are ready the old ones are stretched.
     if (ts !== this.zoom.ts) this.zoom = { ts, since: start };
@@ -225,7 +233,7 @@ export class NightLights {
       sheet.seen = frame; if (target === this.shown) sheet.born ||= start;
       if (part && part.made === c.made && part.at === due) continue;
       const whole = !part || part.made !== c.made || due < part.at || due - part.at > 12;
-      if (whole && !mayPaint(sheet.canvas)) { late = true; if (!part) ready = false; continue; }
+      if (whole && !mayPaint()) { late = true; if (!part) ready = false; continue; }
       paintWindows(sheet, target, c.lights, id, c.made, due, whole);
     }
     if (this.next && ready) { freeSet(this.shown); this.shown = this.next; this.next = null; for (const q of this.shown.sheets.values()) q.born = 1; }   // (the same lights at another size: no fade)
@@ -240,11 +248,11 @@ export class NightLights {
       if (!s) this.soft.set(key, s = newSoft(layer, col, row));
       s.seen = frame; s.born ||= start;
       if (s.parts.get(id) === c.made) continue;
-      if (!mayPaint(s.canvas)) { late = true; continue; }
+      if (!mayPaint()) { late = true; continue; }
       paintSoft(s, c.lights, cx - col * WIDE, cy - row * WIDE);
       s.parts.set(id, c.made);
     }
-    this.busy ||= touched.size > 0;
+    this.busy ||= painted > 0;
     if (late) noteSettling(); else if (!this.busy) this.ahead(world, camera, [cx0, cy0, cx1, cy1], ts, target, e, layers.map(([l]) => l));
 
     // 4. Onto the map.
