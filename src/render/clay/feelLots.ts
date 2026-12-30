@@ -2,7 +2,7 @@
 // shopProps.ts, which paints them into the lot's sprite once per design and variant.
 //   bougie       was never anything else: pale stone, dark awnings, everything in pairs, gleaming cars, almost nobody out
 //   gentrified   shows what it used to be: the hipster street's brick workshops ten years on, a glass floor on the roof,
-//                half an old mural beside new balconies, a chimney kept, scaffolding and a crane, scooters, a queue for coffee
+//                half an old mural beside new balconies, a chimney kept, scooters, a queue for coffee
 //   college      quiet: what only a campus has. People lying on the lawn, bikes everywhere, a noticeboard
 
 import { lotPoint } from './shopProps';
@@ -75,27 +75,6 @@ function oldWall(p: Painter, s: ClaySprite, v: number, x0: number, x1: number, y
   p.at(0.28, () => { p.mural(x, y, w, h, PAINT, 70 + v, 0.09); p.rect(side ? x - 0.012 : x + w, y, 0.012, h, '#e9e4da'); });
   if (side) balconies(p, s, x0 + 1, x1 - wide - 3, rows); else balconies(p, s, x0 + wide + 3, x1 - 1, rows);
 }
-function scaffold(p: Painter, s: ClaySprite, b: Box): void {
-  const [x, y, w, h] = box(s, b);
-  p.at(0.75, () => {
-    p.rect(x, y, w, h, 'rgba(120,190,150,0.42)'); const n = 4, m = Math.round(h / 0.125);
-    for (let j = 0; j <= m; j++) { const Y = y + h * j / m; p.rect(x - 0.02, Y - 0.008, w + 0.04, 0.018, '#c99a5c'); p.rect(x - 0.02, Y + 0.008, w + 0.04, 0.005, 'rgba(40,26,20,0.4)'); }
-    for (let i = 0; i <= n; i++) p.rect(x + w * i / n - 0.006, y - 0.04, 0.012, h + 0.045, '#8b939a');
-    for (let j = 0; j < m; j++) { const a = (j % 2) ? 1 : 0; p.line([x + w * (a ? 0.75 : 0.25), y + h * j / m, x + w * (a ? 0.5 : 0.5), y + h * (j + 1) / m], '#a9b1b7', 0.008); }
-  });
-  p.who(x + w * 0.3, y + h * 0.5, 1, 7, 0.76); p.who(x + w * 0.7, y + h * 0.26, 1, 3, 0.76);
-}
-/** A tower crane beside the building, its arm over the roof. */
-function crane(p: Painter, x: number, y: number): void {
-  const top = -0.1, col = '#f0b429', dark = '#b57d14';
-  p.at(0.95, () => {
-    p.box(x - 0.055, y, 0.11, 0.06, 0.03, '#cfc8bd', '#a9a298'); p.rect(x - 0.022, top, 0.044, y - top - 0.03, col); p.rect(x + 0.008, top, 0.014, y - top - 0.03, dark);
-    for (let q = top + 0.03, i = 0; q < y - 0.06; q += 0.045, i++) p.line(i % 2 ? [x - 0.018, q, x + 0.018, q + 0.04] : [x + 0.018, q, x - 0.018, q + 0.04], '#7a5410', 0.006);
-    p.rect(x - 0.72, top, 0.9, 0.032, col); p.rect(x - 0.72, top + 0.022, 0.9, 0.01, dark); for (let q = x - 0.7; q < x + 0.16; q += 0.05) p.line([q, top + 0.028, q + 0.025, top + 0.004, q + 0.05, top + 0.028], '#7a5410', 0.005);
-    p.line([x - 0.6, top, x, top - 0.09, x + 0.16, top], '#5c5f66', 0.006); p.rect(x - 0.02, top - 0.09, 0.04, 0.09, col); p.rect(x + 0.1, top + 0.02, 0.08, 0.06, '#8d949c'); p.rect(x - 0.075, top + 0.03, 0.055, 0.05, '#f6f1e6'); p.rect(x - 0.07, top + 0.036, 0.03, 0.03, '#5b8fb0');
-    p.line([x - 0.5, top + 0.03, x - 0.5, top + 0.2], '#3a3d44', 0.005); p.rect(x - 0.56, top + 0.2, 0.12, 0.022, '#a87848');
-  });
-}
 /** Hire scooters in a row. */
 function scooters(p: Painter, x: number, y: number, n: number, col: string): void {
   p.at(y, () => { for (let i = 0; i < n; i++) { const X = x + i * 0.05; p.line([X, y - 0.008, X + 0.045, y - 0.008, X + 0.058, y - 0.09], col, 0.011); p.rect(X + 0.044, y - 0.094, 0.03, 0.008, '#2a2a2e'); for (const d of [0, 0.047]) p.disc(X + d, y - 0.004, 0.009, '#2a2a2e'); } });
@@ -124,7 +103,6 @@ function noticeboard(p: Painter, x: number, y: number, v: number): void {
 // ---- lots ----
 /** Flat roofs that take a glass floor (levels 1 and 2; level 3 has painted ones, com-3-loft and res-3-loft) or a chimney: where its front wall stands, and how deep it is (sprite px). */
 const GLASS: Record<string, readonly [Box, number]> = { 'com-3-i': [[44, 21, 86, 33], 13], 'com-2-c': [[34, 35, 94, 47], 11], 'res-3-b': [[44, 25, 85, 36], 12], 'com-1-b': [[42, 41, 86, 53], 13] };
-const WALL: Record<string, Box> = { 'com-3-i': [38, 38, 90, 88], 'com-2-c': [29, 50, 99, 80], 'res-3-b': [39, 42, 88, 90] };
 
 /** The front of a shop's lot, `w` tiles wide, from `y0` down. */
 export function feelForecourt(p: Painter, w: number, feel: LotFeel, v: number, y0: number): void {
@@ -154,7 +132,7 @@ export function feelForecourt(p: Painter, w: number, feel: LotFeel, v: number, y
   }
 }
 
-export function dressLot(p: Painter, s: ClaySprite, feel: LotFeel, v: number, building: boolean): void {
+export function dressLot(p: Painter, s: ClaySprite, feel: LotFeel, v: number): void {
   const home = s.id.startsWith('res-');
   if (feel === 'bougie') {
     if (s.id === 'com-3-b') { awning(p, box(s, [42, 69, 86, 75]), INK); awning(p, box(s, [38, 46, 90, 50]), INK); }
@@ -170,16 +148,14 @@ export function dressLot(p: Painter, s: ClaySprite, feel: LotFeel, v: number, bu
     return;
   }
   if (feel === 'gentrified') {
-    const roof = GLASS[s.id], wall = WALL[s.id];
-    if (building && wall) scaffold(p, s, wall);
-    if (building) crane(p, 0.9, 0.86);
-    if (roof && !s.id.includes('-3') && !(building && v % 2)) glassFloor(p, s, roof[0], roof[1]);
+    const roof = GLASS[s.id];
+    if (roof && !s.id.includes('-3')) glassFloor(p, s, roof[0], roof[1]);
     if (roof && v % 2 === 0) stack(p, s, roof[0][0] + 1, roof[0][3] + 1, 34);
-    if (!building && s.id === 'com-3-i') {
+    if (s.id === 'com-3-i') {
       oldWall(p, s, v, 39, 89, 41, 73, [57, 71]);
     }
-    if (!building && s.id === 'res-3-b') oldWall(p, s, v + 1, 40, 88, 43, 87, [51, 60, 69, 78]);
-    if (!building && s.id === 'com-2-c') { const [x, y, w, h] = box(s, [30, 52, 58, 61]); p.at(0.28, () => p.mural(x, y, w, h, PAINT, 75 + v, 0.09)); }
+    if (s.id === 'res-3-b') oldWall(p, s, v + 1, 40, 88, 43, 87, [51, 60, 69, 78]);
+    if (s.id === 'com-2-c') { const [x, y, w, h] = box(s, [30, 52, 58, 61]); p.at(0.28, () => p.mural(x, y, w, h, PAINT, 75 + v, 0.09)); }
     if (home) { p.at(0.01, () => p.paving(0.005, 0.88, 0.99, 0.105, '#cbc8c2', 0.2)); scooters(p, 0.06, 0.965, 4, '#2fc0a0'); p.planter(0.66, 0.965, 0.28, '#565e64', v); if (v % 2) laptop(p, 0.36, 0.962, v); else p.who(0.38, 0.965, 2, v); }
     return;
   }

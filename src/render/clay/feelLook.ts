@@ -26,7 +26,10 @@ const STRONG = 0.75;
 const STREET = 0.6;
 /** College town, until its own look is settled. */
 const QUIET = 0.35;
-interface Look { share: number; designs: Readonly<Record<string, readonly string[]>> }
+/** `mix`: ten designs handed out by where a lot is (mixAt), so none has its own like beside it or across the street. */
+interface Look { share: number; designs: Readonly<Record<string, readonly string[]>>; mix?: true }
+/** 0 to 9 for a tile: the same number is never nearer than three tiles off, and 0, 4 and 8 are never side by side or back to back. */
+const mixAt = (world: World, i: number): number => { const W = world.grid.width, x = i % W; return (x + 3 * ((i - x) / W)) % 10; };
 
 const DETACHED = ['res-1', 'res-1-b', 'res-1-c', 'res-1-d', 'res-1-e'];
 
@@ -53,11 +56,12 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-3': ['com-3-wealthy', 'com-3-b', 'com-3-c-wealthy'],
   } },
   // The hipster street ten years on: mostly the same brick buildings (twice, so most lots draw them), and a new one among them.
-  gentrified: { share: STRONG, designs: {
-    'res-3': ['res-3-loft', 'res-3-loft-b', 'res-3-loft-c', 'res-3-b'],
+  // The glass-topped ones are three lots in ten, never side by side (owner: "repetitive"); old brick, cafes and lofts between.
+  gentrified: { share: STRONG, mix: true, designs: {
+    'res-3': ['res-3-loft', 'res-3-b', 'res-3-green', 'res-3-g', 'res-3-loft-b', 'res-3-communal', 'res-3-d', 'res-3-e', 'res-3-loft-c', 'res-3-c'],
     'com-1': ['com-1-b'],
     'com-2': ['com-2-c'],
-    'com-3': ['com-3-loft', 'com-3-loft-b', 'com-3-loft-c', 'com-3-i'],
+    'com-3': ['com-3-loft', 'com-3-i', 'com-3-green', 'com-3', 'com-3-loft-b', 'com-3-communal', 'com-3-b', 'com-3-j', 'com-3-loft-c', 'com-3-d'],
   } },
   college: { share: QUIET, designs: {
     'res-3': ['res-3-b', 'res-3-g'],
@@ -182,5 +186,6 @@ export const feelLookVersion = (world: World): number => states.get(world)?.vers
 /** The designs the lot on tile `i` picks from because of its place's feel, or undefined for today's own choice. */
 export function feelDesigns(world: World, i: number): readonly string[] | undefined {
   const look = lookOf(world, i);
-  return look ? designsAt(world, i, look) : undefined;
+  const list = look ? designsAt(world, i, look) : undefined;
+  return list && list.length === 10 && BY_FEEL[look]!.mix ? [list[mixAt(world, i)]] : list;
 }

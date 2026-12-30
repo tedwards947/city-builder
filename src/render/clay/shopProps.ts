@@ -240,7 +240,7 @@ export function withShopProps(world: World, i: number, clay: ClaySprite | undefi
   const feel = clay ? feelLookAt(world, i) : null;
   if (!clay || !feel || world.layers.abandoned[i] !== 0) return clay;
   const shop = clay.id.startsWith('com-');
-  if (isLotFeel(feel)) return withLotFeel(world, i, clay, feel, shop);
+  if (isLotFeel(feel)) return withLotFeel(i, clay, feel, shop);
   if ((!shop && !HIP.has(clay.id)) || (feel !== 'nightlife' && feel !== 'hipster' && feel !== 'tourist') || (feel !== 'hipster' && !shop)) return clay;
   const v = shopVariant(i), awake = openAt(feel, i), front = shop && !FULL.has(clay.id), truck = front ? truckAt(world, i) : -1;
   const key = `${clay.id}/${feel}-${v}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
@@ -258,13 +258,12 @@ export function withShopProps(world: World, i: number, clay: ClaySprite | undefi
   return s;
 }
 
-function withLotFeel(world: World, i: number, clay: ClaySprite, feel: LotFeel, shop: boolean): ClaySprite {
+function withLotFeel(i: number, clay: ClaySprite, feel: LotFeel, shop: boolean): ClaySprite {
   if (!shop && !clay.id.startsWith('res-3')) return clay;
-  // One building in 20 is being rebuilt on a post-gentrified street, with a crane.
-  const v = shopVariant(i), building = feel === 'gentrified' && truckAt(world, i) >= 0, key = `${clay.id}/${feel}-${v}${building ? 'b' : ''}`, had = made.get(key);
+  const v = shopVariant(i), key = `${clay.id}/${feel}-${v}`, had = made.get(key);
   if (had) return had;
   if (!['tree', 'tree-autumn'].every((n) => clayTreeImage(n as 'tree'))) return clay;
-  const s = paintOver(clay, key.slice(clay.id.length + 1), clay.image, (p) => { dressLot(p, clay, feel, v, building); if (shop) feelForecourt(p, 1, feel, v, 0.86); });
+  const s = paintOver(clay, key.slice(clay.id.length + 1), clay.image, (p) => { dressLot(p, clay, feel, v); if (shop) feelForecourt(p, 1, feel, v, 0.86); });
   if (!s) return clay;
   made.set(key, s);
   return s;
