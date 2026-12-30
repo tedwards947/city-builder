@@ -228,6 +228,13 @@ function bake(zone: number, plan: BigLotPlan, T: number, low: boolean, abandoned
   return { canvas, tile: T, top };
 }
 
+/** The clay sprite drawBigLot draws for a merged 2×2 lot, or undefined where it draws the plain massing. */
+export function mergedLotSprite(zone: number, variant: number, low: boolean, vibe: ClayVibe): ReturnType<typeof lotClaySprite> {
+  const plan = planBigLot(zone, variant, vibe);
+  if (low && plan.form === 'tower') return undefined;
+  return lotClaySprite(plan.art) ?? (vibe ? lotClaySprite(planBigLot(zone, variant).art) : undefined);
+}
+
 /**
  * Draws the merged lot whose top-left corner is at (sx, sy) on screen, `T`
  * pixels a tile. `alpha` < 1 fades it (hover-to-hide); `low` caps its height.

@@ -36,6 +36,7 @@ localizeHTML();
 import { CommandHistory } from './commands/CommandHistory';
 import { reduceAnimation, setReduceAnimation, SAVER_FPS } from './render/ambient';
 import { advanceDaylight, daylight, dayNight, setDayNight, enableDaylight } from './render/daylight';
+import { eveningTime } from './render/nightClock';
 import { mountDaylightDebug } from './ui/daylightDebug';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
@@ -57,7 +58,10 @@ import { loadRoadMode, saveRoadMode } from './ui/RoadModeMenu';
 import { Toolbar, toolbarItems } from './ui/Toolbar';
 import { LocalStore } from './persistence/LocalStore';
 import { SaveManager } from './persistence/SaveManager';
-import { writeLeaveSave, adoptLeaveSave, clearLeaveSave } from './persistence/leaveSave';
+import { keepLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
+import { SaveConflictError, SAVE_VERSION } from './persistence/SaveFormat';
+import { OtherTabNotice } from './ui/OtherTabNotice';
+import { askBeforeLeaving } from './persistence/leavePrompt';
 import { isPractice, slotFor, inPractice, setInPractice } from './persistence/practice';
 import { PRACTICE_SLOT } from './persistence/slots';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
@@ -448,8 +452,86 @@ const manager = new SaveManager(store, 'local', {
 // Every save (slot, autosave, file) keeps the camera view, so a loaded city opens where it was left.
 manager.viewSource = (world) => (world === state.world ? playerView() : null);
 manager.beforeSave = (world) => { if (world === state.world) state.scheduler.finishTick(); };
-const autosave = new Autosave(manager, () => state.world, undefined, () =>
+// Another tab has saved the city since this one last did: autosave is off here until the player chooses
+// (persistence/SaveManager.ts, ui/OtherTabNotice.ts).
+let otherTab: SaveConflictError | null = null;
+/** The player chose to keep a copy and every slot is full: the next Save from the panel is that copy. */
+let copyPending = false;
+const otherTabNotice = new OtherTabNotice({ load: () => void loadOtherTabs(), keepCopy: () => void keepCopy(), refresh: () => {
+  if (copiedAt === state.history.changes) askBeforeLeaving(window, false);   // this city is in its slot, unbuilt on since
+  location.reload();
+} });
+/** The edit count when a copy of this tab's city was kept (-1: none). */
+let copiedAt = -1;
+function foundOtherTab(conflict: SaveConflictError): void {
+  const told = otherTab !== null;
+  otherTab = conflict;
+  askBeforeLeaving(window, true);   // this tab's city is not being saved
+  if (!told) otherTabNotice.show(conflict);
+}
+/** The other tab's save is dealt with: autosave is on again. */
+function otherTabSettled(): void {
+  otherTab = null;
+  askBeforeLeaving(window, false);
+  otherTabNotice.clear();
+}
+const autosave = new Autosave(manager, () => (otherTab ? null : state.world), undefined, () =>
   toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert'));
+autosave.onOtherTab = foundOtherTab;
+
+/** Play the city the other tab saved, in place of this tab's. */
+async function loadOtherTabs(): Promise<void> {
+  if (!otherTab) return;
+  const { slot } = otherTab;
+  let world: World | null;
+  try { world = await manager.loadGame(slot, slot === AUTOSAVE_SLOT ? AUTOSAVE_BACKUP_SLOT : undefined); } catch (err) {
+    console.warn("Could not load the other tab's city:", err);
+    toastPanel.showToast(t('ui.toast.savedCityUnreadableTitle'), t('ui.toast.savedCityUnreadable'), 'alert');
+    return;
+  }
+  otherTabSettled();
+  if (!world) return;   // the slot has been emptied since: there is nothing to write over now
+  startGame(world, false, savedViewOf(world));
+  setSpeed(1);
+  showLoadNotes(world);
+}
+
+/** This tab's city is safe in slot `slot`: say where, then go on to the other one. */
+async function copyKept(slot: number): Promise<void> {
+  copyPending = false;
+  toastPanel.showToast(t('ui.otherTab.copiedTitle'), t('ui.otherTab.copied', { n: slot }), 'info', undefined, { ms: 15000, full: true, keep: true });
+  if (otherTab && otherTab.version > SAVE_VERSION) {   // only a refresh can open that one
+    copiedAt = state.history.changes;
+    otherTabNotice.keptCopy();
+  }
+  else await loadOtherTabs();
+}
+
+async function keepCopy(): Promise<void> {
+  try {
+    const used = new Set((await manager.listSlots()).map((s) => s.slot));
+    const free = [1, 2, 3, 4, 5].find((n) => !used.has(n));
+    if (free === undefined) {
+      otherTabNotice.close();
+      saveLoadPanel.showSave();
+      copyPending = true;
+      return;
+    }
+    await manager.saveGame(state.world, free, t('ui.otherTab.copyName'), null);
+    await copyKept(free);
+  } catch (err) {
+    console.warn('Could not keep a copy:', err);
+    toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.otherTab.copyFailed'), 'alert');
+  }
+}
+
+/** A Save panel closed without saving: its next Save is an ordinary one, not the copy that was asked for. */
+function forgetCopyAsked(): void { copyPending = false; }
+/** Back on screen: see whether another tab has saved meanwhile, before the player builds any more. */
+function lookForOtherTab(): void {
+  if (document.visibilityState !== 'visible' || titleUp || autosaveHeld || crashed || otherTab) return;
+  manager.otherTabsSave(slotFor(state.world)).then((c) => { if (c) foundOtherTab(c); }).catch((err) => console.warn('Could not look at the save:', err));
+}
 
 function syncSpeedButtons(): void {
   const speed = state.scheduler.speed;
@@ -648,13 +730,17 @@ function showLoadNotes(world: World): void {
   world.loadNotes = {};
 }
 
-const saveLoadPanel = new SaveLoadPanel(
+const saveLoadPanel: SaveLoadPanel = new SaveLoadPanel(
   manager,
   () => state.world,
   (world) => confirmReplace('load', () => startGame(world, false, savedViewOf(world))),
   // A Save also refreshes the autosave, so a refresh right after it reopens what was saved (owner, 2026-12-07).
-  (world, slot, name) => saveToSlot(manager, world === state.world && !titleUp && !autosaveHeld ? autosave : null, world, slot, name),
+  async (world, slot, name, expect) => {
+    await saveToSlot(manager, world === state.world && !titleUp && !autosaveHeld ? autosave : null, world, slot, name, expect);
+    if (copyPending) await copyKept(slot);
+  },
 );
+saveLoadPanel.onClose = forgetCopyAsked;
 
 // ── Tutorial (TUTORIAL_DESIGN.md) ─────────────────────────────────────────────
 // A guided first city: one goal at a time on a card, the toolbar button for it
@@ -754,12 +840,13 @@ async function keepRealCity(): Promise<boolean> {
   const real = titleUp ? savedWorld : state.world;
   realCity = real && !isPractice(real) && atRisk() ? real : null;
   if (!realCity || titleUp || autosaveHeld) return true;
+  if (otherTab) { otherTabNotice.open(); return false; }
   try { await manager.saveGame(realCity, AUTOSAVE_SLOT, AUTOSAVE_NAME); } catch (err) {
+    if (err instanceof SaveConflictError) { foundOtherTab(err); return false; }
     console.warn('Could not put the city away:', err);
     toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert');
     return false;
   }
-  clearLeaveSave(titleStore);
   return true;
 }
 
@@ -1609,7 +1696,8 @@ if (DEBUG) mountDaylightDebug(() => { governor.poke(performance.now()); wakeLoop
 /** The light in steps fine enough not to be seen: a map at rest is drawn again only when it has moved one. */
 function lightStep(): number {
   const { dark, warm } = daylight();
-  return Math.round(dark * 64) * 100 + Math.round(warm * 32);
+  // At night the windows still go on and off, a few every second and a half (render/nightLights.ts).
+  return (dark > 0 ? Math.floor(eveningTime() / 1.5) * 10000 : 0) + Math.round(dark * 64) * 100 + Math.round(warm * 32);
 }
 governor.on = new URLSearchParams(location.search).get('fps') !== '60';   // `?fps=60`: a draw on every frame, as before
 // Anything the player does: draw at the live rate for a moment.
@@ -1733,7 +1821,7 @@ function fatal(err: unknown): void {
   try { setSpeed(0); } catch { /* the screen matters more */ }
   crashScreen.show(reportText(err), true, crashSaveToFile);
   void keepCity({
-    canSave: !titleUp && !autosaveHeld && !isPractice(state.world),
+    canSave: !titleUp && !autosaveHeld && !otherTab && !isPractice(state.world),
     ranMs: performance.now() - cityStartedAt,
     held: async () => {
       const slots = (await manager.listSlots()).map((s) => s.slot);
@@ -2194,10 +2282,12 @@ function updatePanels(now: number): void {
 
 // That save does not land before a refresh or a closed tab is gone (IndexedDB is asynchronous), so the
 // camera view is also kept synchronously in localStorage for the autosave it goes with (savedView.ts).
+/** A number of this page's own, for the copies it keeps on leaving. */
+const TAB_KEY = Math.floor(Math.random() * 1e12);
 function saveOnLeave(): void {
-  if (titleUp || autosaveHeld || crashed) return;
-  // First, the copy that cannot be lost: localStorage is synchronous, IndexedDB's write often is not done before the page is gone.
-  try { writeLeaveSave(titleStore, manager.exportGame(state.world, AUTOSAVE_NAME)); } catch (err) { console.warn('Could not keep the city on leaving:', err); }
+  if (titleUp || autosaveHeld || crashed || otherTab) return;
+  // First, the copies that cannot be lost: the autosave reads the slot before it writes, and often is not done before the page is gone.
+  keepLeaveSave(titleStore, manager, state.world, TAB_KEY, AUTOSAVE_NAME);
   const savedAt = manager.savedAtOf(state.world, slotFor(state.world));
   if (savedAt !== null) writeLeaveView(titleStore, playerView(), savedAt);
   void autosave.saveNow();
@@ -2211,6 +2301,8 @@ setLiveCitySave(async () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
 window.addEventListener('pagehide', saveOnLeave);
+document.addEventListener('visibilitychange', lookForOtherTab);
+window.addEventListener('focus', lookForOtherTab);
 
 /**
  * The showcase must never fail while it sits behind the title: its funds are

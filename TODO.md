@@ -201,6 +201,8 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 12. **New city's opening view** (PM, 2026-12-24): _Done:_ opens with the highway's end (an island's landing) clear of the HUD, toolbar and first toast.
 13. **Splitting `main.ts`: what is left** (after the Herculean Games; about 2,230 lines now). _Done before them:_ the browser smoke run (#1115), `app/cityScope` (#1116), the big events' UI by registration (#1117), `app/marathonDrawing` (#1118). _Left, in order, moving code as it is into `src/app/`, each proven by the smoke run:_ map previews and price tags (pure, with unit tests; M), debug buttons (S), the HUD update (M), the Land view (S), panes and keyboard (M), saves, title, start-up and `startGame` (L, last). Watch for: `startGame` runs at import, before the input and toolbar exist; listener order and capture flags; the frame loop's order. Leave the pre-draw loop sequence and the boot, leave-save and crash paths as they are.
 
+- **Two-tab saves, follow-ups from #1182's review** (both low, need a killed tab): (2) a killed tab's leave copy is dropped without a word when another tab has saved since; (3) the practice town: a refresh before its first autosave of a session, with an older practice town in the slot, opens the old one (the slot was not read, so the copy has no `base`).
+
 
 ## ENGINEER 3
 
