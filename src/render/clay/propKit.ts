@@ -104,6 +104,21 @@ export class Painter {
     const col = '#f4f0e6', side = '#d2cec5';
     this.at(y, () => { this.rect(x + 0.01, y - 0.004, w, 0.01, 'rgba(28,26,40,0.18)'); this.rect(x, y - 0.038, w, 0.009, side); this.rect(x, y - 0.018, w, 0.009, side); for (let q = 0; q + 0.019 <= w; q += 0.034) this.rect(x + q, y - 0.055, 0.019, 0.055, col); });
   }
+  /** A fence of upright boards, brown and a little higher. */
+  boards(x: number, y: number, w: number): void { this.at(y, () => { this.rect(x + 0.01, y - 0.004, w, 0.012, 'rgba(28,26,40,0.2)'); this.rect(x, y - 0.068, w, 0.068, '#b98a58'); for (let q = 0.03; q < w; q += 0.03) this.rect(x + q, y - 0.068, 0.004, 0.068, '#94683e'); this.rect(x, y - 0.072, w, 0.01, '#cda371'); }); }
+  /** A fence or hedge seen end on, down the side of a lot from y0 to y1. */
+  sideFence(x: number, y0: number, y1: number, kind: 'white' | 'wood' | 'hedge'): void {
+    this.at(y0 + 0.001, () => {
+      if (kind === 'hedge') { this.rect(x + 0.03, y0, 0.016, y1 - y0, 'rgba(28,46,30,0.22)'); this.rect(x - 0.008, y0 - 0.05, 0.042, y1 - y0 + 0.03, '#4c8f42'); for (let q = y0 - 0.03, i = 0; q < y1 - 0.03; q += 0.045, i++) this.disc(x + 0.008 + (i % 2) * 0.012, q, 0.014, '#6cb45a'); return; }
+      const [top, post] = kind === 'white' ? ['#f4f0e6', '#d2cec5'] : ['#cda371', '#94683e'];
+      this.rect(x + 0.012, y0, 0.014, y1 - y0, 'rgba(28,46,30,0.22)'); this.rect(x, y0 - 0.05, 0.012, y1 - y0 + 0.03, top); for (let q = y0 - 0.05; q < y1 - 0.03; q += 0.075) this.rect(x - 0.003, q, 0.018, 0.016, post);
+    });
+  }
+  /** Round bushes in a row. */
+  bushes(x: number, y: number, w: number, s: number): void { this.at(y, () => { const n = Math.max(2, Math.round(w / 0.058)); for (let i = 0; i < n; i++) { const q = x + (i + 0.5) * w / n, r = 0.026 + ((i + s) % 3) * 0.004; this.disc(q + 0.008, y, r, SHADOW, 0.5); this.disc(q, y - r * 0.8, r, '#3f8440'); this.disc(q - r * 0.25, y - r * 1.1, r * 0.62, '#62ab54'); if ((i + s) % 2) this.disc(q + r * 0.3, y - r * 0.8, 0.008, FLOWERS[(i + s) % 5]); } }); }
+  shed(x: number, y: number, s: number): void { const [wall, roof] = [['#a8744a', '#6a5a52'], ['#8fa6a0', '#5f5a5a'], ['#b5564a', '#5a4a46']][s % 3]; this.at(y, () => { this.rect(x + 0.08, y - 0.1, 0.035, 0.1, SHADOW); this.rect(x - 0.08, y - 0.085, 0.16, 0.085, wall); for (let i = 1; i < 6; i++) this.rect(x - 0.08 + i * 0.027, y - 0.085, 0.003, 0.085, 'rgba(40,24,20,0.25)'); this.rect(x - 0.025, y - 0.068, 0.05, 0.068, '#f1e8d6'); this.rect(x - 0.09, y - 0.165, 0.18, 0.085, roof); this.rect(x - 0.09, y - 0.165, 0.18, 0.012, 'rgba(255,255,255,0.25)'); this.rect(x - 0.09, y - 0.086, 0.18, 0.008, 'rgba(20,14,20,0.35)'); }); }
+  /** Washing on a line. */
+  washing(x: number, y: number, s: number): void { this.at(y, () => { for (const d of [-0.1, 0.1]) { this.disc(x + d + 0.006, y, 0.014, SHADOW, 0.5); this.rect(x + d - 0.005, y - 0.13, 0.01, 0.13, '#8a8f96'); } this.line([x - 0.1, y - 0.12, x, y - 0.112, x + 0.1, y - 0.12], '#e9e6dc', 0.005); for (let i = 0; i < 4; i++) this.rect(x - 0.082 + i * 0.043, y - 0.115, 0.032, 0.05 + ((i + s) % 2) * 0.018, ['#ffffff', '#6fa8d0', '#f0b63a', '#e2776a', '#ffffff'][(i + s) % 5]); }); }
   hedge(x: number, y: number, w: number): void { this.at(y, () => { this.box(x, y, w, 0.055, 0.05, '#5aa04c', '#3d7a38'); for (let i = 0; i < Math.floor(w / 0.05); i++) this.disc(x + 0.025 + i * 0.05, y - 0.05 - 0.055 * (0.35 + 0.3 * (i % 2)), 0.012, '#6cb45a'); }); }
   line(a: number[], col: string, w: number, close = false): void { const c = this.c; c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i < a.length; i += 2) c.lineTo(a[i], a[i + 1]); if (close) c.closePath(); c.stroke(); }
   /** Someone standing. `look`: any whole number. */
