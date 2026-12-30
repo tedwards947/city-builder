@@ -13,6 +13,9 @@ export const HOP_SECONDS = HOPS.reduce((a, [s]) => a + s + REST, 0);
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const hash = (n: number): number => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
+/** How full the pavements look for a crowd of 0 to 1: a loop with few shops is still a small street party (owner's PM, 2026-12-29). */
+export const crowdShown = (crowd: number): number => 0.5 + 0.5 * Math.max(0, Math.min(1, crowd));
+
 /** How many cars a loop has. Car 0 is the lowrider. */
 export const cruiseCars = (c: Course): number => Math.max(1, Math.floor(c.tiles.length / CRUISE_GAP));
 /** How far along the loop car `q` is, in tiles. */

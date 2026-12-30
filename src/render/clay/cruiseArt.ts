@@ -13,7 +13,7 @@ import { ROAD_NONE } from '../../sim/constants';
 import { ambientMoves } from '../ambient';
 import { artImage, MOTION_FPS, noteMotion } from '../frameReport';
 import { RACE_FROM, RACE_FULL } from '../marathonRoute';
-import { cruiseAt, cruiseCars, cruisePlace, hopLift } from './cruise';
+import { crowdShown, cruiseAt, cruiseCars, cruisePlace, hopLift } from './cruise';
 import { CRUISE_CARS } from './driveInData';
 import { barrier, H, hash, inset, PAD, pennants, person, SKIN, sizeFor, VEST } from './marathonArt';
 import { courseAt, SIDES, type Course, type CourseTile } from './marathonCourse';
@@ -96,7 +96,7 @@ const stills = new Map<string, Still>();
 
 /** `cheer`: 0 or 1, two looks of the crowd to change between; `wild`: the lowrider is hopping right here. */
 function still(t: CourseTile, k: number, crowd: number, cheer: number, wild: boolean, size: number): Still {
-  const full = Math.max(1, Math.round(crowd * 4)), look = k % 4, key = [t.from, t.to, t.cls, t.arms.map((a) => (a === ROAD_NONE ? 0 : 1)).join(''), full, look, cheer, wild ? 1 : 0, size].join();
+  const full = Math.round(crowdShown(crowd) * 8), look = k % 4, key = [t.from, t.to, t.cls, t.arms.map((a) => (a === ROAD_NONE ? 0 : 1)).join(''), full, look, cheer, wild ? 1 : 0, size].join();
   let s = stills.get(key);
   if (s) { stills.delete(key); stills.set(key, s); return s; }
   const make = (): HTMLCanvasElement => { const c = document.createElement('canvas'); c.width = c.height = Math.ceil(size * (1 + 2 * PAD)); return c; };
@@ -110,7 +110,7 @@ function still(t: CourseTile, k: number, crowd: number, cheer: number, wild: boo
       const front = (f: number): boolean => { const a = courseAt(t.from, t.to, f, 0), b = courseAt(t.from, t.to, f, d * 0.1); return b.y - a.y > 0.05; };
       for (let r = 0; r < 2; r++) for (let q = 0; q < 12; q++) {
         const n = look * 971 + q * 7 + r * 131 + (d > 0 ? 0 : 389), f = (q + 0.5) / 12 + (hash(n) - 0.5) * 0.04;
-        if (hash(n + 1) > full / 4 * 0.9 || (open && Math.abs(f - 0.5) < gap)) continue;
+        if (hash(n + 1) > full / 8 * 0.9 || (open && Math.abs(f - 0.5) < gap)) continue;
         const p = courseAt(t.from, t.to, f, d * (kerb + 0.035 + r * 0.055));
         if (p.x < -0.02 || p.x > 1.02 || p.y < 0 || p.y > 1.04) continue;
         // A bend at a junction is a square of asphalt with a road out of each side: nobody stands in it.
