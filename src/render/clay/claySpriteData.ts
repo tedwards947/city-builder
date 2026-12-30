@@ -289,6 +289,27 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 113,
     "bottom": 109
   },
+  "com-3-loft": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "com-3-loft-b": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "com-3-loft-c": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
   "com-3-wealthy": {
     "w": 128,
     "h": 128,
@@ -899,6 +920,27 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "bottom": 109
   },
   "res-3-j": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "res-3-loft": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "res-3-loft-b": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "res-3-loft-c": {
     "w": 128,
     "h": 128,
     "left": 13,

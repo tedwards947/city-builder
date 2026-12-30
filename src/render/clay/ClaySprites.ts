@@ -151,6 +151,8 @@ const sprites = new Map<string, ClaySprite>();
  */
 const groups = new Map<string, ClaySprite[]>();
 const ZONE_ID = /^((?:res|com|ind)-\d)(?:-[a-z])?(?:-(green|gritty|communal|wealthy))?$/;
+/** Designs only a kind of place uses (feelLook.ts): lots like the rest, but in no group. */
+const PLACE_ID = /^(?:res|com)-3-loft(?:-[bc])?$/;
 let loadStarted = false;
 let spriteEpoch = 0;
 /**
@@ -185,7 +187,7 @@ export function loadClaySprites(): void {
         image,
         // A vibe design shares its base's chimneys: 'ind-3-c-gritty' → 'ind-3-c', and 'ind-3-a-communal' → 'ind-3' (-a- marks a base with no letter).
         emitters: EMITTERS[id] ?? EMITTERS[id.replace(/-(green|gritty|communal|wealthy)$/, '').replace(/^((?:res|com|ind)-\d)-a$/, '$1')],
-        zone: ZONE_ID.test(id) ? id.slice(0, 3) as LotZone : null,
+        zone: ZONE_ID.test(id) || PLACE_ID.test(id) ? id.slice(0, 3) as LotZone : null,
         level: Number(id[4]) || 1,
         pixels: null, lot: null, prepared: false,
         slots: [{ source: image, scaled: null, scaledFor: -1, dressed: false, waitingForTrees: 0 }],
