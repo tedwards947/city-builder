@@ -2,6 +2,8 @@
 
 **1.1 was released 2026-12-29 (owner: "let's call this 1.1"): the events.** The county fair (from 20k), the marathon (from 50k) and the Herculean Games (from 100k) are live for everyone. `VERSION` is 1.1.0 and saves are version 14.
 
+**1.1.1 (2026-12-29): a fix to undo while an event runs.** During a fair, a marathon or the Games, an undo that the event refuses now leaves the city exactly as it was. Before, in a city in debt it could take away a held road or building (with its refund), a stroke could be half undone, and a refused undo still charged political capital for homes it would have stranded.
+
 **1.0 was released 2026-12-25 (owner: "we'll call this 1.0").** The list below is the record of what went in. What comes next is under After 1.0.
 
 *Agreed with the owner 2026-12-24. The PM keeps this current. For 1.0 this list outranks the priorities table in TODO.md. Anything not listed here waits until after 1.0.*
