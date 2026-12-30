@@ -31,7 +31,7 @@ import { VIBE_MAX_SHARE, lotDraw } from '../../sim/lotLook';
 export type ClayVibe = '' | 'green' | 'gritty' | 'communal' | 'wealthy';
 
 /** The plot is drawn a little shorter than it is wide (camera tilt). */
-const PLOT_ASPECT = 0.905;
+export const PLOT_ASPECT = 0.905;
 /** A vibe axis must lean at least this far (of -1..1) before a variant is used. */
 const VIBE_THRESHOLD = 0.25;
 /** How far an axis can lean in play: a vibe target reaches 100 of the byte's 128 (sim/vibeTargets.ts). */

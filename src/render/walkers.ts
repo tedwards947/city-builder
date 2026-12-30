@@ -143,3 +143,14 @@ export function drawWalkers(ctx: Ctx, p: Pavements, i: number, ox: number, oy: n
   if (moving) noteMotion(MOTION_FPS);
   return true;
 }
+
+/** The looks of grown-ups with nothing in tow, and of children: for people who stay in one place. */
+const GROWN = [0, 2, 4, 5, 6, 8, 10, 12, 15, 16, 17, 18, 21, 22, 23], CHILDREN = [7, 19];
+/** One person who is not walking anywhere, feet at (x, y) on screen; `seat`: sitting, so only from the knees up. */
+export function drawPerson(ctx: Ctx, seed: number, child: boolean, head: number, x: number, y: number, ts: number, dpr: number, seat = false, step = 1): void {
+  const looks = child ? CHILDREN : GROWN, look = looks[Math.floor(hash01(seed) * looks.length)], at = atlas(ts * dpr), cell = at.cell, d = cell * ts / at.size;
+  const part = seat ? 0.8 - 0.35 * H * at.size / cell : 1, was = ctx.globalAlpha;   // the cell's feet are 0.8 down it
+  ctx.globalAlpha = was * Math.min(1, (ts - FROM) / (FULL - FROM));
+  ctx.drawImage(at.canvas, look * cell, (head * STEPS + step) * cell, cell, cell * part, x - d / 2, y - d * (seat ? part : 0.8), d, d * part);
+  ctx.globalAlpha = was;
+}
