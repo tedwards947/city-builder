@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../sim/World';
-import { TERRAIN_GRASS, TERRAIN_WATER, BUILDING_SEAPORT, BUILDING_LARGE_POWER_PLANT } from '../sim/constants';
-import { placementAnchor, placementFor, cyclePlacementTurn, resetPlacementTurn } from '../input/placement';
+import { TERRAIN_GRASS, TERRAIN_WATER, BUILDING_SEAPORT, BUILDING_LARGE_POWER_PLANT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END } from '../sim/constants';
+import { placementAnchor, placementFor, cyclePlacementTurn, resetPlacementTurn, canTurn } from '../input/placement';
 import { shapeBox, shapeTiles } from '../render/clay/bigBuildings';
 import { shapeRoles } from '../sim/buildingShapes';
 
@@ -54,5 +54,22 @@ describe('placementFor', () => {
     const first = placementFor(w, BUILDING_SEAPORT, 28, 20).rot;
     cyclePlacementTurn();
     expect(placementFor(w, BUILDING_SEAPORT, 28, 20).rot).toBe(first);
+  });
+});
+
+describe('the turn key (#1084)', () => {
+  const kinds = [BUILDING_SEAPORT, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_FREEWAY_RAMP, BUILDING_FREEWAY_END];
+  it('turns every kind whose tip promises it, and nothing without another way to face', () => {
+    expect(kinds.filter((k) => !canTurn(k))).toEqual([]);
+    expect(canTurn(BUILDING_LARGE_POWER_PLANT)).toBe(false);
+  });
+  it('turns a station and a ramp on open ground', () => {
+    const w = coast();
+    for (const kind of [BUILDING_STATION, BUILDING_RAMP_ELEVATED]) {
+      resetPlacementTurn();
+      const before = placementFor(w, kind, 10, 10).rot;
+      cyclePlacementTurn();
+      expect(placementFor(w, kind, 10, 10).rot).toBe((before + 1) & 3);
+    }
   });
 });
