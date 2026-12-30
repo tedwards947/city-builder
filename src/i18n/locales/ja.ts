@@ -771,6 +771,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       cruiseOverTitle: "クルーズ終了",
       cruiseOverMsg: "コース沿いの {shops} 店は {days} 日間、収入が {pct}% 増えます。",
       cruiseOverNone: "車がドライブインシアターに戻りました。",
+      driveInBuiltTitle: "ドライブインシアター",
+      driveInBuiltMsg: "年に一度、クラシックカー・クルーズを開催できます。カードは「{panel}」にあります。",
       eventDayFans: "{wanted} 人中 {arrived} 人のファンが試合に来ました。",
       eventDayStuck: " {n} 人の住民が渋滞に巻き込まれました（◆{pc} の損失）。",
       eventDayDeclined: " {n} 軒の住宅がレベルを 1 下げました。",

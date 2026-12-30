@@ -769,6 +769,8 @@ export const en: TranslationSchema = {
       cruiseOverTitle: "The cruise is over",
       cruiseOverMsg: "{shops} shops by the loop earn {pct}% more for {days} days.",
       cruiseOverNone: "The cars are back at the drive-in.",
+      driveInBuiltTitle: "Drive-in theater",
+      driveInBuiltMsg: "Once a year it can hold a classic car cruise. Its card is in {panel}.",
       eventDayFans: "{arrived} of {wanted} fans made the game.",
       eventDayStuck: " {n} residents were stuck in the traffic (−◆{pc}).",
       eventDayDeclined: " {n} homes lost a level.",

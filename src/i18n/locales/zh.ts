@@ -958,6 +958,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       cruiseOverTitle: "巡游结束",
       cruiseOverMsg: "环线旁的 {shops} 家商店在 {days} 天内多赚 {pct}%。",
       cruiseOverNone: "车队已回到汽车影院。",
+      driveInBuiltTitle: "汽车影院",
+      driveInBuiltMsg: "它每年可以举办一次经典车巡游。相关卡片在“{panel}”中。",
       eventDayFans: "{arrived}/{wanted} 名球迷到场观赛。",
       eventDayStuck: " {n} 名居民被堵在路上（损失 ◆{pc}）。",
       eventDayDeclined: " {n} 座住宅降了一级。",

@@ -1,4 +1,6 @@
-# Release 1.0, and 1.1
+# Release 1.0, 1.1 and 1.2
+
+**1.2 was released 2026-12-29 (owner, after playing the preview: "kk great i liked it. ship it"): the drive-in theater and its classic car cruise.** From 5,000 residents a city can build one drive-in theater (3×3, a park to the homes round it). Once a year it can hold a classic car cruise: the player picks one of the loops on offer on its card in Requests, the cars drive it for about two minutes with the loop closed to through traffic, and shops along it earn 10% more for 90 days. No bid, no medal. `VERSION` is 1.2.0 and saves are version 15 (nothing to upgrade; the number went up so that a 1.1 tab refuses a newer save instead of cutting the drive-in down to one tile).
 
 **1.1 was released 2026-12-29 (owner: "let's call this 1.1"): the events.** The county fair (from 20k), the marathon (from 50k) and the Herculean Games (from 100k) are live for everyone. `VERSION` is 1.1.0 and saves are version 14.
 

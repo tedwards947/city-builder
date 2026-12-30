@@ -897,6 +897,8 @@
  "ui.toast.cruiseOverTitle": "The cruise is over",
  "ui.toast.cruiseOverMsg": "{shops} shops by the loop earn {pct}% more for {days} days.",
  "ui.toast.cruiseOverNone": "The cars are back at the drive-in.",
+ "ui.toast.driveInBuiltTitle": "Drive-in theater",
+ "ui.toast.driveInBuiltMsg": "Once a year it can hold a classic car cruise. Its card is in {panel}.",
  "ui.toast.eventDayFans": "{arrived} of {wanted} fans made the game.",
  "ui.toast.eventDayStuck": " {n} residents were stuck in the traffic (−◆{pc}).",
  "ui.toast.eventDayDeclined": " {n} homes lost a level.",

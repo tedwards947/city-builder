@@ -30,7 +30,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '
   return e;
 }
 
-/** Whether the cruise has a card: the city has a drive-in (never the practice town). main.ts shows it in debug sessions only for now. */
+/** Whether the cruise has a card: the city has a drive-in (never the practice town). */
 export function cruiseCardShown(world: World): boolean {
   return !world.tutorial && driveIn(world) !== null;
 }

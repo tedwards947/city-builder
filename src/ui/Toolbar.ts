@@ -8,7 +8,6 @@
 
 import { reduceAnimation } from '../render/ambient';
 import { VERSION_LABEL } from '../version';
-import { DEBUG } from '../debug';
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
 import { districtViewOn } from '../render/districtMap';
@@ -201,8 +200,8 @@ export const TOOLBAR: ToolbarEntry[] = [
   ] },
   { family: 'unique', icon: 'stadium', items: [
     { key: 'museum', icon: 'museum', tool: 'museum', lockedAt: () => capstoneLocks.need('museum') },
-    // The drive-in theater: ?debug=true only until the owner has played it and its yearly car cruise.
-    { key: 'driveIn', icon: 'driveIn', tool: 'driveIn', lockedAt: () => capstoneLocks.need('driveIn'), shown: () => DEBUG },
+    // The drive-in theater and its yearly car cruise (live since 1.2).
+    { key: 'driveIn', icon: 'driveIn', tool: 'driveIn', lockedAt: () => capstoneLocks.need('driveIn') },
     { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
     // The Herculean Games' buildings (sim/gamesVenues.ts): each from when it may be placed (gamesBuildingAllowed), or once one stands.
     { key: 'aquatics', icon: 'aquatics', tool: 'aquatics', sepBefore: true, shown: () => gamesTools.shown('aquatics') },

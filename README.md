@@ -13,6 +13,7 @@ A deep, browser-based 2D top-down city simulation inspired by classic city build
 - **Transit & Traffic**: Flow-based traffic simulation on an autotiling road network (Streets, Avenues, Highways) with congestion affecting zone growth.
 - **Political Capital**: Manage citizen satisfaction to earn the right to perform disruptive actions like mass demolition.
 - **Big Events** (1.1, released 2026-12-29): bid for the county fair (from 20,000 residents), the marathon (from 50,000) and the Herculean Games (from 100,000). Each tests your streets and transit on the day and pays out by medal.
+- **Drive-in theater and classic car cruise** (1.2, released 2026-12-29): from 5,000 residents, one drive-in per city; once a year its classic cars cruise a loop of your streets, and the shops along it do better for a season.
 - **City Character**: Ambient systems shift the city's "vibe" (Egalitarian ↔ Laissez-faire, Green ↔ Industrial) based on your planning decisions.
 
 ### Visuals & UX

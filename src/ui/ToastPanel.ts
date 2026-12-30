@@ -11,7 +11,7 @@ import { pcAmount } from './pcFormat';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { farmsteadAt } from '../sim/farmland';
 import { eventOn } from '../sim/eventDays';
-import { BUILDING_FARMSTEAD } from '../sim/constants';
+import { BUILDING_DRIVE_IN, BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawsTourists, hasGateway } from '../sim/leisureTraffic';
 
 export type ToastType = 'info' | 'warning' | 'alert';
@@ -220,6 +220,10 @@ export class ToastPanel {
       if (this.world && p.kind === BUILDING_FARMSTEAD && !this.farmWarned && farmsteadAt(this.world, p.tx, p.ty)?.alive === false) {
         this.farmWarned = true;
         this.showToast(t('ui.toast.farmNoRoadTitle'), t('ui.toast.farmNoRoadMsg'), 'warning', tile(p.tx, p.ty));
+      }
+      // The first drive-in: its yearly cruise has a card in Requests. Said while the city has held none (a rebuilt drive-in after a cruise says nothing).
+      if (this.world && p.kind === BUILDING_DRIVE_IN && this.world.cruise === null) {
+        this.showToast(t('ui.toast.driveInBuiltTitle'), t('ui.toast.driveInBuiltMsg', { panel: t('ui.toolbar.requests') }), 'info', tile(p.tx, p.ty));
       }
       if (this.world && residentsOnlyWarning(this.world, p.kind)) {
         this.showToast(t('ui.toast.residentsOnlyTitle'), t('ui.toast.residentsOnlyMsg'), 'warning', tile(p.tx, p.ty));

@@ -983,7 +983,7 @@ const eventHost: EventHost = {
   show: (x, y) => marathon.show(x, y),
   change: (apply) => { state.scheduler.finishTick(); apply(); },
 };
-// The car cruise's card (ui/CruiseCard.ts) under them: ?debug=true only until the owner has played it.
+// The car cruise's card (ui/CruiseCard.ts) under them (live since 1.2).
 const cruiseActions: CruiseActions = {
   start: (tiles) => { state.scheduler.finishTick(); startCruise(state.world, tiles); },
   another: () => { nextCruiseOffer(state.world); const loop = cruiseOffered(state.world); if (loop) cruiseActions.show(loop); },
@@ -1001,7 +1001,7 @@ const cruiseActions: CruiseActions = {
     arrival = { x0, y0, x1, y1, at: performance.now(), loop: tiles };
   },
 };
-const cruiseShown = (w: World): boolean => DEBUG && cruiseCardShown(w);
+const cruiseShown = (w: World): boolean => cruiseCardShown(w);
 requestLog.extraCard = {
   sig: (w) => eventCardsSig(w) + (cruiseShown(w) ? '#' + cruiseCardSig(w) : ''),
   card: (w) => {
