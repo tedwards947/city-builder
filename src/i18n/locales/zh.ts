@@ -308,7 +308,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       modeFeel: "Feel", modePeople: "People",
       line: "{feel}. {who}.", lineEveryday: "{who}.", lineShops: "{feel}. Nobody lives on this spot.",
       one: "Mostly {a}", two: "Mostly {a} and {b}", tourists: "visitors", none: "Nothing much stands out yet. Places get a feel as the city grows.",
-      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", food: "Food street", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
+      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Post-gentrified", bougie: "Bougie", tourist: "Tourist strip", suburb: "Suburb" },
       group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
     },
     badge: {
