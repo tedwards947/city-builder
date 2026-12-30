@@ -770,6 +770,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       cruiseStartMsg: "クラシックカーがドライブインシアター横のコースを約2分間走ります。",
       cruiseOverTitle: "クルーズ終了",
       cruiseOverMsg: "コース沿いの {shops} 店は {days} 日間、収入が {pct}% 増えます。",
+      cruiseOverNone: "車がドライブインシアターに戻りました。",
       eventDayFans: "{wanted} 人中 {arrived} 人のファンが試合に来ました。",
       eventDayStuck: " {n} 人の住民が渋滞に巻き込まれました（◆{pc} の損失）。",
       eventDayDeclined: " {n} 軒の住宅がレベルを 1 下げました。",

@@ -190,7 +190,7 @@ export function deserialize(snapshot: WorldSnapshot, bootstrapper?: VibeBootstra
   world.lastEvent = snapshot.lastEvent ? { smooth: false, reward: 0, ...snapshot.lastEvent } : null;   // saves before 2026-11-20 have no smooth / reward
   world.bigEvent = snapshot.bigEvent ? copyBigEvent({ ...snapshot.bigEvent, tallies: snapshot.bigEvent.tallies ?? [] }) : null;
   world.bigEventLog = snapshot.bigEventLog ? JSON.parse(JSON.stringify(snapshot.bigEventLog)) : {};
-  world.cruise = snapshot.cruise ? { tiles: [...(snapshot.cruise.tiles ?? [])], start: snapshot.cruise.start, on: snapshot.cruise.on === true } : null;
+  world.cruise = snapshot.cruise ? { tiles: Array.isArray(snapshot.cruise.tiles) ? [...snapshot.cruise.tiles] : [], start: snapshot.cruise.start, on: snapshot.cruise.on === true && Array.isArray(snapshot.cruise.tiles) } : null;
   cleanLoadedCruise(world);
   cleanLots(world);
   if (snapshot.layers.power) l.power.set(snapshot.layers.power);

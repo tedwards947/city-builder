@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { BUILDING_DRIVE_IN, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, ZONE_C } from '../sim/constants';
+import { BUILDING_DRIVE_IN, ROAD_AVENUE, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, ZONE_C } from '../sim/constants';
 import {
   cruiseBlocker, cruiseBonusDays, cruiseCrowd, cruiseDefaultLoop, cruiseOn, cruiseShopTiles, cruiseShow, cruiseWaitDays,
   driveIn, driveInRoads, loopRefusal, loopShops, startCruise, suggestCruiseLoop, tickCruise,
@@ -266,13 +266,49 @@ describe('a cruise', () => {
     // Six shops alike: five of them a tenth more.
     expect(tax()).toBeCloseTo(base * (1 + C.shopBonus * 5 / 6), 6);
     expect(cruiseBonusDays(w)).toBe(C.bonusDays);
-    w.cruise!.on = false;
-    w.tick = 1000 + C.bonusDays * DAY - 1;
+    // The 90 days run from the END of the cruise: all of them are left the moment the cars are back.
+    run(C.ticks);
+    expect(cruiseOn(w)).toBe(false);
+    expect(cruiseBonusDays(w)).toBe(C.bonusDays);
+    expect(tax()).toBeCloseTo(base * (1 + C.shopBonus * 5 / 6), 6);
+    w.tick = 1000 + C.ticks + C.bonusDays * DAY - 1;
     expect(cruiseShopTiles(w)).not.toBeNull();
     w.tick++;
     expect(cruiseBonusDays(w)).toBe(0);
     expect(cruiseShopTiles(w)).toBeNull();
     expect(tax()).toBeCloseTo(base, 6);
+  });
+
+  it('a loop road cannot be made a highway while cars are out (it can be widened to an avenue), and can after', () => {
+    expect(startCruise(w)).toBe(true);
+    const [x, y] = xy(w.cruise!.tiles[5]), i = w.cruise!.tiles[5];
+    const money = w.budget.money;
+    const hw = new BuildRoadCommand(x, y, ROAD_HIGHWAY);
+    expect([h.run(hw), hw.failReason]).toEqual([false, 'eventOn']);
+    expect(w.layers.roadClass[i]).toBe(ROAD_STREET);
+    expect(w.budget.money).toBe(money);
+    expect(h.run(new BuildRoadCommand(x, y, ROAD_AVENUE))).toBe(true);
+    run(5);
+    expect(cruiseOn(w)).toBe(true);
+    run(C.ticks);
+    expect(h.run(new BuildRoadCommand(x, y, ROAD_HIGHWAY))).toBe(true);
+  });
+
+  it('a save edited by hand cannot throw or hold the city: tiles that are no list, a start in the future', () => {
+    expect(startCruise(w)).toBe(true);
+    for (const tiles of [5, {}, null, 'x']) {
+      const snap = JSON.parse(JSON.stringify(serialize(w)));
+      snap.cruise.tiles = tiles;
+      const back = deserialize(snap);
+      expect(cruiseOn(back)).toBe(false);
+      expect(heldTiles(back)).toEqual([]);
+    }
+    const snap = JSON.parse(JSON.stringify(serialize(w)));
+    snap.cruise.start = w.tick + 1_000_000;
+    const back = deserialize(snap);
+    expect(back.cruise!.start).toBe(back.tick);
+    for (let k = 0; k < C.ticks; k++) { back.tick++; tickCruise(back); }
+    expect(cruiseOn(back)).toBe(false);
   });
 
   it('saves and loads, on or over; a loop off the map is dropped', () => {
@@ -366,6 +402,9 @@ describe('the card', () => {
         expect(shared).toBeLessThanOrEqual(C.differShare * Math.max(offers[a].length, offers[b].length));
       }
     }
+    // A loop with no shops comes only after every loop with some.
+    const shops = offers.map((o) => loopShops(w, o).length);
+    for (let k = 1; k < shops.length; k++) if (shops[k] > 0) expect(shops[k - 1]).toBeGreaterThan(0);
     expect(cruiseView(w)!.buttons).toEqual(['show', 'another', 'start']);
     const sigs = new Set<string>();
     for (let k = 0; k < offers.length; k++) {
