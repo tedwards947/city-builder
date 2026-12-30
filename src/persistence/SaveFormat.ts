@@ -59,8 +59,6 @@ export interface SaveMeta {
   build?: string;
   /** A random id for this one write, so two tabs' saves are never taken for each other (SaveManager). Added without a version bump: missing = written by an older build. */
   writeId?: string;
-  /** A copy made on leaving that is waiting for a free slot (persistence/leaveSave.ts): never judged again. */
-  waiting?: boolean;
   /** Only on a copy made on leaving, never in a slot: the writes it was built on (persistence/leaveSave.ts). */
   base?: string[];
   // Optional — informational only. Terrain is restored from saved bytes,

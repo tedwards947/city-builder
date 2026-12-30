@@ -191,7 +191,7 @@ describe('the save made on leaving', () => {
       const { store, ls } = await stranded(100);
       const manager = new SaveManager(store);
       for (let slot = 1; slot <= 5; slot++) await manager.saveGame(city(), slot, `Mine ${slot}`, null);
-      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null, expect.anything());
       expect(store.records.get(1)?.meta.name).toBe('Mine 1');
       store.records.delete(3);
       expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(3);
@@ -202,15 +202,14 @@ describe('the save made on leaving', () => {
       const { store, ls } = await stranded(100);
       const manager = new SaveManager(store);
       for (let slot = 1; slot <= 5; slot++) await manager.saveGame(city(), slot, `Mine ${slot}`, null);
-      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null, expect.anything());
       const later = await tab(store, ls, 3);
       later.world.tick = 900;
       await later.save();
-      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null, expect.anything());
       store.records.delete(3);
       expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(3);
       expect(store.records.get(3)?.snapshot.tick).toBe(500);
-      expect(store.records.get(3)?.meta.waiting).toBeUndefined();
       expect(ls.items.size).toBe(0);
       expect(await manager.leaveRecords()).toHaveLength(0);
     });
@@ -225,6 +224,27 @@ describe('the save made on leaving', () => {
       c.world.tick = 100; await c.save();
       for (const taken of [1, 2]) expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(taken);
       expect([1, 2].map((n) => store.records.get(n)?.snapshot.tick)).toEqual([700, 500]);
+      expect(await boot(store, ls)).not.toHaveBeenCalled();
+    });
+
+    it('with every slot full keeps only the two newest, in one place each, and Discard stops the message', async () => {
+      const store = new MemoryStore(), ls = new MemoryStorage(), manager = new SaveManager(store);
+      for (let slot = 1; slot <= 5; slot++) await manager.saveGame(city(), slot, `Mine ${slot}`, null);
+      for (let round = 1; round <= 4; round++) {
+        const a = await tab(store, ls, round * 2), b = await tab(store, ls, round * 2 + 1);
+        a.world.tick = round * 1000; a.leave();
+        await settle();
+        b.world.tick = round * 1000 - 500; await b.save();
+        await boot(store, ls);
+      }
+      expect(ls.items.size).toBe(0);
+      expect(await manager.leaveRecords()).toHaveLength(0);
+      expect((await manager.waitingRecords()).map((r) => r.snapshot.tick).sort()).toEqual([3000, 4000]);
+      for (let left = 1; left >= 0; left--) {
+        const told = await boot(store, ls);
+        await told.mock.calls[0][1].discard();
+        expect(await manager.waitingRecords()).toHaveLength(left);
+      }
       expect(await boot(store, ls)).not.toHaveBeenCalled();
     });
 

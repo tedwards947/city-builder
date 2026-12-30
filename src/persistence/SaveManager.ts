@@ -147,6 +147,24 @@ export class SaveManager {
     await this.store.delete(`${this.userId}:leave`, key);
   }
 
+  /** A closed tab's city waiting for a free slot (persistence/leaveSave.ts), apart from the slots and the leave copies. */
+  async putWaiting(key: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
+    await this.store.save(`${this.userId}:waiting`, key, meta, snapshot);
+  }
+
+  async waitingRecords(): Promise<SaveRecord[]> {
+    const user = `${this.userId}:waiting`, out: SaveRecord[] = [];
+    for (const { slot } of await this.store.list(user)) {
+      const record = await this.store.load(user, slot);
+      if (record) out.push(record);
+    }
+    return out;
+  }
+
+  async deleteWaiting(key: number): Promise<void> {
+    await this.store.delete(`${this.userId}:waiting`, key);
+  }
+
   /** What `slot` holds, as stored. */
   async record(slot: number): Promise<SaveRecord | null> {
     return this.store.load(this.userId, slot);

@@ -58,6 +58,7 @@ import { SaveManager } from './persistence/SaveManager';
 import { keepLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
 import { SaveConflictError, SAVE_VERSION } from './persistence/SaveFormat';
 import { OtherTabNotice } from './ui/OtherTabNotice';
+import { askAboutWaiting } from './ui/WaitingCityDialog';
 import { askBeforeLeaving } from './persistence/leavePrompt';
 import { isPractice, slotFor, inPractice, setInPractice } from './persistence/practice';
 import { PLAYER_SLOTS, PRACTICE_SLOT } from './persistence/slots';
@@ -2323,9 +2324,9 @@ async function loadShowcase(): Promise<{ world: World; text: string } | null> {
 async function boot(): Promise<void> {
   let saved: World | null = null;
   try {
-    await adoptLeaveSave(titleStore, manager, AUTOSAVE_SLOT, { name: t('ui.otherTab.rescuedName'), told: (slot) => {
-      const notice = () => toastPanel.showToast(t('ui.otherTab.rescuedTitle'),
-        slot === null ? t('ui.otherTab.rescueNoRoom') : t('ui.otherTab.rescued', { n: slot }), 'alert');
+    await adoptLeaveSave(titleStore, manager, AUTOSAVE_SLOT, { name: t('ui.otherTab.rescuedName'), told: (slot, waiting) => {
+      const notice = () => waiting ? askAboutWaiting(waiting)
+        : toastPanel.showToast(t('ui.otherTab.rescuedTitle'), t('ui.otherTab.rescued', { n: slot! }), 'alert');
       if (titleUp) afterTitle.push(notice); else notice();
     } });   // a refresh's save that IndexedDB did not get to
     saved = await manager.loadGame(AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT);

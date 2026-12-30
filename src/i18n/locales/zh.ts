@@ -560,7 +560,9 @@ export const zh: DeepPartial<TranslationSchema> = {
       rescuedName: '已关闭标签页的城市',
       rescuedTitle: '有一座城市未保存',
       rescued: '某个标签页在城市保存前就关闭了，而此后又有了另一份存档。那座城市现在在存档位 {n}。',
-      rescueNoRoom: '某个标签页在城市保存前就关闭了，但所有存档位都已占满。请删除一个存档，然后刷新页面即可找回。',
+      rescueNoRoom: '某个标签页在城市（{pop} 人）保存前就关闭了，但所有存档位都已占满。请删除一个存档，然后刷新页面即可找回。这类城市只保留最新的两座。',
+      rescueKeep: '保留',
+      rescueDiscard: '丢弃',
     },
     saveLoad: {
       saveGame: "保存游戏",

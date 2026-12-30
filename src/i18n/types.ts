@@ -275,6 +275,8 @@ export interface TranslationSchema {
       rescuedTitle: string;
       rescued: string;
       rescueNoRoom: string;
+      rescueKeep: string;
+      rescueDiscard: string;
     };
     saveLoad: {
       saveGame: string;

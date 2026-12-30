@@ -373,7 +373,9 @@ export const ja: DeepPartial<TranslationSchema> = {
       rescuedName: '閉じたタブの都市',
       rescuedTitle: '保存されていない都市があります',
       rescued: '都市を保存する前にタブが閉じられ、その後に別の保存がありました。その都市はセーブ枠{n}に保存しました。',
-      rescueNoRoom: '都市を保存する前にタブが閉じられましたが、セーブ枠がすべて埋まっています。1つ削除して再読み込みすると復元できます。',
+      rescueNoRoom: '人口{pop}人の都市を保存する前にタブが閉じられましたが、セーブ枠がすべて埋まっています。セーブを1つ削除して再読み込みすると復元できます。このような都市は、新しいものから2つだけ残ります。',
+      rescueKeep: '残す',
+      rescueDiscard: '破棄する',
     },
     saveLoad: {
       saveGame: "ゲームを保存",

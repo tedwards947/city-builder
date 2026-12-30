@@ -50,7 +50,7 @@ function leaveKeys(storage: Storage): string[] {
   return keys;
 }
 
-interface Copy { meta: SaveMeta; snapshot: WorldSnapshot; local: boolean; forget: () => void | Promise<void>; rewrite: () => void | Promise<void> }
+interface Copy { meta: SaveMeta; snapshot: WorldSnapshot; local: boolean; forget: () => void | Promise<void> }
 
 /** Copies of each kind left in each place when they cannot be adopted, so that they do not pile up load after load. */
 const KEPT = 2;
@@ -64,17 +64,14 @@ async function readCopies(storage: Storage | null, target: SaveManager, copies: 
     try {
       const { meta, snapshot } = decodeSaveFile(storage!.getItem(key)!);
       if (typeof meta?.savedAt !== 'number') throw new Error('No time of saving.');
-      copies.push({ meta, snapshot, local: true, forget, rewrite: () => {
-        // A plain write: if there is no room for it, the copy as it was stays.
-        try { storage!.setItem(key, encodeSaveFile(meta, snapshot)); } catch { /* judged again next start */ }
-      } });
+      copies.push({ meta, snapshot, local: true, forget });
     } catch { forget(); }
   }
   for (const r of await target.leaveRecords()) {
     const forget = () => target.deleteLeaveRecord(r.slot);
     try {
       const { meta, snapshot } = migrate(r);   // kept by the build before an update
-      copies.push({ meta, snapshot, local: false, forget, rewrite: () => target.putLeaveRecord(r.slot, meta, snapshot) });
+      copies.push({ meta, snapshot, local: false, forget });
     } catch { await forget(); }
   }
 }
@@ -99,23 +96,38 @@ function follows(copy: Copy, held: SaveRecord | null): boolean {
 /**
  * Whether `copy` holds play that `held` does not and will never be adopted: a tab closed without saving, and another
  * tab (or a New city) has written the slot since. Judged by the city's own clock, so that a tab's older copy of what
- * it saved later says nothing. Judged once: the saved city plays on and would pass it (`SaveMeta.waiting`).
+ * it saved later says nothing. Judged once: it is then moved apart (`putWaiting`), as the saved city plays on and
+ * would pass it.
  */
 function lost(copy: Copy, held: SaveRecord | null): boolean {
   return !!held && !!copy.meta.base && !isPractice(copy.snapshot) && !follows(copy, held) && copy.snapshot.tick > held.snapshot.tick;
 }
 
-/** What became of a copy that could not go back: the player's slot it is in now, or null with no slot free. */
-export type Rescued = (slot: number | null) => void;
+/** Closed tabs' cities kept while every slot is full: each is a whole city. */
+export const WAITING = 2;
 
-async function rescue(target: SaveManager, copy: Copy, name: string, told: Rescued): Promise<boolean> {
+/**
+ * What became of a copy that could not go back: the player's slot it is in now, or null with no slot free, when the
+ * player may `discard` it instead.
+ */
+export type Rescued = (slot: number | null, waiting?: { population: number; discard: () => Promise<void> }) => void;
+
+/** Keep the newest `WAITING`, and put the newest of them in a slot of the player's if one is free. */
+async function rescue(target: SaveManager, name: string, told: Rescued): Promise<void> {
+  const waiting = (await target.waitingRecords()).sort((a, b) => b.meta.savedAt - a.meta.savedAt);
+  for (const old of waiting.slice(WAITING)) await target.deleteWaiting(old.slot);
+  const newest = waiting[0];
+  if (!newest) return;
   let free: number | undefined;
   for (const slot of PLAYER_SLOTS) if (!(await target.record(slot))) { free = slot; break; }
-  if (free === undefined) { told(null); return false; }
-  const { base: _base, waiting: _waiting, ...meta } = copy.meta;
-  await target.putRecord(free, { version: SAVE_VERSION, userId: '', slot: free, meta: { ...meta, name }, snapshot: copy.snapshot }, (now) => !now);
+  if (free === undefined) {
+    told(null, { population: newest.meta.population, discard: () => target.deleteWaiting(newest.slot) });
+    return;
+  }
+  const { meta: { base: _base, ...meta }, snapshot } = migrate(newest);
+  await target.putRecord(free, { version: SAVE_VERSION, userId: '', slot: free, meta: { ...meta, name }, snapshot }, (now) => !now);
+  await target.deleteWaiting(newest.slot);
   told(free);
-  return true;
 }
 
 /**
@@ -138,7 +150,7 @@ export async function adoptLeaveSave(storage: Storage | null, target: SaveManage
     for (const [to, group] of bySlot) {
       const held = await target.record(to);
       // Among copies that may, one that names what it was built on before an old build's; then the last made.
-      const best = group.filter((c) => !c.meta.waiting && follows(c, held))
+      const best = group.filter((c) => follows(c, held))
         .sort((a, b) => (b.meta.base ? 1 : 0) - (a.meta.base ? 1 : 0) || b.meta.savedAt - a.meta.savedAt)[0];
       if (best) {
         const { base: _base, ...meta } = best.meta;
@@ -147,21 +159,20 @@ export async function adoptLeaveSave(storage: Storage | null, target: SaveManage
           (now) => (now ? saveIdentity(now.meta) : null) === was);
         adopted = true;
       }
-      // Those that cannot go back but hold play the slot does not. Each is marked as waiting before anything else is
-      // tried, and stays until it is in a slot of the player's: the newest goes in now if one is free.
-      const stranded = group.filter((c) => c !== best && (c.meta.waiting || (spare && lost(c, held)))).sort((a, b) => b.meta.savedAt - a.meta.savedAt);
-      for (const copy of stranded) if (!copy.meta.waiting) { copy.meta.waiting = true; await copy.rewrite(); }
-      const rescued = !!spare && stranded.length > 0 && await rescue(target, stranded[0], spare.name, spare.told);
-      for (const copy of group) {
-        // One leaving is kept in two places: both go when its city is rescued.
-        const waits = stranded.includes(copy) && !(rescued && copy.meta.writeId === stranded[0].meta.writeId);
-        if (!waits) await copy.forget();
-      }
+      // Those that cannot go back but hold play the slot does not are moved apart before they are forgotten. Both
+      // copies of one leaving have its time, so they go to one place.
+      for (const copy of group) if (copy !== best && lost(copy, held)) await target.putWaiting(copy.meta.savedAt, copy.meta, copy.snapshot);
+      for (const copy of group) await copy.forget();
     }
   } catch (err) {
     // Kept for the next start: IndexedDB may only be busy, or another tab got there first.
     console.warn('Could not keep the save made on leaving:', err);
-    await thin(copies.filter((c) => !c.meta.waiting));
+    await thin(copies);
+  }
+  try {
+    if (spare) await rescue(target, spare.name, spare.told);
+  } catch (err) {
+    console.warn('Could not bring back a closed tab\'s city:', err);
   }
   return adopted;
 }
