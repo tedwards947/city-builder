@@ -93,18 +93,25 @@ function bus(p: Painter, x: number, y: number, riders: boolean): void {
     p.rect(x + 0.6, y - 0.28, 0.014, 0.28, '#5a5a60'); p.rect(x + 0.565, y - 0.37, 0.085, 0.095, '#2f78c8'); p.rect(x + 0.58, y - 0.345, 0.055, 0.036, '#fbf3e2');
   });
 }
+/** Whether a tourist shop on this tile has a stall: every other lot, as on a chessboard, so never two next to each other (owner: "fewer of them"). */
+export const stallAt = (x: number, y: number): boolean => ((x + y) & 1) === 0;
 
-/** What stands along the front of a lot, `w` tiles wide, at sprite bottom. `big`: this lot has the bus. */
-export function tourForecourt(p: Painter, w: number, v: number, open: boolean, big: boolean): void {
+/**
+ * Before a tourist shop `w` tiles wide. `first`: whether its first tile has a stall (stallAt); its next one then has not. A
+ * tile without one keeps its shop front clear: a bench, map boards, an ice-cream cart. One stall in three has balloons.
+ */
+export function tourForecourt(p: Painter, w: number, v: number, open: boolean, big: boolean, first: boolean): void {
   p.at(0.005, () => p.paving(0.005, 0.86, w - 0.01, 0.125, '#d9c7a0', 0.12));
-  if (v % 3 !== 1) for (let i = 0; i < w; i++) bunting(p, i + 0.03, i + 0.97, 0.978);
   for (let i = 0; i < w; i++) {
-    const k = (v + i * 2) % 6, col = AWNINGS[(v + i) % 5];
-    if (k === 0 || k === 3) { stall(p, i + 0.02, 0.965, 0.55, col, open, v + i); if (open) { balloons(p, i + 0.56, 0.58, k ? 5 : 3, v); snap(p, i + 0.66, 0.97, v + 2); p.crowd(i + 0.74, i + 0.98, 0.93, 0.98, 3, v + 4); } }
-    else if (k === 1) { stall(p, i + 0.43, 0.965, 0.55, col, open, v + 3); if (open) p.crowd(i + 0.04, i + 0.4, 0.93, 0.98, 5, v + 1); }
-    else if (k === 2) { stall(p, i + 0.03, 0.965, 0.45, col, open, v); stall(p, i + 0.52, 0.965, 0.45, AWNINGS[(v + i + 2) % 5], open, v + 2); if (open) { snap(p, i + 0.5, 0.985, v + 8); p.crowd(i + 0.1, i + 0.9, 0.975, 0.985, 4, v); } }
-    else if (k === 4) { p.board(i + 0.12, 0.955, '#2f78c8'); p.board(i + 0.2, 0.955, '#2f78c8'); if (open) { p.crowd(i + 0.28, i + 0.5, 0.93, 0.975, 3, v + 6); stall(p, i + 0.52, 0.965, 0.45, col, open, v); } }
-    else { p.bench(i + 0.08, 0.955); if (open) { p.sit(i + 0.13, 0.937, 1, v); p.cart(i + 0.36, 0.96, col, 'ice', v); balloons(p, i + 0.49, 0.86, 1, v + 1); snap(p, i + 0.75, 0.975, v + 5); p.crowd(i + 0.8, i + 0.98, 0.93, 0.98, 2, v); } }
+    const k = (v + i * 2) % 3, col = AWNINGS[(v + i) % 5];
+    if ((i & 1) === (first ? 0 : 1)) {
+      bunting(p, i + 0.03, i + 0.97, 0.978);
+      if (k === 0) { stall(p, i + 0.02, 0.965, 0.55, col, open, v + i); if (open) { balloons(p, i + 0.56, 0.58, 3, v); snap(p, i + 0.66, 0.97, v + 2); p.crowd(i + 0.74, i + 0.98, 0.93, 0.98, 3, v + 4); } }
+      else if (k === 1) { stall(p, i + 0.43, 0.965, 0.55, col, open, v + 3); if (open) p.crowd(i + 0.04, i + 0.4, 0.93, 0.98, 5, v + 1); }
+      else { p.board(i + 0.12, 0.955, '#2f78c8'); p.board(i + 0.2, 0.955, '#2f78c8'); stall(p, i + 0.52, 0.965, 0.45, col, open, v); if (open) p.crowd(i + 0.28, i + 0.5, 0.93, 0.975, 3, v + 6); }
+    } else if (k === 0) { p.bench(i + 0.08, 0.955); if (open) { p.sit(i + 0.13, 0.937, 1, v); snap(p, i + 0.7, 0.975, v + 5); } }
+    else if (k === 1) { p.board(i + 0.12, 0.955, '#2f78c8'); p.board(i + 0.2, 0.955, '#2f78c8'); if (open) p.crowd(i + 0.3, i + 0.6, 0.93, 0.98, 3, v + 6); }
+    else if (open) { p.cart(i + 0.14, 0.96, col, 'ice', v); p.crowd(i + 0.55, i + 0.9, 0.93, 0.98, 3, v); }
   }
   if (big && open) bus(p, 0.14, 0.99, true);
 }

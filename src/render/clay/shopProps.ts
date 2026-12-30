@@ -14,7 +14,7 @@ import { feelLookAt } from './feelLook';
 import { withGarden } from './suburbProps';
 import { houseToScale } from './houseScale';
 import { dressLot, feelForecourt, type LotFeel } from './feelLots';
-import { hotel, HOTELS, tourForecourt } from './tourProps';
+import { hotel, HOTELS, stallAt, tourForecourt } from './tourProps';
 import { neonLines, paintOver, shade, Painter, type Neon } from './propKit';
 
 /** Dressings per design (each with its own garden plan too). */
@@ -208,16 +208,19 @@ function truckAt(world: World, i: number): number {
   return x % 5 === pick % 5 && y % 4 === Math.floor(pick / 5) ? (bx + by * 2) % TRUCKS.length : -1;
 }
 
+/** Whether the tourist shop on tile `i`, or `down` rows below it (a merged lot's front), has a stall. */
+const stallOn = (world: World, i: number, down = 0): boolean => { const W = world.grid.width; return stallAt(i % W, Math.floor(i / W) + down); };
+
 /** 0, or a number that changes with what drawMergedFront draws there. */
 export const mergedFrontCode = (world: World, i: number): number => { const f = world.layers.zone[i] === ZONE_C ? feelLookAt(world, i) : null; return f === 'hipster' ? 1 : f === 'nightlife' ? (awakeAt(i) ? 2 : 3) : f === 'bougie' ? 4 : f === 'gentrified' ? 5 : f === 'tourist' ? (openAt(f, i) ? 6 : 7) : 0; };
 
 const fronts = new Map<string, { canvas: HTMLCanvasElement; w: number }>();
-/** The front of the merged lot (anchor `i`, `w` tiles wide), drawn over its picture: (sx, sy) the top-left of its front row, `T` px a tile. */
-export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: number, w: number, sx: number, sy: number, T: number): void {
+/** The front of the merged lot (anchor `i`, `w` × `h` tiles), drawn over its picture: (sx, sy) the top-left of its front row, `T` px a tile. */
+export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: number, w: number, sx: number, sy: number, T: number, h: number): void {
   if (T < 12 || world.layers.zone[i] !== ZONE_C || world.layers.abandoned[i] !== 0) return;
   const feel = feelLookAt(world, i);
   if (feel !== 'nightlife' && feel !== 'hipster' && feel !== 'tourist' && !isLotFeel(feel)) return;
-  const v = shopVariant(i), awake = openAt(feel, i), px = T <= 60 ? 64 : 128, key = `${feel}/${w}/${v}/${awake}/${px}`;
+  const v = shopVariant(i), awake = openAt(feel, i), px = T <= 60 ? 64 : 128, stalls = feel === 'tourist' && stallOn(world, i, h - 1), key = `${feel}/${w}/${v}/${awake}/${px}/${stalls}`;
   let f = fronts.get(key);
   if (!f) {
     const canvas = document.createElement('canvas');
@@ -226,7 +229,7 @@ export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: 
     if (!c) return;
     c.setTransform(px, 0, 0, px, 0, px * 0.1);
     const p = new Painter(c, px);
-    if (isLotFeel(feel)) feelForecourt(p, w, feel, v, 0.9); else if (feel === 'tourist') tourForecourt(p, w, v, awake, false); else forecourt(p, w, feel, v, awake, -1, 0.9);
+    if (isLotFeel(feel)) feelForecourt(p, w, feel, v, 0.9); else if (feel === 'tourist') tourForecourt(p, w, v, awake, false, stalls); else forecourt(p, w, feel, v, awake, -1, 0.9);
     p.paint();
     fronts.set(key, f = { canvas, w });
   }
@@ -243,12 +246,12 @@ export function withShopProps(world: World, i: number, clay: ClaySprite | undefi
   if (isLotFeel(feel)) return withLotFeel(i, clay, feel, shop);
   if ((!shop && !HIP.has(clay.id)) || (feel !== 'nightlife' && feel !== 'hipster' && feel !== 'tourist') || (feel !== 'hipster' && !shop)) return clay;
   const v = shopVariant(i), awake = openAt(feel, i), front = shop && !FULL.has(clay.id), truck = front ? truckAt(world, i) : -1;
-  const key = `${clay.id}/${feel}-${v}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
+  const stalls = feel === 'tourist' && front && stallOn(world, i), key = `${clay.id}/${feel}-${v}${stalls ? 's' : ''}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
   if (had) return had;
   // Shops are painted on their bare picture: the usual lot's street trees would hide the front.
   const picture = shop ? clay.image : dressedPicture(clay, v);
   const s = picture && paintOver(clay, key.slice(clay.id.length + 1), picture, (p) => {
-    if (feel === 'tourist') { if (HOTELS[clay.id]) hotel(p, clay, v); if (front) tourForecourt(p, 1, v, awake, truck >= 0); return; }
+    if (feel === 'tourist') { if (HOTELS[clay.id]) hotel(p, clay, v); if (front) tourForecourt(p, 1, v, awake, truck >= 0, stalls); return; }
     if (feel === 'nightlife') dressNight(p, clay, v, awake); else dressHipster(p, clay, v);
     if (front) forecourt(p, 1, feel, v, awake, truck);
     else if (shop && clay.id !== 'com-2-d') p.lights(0.03, 0.97, 0.972, BULBS[feel], awake);

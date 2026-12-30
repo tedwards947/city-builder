@@ -29,6 +29,9 @@ interface Look { share: number; designs: Readonly<Record<string, readonly string
 /** 0 to 9 for a tile: the same number is never nearer than three tiles off, and 0, 4 and 8 are never side by side or back to back. */
 const mixAt = (world: World, i: number): number => { const W = world.grid.width, x = i % W; return (x + 3 * ((i - x) / W)) % 10; };
 
+/** A tourist strip's hotels (tourProps.ts HOTELS): one in five of the shops that take the look (owner: "fewer, about 1 in 5"). */
+const HOTEL = 'hotel', HOTEL_IDS = ['com-3-c', 'com-3-g', 'com-3-c-wealthy'];
+
 const DETACHED = ['res-1', 'res-1-b', 'res-1-c', 'res-1-d', 'res-1-e'];
 
 /** By zone and level; 'house' is a suburb's nicer house. Clay sprite ids. A feel not here changes no buildings (yet). */
@@ -78,11 +81,12 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     house: DETACHED,
     'com-1': ['com-1-b', 'com-1-c'],
   } },
-  // Mostly the same shops as anywhere, and three kinds of hotel (tourProps.ts HOTELS).
-  tourist: { share: STREET, designs: {
+  // Mostly the same shops as anywhere, and one in five a hotel of three kinds. Two the same are five apart in the list, which
+  // never puts them side by side, corner to corner or straight across a street of one or two tiles.
+  tourist: { share: STREET, mix: true, designs: {
     'com-1': ['com-1-b', 'com-1-c', 'com-1-e'],
     'com-2': ['com-2-b', 'com-2-c', 'com-2-e'],
-    'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-e', 'com-3-c', 'com-3-g', 'com-3-c-wealthy'],
+    'com-3': [HOTEL, 'com-3', 'com-3-d', 'com-3-j', 'com-3-e', HOTEL, 'com-3', 'com-3-d', 'com-3-j', 'com-3-e'],
   } },
 };
 const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb'), NIGHTLIFE = FEELS.indexOf('nightlife'), HIPSTER = FEELS.indexOf('hipster'), TOURIST = FEELS.indexOf('tourist');
@@ -188,5 +192,7 @@ export const feelLookVersion = (world: World): number => states.get(world)?.vers
 export function feelDesigns(world: World, i: number): readonly string[] | undefined {
   const look = lookOf(world, i);
   const list = look ? designsAt(world, i, look) : undefined;
-  return list && list.length === 10 && BY_FEEL[look]!.mix ? [list[mixAt(world, i)]] : list;
+  if (!list || list.length !== 10 || !BY_FEEL[look]!.mix) return list;
+  const id = list[mixAt(world, i)];
+  return id === HOTEL ? HOTEL_IDS : [id];
 }

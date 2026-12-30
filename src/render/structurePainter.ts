@@ -176,7 +176,7 @@ export function makeStructurePainter(deps: StructureDeps): ChunkPainter {
           if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, ts, 1, low, v, true);
           else drawPairLot(ctx, shape, variant, abandoned, sx, sy, ts, 1, v, true);
           const { w, h } = LOT_SIZE[shape];
-          drawMergedFront(ctx, world, la, w, sx, sy + (h - 1) * ts, ts);
+          drawMergedFront(ctx, world, la, w, sx, sy + (h - 1) * ts, ts, h);
           return;
         }
         if (!ring) return;
