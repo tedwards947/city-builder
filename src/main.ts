@@ -135,7 +135,7 @@ import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
 import { awardMonument, openVillage } from './sim/gamesVenues';
-import { DEBUG, ANNEX, DISTRICTS } from './debug';
+import { DEBUG, ANNEX, DISTRICTS, PLACES } from './debug';
 import { startAnnex, ownWholeMap, plots as annexPlots, plotAt, buyPlot, ownedMask, firstPlotAffordable } from './sim/annex';
 import { shapeTiles } from './render/clay/bigBuildings';
 import { LandOverlay } from './render/landOverlay';
@@ -239,13 +239,13 @@ const state = {
 
 // Named districts (sim/districts.ts): on for every city (owner 2026-12-24). BALANCE.districts.enabled stays off for the lab, the tests
 // and the golden city; ?districts=off is the one switch that backs it out (a save's districts are kept and show again without it).
-// Suburbs' growth rule (sim/suburbs.ts): a prototype, on with ?debug=true only.
-if (DEBUG) Object.assign(BALANCE.suburbs, { enabled: true });
-// Detached houses nearer their true size (render/clay/houseScale.ts), with ?debug=true only: 80%, and in
+// Suburbs' growth rule (sim/suburbs.ts): a prototype, on with PLACES (debug.ts) only.
+if (PLACES) Object.assign(BALANCE.suburbs, { enabled: true });
+// Detached houses nearer their true size (render/clay/houseScale.ts), with PLACES (debug.ts) only: 80%, and in
 // suburbs the wide ones at two thirds (render/clay/wideHouses.ts).
-if (DEBUG) setHouseScale(0.8);
-// How neighbourhoods change over the years (sim/peopleChange.ts): with the people, ?debug=true only; ?change=off leaves it out.
-if (DEBUG && new URLSearchParams(location.search).get('change') !== 'off') PEOPLE_CHANGE.enabled = true;
+if (PLACES) setHouseScale(0.8);
+// How neighbourhoods change over the years (sim/peopleChange.ts): with the people, PLACES (debug.ts) only; ?change=off leaves it out.
+if (PLACES && new URLSearchParams(location.search).get('change') !== 'off') PEOPLE_CHANGE.enabled = true;
 if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts): every new city starts on one plot (owner 2026-12-24). BALANCE.annex.enabled stays off for the lab, the tests
 // and the golden city; the game turns it on here. ?annex=off leaves it off (debugging). A city keeps the plots it has either way.
@@ -637,7 +637,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   state.history   = new CommandHistory(world);
   // Systems carry per-game state, so every new or loaded world gets a fresh set.
   const sim = createSystems();
-  if (DEBUG) sim.systems.push(new PeopleSystem());   // who lives where (sim/people.ts): nothing in the simulation reads it
+  if (PLACES) sim.systems.push(new PeopleSystem());   // who lives where (sim/people.ts): nothing in the simulation reads it
   state.transit = sim.transit;
   state.sim = sim;
   state.seenChanges = 0;
@@ -648,7 +648,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   sim.transit.recompute(world);
   // A city saved while paused may hold coverage from before its last edits.
   refreshCoverage(world, sim);
-  if (DEBUG) settlePeople(world);   // so a city that loads paused shows its people too
+  if (PLACES) settlePeople(world);   // so a city that loads paused shows its people too
   state.scheduler = new Scheduler(world, sim.systems);
   // A tick's work is spread over the frames before the next one (sim/Scheduler.ts); an edit, an undo or a save
   // finishes the tick in hand first. ?spread=off runs each tick in one frame, as before, to compare.
@@ -1036,7 +1036,7 @@ const marathon = createMarathonDrawing({
 const drawing = marathon.mode;
 // Focus markers (sim/markers.ts), ?debug=true only: the Focus tool and the bulldozer edit them,
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
-const peopleKey = DEBUG ? new PeopleKey(document.getElementById('game')!.parentElement!, () => wakeLoop()) : null;
+const peopleKey = PLACES ? new PeopleKey(document.getElementById('game')!.parentElement!, () => wakeLoop()) : null;
 const markerPanel = DEBUG ? new MarkerPanel({
   getWorld: () => state.world,
   getHistory: () => { dropAim(); return state.history; },
@@ -1708,8 +1708,8 @@ const debtWatch = newDebtWatch();
 // ── How often to draw (frameGovernor.ts) ─────────────────────────────────────
 const governor = new FrameGovernor();
 // Day and night (render/daylight.ts): ?debug=true until the owner has played it.
-enableDaylight(DEBUG);
-if (DEBUG) startDaylightAt(DAY_SECONDS - DUSK_SECONDS - 60);   // PREVIEW BRANCH ONLY: a minute of play before sunset, so the owner sees it
+enableDaylight(PLACES);
+if (PLACES) startDaylightAt(DAY_SECONDS - DUSK_SECONDS - 60);   // PREVIEW BRANCH ONLY: a minute of play before sunset, so the owner sees it
 if (DEBUG) mountDaylightDebug(() => { governor.poke(performance.now()); wakeLoop(); });
 /** The light in steps fine enough not to be seen: a map at rest is drawn again only when it has moved one. */
 function lightStep(): number {

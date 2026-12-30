@@ -940,6 +940,34 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "right": 113,
     "bottom": 109
   },
+  "res-3-k": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "res-3-l": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "res-3-m": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
+  "res-3-n": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 113,
+    "bottom": 109
+  },
   "res-3-loft": {
     "w": 128,
     "h": 128,
@@ -959,6 +987,34 @@ export const CLAY_SPRITE_DATA: Record<string, ClaySpriteMeta> = {
     "h": 128,
     "left": 13,
     "right": 113,
+    "bottom": 109
+  },
+  "res-3-dorm-b": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 112,
+    "bottom": 109
+  },
+  "res-3-dorm-c": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 112,
+    "bottom": 109
+  },
+  "res-3-dorm": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 112,
+    "bottom": 109
+  },
+  "res-3-greek": {
+    "w": 128,
+    "h": 128,
+    "left": 13,
+    "right": 112,
     "bottom": 109
   },
   "res-3-stack": {
