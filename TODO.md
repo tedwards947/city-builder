@@ -202,6 +202,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 13. **Splitting `main.ts`: what is left** (after the Herculean Games; about 2,230 lines now). _Done before them:_ the browser smoke run (#1115), `app/cityScope` (#1116), the big events' UI by registration (#1117), `app/marathonDrawing` (#1118). _Left, in order, moving code as it is into `src/app/`, each proven by the smoke run:_ map previews and price tags (pure, with unit tests; M), debug buttons (S), the HUD update (M), the Land view (S), panes and keyboard (M), saves, title, start-up and `startGame` (L, last). Watch for: `startGame` runs at import, before the input and toolbar exist; listener order and capture flags; the frame loop's order. Leave the pre-draw loop sequence and the boot, leave-save and crash paths as they are.
 
 - ~~**Two-tab saves, follow-ups from #1182's review**~~ done: a closed tab's copy that can no longer go back is kept in a free save slot, with a message (only when its city's clock is ahead of the saved one's); the practice town's slot is read before its first write.
+- **Closed tab's city, low and left** (CITY-ONCALL on #1194): a tab that loads an older city on purpose and is then killed while visible gets the newer city back in a free slot with "A city was not saved", though it had been saved. Nothing is overwritten.
 
 
 ## ENGINEER 3
