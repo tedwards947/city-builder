@@ -49,7 +49,10 @@ A place is a suburb only if there is **room** (at least a third of the land near
 - Tension between groups (noise, rising rents) is for later.
 
 ## Nightlife (owner, 2026-12-30)
-On the street: a line outside a club, neon, bars, food trucks, and some ambient noise when you zoom in. A dusk glow over nightlife areas is being tried; a real night mode would be its own feature.
+On the street: a line outside a club, neon, bars, food trucks, and some ambient noise when you zoom in. By day it's a quiet bar street; at night it comes alive.
+
+## Day and night (owner, 2026-12-30)
+A slow day and night over the whole city, on its own clock: about 10 real minutes of day and 3 of night, whatever the game's date and speed. It stops when paused, the sim never reads it and saves don't hold it. A switch in the menu turns it off (always day).
 
 ## Later
 - **Trouble on busy nights:** nightlife brings a little more crime, and a police station nearby handles it. It comes from the late crowds, never from who lives there. Agreed, but after the first version.
