@@ -6,6 +6,7 @@ import { PlaceBuildingCommand } from './PlaceBuildingCommand';
 import { requestBuilding, takeBackReward } from '../sim/requests';
 import { roadSnapshot, cutOffSince, type RoadSnapshot, type CutOffBuilding } from '../sim/roadCutoff';
 import { heldTiles } from '../sim/bigEvents';
+import { cruiseLoopBroken } from '../sim/cruise';
 import { serialize } from '../persistence/Serializer';
 import type { WorldSnapshot } from '../persistence/SaveFormat';
 import { ROAD_NONE, BUILDING_NONE, BUILDING_VILLAGE } from '../sim/constants';
@@ -24,7 +25,8 @@ function heldNow(world: World): Held | null {
 /** Whether a held road is no longer a road, or a held building no longer that building. */
 function heldBroken(world: World, held: Held): boolean {
   const L = world.layers;
-  return held.some((h) => (h.road !== ROAD_NONE && L.roadClass[h.i] === ROAD_NONE) || (h.building !== BUILDING_NONE && L.building[h.i] !== h.building));
+  return held.some((h) => (h.road !== ROAD_NONE && L.roadClass[h.i] === ROAD_NONE) || (h.building !== BUILDING_NONE && L.building[h.i] !== h.building))
+    || cruiseLoopBroken(world);   // the car cruise's loop must also stay streets and avenues (no highway, no track across)
 }
 
 /**
