@@ -35,7 +35,7 @@ import { LateDraws, OVER_LOTS, drawAround, type Rect } from './lateDraws';
 import { daylight } from './daylight';
 import { drawNightShade } from './nightShade';
 import { NightLights } from './nightLights';
-import { CAR_LIGHTS_FROM, type CarLights } from './carLights';
+import { CAR_LIGHTS_FROM, CAR_LIGHTS_ON, type CarLights } from './carLights';
 import { noteFreewayCars } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
@@ -492,7 +492,7 @@ export class CanvasRenderer {
     this._cruise = underground || this._race ? null : cruiseToDraw(world, now, gameClock(now, this._speed), this._speed > 0, Math.ceil(ts), () => ctx.getTransform().a || 1);
     this._underground = underground;
     this.nightLights.cars.count = 0;
-    this._carLights = ts > CAR_LIGHTS_FROM && options.night !== false && overlay === 'none' && !underground && daylight().dark > 0.35 ? this.nightLights.cars : null;
+    this._carLights = CAR_LIGHTS_ON && ts > CAR_LIGHTS_FROM && options.night !== false && overlay === 'none' && !underground && daylight().dark > 0.35 ? this.nightLights.cars : null;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
     // it) and its trains; then, in the underground view, the dimmed surface, subway track and its trains.
