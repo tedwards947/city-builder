@@ -53,11 +53,10 @@ export const CARS={
 /** What drives about: each shape in two or three paints. */
 export const LOOKS=[['fins','#19b5b0','#fff6e2'],['open','#e0362f'],['rod','#f07a22','#fff6e2'],['woodie','#2f7a55'],['fins','#f2719a','#fff6e2'],['round','#f6e8c2','#d23a30'],['pickup','#e9b92c'],['open','#3f93dc'],['fins','#f4c430','#fff6e2'],['round','#fff3da','#2f79c2'],['woodie','#b8392f'],['pickup','#35a88a'],['rod','#7a48c0','#fff6e2']];
 export const car=(g,k,x,z,rot)=>{const[n,...c]=LOOKS[k%LOOKS.length];g.at(x,z,rot,()=>CARS[n](g,...c))};
-/** A sheet of every look in 16 headings, `cell` tiles apart: row = look, column = heading clockwise from east. */
-export const HEADS=16,CELL=.625;
-export const sheet=(list=LOOKS.map((_,k)=>k))=>{const g=new G;list.forEach((k,r)=>{for(let h=0;h<HEADS;h++)car(g,k,(h+.5)*CELL*17,(r+.56)*CELL*17,h/HEADS*Math.PI*2)});return g};
-
-/** The lowrider in the same headings, its nose up by 0 to LIFT degrees: one row a step. It tips about its back wheels, which stay down. */
-export const LIFTS=9,LIFT=32;
-export const lowSheet=()=>{const g=new G;for(let r=0;r<LIFTS;r++){const t=new G,a=r/(LIFTS-1)*LIFT*Math.PI/180,C=Math.cos(a),S=Math.sin(a),px=-1.75,py=.4;CARS.low(t);
-  for(let h=0;h<HEADS;h++){const q=h/HEADS*Math.PI*2,c=Math.cos(q),s=Math.sin(q),ox=(h+.5)*CELL*17,oz=(r+.58)*CELL*17;for(let i=0;i<t.p.length;i+=3){const x=t.p[i]-px,y=t.p[i+1]-py,X=px+x*C-y*S,Y=py+x*S+y*C,Z=t.p[i+2],nx=t.n[i]*C-t.n[i+1]*S,ny=t.n[i]*S+t.n[i+1]*C,nz=t.n[i+2];g.p.push(ox+c*X-s*Z,Y,oz+s*X+c*Z);g.n.push(c*nx-s*nz,ny,s*nx+c*nz);g.c.push(t.c[i],t.c[i+1],t.c[i+2])}g.t.push(...t.t)}}return g};
+/** The cruise's atlas: cells CELL tiles wide, 16 headings a row, clockwise from east. */
+export const HEADS=16,CELL=.625,LIFTS=8,LIFT=32,ROWS=LOOKS.length+2;
+/** A row for each look; the lowrider level, all headings; then its nose coming up in LIFTS steps to LIFT degrees, heading east
+ *  and then west (it hops nowhere else). It tips about its back wheels, which stay down. */
+export const atlas=()=>{const g=new G,at=(c,r)=>[(c+.5)*CELL*17,(r+.56)*CELL*17];LOOKS.forEach((_,r)=>{for(let h=0;h<HEADS;h++)car(g,r,...at(h,r),h/HEADS*Math.PI*2)});
+  const t=new G;CARS.low(t);const low=(c,r,q,a)=>{const C=Math.cos(a),S=Math.sin(a),px=-1.75,py=.4,k=Math.cos(q),s=Math.sin(q),[ox,oz]=at(c,r);for(let i=0;i<t.p.length;i+=3){const x=t.p[i]-px,y=t.p[i+1]-py,X=px+x*C-y*S,Y=py+x*S+y*C,Z=t.p[i+2],nx=t.n[i]*C-t.n[i+1]*S,ny=t.n[i]*S+t.n[i+1]*C,nz=t.n[i+2];g.p.push(ox+k*X-s*Z,Y,oz+s*X+k*Z);g.n.push(k*nx-s*nz,ny,s*nx+k*nz);g.c.push(t.c[i],t.c[i+1],t.c[i+2])}g.t.push(...t.t)};
+  for(let h=0;h<HEADS;h++)low(h,LOOKS.length,h/HEADS*Math.PI*2,0);for(let d=0;d<2;d++)for(let v=1;v<=LIFTS;v++)low(d*LIFTS+v-1,LOOKS.length+1,d*Math.PI,v/LIFTS*LIFT*Math.PI/180);return g};
