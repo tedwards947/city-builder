@@ -9,6 +9,12 @@ import { t } from '../i18n';
 
 const cap = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
+/** On a touch screen Inspect's pane reaches down over the key's place, unless it sits at the top. It names the feel itself, so the key steps aside. */
+export function underInspect(): boolean {
+  const pane = document.body.classList.contains('hud-touch') ? document.getElementById('tile-info') : null;
+  return pane !== null && !pane.classList.contains('hidden') && pane.dataset.anchor !== 'top';
+}
+
 export class PeopleKey {
   private readonly el = document.createElement('div');
   private shown = '';
@@ -22,7 +28,7 @@ export class PeopleKey {
   }
 
   update(world: World, open: boolean): void {
-    const on = open && peopleViewOn(world), mode = PEOPLE_VIEW.mode, empty = on && mode === 'feel' && feelClusters(world).length === 0;
+    const on = open && peopleViewOn(world) && !underInspect(), mode = PEOPLE_VIEW.mode, empty = on && mode === 'feel' && feelClusters(world).length === 0;
     const key = on ? `${mode}|${empty}|${t('ui.people.modeFeel')}|${legendPlace.lift}|${legendPlace.clear}` : '';
     if (key === this.shown) return;
     this.shown = key;
