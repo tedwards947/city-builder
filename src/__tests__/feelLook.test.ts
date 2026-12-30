@@ -67,7 +67,7 @@ describe('designs by feel', () => {
     expect(feelLookVersion(w)).toBe(changed);          // and then holds
   });
 
-  it('a rebuilt lot chooses at once; a merged lot has no look', () => {
+  it('a rebuilt lot chooses at once; a merged shop keeps its building and takes the feel for its front only', () => {
     const w = block(0), L = w.layers;
     updateFeelLooks(w, () => {});
     paintFeel(w, NIGHT);
@@ -78,7 +78,13 @@ describe('designs by feel', () => {
     expect(shops.filter((i) => feelLookAt(w, i)).length / shops.length).toBeGreaterThan(0.6);
     expect(lots.slice(400).some((i) => feelLookAt(w, i))).toBe(false);
     for (const i of shops) L.lot[i] = 1;
+    const homes = lots.slice(0, 400).filter((i) => L.zone[i] === ZONE_R);
+    for (const i of homes) L.lot[i] = 1;
     days(w, 2);
+    expect(shops.filter((i) => feelLookAt(w, i) === 'nightlife').length / shops.length).toBeGreaterThan(0.6);
+    expect([...shops, ...homes].some((i) => feelDesigns(w, i))).toBe(false);
+    expect(homes.some((i) => feelLookAt(w, i))).toBe(false);
+    paintFeel(w, FEELS.indexOf('bougie')); days(w, 45);   // a feel with nothing to stand on a merged lot's front
     expect(shops.some((i) => feelLookAt(w, i))).toBe(false);
   });
 

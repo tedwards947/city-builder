@@ -261,10 +261,10 @@ function roofOf(s: ClaySprite): number {
 
 /** The sprite to draw on tile `i` instead of `clay`: the same building, with what its street gives it. `clay` itself where that is nothing. */
 export function withShopProps(world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined {
-  if (!clay || !(clay.id.startsWith('com-') || HIP.has(clay.id)) || world.layers.abandoned[i] !== 0) return clay;
-  const feel = feelLookAt(world, i);
+  const feel = clay ? feelLookAt(world, i) : null;
+  if (!clay || !feel || world.layers.abandoned[i] !== 0) return clay;
   const shop = clay.id.startsWith('com-');
-  if (!isShopFeel(feel) || (feel !== 'hipster' && !shop)) return clay;
+  if ((!shop && !HIP.has(clay.id)) || !isShopFeel(feel) || (feel !== 'hipster' && !shop)) return clay;
   const v = shopVariant(i), awake = openAt(feel, i), front = shop && !FULL.has(clay.id), truck = front ? truckAt(world, i) : -1;
   const top = feel === 'food' && v % 2 === 0 ? `e${Math.floor(lotDraw(i, 1306) * 4)}` : '';
   const key = `${clay.id}/${feel}-${v}${truck < 0 ? '' : `t${truck}`}${top}${awake ? '' : 'z'}`, had = made.get(key);
