@@ -5,6 +5,7 @@ import { CYCLE_SECONDS, DAY_SECONDS, DUSK_SECONDS } from '../render/daylight';
 import { draw, eveningTime, EVENING_SECONDS, lightHours } from '../render/nightClock';
 import { chunkLights, lightsSignature, type Placed } from '../render/nightChunk';
 import { nightDesign } from '../render/clay/nightDesigns';
+import { landmarkGlow, LANDMARKS_LIT } from '../render/clay/landmarkGlow';
 import { shopGlow } from '../render/clay/shopGlow';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 
@@ -93,5 +94,30 @@ describe("a nightlife shop's lights", () => {
     for (const id of ['com-3-g', 'com-3-g/2', 'res-3-b/hipster-1', 'res-1/2/0/0.8']) expect(shopGlow(id, () => false), id).toBeNull();
     expect(shopGlow('com-2-d/nightlife-1', () => false)!.lit).toBeNull();
     expect(shopGlow('com-3-g/nightlife-0', () => true)!.lit).toBeNull();
+  });
+});
+
+describe('whole windows', () => {
+  it('lights a broken shop front as one, and leaves no broken panes on a shop', () => {
+    for (const id of Object.keys(CLAY_SPRITE_DATA).filter((q) => q.startsWith('com-'))) {
+      const d = nightDesign(id)!;
+      expect(d.panes.every((p) => p.length === 1), id).toBe(true);
+      expect(d.front === null, id).toBe(d.frontFrom === d.panes.length);
+    }
+    expect(nightDesign('com-3-e')!.front).not.toBeNull();
+    expect(nightDesign('com-2-d')!.front).toBeNull();
+  });
+
+  it('switches a shop front on and off all at once', () => {
+    const l = chunkLights(world(), 0, 0, [{ ...tower(5, 6), id: 'com-3-e' }], false), d = nightDesign('com-3-e')!;
+    const slices = [...l.pane.keys()].filter((q) => l.item[q] >= 0 && l.pane[q] >= d.frontFrom);
+    expect(slices.length).toBe(d.panes.length - d.frontFrom);
+    expect(new Set(slices.map((q) => `${l.on[q]}-${l.off[q]}`)).size).toBe(1);
+  });
+
+  it('knows the art of every special light, and leaves the film studio nearly dark', () => {
+    for (const id of LANDMARKS_LIT) expect(landmarkGlow(id, 5), id).not.toBeNull();
+    expect(landmarkGlow('landmarks/uniformal-studios', 6)).toBeNull();
+    expect(nightDesign('landmarks/uniformal-studios')!.share).toBeLessThan(0.15);
   });
 });

@@ -57,6 +57,8 @@ function panesOf(id) {
   const m = META[id], { w, h, rgba } = readPng(at(`public/sprites/clay/${id}.png`)), fix = FIX.filter(([q]) => q.test(id)).reduce((a, [, f]) => ({ ...a, ...f }), {});
   const wide = m.right - m.left + 1, on = new Uint8Array(w * h), panes = [];
   for (const [x, y, cols, rows, dx, dy, pw, ph] of fix.grid ?? []) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) panes.push([[Math.round(x + i * dx), Math.round(y + j * dy), Math.round(pw), Math.round(ph)]]);
+  for (const [x, y, w, h] of fix.arches ?? []) panes.push([[x, y + 9, w, h - 9], ...Array.from({ length: 9 }, (_, k) => { const n = Math.round(w / 2 * (1 - Math.sqrt(1 - ((8.5 - k) / 9.5) ** 2))); return [x + n, y + k, w - 2 * n, 1]; })]);
+  if (fix.fins) { const [x, y, pitch, per, n, rows, dy, pw, ph] = fix.fins; for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) panes.push(Array.from({ length: per }, (_, k) => [Math.round(x + (i * per + k) * pitch), Math.round(y + j * dy), pw, ph])); }
   if (fix.grid && !fix.only) return panes;
   const whole = [Math.ceil(fix.x?.[0] ?? m.left + wide * 0.04), Math.max(0, fix.top ?? 0), Math.floor(fix.x?.[1] ?? m.right - wide * 0.04), Math.min(h - 1, fix.floor ?? m.bottom - 17)];
   for (const [x0, y0, x1, y1, kind = 'glass'] of fix.only ?? [whole]) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {

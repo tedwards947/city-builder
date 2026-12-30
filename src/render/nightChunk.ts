@@ -19,9 +19,10 @@ import { hasWildTree, mergedLotDrawnAt, mergedLotVibe, tileSprite } from './stru
 import { drawnRoadAt } from './drawnRoads';
 import { FREEWAY_LIFT } from './freewayArt';
 import { draw, lightHours } from './nightClock';
+import { landmarkGlow } from './clay/landmarkGlow';
 import { streetAt } from './streetProps';
 import { peopleMap } from '../sim/people';
-import { CUT, GLOW_SIDE, GLOW_UP, mergedGlow, shopGlow, swagGlow, type ShopGlow } from './clay/shopGlow';
+import { CUT, mergedGlow, shopGlow, swagGlow, type ShopGlow } from './clay/shopGlow';
 
 /** The plot is drawn a little shorter than it is wide (ClaySprites). */
 const PLOT_ASPECT = 0.905;
@@ -140,7 +141,8 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     if (!d || !m) continue;
     const plot = m.right - m.left + 1, kx = s.side / plot, ky = kx / PLOT_ASPECT, px = s.x - m.left * kx, py = s.y - (m.bottom + 1) * ky + s.side;
     const X = (v: number): number => px + v * kx, Y = (v: number): number => py + v * ky;
-    if (!s.dark && s.glow) lightFront(s, s.glow);
+    const glow = s.glow ?? landmarkGlow(s.id, s.side);
+    if (!s.dark && glow) lightFront(s, glow);
     const panes = s.panes ?? d.panes;
     if (!s.dark && panes.length) {
       const at = items.length, trees = s.sprite ? gardenTrees(s.sprite, s.variant ?? 0) : [];
@@ -149,11 +151,13 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
         const [a, b, w, h] = panes[n][0], gf = s.panes !== undefined || d.ground[n] === 1;
         // Lit rooms gather on the same floors, so a front is not an even sprinkle.
         const floor = d.use === 'home' ? 1 : 0.35 + 1.3 * draw(s.seed, 5000 + Math.round(b / 5));
-        if (draw(s.seed, n) >= (gf ? d.groundShare : d.share * floor)) continue;
+        // (A shop front is one light, but for the slices behind a tree.)
+        const one = !s.panes && n >= d.frontFrom ? d.frontFrom : n;
+        if (draw(s.seed, one) >= (one < n || one === d.frontFrom ? 0.92 : gf ? d.groundShare : d.share * floor)) continue;
         const mx = X(a + w / 2), my = Y(b + h * 0.6);
         if (!inside(mx, my, 0.5) || covered(X(a + 1), my) || covered(X(a + w - 1), my)) continue;
         if (trees.some(([tx0, ty0, tx1, ty1]) => a + w > tx0 && a < tx1 && b + h > ty0 && b < ty1)) continue;
-        const use = gf && d.use === 'office' ? 'shop' : d.use, { on, off } = lightHours(d.small || s.panes ? 'house' : use, draw(s.seed + 7919, n), draw(s.seed + 104729, n));
+        const use = gf && d.use === 'office' ? 'shop' : d.use, { on, off } = lightHours(d.small || s.panes ? 'house' : use, draw(s.seed + 7919, one), draw(s.seed + 104729, one));
         const tone = d.use === 'home' ? Math.floor(draw(s.seed + 31, n) * 3) : use === 'shop' ? TONE_SHOP : TONE_OFFICE;
         lights.push({ item: at, pane: n, on, off, tone, draw: Math.floor(draw(s.seed + 1299709, n) * 255) });
         shown++;
@@ -161,7 +165,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
       if (shown) items.push(s);
       // The light it throws on its own ground: in front of it, so drawn after it hides what is behind.
       const front = s.y + s.side;
-      if (d.pool > 0 && !s.glow && inside(s.x + s.side / 2, front, s.side + 1)) {
+      if (d.pool > 0 && !glow?.pools.length && inside(s.x + s.side / 2, front, s.side + 1)) {
         ground.push({ x: s.x + s.side / 2 - ox, y: front - 0.16 - oy, rx: s.side * 0.55, ry: 0.42 + 0.06 * s.side, strength: d.pool, cool: d.use === 'office', layer: 'front' });
       }
       // From far out: the building's own glow, by how many of its windows are lit, as tall as it is.
@@ -194,12 +198,12 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   function addFront(s: { x: number; whole: boolean; seed: number }, y: number, g: ShopGlow): void {
     // (Its own chunk's only: pictures may reach over the edge.)
     if (s.x < ox || s.x >= ox + CHUNK_SIZE || y < oy || y >= oy + CHUNK_SIZE) return;
-    const n = Math.ceil((g.w + 2 * GLOW_SIDE) * CUT), cut = new Float32Array(n).fill(Infinity);
+    const n = Math.ceil((g.w + 2 * g.side) * CUT), cut = new Float32Array(n).fill(Infinity);
     let some = false, all = true;
     for (let c = 0; c < n; c++) {
-      const v = before[Math.floor((s.x - GLOW_SIDE + (c + 0.5) / CUT - left) * COLS)] - y;
+      const v = before[Math.floor((s.x - g.side + (c + 0.5) / CUT - left) * COLS)] - y;
       // (A few hundredths over the front edge do not show. In eighths, so that neighbouring columns are mostly drawn as one.)
-      if (v < 0.9) { cut[c] = Math.round(v * 8) / 8; some = true; if (v > -GLOW_UP) all = false; } else all = false;
+      if (v < g.down - 0.15) { cut[c] = Math.round(v * 8) / 8; some = true; if (v > -g.up) all = false; } else all = false;
     }
     if (!all) fronts.push({ x: s.x, y, whole: s.whole, seed: s.seed, glow: g, cut: some ? cut : null });
   }

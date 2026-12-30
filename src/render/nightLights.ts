@@ -17,10 +17,11 @@ import { TILE_SIZE } from './Projection';
 import { CLAY_SPRITE_DATA } from './clay/claySpriteData';
 import { clayArtEpoch, noteSprites } from './clay/ClaySprites';
 import { shapeBox } from './clay/bigBuildings';
+import { shopFront } from './clay/shopFront';
 import { nightDesign, TONES } from './clay/nightDesigns';
 import { chunkLights, lightsSignature, type ChunkLights, type Placed, type SoftLayer } from './nightChunk';
 import { eveningTime, EVENING_SECONDS } from './nightClock';
-import { CUT, freeGlows, glowPicture, GLOW_DOWN, GLOW_SIDE, GLOW_UP } from './clay/shopGlow';
+import { CUT, freeGlows, glowPicture } from './clay/shopGlow';
 import { awakeAt, nightStep } from './clay/shopProps';
 import { noteSettling } from './frameReport';
 
@@ -41,8 +42,8 @@ const WIDE = 4, FAR_TILE = 12;
 const SETTLE_MS = 120;
 /** The fade from the near look to the far one, px a tile. */
 const NEAR = 15, FAR = 7;
-/** Signs and bulbs show from this size on (px a tile); from further out their street's colour says it. */
-const FRONTS_FROM = 11;
+/** Glow pictures are looked at from this size on (px a tile); each has its own `from`. */
+const FRONTS_FROM = 4;
 
 interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number }
 /** One picture of windows: `at` is the second each of its chunks shows, `made` the list it was painted from. */
@@ -213,15 +214,15 @@ export class NightLights {
 
   /** Signs, bulbs and trucks, each lot's from the moment it wakes: sharp, so drawn straight to the screen. */
   private fronts(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, e: number, [cx0, cy0, cx1, cy1]: readonly number[], cols: number): void {
-    const was = ctx.globalAlpha, px = ts * (ctx.getTransform().a || 1), up = GLOW_UP, high = GLOW_UP + GLOW_DOWN;
+    const was = ctx.globalAlpha, px = ts * (ctx.getTransform().a || 1);
     ctx.imageSmoothingEnabled = true;
     const step = nightStep();
     let fresh = 1;   // pictures made this frame
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) for (const f of this.chunks.get(cy * cols + cx)?.lights?.fronts ?? []) {
-      const g = f.glow, on = 18 + (f.seed * 0.618 % 1) * 14, T = f.whole ? Math.ceil(ts) : ts;
+      const g = f.glow, up = g.up, high = g.up + g.down, on = 18 + (f.seed * 0.618 % 1) * 14, T = f.whole ? Math.ceil(ts) : ts;
       if (ts <= g.from || (g.feel === 'nightlife' ? !awakeAt(f.seed, step) : e < on || e > EVENING_SECONDS - 32 + on / 2)) continue;
-      const sx = Math.floor(camera.worldToScreenX(f.x * TILE_SIZE)), sy = Math.floor(camera.worldToScreenY(f.y * TILE_SIZE)), left = sx - GLOW_SIDE * T, wide = (g.w + 2 * GLOW_SIDE) * T;
-      if (left > camera.viewportW || left + wide < 0 || sy - up * T > camera.viewportH || sy + GLOW_DOWN * T < 0) continue;
+      const sx = Math.floor(camera.worldToScreenX(f.x * TILE_SIZE)), sy = Math.floor(camera.worldToScreenY(f.y * TILE_SIZE)), left = sx - g.side * T, wide = (g.w + 2 * g.side) * T;
+      if (left > camera.viewportW || left + wide < 0 || sy - up * T > camera.viewportH || sy + g.down * T < 0) continue;
       const im = glowPicture(g, px, fresh > 0);
       if (im === 'later') { noteSettling(); continue; }
       if (im.fresh) fresh--;
@@ -229,7 +230,7 @@ export class NightLights {
       if (!f.cut) { ctx.drawImage(im.canvas, left, sy - up * T, wide, high * T); continue; }
       for (let a = 0, n = f.cut.length; a < n;) {
         let b = a + 1; while (b < n && f.cut[b] === f.cut[a]) b++;
-        const h = Math.min(high, f.cut[a] + up), k = im.canvas.width / (g.w + 2 * GLOW_SIDE), x0 = a / CUT, x1 = Math.min(b / CUT, g.w + 2 * GLOW_SIDE);
+        const h = Math.min(high, f.cut[a] + up), k = im.canvas.width / (g.w + 2 * g.side), x0 = a / CUT, x1 = Math.min(b / CUT, g.w + 2 * g.side);
         if (h > 0.01) ctx.drawImage(im.canvas, x0 * k, 0, (x1 - x0) * k, h * k, left + x0 * T, sy - up * T, (x1 - x0) * T, h * T);
         a = b;
       }
@@ -327,9 +328,10 @@ function paintWindows(sheet: Sheet, set: SheetSet, l: ChunkLights, id: number, m
     const [, , w0, h0] = panes[0], area = w0 * kx * h0 * ky;
     // Far out a window is a fraction of a pixel: that share of them shows, a pixel each.
     if (area < 0.8 && l.draw[q] > area * 380) continue;
+    const design = item.panes ? null : nightDesign(item.id)!, front = is && area >= 0.8 && design?.front && l.pane[q] >= design.frontFrom ? shopFront(item.id, design.front) : null;
     for (const [a, b, wide, high] of panes) {
       const xa = Math.round(L + a * kx), ya = Math.round(T + b * ky), xb = Math.max(xa + 1, Math.round(L + (a + wide) * kx)), yb = Math.max(ya + 1, Math.round(T + (b + high) * ky));
-      if (is) x.fillRect(xa, ya, xb - xa, yb - ya); else x.clearRect(xa, ya, xb - xa, yb - ya);
+      if (front) x.drawImage(front, a - design!.front![0], 0, wide, high, xa, ya, xb - xa, yb - ya); else if (is) x.fillRect(xa, ya, xb - xa, yb - ya); else x.clearRect(xa, ya, xb - xa, yb - ya);
       if (area < 0.8) break;
     }
   }

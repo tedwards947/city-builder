@@ -12,10 +12,15 @@ import { swagBulbs } from './propKit';
 import type { Pool } from '../nightChunk';
 
 /** A glow picture reaches this far past the lot's corner and sides, in tiles; `CUT` columns a tile can be cut off separately. */
-export const GLOW_UP = 0.5, GLOW_DOWN = 1.05, GLOW_SIDE = 0.25, CUT = 8;
+const UP = 0.5, DOWN = 1.05, SIDE = 0.25, REACH = { up: UP, down: DOWN, side: SIDE };
+export const CUT = 8;
 
 export interface ShopGlow {
   key: string; feel: ShopFeel; w: number;
+  /** How far its picture reaches: tiles above the corner, below it, and to each side. */
+  up: number; down: number; side: number;
+  /** Paints it, for lights that are not a shop's (landmarkGlow.ts): tiles from the corner. */
+  paint?: (c: CanvasRenderingContext2D, S: number) => void;
   /** Shown from this size on, px a tile. */
   from: number;
   /** The dressed sprite whose forecourt is lit; none by the club, where the line of people is drawn live. */
@@ -53,7 +58,7 @@ export function shopGlow(id: string, byClub: () => boolean): ShopGlow | null {
   }
   const front = frontLights(d.design, d.feel, d.v, d.truck);
   finish(pools, front, 1);
-  const g: ShopGlow | null = tubes.length || front.bulbs.length || front.truck ? { key, feel: d.feel, w: 1, from: 11, lit: live ? null : name, v: d.v, tubes, ...front, pools } : null;
+  const g: ShopGlow | null = tubes.length || front.bulbs.length || front.truck ? { key, feel: d.feel, w: 1, ...REACH, from: 11, lit: live ? null : name, v: d.v, tubes, ...front, pools } : null;
   known.set(key, g);
   return g;
 }
@@ -67,7 +72,7 @@ export function mergedGlow(world: World, i: number, w: number): ShopGlow | null 
   if (had !== undefined) return had;
   const front = frontLights('', feel, v, -1, w), pools: Pool[] = [];
   finish(pools, front, w);
-  const g: ShopGlow = { key, feel, w, from: 12, lit: key, v, tubes: [], ...front, pools };
+  const g: ShopGlow = { key, feel, w, ...REACH, from: 12, lit: key, v, tubes: [], ...front, pools };
   known.set(key, g);
   return g;
 }
@@ -76,7 +81,7 @@ let swag: ShopGlow | null = null;
 /** The bulbs strung over the pavement of a plain street (streetProps.ts 'n-swag' and 'h-swag'). */
 export function swagGlow(): ShopGlow {
   return (swag ??= {
-    key: 'swag', feel: 'hipster', w: 1, from: 22, lit: null, v: 0, tubes: [], truck: null,
+    key: 'swag', feel: 'hipster', w: 1, ...REACH, from: 22, lit: null, v: 0, tubes: [], truck: null,
     bulbs: swagBulbs(0, 1, 0.145, 2).map((b) => ({ ...b, col: '#ffe08a' })),
     pools: [{ x: 0.5, y: 0.1, rx: 0.7, ry: 0.26, strength: 0.4, cool: false, layer: 'front', tint: WARM }],
   });
@@ -97,15 +102,18 @@ export function freeGlows(): void { for (const p of pictures.values()) p.canvas.
 
 /** The glow, for `px` screen pixels a tile; 'later' if it must first be painted and `may` is false. `fresh`: painted just now. */
 export function glowPicture(g: ShopGlow, px: number, may: boolean): Picture | 'later' {
-  const S = SIZES.find((q) => q >= px * 0.8) ?? SIZES[SIZES.length - 1];
-  if (S !== size) { freeGlows(); size = S; }
+  const step = SIZES.find((q) => q >= px * 0.8) ?? SIZES[SIZES.length - 1];
+  if (step !== size) { freeGlows(); size = step; }
+  // (A landmark's art has no more than 64 px a tile, and its picture is large.)
+  const S = g.paint ? Math.min(step, 80) : step;
   const had = pictures.get(g.key);
   if (had) { had.fresh = false; return had; }
   if (!may) return 'later';
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil((g.w + 2 * GLOW_SIDE) * S); canvas.height = Math.ceil((GLOW_UP + GLOW_DOWN) * S);
+  canvas.width = Math.ceil((g.w + 2 * g.side) * S); canvas.height = Math.ceil((g.up + g.down) * S);
   const c = canvas.getContext('2d')!;
-  c.setTransform(S, 0, 0, S, GLOW_SIDE * S, GLOW_UP * S);
+  c.setTransform(S, 0, 0, S, g.side * S, g.up * S);
+  g.paint?.(c, S);
   forecourt(c, g, S);
   if (g.truck) hatch(c, ...g.truck);
   c.lineCap = c.lineJoin = 'round';
