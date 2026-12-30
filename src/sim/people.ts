@@ -235,14 +235,17 @@ function ranked(v: Float32Array, on: readonly number[], spread: number, count = 
   return out;
 }
 
-/** How big each group is in this city, as shares: small towns are mostly families; students follow the universities. */
-export function groupSizes(population: number, universities: number): Float64Array {
+/**
+ * How big each group is in this city, as shares: small towns are mostly families, students follow the universities, and
+ * the more of the homes have a station close by (`transit`, 0 to 1) the more young singles and techies come.
+ */
+export function groupSizes(population: number, universities: number, transit = 0): Float64Array {
   const S = PEOPLE.supply, out = new Float64Array(NG), pop = Math.max(1, population);
   const city = clamp01(Math.log(pop / S.town) / Math.log(S.city / S.town));
   out[STU] = S.students.base + Math.min(S.students.most, universities * S.students.perUniversity / pop);
-  out[SIN] = S.singles.base + S.singles.city * city;
+  out[SIN] = S.singles.base + S.singles.city * city + S.singles.stations * transit;
   out[ART] = S.artists.base + S.artists.city * city;
-  out[TEC] = S.techies.base + S.techies.city * city;
+  out[TEC] = S.techies.base + S.techies.city * city + S.techies.stations * transit;
   out[WEA] = S.wealthy.base + S.wealthy.city * city;
   out[KEY] = S.shopkeepers.base + S.shopkeepers.city * city;
   const families = 1 - out.reduce((a, b) => a + b, 0);
@@ -336,11 +339,11 @@ function* lookSteps(world: World, s: State): Steps {
   const near = (d: Float32Array, m: number, r: number): number => Math.exp(-d[m] / r);
   for (let k = 0; k < M; k++) {
     const m = homes[k], e = rRent[m], c = rShop[m], t = rTower[m], j = rJam[m], g = rGreen[m], core = rCore[m];
-    const uni = near(dUni, m, 22), ind = near(dInd, m, 7), water = near(dWater, m, 7), park = near(dPark, m, 5), stn = near(dStn, m, 5), free = near(dFree, m, 6), venue = near(dVenue, m, 10);
+    const uni = near(dUni, m, 22), ind = near(dInd, m, 7), water = near(dWater, m, 7), park = near(dPark, m, 5), stn = near(dStn, m, 6), free = near(dFree, m, 6), venue = near(dVenue, m, 10);
     u[STU] = 5 * uni + 0.8 * stn + 0.6 * c - 1.2 * e;
-    u[SIN] = 1.6 * c + 1.3 * t + 1.2 * stn + 0.8 * venue - 0.4 * e - 0.4 * ind;
+    u[SIN] = 1.6 * c + 1.3 * t + 2.4 * stn + 0.8 * venue - 0.4 * e - 0.4 * ind;
     u[ART] = 3.2 * ind + 0.7 * c + 0.8 * stn - 1.8 * e;
-    u[TEC] = 1.5 * core + stn + 0.9 * e + 0.7 * t + 0.5 * c + 0.6 * uni + 0.5 * ind - 0.6 * j;
+    u[TEC] = 1.5 * core + 1.9 * stn + 0.9 * e + 0.7 * t + 0.5 * c + 0.6 * uni + 0.5 * ind - 0.6 * j;
     u[WOR] = 0.7 * ind - 1.5 * e + 0.6 * j + 0.4 * free + 0.3 * (1 - c);
     u[COM] = 1.5 * (1 - c) + 0.8 * park + 0.7 * g + 0.5 * e - 1.6 * ind - 0.6 * j - 0.6 * t + 3.2 * Math.max(0, space[m] - 0.3);
     // Either the waterfront and the parks, or a tower downtown.
@@ -353,9 +356,10 @@ function* lookSteps(world: World, s: State): Steps {
   // Share everyone out: turn each group's pull up or down until the homes are full and the groups the right size.
   let universities = 0;
   for (const b of world.buildings) if (b.kind === BUILDING_UNIVERSITY) universities++;
-  const sizes = groupSizes(world.stats.population, universities), pull = s.pull, got = new Float64Array(NG);
-  let total = 0;
-  for (const m of homes) total += units[ids[m]];
+  let total = 0, served = 0;
+  for (const m of homes) { total += units[ids[m]]; served += units[ids[m]] * clamp01((14 - dStn[m]) / 7); }
+  const sizes = groupSizes(world.stats.population, universities, served / Math.max(1, total)), pull = s.pull, got = new Float64Array(NG);
+
   for (let round = 0; round < 300 && M > 0; round++) {
     got.fill(0);
     for (let k = 0; k < M; k++) {
@@ -417,7 +421,7 @@ function* lookSteps(world: World, s: State): Steps {
     place[o + P_SHOP] = shop;
     place[o + P_NEAR_IND] = near(dInd, m, 7);
     place[o + P_WATER] = near(dWater, m, 6);
-    place[o + P_TOUR] = Math.min(1, near(dSight, m, 7) + 0.45 * near(dBeach, m, 5) + 0.7 * near(dWater, m, 4) * shop + 0.25 * shop * near(dStn, m, 4));
+    place[o + P_TOUR] = Math.min(1, near(dSight, m, 11) + 0.8 * near(dBeach, m, 8) + 0.7 * near(dWater, m, 4) * shop + 0.25 * shop * near(dStn, m, 4));
     place[o + P_SPACE] = space[m];
     place[o + P_LOOSE] = houses[q] ? loose[q] / houses[q] : 0;
   }
@@ -444,12 +448,12 @@ export function feelScores(m: ArrayLike<number>, a: number, f: ArrayLike<number>
   out[0] = 0;
   out[1] = 4 * ind - 1;   // half of its lots
   out[2] = 1.9 * stu;
-  out[3] = 1.725 * (sin + 0.7 * stu + 0.6 * art + 0.3 * tec) * Math.min(1, shop / 0.4) - 0.55 * (wor + com);
+  out[3] = 1.725 * (sin + 0.7 * stu + 0.6 * art + 0.3 * tec) * Math.min(1, shop / 0.33) - 0.55 * (wor + com);
   out[4] = 2.6 * art + 0.3 * sin + 0.25 * f[b + P_NEAR_IND] - 0.3 * wea;
-  out[5] = 1.75 * tec + 0.5 * wea + 0.7 * Math.min(art, 0.2) - 0.25 * wor;
+  out[5] = 1.75 * tec + 0.5 * wea + 0.7 * Math.min(art, 0.2) - 0.25 * wor - 0.08 + 0.3 * f[b + P_NEAR_IND];   // near old industry, until places remember what they were
   out[6] = 2.3 * key * Math.min(1, shop / 0.3);
   out[7] = 1.9 * wea + 0.25 * f[b + P_WATER] - 0.2 * shop;
-  out[8] = 1.5 * tour * Math.min(1, 0.4 + 1.6 * shop) - 0.1;
+  out[8] = 1.5 * tour * Math.min(1, 0.35 + 2 * shop) - 0.1;
   out[9] = ind < 0.3 && wea < 0.35 ? f[b + P_LOOSE] * (1 + 0.6 * com + 0.4 * f[b + P_SPACE]) : 0;
 }
 

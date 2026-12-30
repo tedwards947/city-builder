@@ -21,9 +21,9 @@ export const PEOPLE = {
     /** A small town has few of the city groups: their extra fades in between these populations. */
     town: 15_000, city: 150_000,
     students: { base: 0.012, perUniversity: 16_000, most: 0.1 },   // people a university draws; `most`: never above base + this
-    singles: { base: 0.05, city: 0.09 },
+    singles: { base: 0.05, city: 0.022, stations: 0.09 },   // `stations`: with every home near one
     artists: { base: 0.01, city: 0.055 },
-    techies: { base: 0.02, city: 0.08 },
+    techies: { base: 0.02, city: 0.02, stations: 0.075 },
     wealthy: { base: 0.03, city: 0.05 },
     shopkeepers: { base: 0.04, city: 0.035 },
     /** Of the families, this share are working families; the rest are comfortable ones. */
