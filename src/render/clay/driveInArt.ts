@@ -23,8 +23,8 @@ export function driveInAt(tick: number): [boolean, boolean, boolean, boolean] {
   const t = ((tick % DRIVE_IN_ROUND) + DRIVE_IN_ROUND) % DRIVE_IN_ROUND, start = DAY + ARRIVE, end = start + FILM;
   return [t >= start && t < end, true, t >= DAY && t < end + LEAVE - 4, t >= DAY + ARRIVE / 2 && t < end + LEAVE / 3];
 }
-/** Mid-film, everyone in. */
-const STILL = [true, true, true, true] as const;
+/** Mid-film, everyone in: during the car cruise, and while nothing moves. */
+const FULL = [true, true, true, true] as const;
 
 /** Milliseconds a layer takes to fade in or out; and with no draw for this long (off screen), it changes at once. */
 const FADE = 1200, UNSEEN = 1500;
@@ -57,17 +57,18 @@ const LAYERS = ['film', 'cars-1', 'cars-2', 'cars-3'] as const;
 let fades = new Fades(), of = -1;
 
 /**
- * Draws the drive-in anchored at tile `anchor`, its plot's top-left at (L, T), `tile` px a tile. `open`: it has a road.
+ * Draws the drive-in anchored at tile `anchor`, its plot's top-left at (L, T), `tile` px a tile. `open`: it has a road;
+ * `party`: the car cruise is on.
  * `now` in ms. False (nothing drawn) while the art loads, so the stand-in shows.
  */
-export function drawDriveIn(ctx: CanvasRenderingContext2D, anchor: number, open: boolean, tick: number, L: number, T: number, tile: number, now: number): boolean {
+export function drawDriveIn(ctx: CanvasRenderingContext2D, anchor: number, open: boolean, party: boolean, tick: number, L: number, T: number, tile: number, now: number): boolean {
   const base = sprites.base('lot');
   if (!base) return false;
   const side = 3 * tile;
   drawClaySprite(ctx, base.sprite, L, T, side);
   if (!open) return true;
   if (of !== anchor) { fades = new Fades(); of = anchor; }
-  const shares = fades.step(ambientMoves() ? driveInAt(tick) : STILL, now), was = ctx.globalAlpha;
+  const shares = fades.step(ambientMoves() && !party ? driveInAt(tick) : FULL, now), was = ctx.globalAlpha;
   LAYERS.forEach((name, k) => {
     const s = shares[k]! > 0 ? sprites.get(name) : undefined;
     if (!s) return;

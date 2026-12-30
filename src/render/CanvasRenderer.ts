@@ -73,6 +73,7 @@ import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
 import { marathonCourse, marathonView } from './marathonView';
 import { cruiseToDraw } from './cruiseView';
+import { cruiseShow } from '../sim/cruise';
 import { cruiseArms, drawCruiseTile, type CruiseDay } from './clay/cruiseArt';
 import { drawMarathonRoute, flagTop } from './marathonRoute';
 import { drawRouteDraw } from './marathonDraw';
@@ -1217,7 +1218,7 @@ export class CanvasRenderer {
     // The county fair's fairground (clay/fairArt.ts): getting ready, open with its turning wheel, or a park.
     if (kind === BUILDING_FAIRGROUND && drawFairground(ctx, world, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now)) return;
     // The drive-in (clay/driveInArt.ts): cars come and go, and a film now and then.
-    if (kind === BUILDING_DRIVE_IN && drawDriveIn(ctx, anchor, venueOfKinds(world, [kind]).roads.length > 0, world.tick, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now)) return;
+    if (kind === BUILDING_DRIVE_IN && drawDriveIn(ctx, anchor, venueOfKinds(world, [kind]).roads.length > 0, cruiseShow(world) !== null, world.tick, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now)) return;
     // The Herculean Games' buildings (clay/gamesArt.ts); the pool and the arena are leisure buildings too.
     if (drawGamesBuilding(ctx, world, kind, anchor, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now, this._speed)) return;
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
