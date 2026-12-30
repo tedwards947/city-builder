@@ -25,7 +25,7 @@
 import { PEOPLE } from '../data/people';
 import { BALANCE } from '../data/balance';
 import { runSteps, type Steps, type System } from './Scheduler';
-import { suburbMask, suburbRead } from './suburbs';
+import { suburbSteps } from './suburbs';
 import type { World } from './World';
 import {
   BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_BEACH_PARK, BUILDING_BIG_PARK, BUILDING_DRIVE_IN, BUILDING_FAIRGROUND,
@@ -310,9 +310,7 @@ function* lookSteps(world: World, s: State): Steps {
   const open = survey.around((i) => (L.terrain[i] !== TERRAIN_WATER && !L.roadClass[i] && !L.freeway[i] && (!L.building[i] || GREENS[L.building[i]]) && !(L.zone[i] && L.devLevel[i]) ? 1 : 0), 5); yield;
   const land = survey.around((i) => (L.terrain[i] !== TERRAIN_WATER && !L.roadClass[i] ? 1 : 0), 5); yield;
   // Homes standing in a suburb (sim/suburbs.ts: room, and nothing pushing them upward), as a share of a patch's homes.
-  suburbRead(world, 0, 0);   // its counts and its answers in two pieces: together they are ~25 ms on the largest map
-  yield;
-  const suburb = suburbMask(world), loose = new Float32Array(n), houses = new Uint8Array(n);
+  const suburb = yield* suburbSteps(world), loose = new Float32Array(n), houses = new Uint8Array(n);
   yield;
   const now = world.index;   // read again: ticks have passed since the first list
   for (let k = 0; k < now.zonedCount; k++) {
