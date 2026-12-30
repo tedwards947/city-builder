@@ -3,59 +3,78 @@
 // on the screen, and the cars in three lots.
 //
 // A few cars are there all day, so it is never an empty car park. Every so often it fills up, a film is on, and they
-// go home again. That follows the game clock (stadiumField.ts): still while the game is paused, nothing in the save.
+// go home again. That follows the city's ticks: still while the game is paused, nothing in the save. Each layer fades in
+// and out, and only then does it ask for frames, so a quiet city can rest (render/frameReport.ts).
 // With Reduce animation it stays as it is mid-film. Without a road nobody can get in.
 
 import { ambientMoves } from '../ambient';
-import { MOTION_FPS, noteMotion, STEPPED_FPS } from '../frameReport';
+import { MOTION_FPS, noteMotion } from '../frameReport';
 import { drawClaySprite } from './ClaySprites';
 import { DRIVE_IN_META } from './driveInData';
 import { venueSprites } from './venueSprites';
 
-/** Seconds of the game clock: the quiet day, the cars arriving, the film, the cars leaving. */
-const DAY = 34, ARRIVE = 12, FILM = 40, LEAVE = 10, FADE = 1.2;
+/** In ticks (two a second at 1×): the quiet day, the cars arriving, the film, the cars leaving. */
+const DAY = 68, ARRIVE = 24, FILM = 80, LEAVE = 20;
 /** From one film to the next. */
 export const DRIVE_IN_ROUND = DAY + ARRIVE + FILM + LEAVE;
-/** The moment shown while nothing moves: mid-film. */
-const STILL = DAY + ARRIVE + FILM / 2;
 
-const ramp = (t: number, from: number, len: number): number => Math.max(0, Math.min(1, (t - from) / len));
+/** Whether the film is on at `tick`, and which lots of cars are in: [film, first lot, second, third]. */
+export function driveInAt(tick: number): [boolean, boolean, boolean, boolean] {
+  const t = ((tick % DRIVE_IN_ROUND) + DRIVE_IN_ROUND) % DRIVE_IN_ROUND, start = DAY + ARRIVE, end = start + FILM;
+  return [t >= start && t < end, true, t >= DAY && t < end + LEAVE - 4, t >= DAY + ARRIVE / 2 && t < end + LEAVE / 3];
+}
+/** Mid-film, everyone in. */
+const STILL = [true, true, true, true] as const;
 
-/** What the drive-in shows at `sec`: how much of each lot of cars is in, and of the film is on, 0 to 1. */
-export function driveInAt(sec: number): { cars: [number, number, number]; film: number } {
-  const t = ((sec % DRIVE_IN_ROUND) + DRIVE_IN_ROUND) % DRIVE_IN_ROUND, start = DAY + ARRIVE, end = start + FILM;
-  const lot = (into: number, out: number): number => Math.min(ramp(t, into, FADE), 1 - ramp(t, out, FADE));
-  return {
-    cars: [1, lot(DAY, end + LEAVE - FADE), lot(DAY + ARRIVE / 2, end + LEAVE / 3)],
-    film: Math.min(ramp(t, start, FADE), 1 - ramp(t, end - FADE, FADE)),
-  };
+/** Milliseconds a layer takes to fade in or out; and with no draw for this long (off screen), it changes at once. */
+const FADE = 1200, UNSEEN = 1500;
+
+/** Layers that fade between shown and not. */
+export class Fades {
+  private readonly on: boolean[] = [];
+  private readonly since: number[] = [];
+  private last = -Infinity;
+  /** Any layer was part way on the last step: the next frame looks different. */
+  moving = false;
+  /** How much of each layer shows at `now` (ms), 0 to 1. */
+  step(want: readonly boolean[], now: number): number[] {
+    const seen = now - this.last <= UNSEEN;
+    this.last = now;
+    this.moving = false;
+    return want.map((w, k) => {
+      if (this.on[k] !== w) { this.since[k] = seen && this.on[k] !== undefined ? now : -Infinity; this.on[k] = w; }
+      const f = Math.min(1, (now - this.since[k]!) / FADE);
+      if (f < 1) this.moving = true;
+      return w ? f : 1 - f;
+    });
+  }
 }
 
 const sprites = venueSprites('drivein', DRIVE_IN_META);
 
+const LAYERS = ['film', 'cars-1', 'cars-2', 'cars-3'] as const;
+/** One drive-in to a city. */
+let fades = new Fades(), of = -1;
+
 /**
- * Draws the drive-in with its plot's top-left at (L, T), `tile` px a tile. `open`: it has a road. `sec`: the game clock;
- * `moving`: it runs. False (nothing drawn) while the art loads, so the stand-in shows.
+ * Draws the drive-in anchored at tile `anchor`, its plot's top-left at (L, T), `tile` px a tile. `open`: it has a road.
+ * `now` in ms. False (nothing drawn) while the art loads, so the stand-in shows.
  */
-export function drawDriveIn(ctx: CanvasRenderingContext2D, open: boolean, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
+export function drawDriveIn(ctx: CanvasRenderingContext2D, anchor: number, open: boolean, tick: number, L: number, T: number, tile: number, now: number): boolean {
   const base = sprites.base('lot');
   if (!base) return false;
   const side = 3 * tile;
   drawClaySprite(ctx, base.sprite, L, T, side);
   if (!open) return true;
-  const live = ambientMoves(), { cars, film } = driveInAt(live ? sec : STILL), was = ctx.globalAlpha;
-  let fading = false;
-  const layer = (name: string, share: number): void => {
-    if (share <= 0) return;
-    const s = sprites.get(name);
+  if (of !== anchor) { fades = new Fades(); of = anchor; }
+  const shares = fades.step(ambientMoves() ? driveInAt(tick) : STILL, now), was = ctx.globalAlpha;
+  LAYERS.forEach((name, k) => {
+    const s = shares[k]! > 0 ? sprites.get(name) : undefined;
     if (!s) return;
-    if (share < 1) fading = true;
-    ctx.globalAlpha = was * share;
+    ctx.globalAlpha = was * shares[k]!;
     drawClaySprite(ctx, s, L, T, side);
-  };
-  layer('film', film);
-  cars.forEach((share, k) => layer('cars-' + (k + 1), share));
+  });
   ctx.globalAlpha = was;
-  if (moving && live) noteMotion(fading ? MOTION_FPS : STEPPED_FPS);
+  if (fades.moving) noteMotion(MOTION_FPS);
   return true;
 }
