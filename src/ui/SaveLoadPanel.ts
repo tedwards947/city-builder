@@ -1,7 +1,7 @@
 import { AUTOSAVE_BACKUP_SLOT } from '../persistence/Autosave';
 import type { SaveManager } from '../persistence/SaveManager';
 import type { World } from '../sim/World';
-import type { SlotInfo } from '../persistence/SaveFormat';
+import { SaveConflictError, saveIdentity, type SlotInfo } from '../persistence/SaveFormat';
 import { localeTag, t } from '../i18n';
 import { SAVE_FILE_EXTENSION } from '../persistence/SaveFile';
 import { downloadSave } from '../persistence/download';
@@ -34,19 +34,19 @@ export class SaveLoadPanel {
   private readonly manager: SaveManager;
   private readonly getWorld: () => World;
   private readonly onLoad: (world: World) => void;
-  private readonly save: (world: World, slot: number, name: string) => Promise<void>;
+  private readonly save: (world: World, slot: number, name: string, expect: string | null) => Promise<void>;
 
   /** `save`: how a Save to a slot is written (main.ts also refreshes the autosave); the manager's own by default. */
   constructor(
     manager: SaveManager,
     getWorld: () => World,
     onLoad: (world: World) => void,
-    save?: (world: World, slot: number, name: string) => Promise<void>,
+    save?: (world: World, slot: number, name: string, expect: string | null) => Promise<void>,
   ) {
     this.manager = manager;
     this.getWorld = getWorld;
     this.onLoad = onLoad;
-    this.save = save ?? ((world, slot, name) => manager.saveGame(world, slot, name));
+    this.save = save ?? ((world, slot, name, expect) => manager.saveGame(world, slot, name, expect));
     this.el       = document.getElementById('save-load-modal')!;
     this.slotsEl  = document.getElementById('sl-slots')!;
     this.titleEl  = document.getElementById('sl-title')!;
@@ -120,7 +120,10 @@ export class SaveLoadPanel {
     this._render().then(() => this.el.classList.remove('hidden'));
   }
 
-  hide(): void { this.el.classList.add('hidden'); }
+  /** Called whenever the panel is closed, saved or not. */
+  onClose: (() => void) | null = null;
+
+  hide(): void { this.el.classList.add('hidden'); this.onClose?.(); }
 
   private async _render(): Promise<void> {
     const slots = await this.manager.listSlots();
@@ -182,9 +185,11 @@ export class SaveLoadPanel {
       const defaultName = info?.meta.name ?? t('ui.saveLoad.defaultSlotName', { n: slot });
       const name = prompt(t('ui.saveLoad.saveNamePrompt'), defaultName);
       if (name === null) return; // cancelled
-      this.save(this.getWorld(), slot, name || defaultName)
+      this.save(this.getWorld(), slot, name || defaultName, info ? saveIdentity(info.meta) : null)
         .then(() => this.hide())
         .catch((err) => {
+          // Another tab has saved this slot since it was listed: show what is there now.
+          if (err instanceof SaveConflictError) { void this._render(); return; }
           console.warn('Save failed:', err);
           alert(t('ui.toast.autosaveFailed'));   // the panel stays open, to try again or Save to file
         });

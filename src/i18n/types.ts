@@ -257,6 +257,20 @@ export interface TranslationSchema {
       nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
       styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical' | 'zydeco', string>;
     };
+    otherTab: {
+      title: string;
+      body: string;
+      newer: string;
+      load: string;
+      keepCopy: string;
+      refresh: string;
+      later: string;
+      sign: string;
+      copyName: string;
+      copiedTitle: string;
+      copied: string;
+      copyFailed: string;
+    };
     saveLoad: {
       saveGame: string;
       loadGame: string;

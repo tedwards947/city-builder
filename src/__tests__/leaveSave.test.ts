@@ -1,92 +1,130 @@
-// The save made on leaving the page (persistence/leaveSave.ts, QA #921): written synchronously to localStorage, and put in
-// the autosave slot at the next start if it is newer than what the slot holds.
+// The save made on leaving the page (persistence/leaveSave.ts, QA #921): kept apart from the slots, and put in the
+// autosave slot at the next start if the slot still holds what it was built on.
 import { describe, it, expect, vi } from 'vitest';
 import { World } from '../sim/World';
 import { ROAD_STREET } from '../sim/constants';
 import { SaveManager } from '../persistence/SaveManager';
 import { AUTOSAVE_SLOT, AUTOSAVE_NAME } from '../persistence/Autosave';
-import type { IStore, SaveMeta, SaveRecord, SlotInfo, WorldSnapshot } from '../persistence/SaveFormat';
-import { SAVE_VERSION } from '../persistence/SaveFormat';
-import { writeLeaveSave, readLeaveSave, adoptLeaveSave, LEAVE_SAVE_KEY } from '../persistence/leaveSave';
+import { keepLeaveSave, adoptLeaveSave, writeLeaveText, LEAVE_SAVE_KEY } from '../persistence/leaveSave';
+import { asStorage, MemoryStorage, MemoryStore } from './memoryStore';
 
-class MemoryStore implements IStore {
-  readonly records = new Map<number, SaveRecord>();
-  async save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
-    this.records.set(slot, { version: SAVE_VERSION, userId, slot, meta, snapshot });
-  }
-  async load(_u: string, slot: number): Promise<SaveRecord | null> { return this.records.get(slot) ?? null; }
-  async copy(_u: string, from: number, to: number): Promise<void> { const r = this.records.get(from); if (r) this.records.set(to, { ...r, slot: to }); }
-  async list(): Promise<SlotInfo[]> { return [...this.records.values()].map(r => ({ slot: r.slot, meta: r.meta })); }
-  async delete(_u: string, slot: number): Promise<void> { this.records.delete(slot); }
-}
-class MemoryStorage {
-  readonly items = new Map<string, string>();
-  quota = Infinity;
-  getItem(k: string): string | null { return this.items.get(k) ?? null; }
-  setItem(k: string, v: string): void { if (v.length > this.quota) throw new Error('QuotaExceededError'); this.items.set(k, v); }
-  removeItem(k: string): void { this.items.delete(k); }
-}
-const asStorage = (s: MemoryStorage): Storage => s as unknown as Storage;
+const city = (): World => new World(32, 32, 3);
+const road = (w: World, y: number) => { for (let x = 4; x < 12; x++) expect(w.setRoad(x, y, ROAD_STREET)).toBe(true); };
+const has = (w: World, y: number) => w.layers.roadClass[y * 32 + 6] === ROAD_STREET;
 
-function city(): World { const w = new World(32, 32, 3); return w; }
+/** One page: its own manager over the shared store and storage, the autosave read as at boot. */
+async function tab(store: MemoryStore, ls: MemoryStorage, n: number) {
+  const manager = new SaveManager(store);
+  await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT);
+  const world = (await manager.loadGame(AUTOSAVE_SLOT)) ?? city();
+  return {
+    manager, world,
+    save: () => manager.saveGame(world, AUTOSAVE_SLOT, AUTOSAVE_NAME),
+    leave: () => keepLeaveSave(asStorage(ls), manager, world, n, AUTOSAVE_NAME),
+  };
+}
+const next = async (store: MemoryStore, ls: MemoryStorage) => (await tab(store, ls, 99)).world;
+const settle = () => new Promise((r) => setTimeout(r, 5));
 
 describe('the save made on leaving', () => {
-  it('a refresh keeps an edit the IndexedDB write never got to', async () => {
-    const store = new MemoryStore(), manager = new SaveManager(store), ls = new MemoryStorage();
-    const w = city();
-    await manager.saveGame(w, AUTOSAVE_SLOT, AUTOSAVE_NAME);              // the periodic autosave
-    const before = (await store.load('', AUTOSAVE_SLOT))!.meta.savedAt;
-    await new Promise((r) => setTimeout(r, 5));
-    for (let x = 4; x < 12; x++) expect(w.setRoad(x, 10, ROAD_STREET)).toBe(true);   // the edit
-    // The page is left: only the synchronous copy lands.
-    expect(writeLeaveSave(asStorage(ls), manager.exportGame(w, AUTOSAVE_NAME))).toBe(true);
-    // Next start.
-    expect(await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT)).toBe(true);
-    expect(ls.items.has(LEAVE_SAVE_KEY)).toBe(false);
-    expect((await store.load('', AUTOSAVE_SLOT))!.meta.savedAt).toBeGreaterThan(before);
-    const back = (await manager.loadGame(AUTOSAVE_SLOT))!;
-    expect(back.layers.roadClass[10 * 32 + 6]).toBe(ROAD_STREET);
+  it('a refresh keeps an edit the autosave never got to, from either copy', async () => {
+    for (const quota of [Infinity, 10]) {   // 10: a city over the localStorage quota, with the IndexedDB copy only
+      const store = new MemoryStore(), ls = new MemoryStorage(); ls.quota = quota;
+      const a = await tab(store, ls, 1);
+      await a.save();
+      road(a.world, 10);
+      a.leave();
+      await settle();
+      expect(has(await next(store, ls), 10)).toBe(true);
+      expect(ls.items.size).toBe(0);
+      expect(await a.manager.leaveRecords()).toHaveLength(0);
+    }
   });
 
   it('is ignored, and removed, when the autosave landed after all', async () => {
-    const store = new MemoryStore(), manager = new SaveManager(store), ls = new MemoryStorage();
-    const w = city();
-    writeLeaveSave(asStorage(ls), manager.exportGame(w, AUTOSAVE_NAME));
-    await new Promise((r) => setTimeout(r, 5));
-    await manager.saveGame(w, AUTOSAVE_SLOT, AUTOSAVE_NAME);              // newer
-    const held = store.records.get(AUTOSAVE_SLOT);
-    expect(await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT)).toBe(false);
-    expect(store.records.get(AUTOSAVE_SLOT)).toBe(held);
-    expect(ls.items.has(LEAVE_SAVE_KEY)).toBe(false);
+    const store = new MemoryStore(), ls = new MemoryStorage();
+    const a = await tab(store, ls, 1);
+    a.leave();
+    await settle();
+    road(a.world, 10);
+    await a.save();
+    expect(has(await next(store, ls), 10)).toBe(true);
+    expect(ls.items.size).toBe(0);
   });
 
   it('fills an empty autosave slot (a refresh before the first autosave)', async () => {
-    const store = new MemoryStore(), manager = new SaveManager(store), ls = new MemoryStorage();
-    writeLeaveSave(asStorage(ls), manager.exportGame(city(), AUTOSAVE_NAME));
-    expect(await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT)).toBe(true);
+    const store = new MemoryStore(), ls = new MemoryStorage();
+    (await tab(store, ls, 1)).leave();
+    await settle();
+    expect(await adoptLeaveSave(asStorage(ls), new SaveManager(store), AUTOSAVE_SLOT)).toBe(true);
     expect(store.records.get(AUTOSAVE_SLOT)?.meta.name).toBe(AUTOSAVE_NAME);
+    expect(store.records.get(AUTOSAVE_SLOT)?.meta.base).toBeUndefined();
+  });
+
+  it('a tab left behind closing last wipes out neither the save nor the other tab\'s copy', async () => {
+    for (const quota of [Infinity, 10]) {
+      const store = new MemoryStore(), ls = new MemoryStorage(); ls.quota = quota;
+      const first = await tab(store, ls, 1); await first.save();
+      const old = await tab(store, ls, 2), current = await tab(store, ls, 3);
+      road(current.world, 10);
+      await current.save();
+      road(current.world, 14);
+      current.leave();                       // its autosave did not land
+      await settle();
+      road(old.world, 20);
+      old.leave();                           // closed last, with the newest time of saving
+      await settle();
+      const w = await next(store, ls);
+      expect([has(w, 10), has(w, 14), has(w, 20)]).toEqual([true, true, false]);
+    }
+  });
+
+  describe('a copy from an older build, which names nothing', () => {
+    const oldCopy = async (ls: MemoryStorage) => {
+      await settle();
+      const w = city(); road(w, 20);
+      writeLeaveText(asStorage(ls), LEAVE_SAVE_KEY, new SaveManager(new MemoryStore()).exportGame(w, AUTOSAVE_NAME));
+    };
+
+    it('goes over an older build\'s save that is older', async () => {
+      const store = new MemoryStore(), ls = new MemoryStorage();
+      const a = await tab(store, ls, 1); await a.save();
+      delete store.records.get(AUTOSAVE_SLOT)!.meta.writeId;
+      await oldCopy(ls);
+      expect(has(await next(store, ls), 20)).toBe(true);
+    });
+
+    it('never goes over a save with an id: its tab never saw that save', async () => {
+      const store = new MemoryStore(), ls = new MemoryStorage();
+      const a = await tab(store, ls, 1); road(a.world, 10); await a.save();
+      await oldCopy(ls);
+      const w = await next(store, ls);
+      expect([has(w, 10), has(w, 20)]).toEqual([true, false]);
+      expect(ls.items.size).toBe(0);
+    });
   });
 
   it('never throws: no storage, a full one, a damaged copy', async () => {
     const manager = new SaveManager(new MemoryStore());
-    expect(writeLeaveSave(null, 'x')).toBe(false);
+    expect(writeLeaveText(null, LEAVE_SAVE_KEY, 'x')).toBe(false);
     const full = new MemoryStorage(); full.quota = 10;
     full.items.set(LEAVE_SAVE_KEY, 'older copy');
-    expect(writeLeaveSave(asStorage(full), manager.exportGame(city(), AUTOSAVE_NAME))).toBe(false);
+    expect(writeLeaveText(asStorage(full), LEAVE_SAVE_KEY, 'a longer text than that')).toBe(false);
     expect(full.items.has(LEAVE_SAVE_KEY)).toBe(false);                   // the stale one does not stay to be mistaken for this
-    const bad = new MemoryStorage(); bad.items.set(LEAVE_SAVE_KEY, '{not json');
-    expect(readLeaveSave(asStorage(bad))).toBeNull();
-    expect(bad.items.has(LEAVE_SAVE_KEY)).toBe(false);
+    const bad = new MemoryStorage(); bad.items.set(`${LEAVE_SAVE_KEY}:7`, '{not json');
+    expect(await adoptLeaveSave(asStorage(bad), manager, AUTOSAVE_SLOT)).toBe(false);
+    expect(bad.items.size).toBe(0);
     expect(await adoptLeaveSave(null, manager, AUTOSAVE_SLOT)).toBe(false);
   });
 
   it('keeps the copy for the next start when the slot cannot be written', async () => {
-    const store = new MemoryStore(), manager = new SaveManager(store), ls = new MemoryStorage();
-    writeLeaveSave(asStorage(ls), manager.exportGame(city(), AUTOSAVE_NAME));
+    const store = new MemoryStore(), ls = new MemoryStorage();
+    (await tab(store, ls, 1)).leave();
+    await settle();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     store.save = async () => { throw new Error('busy'); };
-    expect(await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT)).toBe(false);
-    expect(ls.items.has(LEAVE_SAVE_KEY)).toBe(true);
+    expect(await adoptLeaveSave(asStorage(ls), new SaveManager(store), AUTOSAVE_SLOT)).toBe(false);
+    expect(ls.items.size).toBe(1);
     warn.mockRestore();
   });
 });

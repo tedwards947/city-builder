@@ -2,6 +2,7 @@
 // Driven from the frame loop via tick(now); never throws into the caller.
 
 import type { World } from '../sim/World';
+import { SaveConflictError } from './SaveFormat';
 import { slotFor } from './practice';
 
 export { AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT } from './slots';
@@ -21,7 +22,7 @@ export const AUTOSAVE_EDIT_DELAY_MS = 3_000;
 
 /** The slice of SaveManager that Autosave needs. */
 export interface AutosaveTarget {
-  saveGame(world: World, slot: number, name?: string): Promise<void>;
+  saveGame(world: World, slot: number, name?: string, expect?: string | null): Promise<void>;
 }
 
 /**
@@ -29,8 +30,8 @@ export interface AutosaveTarget {
  * a refresh opens, is never older than the player's last Save. `autosave` null: the slot only
  * (the autosave is held for a newer build's city, or the city saved is not the one in play).
  */
-export async function saveToSlot(target: AutosaveTarget, autosave: Autosave | null, world: World, slot: number, name: string): Promise<void> {
-  await target.saveGame(world, slot, name);
+export async function saveToSlot(target: AutosaveTarget, autosave: Autosave | null, world: World, slot: number, name: string, expect?: string | null): Promise<void> {
+  await target.saveGame(world, slot, name, expect);
   if (autosave) await autosave.saveNow();
 }
 
@@ -48,6 +49,8 @@ export class Autosave {
   private editDueAt: number | null = null;
   private readonly onFailure?: (err: unknown) => void;
   private failing = false;
+  /** Called when another tab has saved the slot since (nothing was written). */
+  onOtherTab: ((conflict: SaveConflictError) => void) | null = null;
 
   /**
    * `onFailure` is called when a save fails, once per run of failures (not on
@@ -112,6 +115,7 @@ export class Autosave {
       this.failing = false;
       return true;
     } catch (err) {
+      if (err instanceof SaveConflictError) { this.onOtherTab?.(err); return false; }
       console.warn('Autosave failed:', err);
       if (!this.failing) {
         this.failing = true;
