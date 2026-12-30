@@ -8,6 +8,7 @@ import { nightDesign } from '../render/clay/nightDesigns';
 import { landmarkGlow, LANDMARKS_LIT } from '../render/clay/landmarkGlow';
 import { CarLights, NONE_AT } from '../render/carLights';
 import { NightLights } from '../render/nightLights';
+import { CoarseLights, KINDS, kindAt } from '../render/coarseLights';
 import { shopGlow } from '../render/clay/shopGlow';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 
@@ -167,5 +168,29 @@ describe('lights made ahead', () => {
     n.painted(3, 7); expect(c.stale).toBe(false);
     n.painted(3, 8); expect(c.stale).toBe(true); expect(c.paint).toBe(8);
     n.painted(99, 1);   // a piece whose lights were never read
+  });
+});
+
+describe('the coarse picture', () => {
+  it('knows a lit home from a dark, an empty and an abandoned one, and lamps from the road between', () => {
+    const w = world(), W = w.grid.width, L = w.layers, name = (x: number, y: number) => KINDS[kindAt(w, x, y)];
+    for (let x = 20; x < 30; x++) L.roadClass[20 * W + x] = 1;
+    expect([name(22, 20), name(23, 20)]).toEqual(['lamp', 'road']);
+    const i = 21 * W + 22;
+    L.zone[i] = 1; expect(name(22, 21)).toBe('none');
+    L.devLevel[i] = 2; L.power[i] = 1; expect(name(22, 21)).toBe('home');
+    L.power[i] = 0; expect(name(22, 21)).toBe('none');
+    L.power[i] = 1; L.abandoned[i] = 1; expect(name(22, 21)).toBe('none');
+    expect(name(-1, 5)).toBe('none');
+  });
+
+  it('makes one picture a frame, those in view first, and then rests', () => {
+    let made = 0;
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ createImageData: (a: number, b: number) => ({ data: new Uint8ClampedArray(a * b * 4) }), putImageData: () => { made++; } }) }) });
+    const c = new CoarseLights(), w = world(), go = () => c.prepare(w, 0, 0, 10, 10, 12, 1, false);
+    expect(go()).toBe(false); expect(made).toBe(1);
+    for (let k = 0; k < 20; k++) go();
+    expect(made).toBeLessThanOrEqual(4);
+    vi.unstubAllGlobals();
   });
 });

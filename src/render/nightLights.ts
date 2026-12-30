@@ -10,6 +10,8 @@
 //            Each look is one picture, so most zooms lay a single one over the map.
 // While the map is panned, places come into view faster than their lights can be made. A frame does one kind of work, for
 // a moment only, and what is still missing shows a few frames later; a strip around the view is made ready beforehand.
+// Far out, where a frame of panning shows whole streets, nothing of this is made until the map stops: a new place has
+// the coarse picture (coarseLights.ts) till then, and its own lights fade in over it.
 // By day (sleep) it holds nothing and does nothing.
 
 import type { World } from '../sim/World';
@@ -27,6 +29,7 @@ import { eveningTime, EVENING_SECONDS } from './nightClock';
 import { CUT, freeGlows, glowPicture } from './clay/shopGlow';
 import { awakeAt, nightStep } from './clay/shopProps';
 import { CarLights, CAR_LIGHTS_FROM } from './carLights';
+import { CoarseLights } from './coarseLights';
 import { noteSettling } from './frameReport';
 
 const PLOT_ASPECT = 0.905;
@@ -41,6 +44,8 @@ const FAR_LAMPS = 0.28;
 const BUDGET_MS = 1.2;
 /** New lights fade in over this long, ms. */
 const FADE_MS = 260;
+/** The map counts as still when it has not moved for this long, ms. */
+const STILL_MS = 140;
 /** Seconds between a chunk's changes; chunks take turns. */
 const STEP = 1.5;
 /** Chunks' lists kept that are off screen, and soft sheets. */
@@ -54,12 +59,12 @@ const NEAR = 15, FAR = 7;
 /** Glow pictures are looked at from this size on (px a tile); each has its own `from`. */
 const FRONTS_FROM = 4;
 
-interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number; /** The signature of the map's piece the list goes with (ChunkCache). */ paint: number | null }
+interface Chunk { lights: ChunkLights | null; stale: boolean; sig: number; made: number; seen: number; /** The signature of the map's piece the list goes with (ChunkCache). */ paint: number | null; /** When its lights were first there to be seen, ms: they fade in from then. 0: not yet. */ born: number }
 /** One picture of windows: `at` is the second each of its chunks shows, `made` the list it was painted from. */
-interface Sheet { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; col: number; row: number; parts: Map<number, { at: number; made: number; lit: number }>; seen: number; /** When it first came into view, ms: it fades in from then. */ born: number }
+interface Sheet { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; col: number; row: number; parts: Map<number, { at: number; made: number; lit: number }>; seen: number }
 /** All the window sheets at one size. */
 interface SheetSet { ts: number; n: number; sheets: Map<number, Sheet> }
-interface Soft { canvas: HTMLCanvasElement; layer: SoftLook; col: number; row: number; parts: Map<number, number>; seen: number; born: number }
+interface Soft { canvas: HTMLCanvasElement; layer: SoftLook; col: number; row: number; parts: Map<number, number>; seen: number }
 
 const glows = new Map<string, HTMLCanvasElement>();
 function glowOf(rgb: string): HTMLCanvasElement {
@@ -97,6 +102,9 @@ export class NightLights {
   readonly cars = new CarLights();
   /** Where the map lay when looking ahead last: which way it is being panned. */
   private at = { x: 0, y: 0, ts: 0 };
+  private readonly coarse = new CoarseLights();
+  /** Where the map lay a frame ago, and when it last moved. */
+  private last = { x: 0, y: 0, ts: 0, moved: 0 };
   private zoom = { ts: 0, since: 0 };
 
   /** Daylight: let everything go. */
@@ -105,7 +113,7 @@ export class NightLights {
     this.world = null;
     freeSet(this.shown); freeSet(this.next); this.shown = this.next = null;
     for (const s of this.soft.values()) freeSoft(s);
-    freeGlows(); this.cars.free();
+    freeGlows(); this.cars.free(); this.coarse.free(); this.last = { x: 0, y: 0, ts: 0, moved: 0 };
     for (const l of spare.values()) for (const c of l) c.width = c.height = 0;
     spare.clear();
     this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
@@ -164,7 +172,7 @@ export class NightLights {
       if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) continue;
       const id = cy * chunkCols + cx;
       let c = this.chunks.get(id);
-      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0, paint: null });
+      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0, paint: null, born: 0 });
       c.seen = Math.max(c.seen, this.frame - 1);
       if (c.stale) { c.paint = this.signature(world, cx, cy); this.read(world, c, cx, cy); return; }
       if (!c.lights || !((dx > 0 && cx > x1) || (dx < 0 && cx < x0) || (dy > 0 && cy > y1) || (dy < 0 && cy < y0))) continue;
@@ -200,14 +208,21 @@ export class NightLights {
     const mayPaint = (): boolean => { if (lists > 0 || over()) return false; painted++; return true; };
     const cx0 = (bounds.x0 / CHUNK_SIZE) | 0, cy0 = (bounds.y0 / CHUNK_SIZE) | 0, cx1 = Math.min(cols - 1, (bounds.x1 / CHUNK_SIZE) | 0), cy1 = Math.min(world.grid.chunkRows - 1, (bounds.y1 / CHUNK_SIZE) | 0);
 
+    // Far out and on the move: only the coarse picture is made.
+    const X = camera.worldToScreenX(0), Y = camera.worldToScreenY(0), was = this.last, first = was.ts === 0;
+    const moved = !first && (was.ts !== ts || Math.abs(was.x - X) + Math.abs(was.y - Y) > 1.5);
+    this.last = { x: X, y: Y, ts, moved: moved ? start : was.moved };
+    const isFar = ts <= FAR_TILE, rush = isFar && !first && start - this.last.moved < STILL_MS && this.last.moved > 0;
+
     // 1. The lists. A road, a fire or a power cut marks nothing here: one chunk a frame is looked at, in turn.
     let late = false;
     const count = (cx1 - cx0 + 1) * (cy1 - cy0 + 1), look = this.looked++ % count;
     for (let cy = cy0, k = 0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++, k++) {
       const id = cy * cols + cx;
       let c = this.chunks.get(id);
-      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0, paint: null });
+      if (!c) this.chunks.set(id, c = { lights: null, stale: true, sig: 0, made: 0, seen: 0, paint: null, born: 0 });
       c.seen = frame;
+      if (rush) { if (c.stale) late = true; continue; }
       if (k === look && !c.stale && lightsSignature(world, cx, cy) !== c.sig) c.stale = true;
       if (!c.stale) continue;
       if (this.owed || over()) { late = true; continue; }
@@ -229,14 +244,15 @@ export class NightLights {
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       const id = cy * cols + cx, c = this.chunks.get(id)!;
       if (!c.lights) { ready = false; continue; }
+      if (rush) { const had = target.sheets.get(sheetKey(target, cx, cy)); if (had) had.seen = frame; ready = false; continue; }
       const sheet = sheetFor(target, cx, cy), part = sheet.parts.get(id), due = dueAt(e, id);
-      sheet.seen = frame; if (target === this.shown) sheet.born ||= start;
+      sheet.seen = frame;
       if (part && part.made === c.made && part.at === due) continue;
       const whole = !part || part.made !== c.made || due < part.at || due - part.at > 12;
       if (whole && !mayPaint()) { late = true; if (!part) ready = false; continue; }
       paintWindows(sheet, target, c.lights, id, c.made, due, whole);
     }
-    if (this.next && ready) { freeSet(this.shown); this.shown = this.next; this.next = null; for (const q of this.shown.sheets.values()) q.born = 1; }   // (the same lights at another size: no fade)
+    if (this.next && ready) { freeSet(this.shown); this.shown = this.next; this.next = null; }
 
     // 3. The soft light: only the layers this zoom shows.
     const far = Math.max(0, Math.min(1, (NEAR - ts) / (NEAR - FAR)));
@@ -245,32 +261,66 @@ export class NightLights {
       const id = cy * cols + cx, c = this.chunks.get(id)!, col = (cx / WIDE) | 0, row = (cy / WIDE) | 0, key = softKey(layer, col, row);
       if (!c.lights) continue;
       let s = this.soft.get(key);
-      if (!s) this.soft.set(key, s = newSoft(layer, col, row));
-      s.seen = frame; s.born ||= start;
+      if (!s) { if (rush) continue; this.soft.set(key, s = newSoft(layer, col, row)); }
+      s.seen = frame;
+      if (rush) continue;
       if (s.parts.get(id) === c.made) continue;
       if (!mayPaint()) { late = true; continue; }
       paintSoft(s, c.lights, cx - col * WIDE, cy - row * WIDE);
       s.parts.set(id, c.made);
     }
-    this.busy ||= painted > 0;
+    this.busy ||= painted > 0 || rush;
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const id = cy * cols + cx, c = this.chunks.get(id)!;
+      if (c.born === 0 && c.lights && layers.every(([l]) => this.soft.get(softKey(l, (cx / WIDE) | 0, (cy / WIDE) | 0))?.parts.has(id))) c.born = start;
+    }
+    if (isFar && this.coarse.prepare(world, bounds.x0, bounds.y0, bounds.x1, bounds.y1, ts, start, !this.busy && !late)) late = true;
     if (late) noteSettling(); else if (!this.busy) this.ahead(world, camera, [cx0, cy0, cx1, cy1], ts, target, e, layers.map(([l]) => l));
 
-    // 4. Onto the map.
+    // 4. Onto the map. A piece whose lights are new fades in; a sheet with none of those is laid in one go.
     let fading = false;
-    const fadeIn = (born: number): number => { const f = Math.min(1, (start - born) / FADE_MS); if (f < 1) fading = true; return Math.max(0, f); };
-    const smooth = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation, alpha = ctx.globalAlpha, side = WIDE * CHUNK_SIZE;
+    const shownOf = (id: number): number => {
+      const born = this.chunks.get(id)?.born ?? 0;
+      if (born === 0) return 0;
+      const f = Math.min(1, (start - born) / FADE_MS);
+      if (f < 1) fading = true;
+      return Math.max(0, f);
+    };
+    /** Lays picture `im` of `n` × `n` pieces from piece (px, py) on, `unit` of its px each (inside a rim), `side` on screen from (x, y); `whole` lays it all. */
+    const pieces = (px: number, py: number, n: number, unit: number, a: number, x: number, y: number, side: number, whole: () => void, im: HTMLCanvasElement, rim: number): void => {
+      const i0 = Math.max(px, cx0), i1 = Math.min(px + n - 1, cx1), j0 = Math.max(py, cy0), j1 = Math.min(py + n - 1, cy1);
+      let all = true;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (shownOf(j * cols + i) < 1) all = false;
+      if (all) { ctx.globalAlpha = a; whole(); return; }
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const f = shownOf(j * cols + i);
+        if (f === 0) continue;
+        ctx.globalAlpha = a * f;
+        ctx.drawImage(im, rim + (i - px) * unit, rim + (j - py) * unit, unit, unit, x + (i - px) * side, y + (j - py) * side, side, side);
+      }
+    };
+    const smooth = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation, alpha = ctx.globalAlpha, side = WIDE * CHUNK_SIZE, wide = CHUNK_SIZE * ts;
     const strength = Math.max(0, Math.min(1, (dark - 0.35) / 0.55));
     if (strength > 0) {
       ctx.imageSmoothingEnabled = true;
       ctx.globalCompositeOperation = 'lighter';
       for (const [layer, a] of layers) {
         const px = side * SOFT_TILE[layer];
-        for (const s of this.soft.values()) if (s.seen === frame && s.layer === layer) { ctx.globalAlpha = strength * a * fadeIn(s.born); ctx.drawImage(s.canvas, 1, 1, px, px, camera.worldToScreenX(s.col * side * TILE_SIZE), camera.worldToScreenY(s.row * side * TILE_SIZE), side * ts, side * ts); }
+        for (const s of this.soft.values()) if (s.seen === frame && s.layer === layer) {
+          const x = camera.worldToScreenX(s.col * side * TILE_SIZE), y = camera.worldToScreenY(s.row * side * TILE_SIZE);
+          pieces(s.col * WIDE, s.row * WIDE, WIDE, CHUNK_SIZE * SOFT_TILE[layer], strength * a, x, y, wide, () => ctx.drawImage(s.canvas, 1, 1, px, px, x, y, side * ts, side * ts), s.canvas, 1);
+        }
+      }
+      if (isFar) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+        const f = shownOf(cy * cols + cx);
+        if (f === 1) continue;
+        ctx.globalAlpha = strength * (1 - f);
+        this.coarse.draw(ctx, cx * CHUNK_SIZE, cy * CHUNK_SIZE, CHUNK_SIZE, X + cx * wide, Y + cy * wide, ts);
       }
       ctx.globalCompositeOperation = op;
       ctx.globalAlpha = alpha;
     }
-    if (ts > CAR_LIGHTS_FROM && strength > 0) this.cars.draw(ctx, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, strength, (x, y) => this.chunks.get(((y / CHUNK_SIZE) | 0) * cols + ((x / CHUNK_SIZE) | 0))?.lights);
+    if (ts > CAR_LIGHTS_FROM && strength > 0) this.cars.draw(ctx, X, Y, ts, strength, (x, y) => this.chunks.get(((y / CHUNK_SIZE) | 0) * cols + ((x / CHUNK_SIZE) | 0))?.lights);
     const k = ts / this.shown.ts, n = this.shown.n * CHUNK_SIZE * TILE_SIZE;
     ctx.imageSmoothingEnabled = k !== 1;
     for (const s of this.shown.sheets.values()) {
@@ -278,9 +328,7 @@ export class NightLights {
       if (x >= camera.viewportW || y >= camera.viewportH || x + w <= 0 || y + w <= 0) continue;
       let lit = false;
       for (const q of s.parts.values()) if (q.lit > 0) { lit = true; break; }
-      if (!lit) continue;
-      ctx.globalAlpha = alpha * fadeIn(s.born);
-      ctx.drawImage(s.canvas, x, y, w, w);
+      if (lit) pieces(s.col * this.shown.n, s.row * this.shown.n, this.shown.n, CHUNK_SIZE * this.shown.ts, alpha, x, y, wide, () => ctx.drawImage(s.canvas, x, y, w, w), s.canvas, 0);
     }
     ctx.globalAlpha = alpha;
     if (fading) noteSettling();
@@ -357,15 +405,16 @@ let sheetSize = 0;
 const softKey = (layer: SoftLook, col: number, row: number): number => (row * 4096 + col) * 2 + (layer === 'far' ? 1 : 0);
 /** The second of the evening chunk `id` shows now: chunks change in turns. */
 const dueAt = (e: number, id: number): number => Math.floor((e + (id * 0.618 % 1) * STEP) / STEP) * STEP;
-function newSoft(layer: SoftLook, col: number, row: number): Soft { return { canvas: newCanvas(WIDE * CHUNK_SIZE * SOFT_TILE[layer] + 2), layer, col, row, parts: new Map(), seen: 0, born: 0 }; }
+function newSoft(layer: SoftLook, col: number, row: number): Soft { return { canvas: newCanvas(WIDE * CHUNK_SIZE * SOFT_TILE[layer] + 2), layer, col, row, parts: new Map(), seen: 0 }; }
 function freeSoft(s: Soft): void { letGo(s.canvas); }
 function newSet(ts: number): SheetSet { return { ts, n: ts <= FAR_TILE ? WIDE : 1, sheets: new Map() }; }
 function freeSet(s: SheetSet | null): void { if (s) for (const k of s.sheets.values()) k.canvas.width = k.canvas.height = 0; }
 
+const sheetKey = (set: SheetSet, cx: number, cy: number): number => ((cy / set.n) | 0) * 4096 + ((cx / set.n) | 0);
 function sheetFor(set: SheetSet, cx: number, cy: number): Sheet {
   const col = (cx / set.n) | 0, row = (cy / set.n) | 0, key = row * 4096 + col;
   let s = set.sheets.get(key);
-  if (!s) { const canvas = newCanvas(Math.ceil(set.n * CHUNK_SIZE * set.ts) + 1); set.sheets.set(key, s = { canvas, ctx: canvas.getContext('2d')!, col, row, parts: new Map(), seen: 0, born: 0 }); }
+  if (!s) { const canvas = newCanvas(Math.ceil(set.n * CHUNK_SIZE * set.ts) + 1); set.sheets.set(key, s = { canvas, ctx: canvas.getContext('2d')!, col, row, parts: new Map(), seen: 0 }); }
   return s;
 }
 
