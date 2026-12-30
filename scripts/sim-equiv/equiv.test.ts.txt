@@ -1,0 +1,167 @@
+// Is a city the same, tick for tick, on two builds? EQ='{"mode":"new"|"ref","save":"...","days":120,"tag":"x","fair":false}'
+// new: the build under test, driven through Scheduler.update with uneven frames (often gentle, as in a drag), its edits
+//      (bulldoze, undo) made while a system is part done, a save and load while a tick is unfinished; each logged.
+// ref: the other build, each tick run system by system, the same edits made where the log says they landed.
+// Both write a hash of the whole world after every tick; then compare.
+import { it } from 'vitest';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { createHash } from 'crypto';
+import { loadSaveText } from '../balance/world';
+import { createSystems } from '../sim/createSystems';
+import { Scheduler } from '../sim/Scheduler';
+import { CommandHistory } from '../commands/CommandHistory';
+import { BulldozeCommand } from '../commands/BulldozeCommand';
+import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
+import { serialize, deserialize } from '../persistence/Serializer';
+import { encodeSaveFile, decodeSaveFile } from '../persistence/SaveFile';
+import { BALANCE } from '../data/balance';
+import { bidBigEvent, startBigEvent } from '../sim/bigEvents';
+import { BUILDING_FAIRGROUND, ZONE_R } from '../sim/constants';
+import type { World } from '../sim/World';
+
+const OUT = (process.env.EQ_OUT ?? '/tmp/equiv') + '/';
+mkdirSync(OUT, { recursive: true });
+const C = JSON.parse(process.env.EQ ?? '{}');
+type Ev = { kind: 'bulldoze' | 'undo' | 'saveload'; tick: number; k: number; x?: number; y?: number; mid?: boolean };
+
+function hashWorld(w: World): string {
+  const h = createHash('sha1');
+  const walk = (v: unknown): void => {
+    if (ArrayBuffer.isView(v)) { h.update(Buffer.from((v as Uint8Array).buffer, (v as Uint8Array).byteOffset, (v as Uint8Array).byteLength)); return; }
+    if (Array.isArray(v)) { h.update('['); for (const x of v) walk(x); h.update(']'); return; }
+    if (v && typeof v === 'object') { for (const k of Object.keys(v).sort()) { h.update(k); walk((v as Record<string, unknown>)[k]); } return; }
+    h.update(JSON.stringify(v) ?? 'u');
+  };
+  walk(serialize(w));
+  const L = w.layers as unknown as Record<string, Uint8Array>;
+  for (const k of Object.keys(L).sort()) walk(L[k]);   // the derived layers too
+  return h.digest('hex').slice(0, 16);
+}
+/** The world's state, field by field, for finding the first that differs. */
+function fieldHashes(w: World): Record<string, string> {
+  const out: Record<string, string> = {}, snap = serialize(w) as unknown as Record<string, unknown>;
+  const one = (v: unknown): string => { const h = createHash('sha1'); const walk = (x: unknown): void => { if (ArrayBuffer.isView(x)) h.update(Buffer.from((x as Uint8Array).buffer, (x as Uint8Array).byteOffset, (x as Uint8Array).byteLength)); else if (Array.isArray(x)) { for (const y of x) walk(y); } else if (x && typeof x === 'object') { for (const k of Object.keys(x).sort()) { h.update(k); walk((x as Record<string, unknown>)[k]); } } else h.update(JSON.stringify(x) ?? 'u'); }; walk(v); return h.digest('hex').slice(0, 12); };
+  for (const k of Object.keys(snap)) { if (k === 'layers') continue; out[k] = one(snap[k]); }
+  const L = w.layers as unknown as Record<string, Uint8Array>;
+  for (const k of Object.keys(L)) out['layers.' + k] = one(L[k]);
+  return out;
+}
+
+// The same pseudo-random choices in both runs (not world.rng).
+let seed = 12345; const rnd = (): number => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
+
+it('equiv', () => {
+  Object.assign(BALANCE.districts, { enabled: true });
+  Object.assign(BALANCE.annex, { enabled: true });
+  let world = loadSaveText(readFileSync(C.save, 'utf8'));
+  world.budget.money = Math.max(world.budget.money, 1e9); world.budget.politicalCapital = Math.max(world.budget.politicalCapital, 1e5);
+  const start = (w: World) => {
+    const sim = createSystems();
+    sim.transit.recompute(w);
+    const s = new Scheduler(w, sim.systems);
+    s.spread = true;
+    const h = new CommandHistory(w);
+    h.beforeChange = () => s.beforeEdit();
+    return { s, h };
+  };
+  let { s, h } = start(world);
+  // A fair under way (the same set-up in both runs, before any tick): a fairground near the middle, a bid, opening soon.
+  if (C.fair) {
+    const W = world.grid.width;
+    let placed = false;
+    for (let r = 0; r < 120 && !placed; r += 2) for (let a = 0; a < 16 && !placed; a++) { const x = Math.round(W / 2 + r * Math.cos(a * Math.PI / 8)), y = Math.round(W / 2 + r * Math.sin(a * Math.PI / 8)); if (h.run(new PlaceBuildingCommand(x, y, BUILDING_FAIRGROUND))) { const b = world.buildings.find((q) => q.kind === BUILDING_FAIRGROUND)!; if (world.buildingAccessRoads(b.tx, b.ty).length > 0) placed = true; else h.undo(); } }
+    const ok = placed && bidBigEvent(world, 'fair');
+    const started = ok && startBigEvent(world);   // the player starts it now
+    writeFileSync(OUT + C.tag + '-' + C.mode + '-fair.txt', `placed ${placed} bid ${ok} started ${started} phase ${world.bigEvent?.phase}`);
+  }
+  const ticks = (C.days ?? 120) * BALANCE.ticksPerDay, hashes: string[] = [], events: Ev[] = [], T0 = world.tick;
+  let now = 1000;
+  const ref: Ev[] = C.mode === 'ref' ? JSON.parse(readFileSync(OUT + C.tag + '-events.json', 'utf8')) : [];
+  const phases: string[] = [];
+  const perTick: Record<string, string>[] = [], where: string[] = [];
+  const take = (w: string): string => { if (C.fields) { perTick.push(fieldHashes(world)); where.push(w + ' at world tick ' + world.tick); } return hashWorld(world); };
+  let missed = 0, merges = 0;
+  const countMerges = (w: World) => w.events.on('lotMerged', () => { merges++; });
+  countMerges(world);
+  const homeTile = (): { x: number; y: number } | null => {
+    const W = world.grid.width, L = world.layers;
+    for (let k = 0; k < 4000; k++) { const i = Math.floor(rnd() * W * world.grid.height); if (L.zone[i] === ZONE_R && L.devLevel[i] > 0 && !L.abandoned[i]) return { x: i % W, y: Math.floor(i / W) }; }
+    return null;
+  };
+  const doEvent = (e: Ev): void => {
+    if (e.kind === 'bulldoze') h.run(new BulldozeCommand(e.x!, e.y!));
+    else if (e.kind === 'undo') h.undo();
+    else {
+      s.finishTick();
+      if (C.mode === 'new' && hashes.length === world.tick - T0 - 1) hashes.push(take('before save'));   // the tick it finished, before the save
+      const text = encodeSaveFile({ name: 'eq', savedAt: 0, population: world.stats.population } as never, serialize(world));
+      world = deserialize(decodeSaveFile(text).snapshot);
+      ({ s, h } = start(world));
+      countMerges(world);
+      if (C.mode === 'new') { s.setSpeed(3); (s as unknown as { lastTime: number }).lastTime = now; }
+    }
+  };
+  if (C.mode === 'new') {
+    // Plans: every 9 days a bulldoze, undone 3 days on; at day 50 a save and load; made at the first moment a tick is
+    // in hand with a system part done (or, failing that within a day, between systems).
+    const plan: { at: number; kind: Ev['kind'] }[] = [];
+    if (C.target) {   // dense: a bulldoze every 2 days, undone the next day, a save and load every 10 days
+      for (let d = 1; d < (C.days ?? 60); d += 2) plan.push({ at: T0 + d * BALANCE.ticksPerDay, kind: 'bulldoze' }, { at: T0 + (d + 1) * BALANCE.ticksPerDay, kind: d % 10 === 9 ? 'saveload' : 'undo' });
+    } else {
+    for (let d = 5; d < (C.days ?? 120); d += 9) { plan.push({ at: T0 + d * BALANCE.ticksPerDay, kind: 'bulldoze' }, { at: T0 + (d + 3) * BALANCE.ticksPerDay, kind: 'undo' }); }
+    plan.push({ at: T0 + 50 * BALANCE.ticksPerDay, kind: 'saveload' }, { at: T0 + 95 * BALANCE.ticksPerDay, kind: 'saveload' });
+    }
+    plan.sort((a, b) => a.at - b.at);
+    s.setSpeed(3);
+    (s as unknown as { lastTime: number }).lastTime = now;
+    const hashDone = (): void => {
+      const done = world.tick - T0 - (s.inTick ? 1 : 0);
+      while (hashes.length < done && hashes.length < ticks) { if (hashes.length === done - 1) hashes.push(take('after update')); else hashes.push('skipped'); }
+    };
+    let lastTick = world.tick;
+    while (hashes.length < ticks) {
+      now += 4 + Math.floor(rnd() * 50);                     // uneven frames, 4 to 54 ms
+      s.gentle = rnd() < 0.5;                                // half the frames as in a drag: tiny slices
+      s.update(now);
+      hashDone();   // first, so nothing below (a skipped plan, an edit) can come between a finished tick and its hash
+      const p = plan[0], sx = s as unknown as { steps: unknown; next: number };
+      const partDone = sx.steps !== null ? (s as unknown as { systems: object[] }).systems[sx.next].constructor.name : null;
+      if (p && C.target && world.tick > p.at + (C.giveUpDays ?? 3) * BALANCE.ticksPerDay) { plan.shift(); missed++; continue; }
+      if (p && world.tick >= p.at && s.inTick && (C.target ? partDone === C.target : ((sx.steps !== null && rnd() < 0.3) || world.tick > p.at + BALANCE.ticksPerDay))) {
+        plan.shift();
+        const mid = sx.steps !== null, t = world.tick;
+        const tile = p.kind === 'bulldoze' ? homeTile() : null;
+        if (p.kind === 'bulldoze' && !tile) continue;
+        const e: Ev = { kind: p.kind, tick: t, k: -1, mid, ...(tile ?? {}), ...(partDone ? { during: partDone } : {}) } as Ev;
+        doEvent(e);
+        e.k = p.kind === 'saveload' ? -1 : sx.next;           // the edit landed before this system (after the part-done one ran out)
+        events.push(e);
+      }
+      // a hash at the end of each tick (the tick before the one in hand, once it is done)
+      hashDone();
+      if (world.tick !== lastTick) { lastTick = world.tick; if (world.tick % (5 * BALANCE.ticksPerDay) === 0) phases.push(`${world.tick}:${world.bigEvent?.phase ?? '-'}`); }
+      if (hashes.length >= ticks) break;
+    }
+    writeFileSync(OUT + C.tag + '-events.json', JSON.stringify(events));
+  } else {
+    // ref: tick by tick, system by system; each logged edit where it landed.
+    const sx = s as unknown as { _begin(): void; _run(b: number, one: boolean): void; next: number };
+    let ei = 0;
+    while (hashes.length < ticks) {
+      const S = s as unknown as { _begin(): void; _run(b: number, one: boolean): void; next: number };
+      S._begin();
+      const t = world.tick;
+      while (s.inTick) {
+        while (ei < ref.length && ref[ei].tick === t && ref[ei].kind !== 'saveload' && ref[ei].k === S.next) doEvent(ref[ei++]);
+        S._run(Infinity, true);
+      }
+      while (ei < ref.length && ref[ei].tick === t && ref[ei].kind !== 'saveload' && (ref[ei].k < 0 || ref[ei].k >= (s as unknown as { systems: unknown[] }).systems.length)) doEvent(ref[ei++]);
+      hashes.push(take('ref'));
+      if (ei < ref.length && ref[ei].tick === t && ref[ei].kind === 'saveload') doEvent(ref[ei++]);
+      void sx;
+    }
+    if (ei < ref.length) writeFileSync(OUT + C.tag + '-ref-unplayed.json', JSON.stringify(ref.slice(ei)));
+  }
+  writeFileSync(OUT + C.tag + '-' + C.mode + '.json', JSON.stringify({ hashes, events, phases, missed, merges, perTick, where, pop: Math.round(world.stats.population), fields: fieldHashes(world) }));
+  if (C.dumpAt) { /* field hashes at a chosen tick are written by a second run with days = dumpAt */ }
+}, 7_200_000);
