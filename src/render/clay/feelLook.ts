@@ -130,9 +130,15 @@ export function updateFeelLooks(world: World, stale: (chunk: number) => void): v
   }
 }
 
+/** A nicer house is one from the tick it is made, before its lot is next looked at: it never shows as a terrace. */
+function lookOf(world: World, i: number): number {
+  const s = states.get(world);
+  return !s ? 0 : world.house[i] !== 0 && isNicerHouse(world, i) ? SUBURB : s.look[i];
+}
+
 /** The feel the lot on tile `i` has taken on, or null: for what is drawn on the lot, so it goes with its building. */
 export function feelLookAt(world: World, i: number): Feel | null {
-  const look = states.get(world)?.look[i] ?? 0;
+  const look = lookOf(world, i);
   return look ? FEELS[look] : null;
 }
 
@@ -141,6 +147,6 @@ export const feelLookVersion = (world: World): number => states.get(world)?.vers
 
 /** The designs the lot on tile `i` picks from because of its place's feel, or undefined for today's own choice. */
 export function feelDesigns(world: World, i: number): readonly string[] | undefined {
-  const look = states.get(world)?.look[i] ?? 0;
+  const look = lookOf(world, i);
   return look ? designsAt(world, i, look) : undefined;
 }
