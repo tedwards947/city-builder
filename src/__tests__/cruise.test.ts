@@ -18,6 +18,7 @@ import { BuildRoadCommand } from '../commands/BuildRoadCommand';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { FAIR_DEF, COUNTY_FAIR } from '../sim/countyFair';
 import { landWorld } from './pcTestWorld';
+import { expectUndoRefusedExactly, expectLikeTwin } from './heldUndoHelper';
 
 const C = BALANCE.cruise, DAY = BALANCE.ticksPerDay, SIZE = 48;
 let w: World, h: CommandHistory;
@@ -181,6 +182,24 @@ describe('a cruise', () => {
     expect(h.undo()).toBeNull();
     expect(h.undo()).toBeNull();
     expect(w.layers.roadClass[at(10, 20)]).toBe(ROAD_NONE);
+  });
+
+  it('a refused undo leaves no trace: in debt, with a home that grew, the city runs on like a twin that never pressed undo', () => {
+    const outcome = (money: number) => (press: boolean) => {
+      town();
+      w.setRoad(10, 20, ROAD_NONE);
+      expect(h.run(new BuildRoadCommand(10, 20, ROAD_STREET))).toBe(true);
+      expect(startCruise(w)).toBe(true);
+      const home = at(9, 20); w.layers.zone[home] = 1; w.layers.devLevel[home] = 3;   // a home that grew beside the loop's corner
+      w.budget.money = money;
+      if (press) expectUndoRefusedExactly(w, h);
+      run(C.ticks);
+      expect(cruiseOn(w)).toBe(false);
+      expect(h.undo()).toBeNull();
+      expect(w.layers.roadClass[at(10, 20)]).toBe(ROAD_NONE);
+      return { w, h };
+    };
+    for (const money of [-500, 0, 100_000]) expectLikeTwin(outcome(money));
   });
 
   it('is over after its two minutes: nothing held or closed, and the next is a year after the start', () => {
