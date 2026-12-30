@@ -74,6 +74,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       landValueIndustry: "地価：{value}（{label}）。工業は一定の税率で納めます。",
       landValueHeldBack: { traffic: "近くの交通渋滞で抑えられています", industry: "隣の工業で抑えられています", pollution: "汚染で抑えられています" },
       pollution: "汚染：{value}（{label}）",
+      pollutionClearing: "汚染は薄れています：約{n}日で住宅や店が発展できるようになります",
+      pollutionKept: { industry: "近くの工業のせいで汚染が続いています", power: "近くの発電所のせいで汚染が続いています", freeway: "都市高速のせいで汚染が続いています" },
       crime: "犯罪：{value}（{label}）",
       education: "教育：{value}（{label}）",
       sickness: "病気：{value}（{label}）",

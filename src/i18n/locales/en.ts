@@ -77,6 +77,8 @@ export const en: TranslationSchema = {
       landValueIndustry: "Land value: {value} ({label}). Industry pays a fixed rate",
       landValueHeldBack: { traffic: "Held back by traffic jams nearby", industry: "Held back by industry next door", pollution: "Held back by pollution" },
       pollution: "Pollution: {value} ({label})",
+      pollutionClearing: "Clearing up: homes and shops can grow here in about {n} days",
+      pollutionKept: { industry: "Kept dirty by industry nearby", power: "Kept dirty by the power plant nearby", freeway: "Kept dirty by the freeway" },
       crime: "Crime: {value} ({label})",
       education: "Education: {value} ({label})",
       sickness: "Sickness: {value} ({label})",

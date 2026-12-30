@@ -72,6 +72,7 @@ import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
 import {taxDemandMult, feltTax} from "../sim/tax";
 import {t, getLocale} from "../i18n";
 import {doorTile, lotSummary} from "../sim/lots";
+import {pollutionLine} from "./pollutionLine";
 import {DEBUG} from "../debug";
 import {trafficDebugHtml} from "./trafficDebug";
 import {lotProblems, PROBLEM_COLOUR} from "../render/clay/problemPins";
@@ -1147,6 +1148,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
 
       const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
       if (pollution > 0) det += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: pollution, label: t(level3(pollution))})}</div>`;
+      det += pollutionLine(world, tx, ty);
       if (crime > 0) det += `<div class="ti-detail" style="color:#e55">${t("ui.tileInfo.crime", {value: crime, label: t(crime < RISK_BANDS.crime.raised ? "common.low" : level3(crime))})}</div>`;
       // A small town is covered by the region's police and hospital (sim/regionalCover.ts): say so on homes and shops.
       const cover = zone === ZONE_R || zone === ZONE_C ? coverOf(world) : 0;
@@ -1234,6 +1236,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         html += `<div class="ti-type">${terrainName}</div>`;
         html += `<div class="ti-note">${t("ui.tileInfo.noZone")}</div>`;
       }
+      html += pollutionLine(world, tx, ty);
     }
 
     html += notYoursRows(world, i);

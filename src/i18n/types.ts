@@ -41,6 +41,9 @@ export interface TranslationSchema {
       landValueIndustry: string;
       landValueHeldBack: Record<'traffic' | 'industry' | 'pollution', string>;
       pollution: string;
+      /** By a polluted tile (ui/pollutionLine.ts): {n} game days, two or more. */
+      pollutionClearing: string;
+      pollutionKept: Record<'industry' | 'power' | 'freeway', string>;
       crime: string;
       education: string;
       sickness: string;
