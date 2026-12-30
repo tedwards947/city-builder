@@ -8,7 +8,10 @@ import { BUILDING_DRIVE_IN, ROAD_AVENUE, ROAD_HIGHWAY, ROAD_NONE, ROAD_STREET, Z
 import {
   cruiseBlocker, cruiseBonusDays, cruiseCrowd, cruiseDefaultLoop, cruiseOn, cruiseShopTiles, cruiseShow, cruiseWaitDays,
   driveIn, driveInRoads, loopRefusal, loopShops, startCruise, suggestCruiseLoop, tickCruise,
+  cruiseOffered, cruiseOffers, cruisePick, loopBusy, nextCruiseOffer, suggestCruiseLoops,
 } from '../sim/cruise';
+import { cruiseView, cruiseCardSig } from '../ui/CruiseCard';
+import { t } from '../i18n';
 import { heldForEvent, heldTiles, tickBigEvents, bidBigEvent, startBigEvent, registerBigEvent } from '../sim/bigEvents';
 import { roadClosure } from '../sim/TrafficData';
 import { EconomySystem } from '../sim/systems/EconomySystem';
@@ -102,6 +105,36 @@ describe('the loop', () => {
     expect(cruiseBlocker(w)).toBe('noLoop');
     expect(startCruise(w)).toBe(false);
     expect(w.cruise).toBeNull();
+  });
+
+  it('a ring of streets round the drive-in alone always does: anywhere on the map, edge included, from any side', () => {
+    // The drive-in's top-left tile; its ring is the 16 tiles one out. (1, 1) puts the ring on the map's edge.
+    for (const [x, y] of [[1, 1], [SIZE - 4, 1], [1, SIZE - 4], [SIZE - 4, SIZE - 4], [20, 30]]) {
+      w = landWorld(SIZE);
+      expect(w.placeBuilding(x, y, BUILDING_DRIVE_IN)).toBe(true);
+      // Built side by side, the last side closing it: no loop until then, and one as soon as it closes.
+      for (let k = -1; k <= 3; k++) { w.setRoad(x + k, y - 1, ROAD_STREET); w.setRoad(x - 1, y + k, ROAD_STREET); }
+      for (let k = -1; k <= 2; k++) { w.setRoad(x + k, y + 3, ROAD_STREET); w.setRoad(x + 3, y + k, ROAD_STREET); }
+      w.invalidateIndex();
+      expect(suggestCruiseLoop(w), `${x},${y} open`).toBeNull();
+      expect(cruiseBlocker(w)).toBe('noLoop');
+      w.setRoad(x + 3, y + 3, ROAD_STREET);
+      w.invalidateIndex();
+      const loop = suggestCruiseLoop(w)!;
+      expect(loop, `${x},${y}`).not.toBeNull();
+      expect(loop.length).toBe(16);
+      expect(loopRefusal(w, loop)).toBeNull();
+      expect(startCruise(w)).toBe(true);
+    }
+    // With a street off each side too, the ring is still found.
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      w = landWorld(SIZE);
+      expect(w.placeBuilding(20, 20, BUILDING_DRIVE_IN)).toBe(true);
+      for (let k = -1; k <= 3; k++) { w.setRoad(20 + k, 19, ROAD_STREET); w.setRoad(20 + k, 23, ROAD_STREET); w.setRoad(19, 20 + k, ROAD_STREET); w.setRoad(23, 20 + k, ROAD_STREET); }
+      for (let k = 3; k <= 12; k++) w.setRoad(21 + dx * k, 21 + dy * k, ROAD_STREET);
+      w.invalidateIndex();
+      expect(suggestCruiseLoop(w)?.length, `${dx},${dy}`).toBe(16);
+    }
   });
 
   it('is refused when short, long, open, doubled, on a highway, or away from the drive-in', () => {
@@ -342,5 +375,84 @@ describe('a cruise and the big events', () => {
     w.cruise!.on = false;
     tickBigEvents(w);
     expect(e.tallies[0].start).toBe(w.tick);
+  });
+});
+
+describe('the card', () => {
+  /** A second and third block east and south of the drive-in's, so there are loops that are clearly different. */
+  function blocks(): void {
+    for (let x = 14; x <= 22; x++) { w.setRoad(x, 16, ROAD_STREET); w.setRoad(x, 28, ROAD_STREET); }
+    for (let y = 16; y <= 28; y++) { w.setRoad(22, y, ROAD_STREET); w.setRoad(14, y, ROAD_STREET); }
+    for (let y = 17; y <= 27; y++) if (y !== 22) shop(23, y);
+    w.invalidateIndex();
+  }
+
+  it('with no loop names the fix, and offers nothing', () => {
+    w = landWorld(SIZE);
+    expect(cruiseView(w)).toBeNull();                       // no drive-in: no card
+    for (let x = 5; x <= 30; x++) w.setRoad(x, 24, ROAD_STREET);
+    expect(w.placeBuilding(11, 21, BUILDING_DRIVE_IN)).toBe(true);
+    const v = cruiseView(w)!;
+    expect(v.lines).toContain(t('ui.cruise.noLoop'));
+    expect(v.buttons).toEqual([]);
+  });
+
+  it('with one loop offers Show and Start, and no other loop', () => {
+    expect(cruiseOffers(w).length).toBe(1);
+    const v = cruiseView(w)!;
+    expect(v.buttons).toEqual(['show', 'start']);
+    expect(v.lines).toContain(t('ui.cruise.loop', { tiles: 16, shops: 5 }));
+    expect(v.lines).not.toContain(t('ui.cruise.busy'));
+    for (const i of v.loop!.slice(0, 3)) w.layers.congestion[i] = 200;
+    expect(loopBusy(w, v.loop!)).toBe(true);
+    expect(cruiseView(w)!.lines).toContain(t('ui.cruise.busy'));
+  });
+
+  it('steps through loops that are clearly different and comes round to the first', () => {
+    blocks();
+    const offers = cruiseOffers(w);
+    expect(offers).toBe(suggestCruiseLoops(w));
+    expect(offers.length).toBeGreaterThan(1);
+    expect(offers.length).toBeLessThanOrEqual(C.offers);
+    for (let a = 0; a < offers.length; a++) {
+      expect(loopRefusal(w, offers[a])).toBeNull();
+      for (let b = 0; b < a; b++) {
+        const shared = offers[a].filter((i) => offers[b].includes(i)).length;
+        expect(shared).toBeLessThanOrEqual(C.differShare * Math.max(offers[a].length, offers[b].length));
+      }
+    }
+    // A loop with no shops comes only after every loop with some.
+    const shops = offers.map((o) => loopShops(w, o).length);
+    for (let k = 1; k < shops.length; k++) if (shops[k] > 0) expect(shops[k - 1]).toBeGreaterThan(0);
+    expect(cruiseView(w)!.buttons).toEqual(['show', 'another', 'start']);
+    const sigs = new Set<string>();
+    for (let k = 0; k < offers.length; k++) {
+      expect(cruisePick(w)).toBe(k);
+      expect(cruiseOffered(w)).toBe(offers[k]);
+      expect(cruiseView(w)!.lines.some((l) => l.startsWith(t('ui.cruise.loopOf', { k: k + 1, n: offers.length })))).toBe(true);
+      sigs.add(cruiseCardSig(w));
+      nextCruiseOffer(w);
+    }
+    expect(sigs.size).toBe(offers.length);
+    expect(cruisePick(w)).toBe(0);
+    // The loop picked is the one that runs, and next year it is the first on offer.
+    nextCruiseOffer(w);
+    const picked = cruiseOffered(w)!;
+    expect(startCruise(w, picked)).toBe(true);
+    expect(w.cruise!.tiles).toEqual(picked);
+    expect(cruiseView(w)!.buttons).toEqual(['show']);
+    run(C.ticks);
+    expect(cruiseView(w)!.buttons).toEqual([]);            // waiting for next year
+    expect(cruiseView(w)!.lines.length).toBe(2);           // the bonus and the wait
+    w.tick = w.cruise!.start + C.repeatDays * DAY;
+    expect(cruisePick(w)).toBe(0);
+    expect(cruiseOffered(w)).toEqual(picked);
+  });
+
+  it('offers no start while a big event runs', () => {
+    w.bigEvent = { kind: 'fair', phase: 'running' } as never;
+    const v = cruiseView(w)!;
+    expect(v.buttons).toEqual(['show']);
+    expect(v.lines).toContain(t('ui.cruise.eventOn'));
   });
 });

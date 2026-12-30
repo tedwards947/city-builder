@@ -356,6 +356,21 @@ export interface TranslationSchema {
     };
     /** The scoreboard over each venue of the Games (ui/gamesBoards.ts). */
     gamesBoard: { aquatics: string; arena: string; stadium: string; ok: string; jam: string; fill: string; /** The gauge's name, short: the headline above it already says "Streets jammed". */ jamGauge: string };
+    cruise: {
+      title: string;
+      about: string;
+      noLoop: string;
+      loop: string;
+      loopOf: string;
+      busy: string;
+      eventOn: string;
+      wait: string;
+      on: string;
+      bonus: string;
+      show: string;
+      another: string;
+      start: string;
+    };
     marathon: {
       title: string;
       afterFair: string;
@@ -585,6 +600,12 @@ export interface TranslationSchema {
       fairOffTitle: string;
       fairOffMsg: string;
       raceOn: string;
+      cruiseOn: string;
+      cruiseStartTitle: string;
+      cruiseStartMsg: string;
+      cruiseOverTitle: string;
+      cruiseOverMsg: string;
+      cruiseOverNone: string;
       marathonBidTitle: string;
       marathonBidMsg: string;
       marathonStartTitle: string;
