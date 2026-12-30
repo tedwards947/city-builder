@@ -6,6 +6,7 @@ import { PlaceBuildingCommand } from './PlaceBuildingCommand';
 import { requestBuilding, takeBackReward } from '../sim/requests';
 import { roadSnapshot, cutOffSince, type RoadSnapshot, type CutOffBuilding } from '../sim/roadCutoff';
 import { heldTiles } from '../sim/bigEvents';
+import { cruiseLoopBroken } from '../sim/cruise';
 import { serialize } from '../persistence/Serializer';
 import { packFarmPlans, unpackFarmPlans } from '../sim/farmland';
 import { packAnnex, unpackAnnex } from '../sim/annex';
@@ -19,8 +20,7 @@ import { ROAD_NONE, BUILDING_NONE, BUILDING_VILLAGE } from '../sim/constants';
  */
 type Held = { i: number; road: number; building: number }[];
 function heldNow(world: World): Held | null {
-  if (world.bigEvent?.phase !== 'running') return null;
-  const tiles = heldTiles(world);
+  const tiles = heldTiles(world);   // a big event running, or the drive-in's car cruise (sim/cruise.ts)
   if (tiles.length === 0) return null;
   const L = world.layers;
   return tiles.map((i) => ({ i, road: L.roadClass[i], building: L.building[i] }));
@@ -28,7 +28,8 @@ function heldNow(world: World): Held | null {
 /** Whether a held road is no longer a road, or a held building no longer that building. */
 function heldBroken(world: World, held: Held): boolean {
   const L = world.layers;
-  return held.some((h) => (h.road !== ROAD_NONE && L.roadClass[h.i] === ROAD_NONE) || (h.building !== BUILDING_NONE && L.building[h.i] !== h.building));
+  return held.some((h) => (h.road !== ROAD_NONE && L.roadClass[h.i] === ROAD_NONE) || (h.building !== BUILDING_NONE && L.building[h.i] !== h.building))
+    || cruiseLoopBroken(world);   // the car cruise's loop must also stay streets and avenues (no highway, no track across)
 }
 
 /**
