@@ -118,6 +118,7 @@ import { EconPanel } from './ui/EconPanel';
 import { ToastPanel } from './ui/ToastPanel';
 import { firstDistrictFormed } from './ui/firstDistrict';
 import { districtName } from './sim/districts';
+import { PeopleSystem } from './sim/people';
 import { DemandChart } from './ui/DemandChart';
 import { TrafficOverlay } from './render/TrafficOverlay';
 import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
@@ -541,6 +542,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   state.history   = new CommandHistory(world);
   // Systems carry per-game state, so every new or loaded world gets a fresh set.
   const sim = createSystems();
+  if (DEBUG) sim.systems.push(new PeopleSystem());   // who lives where (sim/people.ts): nothing in the simulation reads it
   state.transit = sim.transit;
   state.sim = sim;
   state.seenChanges = 0;
