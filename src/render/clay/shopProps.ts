@@ -34,7 +34,7 @@ const BLADES: readonly [Neon, string, string, string][] = [['bolt', '#ffd23f', '
 const FRONTS: readonly [Neon, string, string, string][] = [['beer', '#ffb02e', '#ffd98a', '#1f3a28'], ['dice', '#7dff9b', '#ffffff', '#1c2b26'], ['cocktail', '#ff5d8f', '#b8ff9a', '#2a2140'], ['star', '#ffd23f', '#ff8fc0', '#33254f']];
 /** Where each design takes its sign (sprite px), and how big. */
 const PLACES: Record<string, ['blade' | 'front', number, number, number]> = {
-  'com-3-i': ['blade', 100, 74, 0.6], 'com-3-g': ['blade', 100, 74, 0.64], 'com-3-d': ['blade', 100, 74, 0.56], 'com-3-b': ['blade', 105, 76, 0.56],
+  'com-3-i': ['blade', 100, 74, 0.6], 'com-3-g': ['blade', 100, 74, 0.64], 'com-3-d': ['blade', 100, 74, 0.56], 'com-3-b': ['blade', 105, 76, 0.56], 'com-3-c-wealthy': ['blade', 101, 72, 0.62],
   'com-2-e': ['front', 62, 62, 0.42], 'com-2-e-communal': ['front', 62, 62, 0.42], 'com-2-c': ['front', 64, 60, 0.5], 'com-2-a-wealthy': ['front', 64, 48, 0.4],
 };
 const TUBES: Record<string, [number[], string, number][]> = {
@@ -119,7 +119,8 @@ const GROUND = { nightlife: '#8f86a3', hipster: '#c99a78' }, HOT = ['#d8457a', '
 const FULL = new Set(['com-3-c-wealthy', 'com-3-j-communal', 'com-2-a-wealthy', 'com-2-d']);
 /** What stands along the front of a lot, `w` tiles wide, whatever road it is on. `truck`: the colour of a food truck there, or -1. */
 function forecourt(p: Painter, w: number, feel: ShopFeel, v: number, awake: boolean, truck: number, y0 = 0.86): void {
-  p.at(0.005, () => p.paving(0.005, y0, w - 0.01, 0.985 - y0, GROUND[feel], 0.12));
+  // Some hipster fronts have a painted pavement, big blocky shapes that show from further out.
+  p.at(0.005, () => { if (feel === 'hipster' && v % 3 !== 1) p.mural(0.005, y0, w - 0.01, 0.985 - y0, MUTED, 90 + v, 0.125); else p.paving(0.005, y0, w - 0.01, 0.985 - y0, GROUND[feel], 0.12); });
   const night = feel === 'nightlife', strung = night ? v % 3 !== 2 : v % 2 === 0;
   if (strung) for (let i = 0; i < w; i++) p.lights(i + 0.03, i + 0.97, 0.972, BULBS[feel], awake);
   for (let i = 0; i < w; i++) {
@@ -225,6 +226,7 @@ export function withShopProps(world: World, i: number, clay: ClaySprite | undefi
   const s = picture && paintOver(clay, key.slice(clay.id.length + 1), picture, (p) => {
     if (feel === 'nightlife') dressNight(p, clay, v, awake); else dressHipster(p, clay, v);
     if (front) forecourt(p, 1, feel, v, awake, truck);
+    else if (shop && clay.id !== 'com-2-d') p.lights(0.03, 0.97, 0.972, BULBS[feel], awake);
   });
   if (!s) return clay;
   made.set(key, s);
