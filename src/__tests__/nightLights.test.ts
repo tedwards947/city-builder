@@ -6,7 +6,7 @@ import { draw, eveningTime, EVENING_SECONDS, lightHours } from '../render/nightC
 import { chunkLights, lightsSignature, type Placed } from '../render/nightChunk';
 import { nightDesign } from '../render/clay/nightDesigns';
 import { landmarkGlow, LANDMARKS_LIT } from '../render/clay/landmarkGlow';
-import { CarLights, NONE_AT } from '../render/carLights';
+import { CarLights, CAR_LIGHTS_FROM } from '../render/carLights';
 import { NightLights } from '../render/nightLights';
 import { CoarseLights, KINDS, kindAt } from '../render/coarseLights';
 import { stallBoxes, townGlow } from '../render/clay/townGlow';
@@ -140,16 +140,17 @@ describe('car lights', () => {
   it('shows none for a car behind a roof, or where nothing is known of the place', () => {
     const drawn: number[][] = [], l = new CarLights();
     l.add(3.5, 3.6, 0, false, false, false);
-    l.draw(ctx(drawn), 0, 0, 48, 1, () => open(3.2)); expect(drawn.length).toBe(0);
-    l.draw(ctx(drawn), 0, 0, 48, 1, () => null); expect(drawn.length).toBe(0);
-    l.draw(ctx(drawn), 0, 0, 48, 1, () => open()); expect(drawn.length).toBe(1);
+    l.draw(ctx(drawn), 0, 0, 48, 1, 800, 600, () => open(3.2)); expect(drawn.length).toBe(0);
+    l.draw(ctx(drawn), 0, 0, 48, 1, 800, 600, () => null); expect(drawn.length).toBe(0);
+    l.draw(ctx(drawn), 0, 0, 48, 1, 800, 600, () => open()); expect(drawn.length).toBe(1);
   });
 
-  it('draws none at all once too many cars are in view', () => {
+  it('gives every car on screen its lights, however many there are, or none at all from too far out', () => {
     const drawn: number[][] = [], l = new CarLights();
-    for (let k = 0; k < NONE_AT + 50; k++) l.add(3.5, 3.5, 0, false, false, false);
-    expect(l.count).toBe(NONE_AT);
-    l.draw(ctx(drawn), 0, 0, 48, 1, () => open()); expect(drawn.length).toBe(0);
+    for (let k = 0; k < 5000; k++) l.add(3.5, 3.5, 0, false, k % 2 === 0, false);
+    l.add(300.5, 3.5, 0, false, false, false);   // off screen
+    l.draw(ctx(drawn), 0, 0, 48, 1, 800, 600, () => open()); expect(drawn.length).toBe(5000);
+    l.draw(ctx(drawn), 0, 0, CAR_LIGHTS_FROM, 1, 800, 600, () => open()); expect(drawn.length).toBe(5000);
   });
 
   it('notes the roofs in front of a road, and an open road as open', () => {

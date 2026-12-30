@@ -874,7 +874,7 @@ export class CanvasRenderer {
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
           if (street) drawStreetSide(ctx, street.back, sxi, syi, ts, dpr);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
-          carLights?.addAll(tx, ty, cars, count);
+          carLights?.addAll(tx, ty, cars, count, load > 1);
           if (count > 0) noteMotion(MOTION_FPS);
           // People on its pavements and crossings (render/walkers.ts).
           if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, this._speed > 0)) count = Math.max(1, count);

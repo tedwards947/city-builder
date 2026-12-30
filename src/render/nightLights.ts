@@ -321,7 +321,7 @@ export class NightLights {
       ctx.globalCompositeOperation = op;
       ctx.globalAlpha = alpha;
     }
-    if (ts > CAR_LIGHTS_FROM && strength > 0) this.cars.draw(ctx, X, Y, ts, strength, (x, y) => this.chunks.get(((y / CHUNK_SIZE) | 0) * cols + ((x / CHUNK_SIZE) | 0))?.lights);
+    if (ts > CAR_LIGHTS_FROM && strength > 0) this.cars.draw(ctx, X, Y, ts, strength, camera.viewportW, camera.viewportH, (x, y) => this.chunks.get(((y / CHUNK_SIZE) | 0) * cols + ((x / CHUNK_SIZE) | 0))?.lights);
     const k = ts / this.shown.ts, n = this.shown.n * CHUNK_SIZE * TILE_SIZE;
     ctx.imageSmoothingEnabled = k !== 1;
     for (const s of this.shown.sheets.values()) {
