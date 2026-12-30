@@ -67,6 +67,36 @@ describe('designs by feel', () => {
     expect(feelLookVersion(w)).toBe(changed);          // and then holds
   });
 
+  it('a rebuilt lot chooses at once; a merged lot has no look', () => {
+    const w = block(0), L = w.layers;
+    updateFeelLooks(w, () => {});
+    paintFeel(w, NIGHT);
+    const lots = Array.from(L.devLevel.keys()).filter((i) => L.devLevel[i] === 3);
+    for (const i of lots.slice(0, 400)) L.devLevel[i] = 2;
+    days(w, 2);
+    const shops = lots.slice(0, 400).filter((i) => L.zone[i] === ZONE_C);
+    expect(shops.filter((i) => feelLookAt(w, i)).length / shops.length).toBeGreaterThan(0.6);
+    expect(lots.slice(400).some((i) => feelLookAt(w, i))).toBe(false);
+    for (const i of shops) L.lot[i] = 1;
+    days(w, 2);
+    expect(shops.some((i) => feelLookAt(w, i))).toBe(false);
+  });
+
+  it('in a suburb every level 1 or 2 home is a detached house, the same one as it goes up', () => {
+    const w = block(FEELS.indexOf('suburb')), L = w.layers, homes = Array.from(L.zone.keys()).filter((i) => L.zone[i] === ZONE_R);
+    const base = (i: number): string => { const d = feelDesigns(w, i)!; return d[L.visualVariant[i] % d.length].replace(/-(wealthy|green)$/, ''); };
+    const at = (level: number, nicer: number): string[] => {
+      for (const i of homes) { L.devLevel[i] = level; w.house[i] = nicer; }
+      days(w, 2);
+      return homes.map((i) => { expect(feelLookAt(w, i)).toBe('suburb'); return base(i); });
+    };
+    const one = at(1, 0);
+    expect(new Set(one).size).toBe(5);
+    expect(one.every((id) => /^res-1(-[b-e])?$/.test(id))).toBe(true);
+    expect(at(2, 0)).toEqual(one);
+    expect(at(2, 1)).toEqual(one);
+  });
+
   it('the edge of a feel is mixed', () => {
     const w = block(0);
     paintFeel(w, HIP, true);                           // the west half, up to x = 32

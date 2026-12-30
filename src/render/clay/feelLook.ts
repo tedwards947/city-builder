@@ -8,9 +8,10 @@
 //   Edges        A lot goes by the feel at a fixed spot up to half a patch away from it, so an edge is ragged and mixes.
 //   No flicker   A lot changes only after the place has wanted the same thing for HOLD_DAYS running, and a lot already in
 //                a look leaves it later than it came. Lots wait different times, so a street turns building by building.
-//                A city just loaded, and a lot just built, take their look at once.
+//                A city just loaded, and a lot just built or rebuilt, take their look at once.
 //   Levels       Only designs of the lot's own level, so a building never looks bigger or smaller than it is. The one
-//                exception: a suburb's nicer house (World.house, a level-2 home) is drawn as a house.
+//                exception: in a suburb a level-2 home is drawn as a detached house, and so is a nicer house (World.house)
+//                wherever it stands. That goes for all of them, not a share.
 
 import type { World } from '../../sim/World';
 import { FEELS, peopleMap, type Feel } from '../../sim/people';
@@ -22,6 +23,8 @@ import { CHUNK_SIZE } from '../../sim/Grid';
 
 const STRONG = 0.75, QUIET = 0.35;
 interface Look { share: number; designs: Readonly<Record<string, readonly string[]>> }
+
+const DETACHED = ['res-1', 'res-1-b', 'res-1-c', 'res-1-d', 'res-1-e'];
 
 /** By zone and level; 'house' is a suburb's nicer house. Clay sprite ids. A feel not here changes no buildings (yet). */
 const LOOKS: Partial<Record<Feel, Look>> = {
@@ -37,9 +40,12 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-2': ['com-2-c'],
     'com-3': ['com-3-i', 'com-3-green', 'com-3-communal'],
   } },
+  // Always detached houses (owner, 2026-12-30: no terraces or blocks in a suburb), at levels 1 and 2 alike. The lists run
+  // in step, so a lot keeps the same house as it goes up; the props on the lot show how nice it is.
   suburb: { share: STRONG, designs: {
-    'res-1': ['res-1', 'res-1-b', 'res-1-c', 'res-1-d', 'res-1-e', 'res-1-wealthy', 'res-1-d-wealthy', 'res-1-c-green', 'res-1-communal'],
-    house: ['res-1-wealthy', 'res-1-d-wealthy', 'res-1-d'],
+    'res-1': DETACHED,
+    'res-2': DETACHED,
+    house: ['res-1-wealthy', 'res-1-b', 'res-1-c-green', 'res-1-d-wealthy', 'res-1-e'],
     'com-1': ['com-1-b', 'com-1-c'],
   } },
   food: { share: QUIET, designs: {
@@ -49,7 +55,7 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-j-communal', 'com-3-communal'],
   } },
 };
-const BY_FEEL = FEELS.map((f) => LOOKS[f]);
+const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb');
 
 /** The most of a street that may share `n` designs: 1 → 30%, 2 → 50%, 3 → 70%. */
 const roomFor = (n: number): number => 0.1 + 0.2 * n;
@@ -61,15 +67,18 @@ const KEEP = 0.12;
 interface State {
   /** Per tile: the feel the lot has taken on (an index into FEELS), 0 none; one it is waiting to take; the days it has waited. */
   look: Uint8Array; next: Uint8Array; days: Uint8Array;
-  /** 1: the lot was standing at the last check. */
+  /** What stood on the lot at the last check (`standing`), 0 nothing. */
   stood: Uint8Array;
   tick: number; version: number;
 }
 const states = new WeakMap<World, State>();
 
+/** A code for the building on a lot: when it changes the lot was rebuilt, and may choose again. */
+const standing = (world: World, i: number): number => 1 + world.layers.zone[i] * 16 + world.layers.devLevel[i] * 2 + (isNicerHouse(world, i) ? 1 : 0) + (world.layers.lot[i] ? 128 : 0);
+
 function designsAt(world: World, i: number, feel: number): readonly string[] | undefined {
   const L = world.layers, zone = L.zone[i], d = BY_FEEL[feel]?.designs;
-  if (!d || (zone !== ZONE_R && zone !== ZONE_C)) return undefined;
+  if (!d || L.lot[i] !== 0 || (zone !== ZONE_R && zone !== ZONE_C)) return undefined;   // merged lots and pairs keep their own art
   if (zone === ZONE_R && isNicerHouse(world, i) && d.house) return d.house;
   return d[`${zone === ZONE_R ? 'res' : 'com'}-${Math.min(3, L.devLevel[i])}`];
 }
@@ -77,12 +86,14 @@ function designsAt(world: World, i: number, feel: number): readonly string[] | u
 /** What the lot on tile `i` would look like if it could choose today. */
 function wanted(world: World, i: number, map: NonNullable<ReturnType<typeof peopleMap>>, now: number): number {
   const W = world.grid.width, H = world.grid.height, S = map.size, x = i % W, y = (i - x) / W;
+  const L = world.layers, house = L.zone[i] === ZONE_R && L.devLevel[i] <= 2 && L.lot[i] === 0;
+  if (house && (isNicerHouse(world, i) || map.feel[Math.floor(y / S) * map.cols + Math.floor(x / S)] === SUBURB)) return SUBURB;
   const px = Math.max(0, Math.min(W - 1, Math.floor(x + 0.5 + (lotDraw(i, 1001) - 0.5) * S))), py = Math.max(0, Math.min(H - 1, Math.floor(y + 0.5 + (lotDraw(i, 1002) - 0.5) * S)));
   const q = Math.floor(py / S) * map.cols + Math.floor(px / S), feel = map.feel[q];
   if (feel === 255 || feel === 0) return 0;
   const designs = designsAt(world, i, feel);
   if (!designs) return 0;
-  if (designs === BY_FEEL[feel]!.designs.house) return feel;   // every nicer house in a suburb is one
+  if (house && feel === SUBURB) return feel;
   const share = Math.min(roomFor(designs.length), BY_FEEL[feel]!.share * (0.6 + 0.4 * map.strength[q] / 255));
   return lotDraw(i, 1003) < share + (feel === now ? KEEP : 0) ? feel : 0;
 }
@@ -106,21 +117,28 @@ export function updateFeelLooks(world: World, stale: (chunk: number) => void): v
     const i = zoned[k];
     if ((i & 7) % every !== t % every) continue;
     if (L.devLevel[i] === 0) { s.stood[i] = 0; s.look[i] = 0; s.next[i] = 0; s.days[i] = 0; continue; }
-    const want = wanted(world, i, map, s.look[i]);
-    if (want === s.look[i]) { s.next[i] = want; s.days[i] = 0; s.stood[i] = 1; continue; }
-    if (s.stood[i]) {
+    const want = wanted(world, i, map, s.look[i]), now = standing(world, i), same = s.stood[i] === now;
+    s.stood[i] = now;
+    if (want === s.look[i]) { s.next[i] = want; s.days[i] = 0; continue; }
+    if (same) {
       if (want !== s.next[i]) { s.next[i] = want; s.days[i] = 0; }
       if (++s.days[i] < HOLD_DAYS * (1 + lotDraw(i, 1004))) continue;
     }
-    s.look[i] = want; s.next[i] = want; s.days[i] = 0; s.stood[i] = 1; s.version++;
+    s.look[i] = want; s.next[i] = want; s.days[i] = 0; s.version++;
     const x = i % W;
     stale(Math.floor((i - x) / W / CHUNK_SIZE) * world.grid.chunkCols + Math.floor(x / CHUNK_SIZE));
   }
 }
 
+/** A nicer house is one from the tick it is made, before its lot is next looked at: it never shows as a terrace. */
+function lookOf(world: World, i: number): number {
+  const s = states.get(world);
+  return !s ? 0 : world.house[i] !== 0 && isNicerHouse(world, i) ? SUBURB : s.look[i];
+}
+
 /** The feel the lot on tile `i` has taken on, or null: for what is drawn on the lot, so it goes with its building. */
 export function feelLookAt(world: World, i: number): Feel | null {
-  const look = states.get(world)?.look[i] ?? 0;
+  const look = lookOf(world, i);
   return look ? FEELS[look] : null;
 }
 
@@ -129,6 +147,6 @@ export const feelLookVersion = (world: World): number => states.get(world)?.vers
 
 /** The designs the lot on tile `i` picks from because of its place's feel, or undefined for today's own choice. */
 export function feelDesigns(world: World, i: number): readonly string[] | undefined {
-  const look = states.get(world)?.look[i] ?? 0;
+  const look = lookOf(world, i);
   return look ? designsAt(world, i, look) : undefined;
 }
