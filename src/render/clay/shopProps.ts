@@ -1,18 +1,19 @@
-// What the buildings of a nightlife or hipster street carry (NEIGHBORHOODS_DESIGN.md; owner 2026-12-30, ?debug=true
-// only): signs, tables, bikes and painted walls, on the designs feelLook.ts picks there. Nightlife sleeps by day: nobody at
-// the tables or on the door. Painted once per design and
-// variant into one sprite, like the suburb's gardens. By day the signs are off, their tubes dull; `signs` says where
-// they are, for the night lights to light.
+// What the shops of a nightlife or hipster place carry (NEIGHBORHOODS_DESIGN.md; owner 2026-12-30, ?debug=true only):
+// signs and painted walls on the building, and on the lot's own front the crowd, tables, string lights, carts and trucks.
+// All of it is on the LOT, so it works beside any road, avenues included (nearly every shop in a big city stands on one);
+// streetProps.ts adds a little on plain streets. Nightlife sleeps by day: nobody out, the lights and signs off.
+// Painted once per design and variant into one sprite, like the suburb's gardens. `signs` and `lightBulbs` (propKit.ts)
+// say where the lights are, for the night.
 
 import type { World } from '../../sim/World';
 import { lotDraw } from '../../sim/lotLook';
-import { ROAD_STREET } from '../../sim/constants';
+import { ZONE_C } from '../../sim/constants';
 import { dayNight, daylight, daylightEnabled } from '../daylight';
 import { dressedPicture, PLOT_ASPECT, type ClaySprite } from './ClaySprites';
 import { feelLookAt } from './feelLook';
 import { withGarden } from './suburbProps';
 import { houseToScale } from './houseScale';
-import { neonLines, paintOver, shade, type Neon, type Painter } from './propKit';
+import { neonLines, paintOver, shade, Painter, type Neon } from './propKit';
 
 /** Dressings per design (each with its own garden plan too). */
 const VARIANTS = 6;
@@ -29,11 +30,11 @@ export interface Sign { how: 'blade' | 'front' | 'big'; kind: Neon; at: [number,
 /** A run of tube on the building itself. */
 export interface Tube { pts: number[]; col: string; w: number }
 
-const BLADES: readonly [Neon, string, string, string][] = [['bolt', '#ffd23f', '#ff8a3d', '#4a2030'], ['star', '#4de1ff', '#ff5d8f', '#33254f'], ['note', '#c77bff', '#ffd23f', '#3a1c2a'], ['cocktail', '#4de1ff', '#ff8fc0', '#5a2f52']];
+const BLADES: readonly [Neon, string, string, string][] = [['bolt', '#ffd23f', '#fff0c0', '#c4344f'], ['star', '#4de1ff', '#fff0c0', '#3b47b8'], ['note', '#c77bff', '#ffe9a0', '#8a35b0'], ['cocktail', '#4de1ff', '#ffd0e4', '#c2417c']];
 const FRONTS: readonly [Neon, string, string, string][] = [['beer', '#ffb02e', '#ffd98a', '#1f3a28'], ['dice', '#7dff9b', '#ffffff', '#1c2b26'], ['cocktail', '#ff5d8f', '#b8ff9a', '#2a2140'], ['star', '#ffd23f', '#ff8fc0', '#33254f']];
 /** Where each design takes its sign (sprite px), and how big. */
 const PLACES: Record<string, ['blade' | 'front', number, number, number]> = {
-  'com-3-i': ['blade', 97, 72, 0.44], 'com-3-g': ['blade', 97, 73, 0.52], 'com-3-d': ['blade', 96, 74, 0.4],
+  'com-3-i': ['blade', 100, 74, 0.6], 'com-3-g': ['blade', 100, 74, 0.64], 'com-3-d': ['blade', 100, 74, 0.56], 'com-3-b': ['blade', 105, 76, 0.56],
   'com-2-e': ['front', 62, 62, 0.42], 'com-2-e-communal': ['front', 62, 62, 0.42], 'com-2-c': ['front', 64, 60, 0.5], 'com-2-a-wealthy': ['front', 64, 48, 0.4],
 };
 const TUBES: Record<string, [number[], string, number][]> = {
@@ -64,8 +65,8 @@ export function signTubes(q: Sign): Tube[] {
   const small = (cx: number, cy: number, s: number, a: string, b: string): void => { for (const l of neonLines(q.kind)) { const pts = l.pts.map((n, i) => (i % 2 ? cy : cx) + n * s / 2); if (l.close) pts.push(pts[0], pts[1]); out.push({ pts, col: l.second ? b : a, w: s * 0.085 }); } };
   if (q.how === 'big') small(x, y, q.size, q.a, q.b);
   else if (q.how === 'blade') {
-    const e = 0.0475, h = q.size;
-    small(x, y - h + 0.062, 0.085, q.b, '#ffffff'); out.push({ pts: [x - e, y - 0.012, x - e, y - h + 0.012, x + e, y - h + 0.012, x + e, y - 0.012, x - e, y - 0.012], col: q.a, w: 0.008 });
+    const e = 0.068, h = q.size;
+    small(x, y - h + 0.085, 0.115, q.b, '#ffffff'); out.push({ pts: [x - e, y - 0.012, x - e, y - h + 0.012, x + e, y - h + 0.012, x + e, y - 0.012, x - e, y - 0.012], col: q.a, w: 0.011 });
   } else { small(x, y, 0.08, q.b, '#ffffff'); for (const s of [-1, 1]) out.push({ pts: [x + s * 0.065, y, x + s * (q.size / 2 - 0.03), y], col: q.a, w: 0.012 }); }
   return out;
 }
@@ -78,7 +79,7 @@ function hang(p: Painter, q: Sign): void {
       for (const d of [-0.5, 0.5]) p.rect(x + d * k - 0.004, y + k * 0.7, 0.008, k * 0.75, '#2f2c38');
       p.disc(x + 0.02, y + 0.02, k * 1.12, 'rgba(28,24,44,0.28)'); p.disc(x, y, k * 1.14, '#5b5470'); p.disc(x, y, k * 1.06, q.body);
     } else if (q.how === 'blade') {
-      const w = 0.115, h = q.size;
+      const w = 0.16, h = q.size;
       p.rect(x + w / 2, y - h, 0.03, h, 'rgba(28,24,44,0.35)'); for (const t of [0.15, 0.8]) p.rect(x - w / 2 - 0.02, y - h * t, 0.03, 0.01, '#3a3d44');
       slab(x - w / 2, y - h, w, h + 0.012, shade(q.body)); slab(x - w / 2, y - h, w, h, q.body);
     } else { const h = 0.105; p.rect(x - q.size / 2 + 0.01, y + h / 2, q.size, 0.02, 'rgba(28,24,44,0.35)'); slab(x - q.size / 2, y - h / 2, q.size, h, q.body); }
@@ -112,26 +113,35 @@ function yard(p: Painter, s: ClaySprite, from: number, col: string): void {
   p.at(0, () => p.paving(x0, y0, x1 - x0, y1 - y0, col, (x1 - x0) / 7));
 }
 
-/** What stands on a shop's own forecourt where no plain street runs in front of it (streetProps.ts dresses those): wide roads have no verge. */
-function forecourt(p: Painter, s: ClaySprite, feel: ShopFeel, v: number, awake: boolean): void {
-  const y0 = 0.86;
-  if (s.id !== 'com-2-d') p.at(0.005, () => p.paving(0.02, y0, 0.96, 0.98 - y0, feel === 'nightlife' ? '#b4aebb' : '#b9aa9a', 0.12));
-  if (feel === 'nightlife') {
-    if (s.id !== 'com-2-d') {
-      if (v % 2 === 0) p.swags(0.03, 0.97, 0.965, 2);
-      if (v % 3 === 0) { p.planter(0.04, 0.95, 0.15, '#4a3f5e', v); p.planter(0.81, 0.95, 0.15, '#4a3f5e', v + 2); }
-      if (awake && v % 3 === 1) { p.who(0.2, 0.95, 0, v); p.who(0.28, 0.955, 2, v + 6); p.who(0.74, 0.945, 1, v + 3); }
-      if (awake && v % 3 === 2 && s.id !== 'com-2-c' && s.id !== 'com-2-a-wealthy') { p.table(0.2, 0.95, '#8e3f5e', v); p.table(0.8, 0.95, '#8e3f5e', v + 5); }
+const BULBS = { nightlife: ['#ffd23f', '#ff7ab0', '#6fe0ff'], hipster: ['#ffe08a'] };
+const GROUND = { nightlife: '#8f86a3', hipster: '#c99a78' }, HOT = ['#d8457a', '#3f6fd0', '#e08a2e', '#8a45c0'], TRUCKS = ['#2ea39a', '#e0683a', '#d8457a', '#4a6fd0', '#e0b030', '#6fa04a'];
+/** Designs whose own picture fills their front. */
+const FULL = new Set(['com-3-c-wealthy', 'com-3-j-communal', 'com-2-a-wealthy', 'com-2-d']);
+/** What stands along the front of a lot, `w` tiles wide, whatever road it is on. `truck`: the colour of a food truck there, or -1. */
+function forecourt(p: Painter, w: number, feel: ShopFeel, v: number, awake: boolean, truck: number, y0 = 0.86): void {
+  p.at(0.005, () => p.paving(0.005, y0, w - 0.01, 0.985 - y0, GROUND[feel], 0.12));
+  const night = feel === 'nightlife', strung = night ? v % 3 !== 2 : v % 2 === 0;
+  if (strung) for (let i = 0; i < w; i++) p.lights(i + 0.03, i + 0.97, 0.972, BULBS[feel], awake);
+  for (let i = 0; i < w; i++) {
+    const k = (v + i * 2) % 6;
+    if (truck >= 0 && i === w - 1) {
+      if (night && !awake) continue;
+      p.foodTruck(i + 0.5, 0.955, TRUCKS[truck]); p.crowd(i + 0.08, i + 0.48, 0.93, 0.975, 4, v + 3); continue;
     }
-    return;
+    if (night) {
+      if (k === 0) { if (awake) p.crowd(i + 0.06, i + 0.94, 0.9, 0.975, 9, v + i); }
+      else if (k === 1) { for (const x of [0.2, 0.55, 0.85]) p.shaded(i + x, 0.955, HOT[(v + i) % 4], v + Math.round(x * 9), awake); }
+      else if (k === 2) { p.planter(i + 0.03, 0.96, 0.2, '#4a3f5e', v); p.planter(i + 0.77, 0.96, 0.2, '#4a3f5e', v + 2); if (awake) p.crowd(i + 0.27, i + 0.75, 0.9, 0.97, 5, v + 9); }
+      else if (k === 3) { p.shaded(i + 0.24, 0.955, HOT[(v + 1) % 4], v, awake); if (awake) p.crowd(i + 0.45, i + 0.94, 0.9, 0.975, 5, v + 4); }
+      else if (k === 4) { if (awake) p.crowd(i + 0.06, i + 0.6, 0.9, 0.975, 7, v + 12); p.board(i + 0.8, 0.95, '#d8457a'); }
+      else { p.shaded(i + 0.3, 0.955, HOT[v % 4], v + 3, awake); p.shaded(i + 0.7, 0.955, HOT[v % 4], v + 8, awake); }
+    } else if (k === 0) { p.cart(i + 0.14, 0.96, MUTED[2], 'coffee', 5); p.crowd(i + 0.42, i + 0.72, 0.93, 0.965, 3, v + 2); p.planter(i + 0.78, 0.96, 0.18, MUTED[0], 1); }
+    else if (k === 1) { p.crates(i + 0.08, 0.95, MUTED); p.who(i + 0.2, 0.98, 3, 10); p.shaded(i + 0.66, 0.955, MUTED[1], v); }
+    else if (k === 2) { p.bikes(i + 0.1, 0.955, 6, 2); p.shaded(i + 0.7, 0.955, MUTED[0], v + 3); }
+    else if (k === 3) { p.bench(i + 0.08, 0.955); p.sit(i + 0.125, 0.937, 1, 6); p.planter(i + 0.32, 0.96, 0.22, MUTED[2], 0); p.shaded(i + 0.78, 0.955, MUTED[2], v + 1); }
+    else if (k === 4) { p.shaded(i + 0.24, 0.955, MUTED[2], v); p.shaded(i + 0.62, 0.955, MUTED[0], v + 5); p.board(i + 0.86, 0.95, '#2d3a35'); }
+    else { p.crates(i + 0.62, 0.95, MUTED); p.bikes(i + 0.1, 0.955, 4, 0); p.who(i + 0.5, 0.965, 0, 8); }
   }
-  if (s.id === 'com-2-c') { if (v % 2) p.swags(0.03, 0.97, 0.965, 2); return; }
-  if (v === 0) { p.cart(0.18, 0.95, MUTED[2], 'coffee', 5); p.who(0.11, 0.96, 0, 8); p.planter(0.76, 0.95, 0.16, MUTED[0], 1); }
-  else if (v === 1) { p.crates(0.12, 0.94, MUTED); p.who(0.2, 0.975, 3, 10); p.board(0.72, 0.94, MUTED[2]); }
-  else if (v === 2) { p.bikes(0.1, 0.95, 4, 2); p.planter(0.78, 0.95, 0.16, MUTED[1], 3); }
-  else if (v === 3) { p.bench(0.1, 0.95); p.sit(0.145, 0.932, 1, 6); p.planter(0.76, 0.95, 0.16, MUTED[2], 0); }
-  else if (v === 4) p.swags(0.03, 0.97, 0.965, 2);
-  else { p.table(0.18, 0.95, '#3f8f8a', 3); p.planter(0.76, 0.95, 0.16, MUTED[0], 2); }
 }
 
 function dressNight(p: Painter, s: ClaySprite, v: number, awake: boolean): void {
@@ -163,13 +173,41 @@ function dressHipster(p: Painter, s: ClaySprite, v: number): void {
   }
 }
 
-/** Whether the nightlife at tile `i` is up: from its own moment in the sunset till the sunrise. Always, for a player who has day and night switched off. */
-export function awakeAt(i: number): boolean {
-  if (!daylightEnabled() || !dayNight()) return true;
-  return daylight().dark > 0.25 + 0.5 * lotDraw(i, 1302);
-}
+/** How far nightlife has woken, 0 (day) to 8 (night), in steps so the map is painted again only as each step comes. Awake always for a player who has day and night switched off. */
+export const nightStep = (): number => (!daylightEnabled() || !dayNight() ? 8 : Math.round(8 * Math.max(0, Math.min(1, (daylight().dark - 0.2) / 0.5))));
+/** Whether the nightlife at tile `i` is up: from its own moment in the sunset till the sunrise. */
+export const awakeAt = (i: number): boolean => nightStep() > lotDraw(i, 1302) * 7.99;
 
 const HIP = new Set(['res-3-b', 'res-3-e']);
+/** The food truck on tile `i`'s lot, as a colour, or -1: at most one in every 5 × 4 tiles, the next one's another colour. */
+function truckAt(world: World, i: number): number {
+  const W = world.grid.width, x = i % W, y = (i - x) / W, bx = Math.floor(x / 5), by = Math.floor(y / 4), pick = Math.floor(lotDraw(by * 4099 + bx, 1303) * 20);
+  return x % 5 === pick % 5 && y % 4 === Math.floor(pick / 5) ? (bx + by * 2) % TRUCKS.length : -1;
+}
+
+/** 0, or a number that changes with what drawMergedFront draws there. */
+export const mergedFrontCode = (world: World, i: number): number => { const f = world.layers.zone[i] === ZONE_C ? feelLookAt(world, i) : null; return f === 'hipster' ? 1 : f === 'nightlife' ? (awakeAt(i) ? 2 : 3) : 0; };
+
+const fronts = new Map<string, { canvas: HTMLCanvasElement; w: number }>();
+/** The front of the merged lot (anchor `i`, `w` tiles wide), drawn over its picture: (sx, sy) the top-left of its front row, `T` px a tile. */
+export function drawMergedFront(ctx: CanvasRenderingContext2D, world: World, i: number, w: number, sx: number, sy: number, T: number): void {
+  if (T < 12 || world.layers.zone[i] !== ZONE_C || world.layers.abandoned[i] !== 0) return;
+  const feel = feelLookAt(world, i);
+  if (feel !== 'nightlife' && feel !== 'hipster') return;
+  const v = shopVariant(i), awake = feel === 'hipster' || awakeAt(i), px = T <= 60 ? 64 : 128, key = `${feel}/${w}/${v}/${awake}/${px}`;
+  let f = fronts.get(key);
+  if (!f) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w * px; canvas.height = px * 1.1;
+    const c = canvas.getContext('2d');
+    if (!c) return;
+    c.setTransform(px, 0, 0, px, 0, px * 0.1);
+    const p = new Painter(c, px);
+    forecourt(p, w, feel, v, awake, -1, 0.9); p.paint();
+    fronts.set(key, f = { canvas, w });
+  }
+  ctx.drawImage(f.canvas, sx, sy - 0.1 * T, w * T, 1.1 * T);
+}
 const made = new Map<string, ClaySprite>();
 export const shopVariant = (i: number): number => Math.floor(lotDraw(i, 1301) * VARIANTS);
 
@@ -177,14 +215,16 @@ export const shopVariant = (i: number): number => Math.floor(lotDraw(i, 1301) * 
 export function withShopProps(world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined {
   if (!clay || !(clay.id.startsWith('com-') || HIP.has(clay.id)) || world.layers.abandoned[i] !== 0) return clay;
   const feel = feelLookAt(world, i);
-  if (feel !== 'nightlife' && feel !== 'hipster' || (feel === 'nightlife' && !clay.id.startsWith('com-'))) return clay;
-  const v = shopVariant(i), W = world.grid.width, own = i + W >= world.layers.roadClass.length || world.layers.roadClass[i + W] !== ROAD_STREET;
-  const awake = feel === 'hipster' || awakeAt(i), key = `${clay.id}/${feel}-${v}${own && clay.id.startsWith('com-') ? 'f' : ''}${awake ? '' : 'z'}`, had = made.get(key);
+  const shop = clay.id.startsWith('com-');
+  if ((feel !== 'nightlife' && feel !== 'hipster') || (feel === 'nightlife' && !shop)) return clay;
+  const v = shopVariant(i), awake = feel === 'hipster' || awakeAt(i), front = shop && !FULL.has(clay.id), truck = front ? truckAt(world, i) : -1;
+  const key = `${clay.id}/${feel}-${v}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
   if (had) return had;
-  const picture = dressedPicture(clay, v);
+  // Shops are painted on their bare picture: the usual lot's street trees would hide the front.
+  const picture = shop ? clay.image : dressedPicture(clay, v);
   const s = picture && paintOver(clay, key.slice(clay.id.length + 1), picture, (p) => {
     if (feel === 'nightlife') dressNight(p, clay, v, awake); else dressHipster(p, clay, v);
-    if (own && clay.id.startsWith('com-')) forecourt(p, clay, feel, v, awake);
+    if (front) forecourt(p, 1, feel, v, awake, truck);
   });
   if (!s) return clay;
   made.set(key, s);

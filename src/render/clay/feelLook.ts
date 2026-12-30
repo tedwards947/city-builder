@@ -55,7 +55,7 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-j-communal', 'com-3-communal'],
   } },
 };
-const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb');
+const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb'), NIGHTLIFE = FEELS.indexOf('nightlife'), HIPSTER = FEELS.indexOf('hipster');
 
 /** The most of a street that may share `n` designs: 1 → 30%, 2 → 50%, 3 → 70%. */
 const roomFor = (n: number): number => 0.1 + 0.2 * n;
@@ -86,7 +86,14 @@ function designsAt(world: World, i: number, feel: number): readonly string[] | u
 /** What the lot on tile `i` would look like if it could choose today. */
 function wanted(world: World, i: number, map: NonNullable<ReturnType<typeof peopleMap>>, now: number): number {
   const W = world.grid.width, H = world.grid.height, S = map.size, x = i % W, y = (i - x) / W;
-  const L = world.layers, house = L.zone[i] === ZONE_R && L.devLevel[i] <= 2 && L.lot[i] === 0;
+  const L = world.layers;
+  // A merged shop or pair keeps its own building, and takes only what stands along its front (clay/shopProps.ts).
+  if (L.lot[i] !== 0) {
+    if (L.zone[i] !== ZONE_C) return 0;
+    const q = Math.floor(y / S) * map.cols + Math.floor(x / S), f = map.feel[q];
+    return (f === NIGHTLIFE || f === HIPSTER) && lotDraw(i, 1003) < STRONG * (0.6 + 0.4 * map.strength[q] / 255) + (f === now ? KEEP : 0) ? f : 0;
+  }
+  const house = L.zone[i] === ZONE_R && L.devLevel[i] <= 2 && L.lot[i] === 0;
   if (house && (isNicerHouse(world, i) || map.feel[Math.floor(y / S) * map.cols + Math.floor(x / S)] === SUBURB)) return SUBURB;
   const px = Math.max(0, Math.min(W - 1, Math.floor(x + 0.5 + (lotDraw(i, 1001) - 0.5) * S))), py = Math.max(0, Math.min(H - 1, Math.floor(y + 0.5 + (lotDraw(i, 1002) - 0.5) * S)));
   const q = Math.floor(py / S) * map.cols + Math.floor(px / S), feel = map.feel[q];
