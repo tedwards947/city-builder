@@ -84,7 +84,7 @@ describe('designs by feel', () => {
     expect(shops.filter((i) => feelLookAt(w, i) === 'nightlife').length / shops.length).toBeGreaterThan(0.6);
     expect([...shops, ...homes].some((i) => feelDesigns(w, i))).toBe(false);
     expect(homes.some((i) => feelLookAt(w, i))).toBe(false);
-    paintFeel(w, FEELS.indexOf('food')); days(w, 45);   // only nightlife and hipster stand on a merged lot's front
+    paintFeel(w, FEELS.indexOf('bougie')); days(w, 45);   // only nightlife and hipster stand on a merged lot's front
     expect(shops.some((i) => feelLookAt(w, i))).toBe(false);
   });
 
