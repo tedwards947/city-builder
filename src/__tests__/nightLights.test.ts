@@ -9,6 +9,7 @@ import { landmarkGlow, LANDMARKS_LIT } from '../render/clay/landmarkGlow';
 import { CarLights, NONE_AT } from '../render/carLights';
 import { NightLights } from '../render/nightLights';
 import { CoarseLights, KINDS, kindAt } from '../render/coarseLights';
+import { stallBoxes, townGlow } from '../render/clay/townGlow';
 import { shopGlow } from '../render/clay/shopGlow';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 
@@ -192,5 +193,23 @@ describe('the coarse picture', () => {
     for (let k = 0; k < 20; k++) go();
     expect(made).toBeLessThanOrEqual(4);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('hotels and student houses', () => {
+  it('lights a hotel by its sign, a student house by its string, and nothing else there', () => {
+    expect(townGlow('com-3-c/tourist-4z')?.paint).toBeTypeOf('function');
+    expect(townGlow('com-3-g/tourist-1t0z')).not.toBeNull();
+    expect(townGlow('com-3-b/tourist-4z')).toBeNull();
+    expect(townGlow('com-3-c')).toBeNull();
+    const g = townGlow('res-1/student-2--1')!;
+    expect(g.bulbs.length).toBe(6);
+    for (const b of g.bulbs) { expect(b.x).toBeGreaterThan(0); expect(b.x).toBeLessThan(1); expect(b.y).toBeLessThan(1); }
+  });
+
+  it('hides the glass behind a stall, where one stands', () => {
+    expect(stallBoxes('com-3-c/tourist-2z').length).toBe(2);
+    expect(stallBoxes('com-3-c/tourist-5z')).toEqual([]);
+    expect(stallBoxes('com-3-c/nightlife-2')).toEqual([]);
   });
 });

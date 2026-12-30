@@ -133,7 +133,7 @@ function yard(p: Painter, s: ClaySprite, from: number, col: string): void {
 const BULBS = { nightlife: ['#ffd23f', '#ff7ab0', '#6fe0ff'], hipster: ['#ffe08a'] };
 const GROUND = { nightlife: '#8f86a3', hipster: '#c99a78' }, HOT = ['#d8457a', '#3f6fd0', '#e08a2e', '#8a45c0'], TRUCKS = ['#2ea39a', '#e0683a', '#d8457a', '#4a6fd0', '#e0b030', '#6fa04a'];
 /** Designs whose own picture fills their front. */
-const FULL = new Set(['com-3-c-wealthy', 'com-3-j-communal', 'com-2-a-wealthy', 'com-2-d']);
+export const FULL = new Set(['com-3-c-wealthy', 'com-3-j-communal', 'com-2-a-wealthy', 'com-2-d']);
 /** What stands along the front of a lot, `w` tiles wide, whatever road it is on. `truck`: the colour of a food truck there, or -1. */
 function forecourt(p: Painter, w: number, feel: 'nightlife' | 'hipster', v: number, awake: boolean, truck: number, y0 = 0.86): void {
   // Some hipster fronts have a painted pavement, big blocky shapes that show from further out.

@@ -26,10 +26,20 @@ function sofa(p: Painter, x: number, y: number, col: string, dark: string, look:
   p.sit(x - 0.036, y - 0.012, 1, look); p.sit(x + 0.036, y - 0.012, (look % 3) as 0 | 1 | 2, look + 5);
   p.at(y, () => { p.rect(x - 0.08, y - 0.036, 0.16, 0.036, col); for (const d of [-0.095, 0.075]) p.rect(x + d, y - 0.06, 0.02, 0.06, dark); });
 }
-function strung(p: Painter, x0: number, y0: number, x1: number, y1: number): void {
+/** The string of lights by the sofa: its two ends, from the house to a pole. */
+const stringOf = (s: ReturnType<typeof standOf>): [number, number, number, number] => { const C = (x: number): number => (s.mirror ? 1 - x : x); return [C(0.62), s.foot / 90.5 - 0.27, C(0.97), 0.93]; };
+const BULBS = 7;
+const hang = ([x0, y0, x1, y1]: readonly [number, number, number, number], t: number): [number, number] => [x0 + (x1 - x0) * t, y0 + (y1 - 0.2 - y0) * t + 0.16 * t * (1 - t)];
+/** Where its bulbs hang, in tiles from the lot's corner: they are lit at night (townGlow.ts). */
+export function studentBulbs(id: string, v: number, which: number): { x: number; y: number }[] {
+  const at = stringOf(standOf(studentKind(id, which), 2, v));
+  return Array.from({ length: BULBS - 1 }, (_, k) => { const [x, y] = hang(at, (k + 1) / BULBS); return { x, y: y + 0.01 }; });
+}
+function strung(p: Painter, at: readonly [number, number, number, number]): void {
+  const [, , x1, y1] = at;
   p.at(y1, () => { p.rect(x1 - 0.005, y1 - 0.2, 0.01, 0.2, '#6d5641'); });
   p.at(1.2, () => {
-    const n = 7, X = (t: number): number => x0 + (x1 - x0) * t, Y = (t: number): number => y0 + (y1 - 0.2 - y0) * t + 0.16 * t * (1 - t), pts: number[] = [];
+    const n = BULBS, X = (t: number): number => hang(at, t)[0], Y = (t: number): number => hang(at, t)[1], pts: number[] = [];
     for (let k = 0; k <= n; k++) pts.push(X(k / n), Y(k / n));
     p.line(pts, 'rgba(50,40,50,0.7)', 0.005); for (let k = 1; k < n; k++) p.disc(X(k / n), Y(k / n) + 0.01, 0.011, '#ffdf7a');
   });
@@ -58,7 +68,7 @@ export function paintStudent(house: ClaySprite, step: 2, v: number, which: numbe
     g.at(-0.4, () => g.rect(door - 0.03, foot, 0.06, 0.985 - foot, '#d8cfbd'));
     // On the side with no wing: the sofa and its lights. On the other: a hammock or a table. Bikes by the pavement.
     const side = C(0.84), far = C(0.12), col = [['#c4574a', '#96392f'], ['#4a7fb0', '#335d85'], ['#d9a23a', '#a87820']][v % 3];
-    sofa(g, side, Math.min(0.86, foot + 0.08), col[0], col[1], v * 3); strung(g, C(0.62), foot - 0.27, C(0.97), 0.93);
+    sofa(g, side, Math.min(0.86, foot + 0.08), col[0], col[1], v * 3); strung(g, stringOf(s));
     if (v % 2) hammock(g, C(0.13), foot + 0.1, ['#f0b63a', '#4f8fd0', '#e2776a'][v % 3]); else g.table(far, foot + 0.12, '#e2776a', v + 2);
     g.bikes(s.mirror ? 0.06 : 0.6, 0.965, 5, v);
     g.tree(C(v % 2 ? 0.1 : 0.9), 0.3 + (v % 3) * 0.04, v % 3 ? 'tree' : 'tree-autumn', 0.36);

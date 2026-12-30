@@ -20,6 +20,7 @@ import { drawnRoadAt } from './drawnRoads';
 import { FREEWAY_LIFT } from './freewayArt';
 import { draw, lightHours } from './nightClock';
 import { landmarkGlow } from './clay/landmarkGlow';
+import { stallBoxes, townGlow } from './clay/townGlow';
 import { streetAt } from './streetProps';
 import { peopleMap } from '../sim/people';
 import { CUT, mergedGlow, shopGlow, swagGlow, type ShopGlow } from './clay/shopGlow';
@@ -119,7 +120,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     const s = tileSprite(world, i);
     const id = s ? plainDesign(s.clay.id) : '', own = s && wideLotPanes(world, i, { id });
     if (s) steps.push({ id, panes: own ? lotPanes(id, own) : undefined, x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant });
-    if (s) (steps[steps.length - 1] as Placed).glow = shopGlow(s.clay.id, () => [1, 2].some((k) => tx + k < W && L.zone[i + k] === ZONE_C && tileSprite(world, i + k)?.clay.id.startsWith('com-2-d/nightlife') === true));
+    if (s) (steps[steps.length - 1] as Placed).glow = shopGlow(s.clay.id, () => [1, 2].some((k) => tx + k < W && L.zone[i + k] === ZONE_C && tileSprite(world, i + k)?.clay.id.startsWith('com-2-d/nightlife') === true)) ?? townGlow(s.clay.id);
   }
   if (big.length) { for (const b of big) if (!hidden.has(b.seed)) steps.push({ ...b, dark: b.dark || L.fire[b.seed] > 0 }); steps.sort((a, b) => a.at - b.at); }
 
@@ -170,7 +171,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     const panes = s.panes ?? d.panes;
     // (Most of what is read lies outside the chunk, there for what it hides: its windows need no look.)
     if (!s.dark && panes.length && reaches(s, d, Y)) {
-      const at = items.length, trees = s.sprite ? gardenTrees(s.sprite, s.variant ?? 0) : [];
+      const at = items.length, planted = s.sprite ? gardenTrees(s.sprite, s.variant ?? 0) : [], stalls = s.sprite ? stallBoxes(s.sprite.id) : [], trees = stalls.length ? [...planted, ...stalls] : planted;
       let shown = 0;
       let floorAt = NaN, floor = 1;
       for (let n = 0; n < panes.length; n++) {

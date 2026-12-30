@@ -44,8 +44,8 @@ function balloons(p: Painter, x: number, y: number, n: number, seed: number): vo
 export const HOTELS: Record<string, { sign: readonly [number, number]; door: readonly [number, number] }> = {
   'com-3-c': { sign: [64, 30], door: [64, 74] }, 'com-3-c-wealthy': { sign: [64, 30], door: [64, 74] }, 'com-3-g': { sign: [64, 24], door: [64, 80] },
 };
-/** A hotel's things: a great sign on the roof with a bed and stars, flags over the door, bags on a trolley. */
-export function hotel(p: Painter, s: Pick<ClaySprite, 'id' | 'meta'>, v: number): void {
+/** Its sign on the roof, a bed and stars: also painted again at night, lit (townGlow.ts). */
+export function hotelSign(p: Painter, s: Pick<ClaySprite, 'id' | 'meta'>, v: number): void {
   const h = HOTELS[s.id], [x, y] = lotPoint(s, h.sign[0], h.sign[1]), col = ['#2f5f9e', '#b83a4b', '#2c7a6a'][(v + s.id.length) % 3];
   p.at(0.72, () => {
     const W = 0.4, H = 0.17, Y = y - H - 0.045;
@@ -56,7 +56,11 @@ export function hotel(p: Painter, s: Pick<ClaySprite, 'id' | 'meta'>, v: number)
     p.rect(bx, by - 0.075, 0.013, 0.1, '#ffffff'); p.rect(bx, by - 0.012, 0.15, 0.02, '#ffffff'); p.rect(bx + 0.14, by - 0.03, 0.012, 0.055, '#ffffff'); p.disc(bx + 0.036, by - 0.032, 0.018, '#ffffff'); p.rect(bx + 0.06, by - 0.044, 0.085, 0.03, '#ffffff');
     for (let k = 0; k < 3; k++) { const X = x + 0.045 + k * 0.058, c = p.c; c.fillStyle = '#ffd23f'; c.beginPath(); for (let q = 0; q < 10; q++) { const r = q % 2 ? 0.012 : 0.028, a = q * Math.PI / 5 - Math.PI / 2; c.lineTo(X + Math.cos(a) * r, Y + H / 2 + Math.sin(a) * r); } c.fill(); }
   });
-  const [dx, dy] = lotPoint(s, h.door[0], h.door[1]);
+}
+/** A hotel's things: a great sign on the roof, flags over the door, bags on a trolley. */
+export function hotel(p: Painter, s: Pick<ClaySprite, 'id' | 'meta'>, v: number): void {
+  hotelSign(p, s, v);
+  const h = HOTELS[s.id], [dx, dy] = lotPoint(s, h.door[0], h.door[1]);
   p.at(0.71, () => { for (let k = 0; k < 4; k++) { const X = dx - 0.18 + k * 0.12; p.line([X, dy + 0.02, X + 0.02, dy - 0.1], '#e9e6dc', 0.008); p.rect(X + 0.02, dy - 0.105, 0.062, 0.044, AWNINGS[(k + v) % 5]); p.rect(X + 0.02, dy - 0.088, 0.062, 0.012, '#fbf3e2'); } });
   p.at(0.9, () => { const X = 0.2, Y = 0.86; p.line([X - 0.055, Y, X - 0.055, Y - 0.13, X + 0.055, Y - 0.13, X + 0.055, Y], '#d2a548', 0.01); p.rect(X - 0.065, Y - 0.014, 0.13, 0.014, '#b8872e'); for (const [a, b, c, e, k] of [[-0.05, 0.058, 0.055, 0.044, '#8a4a34'], [0.008, 0.05, 0.042, 0.036, '#2f78c8'], [-0.03, 0.09, 0.06, 0.032, '#d8457a']] as const) p.rect(X + a, Y - b, c, e, k); });
   p.who(0.31, 0.87, 0, v + 2);
@@ -94,6 +98,11 @@ function bus(p: Painter, x: number, y: number, riders: boolean): void {
   });
 }
 
+/** Where the stalls stand on a one-tile front of variant `v`: left edge and width, in tiles. (As tourForecourt sets them.) */
+export function stallsOf(v: number): (readonly [number, number])[] {
+  const k = v % 6;
+  return k === 0 || k === 3 ? [[0.02, 0.55]] : k === 1 ? [[0.43, 0.55]] : k === 2 ? [[0.03, 0.45], [0.52, 0.45]] : [];
+}
 /** What stands along the front of a lot, `w` tiles wide, at sprite bottom. `big`: this lot has the bus. */
 export function tourForecourt(p: Painter, w: number, v: number, open: boolean, big: boolean): void {
   p.at(0.005, () => p.paving(0.005, 0.86, w - 0.01, 0.125, '#d9c7a0', 0.12));
