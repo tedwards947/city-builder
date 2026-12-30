@@ -34,6 +34,7 @@
 //       so that an older build, which does not know the 3×3 drive-in (it would cut it down to one tile and drop the
 //       cruise), refuses a newer save rather than spoiling it.
 
+import type { PeopleChangeSnapshot } from '../sim/peopleChange';
 import { shrinkStations } from './stationResize';
 import { removeOldFreewayPieces } from './freewayReshape';
 import { convertFreewayDiamonds } from './freewayDiamond';
@@ -110,6 +111,8 @@ export interface WorldSnapshot {
     green: number;
     planned: number;
   };
+  /** How neighbourhoods change (sim/peopleChange.ts), debug only. Added without a version bump: written only while it is on; missing = a city that settles at rest. */
+  peopleChange?: PeopleChangeSnapshot;
   politics: {
     peakPopulation: number;
     regen: number;
