@@ -559,7 +559,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       slotChanged: "列出存档位后，另一个标签页已保存到这个存档位，因此没有保存。请先确认里面现在的内容，再重新保存。",
       rescuedName: '已关闭标签页的城市',
       rescuedTitle: '有一座城市未保存',
-      rescued: '某个标签页在城市保存前就关闭了，而此后又有了另一份存档。那座城市现在在 {n} 号存档位。',
+      rescued: '某个标签页在城市保存前就关闭了，而此后又有了另一份存档。那座城市现在在存档位 {n}。',
       rescueNoRoom: '某个标签页在城市保存前就关闭了，但所有存档位都已占满。请删除一个存档，然后刷新页面即可找回。',
     },
     saveLoad: {
