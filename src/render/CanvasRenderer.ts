@@ -1201,7 +1201,7 @@ export class CanvasRenderer {
     const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay)));
     if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe);
     else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
-    if (alpha === 1) drawMergedFront(ctx, world, anchor, LOT_SIZE[shape].w, sx, sy + (LOT_SIZE[shape].h - 1) * tile, tile);
+    if (alpha === 1) drawMergedFront(ctx, world, anchor, LOT_SIZE[shape].w, sx, sy + (LOT_SIZE[shape].h - 1) * tile, tile, LOT_SIZE[shape].h);
   }
 
   /** The game's speed this frame (RenderOptions.speed). */
