@@ -239,7 +239,8 @@ const state = {
 // and the golden city; ?districts=off is the one switch that backs it out (a save's districts are kept and show again without it).
 // Suburbs' growth rule (sim/suburbs.ts): a prototype, on with ?debug=true only.
 if (DEBUG) Object.assign(BALANCE.suburbs, { enabled: true });
-// Detached houses nearer their true size (render/clay/houseScale.ts), with ?debug=true only: 80% for now (owner 2026-12-30), two thirds once there are wider houses.
+// Detached houses nearer their true size (render/clay/houseScale.ts), with ?debug=true only: 80%, and in
+// suburbs the wide ones at two thirds (render/clay/wideHouses.ts).
 if (DEBUG) setHouseScale(0.8);
 if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts): every new city starts on one plot (owner 2026-12-24). BALANCE.annex.enabled stays off for the lab, the tests
