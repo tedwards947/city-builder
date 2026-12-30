@@ -26,6 +26,7 @@ class Kit {
   readonly c: CanvasRenderingContext2D;
   readonly k: Colours;
   readonly m: boolean;
+  readonly panes: [number, number, number, number][] = [];
   constructor(c: CanvasRenderingContext2D, k: Colours, m: boolean) { this.c = c; this.k = k; this.m = m; }
   X(x: number, w = 0): number { return this.m ? 100 - x - w : x; }
   box(x: number, y: number, w: number, h: number, col: string): void { this.c.fillStyle = col; this.c.fillRect(this.X(x, w), y, w, h); }
@@ -68,6 +69,7 @@ class Kit {
   glass(x: number, y: number, w: number, h: number, bars = 1): void {
     const X = this.X(x, w), c = this.c;
     c.fillStyle = this.k.trim; c.fillRect(X - 0.8, y - 0.8, w + 1.6, h + 1.9); c.fillStyle = '#48688c'; c.fillRect(X, y, w, h); c.fillStyle = 'rgba(190,220,240,0.4)'; c.fillRect(X, y, w, h * 0.4);
+    this.panes.push([X, y, w, h]);
     c.fillStyle = this.k.trim; for (let i = 1; i <= bars; i++) c.fillRect(X + w * i / (bars + 1) - 0.3, y, 0.6, h);
   }
   /** Windows spread along a wall on the floor whose bottom is at `foot`. */
@@ -139,8 +141,12 @@ export function drawWideHouse(p: Painter, kind: HouseKind, step: 1 | 2 | 3, v: n
       if (step > 1) { const u = a + 14, W = 28; h.box(u + 1, F - 11.4, W, 3, 'rgba(40,30,50,0.28)'); h.cast(u, W, F - 11, 11, 10); h.wall(u, W, F - 10.5, 11.5, step === 3 ? '#5c6470' : '#c98f5e'); h.glass(u + 3, F - 19.4, 13, 6.4, 2); h.glass(u + 20, F - 19, 5, 5.4); h.flat(u, W, F - 22, 13); }
     }
     c.restore();
+    glassOf.set(`${kind}-${step}-${v}`, h.panes.map(([x, y, a, b]) => [x / 100, y / 90.5, a / 100, b / 90.5]));
   });
 }
+const glassOf = new Map<string, [number, number, number, number][]>();
+/** The windows of a house that has been drawn, for the night lights: x, y, w, h in tiles from the lot's top-left corner. */
+export const wideHousePanes = (kind: HouseKind, step: 1 | 2 | 3, v: number): readonly [number, number, number, number][] => glassOf.get(`${kind}-${step}-${v}`) ?? [];
 /** Where the door is across the lot, in tiles, mirrored: for the path. */
 export const doorAt = (kind: HouseKind, step: 1 | 2 | 3, v: number): number => {
   const s = standOf(kind, step, v), x = kind === 'ranch' ? s.door + (step > 1 ? 4 : 0) : kind === 'ell' ? s.door + 1 : kind === 'gables' ? 24 + s.left + 13.5 : kind === 'modern' ? s.door - 1 : s.door;

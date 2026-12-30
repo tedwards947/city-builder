@@ -62,7 +62,7 @@ const FOOT = 0.668;
 const wide = (): boolean => houseScale() < 0.75;
 export function paintWide(house: ClaySprite, step: GardenStep, v: number): ClaySprite | null {
   const lawn = bareLawn();
-  return lawn && paintOver(lawn, `${house.id}/garden-${step}-${v}`, lawn.image, (g) => { drawWideHouse(g, HOUSE_KIND[house.id], step, v); dressWide(g, house.id, step, v); });
+  return lawn && paintOver({ ...lawn, id: house.id }, `wide-${step}-${v}`, lawn.image, (g) => { drawWideHouse(g, HOUSE_KIND[house.id], step, v); dressWide(g, house.id, step, v); });
 }
 /** What a lot with a wide house has: a low house leaves a back yard, a high one a garden beside and before it. */
 function yardOf(id: string, step: GardenStep, v: number): { s: ReturnType<typeof standOf>; thing: { kind: 'pool' | 'patio' | 'trampoline' | 'beds' | 'grill' | null; x: number; y: number } } {
