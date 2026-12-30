@@ -15,8 +15,8 @@ export function showCruise(view: CruiseShow | null): void { handMade = view; }
 const FADE = 1.5;
 const now = { view: null as CruiseShow | null, world: null as World | null, edits: -1, course: null as Course | null, shown: 0, at: -1 };
 
-/** The cruise to draw this frame (`ms`: the frame's time, `sec`: the game clock), or null. It fades in and out. */
-export function cruiseToDraw(world: World, ms: number, sec: number, moving: boolean, tile: number, dpr: number): CruiseDay | null {
+/** The cruise to draw this frame (`ms`: the frame's time, `sec`: the game clock; `dpr`: asked only when one shows), or null. It fades in and out. */
+export function cruiseToDraw(world: World, ms: number, sec: number, moving: boolean, tile: number, dpr: () => number): CruiseDay | null {
   const view = handMade ?? cruiseShow(world), g = world.grid;
   if (now.world !== world) Object.assign(now, { view: null, world, course: null, shown: 0 });
   const dt = now.at < 0 ? 0 : Math.max(0, Math.min(250, ms - now.at)) / 1000;
@@ -27,5 +27,5 @@ export function cruiseToDraw(world: World, ms: number, sec: number, moving: bool
   }
   now.shown = Math.max(0, Math.min(1, now.shown + (view ? dt : -dt) / FADE));
   if (!view && now.shown === 0) now.view = now.course = null;
-  return now.course && now.view && (now.shown > 0 || view) ? cruiseDay(now.course, now.view.crowd, now.shown, sec, moving, tile, dpr) : null;
+  return now.course && now.view && (now.shown > 0 || view) ? cruiseDay(now.course, now.view.crowd, now.shown, sec, moving, tile, dpr()) : null;
 }

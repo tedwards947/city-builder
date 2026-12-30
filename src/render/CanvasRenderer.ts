@@ -468,7 +468,7 @@ export class CanvasRenderer {
     const marathon = underground ? null : marathonView(world), course = marathon?.phase === 'race' && raceShows(ts) ? marathonCourse(world, marathon) : null;
     this._race = marathon && course ? { course, wave: marathon.wave === true, crowd: marathon.crowd ?? 1, sec: gameClock(now, this._speed), tile: Math.ceil(ts), dpr: ctx.getTransform().a || 1 } : null;
     // The car cruise (clay/cruiseArt.ts); never on race day's streets.
-    this._cruise = underground || this._race ? null : cruiseToDraw(world, now, gameClock(now, this._speed), this._speed > 0, Math.ceil(ts), ctx.getTransform().a || 1);
+    this._cruise = underground || this._race ? null : cruiseToDraw(world, now, gameClock(now, this._speed), this._speed > 0, Math.ceil(ts), () => ctx.getTransform().a || 1);
     this._underground = underground;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
