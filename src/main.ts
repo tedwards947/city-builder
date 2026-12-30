@@ -6,7 +6,7 @@ import { TILE_SIZE, Projection } from './render/Projection';
 import { isLargeBuilding } from './sim/buildingShapes';
 import { cityChanged, defineMode, onCityChange } from './app/cityScope';
 import { createMarathonDrawing } from './app/marathonDrawing';
-import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
+import { placementFor, cyclePlacementTurn, resetPlacementTurn, canTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
 import type { CityEvents } from './sim/EventBus';
@@ -1530,10 +1530,10 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // X turns a building that can be turned (the seaport) while it is being placed.
+  // X turns a building that can be turned (a station, a ramp, the seaport) while it is being placed.
   if (key === 'x' && !e.ctrlKey && !e.metaKey) {
     const kind = buildingKindForTool(currentTool);
-    if (kind !== undefined && hasDocks(kind)) { cyclePlacementTurn(); return; }
+    if (kind !== undefined && canTurn(kind)) { cyclePlacementTurn(); return; }
   }
 
   // Undo / redo are the only shortcuts that use Ctrl/Cmd.
