@@ -54,11 +54,13 @@ describe('people and feels', () => {
   });
 
   it('a small town is mostly families, and students follow a university', () => {
-    const small = groupSizes(8_000, 0), big = groupSizes(200_000, 1), stu = RESIDENTS.indexOf('students');
+    const small = groupSizes(8_000, 0), big = groupSizes(200_000, 1, 0.8), stu = RESIDENTS.indexOf('students');
     const families = (s: Float64Array): number => s[RESIDENTS.indexOf('working')] + s[RESIDENTS.indexOf('comfortable')];
     expect(families(small)).toBeGreaterThan(0.8);
     expect(families(big)).toBeLessThan(0.55);
     expect(big[stu]).toBeGreaterThan(4 * groupSizes(200_000, 0)[stu]);
+    // Stations bring young singles and techies.
+    for (const g of ['singles', 'techies'] as const) expect(big[RESIDENTS.indexOf(g)]).toBeGreaterThan(1.4 * groupSizes(200_000, 1)[RESIDENTS.indexOf(g)]);
     for (const s of [small, big]) expect(s.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
   });
 
