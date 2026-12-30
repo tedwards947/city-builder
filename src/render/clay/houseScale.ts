@@ -80,6 +80,20 @@ export function houseToScale(clay: ClaySprite | undefined): ClaySprite | undefin
   return s;
 }
 
+let lawnOnly: ClaySprite | null = null;
+/** The plain lot with no house on it, or null until its picture has loaded. */
+export function bareLawn(): ClaySprite | null {
+  const plain = claySpriteById('res-1');
+  if (lawnOnly || !plain) return lawnOnly;
+  const canvas = document.createElement('canvas');
+  canvas.width = plain.meta.w; canvas.height = plain.meta.h;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  c.drawImage(plain.image, 0, 0);
+  if (!clear(plain, { ...CUTS['res-1'], lawn: [[14, 21, 99, 83]] }, plain, c)) return null;
+  return lawnOnly = { ...plain, id: 'res-1', image: canvas, emitters: undefined };
+}
+
 /** Twice the painting's 128 px, so the smaller house stays sharp. */
 const K = 2;
 function paint(clay: ClaySprite, cut: Cut, lawn: ClaySprite): ClaySprite | null {

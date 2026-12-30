@@ -13,6 +13,8 @@ import { CLAY_SPRITE_DATA } from './clay/claySpriteData';
 import { CLAY_DRESSING_COUNT, dressingTrees, LOOK_NO_POWER, type ClaySprite } from './clay/ClaySprites';
 import { mergedLotSprite, pairSprite } from './clay/bigLots';
 import { nightDesign, plainDesign, TONE_LAMP, TONE_OFFICE, TONE_SHOP } from './clay/nightDesigns';
+import { wideLotPanes } from './clay/suburbProps';
+import type { PaneRect } from './clay/windows';
 import { hasWildTree, mergedLotDrawnAt, mergedLotVibe, tileSprite } from './structurePainter';
 import { drawnRoadAt } from './drawnRoads';
 import { FREEWAY_LIFT } from './freewayArt';
@@ -36,6 +38,8 @@ export interface Placed {
   /** Dark: no power, abandoned, or burning. */
   dark: boolean;
   sprite?: ClaySprite; variant?: number;
+  /** Its own windows, where a lot has another house than its design's (the painted suburb houses): in the design's sprite pixels. */
+  panes?: readonly (readonly PaneRect[])[];
 }
 
 /** Which picture a soft light belongs to: street lamps; the light in front of a building, seen from near; a whole building's glow, seen from far out. */
@@ -69,6 +73,12 @@ const before = new Float32Array(SPAN * COLS);
 
 /** Garden trees by design and dressing (planning a garden is slow). Kept once the lot's ground has been read. */
 const gardens = new WeakMap<ClaySprite, (ReturnType<typeof dressingTrees> | undefined)[]>();
+/** Panes in tiles from a lot's corner, in the sprite pixels of design `id`, as every other pane is. */
+export function lotPanes(id: string, panes: readonly (readonly [number, number, number, number])[]): PaneRect[][] {
+  const m = CLAY_SPRITE_DATA[id], plot = m.right - m.left + 1, deep = plot * PLOT_ASPECT;
+  return panes.map(([x, y, w, h]) => [[m.left + x * plot, m.bottom + 1 + (y - 1) * deep, w * plot, h * deep]]);
+}
+
 function gardenTrees(s: ClaySprite, variant: number): ReturnType<typeof dressingTrees> {
   let list = gardens.get(s);
   if (!list) gardens.set(s, list = []);
@@ -100,7 +110,8 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     }
     if (hasWildTree(world, i)) { steps.push({ at: i, x: tx, top: ty + 0.12, tree: true }); continue; }
     const s = tileSprite(world, i);
-    if (s) steps.push({ id: plainDesign(s.clay.id), x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant });
+    const id = s ? plainDesign(s.clay.id) : '', own = s && wideLotPanes(world, i, { id });
+    if (s) steps.push({ id, panes: own ? lotPanes(id, own) : undefined, x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant });
     if (s) (steps[steps.length - 1] as Placed).glow = shopGlow(s.clay.id, () => [1, 2].some((k) => tx + k < W && L.zone[i + k] === ZONE_C && tileSprite(world, i + k)?.clay.id.startsWith('com-2-d/nightlife') === true));
   }
   if (big.length) { for (const b of big) if (!hidden.has(b.seed)) steps.push({ ...b, dark: b.dark || L.fire[b.seed] > 0 }); steps.sort((a, b) => a.at - b.at); }
@@ -130,18 +141,19 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     const plot = m.right - m.left + 1, kx = s.side / plot, ky = kx / PLOT_ASPECT, px = s.x - m.left * kx, py = s.y - (m.bottom + 1) * ky + s.side;
     const X = (v: number): number => px + v * kx, Y = (v: number): number => py + v * ky;
     if (!s.dark && s.glow) lightFront(s, s.glow);
-    if (!s.dark && d.panes.length) {
+    const panes = s.panes ?? d.panes;
+    if (!s.dark && panes.length) {
       const at = items.length, trees = s.sprite ? gardenTrees(s.sprite, s.variant ?? 0) : [];
       let shown = 0;
-      for (let n = 0; n < d.panes.length; n++) {
-        const [a, b, w, h] = d.panes[n][0], gf = d.ground[n] === 1;
+      for (let n = 0; n < panes.length; n++) {
+        const [a, b, w, h] = panes[n][0], gf = s.panes !== undefined || d.ground[n] === 1;
         // Lit rooms gather on the same floors, so a front is not an even sprinkle.
         const floor = d.use === 'home' ? 1 : 0.35 + 1.3 * draw(s.seed, 5000 + Math.round(b / 5));
         if (draw(s.seed, n) >= (gf ? d.groundShare : d.share * floor)) continue;
         const mx = X(a + w / 2), my = Y(b + h * 0.6);
         if (!inside(mx, my, 0.5) || covered(X(a + 1), my) || covered(X(a + w - 1), my)) continue;
         if (trees.some(([tx0, ty0, tx1, ty1]) => a + w > tx0 && a < tx1 && b + h > ty0 && b < ty1)) continue;
-        const use = gf && d.use === 'office' ? 'shop' : d.use, { on, off } = lightHours(d.small ? 'house' : use, draw(s.seed + 7919, n), draw(s.seed + 104729, n));
+        const use = gf && d.use === 'office' ? 'shop' : d.use, { on, off } = lightHours(d.small || s.panes ? 'house' : use, draw(s.seed + 7919, n), draw(s.seed + 104729, n));
         const tone = d.use === 'home' ? Math.floor(draw(s.seed + 31, n) * 3) : use === 'shop' ? TONE_SHOP : TONE_OFFICE;
         lights.push({ item: at, pane: n, on, off, tone, draw: Math.floor(draw(s.seed + 1299709, n) * 255) });
         shown++;

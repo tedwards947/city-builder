@@ -159,6 +159,8 @@ let spriteEpoch = 0;
  */
 export function clayArtEpoch(): number { return spriteEpoch * 64 + treeEpoch; }
 let onLoaded: (() => void) | null = null;
+/** Art loaded elsewhere (wideHouses.ts) has arrived: lots that waited for it are painted again. */
+export function artArrived(): void { spriteEpoch++; onLoaded?.(); }
 
 /** Called whenever another sprite finishes loading (so the view can redraw). */
 export function setClayLoadListener(fn: (() => void) | null): void { onLoaded = fn; }

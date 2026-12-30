@@ -323,7 +323,7 @@ function paintWindows(sheet: Sheet, set: SheetSet, l: ChunkLights, id: number, m
       if (is) x.fillRect(a, b, r, r); else x.clearRect(a, b, r, r);
       continue;
     }
-    const o = l.item[q] * 4, L = org[o], T = org[o + 1], kx = org[o + 2], ky = org[o + 3], panes = nightDesign(l.items[l.item[q]].id)!.panes[l.pane[q]];
+    const o = l.item[q] * 4, L = org[o], T = org[o + 1], kx = org[o + 2], ky = org[o + 3], item = l.items[l.item[q]], panes = (item.panes ?? nightDesign(item.id)!.panes)[l.pane[q]];
     const [, , w0, h0] = panes[0], area = w0 * kx * h0 * ky;
     // Far out a window is a fraction of a pixel: that share of them shows, a pixel each.
     if (area < 0.8 && l.draw[q] > area * 380) continue;
