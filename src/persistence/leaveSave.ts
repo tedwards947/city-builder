@@ -49,11 +49,13 @@ function leaveKeys(storage: Storage): string[] {
   return keys;
 }
 
-interface Copy { meta: SaveMeta; snapshot: WorldSnapshot; forget: () => void | Promise<void> }
+interface Copy { meta: SaveMeta; snapshot: WorldSnapshot; local: boolean; forget: () => void | Promise<void> }
 
-/** Every save made on leaving that can be read (one that cannot is removed; an older version is brought up to date). */
-async function readCopies(storage: Storage | null, target: SaveManager): Promise<Copy[]> {
-  const copies: Copy[] = [];
+/** Copies of each kind left in each place when they cannot be adopted, so that they do not pile up load after load. */
+const KEPT = 2;
+
+/** Add to `copies` every save made on leaving that can be read (one that cannot is removed; an older version is brought up to date). */
+async function readCopies(storage: Storage | null, target: SaveManager, copies: Copy[]): Promise<void> {
   let keys: string[] = [];
   try { keys = storage ? leaveKeys(storage) : []; } catch { /* storage unavailable */ }
   for (const key of keys) {
@@ -61,17 +63,24 @@ async function readCopies(storage: Storage | null, target: SaveManager): Promise
     try {
       const { meta, snapshot } = decodeSaveFile(storage!.getItem(key)!);
       if (typeof meta?.savedAt !== 'number') throw new Error('No time of saving.');
-      copies.push({ meta, snapshot, forget });
+      copies.push({ meta, snapshot, local: true, forget });
     } catch { forget(); }
   }
   for (const r of await target.leaveRecords()) {
     const forget = () => target.deleteLeaveRecord(r.slot);
     try {
       const { meta, snapshot } = migrate(r);   // kept by the build before an update
-      copies.push({ meta, snapshot, forget });
+      copies.push({ meta, snapshot, local: false, forget });
     } catch { await forget(); }
   }
-  return copies;
+}
+
+/** Forget all but the newest few of `copies`, in localStorage and in IndexedDB each. Never rejects. */
+async function thin(copies: readonly Copy[]): Promise<void> {
+  for (const local of [true, false]) {
+    const old = copies.filter((c) => c.local === local).sort((a, b) => b.meta.savedAt - a.meta.savedAt).slice(KEPT);
+    for (const c of old) { try { await c.forget(); } catch { /* tried again at the next start */ } }
+  }
 }
 
 /** Whether `copy` may replace `held`, what its slot holds. */
@@ -90,8 +99,9 @@ function follows(copy: Copy, held: SaveRecord | null): boolean {
  */
 export async function adoptLeaveSave(storage: Storage | null, target: SaveManager, slot: number): Promise<boolean> {
   let adopted = false;
+  const copies: Copy[] = [];
   try {
-    const copies = await readCopies(storage, target);
+    await readCopies(storage, target, copies);
     const bySlot = new Map<number, Copy[]>();
     for (const copy of copies) {
       // A practice town left this way goes back to its own slot, never the player's.
@@ -115,6 +125,7 @@ export async function adoptLeaveSave(storage: Storage | null, target: SaveManage
   } catch (err) {
     // Kept for the next start: IndexedDB may only be busy, or another tab got there first.
     console.warn('Could not keep the save made on leaving:', err);
+    await thin(copies);
   }
   return adopted;
 }

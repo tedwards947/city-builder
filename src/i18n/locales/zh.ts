@@ -556,6 +556,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       copiedTitle: "副本已保存",
       copied: "本页的城市已存入存档位 {n}。",
       copyFailed: "无法保存副本。一切保持原样。",
+      slotChanged: "列出存档位后，另一个标签页在这里保存过，因此没有保存。请先确认里面现在的内容，再重新保存。",
     },
     saveLoad: {
       saveGame: "保存游戏",

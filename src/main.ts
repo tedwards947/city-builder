@@ -58,6 +58,7 @@ import { SaveManager } from './persistence/SaveManager';
 import { keepLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
 import { SaveConflictError, SAVE_VERSION } from './persistence/SaveFormat';
 import { OtherTabNotice } from './ui/OtherTabNotice';
+import { askBeforeLeaving } from './persistence/leavePrompt';
 import { isPractice, slotFor, inPractice, setInPractice } from './persistence/practice';
 import { PRACTICE_SLOT } from './persistence/slots';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
@@ -453,11 +454,23 @@ manager.beforeSave = (world) => { if (world === state.world) state.scheduler.fin
 let otherTab: SaveConflictError | null = null;
 /** The player chose to keep a copy and every slot is full: the next Save from the panel is that copy. */
 let copyPending = false;
-const otherTabNotice = new OtherTabNotice({ load: () => void loadOtherTabs(), keepCopy: () => void keepCopy(), refresh: () => location.reload() });
+const otherTabNotice = new OtherTabNotice({ load: () => void loadOtherTabs(), keepCopy: () => void keepCopy(), refresh: () => {
+  if (copiedAt === state.history.changes) askBeforeLeaving(window, false);   // this city is in its slot, unbuilt on since
+  location.reload();
+} });
+/** The edit count when a copy of this tab's city was kept (-1: none). */
+let copiedAt = -1;
 function foundOtherTab(conflict: SaveConflictError): void {
   const told = otherTab !== null;
   otherTab = conflict;
+  askBeforeLeaving(window, true);   // this tab's city is not being saved
   if (!told) otherTabNotice.show(conflict);
+}
+/** The other tab's save is dealt with: autosave is on again. */
+function otherTabSettled(): void {
+  otherTab = null;
+  askBeforeLeaving(window, false);
+  otherTabNotice.clear();
 }
 const autosave = new Autosave(manager, () => (otherTab ? null : state.world), undefined, () =>
   toastPanel.showToast(t('ui.toast.autosaveFailedTitle'), t('ui.toast.autosaveFailed'), 'alert'));
@@ -473,8 +486,7 @@ async function loadOtherTabs(): Promise<void> {
     toastPanel.showToast(t('ui.toast.savedCityUnreadableTitle'), t('ui.toast.savedCityUnreadable'), 'alert');
     return;
   }
-  otherTab = null;
-  otherTabNotice.clear();
+  otherTabSettled();
   if (!world) return;   // the slot has been emptied since: there is nothing to write over now
   startGame(world, false, savedViewOf(world));
   setSpeed(1);
@@ -485,7 +497,10 @@ async function loadOtherTabs(): Promise<void> {
 async function copyKept(slot: number): Promise<void> {
   copyPending = false;
   toastPanel.showToast(t('ui.otherTab.copiedTitle'), t('ui.otherTab.copied', { n: slot }), 'info', undefined, { ms: 15000, full: true, keep: true });
-  if (otherTab && otherTab.version > SAVE_VERSION) otherTabNotice.keptCopy();   // only a refresh can open that one
+  if (otherTab && otherTab.version > SAVE_VERSION) {   // only a refresh can open that one
+    copiedAt = state.history.changes;
+    otherTabNotice.keptCopy();
+  }
   else await loadOtherTabs();
 }
 
@@ -507,6 +522,8 @@ async function keepCopy(): Promise<void> {
   }
 }
 
+/** A Save panel closed without saving: its next Save is an ordinary one, not the copy that was asked for. */
+function forgetCopyAsked(): void { copyPending = false; }
 /** Back on screen: see whether another tab has saved meanwhile, before the player builds any more. */
 function lookForOtherTab(): void {
   if (document.visibilityState !== 'visible' || titleUp || autosaveHeld || crashed || otherTab) return;
@@ -720,6 +737,7 @@ const saveLoadPanel: SaveLoadPanel = new SaveLoadPanel(
     if (copyPending) await copyKept(slot);
   },
 );
+saveLoadPanel.onClose = forgetCopyAsked;
 
 // ── Tutorial (TUTORIAL_DESIGN.md) ─────────────────────────────────────────────
 // A guided first city: one goal at a time on a card, the toolbar button for it

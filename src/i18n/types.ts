@@ -270,6 +270,7 @@ export interface TranslationSchema {
       copiedTitle: string;
       copied: string;
       copyFailed: string;
+      slotChanged: string;
     };
     saveLoad: {
       saveGame: string;

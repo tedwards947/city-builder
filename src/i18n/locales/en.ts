@@ -367,6 +367,7 @@ export const en: TranslationSchema = {
       copiedTitle: "Copy saved",
       copied: "This tab's city is in save slot {n}.",
       copyFailed: "The copy couldn't be saved. Nothing has changed.",
+      slotChanged: "Another tab saved this slot since it was listed, so nothing was saved. Check what it holds now, then save again.",
     },
     saveLoad: {
       saveGame: "Save Game",

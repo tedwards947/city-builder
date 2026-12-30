@@ -13,7 +13,7 @@ export class MemoryStore implements IStore {
   };
   async save(userId: string, slot: number, meta: SaveMeta, snapshot: WorldSnapshot, guard?: SaveGuard): Promise<void> {
     const held = this.all.get(`${userId}/${slot}`) ?? null;
-    if (guard && !guard(held)) throw new SaveConflictError(held!);
+    if (guard && !guard(held)) throw held ? new SaveConflictError(held) : new Error('The slot was emptied meanwhile: nothing was written.');
     this.all.set(`${userId}/${slot}`, structuredClone({ version: SAVE_VERSION, userId, slot, meta, snapshot }));
   }
   async load(userId: string, slot: number): Promise<SaveRecord | null> { const r = this.all.get(`${userId}/${slot}`); return r ? structuredClone(r) : null; }

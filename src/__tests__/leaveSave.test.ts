@@ -127,4 +127,34 @@ describe('the save made on leaving', () => {
     expect(ls.items.size).toBe(1);
     warn.mockRestore();
   });
+
+  it('copies that cannot be adopted do not pile up: the newest two of each kind are kept', async () => {
+    const store = new MemoryStore(), ls = new MemoryStorage();
+    const manager = new SaveManager(store);
+    for (let n = 1; n <= 5; n++) { keepLeaveSave(asStorage(ls), manager, city(), n, AUTOSAVE_NAME); await settle(); }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    store.save = async () => { throw new Error('full'); };
+    await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT);
+    expect([...ls.items.keys()]).toEqual([`${LEAVE_SAVE_KEY}:4`, `${LEAVE_SAVE_KEY}:5`]);
+    expect(await manager.leaveRecords()).toHaveLength(2);
+    // With IndexedDB gone altogether, the same for localStorage.
+    for (let n = 6; n <= 9; n++) { keepLeaveSave(asStorage(ls), manager, city(), n, AUTOSAVE_NAME); await settle(); }
+    store.list = async () => { throw new Error('no IndexedDB'); };
+    await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT);
+    expect([...ls.items.keys()]).toEqual([`${LEAVE_SAVE_KEY}:8`, `${LEAVE_SAVE_KEY}:9`]);
+    warn.mockRestore();
+  });
+
+  it('keeps the copy when the slot is emptied while it is being adopted', async () => {
+    const store = new MemoryStore(), ls = new MemoryStorage();
+    const a = await tab(store, ls, 1); await a.save(); a.leave(); await settle();
+    const manager = new SaveManager(store);
+    const record = manager.record.bind(manager);
+    manager.record = async (slot) => { const r = await record(slot); await store.delete('local', slot); return r; };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT)).toBe(false);
+    expect(ls.items.size).toBe(1);
+    expect(await manager.leaveRecords()).toHaveLength(1);
+    warn.mockRestore();
+  });
 });

@@ -369,6 +369,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       copiedTitle: "コピーを保存しました",
       copied: "このタブの都市はセーブ枠{n}に保存しました。",
       copyFailed: "コピーを保存できませんでした。何も変わっていません。",
+      slotChanged: "一覧を表示したあとに別のタブがこの枠に保存したため、保存しませんでした。今の中身を確認してから、もう一度保存してください。",
     },
     saveLoad: {
       saveGame: "ゲームを保存",

@@ -189,7 +189,7 @@ export class SaveLoadPanel {
         .then(() => this.hide())
         .catch((err) => {
           // Another tab has saved this slot since it was listed: show what is there now.
-          if (err instanceof SaveConflictError) { void this._render(); return; }
+          if (err instanceof SaveConflictError) { void this._render(); alert(t('ui.otherTab.slotChanged')); return; }
           console.warn('Save failed:', err);
           alert(t('ui.toast.autosaveFailed'));   // the panel stays open, to try again or Save to file
         });

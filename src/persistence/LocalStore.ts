@@ -64,7 +64,8 @@ export class LocalStore implements IStore {
         tx.onabort    = () => reject(tx.error ?? new Error('Save was aborted.'));
       });
       const objects = tx.objectStore(STORE_NAME);
-      let refused: SaveRecord | null = null;
+      // `held` may be null (the slot was emptied), so the refusal is kept apart from it.
+      let refused: { held: SaveRecord | null } | null = null;
       if (guard) {
         // Read and write in this one transaction: the browser runs read-write transactions on a store one at a time,
         // across tabs, so no other write can come between them.
@@ -72,7 +73,7 @@ export class LocalStore implements IStore {
         get.onsuccess = () => {
           const held = (get.result as SaveRecord | undefined) ?? null;
           if (guard(held)) objects.put(record);
-          else refused = held;
+          else refused = { held };
         };
       } else {
         objects.put(record);
@@ -81,7 +82,8 @@ export class LocalStore implements IStore {
         tx.commit?.();
       }
       await done;
-      if (refused) throw new SaveConflictError(refused);
+      const no = refused as { held: SaveRecord | null } | null;
+      if (no) throw no.held ? new SaveConflictError(no.held) : new Error('The slot was emptied meanwhile: nothing was written.');
     } catch (err) {
       if (err instanceof SaveConflictError) throw err;   // the connection is fine
       // A connection that has gone bad is dropped; the next save opens a new one.
