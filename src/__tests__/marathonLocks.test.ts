@@ -18,6 +18,7 @@ import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { drawWhy } from '../ui/MarathonDrawBar';
 import { t } from '../i18n';
 import { landWorld } from './pcTestWorld';
+import { expectUndoRefusedExactly } from './heldUndoHelper';
 
 const SIZE = 128, STEP = 12;
 let w: World;
@@ -279,5 +280,70 @@ describe('what is remembered about routes', () => {
     w.tick += 80;
     expect(routeKey(w)).not.toBe(k3);
     clearDraft(w);
+  });
+});
+
+// CITY-ONCALL on #1177 (live in 1.1): the put-back of a refused undo could itself be refused in debt, half work in a
+// stroke, and kept the political capital charged for stranded homes.
+describe('an undo the marathon refuses leaves the city exactly as it was', () => {
+  /** The course tile (its 8th) the same town's marathon runs on: found on a town of its own, as the map is the same every time. */
+  function courseTile(): number {
+    town(); run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    return courseOf(w)![7];
+  }
+  /** A wave running, with course tile `t` laid by `lay` as the newest step. */
+  function raceOn(t: number, lay: (h: CommandHistory) => void): CommandHistory {
+    town();
+    const h = new CommandHistory(w);
+    expect(w.clearTile(t % SIZE, Math.floor(t / SIZE))).toBe(true);
+    lay(h);
+    run(16);
+    bidBigEvent(w, 'marathon', 'medium');
+    startBigEvent(w);
+    run(40);
+    expect(w.bigEvent?.phase).toBe('running');
+    expect(courseOf(w)).toContain(t);
+    return h;
+  }
+  const lay = (t: number) => (h: CommandHistory) => { expect(h.run(new BuildRoadCommand(t % SIZE, Math.floor(t / SIZE), ROAD_AVENUE))).toBe(true); };
+
+  it('in debt, however deep', () => {
+    const t = courseTile();
+    for (const money of [-500, -1, 0]) {
+      const h = raceOn(t, lay(t));
+      w.budget.money = money;
+      expectUndoRefusedExactly(w, h);
+      expect(w.layers.roadClass[t]).toBe(ROAD_AVENUE);
+    }
+  });
+
+  it('in a stroke with a road in the empty east, in debt, whichever was laid first', () => {
+    const t = courseTile();
+    for (const first of [true, false]) for (const money of [-5, 1000]) {
+      const h = raceOn(t, (h) => {
+        h.beginBatch();
+        if (first) lay(t)(h);
+        expect(h.run(new BuildRoadCommand(110, 60, ROAD_STREET))).toBe(true);
+        if (!first) lay(t)(h);
+        h.endBatch();
+      });
+      w.budget.money = money;
+      expectUndoRefusedExactly(w, h);
+      expect(w.layers.roadClass[t]).toBe(ROAD_AVENUE);
+      expect(w.layers.roadClass[at(110, 60)]).toBe(ROAD_STREET);
+    }
+  });
+
+  it('with homes it would strand: no political capital is charged', () => {
+    const t = courseTile();
+    const h = raceOn(t, lay(t));
+    // The homes beside the tile grew since it was laid: taller now than the step remembers.
+    let grown = 0;
+    for (const n of [t - 1, t + 1, t - SIZE, t + SIZE]) if (w.layers.roadClass[n] === ROAD_NONE) { w.layers.zone[n] = ZONE_R; w.layers.devLevel[n] = 3; grown++; }
+    expect(grown).toBeGreaterThan(0);
+    const pc = w.budget.politicalCapital;
+    expectUndoRefusedExactly(w, h);
+    expect(w.budget.politicalCapital).toBe(pc);
   });
 });
