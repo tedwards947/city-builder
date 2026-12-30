@@ -98,7 +98,8 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
     }
     if (hasWildTree(world, i)) { steps.push({ at: i, x: tx, top: ty + 0.12, tree: true }); continue; }
     const s = tileSprite(world, i);
-    if (s) steps.push({ id: plainDesign(s.clay.id), x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant, glow: shopGlow(s.clay.id, () => [1, 2].some((k) => tx + k < W && L.zone[i + k] === ZONE_C && tileSprite(world, i + k)?.clay.id.startsWith('com-2-d/nightlife') === true)) });
+    if (s) steps.push({ id: plainDesign(s.clay.id), x: tx, y: ty, side: 1, at: i, seed: i, whole: true, dark: L.abandoned[i] !== 0 || (s.look & LOOK_NO_POWER) !== 0 || L.fire[i] > 0, sprite: s.clay, variant: s.variant });
+    if (s) (steps[steps.length - 1] as Placed).glow = shopGlow(s.clay.id, () => [1, 2].some((k) => tx + k < W && L.zone[i + k] === ZONE_C && tileSprite(world, i + k)?.clay.id.startsWith('com-2-d/nightlife') === true));
   }
   if (big.length) { for (const b of big) if (!hidden.has(b.seed)) steps.push({ ...b, dark: b.dark || L.fire[b.seed] > 0 }); steps.sort((a, b) => a.at - b.at); }
 
