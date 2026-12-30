@@ -8,6 +8,7 @@
 
 import { reduceAnimation } from '../render/ambient';
 import { VERSION_LABEL } from '../version';
+import { DEBUG } from '../debug';
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
 import { districtViewOn } from '../render/districtMap';
@@ -33,7 +34,7 @@ import { requestLogShown, requestLogState } from './RequestLog';
 import { landViewShown, landToolsShown } from './LandPanel';
 import { t } from '../i18n';
 import { BUILDING_SEWAGE_WORKS, BUILDING_WATERWORKS, BUILDING_FIRE_HQ, BUILDING_POLICE_HQ, BUILDING_GENERAL_HOSPITAL, BUILDING_NUCLEAR_PLANT, BUILDING_UNIVERSITY } from '../sim/constants';
-import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_STADIUM, BUILDING_FAIRGROUND, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, oldSizeKind } from '../sim/constants';
+import { BUILDING_MID_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_LIDO, BUILDING_PLAZA, BUILDING_MUSEUM, BUILDING_DRIVE_IN, BUILDING_STADIUM, BUILDING_FAIRGROUND, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, oldSizeKind } from '../sim/constants';
 import { placementRules } from '../sim/buildingShapes';
 import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
@@ -200,6 +201,8 @@ export const TOOLBAR: ToolbarEntry[] = [
   ] },
   { family: 'unique', icon: 'stadium', items: [
     { key: 'museum', icon: 'museum', tool: 'museum', lockedAt: () => capstoneLocks.need('museum') },
+    // The drive-in theater: ?debug=true only until the owner has played it and its yearly car cruise.
+    { key: 'driveIn', icon: 'driveIn', tool: 'driveIn', lockedAt: () => capstoneLocks.need('driveIn'), shown: () => DEBUG },
     { key: 'stadium', icon: 'stadium', tool: 'stadium', lockedAt: () => capstoneLocks.need('stadium') },
     // The Herculean Games' buildings (sim/gamesVenues.ts): each from when it may be placed (gamesBuildingAllowed), or once one stands.
     { key: 'aquatics', icon: 'aquatics', tool: 'aquatics', sepBefore: true, shown: () => gamesTools.shown('aquatics') },
@@ -265,7 +268,7 @@ export const TOOLBAR: ToolbarEntry[] = [
 
 const BUILDING_KIND: Partial<Record<Tool, number>> = {
   sewageWorks: BUILDING_SEWAGE_WORKS, waterworks: BUILDING_WATERWORKS, fireHq: BUILDING_FIRE_HQ, policeHq: BUILDING_POLICE_HQ, generalHospital: BUILDING_GENERAL_HOSPITAL, nuclearPlant: BUILDING_NUCLEAR_PLANT, university: BUILDING_UNIVERSITY,
-  midPark: BUILDING_MID_PARK, bigPark: BUILDING_BIG_PARK, beachPark: BUILDING_BEACH_PARK, lido: BUILDING_LIDO, plaza: BUILDING_PLAZA, museum: BUILDING_MUSEUM, stadium: BUILDING_STADIUM, fairground: BUILDING_FAIRGROUND, aquatics: BUILDING_AQUATICS, arena: BUILDING_ARENA, village: BUILDING_VILLAGE, gamesMonument: BUILDING_GAMES_MONUMENT,
+  midPark: BUILDING_MID_PARK, bigPark: BUILDING_BIG_PARK, beachPark: BUILDING_BEACH_PARK, lido: BUILDING_LIDO, plaza: BUILDING_PLAZA, museum: BUILDING_MUSEUM, driveIn: BUILDING_DRIVE_IN, stadium: BUILDING_STADIUM, fairground: BUILDING_FAIRGROUND, aquatics: BUILDING_AQUATICS, arena: BUILDING_ARENA, village: BUILDING_VILLAGE, gamesMonument: BUILDING_GAMES_MONUMENT,
   power: BUILDING_POWER_PLANT, water: BUILDING_WATER_TOWER, sewage: BUILDING_SEWAGE_PLANT,
   largePower: BUILDING_LARGE_POWER_PLANT, largeWater: BUILDING_LARGE_WATER_PLANT, largeSewage: BUILDING_LARGE_SEWAGE_PLANT, seaport: BUILDING_SEAPORT, airport: BUILDING_AIRPORT, station: BUILDING_STATION, stationL: BUILDING_STATION_L,
   rampElevated: BUILDING_RAMP_ELEVATED, stationElevated: BUILDING_STATION_ELEVATED, rampSubway: BUILDING_RAMP_SUBWAY, subwayStation: BUILDING_SUBWAY_STATION, subwayCross: BUILDING_SUBWAY_CROSS,
@@ -290,8 +293,9 @@ export function toolDescParams(tool: Tool): Record<string, string | number> | un
   const kind = BUILDING_KIND[tool];
   if (kind === undefined) return undefined;
   const range = service.coverageRange[kind];
-  if (range !== undefined) return { range };
   const need = unlockPopulation(kind);
+  // A service's reach; a locked kind's residents; both for one that is both (the drive-in theater: a park that unlocks).
+  if (range !== undefined) return need > 0 ? { range, n: need.toLocaleString('en-US') } : { range };
   return need > 0 ? { n: need.toLocaleString('en-US') } : undefined;
 }
 

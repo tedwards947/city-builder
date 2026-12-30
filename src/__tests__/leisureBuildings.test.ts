@@ -39,7 +39,7 @@ function rich(size = 40, population = 0): World {
 describe('leisure kinds', () => {
   it('are in two groups: parks (repeatable) and unique (one per city)', () => {
     expect(leisureKinds('parks')).toEqual([BUILDING_PARK, BUILDING_BIG_PARK, BUILDING_BEACH_PARK, BUILDING_PLAZA, 24, 25]);   // 24: the 2×2 park, 25: the lido
-    expect(leisureKinds('unique')).toEqual([BUILDING_MUSEUM, BUILDING_STADIUM_SMALL, BUILDING_STADIUM, BUILDING_FAIRGROUND, 105, 106, 107, 109]);   // 105–109: the Herculean Games' pool, arena, village and monument (gamesVenues.test.ts); the small stadium: older saves only; the fairground: the county fair
+    expect(leisureKinds('unique')).toEqual([BUILDING_MUSEUM, BUILDING_STADIUM_SMALL, BUILDING_STADIUM, BUILDING_FAIRGROUND, 105, 106, 107, 109, 110]);   // 110: the drive-in theater;   // 105–109: the Herculean Games' pool, arena, village and monument (gamesVenues.test.ts); the small stadium: older saves only; the fairground: the county fair
     for (const k of leisureKinds('unique')) expect(placementRules(k).onePerCity).toBe(true);
     for (const k of leisureKinds('parks')) expect(placementRules(k).onePerCity).toBeFalsy();
     expect(isLeisureKind(BUILDING_POLICE)).toBe(false);
