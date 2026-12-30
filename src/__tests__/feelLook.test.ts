@@ -84,7 +84,7 @@ describe('designs by feel', () => {
 
   it('in a suburb every level 1 or 2 home is a detached house, the same one as it goes up', () => {
     const w = block(FEELS.indexOf('suburb')), L = w.layers, homes = Array.from(L.zone.keys()).filter((i) => L.zone[i] === ZONE_R);
-    const base = (i: number): string => { const d = feelDesigns(w, i)!; return d[L.visualVariant[i] % d.length].replace(/-(wealthy|green)$/, ''); };
+    const base = (i: number): string => { const d = feelDesigns(w, i)!; return d[L.visualVariant[i] % d.length]; };
     const at = (level: number, nicer: number): string[] => {
       for (const i of homes) { L.devLevel[i] = level; w.house[i] = nicer; }
       days(w, 2);

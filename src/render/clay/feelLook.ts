@@ -40,12 +40,12 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     'com-2': ['com-2-c'],
     'com-3': ['com-3-i', 'com-3-green', 'com-3-communal'],
   } },
-  // Always detached houses (owner, 2026-12-30: no terraces or blocks in a suburb), at levels 1 and 2 alike. The lists run
-  // in step, so a lot keeps the same house as it goes up; the props on the lot show how nice it is.
+  // Always detached houses (owner, 2026-12-30: no terraces or blocks in a suburb), at levels 1 and 2 and for a nicer house
+  // alike, so a lot keeps the same house as it goes up. The garden painted round it shows how nice it is.
   suburb: { share: STRONG, designs: {
     'res-1': DETACHED,
     'res-2': DETACHED,
-    house: ['res-1-wealthy', 'res-1-b', 'res-1-c-green', 'res-1-d-wealthy', 'res-1-e'],
+    house: DETACHED,
     'com-1': ['com-1-b', 'com-1-c'],
   } },
   food: { share: QUIET, designs: {
