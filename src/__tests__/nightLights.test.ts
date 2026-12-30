@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { World } from '../sim/World';
 import { ROAD_STREET } from '../sim/constants';
 import { CYCLE_SECONDS, DAY_SECONDS, DUSK_SECONDS } from '../render/daylight';
@@ -6,6 +6,7 @@ import { draw, eveningTime, EVENING_SECONDS, lightHours } from '../render/nightC
 import { chunkLights, lightsSignature, type Placed } from '../render/nightChunk';
 import { nightDesign } from '../render/clay/nightDesigns';
 import { landmarkGlow, LANDMARKS_LIT } from '../render/clay/landmarkGlow';
+import { CarLights, NONE_AT } from '../render/carLights';
 import { shopGlow } from '../render/clay/shopGlow';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 
@@ -119,5 +120,40 @@ describe('whole windows', () => {
     for (const id of LANDMARKS_LIT) expect(landmarkGlow(id, 5), id).not.toBeNull();
     expect(landmarkGlow('landmarks/uniformal-studios', 6)).toBeNull();
     expect(nightDesign('landmarks/uniformal-studios')!.share).toBeLessThan(0.15);
+  });
+});
+
+describe('car lights', () => {
+  const ctx = (drawn: number[][]) => ({
+    globalAlpha: 1, globalCompositeOperation: 'source-over', getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }), setTransform: () => undefined,
+    drawImage: (...a: unknown[]) => { drawn.push(a.slice(1) as number[]); },
+  }) as unknown as CanvasRenderingContext2D;
+  const open = (roof = Infinity) => ({ ox: 0, oy: 0, roofs: new Float32Array(1024).fill(roof), deckRoofs: new Float32Array(1024).fill(Infinity) }) as unknown as ReturnType<typeof chunkLights>;
+
+  const canvas = () => ({ width: 0, height: 0, getContext: () => new Proxy({}, { get: (_, k) => k === 'createRadialGradient' ? () => ({ addColorStop: () => undefined }) : () => undefined, set: () => true }) });
+  beforeEach(() => { vi.stubGlobal('document', { createElement: canvas }); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('shows none for a car behind a roof, or where nothing is known of the place', () => {
+    const drawn: number[][] = [], l = new CarLights();
+    l.add(3.5, 3.6, 0, false, false, false);
+    l.draw(ctx(drawn), 0, 0, 48, 1, () => open(3.2)); expect(drawn.length).toBe(0);
+    l.draw(ctx(drawn), 0, 0, 48, 1, () => null); expect(drawn.length).toBe(0);
+    l.draw(ctx(drawn), 0, 0, 48, 1, () => open()); expect(drawn.length).toBe(1);
+  });
+
+  it('draws none at all once too many cars are in view', () => {
+    const drawn: number[][] = [], l = new CarLights();
+    for (let k = 0; k < NONE_AT + 50; k++) l.add(3.5, 3.5, 0, false, false, false);
+    expect(l.count).toBe(NONE_AT);
+    l.draw(ctx(drawn), 0, 0, 48, 1, () => open()); expect(drawn.length).toBe(0);
+  });
+
+  it('notes the roofs in front of a road, and an open road as open', () => {
+    const w = world(), W = w.grid.width;
+    w.layers.roadClass[5 * W + 5] = 1;
+    const at = (l: ReturnType<typeof chunkLights>) => Math.min(...l.roofs.slice((5 * 16 + 5) * 4, (5 * 16 + 5) * 4 + 4));
+    expect(at(chunkLights(w, 0, 0, [], false))).toBeGreaterThanOrEqual(6);
+    expect(at(chunkLights(w, 0, 0, [tower(5, 6)], false))).toBeLessThan(5.5);
   });
 });

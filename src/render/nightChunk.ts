@@ -62,7 +62,11 @@ export interface ChunkLights {
   ground: (Pool | Cover)[];
   /** Shop fronts with signs, bulbs or a truck (nightlife and hipster places), back to front. */
   fronts: LitFront[];
+  /** Per tile and quarter of it across, the map row (in tiles) below which something in front hides a car: on the road, and on a freeway deck. */
+  roofs: Float32Array; deckRoofs: Float32Array;
 }
+/** Columns a tile in `roofs`. */
+export const ROOF_COLS = 4;
 /** A glow picture at (x, y), tiles on the map. `cut`: where something in front hides it, per CUT-th of a tile across the picture: nothing shows below that (tiles from y). */
 export interface LitFront { x: number; y: number; whole: boolean; seed: number; glow: ShopGlow; cut: Float32Array | null }
 
@@ -71,6 +75,8 @@ const BELOW = 6, ABOVE = 2, SIDE = 4;
 const cover = new Float32Array(SPAN * COLS);
 /** The same as it was before the row being read: only what stands in front. */
 const before = new Float32Array(SPAN * COLS);
+/** Both again without freeway decks: what hides a car on a deck. */
+const solid = new Float32Array(SPAN * COLS), solidBefore = new Float32Array(SPAN * COLS);
 
 /** Garden trees by design and dressing (planning a garden is slow). Kept once the lot's ground has been read. */
 const gardens = new WeakMap<ClaySprite, (ReturnType<typeof dressingTrees> | undefined)[]>();
@@ -117,23 +123,31 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   }
   if (big.length) { for (const b of big) if (!hidden.has(b.seed)) steps.push({ ...b, dark: b.dark || L.fire[b.seed] > 0 }); steps.sort((a, b) => a.at - b.at); }
 
-  cover.fill(Infinity);
+  cover.fill(Infinity); solid.fill(Infinity);
+  const roofs = new Float32Array(CHUNK_SIZE * CHUNK_SIZE * ROOF_COLS).fill(Infinity), deckRoofs = roofs.slice();
+  /** Notes how much of tile `i` the rows in front leave to see. */
+  const roofOver = (i: number, out: Float32Array, from: Float32Array): void => {
+    const tx = i % W - ox, ty = ((i / W) | 0) - oy;
+    if (tx < 0 || ty < 0 || tx >= CHUNK_SIZE || ty >= CHUNK_SIZE) return;
+    for (let c = 0; c < ROOF_COLS; c++) { const k = (tx + LEFT) * COLS + c * 2; out[(ty * CHUNK_SIZE + tx) * ROOF_COLS + c] = Math.min(from[k], from[k + 1]); }
+  };
   const fronts: LitFront[] = [];
   let row = -1;
   const left = ox - LEFT, items: Placed[] = [], lamps: number[] = [], ground: (Pool | Cover)[] = [];
   const lights: { item: number; pane: number; on: number; off: number; tone: number; draw: number }[] = [];
   const covered = (x: number, y: number): boolean => { const c = Math.floor((x - left) * COLS); return c >= 0 && c < cover.length && y >= cover[c]; };
-  const hide = (xa: number, xb: number, top: number): void => {
-    for (let c = Math.max(0, Math.round((xa - left) * COLS)), e = Math.min(cover.length, Math.round((xb - left) * COLS)); c < e; c++) if (top < cover[c]) cover[c] = top;
+  const hide = (xa: number, xb: number, top: number, deck = false): void => {
+    for (let c = Math.max(0, Math.round((xa - left) * COLS)), e = Math.min(cover.length, Math.round((xb - left) * COLS)); c < e; c++) { if (top < cover[c]) cover[c] = top; if (!deck && top < solid[c]) solid[c] = top; }
   };
   const inside = (x: number, y: number, by: number): boolean => x > ox - by && x < ox + CHUNK_SIZE + by && y > oy - by && y < oy + CHUNK_SIZE + by;
 
   for (let k = steps.length - 1; k >= 0; k--) {
     const s = steps[k], r = (s.at / W) | 0;
-    if (r !== row) { row = r; before.set(cover); }
-    if ('road' in s) { roadLights(s.at, s.road); continue; }
+    if (r !== row) { row = r; before.set(cover); solidBefore.set(solid); }
+    if ('road' in s) { roofOver(s.at, roofs, before); roadLights(s.at, s.road); continue; }
     if ('tree' in s) {
-      hide(s.x + (s.tree ? 0.15 : 0), s.x + (s.tree ? 0.85 : 1), s.top);
+      hide(s.x + (s.tree ? 0.15 : 0), s.x + (s.tree ? 0.85 : 1), s.top, !s.tree);
+      if (!s.tree) { roofOver(s.at, deckRoofs, solidBefore); roofOver(s.at, roofs, cover); }
       if (!s.tree) ground.push({ x0: s.x - ox, x1: s.x + 1 - ox, top: s.top - oy, bottom: s.top + 1 - oy });
       continue;
     }
@@ -235,7 +249,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   lights.sort((a, b) => a.tone - b.tone);
   ground.reverse(); fronts.reverse();
   return {
-    ox, oy, items, lamps, ground, fronts,
+    ox, oy, items, lamps, ground, fronts, roofs, deckRoofs,
     item: Int16Array.from(lights, (l) => l.item), pane: Uint16Array.from(lights, (l) => l.pane), on: Uint8Array.from(lights, (l) => l.on),
     off: Uint8Array.from(lights, (l) => l.off), tone: Uint8Array.from(lights, (l) => l.tone), draw: Uint8Array.from(lights, (l) => l.draw),
   };

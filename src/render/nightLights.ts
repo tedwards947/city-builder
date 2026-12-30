@@ -23,6 +23,7 @@ import { chunkLights, lightsSignature, type ChunkLights, type Placed, type SoftL
 import { eveningTime, EVENING_SECONDS } from './nightClock';
 import { CUT, freeGlows, glowPicture } from './clay/shopGlow';
 import { awakeAt, nightStep } from './clay/shopProps';
+import { CarLights, CAR_LIGHTS_FROM } from './carLights';
 import { noteSettling } from './frameReport';
 
 const PLOT_ASPECT = 0.905;
@@ -80,6 +81,8 @@ export class NightLights {
   private frame = 0;
   private looked = 0;
   private made = 0;
+  /** The cars drawn this frame, for their lights. */
+  readonly cars = new CarLights();
   private zoom = { ts: 0, since: 0 };
 
   /** Daylight: let everything go. */
@@ -88,7 +91,7 @@ export class NightLights {
     this.world = null;
     freeSet(this.shown); freeSet(this.next); this.shown = this.next = null;
     for (const s of this.soft.values()) freeSoft(s);
-    freeGlows();
+    freeGlows(); this.cars.free();
     this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
   }
 
@@ -198,6 +201,7 @@ export class NightLights {
       ctx.globalCompositeOperation = op;
       ctx.globalAlpha = alpha;
     }
+    if (ts > CAR_LIGHTS_FROM && strength > 0) this.cars.draw(ctx, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, strength, (x, y) => this.chunks.get(((y / CHUNK_SIZE) | 0) * cols + ((x / CHUNK_SIZE) | 0))?.lights);
     const k = ts / this.shown.ts, n = this.shown.n * CHUNK_SIZE * TILE_SIZE;
     ctx.imageSmoothingEnabled = k !== 1;
     for (const s of this.shown.sheets.values()) {

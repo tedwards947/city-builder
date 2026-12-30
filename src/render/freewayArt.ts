@@ -58,6 +58,10 @@ interface Unit { bottom: number; draw: (pass: 'shadow' | 'pier' | 'deck') => voi
 
 /** This frame's traffic drawing (set by drawFreeway), or null when cars are not drawn. */
 let flow: { ctx: Ctx; T: number; time: number; density: number } | null = null;
+/** Told of each car as it is drawn, at night (render/carLights.ts): screen place, heading, lorry, braking. */
+type CarSink = (x: number, y: number, ang: number, lorry: boolean, braking: boolean) => void;
+let sink: CarSink | null = null;
+export function noteFreewayCars(to: CarSink | null): void { sink = to; }
 /** How busy a stretch is: trips ÷ capacity, and the share of them that is goods (vans and lorries). */
 interface Busy { load: number; goods: number }
 /** Lane centres across a carriageway, in tiles from its outer edge (between its edge lines). */
@@ -111,6 +115,7 @@ function laneCars(scr: (s: number) => [number, number], len: number, base: numbe
     const ang = Math.atan2(yb - ya, xb - xa) + (dir < 0 ? Math.PI : 0);
     noteMotion(MOTION_FPS);
     drawCar(f.ctx, x, y, ang, isLorry ? 2 : h < busy.goods * 0.45 && h >= busy.goods * 0.3 ? 1 : 0, Math.floor(hash3(k, key, 4) * CAR_COLOURS.length), braking, f.T);
+    sink?.(x, y, ang, isLorry, braking);
   }
 }
 

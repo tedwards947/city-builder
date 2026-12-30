@@ -35,6 +35,8 @@ import { LateDraws, OVER_LOTS, drawAround, type Rect } from './lateDraws';
 import { daylight } from './daylight';
 import { drawNightShade } from './nightShade';
 import { NightLights } from './nightLights';
+import { CAR_LIGHTS_FROM, type CarLights } from './carLights';
+import { noteFreewayCars } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
@@ -359,6 +361,8 @@ export class CanvasRenderer {
   // Every resident-request badge drawn last frame, for `requestAt`.
   private _requestBadges: RequestBadge[] = [];
   private _trafficCars: TrafficCar[] = [];
+  /** Where the cars drawn are noted for their lights (render/carLights.ts); null by day and from far out. */
+  private _carLights: CarLights | null = null;
   private _vibe: VibeState = { egalitarian: 0, green: 0, planned: 0, isNight: false };
   /** This frame's pointer tile and Low buildings switch, for the merged lots (hover-to-hide). */
   private _lotHover: { tx: number; ty: number } | null = null;
@@ -487,6 +491,8 @@ export class CanvasRenderer {
     // The car cruise (clay/cruiseArt.ts); never on race day's streets.
     this._cruise = underground || this._race ? null : cruiseToDraw(world, now, gameClock(now, this._speed), this._speed > 0, Math.ceil(ts), () => ctx.getTransform().a || 1);
     this._underground = underground;
+    this.nightLights.cars.count = 0;
+    this._carLights = ts > CAR_LIGHTS_FROM && options.night !== false && overlay === 'none' && !underground && daylight().dark > 0.35 ? this.nightLights.cars : null;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
     // it) and its trains; then, in the underground view, the dimmed surface, subway track and its trains.
@@ -498,7 +504,10 @@ export class CanvasRenderer {
         drawElevatedLayer(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
         drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_ELEVATED);
         drawElevatedIslandTops(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
+        const carLights = this._carLights;
+        if (carLights) noteFreewayCars((x, y, ang, lorry, braking) => carLights.add((x - ox) / ts, (y - oy) / ts, ang, lorry, braking, true));
         drawFreeway(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1, now);   // freeway decks over everything below (render/freewayArt.ts)
+        noteFreewayCars(null);
       });
       this._late.flush(ctx, OVER_LOTS);   // and the buildings in front of them back over them
       // Capstone aircraft in the air or taxiing (clay/capstoneAnim.ts), above the buildings.
@@ -712,6 +721,7 @@ export class CanvasRenderer {
     const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = people || streetPropsShow(ts) ? ctx.getTransform().a || 1 : 1;
     /** A run of road tiles in this row whose cars get the standing layer put back over them (x0 −1: none). */
     const run = { x0: -1, x1: -2, tower: false };
+    const carLights = this._carLights;
     const flushRun = (ty: number): void => {
       if (run.x0 >= 0) this.structures.blit(ctx, world, camera, run.x0, run.tower ? ty : ty + 0.2, run.x1 + 1, ty + 1);
       run.x0 = -1; run.x1 = -2;
@@ -864,6 +874,7 @@ export class CanvasRenderer {
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
           if (street) drawStreetSide(ctx, street.back, sxi, syi, ts, dpr);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
+          carLights?.addAll(tx, ty, cars, count);
           if (count > 0) noteMotion(MOTION_FPS);
           // People on its pavements and crossings (render/walkers.ts).
           if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, this._speed > 0)) count = Math.max(1, count);
