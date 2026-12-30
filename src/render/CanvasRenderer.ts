@@ -803,6 +803,8 @@ export class CanvasRenderer {
               ctx.fillRect(sxi, syi, clayTile, clayTile);
             }
           }
+          // The club's line, on its own forecourt where no plain street runs past (streetProps.ts).
+          if (people && clay.id.startsWith('com-2-d/') && !clay.id.endsWith('z') && clay.id.endsWith('f')) drawClubLine(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0, true);
           // Someone out in a suburb garden (clay/suburbProps.ts); the child on the trampoline keeps jumping.
           if (people && fireV === 0) for (const g of gardenPeople(world, i)) {
             const jump = g.pose === 'bounce' ? 0.03 + 0.055 * Math.abs(Math.sin(this._ambientSec * 3.2 + i)) : 0;
