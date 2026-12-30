@@ -77,6 +77,7 @@ import { cruiseShow } from '../sim/cruise';
 import { cruiseArms, drawCruiseTile, type CruiseDay } from './clay/cruiseArt';
 import { drawMarathonRoute, flagTop } from './marathonRoute';
 import { drawRouteDraw } from './marathonDraw';
+import { drawLoopMark } from './loopMark';
 import { drawFinishDrag } from './clay/marathonDrag';
 import { drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
 import { gameClock } from './clay/stadiumField';
@@ -185,7 +186,8 @@ export interface RenderOptions {
 
 /** `tiles`, when given, is what gets outlined (a cluster of homes); otherwise the rectangle. */
 /** `warn`: red, for a building about to stop working (a drag is cutting off its road). */
-export interface AreaHighlight { x0: number; y0: number; x1: number; y1: number; alpha: number; tiles?: readonly TilePoint[]; warn?: boolean }
+/** `loop`: a closed loop of road tiles in order, marked along the road (render/loopMark.ts) in place of an outline. */
+export interface AreaHighlight { x0: number; y0: number; x1: number; y1: number; alpha: number; tiles?: readonly TilePoint[]; warn?: boolean; loop?: readonly number[] }
 
 export interface ZonePreview {
   tiles: ReadonlyArray<{ tx: number; ty: number }>;
@@ -534,7 +536,11 @@ export class CanvasRenderer {
     if (bare) { this._badges.length = 0; this._requestBadges.length = 0; return; }
     this._drawBadges(ctx, world, camera, ts, now, cw, ch);
     this._drawRequests(ctx, world, camera, ts, options.requestOutcomes ?? [], now);
-    for (const h of options.areaHighlights ?? []) { this._drawAreaHighlight(ctx, camera, ts, h); if (h.alpha > 0) noteMotion(MOTION_FPS); }   // it fades
+    for (const h of options.areaHighlights ?? []) {
+      if (h.loop) drawLoopMark(ctx, h.loop, world.grid.width, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, h.alpha);
+      else this._drawAreaHighlight(ctx, camera, ts, h);
+      if (h.alpha > 0) noteMotion(MOTION_FPS);   // it fades
+    }
     if (districtView) this._districtMap.drawNames(ctx, world, camera, cw, ch);   // over the pins
     // The tutorial's fire drill: an arrow to the building that burns.
     const drill = drillFireTile(world);
