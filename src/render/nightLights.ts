@@ -24,6 +24,7 @@ import { clayArtEpoch, noteSprites } from './clay/ClaySprites';
 import { shapeBox } from './clay/bigBuildings';
 import { shopFront } from './clay/shopFront';
 import { nightDesign, TONES } from './clay/nightDesigns';
+import { freeVenueGlows, venueGlow } from './clay/venueGlow';
 import { chunkLights, lightsSignature, type ChunkLights, type Placed } from './nightChunk';
 import { eveningTime, EVENING_SECONDS } from './nightClock';
 import { CUT, freeGlows, glowPicture } from './clay/shopGlow';
@@ -113,7 +114,7 @@ export class NightLights {
     this.world = null;
     freeSet(this.shown); freeSet(this.next); this.shown = this.next = null;
     for (const s of this.soft.values()) freeSoft(s);
-    freeGlows(); this.cars.free(); this.coarse.free(); this.last = { x: 0, y: 0, ts: 0, moved: 0 };
+    freeGlows(); freeVenueGlows(); this.cars.free(); this.coarse.free(); this.last = { x: 0, y: 0, ts: 0, moved: 0 };
     for (const l of spare.values()) for (const c of l) c.width = c.height = 0;
     spare.clear();
     this.soft.clear(); this.chunks.clear(); this.big.clear(); this.hidden = new Set();
@@ -190,7 +191,7 @@ export class NightLights {
   }
 
   /** `low`: the Low buildings view. `faded`: the buildings (by anchor) shown faint because the pointer is behind them. */
-  draw(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, dark: number, low: boolean, faded: readonly number[]): void {
+  draw(ctx: CanvasRenderingContext2D, world: World, camera: Camera, bounds: TileBounds, dark: number, low: boolean, faded: readonly number[], now = 0, speed = 1): void {
     const e = eveningTime();
     if (e < 0) return;
     if (this.world !== world) { this.sleep(); this.world = world; }
@@ -332,22 +333,36 @@ export class NightLights {
     }
     ctx.globalAlpha = alpha;
     if (fading) noteSettling();
-    if (ts > FRONTS_FROM) this.fronts(ctx, camera, ts, e, [cx0, cy0, cx1, cy1], cols);
+    if (ts > FRONTS_FROM) this.fronts(ctx, camera, ts, e, [cx0, cy0, cx1, cy1], cols, { world, now, speed, strength });
     ctx.imageSmoothingEnabled = smooth;
     this.forget(count, frame);
   }
 
   /** Signs, bulbs and trucks, each lot's from the moment it wakes: sharp, so drawn straight to the screen. */
-  private fronts(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, e: number, [cx0, cy0, cx1, cy1]: readonly number[], cols: number): void {
+  private fronts(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, e: number, [cx0, cy0, cx1, cy1]: readonly number[], cols: number, venue: { world: World; now: number; speed: number; strength: number }): void {
     const was = ctx.globalAlpha, px = ts * (ctx.getTransform().a || 1);
     ctx.imageSmoothingEnabled = true;
     const step = nightStep();
     let fresh = this.busy ? 0 : 1;   // pictures made this frame
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) for (const f of this.chunks.get(cy * cols + cx)?.lights?.fronts ?? []) {
+    // (From a piece further up and left: a big building's lights are kept with its corner.)
+    for (let cy = Math.max(0, cy0 - 1); cy <= cy1; cy++) for (let cx = Math.max(0, cx0 - 1); cx <= cx1; cx++) for (const f of this.chunks.get(cy * cols + cx)?.lights?.fronts ?? []) {
       const g = f.glow, up = g.up, high = g.up + g.down, on = 18 + (f.seed * 0.618 % 1) * 14, T = f.whole ? Math.ceil(ts) : ts;
-      if (ts <= g.from || (g.feel === 'nightlife' ? !awakeAt(f.seed, step) : e < on || e > EVENING_SECONDS - 32 + on / 2)) continue;
+      if (ts <= g.from || (g.live ? venue.strength <= 0 : g.feel === 'nightlife' ? !awakeAt(f.seed, step) : e < on || e > EVENING_SECONDS - 32 + on / 2)) continue;
       const sx = Math.floor(camera.worldToScreenX(f.x * TILE_SIZE)), sy = Math.floor(camera.worldToScreenY(f.y * TILE_SIZE)), left = sx - g.side * T, wide = (g.w + 2 * g.side) * T;
       if (left > camera.viewportW || left + wide < 0 || sy - up * T > camera.viewportH || sy + g.down * T < 0) continue;
+      if (g.live) {
+        ctx.save();
+        if (f.cut) {
+          ctx.beginPath();
+          for (let a = 0; a < f.cut.length; a++) { const h = Math.min(high, f.cut[a] + up); if (h > 0.01) ctx.rect(left + a / CUT * T, sy - up * T, T / CUT + 0.5, h * T); }
+          ctx.clip();
+        }
+        const frame = { ctx, world: venue.world, anchor: f.seed, L: camera.worldToScreenX(f.x * TILE_SIZE), T: camera.worldToScreenY(f.y * TILE_SIZE), tile: ts, px, dark: venue.strength * Math.min(1, (ts - g.from) / 4), now: venue.now, speed: venue.speed, may: fresh > 0 };
+        g.live(frame);
+        if (fresh > 0 && !frame.may) { fresh--; noteSettling(); }
+        ctx.restore();
+        continue;
+      }
       const im = glowPicture(g, px, fresh > 0);
       if (im === 'later') { noteSettling(); continue; }
       if (im.fresh) fresh--;
@@ -378,7 +393,9 @@ export class NightLights {
     const out: Placed[] = [], world = this.world!, x = cx * CHUNK_SIZE, y = cy * CHUNK_SIZE;
     for (const b of world.buildings) {
       if (!isLargeBuilding(b.kind) || b.tx > x + 32 || b.tx < x - 16 || b.ty > y + 32 || b.ty < y - 16) continue;
-      const p = this.big.get(b.ty * world.grid.width + b.tx)?.placed;
+      const W = world.grid.width, i = b.ty * W + b.tx, glow = venueGlow(b.kind);
+      let p = this.big.get(i)?.placed;
+      if (glow) { const box = shapeBox(b.kind, world.buildingRotAt(i)); p = { ...(p ?? { id: 'venue', x: b.tx + box.minX, y: b.ty + box.minY, side: glow.w, at: i + box.drawDx + box.drawDy * W, seed: i, whole: false, dark: world.layers.abandoned[i] !== 0 }), glow }; }
       if (p && p.x < x + CHUNK_SIZE + 2 && p.x + p.side > x - 2 && p.y + p.side > y - 1 && p.y - 5 < y + CHUNK_SIZE + 6) out.push(p);
     }
     return out;

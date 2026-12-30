@@ -10,6 +10,7 @@ import { feelLookAt } from './feelLook';
 import { awakeShop, frontLights, lotPoint, mergedFrontPicture, readDressed, shopVariant, signs, signTubes, type ShopFeel, type Tube } from './shopProps';
 import { swagBulbs } from './propKit';
 import type { Pool } from '../nightChunk';
+import type { VenueFrame } from './venueGlow';
 
 /** A glow picture reaches this far past the lot's corner and sides, in tiles; `CUT` columns a tile can be cut off separately. */
 const UP = 0.5, DOWN = 1.05, SIDE = 0.25, REACH = { up: UP, down: DOWN, side: SIDE };
@@ -21,6 +22,8 @@ export interface ShopGlow {
   up: number; down: number; side: number;
   /** Paints it, for lights that are not a shop's (landmarkGlow.ts): tiles from the corner. */
   paint?: (c: CanvasRenderingContext2D, S: number) => void;
+  /** Draws it itself each frame, for a venue whose lights follow what is on (venueGlow.ts). */
+  live?: (f: VenueFrame) => void;
   /** Shown from this size on, px a tile. */
   from: number;
   /** The dressed sprite whose forecourt is lit; none by the club, where the line of people is drawn live. */
