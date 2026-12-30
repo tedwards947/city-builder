@@ -30,13 +30,16 @@
 //  14 — the Herculean Games went live (1.1, 2026-12-29). Nothing to upgrade. The number went up so that an older
 //       build, where the Games were debug-only and dropped on a load, refuses a newer save rather than losing a
 //       city's Games.
+//  15 — the drive-in theater and its car cruise went live (1.2, 2026-12-29). Nothing to upgrade. The number went up
+//       so that an older build, which does not know the 3×3 drive-in (it would cut it down to one tile and drop the
+//       cruise), refuses a newer save rather than spoiling it.
 
 import { shrinkStations } from './stationResize';
 import { removeOldFreewayPieces } from './freewayReshape';
 import { convertFreewayDiamonds } from './freewayDiamond';
 import { shrinkBuildings } from './mallResize';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 /**
  * Layers that are worked out whole from the roads, the buildings and the last traffic pass, with no
@@ -168,6 +171,8 @@ export interface WorldSnapshot {
   lastEvent?: { tick: number; tx: number; ty: number; wanted: number; arrived: number; seats: number; stuckResidents: number; pc: number; declined: number; smooth?: boolean; reward?: number; byTrain?: number; fares?: number };
   /** world.bigEvent and world.bigEventLog (sim/bigEvents.ts). Added without a version bump: missing = none, as every save before them. */
   bigEvent?: import('../sim/bigEvents').BigEventState;
+  /** world.cruise (sim/cruise.ts). Missing = none, as every save before it. */
+  cruise?: import('../sim/cruise').CruiseState;
   bigEventLog?: Partial<Record<import('../sim/bigEvents').BigEventKind, import('../sim/bigEvents').BigEventRecord>>;
   /**
    * Never saved: set by an upgrade step (migrate) that changed something the
@@ -228,7 +233,7 @@ export interface WorldSnapshot {
 }
 
 export interface SaveRecord {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
   userId: string;
   slot: number;
   meta: SaveMeta;
@@ -290,7 +295,10 @@ export function migrate(raw: unknown): SaveRecord {
   // 14 (1.1): nothing to change. The number moved because the Herculean Games went live: a build from before drops a
   // Games under way on a load (it was debug-only there), so it must refuse these saves and ask for a reload instead.
   if ((rec as { version: number }).version === 13) rec = { ...rec, version: 14 };
-  if ((rec as { version: number }).version === 14) {
+  // 15 (1.2): nothing to change. The number moved because the drive-in theater went live: a build from before cuts
+  // it down to one tile and drops the cruise, so it must refuse these saves and ask for a reload instead.
+  if ((rec as { version: number }).version === 14) rec = { ...rec, version: 15 };
+  if ((rec as { version: number }).version === 15) {
     const snapshot = shrinkBuildings(convertFreewayDiamonds(rec.snapshot));   // each gives the same object back when the city has none
     return snapshot === rec.snapshot ? rec : { ...rec, snapshot };
   }

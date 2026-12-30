@@ -282,6 +282,8 @@ export class World {
   recentTowers: { tick: number; x: number; y: number }[] = [];
   /** The big event under way (sim/bigEvents.ts: the county fair), or null. Saved. */
   bigEvent: BigEventState | null = null;
+  /** The drive-in's car cruise: its loop and when it last ran (sim/cruise.ts), or null in a city that never held one. Saved. */
+  cruise: import('./cruise').CruiseState | null = null;
   /** Each big event kind's last result, for its repeat wait (sim/bigEvents.ts). Saved. */
   bigEventLog: Partial<Record<BigEventKind, BigEventRecord>> = {};
   /**

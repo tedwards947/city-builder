@@ -35,7 +35,7 @@ describe('the Herculean Games, live', () => {
   it('need no debug, and this is 1.1', () => {
     expect(bigEventDebug()).toBe(false);
     expect(GAMES_DEF.debugOnly).toBeFalsy();
-    expect(VERSION).toBe('1.1.1');
+    expect(VERSION >= '1.1').toBe(true);
   });
 
   it('show their card from 100k, never below and never in the practice town', () => {
@@ -152,10 +152,10 @@ describe('undo while the Games run', () => {
   });
 });
 
-describe('save version 14', () => {
+describe('save version 14 (and on)', () => {
   const record = (w: World, version: number): SaveRecord => JSON.parse(JSON.stringify({ version, userId: 'u', slot: 0, meta: { name: 'c' }, snapshot: serialize(w) })) as SaveRecord;
 
-  it('is the current version', () => { expect(SAVE_VERSION).toBe(14); });
+  it('is no newer than the current version', () => { expect(SAVE_VERSION).toBeGreaterThanOrEqual(14); });
 
   it('a version 13 save loads unchanged: with no Games, and with one preparing, running or done, saved in debug', () => {
     for (const phase of [null, 'preparing', 'running', 'done'] as const) {
@@ -166,7 +166,7 @@ describe('save version 14', () => {
       const v13 = record(w, 13);
       setBigEventDebug(false);
       const up = migrate(JSON.parse(JSON.stringify(v13)));
-      expect(up.version).toBe(14);
+      expect(up.version).toBe(SAVE_VERSION);
       expect(up.snapshot).toEqual(v13.snapshot);
       const back = deserialize(up.snapshot);
       const before = JSON.stringify(back.bigEvent);

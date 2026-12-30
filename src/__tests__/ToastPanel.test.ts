@@ -68,6 +68,42 @@ describe('ToastPanel', () => {
     vi.restoreAllMocks();
   });
 
+  it('tells of the cruise when the first drive-in goes up: once a city, not on a redo or a rebuild, nor after a cruise', () => {
+    const show = vi.spyOn(toastPanel, 'showToast');
+    const told = () => show.mock.calls.filter((c) => c[0] === 'Drive-in theater').length;
+    const place = (w: World) => w.events.emit('buildingPlaced', { tx: 2, ty: 3, kind: 110 });
+    place(world);
+    expect(told()).toBe(1);
+    expect(show.mock.calls.find((c) => c[0] === 'Drive-in theater')![1]).toBe('Once a year it can hold a classic car cruise. Its card is in Requests.');
+    place(world); place(world);          // a redo, a rebuild
+    expect(told()).toBe(1);
+    world.events.emit('buildingPlaced', { tx: 2, ty: 3, kind: 1 });
+    expect(told()).toBe(1);
+    // Another city (a load): told once there too, unless it has held a cruise.
+    const other = new World(10, 10, 0);
+    toastPanel.setWorld(other);
+    place(other); place(other);
+    expect(told()).toBe(2);
+    const held = new World(10, 10, 0);
+    held.cruise = { tiles: [], start: 0, on: false };
+    toastPanel.setWorld(held);
+    place(held);
+    expect(told()).toBe(2);
+  });
+
+  it("the cruise's end message waits its turn (a phone shows one toast): a newer info does not take its place", () => {
+    const show = vi.spyOn(toastPanel, 'showToast');
+    world.events.emit('cruiseOver', { shops: 0, days: 90 } as never);
+    const call = show.mock.calls.find((c) => c[0] === 'The cruise is over')!;
+    expect(call[1]).toBe('The cars are back at the drive-in.');
+    expect(call[4]).toMatchObject({ keep: true });
+    const line = new ToastLine();
+    const over = { title: 'over', message: '', type: 'info' as const, opts: { keep: true } }, news = { title: 'news', message: '', type: 'info' as const, opts: {} };
+    expect(line.offer(over, 1).show).toBe(true);
+    expect(line.offer(news, 1)).toEqual({ show: false, remove: null });
+    expect(line.shown).toEqual([over]);
+  });
+
   it('subscribes to world events', () => {
     const onSpy = vi.spyOn(world.events, 'on');
     toastPanel.setWorld(world);

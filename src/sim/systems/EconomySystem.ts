@@ -17,6 +17,7 @@ import { buildingTripIncome } from '../buildingTraffic';
 import { leisureTicketIncome } from '../leisureTraffic';
 import { eventTicketIncome, collectEventRailIncome } from '../eventDays';
 import { bigEventSpendingMult, bigEventShopMult, noteEventShopTax } from '../bigEvents';
+import { cruiseShopTiles } from '../cruise';
 import { headcountCost } from '../runningCost';
 import { farmIncome } from '../farmland';
 import { sprawlMult, noteRoadUpkeep } from '../sprawl';
@@ -41,6 +42,9 @@ export class EconomySystem {
     const eventShops = bigEventShopMult(world);
     const shopIncome = eventShops !== 1 ? shopBase * eventShops : shopBase;
     let shopTax = 0;
+    // The car cruise's bonus (sim/cruise.ts): shops along its loop, for a while after it. Null with none: nothing changes.
+    const cruiseShops = cruiseShopTiles(world), cruiseMult = 1 + BALANCE.cruise.shopBonus;
+    let cruiseExtra = 0;
     const industryIncome = ordinanceModifier(world, 'industrialIncome');
     // Homes and shops: lvMult = floor + (1 − floor) × lv/128 (floor 0 = plain lv/128, shipped).
     const lvFloor = BALANCE.tax.landValueFloor;
@@ -76,7 +80,8 @@ export class EconomySystem {
           sickMult = 1.0 - (sick / 255) * BALANCE.healthcare.taxPenalty;
         }
         const ordinance = zone[i] === ZONE_C ? shopIncome : zone[i] === ZONE_I ? industryIncome : 1;
-        const tax = levelWeight(dev[i]) * baseRate * lvMult * eduMult * sickMult * ordinance;
+        let tax = levelWeight(dev[i]) * baseRate * lvMult * eduMult * sickMult * ordinance;
+        if (cruiseShops !== null && cruiseShops[i] !== 0 && zone[i] === ZONE_C) { cruiseExtra += tax * (cruiseMult - 1); tax *= cruiseMult; }
         income += tax;
         if (zone[i] === ZONE_C) shopTax += tax;
       }
@@ -85,7 +90,7 @@ export class EconomySystem {
     const lmTax = landmarkTax(world, shopIncome, industryIncome);
     income += lmTax;
     // The event's part of shop tax (before the tax level), for the money breakdown's own line.
-    noteEventShopTax(world, eventShops !== 1 ? shopTax * (1 - 1 / eventShops) + (lmTax - landmarkTax(world, shopBase, industryIncome)) : 0);
+    noteEventShopTax(world, (eventShops !== 1 ? (shopTax - cruiseExtra) * (1 - 1 / eventShops) + (lmTax - landmarkTax(world, shopBase, industryIncome)) : 0) + cruiseExtra);
     population += landmarkResidents(world);
     // The city's tax level scales all tax income (exactly 1 at the neutral level).
     const taxBase = income;

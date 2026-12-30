@@ -11,7 +11,7 @@ import { pcAmount } from './pcFormat';
 import { buildingSeats, hasCapacity } from '../sim/serviceCapacity';
 import { farmsteadAt } from '../sim/farmland';
 import { eventOn } from '../sim/eventDays';
-import { BUILDING_FARMSTEAD } from '../sim/constants';
+import { BUILDING_DRIVE_IN, BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawsTourists, hasGateway } from '../sim/leisureTraffic';
 
 export type ToastType = 'info' | 'warning' | 'alert';
@@ -204,6 +204,8 @@ export class ToastPanel {
 
   /** Whether the no-road farmstead toast has been shown (once a session). */
   private farmWarned = false;
+  /** Cities told of the cruise when their drive-in went up: once each a session (a redo or a rebuild says nothing more). */
+  private readonly driveInTold = new WeakSet<World>();
   /** A big event started during a stadium game: its start toast waits for the first session. */
   private startWaiting: string | null = null;
 
@@ -224,6 +226,13 @@ export class ToastPanel {
       if (this.world && residentsOnlyWarning(this.world, p.kind)) {
         this.showToast(t('ui.toast.residentsOnlyTitle'), t('ui.toast.residentsOnlyMsg'), 'warning', tile(p.tx, p.ty));
       }
+      // The first drive-in: its yearly cruise has a card in Requests. Said once a city a session, and only while it has held none.
+      // After the warning above and `now`: it answers what the player just did, so on a phone (one toast) it shows at once and the
+      // warning takes its turn after it. `keep`: pushed out by an alert, it comes back.
+      if (this.world && p.kind === BUILDING_DRIVE_IN && this.world.cruise === null && !this.driveInTold.has(this.world)) {
+        this.driveInTold.add(this.world);
+        this.showToast(t('ui.toast.driveInBuiltTitle'), t('ui.toast.driveInBuiltMsg', { panel: t('ui.toolbar.requests') }), 'info', tile(p.tx, p.ty), { now: true, keep: true, full: true });
+      }
     };
     this.handlers['eventStarted'] = (p: CityEvents['eventStarted']) => {
       this.showToast(t('ui.toast.eventStartedTitle'), t('ui.toast.eventStartedMsg'), 'info', tile(p.tx, p.ty));
@@ -241,6 +250,10 @@ export class ToastPanel {
     };
     // Started while a stadium game is on, the first day or wave waits for it (sim/bigEvents.ts tickBigEvents): say so,
     // and save "they're off" for when it really begins.
+    // The drive-in's car cruise (sim/cruise.ts): out, and back with what the shops get.
+    this.handlers['cruiseStart'] = (p: CityEvents['cruiseStart']) => this.showEvent({ title: t('ui.toast.cruiseStartTitle'), message: t('ui.toast.cruiseStartMsg'), type: 'info' }, tile(p.tx, p.ty));
+    // `keep` (showEvent passes no options on): a phone shows one toast, and a newer info would replace this one unseen.
+    this.handlers['cruiseOver'] = (p: CityEvents['cruiseOver']) => this.showToast(t('ui.toast.cruiseOverTitle'), p.shops > 0 ? t('ui.toast.cruiseOverMsg', { shops: p.shops, pct: Math.round(100 * BALANCE.cruise.shopBonus), days: p.days }) : t('ui.toast.cruiseOverNone'), 'info', undefined, { keep: true });
     this.handlers['bigEventStarted'] = (p: CityEvents['bigEventStarted']) => {
       const ui = eventUi(p.kind);
       if (!ui) return;

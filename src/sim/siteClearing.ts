@@ -65,7 +65,7 @@ export function siteClearing(world: World, kind: number, tx: number, ty: number,
   for (const i of tiles) {
     if (owned && owned[i] === 0) return null;
     if (reservedAgainst(world, i, null)) out.cannot ??= 'connection';
-    else if (world.bigEvent && heldForEvent(world, i)) out.cannot ??= 'eventOn';
+    else if (heldForEvent(world, i)) out.cannot ??= 'eventOn';
     const station = world.overheadStationAt(i);
     if (station) stations.add(station);
     // A station's platform stays as plain track when the station goes: one more pass for that tile.

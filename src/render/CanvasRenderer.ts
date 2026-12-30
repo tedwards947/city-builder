@@ -12,6 +12,8 @@ import { drawLandmarkArt } from './clay/landmarkArt';
 import { drawGamesBuilding } from './clay/gamesArt';
 import { venueArtLoaded } from './clay/venueSprites';
 import { drawFairground } from './clay/fairArt';
+import { venueOfKinds } from '../sim/bigEvents';
+import { drawDriveIn } from './clay/driveInArt';
 import { drawFairPin, keepFairPin, keepGamesPin } from './clay/fairPin';
 import { stadiumStatus } from './clay/gamesCrowd';
 import { beginFrameReport, frameReport, noteMotion, MOTION_FPS, RAIL_FPS, STEPPED_FPS, type FrameReport } from './frameReport';
@@ -25,7 +27,7 @@ import { drawCapstoneFlights } from './clay/capstoneAnim';
 import { isLeisureKind } from '../sim/leisure';
 import { beginBeachFrame, drawBeachTile } from './clay/beachProps';
 import { isLotAnchor, lotShape, LOT_SIZE } from '../sim/lots';
-import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, BUILDING_FAIRGROUND, isSeaportKind, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
+import { isFreewayPieceKind, TERRAIN_WATER, isStadiumKind, BUILDING_AIRPORT, BUILDING_FAIRGROUND, BUILDING_DRIVE_IN, isSeaportKind, BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_RAMP_ELEVATED, BUILDING_RAMP_SUBWAY, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, RAIL_ELEVATED, RAIL_SUBWAY, RAIL_GROUND, BUILDING_FARMSTEAD } from '../sim/constants';
 import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { columnRises, hidesRoad, RISE_ROWS, standsOver } from './bigRise';
 import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise } from './inFront';
@@ -70,8 +72,12 @@ import { CHUNK_SIZE } from '../sim/Grid';
 import { chunkPainter, CLAY_TREE_MIN_TILE } from './chunkPainter';
 import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
 import { marathonCourse, marathonView } from './marathonView';
+import { cruiseToDraw } from './cruiseView';
+import { cruiseShow } from '../sim/cruise';
+import { cruiseArms, drawCruiseTile, type CruiseDay } from './clay/cruiseArt';
 import { drawMarathonRoute, flagTop } from './marathonRoute';
 import { drawRouteDraw } from './marathonDraw';
+import { drawLoopMark } from './loopMark';
 import { drawFinishDrag } from './clay/marathonDrag';
 import { drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
 import { gameClock } from './clay/stadiumField';
@@ -180,7 +186,8 @@ export interface RenderOptions {
 
 /** `tiles`, when given, is what gets outlined (a cluster of homes); otherwise the rectangle. */
 /** `warn`: red, for a building about to stop working (a drag is cutting off its road). */
-export interface AreaHighlight { x0: number; y0: number; x1: number; y1: number; alpha: number; tiles?: readonly TilePoint[]; warn?: boolean }
+/** `loop`: a closed loop of road tiles in order, marked along the road (render/loopMark.ts) in place of an outline. */
+export interface AreaHighlight { x0: number; y0: number; x1: number; y1: number; alpha: number; tiles?: readonly TilePoint[]; warn?: boolean; loop?: readonly number[] }
 
 export interface ZonePreview {
   tiles: ReadonlyArray<{ tx: number; ty: number }>;
@@ -462,6 +469,8 @@ export class CanvasRenderer {
     this._lotHover = hoverTile; this._lowBuildings = options.lowBuildings === true;
     const marathon = underground ? null : marathonView(world), course = marathon?.phase === 'race' && raceShows(ts) ? marathonCourse(world, marathon) : null;
     this._race = marathon && course ? { course, wave: marathon.wave === true, crowd: marathon.crowd ?? 1, sec: gameClock(now, this._speed), tile: Math.ceil(ts), dpr: ctx.getTransform().a || 1 } : null;
+    // The car cruise (clay/cruiseArt.ts); never on race day's streets.
+    this._cruise = underground || this._race ? null : cruiseToDraw(world, now, gameClock(now, this._speed), this._speed > 0, Math.ceil(ts), () => ctx.getTransform().a || 1);
     this._underground = underground;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
@@ -527,7 +536,11 @@ export class CanvasRenderer {
     if (bare) { this._badges.length = 0; this._requestBadges.length = 0; return; }
     this._drawBadges(ctx, world, camera, ts, now, cw, ch);
     this._drawRequests(ctx, world, camera, ts, options.requestOutcomes ?? [], now);
-    for (const h of options.areaHighlights ?? []) { this._drawAreaHighlight(ctx, camera, ts, h); if (h.alpha > 0) noteMotion(MOTION_FPS); }   // it fades
+    for (const h of options.areaHighlights ?? []) {
+      if (h.loop) drawLoopMark(ctx, h.loop, world.grid.width, camera.worldToScreenX(0), camera.worldToScreenY(0), ts, h.alpha);
+      else this._drawAreaHighlight(ctx, camera, ts, h);
+      if (h.alpha > 0) noteMotion(MOTION_FPS);   // it fades
+    }
     if (districtView) this._districtMap.drawNames(ctx, world, camera, cw, ch);   // over the pins
     // The tutorial's fire drill: an arrow to the building that burns.
     const drill = drillFireTile(world);
@@ -792,8 +805,8 @@ export class CanvasRenderer {
           else fireQueue.push(i, sxi, syi);
         }
 
-        const race = this._race, walk = race?.course.at.has(i) ? null : people;
-        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (congestion > 8 || race?.course.at.has(i) || walk?.at.has(i))) {
+        const race = this._race, cruise = this._cruise, walk = race?.course.at.has(i) || cruise?.course.at.has(i) ? null : people;
+        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (congestion > 8 || race?.course.at.has(i) || cruise?.course.at.has(i) || walk?.at.has(i))) {
           // Each road tile shows its own load as cars in its lanes (see clay/roads.ts).
           const traffic = world.traffic;
           const volume = traffic ? trafficVolume(traffic, i) : 0;
@@ -801,7 +814,7 @@ export class CanvasRenderer {
           const cars = this._trafficCars;
           // Cars only a few pixels long are thinned by half: they cost as much to draw and say no more.
           const around = drawnRoadsAround(world, tx, ty);
-          let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? around, congestion > 8 ? load : 0,
+          let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? (cruise && cruiseArms(cruise, i, around)) ?? around, congestion > 8 ? load : 0,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           if (count > 0) noteMotion(MOTION_FPS);
@@ -809,6 +822,7 @@ export class CanvasRenderer {
           if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, this._speed > 0)) count = Math.max(1, count);
           // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
           if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
+          if (cruise?.course.at.has(i) && drawCruiseTile(ctx, cruise, i, sxi, syi, this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
           // Joined into runs along the row (one copy per run, not per tile: ENG3 counted ~1,550 a frame).
@@ -1148,6 +1162,7 @@ export class CanvasRenderer {
   private _speed = 1;
   /** Race day of a marathon, as this frame draws it, or null. */
   private _race: RaceDay | null = null;
+  private _cruise: CruiseDay | null = null;
 
   private _drawBigBuilding(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {
     const width = world.grid.width, ax = anchor % width, ay = (anchor - ax) / width;
@@ -1208,6 +1223,8 @@ export class CanvasRenderer {
     }
     // The county fair's fairground (clay/fairArt.ts): getting ready, open with its turning wheel, or a park.
     if (kind === BUILDING_FAIRGROUND && drawFairground(ctx, world, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now)) return;
+    // The drive-in (clay/driveInArt.ts): cars come and go, and a film now and then.
+    if (kind === BUILDING_DRIVE_IN && drawDriveIn(ctx, anchor, venueOfKinds(world, [kind]).roads.length > 0, cruiseShow(world) !== null, world.tick, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now)) return;
     // The Herculean Games' buildings (clay/gamesArt.ts); the pool and the arena are leisure buildings too.
     if (drawGamesBuilding(ctx, world, kind, anchor, X(ax + box.minX), Y(ay + box.minY), camera.zoom * TILE_SIZE, now, this._speed)) return;
     // Leisure buildings (clay/leisureArt.ts): parks, plazas, the museum, and the stadium with its event days.
