@@ -1,0 +1,42 @@
+// Factories close at year 1 in each of the largest industry clusters; alone, and with one more thing the player builds there at the same time.
+// node leverBatch.mjs '<prm>' cities [years]
+import { run, loadCity } from './change-sim.mjs';
+import * as LV from './change-levers.mjs';
+const prm = JSON.parse(process.argv[2] ?? '{}'), names = (process.argv[3] ?? 'golden1,gen40k,suburb30k,labGrid,labStrips,smaller').split(','), years = +(process.argv[4] ?? 10);
+function regionArc(r, px, py, rad, t0) {
+  const ms = r.city.patches.map((p, m) => (Math.hypot(p.px - px, p.py - py) <= rad ? m : -1)).filter((m) => m >= 0);
+  let hip = Infinity; for (const m of ms) for (const [t, f] of r.hist[m]) if (f === 3 && t >= t0) hip = Math.min(hip, t);
+  let post = Infinity; for (const m of ms) for (const [t, f] of r.hist[m]) if (f === 4 && t > hip) post = Math.min(post, t);
+  const hipYrs = r.frames.slice(1).reduce((a, f) => a + ms.filter((m) => f.feel[m] === 3).length, 0);   // patch-years of Hipster
+  const postN = Math.max(...r.frames.map((f) => ms.filter((m) => f.feel[m] === 4).length));
+  const tec = ms.reduce((a, m) => a + r.frames.at(-1).tec[m] * (r.md.cap[m] ? 1 : 0), 0) / Math.max(1, ms.filter((m) => r.md.cap[m]).length);
+  return { hip: hip < Infinity ? hip - t0 : null, post: post < Infinity ? post - t0 : null, hipYrs, postN, tec };
+}
+const LEVERS = {
+  close: null,
+  station: (c, x, y) => LV.addStation(c, x, y),
+  park: (c, x, y) => LV.addPark(c, x, y),
+  moreHomes: (c, x, y) => LV.moreHomes(c, x, y, 3),
+  keepFactory: (c, x, y) => LV.newFactory(c, x, y),   // one block keeps working in the middle
+};
+const agg = Object.fromEntries(Object.keys(LEVERS).map((k) => [k, { n: 0, started: 0, done: 0, hipAt: [], arc: [], hipYrs: 0, postN: 0 }]));
+for (const name of names) {
+  const city0 = loadCity(name);
+  const ind = city0.patches.filter((p) => p.indT >= 3), seen = new Set(), clusters = [];
+  for (const p of ind) { if (seen.has(p)) continue; const c = [p]; seen.add(p); for (let i = 0; i < c.length; i++) for (const q of ind) if (!seen.has(q) && Math.abs(q.px - c[i].px) <= 1 && Math.abs(q.py - c[i].py) <= 1) { seen.add(q); c.push(q); } if (c.length >= 3) clusters.push(c); }
+  clusters.sort((a, b) => b.length - a.length);
+  for (const c of clusters.slice(0, 4)) {
+    const cx = Math.round(c.reduce((a, p) => a + p.px, 0) / c.length), cy = Math.round(c.reduce((a, p) => a + p.py, 0) / c.length);
+    const row = [];
+    for (const [k, f] of Object.entries(LEVERS)) {
+      const r = run(name, prm, years, [{ year: 1, apply: (ct) => { LV.closeFactories(ct, cx, cy, 2.5); if (f) f(ct, cx, cy); } }], loadCity(name));
+      const a = regionArc(r, cx, cy, 4, 1), g = agg[k];
+      g.n++; if (a.hip !== null) { g.started++; g.hipAt.push(a.hip); } if (a.post !== null) { g.done++; g.arc.push(a.post - a.hip); } g.hipYrs += a.hipYrs; g.postN += a.postN;
+      row.push(`${k} ${a.hip === null ? '-' : Math.round(a.hip * 24)}/${a.post === null ? '-' : Math.round(a.post * 24)}min h${a.hipYrs} p${a.postN}`);
+    }
+    console.log(`${name} ${cx},${cy} (${c.length}):`, row.join(' | '));
+  }
+}
+const med = (a) => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : NaN);
+console.log('\nlever       started  completed  hipster after (median min)  hipster→post (median min)  hipster patch-years  post patches');
+for (const [k, g] of Object.entries(agg)) console.log(k.padEnd(12), `${g.started}/${g.n}`.padEnd(8), `${g.done}/${g.n}`.padEnd(10), String(Math.round(med(g.hipAt) * 24)).padEnd(27), String(Math.round(med(g.arc) * 24)).padEnd(26), String(g.hipYrs).padEnd(20), g.postN);

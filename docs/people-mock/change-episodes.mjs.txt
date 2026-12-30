@@ -1,0 +1,16 @@
+// Changes counted as episodes: arcs of neighbouring places (within 3 patches) that start within a year of each other are one change.
+import { readFileSync } from 'node:fs';
+import { run } from './change-sim.mjs';
+const rec = JSON.parse(readFileSync(new URL('./final.json', import.meta.url)));
+const years = +(process.argv[2] ?? 15);
+for (const n of ['golden1', 'smaller', 'gen40k', 'suburb30k', 'labGrid', 'labStrips', 'labNoInd', 'labSmall']) {
+  const r = run(n, rec, years), P = r.city.patches;
+  const arcs = [...r.arcs].sort((a, b) => a.hip - b.hip), eps = [];
+  for (const a of arcs) {
+    const e = eps.find((e) => Math.abs(e.hip - a.hip) <= 1 && e.ms.some((m) => Math.hypot(P[m].px - P[a.m].px, P[m].py - P[a.m].py) <= 3));
+    if (e) { e.ms.push(a.m); e.post = Math.min(e.post, a.post); } else eps.push({ hip: a.hip, post: a.post, ms: [a.m] });
+  }
+  const later = eps.filter((e) => e.hip >= 1), d = later.map((e) => (e.post - e.hip) * 24).sort((a, b) => a - b);
+  const gap = later.length > 1 ? ((later.at(-1).hip - later[0].hip) / (later.length - 1)) * 24 : NaN;
+  console.log(n.padEnd(10), 'changes', eps.length, 'starting after year 1:', later.length, '| one starts every', Math.round(gap), 'min | each takes (median)', Math.round(d[d.length >> 1] ?? NaN), 'min, range', Math.round(d[0] ?? NaN), '-', Math.round(d.at(-1) ?? NaN), '| places per change', (eps.reduce((a, e) => a + e.ms.length, 0) / Math.max(1, eps.length)).toFixed(1));
+}

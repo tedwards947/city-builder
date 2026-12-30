@@ -1,0 +1,43 @@
+// A strip of maps, one a game year: each 4×4 patch coloured by its feel. SVG.
+import { FEELS } from './change-sim.mjs';
+export const COLORS = { Everyday: '#d9d6cf', Industrial: '#7a6f66', 'College town': '#5b8bd9', Nightlife: '#9b59b6', Hipster: '#f28c28', 'Post-gentrified': '#18a999', 'Food street': '#d64541', Bougie: '#e5c100', 'Tourist strip': '#f48fb1', Suburban: '#8bc34a' };
+const name = (f) => (f < 0 ? 'Everyday' : FEELS[f]);
+
+export function strip(r, years, title, opts = {}) {
+  const c = r.city, cols = c.cols, base = c.base, W = c.W;
+  // the city's box in patches
+  // the main body of the city: 2nd to 98th percentile of its places, so outlying bits don't shrink it
+  const xs = c.patches.map((p) => p.px).sort((a, b) => a - b), ys = c.patches.map((p) => p.py).sort((a, b) => a - b), q = (a, f) => a[Math.floor(f * (a.length - 1))];
+  let x0 = q(xs, 0.02) - 1, x1 = q(xs, 0.98) + 1, y0 = q(ys, 0.02) - 1, y1 = q(ys, 0.98) + 1;
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(cols - 1, x1); y1 = Math.min(c.rows - 1, y1);
+  const pw = x1 - x0 + 1, ph = y1 - y0 + 1;
+  const s = opts.cell ?? Math.max(4, Math.min(12, Math.floor(300 / Math.max(pw, ph))));
+  const fw = pw * s, fh = ph * s, gap = 14, top = 34, lab = 16;
+  const perRow = opts.perRow ?? years.length;
+  const rows = Math.ceil(years.length / perRow);
+  const legend = Object.entries(COLORS);
+  const legendH = 22 * Math.ceil(legend.length / 5) + 8;
+  const Wt = perRow * fw + (perRow - 1) * gap + 24, Ht = top + rows * (fh + lab + gap) + legendH;
+  const at = new Map(c.patches.map((p, m) => [p.py * cols + p.px, m]));
+  // background per patch: water if most of it is water, a road if it has many road tiles
+  const bg = (px, py) => { let w = 0, rd = 0; for (let y = py * 4; y < py * 4 + 4; y++) for (let x = px * 4; x < px * 4 + 4; x++) { const ch = base[y * W + x]; if (ch === '~') w++; else if (ch === 'r' || ch === 'F') rd++; } return w >= 8 ? '#a9cbe8' : rd >= 6 ? '#eeeeea' : '#f7f5f0'; };
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${Wt}" height="${Ht}" viewBox="0 0 ${Wt} ${Ht}" font-family="Helvetica, Arial, sans-serif">`, `<rect width="100%" height="100%" fill="#ffffff"/>`, `<text x="12" y="22" font-size="15" font-weight="bold" fill="#222">${title}</text>`];
+  years.forEach((yr, k) => {
+    const fr = r.frames.find((f) => f.year === yr); if (!fr) return;
+    const ox = 12 + (k % perRow) * (fw + gap), oy = top + Math.floor(k / perRow) * (fh + lab + gap);
+    out.push(`<text x="${ox}" y="${oy + 12}" font-size="12" fill="#333">year ${yr} · ${yr * 24} min</text>`);
+    const gy = oy + lab;
+    const bgRects = [], rects = [];
+    for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+      const m = at.get(py * cols + px), X = ox + (px - x0) * s, Y = gy + (py - y0) * s;
+      if (m === undefined) bgRects.push(`<rect x="${X}" y="${Y}" width="${s}" height="${s}" fill="${bg(px, py)}"/>`);
+      else rects.push(`<rect x="${X}" y="${Y}" width="${s}" height="${s}" fill="${COLORS[name(fr.feel[m])]}"/>`);
+    }
+    out.push(...bgRects, ...rects, `<rect x="${ox}" y="${gy}" width="${fw}" height="${fh}" fill="none" stroke="#999" stroke-width="0.5"/>`);
+    if (opts.marks) for (const mk of opts.marks.filter((q) => q.year <= yr)) out.push(`<circle cx="${ox + (mk.px - x0 + 0.5) * s}" cy="${gy + (mk.py - y0 + 0.5) * s}" r="${s * (mk.r ?? 3)}" fill="none" stroke="#000" stroke-width="1" stroke-dasharray="3 2"/>`);
+  });
+  const ly = Ht - legendH + 6;
+  legend.forEach(([n, col], k) => { const x = 12 + (k % 5) * 150, y = ly + Math.floor(k / 5) * 22; out.push(`<rect x="${x}" y="${y}" width="14" height="14" fill="${col}"/><text x="${x + 20}" y="${y + 12}" font-size="12" fill="#333">${n}</text>`); });
+  out.push('</svg>');
+  return out.join('\n');
+}

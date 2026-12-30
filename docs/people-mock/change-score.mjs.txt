@@ -1,0 +1,48 @@
+// Scores a parameter set on several cities. node score.mjs '<json prm>' [cities] [years]
+import { run, FEELS } from './change-sim.mjs';
+export function evaluate(prm, names, years = 15) {
+  const out = {};
+  for (const n of names) {
+    const r = run(n, prm, years);
+    const P = r.city.patches.length;
+    const arcY = r.arcs.map((a) => a.post - a.hip);
+    // arcs that start after the first year (by itself, not the load)
+    const later = r.arcs.filter((a) => a.hip >= 1);
+    const med = (a) => (a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : NaN);
+    const hipMax = Math.max(...r.frames.map((f) => f.feel.filter((x) => x === 3).length));
+    const hipAvg = r.frames.reduce((a, f) => a + f.feel.filter((x) => x === 3).length, 0) / r.frames.length;
+    const postMax = Math.max(...r.frames.map((f) => f.feel.filter((x) => x === 4).length)) / P;
+    const upMax = Math.max(...r.frames.map((f) => f.up.filter((u) => u > 0.2).length)) / P;
+    // a patch flipping back: Hipster again within 5 years of turning Post-gentrified
+    let flips = 0; r.hist.forEach((h) => { for (let i = 0; i < h.length; i++) if (h[i][1] === 4) { const back = h.find((x) => x[1] === 3 && x[0] > h[i][0] && x[0] < h[i][0] + 5); if (back) { flips++; break; } } });
+    // patches that changed feel more than 4 times
+    const busy = r.hist.filter((h) => h.length > 5).length / P;
+    out[n] = { arcs: r.arcs.length, later: later.length, medMin: +(med(arcY) * 24).toFixed(0), y1: +(100 * r.perYear[0]).toFixed(1), maxYr: +(100 * Math.max(...r.perYear.slice(1))).toFixed(1), avgYr: +(100 * r.perYear.slice(1).reduce((a, b) => a + b, 0) / (years - 1)).toFixed(1), hipMax, hipAvg: +hipAvg.toFixed(1), postMax: +(100 * postMax).toFixed(1), upMax: +(100 * upMax).toFixed(1), flips, busy: +(100 * busy).toFixed(1) };
+  }
+  return out;
+}
+export function loss(res, years = 15) {
+  let L = 0;
+  for (const [n, s] of Object.entries(res)) {
+    const big = !n.startsWith('labSmall') && n !== 'smaller';
+    if (big) {
+      const want = (years - 1) / 2.5;            // about one arc per 2.5 years after the first year
+      L += 2 * Math.abs(Math.log((s.later + 0.5) / want));
+      if (s.hipAvg < 1.5) L += 1.5 - s.hipAvg;
+    }
+    if (!Number.isNaN(s.medMin)) L += Math.max(0, 45 - s.medMin) / 10 + Math.max(0, s.medMin - 60) / 10;
+    else if (big) L += 2;
+    L += Math.max(0, s.maxYr - 5) * 0.5 + Math.max(0, s.y1 - 5) * 0.3;
+    L += Math.max(0, s.postMax - 8) * 0.3 + Math.max(0, s.upMax - 10) * 0.3;
+    L += s.flips * 0.3 + s.busy * 0.5;
+  }
+  return +L.toFixed(2);
+}
+if (process.argv[1].endsWith('score.mjs')) {
+  const prm = JSON.parse(process.argv[2] ?? '{}');
+  const names = (process.argv[3] ?? 'golden1,smaller,gen40k,suburb30k,labGrid,labStrips,labNoInd,labSmall').split(',');
+  const years = +(process.argv[4] ?? 15);
+  const res = evaluate(prm, names, years);
+  for (const [n, s] of Object.entries(res)) console.log(n.padEnd(10), JSON.stringify(s));
+  console.log('loss', loss(res, years));
+}

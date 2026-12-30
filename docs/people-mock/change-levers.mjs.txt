@@ -1,0 +1,22 @@
+// Things a player already builds, as changes to a city's patches. Distances are tiles, by patch centres (4 tiles a patch).
+const d4 = (a, b) => 4 * Math.hypot(a.px - b.px, a.py - b.py);
+const near = (city, px, py, r) => city.patches.filter((p) => Math.hypot(p.px - px, p.py - py) <= r);
+const approx = (city, pred) => { const src = city.patches.filter(pred); return city.patches.map((p) => (src.length ? Math.min(...src.map((q) => d4(p, q))) : 999)); };
+
+/** Factories close: industry patches within r of (px, py) stand empty, then are let as cheap lofts. Artists still see them (dOld). */
+export function closeFactories(city, px, py, r) {
+  const before = approx(city, (p) => p.indT >= 3);
+  const shut = near(city, px, py, r).filter((p) => p.indT >= 3);
+  const lvs = city.patches.filter((p) => p.pop >= 4).map((p) => p.lv).sort((a, b) => a - b), cheap = lvs[Math.floor(lvs.length * 0.15)];
+  for (const p of city.patches) p.dOld ??= p.dInd;
+  for (const p of shut) { p.homes += p.indT; p.pop += 2 * p.indT; p.indT = 0; p.lv = Math.min(p.lv || cheap, cheap); p.closed = true; }
+  const after = approx(city, (p) => p.indT >= 3);
+  city.patches.forEach((p, m) => { p.dInd = Math.min(999, p.dInd + Math.max(0, after[m] - before[m])); });
+  return shut.length;
+}
+export function addStation(city, px, py) { for (const p of city.patches) p.dStn = Math.min(p.dStn, d4(p, { px, py })); }
+export function addPark(city, px, py) { for (const p of city.patches) { p.dPark = Math.min(p.dPark, d4(p, { px, py })); if (Math.hypot(p.px - px, p.py - py) <= 2) p.green += 25; } }
+/** More homes: patches within r get half as many homes again, as taller buildings. */
+export function moreHomes(city, px, py, r) { for (const p of near(city, px, py, r)) if (p.pop >= 4) { p.pop = Math.round(p.pop * 1.5); p.tow += 4; } }
+/** A new factory block beside: working industry within reach. */
+export function newFactory(city, px, py) { for (const p of city.patches) { const d = d4(p, { px, py }); p.dOld = Math.min(p.dOld ?? p.dInd, d); p.dInd = Math.min(p.dInd, d); } }
