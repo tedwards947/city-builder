@@ -17,7 +17,7 @@ import type { TreeName } from './lotDressing';
 import { paintOver, type Painter } from './propKit';
 import { feelDesigns, feelLookAt } from './feelLook';
 import { bareLawn, houseScale } from './houseScale';
-import { doorAt, drawWideHouse, HOUSE_KIND, standOf } from './wideHouses';
+import { doorAt, drawWideHouse, HOUSE_KIND, housesReady, standOf } from './wideHouses';
 
 export type GardenStep = 1 | 2 | 3;
 /** Gardens per house and step. */
@@ -61,7 +61,7 @@ const FOOT = 0.668;
 /** The wide houses stand in for the painted ones once those are down to two thirds. */
 const wide = (): boolean => houseScale() < 0.75;
 export function paintWide(house: ClaySprite, step: GardenStep, v: number): ClaySprite | null {
-  const lawn = bareLawn();
+  const lawn = housesReady() ? bareLawn() : null;
   return lawn && paintOver({ ...lawn, id: house.id }, `wide-${step}-${v}`, lawn.image, (g) => { drawWideHouse(g, HOUSE_KIND[house.id], step, v); dressWide(g, house.id, step, v); });
 }
 /** What a lot with a wide house has: a low house leaves a back yard, a high one a garden beside and before it. */
@@ -71,12 +71,12 @@ function yardOf(id: string, step: GardenStep, v: number): { s: ReturnType<typeof
   return { s, thing: { kind: kinds[v % 6], x: s.low ? 0.4 : 0.13, y: s.low ? s.foot / 90.5 - 0.42 : 0.9 } };
 }
 function dressWide(g: Painter, id: string, step: GardenStep, v: number): void {
-  const { s, thing } = yardOf(id, step, v), foot = s.foot / 90.5, C = (x: number): number => (s.mirror ? 1 - x : x), L = (x: number, w: number): number => (s.mirror ? 1 - x - w : x);
+  const { s, thing } = yardOf(id, step, v), foot = s.foot / 90.5, dr = s.drive / 100, C = (x: number): number => (s.mirror ? 1 - x : x), L = (x: number, w: number): number => (s.mirror ? 1 - x - w : x);
   const door = doorAt(HOUSE_KIND[id], step, v), paving = step > 1 ? '#d3c9b6' : '#b9b3a8', colour = (v * 3 + step * 2 + id.length) % 8;
-  g.at(-0.5, () => { const x = L(0.725, 0.17); g.rect(x, foot - (step === 3 ? 0.03 : 0.2), 0.17, 0.985 - foot + (step === 3 ? 0.03 : 0.2), paving); for (let y = foot; y < 0.98; y += 0.08) g.rect(x, y, 0.17, 0.004, 'rgba(80,74,64,0.3)'); });
-  if (v !== 5) g.car(C(0.81), Math.min(0.83, foot + 0.1), colour);
+  g.at(-0.5, () => { const x = L(dr - 0.085, 0.17); g.rect(x, foot - (step === 3 ? 0.03 : 0.2), 0.17, 0.985 - foot + (step === 3 ? 0.03 : 0.2), paving); for (let y = foot; y < 0.98; y += 0.08) g.rect(x, y, 0.17, 0.004, 'rgba(80,74,64,0.3)'); });
+  if (v !== 5) g.car(C(dr), Math.min(0.83, foot + 0.1), colour);
   g.at(-0.4, () => { g.rect(door - 0.028, foot, 0.056, 0.985 - foot, '#d8cfbd'); for (let y = foot + 0.05; y < 0.98; y += 0.046) g.rect(door - 0.028, y, 0.056, 0.004, 'rgba(80,74,64,0.3)'); });
-  g.mailbox(C(0.69) - 0.01, 0.97, step === 3 ? '#2f3a4a' : ROOF[id]);
+  g.mailbox(C(dr - 0.12) - 0.01, 0.97, step === 3 ? '#2f3a4a' : ROOF[id]);
   const big: TreeName[] = ['tree', 'tree-blossom', 'pine', 'tree', 'tree-autumn', 'tree'], X = C(thing.x), y = thing.y;
   // One tree behind, one in front, sizes and spots by the lot.
   g.tree(C(s.low ? 0.86 : 0.09), 0.26 + (v % 3) * 0.05, big[v], step === 1 ? 0.28 : 0.4);
@@ -89,7 +89,7 @@ function dressWide(g: Painter, id: string, step: GardenStep, v: number): void {
   if (step === 1) return;
   // Flowers under the windows, and a fence or a hedge along the pavement with gaps for the path and the drive.
   g.beds(Math.max(0.03, door - 0.2), foot + 0.075, 0.13, v); 
-  const gaps = [[door - 0.05, door + 0.05], [L(0.68, 0.24), L(0.68, 0.24) + 0.24]].sort((a, b) => a[0] - b[0]);
+  const gaps = [[door - 0.05, door + 0.05], [L(dr - 0.12, 0.24), L(dr - 0.12, 0.24) + 0.24]].sort((a, b) => a[0] - b[0]);
   let from = 0.015;
   for (const [a, b] of [...gaps, [0.985, 1]]) { if (a - from > 0.06) { if (step === 3 && v % 2) g.hedge(from, 0.99, a - from); else g.fence(from, 0.985, a - from); } from = b; }
 }
