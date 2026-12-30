@@ -688,6 +688,7 @@ export class World {
     if (this.layers.zone[i] !== z) {
       this.razeLot(i);
       this.layers.devLevel[i] = 0;
+      this.house[i] = 0;
       this.layers.abandoned[i] = 0;
       this.layers.distress[i] = 0;
       this.layers.vegetation[i] = VEG_NONE;
@@ -715,6 +716,7 @@ export class World {
       this.razeLot(i);
       this.layers.zone[i] = ZONE_NONE;
       this.layers.devLevel[i] = 0;
+      this.house[i] = 0;
       this.layers.abandoned[i] = 0;
       this.layers.distress[i] = 0;
       this.layers.vegetation[i] = VEG_NONE;
@@ -980,6 +982,7 @@ export class World {
       this.layers.roadClass[i] = ROAD_NONE;
       this.layers.vegetation[i] = VEG_NONE;
       this.layers.devLevel[i] = 0;
+      this.house[i] = 0;
       this.layers.abandoned[i] = 0;
       this.layers.distress[i] = 0;
       this.layers.visualVariant[i] = Math.floor(this.rng() * 256);
@@ -1034,6 +1037,7 @@ export class World {
     for (const t of tiles) {
       this.layers.lot[t] = 0;
       this.layers.devLevel[t] = 0;
+      this.house[t] = 0;
       this.layers.abandoned[t] = 0;
       this.layers.distress[t] = 0;
       this.grid.markDirty(t % width, (t - (t % width)) / width);
@@ -1193,6 +1197,7 @@ export class World {
           L.building[i] = b.kind;
           L.vegetation[i] = VEG_NONE;
           L.devLevel[i] = 0;
+          this.house[i] = 0;
           L.abandoned[i] = 0;
           L.distress[i] = 0;
           this.grid.markDirty(i % width, (i - (i % width)) / width);
@@ -1266,6 +1271,7 @@ export class World {
         this.layers.building[i] = BUILDING_NONE;
         this.layers.vegetation[i] = VEG_NONE;
         this.layers.devLevel[i] = 0;
+        this.house[i] = 0;
         this.layers.abandoned[i] = 0;
         this.layers.distress[i] = 0;
         this.layers.visualVariant[i] = 0;
@@ -1290,6 +1296,7 @@ export class World {
     this.layers.building[i] = BUILDING_NONE;
     this.layers.vegetation[i] = VEG_NONE;
     this.layers.devLevel[i] = 0;
+    this.house[i] = 0;
     this.layers.abandoned[i] = 0;
     this.layers.distress[i] = 0;
     this.layers.visualVariant[i] = 0;

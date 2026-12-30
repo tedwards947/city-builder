@@ -66,10 +66,11 @@ export interface SuburbRead {
 interface Sums { layout: string; age: number; towerTiles: number; w: number; h: number; land: Int32Array; open: Int32Array; station: Int32Array; shops: Int32Array; towers: Int32Array; homes: Int32Array; mask: Uint8Array | null; loose: Int32Array | null }
 const cache = new WeakMap<World, Sums>();
 
-/** A summed-area table of `v` over the map: (w + 1) × (h + 1). */
-function table(w: number, h: number, v: (i: number) => number): Int32Array {
+/** A summed-area table of `v` over the map: (w + 1) × (h + 1). Pauses every ROWS rows. */
+function* table(w: number, h: number, v: (i: number) => number): Steps<Int32Array> {
   const s = new Int32Array((w + 1) * (h + 1));
   for (let y = 0; y < h; y++) {
+    if (y > 0 && y % ROWS === 0) yield;
     let row = 0;
     for (let x = 0; x < w; x++) {
       row += v(y * w + x);
@@ -105,7 +106,7 @@ function kept(world: World): Sums | null {
   return towerTiles(world) === hit.towerTiles ? hit : null;
 }
 
-/** Count the map again, pausing after each table. Kept only when finished, and only if the layout did not change meanwhile. */
+/** Count the map again, pausing after each table and every ROWS rows of one. Kept only when finished, and only if the layout did not change meanwhile. */
 function* count(world: World): Steps<Sums> {
   for (;;) {
     const { width: w, height: h } = world.grid;
@@ -113,22 +114,25 @@ function* count(world: World): Steps<Sums> {
     const L = world.layers;
     const land = (i: number) => L.terrain[i] !== TERRAIN_WATER && L.roadClass[i] === 0;
     const made: Sums = { layout, age: world.growthKey(), towerTiles: towerTiles(world), w, h, mask: null, loose: null,
-      homes: table(w, h, (i) => L.zone[i] === ZONE_R ? 1 : 0), land: EMPTY, open: EMPTY, station: EMPTY, shops: EMPTY, towers: EMPTY };
+      homes: EMPTY, land: EMPTY, open: EMPTY, station: EMPTY, shops: EMPTY, towers: EMPTY };
     yield;
-    made.land = table(w, h, (i) => land(i) ? 1 : 0);
+    made.homes = yield* table(w, h, (i) => L.zone[i] === ZONE_R ? 1 : 0);
     yield;
-    made.open = table(w, h, (i) => land(i) && L.zone[i] === ZONE_NONE && L.freeway[i] === 0 && (L.building[i] === BUILDING_NONE || GREEN.has(L.building[i])) ? 1 : 0);
+    made.land = yield* table(w, h, (i) => land(i) ? 1 : 0);
     yield;
-    made.station = table(w, h, (i) => STATION.has(L.building[i]) ? 1 : 0);
-    made.shops = table(w, h, (i) => L.zone[i] === ZONE_C ? 1 : 0);
+    made.open = yield* table(w, h, (i) => land(i) && L.zone[i] === ZONE_NONE && L.freeway[i] === 0 && (L.building[i] === BUILDING_NONE || GREEN.has(L.building[i])) ? 1 : 0);
     yield;
-    made.towers = table(w, h, (i) => L.devLevel[i] === LOT_LEVEL && L.zone[i] !== ZONE_I && L.zone[i] !== ZONE_NONE ? 1 : 0);
+    made.station = yield* table(w, h, (i) => STATION.has(L.building[i]) ? 1 : 0);
     yield;
-    made.loose = looseTable(world, made);
+    made.shops = yield* table(w, h, (i) => L.zone[i] === ZONE_C ? 1 : 0);
+    yield;
+    made.towers = yield* table(w, h, (i) => L.devLevel[i] === LOT_LEVEL && L.zone[i] !== ZONE_I && L.zone[i] !== ZONE_NONE ? 1 : 0);
+    yield;
+    made.loose = yield* looseTable(world, made);
     yield;
     const c = S(), mask = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) {
-      if (y > 0 && y % MASK_ROWS === 0) yield;
+      if (y > 0 && y % ROWS === 0) yield;
       for (let x = 0; x < w; x++) {
         if (!raw(made, x, y)) continue;
         const homes = around(made.homes, w, h, x, y, c.reach);
@@ -137,6 +141,7 @@ function* count(world: World): Steps<Sums> {
       }
     }
     made.mask = mask;
+    yield;
     // A command between two pauses changed the map: what was counted is part old, part new. Count again.
     if (`${world.layoutKey}:${world.grid.width}:${world.grid.height}` !== layout || towerTiles(world) !== made.towerTiles) { yield; continue; }
     cache.set(world, made);
@@ -144,14 +149,14 @@ function* count(world: World): Steps<Sums> {
   }
 }
 const EMPTY = new Int32Array(0);
-/** Rows of the mask between two pauses of suburbSteps. */
-const MASK_ROWS = 128;
+/** Rows of a table or of the mask between two pauses of suburbSteps. */
+const ROWS = 128;
 
 function sums(world: World): Sums { return kept(world) ?? runSteps(count(world)); }
 
 /**
  * suburbMask in steps (System.steps), for a caller that spreads its work over frames: pauses after each table
- * and every MASK_ROWS rows of the mask, and returns the mask. Nothing to do, and no pause, while what is kept is good.
+ * and every ROWS rows of a table or of the mask, and returns the mask. Nothing to do, and no pause, while what is kept is good.
  */
 export function* suburbSteps(world: World): Steps<Uint8Array> {
   const hit = kept(world);
@@ -168,7 +173,7 @@ function raw(t: Sums, x: number, y: number): boolean {
 }
 
 /** A table of the home-zoned tiles that have room and no pressure themselves. */
-function looseTable(world: World, t: Sums): Int32Array {
+function looseTable(world: World, t: Sums): Steps<Int32Array> {
   const zone = world.layers.zone;
   return table(t.w, t.h, (i) => zone[i] === ZONE_R && raw(t, i % t.w, (i - (i % t.w)) / t.w) ? 1 : 0);
 }
@@ -204,9 +209,9 @@ export function suburbsOn(): boolean { return S().enabled === true; }
 /** The level at which a home in a suburb is a house and stays one (levels 1 and 2 are houses; 3 is an apartment block). */
 export const HOUSE_LEVEL = 2;
 
-/** Whether tile `i` is a nicer house: a level-2 home with the mark (World.house). */
+/** Whether tile `i` is a nicer house: a level-2 home with the mark (World.house), and not abandoned. */
 export function isNicerHouse(world: World, i: number): boolean {
-  return world.house[i] !== 0 && world.layers.zone[i] === ZONE_R && world.layers.devLevel[i] === HOUSE_LEVEL;
+  return world.house[i] !== 0 && world.layers.zone[i] === ZONE_R && world.layers.devLevel[i] === HOUSE_LEVEL && world.layers.abandoned[i] === 0;
 }
 
 /** The land value a nicer house adds to its own tile while the rule is on (LandValueSystem). */
