@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { World } from '../sim/World';
 import { TransitSystem } from '../sim/systems/TransitSystem';
-import { BUILDING_FAIRGROUND, BUILDING_PARK, ROAD_STREET, ROAD_HIGHWAY, ZONE_R } from '../sim/constants';
+import { BUILDING_FAIRGROUND, BUILDING_PARK, ROAD_STREET, ROAD_AVENUE, ROAD_NONE, ROAD_HIGHWAY, ZONE_R } from '../sim/constants';
 import { BALANCE } from '../data/balance';
 import { COUNTY_FAIR, FAIR_DEF, fairSiteOpen, fairSeats } from '../sim/countyFair';
 import { serialize, deserialize } from '../persistence/Serializer';
@@ -19,6 +19,7 @@ import { jamLine } from '../ui/jamInfo';
 import { fairStats } from '../ui/fairStats';
 import { tileInfoHtml } from '../ui/TileInfoPanel';
 import { landWorld } from './pcTestWorld';
+import { expectUndoRefusedExactly } from './heldUndoHelper';
 import { pcCap } from '../sim/politics';
 import { NetworkSystem } from '../sim/systems/NetworkSystem';
 
@@ -269,6 +270,77 @@ describe('county fair', () => {
     expect(w.layers.roadClass[gate]).toBe(ROAD_STREET);
     expect(h.canUndo).toBe(true);
     expect(h.run(new PlaceBuildingCommand(80, 40, BUILDING_PARK))).toBe(true);   // elsewhere: as ever
+  });
+
+  // CITY-ONCALL on #1177 (live in 1.1): the put-back of a refused undo could itself be refused in debt, half work in
+  // a stroke, and kept the political capital charged for stranded homes.
+  describe('an undo the fair refuses leaves the city exactly as it was', () => {
+    /** The fair running, its gate road (42, 30) laid by `lay` as the newest step. */
+    function fairOn(lay: (h: CommandHistory) => void): CommandHistory {
+      town(8);
+      expect(w.placeBuilding(40, 24, BUILDING_FAIRGROUND)).toBe(true);
+      nets();
+      const h = new CommandHistory(w);
+      expect(w.clearTile(42, 30)).toBe(true);
+      lay(h);
+      bidBigEvent(w, 'fair'); startBigEvent(w);
+      run(10);
+      expect(w.bigEvent?.phase).toBe('running');
+      return h;
+    }
+    const gateRoad = (h: CommandHistory) => { expect(h.run(new BuildRoadCommand(42, 30, ROAD_STREET))).toBe(true); };
+
+    it('in debt, however deep', () => {
+      for (const money of [-500, -10, -1, 0, 1]) {
+        const h = fairOn(gateRoad);
+        w.budget.money = money;
+        expectUndoRefusedExactly(w, h);
+        expect(w.layers.roadClass[w.grid.idx(42, 30)]).toBe(ROAD_STREET);
+        // Once the fair is over the same step undoes as ever: the road goes and its price comes back.
+        w.bigEvent = null;
+        expect(h.undo()).toBeNull();
+        expect(w.layers.roadClass[w.grid.idx(42, 30)]).toBe(ROAD_NONE);
+        expect(w.budget.money).toBe(money + BALANCE.costs.road);
+        expect(h.redo()).toBeNull();
+        expect(w.layers.roadClass[w.grid.idx(42, 30)]).toBe(money >= 0 ? ROAD_STREET : ROAD_NONE);   // the refund pays for it again, unless the city is in debt
+      }
+    });
+
+    it('an undo that changes a held road without taking it away still works', () => {
+      const h = fairOn(gateRoad);
+      expect(h.run(new BuildRoadCommand(42, 30, ROAD_AVENUE))).toBe(true);   // widened while the fair runs
+      expect(h.undo()).toBeNull();
+      expect(w.layers.roadClass[w.grid.idx(42, 30)]).toBe(ROAD_STREET);
+      expect(h.canRedo).toBe(true);
+    });
+
+    it('in a stroke with another road, in debt, whichever was laid first', () => {
+      for (const first of [true, false]) for (const money of [-5, -500, 1000]) {
+        const h = fairOn((h) => {
+          h.beginBatch();
+          if (first) gateRoad(h);
+          expect(h.run(new BuildRoadCommand(60, 31, ROAD_STREET))).toBe(true);
+          if (!first) gateRoad(h);
+          h.endBatch();
+        });
+        w.budget.money = money;
+        expectUndoRefusedExactly(w, h);
+        expect(w.layers.roadClass[w.grid.idx(42, 30)]).toBe(ROAD_STREET);
+        expect(w.layers.roadClass[w.grid.idx(60, 31)]).toBe(ROAD_STREET);
+      }
+    });
+
+    it('with homes it would strand: no political capital is charged, and they are not marked cut off', () => {
+      const h = fairOn(gateRoad);
+      // A tall home that grew since, whose only road is the gate road.
+      const home = w.grid.idx(42, 31);
+      w.layers.zone[home] = ZONE_R; w.layers.devLevel[home] = 3;
+      w.clearTile(41, 31); w.clearTile(43, 31);
+      const pc = w.budget.politicalCapital;
+      expectUndoRefusedExactly(w, h);
+      expect(w.budget.politicalCapital).toBe(pc);
+      expect(w.layers.devLevel[home]).toBe(3);
+    });
   });
 
   it('a day with no judged pass, or whose venue went, is never better than bronze; no lift without a venue', () => {

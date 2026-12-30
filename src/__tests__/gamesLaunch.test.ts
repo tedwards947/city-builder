@@ -9,7 +9,7 @@ import { GAMES_DEF } from '../sim/games';
 import { gamesBuildingAllowed } from '../sim/gamesVenues';
 import { gamesCardShown } from '../ui/gamesView';
 import { BALANCE } from '../data/balance';
-import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, BUILDING_PARK, ROAD_AVENUE, ROAD_STREET } from '../sim/constants';
+import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_GAMES_MONUMENT, BUILDING_PARK, ROAD_AVENUE, ROAD_STREET, ZONE_R } from '../sim/constants';
 import { CommandHistory } from '../commands/CommandHistory';
 import { PlaceBuildingCommand } from '../commands/PlaceBuildingCommand';
 import { BuildRoadCommand } from '../commands/BuildRoadCommand';
@@ -17,6 +17,7 @@ import { serialize, deserialize } from '../persistence/Serializer';
 import { SAVE_VERSION, migrate, NewerSaveError, type SaveRecord } from '../persistence/SaveFormat';
 import { VERSION } from '../version';
 import { landWorld } from './pcTestWorld';
+import { expectUndoRefusedExactly } from './heldUndoHelper';
 
 const MIN = BALANCE.games.minPopulation;
 beforeEach(() => setBigEventDebug(false));
@@ -34,7 +35,7 @@ describe('the Herculean Games, live', () => {
   it('need no debug, and this is 1.1', () => {
     expect(bigEventDebug()).toBe(false);
     expect(GAMES_DEF.debugOnly).toBeFalsy();
-    expect(VERSION).toBe('1.1.0');
+    expect(VERSION).toBe('1.1.1');
   });
 
   it('show their card from 100k, never below and never in the practice town', () => {
@@ -179,5 +180,59 @@ describe('save version 14', () => {
   it('a save from a newer build is refused with the reload message', () => {
     const { w } = city();
     expect(() => migrate(record(w, SAVE_VERSION + 1))).toThrow(NewerSaveError);
+  });
+});
+
+// CITY-ONCALL on #1177 (live in 1.1): the put-back of a refused undo could itself be refused in debt, half work in a
+// stroke, and kept the political capital charged for stranded homes.
+describe('an undo the Games refuse leaves the city exactly as it was', () => {
+  /** The Games running, with `build` as the newest step(s). */
+  function gamesOn(build: (h: CommandHistory, w: World) => void): { w: World; h: CommandHistory } {
+    const { w, h } = city();
+    expect(bidBigEvent(w, 'games')).toBe(true);
+    build(h, w);
+    w.bigEvent!.phase = 'running';
+    return { w, h };
+  }
+  const road = (h: CommandHistory, x = 20, y = 38) => { expect(h.run(new BuildRoadCommand(x, y, ROAD_STREET))).toBe(true); };
+
+  it('in debt, however deep: the village, the pool and the arena', () => {
+    for (const kind of [BUILDING_VILLAGE, BUILDING_AQUATICS, BUILDING_ARENA]) for (const money of [-1e12, -500, 0]) {
+      const { w, h } = gamesOn((h) => { expect(place(h, kind, 20).ok).toBe(true); });
+      w.budget.money = money;
+      expectUndoRefusedExactly(w, h);
+      expect(w.buildings.some((b) => b.kind === kind)).toBe(true);
+    }
+  });
+
+  it('in a stroke with a road, in debt, whichever was laid first', () => {
+    for (const first of [true, false]) for (const money of [-5, -1e12, 1000]) {
+      const { w, h } = gamesOn((h) => {
+        h.beginBatch();
+        if (first) road(h);
+        expect(place(h, BUILDING_VILLAGE, 20).ok).toBe(true);
+        if (!first) road(h);
+        h.endBatch();
+      });
+      w.budget.money = money;
+      expectUndoRefusedExactly(w, h);
+      expect(w.buildings.some((b) => b.kind === BUILDING_VILLAGE)).toBe(true);
+      expect(w.layers.roadClass[w.grid.idx(20, 38)]).toBe(ROAD_STREET);
+    }
+  });
+
+  it('with homes it would strand: no political capital is charged', () => {
+    const { w, h } = gamesOn((h) => {
+      h.beginBatch();
+      road(h, 50, 31);
+      expect(place(h, BUILDING_VILLAGE, 20).ok).toBe(true);
+      h.endBatch();
+    });
+    // A tall home that grew since the stroke, whose only road is the stroke's street.
+    const home = w.grid.idx(50, 32);
+    w.layers.zone[home] = ZONE_R; w.layers.devLevel[home] = 3;
+    w.budget.politicalCapital = 500;
+    expectUndoRefusedExactly(w, h);
+    expect(w.budget.politicalCapital).toBe(500);
   });
 });

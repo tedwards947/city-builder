@@ -6,6 +6,8 @@ import { PlaceBuildingCommand } from './PlaceBuildingCommand';
 import { requestBuilding, takeBackReward } from '../sim/requests';
 import { roadSnapshot, cutOffSince, type RoadSnapshot, type CutOffBuilding } from '../sim/roadCutoff';
 import { heldTiles } from '../sim/bigEvents';
+import { serialize } from '../persistence/Serializer';
+import type { WorldSnapshot } from '../persistence/SaveFormat';
 import { ROAD_NONE, BUILDING_NONE, BUILDING_VILLAGE } from '../sim/constants';
 
 /**
@@ -23,6 +25,37 @@ function heldNow(world: World): Held | null {
 function heldBroken(world: World, held: Held): boolean {
   const L = world.layers;
   return held.some((h) => (h.road !== ROAD_NONE && L.roadClass[h.i] === ROAD_NONE) || (h.building !== BUILDING_NONE && L.building[h.i] !== h.building));
+}
+
+/**
+ * Put the city back as `saved` (serialize, taken a moment ago on this same world: same size, same tick): the money
+ * and its tallies, the stats, the cut-off marks, the buildings and every saved layer, IN PLACE (the arrays and the
+ * budget object keep their identity). Whatever differed is marked changed, so the derived layers, the building index
+ * and the drawing follow. Not for loading a save: deserialize does that.
+ */
+function restoreSaved(world: World, saved: WorldSnapshot): void {
+  Object.assign(world.budget, saved.budget);
+  Object.assign(world.stats, saved.stats);
+  world.cutOff = new Set(saved.cutOff ?? []);
+  const same = (a: ArrayLike<number>, b: ArrayLike<number>) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  const live: Record<string, Uint8Array | Uint16Array> = { ...(world.layers as unknown as Record<string, Uint8Array | Uint16Array>), developedSince: world.developedSince, lotStreak: world.lotStreak, eventStrain: world.eventStrain, eventStuck: world.eventStuck };
+  let changed = false;
+  for (const [name, was] of Object.entries(saved.layers) as [string, Uint8Array | Uint16Array | undefined][]) {
+    const now = live[name];
+    if (!was || !now || same(now, was)) continue;
+    now.set(was);
+    changed = true;
+  }
+  const buildingsSame = world.buildings.length === saved.buildings.length && world.buildings.every((b, k) => JSON.stringify(b) === JSON.stringify(saved.buildings[k]));
+  if (!buildingsSame) { world.buildings = saved.buildings.map((b) => ({ ...b })); changed = true; }
+  if (!changed) return;
+  world.rebuildBuildingIds();
+  world.recomputeFireCount();
+  world.railVersion++;
+  world.freewayVersion++;
+  world.roadNetDirty = true;
+  world.invalidateIndex();
+  world.grid.markAllDirty();
 }
 
 const MAX_STACK = 200;
@@ -220,12 +253,24 @@ export class CommandHistory {
     this._pcReset();
     const held = heldNow(this.world);
     if (held) {
-      // Tried, and put back as it was if it broke what is held (as redo would put it back): nothing it emitted is heard.
+      // Tried, and if it broke what is held the city is put back EXACTLY as it was: nothing it emitted is heard.
+      // The whole saved city is copied first (only here: an undo while an event holds tiles), because a refused undo
+      // must leave everything as it was whatever the state of the city: money, political capital, cut-off marks.
+      const before = serialize(this.world);
       this.world.events.hold();
       let back = false;
       try {
         cmd.undo(this.world);
-        back = heldBroken(this.world, held) && asPutBack(() => cmd.execute(this.world));
+        back = heldBroken(this.world, held);
+        if (back) {
+          // The command is run again so that it knows it stands (a later undo works), with nothing able to refuse
+          // it: no gate on money or political capital (a city in debt), none that asks isPuttingBack. Then the city
+          // is restored from the copy, so nothing that run did or failed to do (half a stroke) can show.
+          this.world.budget.money = Number.MAX_VALUE;
+          this.world.budget.politicalCapital = Number.MAX_VALUE;
+          asPutBack(() => cmd.execute(this.world));
+          restoreSaved(this.world, before);
+        }
       } finally {
         this.world.events.release(!back);
       }
