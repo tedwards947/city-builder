@@ -11,3 +11,10 @@ export const DISTRICTS: boolean =
 
 export const DEBUG: boolean =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === 'true';
+
+/**
+ * Neighborhoods, suburbs, and day and night (NEIGHBORHOODS_DESIGN.md): with ?debug=true until they go live, or with
+ * ?preview=1, which shows them as a player will see them, without the debug tools. Going live is making this true.
+ */
+export const PLACES: boolean =
+  DEBUG || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('preview') === '1');

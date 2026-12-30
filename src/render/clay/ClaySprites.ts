@@ -152,7 +152,7 @@ const sprites = new Map<string, ClaySprite>();
 const groups = new Map<string, ClaySprite[]>();
 const ZONE_ID = /^((?:res|com|ind)-\d)(?:-[a-z])?(?:-(green|gritty|communal|wealthy))?$/;
 /** Designs only a kind of place uses (feelLook.ts): lots like the rest, but in no group. */
-const PLACE_ID = /^(?:res|com)-3-(?:loft(?:-[bc])?|studio|gables|terrace|stack)$/;
+const PLACE_ID = /^(?:res|com)-3-(?:loft(?:-[bc])?|studio|gables|terrace|stack|dorm(?:-[bc])?|greek)$/;
 let loadStarted = false;
 let spriteEpoch = 0;
 /**
