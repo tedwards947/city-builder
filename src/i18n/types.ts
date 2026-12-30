@@ -365,8 +365,11 @@ export interface TranslationSchema {
       busy: string;
       eventOn: string;
       wait: string;
+      waitOne: string;
       on: string;
+      onOne: string;
       bonus: string;
+      bonusOne: string;
       show: string;
       another: string;
       start: string;

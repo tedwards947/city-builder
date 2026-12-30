@@ -68,6 +68,29 @@ describe('ToastPanel', () => {
     vi.restoreAllMocks();
   });
 
+  it('tells of the cruise when the first drive-in goes up: once a city, not on a redo or a rebuild, nor after a cruise', () => {
+    const show = vi.spyOn(toastPanel, 'showToast');
+    const told = () => show.mock.calls.filter((c) => c[0] === 'Drive-in theater').length;
+    const place = (w: World) => w.events.emit('buildingPlaced', { tx: 2, ty: 3, kind: 110 });
+    place(world);
+    expect(told()).toBe(1);
+    expect(show.mock.calls.find((c) => c[0] === 'Drive-in theater')![1]).toBe('Once a year it can hold a classic car cruise. Its card is in Requests.');
+    place(world); place(world);          // a redo, a rebuild
+    expect(told()).toBe(1);
+    world.events.emit('buildingPlaced', { tx: 2, ty: 3, kind: 1 });
+    expect(told()).toBe(1);
+    // Another city (a load): told once there too, unless it has held a cruise.
+    const other = new World(10, 10, 0);
+    toastPanel.setWorld(other);
+    place(other); place(other);
+    expect(told()).toBe(2);
+    const held = new World(10, 10, 0);
+    held.cruise = { tiles: [], start: 0, on: false };
+    toastPanel.setWorld(held);
+    place(held);
+    expect(told()).toBe(2);
+  });
+
   it('subscribes to world events', () => {
     const onSpy = vi.spyOn(world.events, 'on');
     toastPanel.setWorld(world);

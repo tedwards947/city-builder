@@ -985,7 +985,8 @@ const eventHost: EventHost = {
 };
 // The car cruise's card (ui/CruiseCard.ts) under them (live since 1.2).
 const cruiseActions: CruiseActions = {
-  start: (tiles) => { state.scheduler.finishTick(); startCruise(state.world, tiles); },
+  // Refused after all (the card was drawn before the map changed): draw it again, so it says why.
+  start: (tiles) => { state.scheduler.finishTick(); if (!startCruise(state.world, tiles)) requestLog.redraw(); },
   another: () => { nextCruiseOffer(state.world); const loop = cruiseOffered(state.world); if (loop) cruiseActions.show(loop); },
   show: (tiles) => {
     const W = state.world.grid.width, xs = tiles.map((i) => i % W), ys = tiles.map((i) => Math.floor(i / W));

@@ -10,7 +10,7 @@ import { serialize, deserialize } from '../persistence/Serializer';
 import { BUILDING_DRIVE_IN, ROAD_STREET, ZONE_C } from '../sim/constants';
 import { footprintTiles } from '../sim/buildingShapes';
 import { cruiseOffered, cruiseOn, startCruise, tickCruise } from '../sim/cruise';
-import { cruiseCardShown, cruiseView } from '../ui/CruiseCard';
+import { cruiseCardShown, cruiseCardSig, cruiseView } from '../ui/CruiseCard';
 import { toolbarItems } from '../ui/Toolbar';
 const TOOLBAR_ITEMS = toolbarItems();
 import { savedCity } from './heldUndoHelper';
@@ -84,6 +84,47 @@ describe('the drive-in and its cruise, live', () => {
     for (const i of footprintTiles(48, 48, 11, 21, BUILDING_DRIVE_IN, 0)!) w.layers.building[i] = 0;
     w.buildings = []; w.rebuildBuildingIds(); w.invalidateIndex();
     refused(w, loop);
+  });
+});
+
+describe("the cruise's card keeps up with the map", () => {
+  it('draws again when the roads or the layout change, even for a loop of the same length', () => {
+    const w = town();
+    const a = cruiseCardSig(w);
+    expect(cruiseCardSig(w)).toBe(a);
+    w.roadNetVersion++;
+    const b = cruiseCardSig(w);
+    expect(b).not.toBe(a);
+    w.invalidateIndex();   // moves the layout key (what the loops are found from)
+    w.layoutVersion++;
+    expect(cruiseCardSig(w)).not.toBe(b);
+  });
+
+  it('a loop found before a road went offers no Start, and says a loop is needed, until the roads are worked out again', () => {
+    const w = town();
+    const loop = cruiseOffered(w)!;
+    const before = cruiseCardSig(w);
+    expect(cruiseView(w)!.buttons).toContain('start');
+    w.layers.roadClass[loop[3]] = 0;        // gone from the map; the road network not yet rebuilt, so the loop on offer is the old one
+    expect(cruiseOffered(w)).toEqual(loop);
+    const v = cruiseView(w)!;
+    expect(v.buttons).toEqual([]);
+    expect(v.loop).toBeNull();
+    expect(v.lines).toContain('The drive-in needs a block to circle. Build streets all the way round it.');
+    expect(cruiseCardSig(w)).not.toBe(before);
+    expect(startCruise(w, loop)).toBe(false);
+  });
+
+  it('one day is "1 day"', () => {
+    const w = town();
+    expect(startCruise(w)).toBe(true);
+    w.tick += C.ticks - 3;
+    expect(cruiseView(w)!.lines[0]).toBe('The cars are out: 1 day left. The loop is closed to through traffic.');
+    for (let k = 0; k < 3; k++) { w.tick++; tickCruise(w); }
+    w.tick = 1000 + (C.repeatDays - 1) * BALANCE.ticksPerDay;
+    expect(cruiseView(w)!.lines.at(-1)).toMatch(/^Next cruise in 1 day \(about \d+ min\)\.$/);
+    w.tick -= BALANCE.ticksPerDay;
+    expect(cruiseView(w)!.lines.at(-1)).toMatch(/^Next cruise in 2 days /);
   });
 });
 

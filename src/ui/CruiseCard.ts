@@ -10,8 +10,8 @@
 
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { cruiseBlocker, cruiseBonusDays, cruiseOffered, cruiseOffers, cruiseOn, cruisePick, cruiseWaitDays, driveIn, loopBusy, loopShops } from '../sim/cruise';
-import { t } from '../i18n';
+import { cruiseBlocker, cruiseBonusDays, cruiseOffered, cruiseOffers, cruiseOn, cruisePick, cruiseWaitDays, driveIn, loopBusy, loopRefusal, loopShops } from '../sim/cruise';
+import { t, tPlural } from '../i18n';
 
 export interface CruiseActions {
   start(tiles: readonly number[]): void;
@@ -39,7 +39,7 @@ export function cruiseCardShown(world: World): boolean {
 export function cruiseCardSig(world: World): string {
   if (!cruiseCardShown(world)) return '';
   const loop = cruiseOffered(world);
-  return `cruise|${cruiseBlocker(world, loop ?? undefined)}|${cruiseOn(world) ? C.ticks / BALANCE.ticksPerDay - Math.floor((world.tick - world.cruise!.start) / BALANCE.ticksPerDay) : ''}|${cruiseWaitDays(world)}|${cruiseBonusDays(world)}|${cruisePick(world)}/${cruiseOffers(world).length}|${loop ? `${loop.length},${loopShops(world, loop).length},${loopBusy(world, loop)}` : ''}`;
+  return `cruise|${cruiseBlocker(world, loop ?? undefined)}|${cruiseOn(world) ? C.ticks / BALANCE.ticksPerDay - Math.floor((world.tick - world.cruise!.start) / BALANCE.ticksPerDay) : ''}|${cruiseWaitDays(world)}|${cruiseBonusDays(world)}|${cruisePick(world)}/${cruiseOffers(world).length}|${loop ? `${loop.length},${loopShops(world, loop).length},${loopBusy(world, loop)}` : ''}|${world.roadNetVersion}|${world.layoutKey}|${world.cruise?.start ?? ''}`;   // the last three: all that the loops on offer are found from (sim/cruise.ts caches them by these), so a different loop of the same length redraws too
 }
 
 export interface CruiseView { lines: string[]; buttons: ('show' | 'another' | 'start')[]; loop: readonly number[] | null }
@@ -50,16 +50,17 @@ export function cruiseView(world: World): CruiseView | null {
   const pct = Math.round(100 * C.shopBonus);
   if (cruiseOn(world)) {
     const left = Math.max(1, Math.ceil((world.cruise!.start + C.ticks - world.tick) / BALANCE.ticksPerDay));
-    return { lines: [t('ui.cruise.on', { days: left })], buttons: ['show'], loop: world.cruise!.tiles };
+    return { lines: [tPlural('ui.cruise.onOne', 'ui.cruise.on', left, { days: left })], buttons: ['show'], loop: world.cruise!.tiles };
   }
   const lines: string[] = [];
   const bonus = cruiseBonusDays(world);
-  if (bonus > 0 && loopShops(world, world.cruise!.tiles).length > 0) lines.push(t('ui.cruise.bonus', { pct, days: bonus }));   // nothing to say with no shop by the loop
+  if (bonus > 0 && loopShops(world, world.cruise!.tiles).length > 0) lines.push(tPlural('ui.cruise.bonusOne', 'ui.cruise.bonus', bonus, { pct, days: bonus }));   // nothing to say with no shop by the loop
   const wait = cruiseWaitDays(world);
-  if (wait > 0) { lines.push(t('ui.cruise.wait', { days: wait, min: minutes(wait) })); return { lines, buttons: [], loop: null }; }
+  if (wait > 0) { lines.push(tPlural('ui.cruise.waitOne', 'ui.cruise.wait', wait, { days: wait, min: minutes(wait) })); return { lines, buttons: [], loop: null }; }
   if (bonus === 0) lines.push(t('ui.cruise.about', { pct, days: C.bonusDays }));
   const offers = cruiseOffers(world), loop = cruiseOffered(world);
-  if (!loop) { lines.push(t('ui.cruise.noLoop')); return { lines, buttons: [], loop: null }; }
+  // A loop found before the map's last change (the roads are worked out again on the next tick): offer nothing that the sim would refuse.
+  if (!loop || loopRefusal(world, loop) !== null) { lines.push(t('ui.cruise.noLoop')); return { lines, buttons: [], loop: null }; }
   const what = t('ui.cruise.loop', { tiles: loop.length, shops: loopShops(world, loop).length });
   lines.push(offers.length > 1 ? t('ui.cruise.loopOf', { k: cruisePick(world) + 1, n: offers.length }) + ' ' + what : what);
   if (loopBusy(world, loop)) lines.push(t('ui.cruise.busy'));

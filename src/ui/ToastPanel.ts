@@ -204,6 +204,8 @@ export class ToastPanel {
 
   /** Whether the no-road farmstead toast has been shown (once a session). */
   private farmWarned = false;
+  /** Cities told of the cruise when their drive-in went up: once each a session (a redo or a rebuild says nothing more). */
+  private readonly driveInTold = new WeakSet<World>();
   /** A big event started during a stadium game: its start toast waits for the first session. */
   private startWaiting: string | null = null;
 
@@ -224,10 +226,11 @@ export class ToastPanel {
       if (this.world && residentsOnlyWarning(this.world, p.kind)) {
         this.showToast(t('ui.toast.residentsOnlyTitle'), t('ui.toast.residentsOnlyMsg'), 'warning', tile(p.tx, p.ty));
       }
-      // The first drive-in: its yearly cruise has a card in Requests. Said while the city has held none (a rebuilt drive-in after a cruise says nothing).
+      // The first drive-in: its yearly cruise has a card in Requests. Said once a city a session, and only while it has held none.
       // After the warning above and `now`: it answers what the player just did, so on a phone (one toast) it shows at once and the
       // warning takes its turn after it. `keep`: pushed out by an alert, it comes back.
-      if (this.world && p.kind === BUILDING_DRIVE_IN && this.world.cruise === null) {
+      if (this.world && p.kind === BUILDING_DRIVE_IN && this.world.cruise === null && !this.driveInTold.has(this.world)) {
+        this.driveInTold.add(this.world);
         this.showToast(t('ui.toast.driveInBuiltTitle'), t('ui.toast.driveInBuiltMsg', { panel: t('ui.toolbar.requests') }), 'info', tile(p.tx, p.ty), { now: true, keep: true, full: true });
       }
     };

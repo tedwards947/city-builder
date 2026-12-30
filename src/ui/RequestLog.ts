@@ -55,6 +55,9 @@ export class RequestLog {
 
   get isOpen(): boolean { return this.visible; }
 
+  /** Draw again now, whatever was drawn before (a card's button was refused). */
+  redraw(): void { this.drawn = ''; this.update(); }
+
   /** Show or hide the panel, `right` px in from the window's right edge. */
   toggle(right: number): void {
     this.visible = !this.visible;
