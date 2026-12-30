@@ -8,13 +8,16 @@ import { PLOT_ASPECT } from './ClaySprites';
 import { CLAY_SPRITE_DATA } from './claySpriteData';
 import { feelLookAt } from './feelLook';
 import { awakeShop, frontLights, lotPoint, mergedFrontPicture, readDressed, shopVariant, signs, signTubes, type ShopFeel, type Tube } from './shopProps';
+import { swagBulbs } from './propKit';
 import type { Pool } from '../nightChunk';
 
 /** A glow picture reaches this far past the lot's corner and sides, in tiles; `CUT` columns a tile can be cut off separately. */
-export const GLOW_UP = 0.5, GLOW_DOWN = 1.25, GLOW_SIDE = 0.25, CUT = 8;
+export const GLOW_UP = 0.5, GLOW_DOWN = 1.05, GLOW_SIDE = 0.25, CUT = 8;
 
 export interface ShopGlow {
   key: string; feel: ShopFeel; w: number;
+  /** Shown from this size on, px a tile. */
+  from: number;
   /** The dressed sprite whose forecourt is lit; none by the club, where the line of people is drawn live. */
   lit: string | null;
   v: number;
@@ -41,16 +44,16 @@ export function shopGlow(id: string, byClub: () => boolean): ShopGlow | null {
     for (const q of s.signs) {
       tubes.push(...signTubes(q));
       const [x, y] = q.at, mid = q.how === 'blade' ? y - q.size / 2 : y;
-      pool(x, mid, q.how === 'front' ? 0.5 : 0.42, q.how === 'blade' ? 0.5 : 0.36, q.a, q.how === 'hang' ? 0.35 : 0.5);
-      pool(x, 0.98, 0.65, 0.34, q.a, 0.6);
+      pool(x, mid, q.how === 'front' ? 0.5 : 0.42, q.how === 'blade' ? 0.5 : 0.36, q.a, q.how === 'hang' ? 0.25 : 0.38);
+      pool(x, 0.98, 0.65, 0.34, q.a, 0.5);
     }
-    for (const t of s.tubes) pool(0.5, 0.92, 0.75, 0.32, t.col, 0.4);
-    if (d.design === 'com-2-d') { pool(0.5, 0.95, 1.2, 0.6, '#c040ff', 0.9); pool(...lotPoint({ meta }, 64, 76), 0.3, 0.24, '#ffb060', 0.8); }
+    for (const t of s.tubes) pool(0.5, 0.92, 0.75, 0.32, t.col, 0.32);
+    if (d.design === 'com-2-d') { pool(0.5, 0.95, 1.2, 0.6, '#c040ff', 0.6); pool(...lotPoint({ meta }, 64, 76), 0.3, 0.24, '#ffb060', 0.8); }
     pool(0.5, 0.6, 0.95, 0.75, s.signs[0]?.a ?? s.tubes[0]?.col ?? '#ff70b0', 0.85, 'far');
   }
   const front = frontLights(d.design, d.feel, d.v, d.truck);
   finish(pools, front, 1);
-  const g: ShopGlow | null = tubes.length || front.bulbs.length || front.truck ? { key, feel: d.feel, w: 1, lit: live ? null : name, v: d.v, tubes, ...front, pools } : null;
+  const g: ShopGlow | null = tubes.length || front.bulbs.length || front.truck ? { key, feel: d.feel, w: 1, from: 11, lit: live ? null : name, v: d.v, tubes, ...front, pools } : null;
   known.set(key, g);
   return g;
 }
@@ -64,15 +67,26 @@ export function mergedGlow(world: World, i: number, w: number): ShopGlow | null 
   if (had !== undefined) return had;
   const front = frontLights('', feel, v, -1, w), pools: Pool[] = [];
   finish(pools, front, w);
-  const g: ShopGlow = { key, feel, w, lit: key, v, tubes: [], ...front, pools };
+  const g: ShopGlow = { key, feel, w, from: 12, lit: key, v, tubes: [], ...front, pools };
   known.set(key, g);
   return g;
 }
 
+let swag: ShopGlow | null = null;
+/** The bulbs strung over the pavement of a plain street (streetProps.ts 'n-swag' and 'h-swag'). */
+export function swagGlow(): ShopGlow {
+  return (swag ??= {
+    key: 'swag', feel: 'hipster', w: 1, from: 22, lit: null, v: 0, tubes: [], truck: null,
+    bulbs: swagBulbs(0, 1, 0.145, 2).map((b) => ({ ...b, col: '#ffe08a' })),
+    pools: [{ x: 0.5, y: 0.1, rx: 0.7, ry: 0.26, strength: 0.4, cool: false, layer: 'front', tint: WARM }],
+  });
+}
+
+const WARM = '255,170,80';
 function finish(pools: Pool[], front: { bulbs: unknown[]; truck: [number, number] | null }, w: number): void {
-  const warm = (x: number, y: number, rx: number, ry: number, strength: number, layer: 'front' | 'far' = 'front'): void => { pools.push({ x, y, rx, ry, strength, cool: false, layer, tint: '255,186,96' }); };
-  if (front.bulbs.length) for (let k = 0; k < w; k++) { warm(k + 0.5, 0.95, 0.7, 0.36, 0.55); warm(k + 0.5, 0.9, 0.6, 0.45, 0.45, 'far'); }
-  if (front.truck) warm(front.truck[0] + 0.16, front.truck[1], 0.45, 0.32, 0.8);
+  const warm = (x: number, y: number, rx: number, ry: number, strength: number, layer: 'front' | 'far' = 'front'): void => { pools.push({ x, y, rx, ry, strength, cool: false, layer, tint: WARM }); };
+  if (front.bulbs.length) for (let k = 0; k < w; k++) { warm(k + 0.5, 0.95, 0.65, 0.3, 0.32); warm(k + 0.5, 0.9, 0.6, 0.45, 0.45, 'far'); }
+  if (front.truck) warm(front.truck[0] + 0.16, front.truck[1], 0.42, 0.28, 0.5);
 }
 
 interface Picture { canvas: HTMLCanvasElement; fresh: boolean }
@@ -127,9 +141,9 @@ function forecourt(c: CanvasRenderingContext2D, g: ShopGlow, S: number): void {
     x.drawImage(s.image, -m.left * k, 1 - (m.bottom + 1) * ky, m.w * k, m.h * ky);
     from = 0.7;
   }
-  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,170,90,0.16)'; x.fillRect(0, 0, g.w, 1);
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(255,150,70,0.24)'; x.fillRect(0, 0, g.w, 1);
   x.globalCompositeOperation = 'destination-in';
-  const f = x.createLinearGradient(0, from, 0, 1); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.35, 'rgba(0,0,0,0.6)'); f.addColorStop(1, 'rgba(0,0,0,0.6)');
+  const f = x.createLinearGradient(0, from, 0, 1); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(0.35, 'rgba(0,0,0,0.55)'); f.addColorStop(1, 'rgba(0,0,0,0.55)');
   x.fillStyle = f; x.fillRect(0, 0, g.w, 1);
   c.drawImage(strip, 0, top, g.w, h / S);
 }

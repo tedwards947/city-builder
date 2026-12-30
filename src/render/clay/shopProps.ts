@@ -194,7 +194,7 @@ function dressHipster(p: Painter, s: ClaySprite, v: number): void {
 /** How far nightlife has woken, 0 (day) to 8 (night), in steps so the map is painted again only as each step comes. Awake always for a player who has day and night switched off. */
 export const nightStep = (): number => (!daylightEnabled() || !dayNight() ? 8 : Math.round(8 * Math.max(0, Math.min(1, (daylight().dark - 0.2) / 0.5))));
 /** Whether the nightlife at tile `i` is up: from its own moment in the sunset till the sunrise. */
-export const awakeAt = (i: number): boolean => nightStep() > lotDraw(i, 1302) * 7.99;
+export const awakeAt = (i: number, step = nightStep()): boolean => step > lotDraw(i, 1302) * 7.99;
 
 const HIP = new Set(['res-3-b', 'res-3-e']);
 /** The food truck on tile `i`'s lot, as a colour, or -1: at most one in every 5 × 4 tiles, the next one's another colour. */

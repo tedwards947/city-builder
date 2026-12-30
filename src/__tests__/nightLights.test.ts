@@ -5,6 +5,7 @@ import { CYCLE_SECONDS, DAY_SECONDS, DUSK_SECONDS } from '../render/daylight';
 import { draw, eveningTime, EVENING_SECONDS, lightHours } from '../render/nightClock';
 import { chunkLights, lightsSignature, type Placed } from '../render/nightChunk';
 import { nightDesign } from '../render/clay/nightDesigns';
+import { shopGlow } from '../render/clay/shopGlow';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 
 const W = 64;
@@ -76,4 +77,21 @@ describe("a chunk's lights", () => {
 
 it('knows the skyline of every design', () => {
   for (const id of Object.keys(CLAY_SPRITE_DATA)) expect(nightDesign(id), id).toBeDefined();
+});
+
+describe("a nightlife shop's lights", () => {
+  it('has its signs, bulbs and truck, whether it is awake yet or not', () => {
+    const g = shopGlow('com-3-g/nightlife-0t2z', () => false)!;
+    expect(g).toBe(shopGlow('com-3-g/nightlife-0t2', () => false));
+    expect(g.tubes.length).toBeGreaterThan(1);
+    expect(g.bulbs.length).toBeGreaterThan(8);
+    expect(g.truck).not.toBeNull();
+    expect(g.pools.length).toBeGreaterThan(2);
+  });
+
+  it('leaves plain shops and homes alone, and repaints no people where the club has its line', () => {
+    for (const id of ['com-3-g', 'com-3-g/2', 'res-3-b/hipster-1', 'res-1/2/0/0.8']) expect(shopGlow(id, () => false), id).toBeNull();
+    expect(shopGlow('com-2-d/nightlife-1', () => false)!.lit).toBeNull();
+    expect(shopGlow('com-3-g/nightlife-0', () => true)!.lit).toBeNull();
+  });
 });

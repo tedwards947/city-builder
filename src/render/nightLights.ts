@@ -21,7 +21,7 @@ import { nightDesign, TONES } from './clay/nightDesigns';
 import { chunkLights, lightsSignature, type ChunkLights, type Placed, type SoftLayer } from './nightChunk';
 import { eveningTime, EVENING_SECONDS } from './nightClock';
 import { CUT, freeGlows, glowPicture, GLOW_DOWN, GLOW_SIDE, GLOW_UP } from './clay/shopGlow';
-import { awakeAt } from './clay/shopProps';
+import { awakeAt, nightStep } from './clay/shopProps';
 import { noteSettling } from './frameReport';
 
 const PLOT_ASPECT = 0.905;
@@ -215,16 +215,17 @@ export class NightLights {
   private fronts(ctx: CanvasRenderingContext2D, camera: Camera, ts: number, e: number, [cx0, cy0, cx1, cy1]: readonly number[], cols: number): void {
     const was = ctx.globalAlpha, px = ts * (ctx.getTransform().a || 1), up = GLOW_UP, high = GLOW_UP + GLOW_DOWN;
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = was * Math.min(1, (ts - FRONTS_FROM) / 4);
+    const step = nightStep();
     let fresh = 1;   // pictures made this frame
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) for (const f of this.chunks.get(cy * cols + cx)?.lights?.fronts ?? []) {
       const g = f.glow, on = 18 + (f.seed * 0.618 % 1) * 14, T = f.whole ? Math.ceil(ts) : ts;
-      if (g.feel === 'nightlife' ? !awakeAt(f.seed) : e < on || e > EVENING_SECONDS - 32 + on / 2) continue;
+      if (ts <= g.from || (g.feel === 'nightlife' ? !awakeAt(f.seed, step) : e < on || e > EVENING_SECONDS - 32 + on / 2)) continue;
       const sx = Math.floor(camera.worldToScreenX(f.x * TILE_SIZE)), sy = Math.floor(camera.worldToScreenY(f.y * TILE_SIZE)), left = sx - GLOW_SIDE * T, wide = (g.w + 2 * GLOW_SIDE) * T;
       if (left > camera.viewportW || left + wide < 0 || sy - up * T > camera.viewportH || sy + GLOW_DOWN * T < 0) continue;
       const im = glowPicture(g, px, fresh > 0);
       if (im === 'later') { noteSettling(); continue; }
       if (im.fresh) fresh--;
+      ctx.globalAlpha = was * Math.min(1, (ts - g.from) / 4);
       if (!f.cut) { ctx.drawImage(im.canvas, left, sy - up * T, wide, high * T); continue; }
       for (let a = 0, n = f.cut.length; a < n;) {
         let b = a + 1; while (b < n && f.cut[b] === f.cut[a]) b++;

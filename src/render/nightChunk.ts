@@ -17,7 +17,9 @@ import { hasWildTree, mergedLotDrawnAt, mergedLotVibe, tileSprite } from './stru
 import { drawnRoadAt } from './drawnRoads';
 import { FREEWAY_LIFT } from './freewayArt';
 import { draw, lightHours } from './nightClock';
-import { CUT, GLOW_SIDE, GLOW_UP, mergedGlow, shopGlow, type ShopGlow } from './clay/shopGlow';
+import { streetAt } from './streetProps';
+import { peopleMap } from '../sim/people';
+import { CUT, GLOW_SIDE, GLOW_UP, mergedGlow, shopGlow, swagGlow, type ShopGlow } from './clay/shopGlow';
 
 /** The plot is drawn a little shorter than it is wide (ClaySprites). */
 const PLOT_ASPECT = 0.905;
@@ -147,7 +149,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
       if (shown) items.push(s);
       // The light it throws on its own ground: in front of it, so drawn after it hides what is behind.
       const front = s.y + s.side;
-      if (d.pool > 0 && inside(s.x + s.side / 2, front, s.side + 1)) {
+      if (d.pool > 0 && !s.glow && inside(s.x + s.side / 2, front, s.side + 1)) {
         ground.push({ x: s.x + s.side / 2 - ox, y: front - 0.16 - oy, rx: s.side * 0.55, ry: 0.42 + 0.06 * s.side, strength: d.pool, cool: d.use === 'office', layer: 'front' });
       }
       // From far out: the building's own glow, by how many of its windows are lit, as tall as it is.
@@ -169,14 +171,23 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   /** Signs, bulbs and a truck: a picture of their own (clay/shopGlow.ts), and their light on the pavement. */
   function lightFront(s: Placed, g: ShopGlow): void {
     const y = s.y + (s.down ?? 0);
-    for (const p of g.pools) if (inside(s.x + p.x, y + p.y, 2)) ground.push({ ...p, x: s.x + p.x - ox, y: y + p.y - oy });
+    // With a building right behind the pavement instead of a road, the light stays on the lot, off that roof.
+    const below = Math.round(y + 1) * W + Math.floor(s.x), shut = below < W * H && L.roadClass[below] === ROAD_NONE;
+    for (const p of g.pools) if (inside(s.x + p.x, y + p.y, 2)) {
+      const ry = shut && p.layer === 'front' && p.y > 0.7 ? 0.17 : p.ry;
+      ground.push({ ...p, x: s.x + p.x - ox, y: y + (ry < p.ry ? 0.87 : p.y) - oy, ry });
+    }
+    addFront(s, y, g);
+  }
+  function addFront(s: { x: number; whole: boolean; seed: number }, y: number, g: ShopGlow): void {
     // (Its own chunk's only: pictures may reach over the edge.)
     if (s.x < ox || s.x >= ox + CHUNK_SIZE || y < oy || y >= oy + CHUNK_SIZE) return;
     const n = Math.ceil((g.w + 2 * GLOW_SIDE) * CUT), cut = new Float32Array(n).fill(Infinity);
     let some = false, all = true;
     for (let c = 0; c < n; c++) {
       const v = before[Math.floor((s.x - GLOW_SIDE + (c + 0.5) / CUT - left) * COLS)] - y;
-      if (v < 1.25) { cut[c] = v; some = true; if (v > -GLOW_UP) all = false; } else all = false;
+      // (A few hundredths over the front edge do not show. In eighths, so that neighbouring columns are mostly drawn as one.)
+      if (v < 0.9) { cut[c] = Math.round(v * 8) / 8; some = true; if (v > -GLOW_UP) all = false; } else all = false;
     }
     if (!all) fronts.push({ x: s.x, y, whole: s.whole, seed: s.seed, glow: g, cut: some ? cut : null });
   }
@@ -184,6 +195,12 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
   /** Lamps every other tile of a street, both sides of an avenue, sparser on a highway; none on a crossing. */
   function roadLights(i: number, cls: number): void {
     const tx = i % W, ty = (i - tx) / W, on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && L.roadClass[y * W + x] !== ROAD_NONE;
+    const kind = streetAt(world, tx, ty)?.back;
+    if (kind === 'n-swag' || kind === 'h-swag') {
+      const g = swagGlow();
+      for (const p of g.pools) if (inside(tx + p.x, ty + p.y, 1)) ground.push({ ...p, x: tx + p.x - ox, y: ty + p.y - oy });
+      addFront({ x: tx, whole: false, seed: i }, ty, g);
+    }
     const ns = on(tx, ty - 1) || on(tx, ty + 1), ew = on(tx - 1, ty) || on(tx + 1, ty), every = cls === ROAD_HIGHWAY ? 3 : 2;
     if ((ns && ew) || (ew ? tx : ty) % every !== 0) return;
     const out = cls === ROAD_AVENUE ? 0.46 : 0.31, flip = (((ew ? tx : ty) / every) & 1) === 0, sides = cls === ROAD_AVENUE ? [-1, 1] : [flip ? -1 : 1];
@@ -211,7 +228,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
 /** Changes when the chunk's lights would: roads, and what stands there. Cheap enough to look at a chunk or two a frame. */
 export function lightsSignature(world: World, cx: number, cy: number): number {
   const { width: W, height: H } = world.grid, L = world.layers, ox = cx * CHUNK_SIZE, oy = cy * CHUNK_SIZE;
-  let h = 0;
+  let h = peopleMap(world)?.version ?? 0;
   for (let ty = Math.max(0, oy - ABOVE), ye = Math.min(H - 1, oy + CHUNK_SIZE - 1 + BELOW); ty <= ye; ty++) {
     for (let i = ty * W + Math.max(0, ox - SIDE), e = ty * W + Math.min(W - 1, ox + CHUNK_SIZE + 1); i <= e; i++) {
       h = (Math.imul(h, 31) + L.zone[i] + L.devLevel[i] * 4 + L.building[i] * 16 + L.visualVariant[i] * 4096 + L.lot[i] * 1048576) | 0;
