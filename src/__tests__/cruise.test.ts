@@ -456,3 +456,18 @@ describe('the card', () => {
     expect(v.lines).toContain(t('ui.cruise.eventOn'));
   });
 });
+
+describe('a road laid while the card is up', () => {
+  it('far from the drive-in, keeps the loops found (the search is the costly part)', () => {
+    w = landWorld(128);
+    w.budget.money = 1_000_000; w.budget.politicalCapital = 500;
+    ring();
+    expect(w.placeBuilding(11, 21, BUILDING_DRIVE_IN)).toBe(true);
+    const loops = suggestCruiseLoops(w);
+    expect(loops.length).toBeGreaterThan(0);
+    w.setRoad(100, 100, ROAD_STREET);
+    expect(suggestCruiseLoops(w)).toBe(loops);
+    w.setRoad(15, 22, ROAD_STREET);
+    expect(suggestCruiseLoops(w)).not.toBe(loops);
+  });
+});
