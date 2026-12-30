@@ -1099,6 +1099,8 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);
       html += verdictHtml(tileVerdict(world, tx, ty));
+      // Right under the verdict, not in Details: a player stuck on pollution sees that it clears.
+      html += pollutionLine(world, tx, ty);
       if (isAbandoned) html += `<div class="ti-detail">${t("ui.tileInfo.abandonedHint")}</div>`;
       if (lot && lot.residents > 0) html += `<div class="ti-detail">${t("ui.tileInfo.bigLotResidents", {count: lot.residents})}</div>`;
       html += problemChips(world, i);
@@ -1148,7 +1150,6 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
 
       const level3 = (v: number) => (v < 40 ? "common.low" : v < 100 ? "common.medium" : "common.high");
       if (pollution > 0) det += `<div class="ti-detail ti-poll">${t("ui.tileInfo.pollution", {value: pollution, label: t(level3(pollution))})}</div>`;
-      det += pollutionLine(world, tx, ty);
       if (crime > 0) det += `<div class="ti-detail" style="color:#e55">${t("ui.tileInfo.crime", {value: crime, label: t(crime < RISK_BANDS.crime.raised ? "common.low" : level3(crime))})}</div>`;
       // A small town is covered by the region's police and hospital (sim/regionalCover.ts): say so on homes and shops.
       const cover = zone === ZONE_R || zone === ZONE_C ? coverOf(world) : 0;

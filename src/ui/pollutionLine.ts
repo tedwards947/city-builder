@@ -22,6 +22,8 @@ export function pollutionLine(world: World, tx: number, ty: number): string {
   const had = kept.get(world);
   if (had?.key === key) return had.html;
   const look = pollutionOutlook(world, tx, ty)!;
+  // A full-grown lot has no more growing to promise.
+  if ('clearsInTicks' in look && L.devLevel[i] >= BALANCE.growth.maxLevel) return '';
   const words = 'clearsInTicks' in look ? t('ui.tileInfo.pollutionClearing', { n: clearingDays(look.clearsInTicks) }) : t(`ui.tileInfo.pollutionKept.${look.keptBy}`);
   const html = `<div class="ti-detail ti-poll">${words}</div>`;
   kept.set(world, { key, html });

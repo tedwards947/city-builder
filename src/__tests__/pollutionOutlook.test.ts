@@ -5,6 +5,7 @@ import { PollutionSystem } from '../sim/systems/PollutionSystem';
 import { pollutionOutlook } from '../sim/pollutionOutlook';
 import { clearingDays, pollutionLine } from '../ui/pollutionLine';
 import { BALANCE } from '../data/balance';
+import { tileInfoHtml } from '../ui/TileInfoPanel';
 import { BUILDING_POWER_PLANT, TERRAIN_GRASS, ZONE_C, ZONE_I, ZONE_R } from '../sim/constants';
 
 const UNTIL = BALANCE.pollution.growthThreshold;
@@ -69,6 +70,19 @@ describe('a polluted tile', () => {
     w.invalidateIndex();
     run(w, 300);
     expect(pollutionOutlook(w, 33, 31)).toEqual({ keptBy: 'power' });
+  });
+
+  it('shows under the verdict on a home lot, without opening Details, and only once', () => {
+    const w = factoryTown();
+    clear(w, 20, 20, 8, 8);
+    const html = tileInfoHtml(w, 28, 22, false, false);
+    const at = html.indexOf('Clearing up'), details = html.indexOf('<details');
+    expect(at).toBeGreaterThan(html.indexOf('ti-verdict'));
+    expect(at).toBeLessThan(details);
+    expect(html.indexOf('Clearing up', at + 1)).toBe(-1);
+    w.layers.devLevel[w.grid.idx(28, 22)] = BALANCE.growth.maxLevel;   // full-grown: nothing left to promise
+    w.tick += BALANCE.ticksPerDay;
+    expect(pollutionLine(w, 28, 22)).toBe('');
   });
 
   it('has no line where homes can grow, on industry, or on a clean tile', () => {
