@@ -90,7 +90,7 @@ import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
 import { drawPerson, drawWalkers, walkersShow } from './walkers';
 import { gardenPeople } from './clay/suburbProps';
-import { drawMergedFront, nightStep, withFeelProps } from './clay/shopProps';
+import { drawMergedFront, shopStep, withFeelProps } from './clay/shopProps';
 import { drawClubLine, drawRiders, drawStreetSide, streetAt, streetPropsShow } from './streetProps';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
@@ -663,8 +663,8 @@ export class CanvasRenderer {
     // ?debug=true: buildings that suit a place's feel. At every zoom: close up they are drawn per tile, not from the cache.
     updateFeelLooks(world, (id) => this.structures.markStale(id));
     // Nightlife wakes at sunset and goes in at sunrise (clay/shopProps.ts), some lots at each step.
-    if (peopleMap(world) && nightStep() !== this._nightStep) {
-      this._nightStep = nightStep();
+    if (peopleMap(world) && shopStep() !== this._nightStep) {
+      this._nightStep = shopStep();
       for (let id = 0; id < world.grid.chunkCols * world.grid.chunkRows; id++) this.structures.markStale(id);
     }
     if (structured) {
