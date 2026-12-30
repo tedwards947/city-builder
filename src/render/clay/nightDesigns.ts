@@ -3,7 +3,7 @@
 
 import { CLAY_SPRITE_DATA } from './claySpriteData';
 import { SKYLINE_DATA } from './skylineData';
-import { windowPanes, type PaneRect } from './windows';
+import { drawnPanes, type PaneRect } from './windows';
 
 /** Light colors: homes (three warm ones), offices, shops, street lamps. The order things are painted in. */
 export const TONES = ['#ffc977', '#ffb95c', '#ffdf9e', '#ffeac0', '#ffd68c', '#fff1cf'] as const;
@@ -33,6 +33,9 @@ const useOf = (id: string): NightUse =>
 /** Upstairs and ground-floor shares, and the pool of light in front, by use. */
 const SHARES: Record<NightUse, [number, number, number]> = { home: [0.4, 0.45, 0.22], shop: [0.4, 0.85, 0.8], office: [0.2, 0.55, 0.45], civic: [0.35, 0.6, 0.35] };
 
+/** The design under a one-tile lot's dressing: a garden or a shop front (suburbProps.ts, shopProps.ts: 'res-1/2/0/0.8') leaves the building where it was. */
+export const plainDesign = (id: string): string => id.replace(/^((?:res|com|ind)-[^/]+)\/.*$/, '$1');
+
 const designs = new Map<string, NightDesign>();
 
 /** The night look of a sprite, read once. Every sprite has one: with no windows it still hides what stands behind it. */
@@ -41,7 +44,7 @@ export function nightDesign(id: string): NightDesign | undefined {
   if (known) return known;
   const m = CLAY_SPRITE_DATA[id], sky = SKYLINE_DATA[id];
   if (!m || !sky) return undefined;
-  const use = useOf(id), panes = windowPanes(id), plot = m.right - m.left + 1, bytes = atob(sky);
+  const use = useOf(id), panes = drawnPanes(id), plot = m.right - m.left + 1, bytes = atob(sky);
   let low = 0;
   for (const p of panes) low = Math.max(low, p[0][1] + p[0][3]);
   // The ground floor: a storey of the lowest windows (a tile is `plot` wide for one-tile designs, half of it for a merged lot).
