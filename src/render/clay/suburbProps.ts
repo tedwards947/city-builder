@@ -17,6 +17,7 @@ import type { TreeName } from './lotDressing';
 import { paintOver, type Painter } from './propKit';
 import { feelDesigns, feelLookAt } from './feelLook';
 import { bareLawn, houseScale } from './houseScale';
+import { lettersAt, paintStudent, studentKind } from './studentHouses';
 import { doorAt, drawWideHouse, HOUSE_KIND, housesReady, standOf, wideHousePanes } from './wideHouses';
 
 export type GardenStep = 1 | 2 | 3;
@@ -35,19 +36,24 @@ export function gardenStep(world: World, i: number): GardenStep | 0 {
   const dev = L.devLevel[i];
   return isNicerHouse(world, i) ? 3 : dev === 1 ? 1 : dev === 2 ? 2 : 0;
 }
+/** 2, a house with its wing, for a student house in a college town at level 1 or 2 (studentHouses.ts); 0 for any other lot. */
+export function studentStep(world: World, i: number): 2 | 0 {
+  const L = world.layers, dev = L.devLevel[i];
+  return L.zone[i] !== ZONE_R || L.abandoned[i] !== 0 || L.lot[i] !== 0 || dev < 1 || dev > 2 || !wide() || feelLookAt(world, i) !== 'college' ? 0 : 2;
+}
 const variantOf = (i: number): number => Math.floor(lotDraw(i, 1201) * VARIANTS);
 
 const made = new Map<string, ClaySprite>();
 /** The sprite to draw on tile `i` instead of `clay`: the same house in its garden. `clay` itself where there is none. */
 export function withGarden(world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined {
   if (!clay || !hasGarden(clay.id)) return clay;
-  const step = gardenStep(world, i);
+  const student = studentStep(world, i), step = student || gardenStep(world, i);
   if (!step) return clay;
-  const v = variantOf(i), key = `${clay.id}/${step}/${v}/${houseScale()}`, had = made.get(key);
+  const v = variantOf(i), which = student ? lettersAt(i) : -1, key = `${clay.id}/${step}/${v}/${houseScale()}${student ? `s${which}` : ''}`, had = made.get(key);
   if (had) return had;
   // The trees load with the sprites; clayArtEpoch goes up as each arrives, so the lot is painted again.
   const trees = (['tree', 'pine', 'tree-autumn', 'tree-blossom'] as const).every((n) => clayTreeImage(n));
-  const s = trees ? (wide() ? paintWide : paintGarden)(clay, step, v) : null;
+  const s = !trees ? null : student ? paintStudent(clay, student, v, which) : (wide() ? paintWide : paintGarden)(clay, step, v);
   if (!s) return clay;
   made.set(key, s);
   return s;
@@ -66,20 +72,21 @@ export function paintWide(house: ClaySprite, step: GardenStep, v: number): ClayS
 }
 /** The window panes of the wide house drawn on tile `i` for `clay`, for the night lights: x, y, w, h in tiles from the lot's top-left corner; null where another house stands (windows.ts has its panes). */
 export function wideLotPanes(world: World, i: number, clay: Pick<ClaySprite, 'id'>): ReturnType<typeof wideHousePanes> | null {
-  const step = hasGarden(clay.id) && wide() && housesReady() ? gardenStep(world, i) : 0;
+  if (!hasGarden(clay.id) || !wide() || !housesReady()) return null;
+  const student = studentStep(world, i), step = student || gardenStep(world, i);
+  if (student) return wideHousePanes(studentKind(clay.id, lettersAt(i)), student, variantOf(i));
   return step ? wideHousePanes(HOUSE_KIND[clay.id], step, variantOf(i)) : null;
 }
 /** What a lot with a wide house has: a low house leaves a back yard, a high one a garden beside and before it. */
 function yardOf(id: string, step: GardenStep, v: number): { s: ReturnType<typeof standOf>; thing: { kind: 'pool' | 'patio' | 'trampoline' | 'beds' | 'grill' | null; x: number; y: number } } {
-  const s = standOf(HOUSE_KIND[id], step, v), kinds = step === 3 ? ['pool', 'patio', 'trampoline', 'pool', 'beds', 'patio'] as const : step === 2 ? ['trampoline', 'grill', 'beds', null, 'patio', 'beds'] as const : [null, null, 'grill', null, null, null] as const;
+  const s = standOf(HOUSE_KIND[id], step, v), kinds = step === 3 ? ['pool', 'patio', 'trampoline', 'pool', 'beds', 'patio'] as const : step === 2 ? ['trampoline', 'grill', 'beds', 'grill', 'patio', 'beds'] as const : ['beds', 'grill', 'trampoline', 'beds', 'grill', 'trampoline'] as const;
   // The middle of the thing, before mirroring: behind a low house, else in the corner away from the drive.
   return { s, thing: { kind: kinds[v % 6], x: s.low ? 0.4 : 0.13, y: s.low ? s.foot / 90.5 - 0.42 : 0.9 } };
 }
 function dressWide(g: Painter, id: string, step: GardenStep, v: number): void {
   const { s, thing } = yardOf(id, step, v), foot = s.foot / 90.5, dr = s.drive / 100, C = (x: number): number => (s.mirror ? 1 - x : x), L = (x: number, w: number): number => (s.mirror ? 1 - x - w : x);
-  const door = doorAt(HOUSE_KIND[id], step, v), paving = step > 1 ? '#d3c9b6' : '#b9b3a8', colour = (v * 3 + step * 2 + id.length) % 8;
+  const door = doorAt(HOUSE_KIND[id], step, v), paving = step > 1 ? '#d3c9b6' : '#b9b3a8';
   g.at(-0.5, () => { const x = L(dr - 0.085, 0.17); g.rect(x, foot - (step === 3 ? 0.03 : 0.2), 0.17, 0.985 - foot + (step === 3 ? 0.03 : 0.2), paving); for (let y = foot; y < 0.98; y += 0.08) g.rect(x, y, 0.17, 0.004, 'rgba(80,74,64,0.3)'); });
-  if (v !== 5) g.car(C(dr), Math.min(0.83, foot + 0.1), colour);
   g.at(-0.4, () => { g.rect(door - 0.028, foot, 0.056, 0.985 - foot, '#d8cfbd'); for (let y = foot + 0.05; y < 0.98; y += 0.046) g.rect(door - 0.028, y, 0.056, 0.004, 'rgba(80,74,64,0.3)'); });
   g.mailbox(C(dr - 0.12) - 0.01, 0.97, step === 3 ? '#2f3a4a' : ROOF[id]);
   const big: TreeName[] = ['tree', 'tree-blossom', 'pine', 'tree', 'tree-autumn', 'tree'], X = C(thing.x), y = thing.y;
@@ -91,12 +98,22 @@ function dressWide(g: Painter, id: string, step: GardenStep, v: number): void {
   else if (thing.kind === 'trampoline') g.trampoline(X, y);
   else if (thing.kind === 'grill') g.grill(X, y);
   else if (thing.kind === 'beds') for (const i of [0, 1]) g.beds(X - 0.1, y - i * 0.09, 0.2, v + i);
-  if (step === 1) return;
-  // Flowers under the windows, and a fence or a hedge along the pavement with gaps for the path and the drive.
-  g.beds(Math.max(0.03, door - 0.2), foot + 0.075, 0.13, v); 
+  // The yard is fenced at the back and down one side (the next lot has the other), in one of four ways.
+  const kind = (['wood', 'white', 'hedge', 'white', 'wood', 'hedge'] as const)[(v + id.length) % 6], back = 0.09;
+  if (kind === 'hedge') g.hedge(0.012, back, 0.976); else if (kind === 'white') g.fence(0.012, back, 0.976); else g.boards(0.012, back, 0.976);
+  g.sideFence(0.012, back, 0.97, kind);
+  // Something in the other corner of the yard, by where the house leaves room.
+  const spare = C(s.low ? 0.13 : 0.86), sy = s.low ? 0.33 : 0.36;
+  if ((v + step) % 3 === 0) g.shed(spare, sy, v); else if ((v + step) % 3 === 1) g.vegetables(spare - 0.075, sy + 0.03); else g.washing(spare, sy, v);
+  // Bushes along the front of the house, flowers between them, on both sides of the door.
+  const h = HOUSE_KIND[id], left = h === 'modern' || (h === 'ranch' && step > 1) ? 0.18 : h === 'ell' && step > 1 ? 0.23 : 0.28, along = foot + (h === 'ranch' && step > 1 ? 0.1 : h === 'ell' && step > 1 ? 0.08 : 0.055);
+  const [x0, x1] = [left + s.left / 100, s.door / 100 - 0.05], w = Math.max(0.09, x1 - x0);
+  g.bushes(L(x0, w), along, w, v);
+  g.beds(L(s.door / 100 + 0.05, 0.13), foot + 0.075, 0.13, v);
+  // Along the pavement a low fence or a hedge, with gaps for the path and the drive.
   const gaps = [[door - 0.05, door + 0.05], [L(dr - 0.12, 0.24), L(dr - 0.12, 0.24) + 0.24]].sort((a, b) => a[0] - b[0]);
   let from = 0.015;
-  for (const [a, b] of [...gaps, [0.985, 1]]) { if (a - from > 0.06) { if (step === 3 && v % 2) g.hedge(from, 0.99, a - from); else g.fence(from, 0.985, a - from); } from = b; }
+  for (const [a, b] of [...gaps, [0.985, 1]]) { if (a - from > 0.06) { if (kind === 'hedge') g.hedge(from, 0.99, a - from); else g.fence(from, 0.985, a - from); } from = b; }
 }
 
 /** Where a trampoline stands. */
@@ -104,10 +121,10 @@ const BACK_X = 0.135;
 function dress(g: Painter, id: string, step: GardenStep, v: number): void {
   const PATH = id === 'res-1-d' ? 0.59 : 0.505;
   const roof = ROOF[id], d = id === 'res-1-d';   // the bungalow has a garage of its own, on the right
-  const paving = step > 1 ? '#d3c9b6' : '#b9b3a8', colour = (v * 3 + step * 2 + id.length) % 8;
+  const paving = step > 1 ? '#d3c9b6' : '#b9b3a8';
   // The house stands back on its lot (houseScale.ts), its foot FOOT down: the drive runs past it to a garage behind.
-  if (d) { g.drive(0.735, 0.68, paving); if (v !== 5) g.car(0.82, step === 1 ? 0.8 : 0.76, colour); }
-  else { g.drive(0.74, step === 3 ? 0.6 : 0.62, paving); if (v !== 5) g.car(0.825, step === 3 ? 0.76 : 0.72, colour); if (step === 3) g.garage(0.725, 0.6, 0.2, WALL[id], roof); }
+  if (d) { g.drive(0.735, 0.68, paving); }
+  else { g.drive(0.74, step === 3 ? 0.6 : 0.62, paving); if (step === 3) g.garage(0.725, 0.6, 0.2, WALL[id], roof); }
   g.mailbox(0.7, 0.97, step === 3 ? '#2f3a4a' : roof);
   if (step === 1) { g.tree(0.13, 0.42 + (v % 3) * 0.08, v % 3 === 2 ? 'pine' : 'tree', 0.26 + (v % 2) * 0.05); return; }
   const big: TreeName[] = ['tree', 'tree-blossom', 'pine', 'tree', 'tree-autumn', 'tree'];

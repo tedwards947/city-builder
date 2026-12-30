@@ -12,8 +12,9 @@ export type HouseKind = keyof typeof HOUSES;
 export const HOUSE_KIND: Record<string, HouseKind> = { 'res-1': 'ell', 'res-1-b': 'twofloor', 'res-1-c': 'gables', 'res-1-d': 'modern', 'res-1-e': 'ranch' };
 type Step = 1 | 2 | 3;
 
+export interface HouseColours { wall: string; roof: string }
 /** Walls and roof; the painting's own are cream and blue. A modern house keeps its own. */
-const COLOURS: readonly { wall: string; roof: string }[] = [
+const COLOURS: readonly HouseColours[] = [
   { wall: '#e6d3b4', roof: '#b8564a' }, { wall: '#c3d0d8', roof: '#566074' }, { wall: '#ecd796', roof: '#4c877c' },
   { wall: '#b86a54', roof: '#6b5348' }, { wall: '#ebe5da', roof: '#4a6ca6' }, { wall: '#b4c39e', roof: '#775a49' },
 ];
@@ -41,12 +42,12 @@ export function housesReady(): boolean {
 
 const rgb = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), ramp = (x: number): number => Math.max(0, Math.min(1, x));
 /** A house in a lot's colours: walls and roofs are told by their hue (window glass is greener than the roof), and keep their painted light and shade. */
-function coloured(kind: HouseKind, step: Step, v: number): HTMLCanvasElement | null {
+function coloured(kind: HouseKind, step: Step, v: number, own?: HouseColours): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas'), c = (canvas.width = F.w, canvas.height = F.h, canvas.getContext('2d', { willReadFrequently: true }));
   if (!c || !sheet) return null;
   c.drawImage(sheet, HOUSES[kind].col * F.w, (step - 1) * F.h, F.w, F.h, 0, 0, F.w, F.h);
   if (kind === 'modern') return canvas;
-  const all = COLOURS[(v * 5 + kind.length) % COLOURS.length], wall = rgb(all.wall), roof = rgb(all.roof), im = c.getImageData(0, 0, F.w, F.h), d = im.data;
+  const all = own ?? COLOURS[(v * 5 + kind.length) % COLOURS.length], wall = rgb(all.wall), roof = rgb(all.roof), im = c.getImageData(0, 0, F.w, F.h), d = im.data;
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
     const r = d[i], g = d[i + 1], b = d[i + 2], lum = r * 0.3 + g * 0.59 + b * 0.11;
@@ -59,8 +60,8 @@ function coloured(kind: HouseKind, step: Step, v: number): HTMLCanvasElement | n
   return canvas;
 }
 
-export function drawWideHouse(p: Painter, kind: HouseKind, step: Step, v: number): void {
-  const s = standOf(kind, step, v), house = coloured(kind, step, v);
+export function drawWideHouse(p: Painter, kind: HouseKind, step: Step, v: number, own?: HouseColours): void {
+  const s = standOf(kind, step, v), house = coloured(kind, step, v, own);
   if (!house) return;
   p.at(s.foot / 90.5, () => {
     // The house as it stands, turned round if need be, and its shadow: always to the right, up and away.

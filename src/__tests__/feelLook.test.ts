@@ -84,8 +84,20 @@ describe('designs by feel', () => {
     expect(shops.filter((i) => feelLookAt(w, i) === 'nightlife').length / shops.length).toBeGreaterThan(0.6);
     expect([...shops, ...homes].some((i) => feelDesigns(w, i))).toBe(false);
     expect(homes.some((i) => feelLookAt(w, i))).toBe(false);
-    paintFeel(w, FEELS.indexOf('food')); days(w, 45);   // only nightlife and hipster stand on a merged lot's front
+    paintFeel(w, FEELS.indexOf('college')); days(w, 45);   // a feel with nothing to stand on a merged lot's front
     expect(shops.some((i) => feelLookAt(w, i))).toBe(false);
+  });
+
+  it('on a post-gentrified street no design has its own like nearby, and no two glass-topped ones are neighbours', () => {
+    const w = block(FEELS.indexOf('gentrified')), W = w.grid.width, at = new Map<number, string>();
+    days(w, 2);
+    w.layers.zone.forEach((_, i) => { const d = feelDesigns(w, i); if (d) { expect(d).toHaveLength(1); at.set(i, d[0]); } });
+    expect(at.size).toBeGreaterThan(50);
+    for (const [i, id] of at) {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx || dy) expect(at.get(i + dy * W + dx)).not.toBe(id);
+      if (id.includes('loft')) for (const j of [i - 1, i + 1, i - W, i + W]) expect(at.get(j) ?? '').not.toContain('loft');
+    }
+    expect([...at.values()].filter((id) => id.includes('loft')).length / at.size).toBeLessThan(0.4);
   });
 
   it('in a suburb every level 1 or 2 home is a detached house, the same one as it goes up', () => {
@@ -103,7 +115,7 @@ describe('designs by feel', () => {
     expect(at(2, 1)).toEqual(one);
   });
 
-  it('every feel with a look has real designs of the lot\'s own level; bougie and post-gentrified share none', () => {
+  it('every feel with a look has real designs of the lot\'s own level (detached houses in a suburb or a college town); bougie and post-gentrified share none', () => {
     const w = block(0), L = w.layers, used: Record<string, Set<string>> = {};
     for (const [f, feel] of FEELS.entries()) {
       const set = used[feel] = new Set<string>();
@@ -112,7 +124,7 @@ describe('designs by feel', () => {
         paintFeel(w, f); days(w, 2);   // rebuilt, so they choose at once
         for (let i = 0; i < L.zone.length; i++) if (L.zone[i] && feelLookAt(w, i) === feel) for (const id of feelDesigns(w, i)!) {
           expect(CLAY_SPRITE_DATA[id], id).toBeDefined();
-          expect(id.slice(0, 5), feel).toBe(feel === 'suburb' && L.zone[i] === ZONE_R ? 'res-1' : `${L.zone[i] === ZONE_R ? 'res' : 'com'}-${level}`);
+          expect(id.slice(0, 5), feel).toBe((feel === 'suburb' || (feel === 'college' && level < 3)) && L.zone[i] === ZONE_R ? 'res-1' : `${L.zone[i] === ZONE_R ? 'res' : 'com'}-${level}`);
           set.add(id);
         }
       }
