@@ -965,7 +965,7 @@ landmarkButton.open = () => openLandmarks();
 // Jumping to a place: a toast about somewhere, or a quest-log row, moves the
 // camera there, and the place is outlined and blinks for a moment.
 const ARRIVAL_MS = 2600;
-let arrival: { x0: number; y0: number; x1: number; y1: number; at: number; tiles?: TilePoint[] } | null = null;
+let arrival: { x0: number; y0: number; x1: number; y1: number; at: number; tiles?: TilePoint[]; loop?: readonly number[] } | null = null;
 function focusArea(place: { x0: number; y0: number; x1: number; y1: number } & ClusterFields): void {
   camera.focusOn(place.x0, place.y0, place.x1, place.y1);
   arrival = { x0: place.x0, y0: place.y0, x1: place.x1, y1: place.y1, at: performance.now(), tiles: clusterTiles(place, state.world.grid.width) ?? undefined };
@@ -998,7 +998,7 @@ const cruiseActions: CruiseActions = {
       const above = log.top - top, below = camera.viewportH - log.bottom;
       camera.panBy(0, (above > below ? top + above / 2 : log.bottom + below / 2) - camera.viewportH / 2);
     }
-    arrival = { x0, y0, x1, y1, at: performance.now(), tiles: tiles.map((i) => ({ x: i % W, y: Math.floor(i / W) })) };
+    arrival = { x0, y0, x1, y1, at: performance.now(), loop: tiles };
   },
 };
 const cruiseShown = (w: World): boolean => DEBUG && cruiseCardShown(w);
@@ -1057,7 +1057,8 @@ function areaHighlights(now: number): AreaHighlight[] {
   if (arrival) {
     const age = (now - arrival.at) / ARRIVAL_MS;
     if (age >= 1) arrival = null;
-    else out.push({ ...arrival, alpha: 0.25 + 0.75 * Math.abs(Math.sin(age * Math.PI * 3)) * (age > 0.85 ? (1 - age) / 0.15 : 1) });
+    // A loop is a long thing to follow by eye: it blinks less deeply.
+    else out.push({ ...arrival, alpha: ((low) => low + (1 - low) * Math.abs(Math.sin(age * Math.PI * 3)))(arrival.loop ? 0.7 : 0.25) * (age > 0.85 ? (1 - age) / 0.15 : 1) });
   }
   if (currentTool === 'inspect' && pointer.inside) {
     const b = renderer.requestAt(pointer.x, pointer.y);
