@@ -252,7 +252,8 @@ export class ToastPanel {
     // and save "they're off" for when it really begins.
     // The drive-in's car cruise (sim/cruise.ts): out, and back with what the shops get.
     this.handlers['cruiseStart'] = (p: CityEvents['cruiseStart']) => this.showEvent({ title: t('ui.toast.cruiseStartTitle'), message: t('ui.toast.cruiseStartMsg'), type: 'info' }, tile(p.tx, p.ty));
-    this.handlers['cruiseOver'] = (p: CityEvents['cruiseOver']) => this.showEvent({ title: t('ui.toast.cruiseOverTitle'), message: p.shops > 0 ? t('ui.toast.cruiseOverMsg', { shops: p.shops, pct: Math.round(100 * BALANCE.cruise.shopBonus), days: p.days }) : t('ui.toast.cruiseOverNone'), type: 'info' }, undefined, { keep: true });   // keep: on a phone a newer info would replace it unseen
+    // `keep` (showEvent passes no options on): a phone shows one toast, and a newer info would replace this one unseen.
+    this.handlers['cruiseOver'] = (p: CityEvents['cruiseOver']) => this.showToast(t('ui.toast.cruiseOverTitle'), p.shops > 0 ? t('ui.toast.cruiseOverMsg', { shops: p.shops, pct: Math.round(100 * BALANCE.cruise.shopBonus), days: p.days }) : t('ui.toast.cruiseOverNone'), 'info', undefined, { keep: true });
     this.handlers['bigEventStarted'] = (p: CityEvents['bigEventStarted']) => {
       const ui = eventUi(p.kind);
       if (!ui) return;

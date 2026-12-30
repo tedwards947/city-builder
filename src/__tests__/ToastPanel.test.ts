@@ -91,6 +91,19 @@ describe('ToastPanel', () => {
     expect(told()).toBe(2);
   });
 
+  it("the cruise's end message waits its turn (a phone shows one toast): a newer info does not take its place", () => {
+    const show = vi.spyOn(toastPanel, 'showToast');
+    world.events.emit('cruiseOver', { shops: 0, days: 90 } as never);
+    const call = show.mock.calls.find((c) => c[0] === 'The cruise is over')!;
+    expect(call[1]).toBe('The cars are back at the drive-in.');
+    expect(call[4]).toMatchObject({ keep: true });
+    const line = new ToastLine();
+    const over = { title: 'over', message: '', type: 'info' as const, opts: { keep: true } }, news = { title: 'news', message: '', type: 'info' as const, opts: {} };
+    expect(line.offer(over, 1).show).toBe(true);
+    expect(line.offer(news, 1)).toEqual({ show: false, remove: null });
+    expect(line.shown).toEqual([over]);
+  });
+
   it('subscribes to world events', () => {
     const onSpy = vi.spyOn(world.events, 'on');
     toastPanel.setWorld(world);
