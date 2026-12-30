@@ -85,7 +85,9 @@ import { drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from '
 import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
 import { drawPerson, drawWalkers, walkersShow } from './walkers';
-import { gardenPeople, withGarden } from './clay/suburbProps';
+import { gardenPeople } from './clay/suburbProps';
+import { withFeelProps } from './clay/shopProps';
+import { drawClubLine, drawRiders, drawStreetSide, streetAt, streetPropsShow } from './streetProps';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
 import { ambientClock, ambientMoves } from './ambient';
@@ -683,7 +685,7 @@ export class CanvasRenderer {
     };
 
     const people = ambientMoves() && walkersShow(ts) ? pavements(world, world.tick) : null;
-    const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = people ? ctx.getTransform().a || 1 : 1;
+    const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = people || streetPropsShow(ts) ? ctx.getTransform().a || 1 : 1;
     /** A run of road tiles in this row whose cars get the standing layer put back over them (x0 −1: none). */
     const run = { x0: -1, x1: -2, tower: false };
     const flushRun = (ty: number): void => {
@@ -765,7 +767,7 @@ export class CanvasRenderer {
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
         // In a cached chunk the sprite is already on screen: it is only picked to be put back over track or a freeway behind it.
-        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : withGarden(world, i, pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, feelDesigns(world, i)));
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : withFeelProps(world, i, pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, feelDesigns(world, i)));
         if (cached && !big && !merged && building === BUILDING_NONE && zone !== ZONE_NONE && dev > 0) markerQueue.push(i, sxi, syi);
 
         if (clay && cached) {
@@ -822,7 +824,9 @@ export class CanvasRenderer {
         }
 
         const race = this._race, cruise = this._cruise, walk = race?.course.at.has(i) || cruise?.course.at.has(i) ? null : people;
-        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (congestion > 8 || race?.course.at.has(i) || cruise?.course.at.has(i) || walk?.at.has(i))) {
+        // What stands along the pavements of a neighbourhood with a feel (streetProps.ts); not on an event's course.
+        const street = streetPropsShow(ts) && road !== ROAD_NONE && !race?.course.at.has(i) && !cruise?.course.at.has(i) ? streetAt(world, tx, ty) : null;
+        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (street || congestion > 8 || race?.course.at.has(i) || cruise?.course.at.has(i) || walk?.at.has(i))) {
           // Each road tile shows its own load as cars in its lanes (see clay/roads.ts).
           const traffic = world.traffic;
           const volume = traffic ? trafficVolume(traffic, i) : 0;
@@ -832,10 +836,14 @@ export class CanvasRenderer {
           const around = drawnRoadsAround(world, tx, ty);
           let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? (cruise && cruiseArms(cruise, i, around)) ?? around, congestion > 8 ? load : 0,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
+          if (street) drawStreetSide(ctx, street.back, sxi, syi, ts, dpr);
+          if (street?.back === 'club' && people) drawClubLine(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           if (count > 0) noteMotion(MOTION_FPS);
           // People on its pavements and crossings (render/walkers.ts).
           if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, this._speed > 0)) count = Math.max(1, count);
+          if (street?.riders && people) drawRiders(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
+          if (street && drawStreetSide(ctx, street.front, sxi, syi, ts, dpr)) count = Math.max(1, count);
           // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
           if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
           if (cruise?.course.at.has(i) && drawCruiseTile(ctx, cruise, i, sxi, syi, this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);

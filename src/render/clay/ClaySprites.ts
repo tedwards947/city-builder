@@ -373,6 +373,12 @@ function prepareLot(s: ClaySprite): void {
   }
 }
 
+/** The picture of a dressing variant at the sprite's own size, for art painted over it; null while it waits for its trees. */
+export function dressedPicture(s: ClaySprite, variant: number): CanvasImageSource | null {
+  const slot = dressSlot(s, variant);
+  return slot.waitingForTrees ? null : slot.source;
+}
+
 /** The slot for a dressing variant, baking it the first time it is asked for. */
 function dressSlot(s: ClaySprite, variant: number): DressSlot {
   const plain = s.slots[0]!;
