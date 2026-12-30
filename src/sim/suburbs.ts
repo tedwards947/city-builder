@@ -37,6 +37,7 @@ import {
   BUILDING_STATION, BUILDING_STATION_L, BUILDING_STATION_ELEVATED, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS,
 } from './constants';
 import { LOT_LEVEL } from './lots';
+import { runSteps, type Steps } from './Scheduler';
 
 const S = () => BALANCE.suburbs;
 
@@ -92,29 +93,69 @@ function towerTiles(world: World): number {
   return n;
 }
 
-function sums(world: World): Sums {
+/** What is kept for `world` if it is still good, else null. */
+function kept(world: World): Sums | null {
   const { width: w, height: h } = world.grid;
-  const layout = `${world.layoutKey}:${w}:${h}`, age = world.growthKey();
   const hit = cache.get(world);
-  if (hit && hit.layout === layout) {
-    if (hit.age === age) return hit;
-    // Only a merge can have changed the answer since: count the towers, and keep everything if there are as many.
-    hit.age = age;
-    if (towerTiles(world) === hit.towerTiles) return hit;
+  if (!hit || hit.layout !== `${world.layoutKey}:${w}:${h}`) return null;
+  const age = world.growthKey();
+  if (hit.age === age) return hit;
+  // Only a merge can have changed the answer since: count the towers, and keep everything if there are as many.
+  hit.age = age;
+  return towerTiles(world) === hit.towerTiles ? hit : null;
+}
+
+/** Count the map again, pausing after each table. Kept only when finished, and only if the layout did not change meanwhile. */
+function* count(world: World): Steps<Sums> {
+  for (;;) {
+    const { width: w, height: h } = world.grid;
+    const layout = `${world.layoutKey}:${w}:${h}`;
+    const L = world.layers;
+    const land = (i: number) => L.terrain[i] !== TERRAIN_WATER && L.roadClass[i] === 0;
+    const made: Sums = { layout, age: world.growthKey(), towerTiles: towerTiles(world), w, h, mask: null, loose: null,
+      homes: table(w, h, (i) => L.zone[i] === ZONE_R ? 1 : 0), land: EMPTY, open: EMPTY, station: EMPTY, shops: EMPTY, towers: EMPTY };
+    yield;
+    made.land = table(w, h, (i) => land(i) ? 1 : 0);
+    yield;
+    made.open = table(w, h, (i) => land(i) && L.zone[i] === ZONE_NONE && L.freeway[i] === 0 && (L.building[i] === BUILDING_NONE || GREEN.has(L.building[i])) ? 1 : 0);
+    yield;
+    made.station = table(w, h, (i) => STATION.has(L.building[i]) ? 1 : 0);
+    made.shops = table(w, h, (i) => L.zone[i] === ZONE_C ? 1 : 0);
+    yield;
+    made.towers = table(w, h, (i) => L.devLevel[i] === LOT_LEVEL && L.zone[i] !== ZONE_I && L.zone[i] !== ZONE_NONE ? 1 : 0);
+    yield;
+    made.loose = looseTable(world, made);
+    yield;
+    const c = S(), mask = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      if (y > 0 && y % MASK_ROWS === 0) yield;
+      for (let x = 0; x < w; x++) {
+        if (!raw(made, x, y)) continue;
+        const homes = around(made.homes, w, h, x, y, c.reach);
+        if (homes > 0 && around(made.loose, w, h, x, y, c.reach) < c.together * homes) continue;
+        mask[y * w + x] = 1;
+      }
+    }
+    made.mask = mask;
+    // A command between two pauses changed the map: what was counted is part old, part new. Count again.
+    if (`${world.layoutKey}:${world.grid.width}:${world.grid.height}` !== layout || towerTiles(world) !== made.towerTiles) { yield; continue; }
+    cache.set(world, made);
+    return made;
   }
-  const L = world.layers;
-  const land = (i: number) => L.terrain[i] !== TERRAIN_WATER && L.roadClass[i] === 0;
-  const made: Sums = {
-    layout, age, towerTiles: towerTiles(world), w, h, mask: null, loose: null,
-    homes: table(w, h, (i) => L.zone[i] === ZONE_R ? 1 : 0),
-    land: table(w, h, (i) => land(i) ? 1 : 0),
-    open: table(w, h, (i) => land(i) && L.zone[i] === ZONE_NONE && L.freeway[i] === 0 && (L.building[i] === BUILDING_NONE || GREEN.has(L.building[i])) ? 1 : 0),
-    station: table(w, h, (i) => STATION.has(L.building[i]) ? 1 : 0),
-    shops: table(w, h, (i) => L.zone[i] === ZONE_C ? 1 : 0),
-    towers: table(w, h, (i) => L.devLevel[i] === LOT_LEVEL && L.zone[i] !== ZONE_I && L.zone[i] !== ZONE_NONE ? 1 : 0),
-  };
-  cache.set(world, made);
-  return made;
+}
+const EMPTY = new Int32Array(0);
+/** Rows of the mask between two pauses of suburbSteps. */
+const MASK_ROWS = 128;
+
+function sums(world: World): Sums { return kept(world) ?? runSteps(count(world)); }
+
+/**
+ * suburbMask in steps (System.steps), for a caller that spreads its work over frames: pauses after each table
+ * and every MASK_ROWS rows of the mask, and returns the mask. Nothing to do, and no pause, while what is kept is good.
+ */
+export function* suburbSteps(world: World): Steps<Uint8Array> {
+  const hit = kept(world);
+  return (hit ?? (yield* count(world))).mask!;
 }
 
 /** Room and no pressure at (x, y), before asking whether it is a place. */
@@ -127,9 +168,9 @@ function raw(t: Sums, x: number, y: number): boolean {
 }
 
 /** A table of the home-zoned tiles that have room and no pressure themselves. */
-function loose(world: World, t: Sums): Int32Array {
+function looseTable(world: World, t: Sums): Int32Array {
   const zone = world.layers.zone;
-  return t.loose ??= table(t.w, t.h, (i) => zone[i] === ZONE_R && raw(t, i % t.w, (i - (i % t.w)) / t.w) ? 1 : 0);
+  return table(t.w, t.h, (i) => zone[i] === ZONE_R && raw(t, i % t.w, (i - (i % t.w)) / t.w) ? 1 : 0);
 }
 
 /** What decides whether (tx, ty) is in a suburb, with the answer. Off the map: no room, not a suburb. */
@@ -143,7 +184,7 @@ export function suburbRead(world: World, tx: number, ty: number): SuburbRead {
   const towers = around(t.towers, t.w, t.h, tx, ty, c.reach);
   const pressure = station || shops >= c.shops || towers >= c.towers;
   const homes = around(t.homes, t.w, t.h, tx, ty, c.reach);
-  const together = homes > 0 ? around(loose(world, t), t.w, t.h, tx, ty, c.reach) / homes : 1;
+  const together = homes > 0 ? around(t.loose!, t.w, t.h, tx, ty, c.reach) / homes : 1;
   return { room, station, shops, towers, pressure, together, suburb: suburbAt(world, tx, ty) };
 }
 
@@ -155,23 +196,7 @@ export function suburbAt(world: World, tx: number, ty: number): boolean {
 }
 
 /** suburbAt for every tile, 1 or 0. The array is kept and reused: read it, don't write to it. */
-export function suburbMask(world: World): Uint8Array {
-  const t = sums(world);
-  if (t.mask) return t.mask;
-  const c = S(), { w, h } = t;
-  const lo = loose(world, t);
-  const mask = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (!raw(t, x, y)) continue;
-      const homes = around(t.homes, w, h, x, y, c.reach);
-      if (homes > 0 && around(lo, w, h, x, y, c.reach) < c.together * homes) continue;
-      mask[y * w + x] = 1;
-    }
-  }
-  t.mask = mask;
-  return mask;
-}
+export function suburbMask(world: World): Uint8Array { return sums(world).mask!; }
 
 /** Whether the suburb growth rule is on (BALANCE.suburbs.enabled: ?debug=true). */
 export function suburbsOn(): boolean { return S().enabled === true; }

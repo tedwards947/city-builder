@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { suburbAt, suburbRead, suburbMask } from '../sim/suburbs';
+import { suburbAt, suburbRead, suburbMask, suburbSteps } from '../sim/suburbs';
 import { mergeLot } from '../sim/lots';
 import { ZONE_R, ZONE_C, ZONE_NONE, ROAD_STREET, TERRAIN_GRASS, BUILDING_PARK, BUILDING_POLICE, BUILDING_SUBWAY_STATION } from '../sim/constants';
 
@@ -105,6 +105,18 @@ describe('suburbs', () => {
     // A loose group of homes beside it, across open land, still is one.
     zoneBox(20, 52, 23, 53, ZONE_R);
     expect(suburbAt(w, 21, 52)).toBe(true);
+  });
+
+  it('suburbSteps gives the same mask in steps, starts again if the map changes between two, and has nothing to do twice', () => {
+    zoneBox(20, 20, 40, 36, ZONE_R);
+    const steps = suburbSteps(w);
+    let pauses = 0, r = steps.next();
+    while (!r.done) { pauses++; if (pauses === 3) zoneBox(41, 20, 44, 30, ZONE_C); r = steps.next(); }
+    expect(pauses).toBeGreaterThan(8);
+    const stepped = Array.from(r.value);
+    expect(suburbSteps(w).next().done).toBe(true);
+    w.invalidateIndex();
+    expect(Array.from(suburbMask(w))).toEqual(stepped);
   });
 
   it('off the map is not a suburb, and the map’s edge is cut, not wrapped', () => {
