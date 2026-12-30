@@ -16,6 +16,7 @@ import { clayTreeImage, type ClaySprite } from './ClaySprites';
 import type { TreeName } from './lotDressing';
 import { paintOver, type Painter } from './propKit';
 import { feelLookAt } from './feelLook';
+import { houseScale } from './houseScale';
 
 export type GardenStep = 1 | 2 | 3;
 /** Gardens per house and step. */
@@ -41,7 +42,7 @@ export function withGarden(world: World, i: number, clay: ClaySprite | undefined
   if (!clay || !hasGarden(clay.id)) return clay;
   const step = gardenStep(world, i);
   if (!step) return clay;
-  const v = variantOf(i), key = `${clay.id}/${step}/${v}`, had = made.get(key);
+  const v = variantOf(i), key = `${clay.id}/${step}/${v}/${houseScale()}`, had = made.get(key);
   if (had) return had;
   // The trees load with the sprites; clayArtEpoch goes up as each arrives, so the lot is painted again.
   const trees = (['tree', 'pine', 'tree-autumn', 'tree-blossom'] as const).every((n) => clayTreeImage(n));
@@ -54,35 +55,40 @@ export function withGarden(world: World, i: number, clay: ClaySprite | undefined
 const paintGarden = (house: ClaySprite, step: GardenStep, v: number): ClaySprite | null =>
   paintOver(house, `garden-${step}-${v}`, house.image, (g) => dress(g, house.id, step, v));
 
+/** How far down the lot the front wall stands. */
+const FOOT = 0.668;
 /** Where a trampoline stands. */
 const BACK_X = 0.135;
 function dress(g: Painter, id: string, step: GardenStep, v: number): void {
+  const PATH = id === 'res-1-d' ? 0.59 : 0.505;
   const roof = ROOF[id], d = id === 'res-1-d';   // the bungalow has a garage of its own, on the right
   const paving = step > 1 ? '#d3c9b6' : '#b9b3a8', colour = (v * 3 + step * 2 + id.length) % 8;
-  if (d) { g.drive(0.765, 0.74, paving); if (v !== 5) g.car(0.85, 0.83, colour); }
-  else { g.drive(0.8, step === 3 ? 0.56 : 0.5, paving); if (v !== 5) g.car(0.885, step === 3 ? 0.78 : 0.7, colour); if (step === 3) g.garage(0.785, 0.56, 0.2, WALL[id], roof); }
-  g.mailbox(0.74, 0.97, step === 3 ? '#2f3a4a' : roof);
-  if (step === 1) { g.tree(0.13, 0.42 + (v % 3) * 0.08, v % 3 === 2 ? 'pine' : 'tree', 0.22 + (v % 2) * 0.04); return; }
+  // The house stands back on its lot (houseScale.ts), its foot FOOT down: the drive runs past it to a garage behind.
+  if (d) { g.drive(0.735, 0.68, paving); if (v !== 5) g.car(0.82, step === 1 ? 0.8 : 0.76, colour); }
+  else { g.drive(0.74, step === 3 ? 0.6 : 0.62, paving); if (v !== 5) g.car(0.825, step === 3 ? 0.76 : 0.72, colour); if (step === 3) g.garage(0.725, 0.6, 0.2, WALL[id], roof); }
+  g.mailbox(0.7, 0.97, step === 3 ? '#2f3a4a' : roof);
+  if (step === 1) { g.tree(0.13, 0.42 + (v % 3) * 0.08, v % 3 === 2 ? 'pine' : 'tree', 0.26 + (v % 2) * 0.05); return; }
   const big: TreeName[] = ['tree', 'tree-blossom', 'pine', 'tree', 'tree-autumn', 'tree'];
-  g.tree(0.13, 0.3, big[v], step === 3 ? 0.42 : 0.33);
-  if (!d) { g.beds(0.29, 0.795, 0.13, v); g.beds(0.59, 0.795, 0.13, v + 2); }
-  g.at(0.8, () => { g.rect(0.475, 0.8, 0.07, 0.185, '#d8cfbd'); for (let i = 1; i < 4; i++) g.rect(0.475, 0.8 + i * 0.046, 0.07, 0.004, 'rgba(80,74,64,0.3)'); });
+  g.tree(0.14, 0.38, big[v], step === 3 ? 0.46 : 0.38);
+  if (v % 2 === 0 && !d) g.tree(0.88, 0.27, big[(v + 1) % 6], 0.27);
+  if (!d) { g.beds(0.33, 0.715, 0.12, v); g.beds(0.56, 0.715, 0.12, v + 2); }
+  g.at(FOOT, () => { g.rect(PATH - 0.035, FOOT, 0.07, 0.985 - FOOT, '#d8cfbd'); for (let y = FOOT + 0.05; y < 0.98; y += 0.046) g.rect(PATH - 0.035, y, 0.07, 0.004, 'rgba(80,74,64,0.3)'); });
   if (step === 2) {
     const back = v % 3;
-    g.fence(0.02, 0.985, 0.43); g.fence(0.565, 0.985, 0.155);
+    g.fence(0.02, 0.985, PATH - 0.065); g.fence(PATH + 0.055, 0.985, 0.69 - PATH - 0.055);
     if (back === 0) g.trampoline(BACK_X, 0.68); else if (back === 1) g.grill(0.1, 0.7); else g.vegetables(0.06, 0.7);
     return;
   }
-  if (!d) g.porch(0.28, 0.775, 0.45, roof);
+  if (!d) g.porch(0.34, 0.69, 0.33, roof);
   // One nicer house in three has a pool, and the two are not alike.
   if (v === 0) { g.pool(0.05, 0.69, 0.17, 0.28); g.lounger(0.055, 0.83, '#f4f0e6'); g.lounger(0.125, 0.83, '#f0b63a'); }
   else if (v === 3) { g.pool(0.04, 0.8, 0.2, 0.14); g.lounger(0.05, 0.62, '#3fa7d6'); g.lounger(0.115, 0.62, '#f4f0e6'); }
   else if (v === 1 || v === 4) { g.patio(0.03, 0.79, v === 4 ? '#3f8f8a' : '#d8504e'); if (v === 1) g.grill(0.07, 0.53); }
   else if (v === 2) { for (const [x, y, w] of [[0.05, 0.5, 0.16], [0.03, 0.62, 0.1], [0.15, 0.62, 0.08], [0.05, 0.74, 0.16]]) g.beds(x, y, w, Math.round(y * 50)); }
   else { g.trampoline(BACK_X, 0.75); g.beds(0.05, 0.55, 0.16, 1); }
-  if (v % 2) { g.hedge(0.005, 0.99, 0.44); g.hedge(0.575, 0.99, 0.155); }
-  else { g.beds(0.02, 0.93, 0.42, v); g.beds(0.57, 0.93, 0.15, v + 1); g.fence(0.02, 0.985, 0.43); g.fence(0.565, 0.985, 0.155); }
-  for (const q of [0.455, 0.565]) g.at(0.992, () => { g.rect(q - 0.014, 0.9, 0.028, 0.092, '#efe6d4'); g.rect(q - 0.02, 0.888, 0.04, 0.016, '#fffaf0'); });
+  if (v % 2) { g.hedge(0.005, 0.99, PATH - 0.065); g.hedge(PATH + 0.07, 0.99, 0.69 - PATH - 0.07); }
+  else { g.beds(0.02, 0.93, PATH - 0.085, v); if (!d) g.beds(PATH + 0.07, 0.93, 0.1, v + 1); g.fence(0.02, 0.985, PATH - 0.065); g.fence(PATH + 0.055, 0.985, 0.69 - PATH - 0.055); }
+  for (const q of [PATH - 0.055, PATH + 0.055]) g.at(0.992, () => { g.rect(q - 0.014, 0.9, 0.028, 0.092, '#efe6d4'); g.rect(q - 0.02, 0.888, 0.04, 0.016, '#fffaf0'); });
 }
 
 export interface GardenPerson { x: number; y: number; head: 0 | 1 | 2 | 3; pose: 'stand' | 'sit' | 'bounce'; child: boolean }

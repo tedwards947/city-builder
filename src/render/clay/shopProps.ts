@@ -8,6 +8,7 @@ import { lotDraw } from '../../sim/lotLook';
 import { dressedPicture, PLOT_ASPECT, type ClaySprite } from './ClaySprites';
 import { feelLookAt } from './feelLook';
 import { withGarden } from './suburbProps';
+import { houseToScale } from './houseScale';
 import { neonLines, paintOver, shade, type Neon, type Painter } from './propKit';
 
 /** Dressings per design (each with its own garden plan too). */
@@ -156,4 +157,4 @@ export function withShopProps(world: World, i: number, clay: ClaySprite | undefi
 }
 
 /** What a place's feel puts on the lot at tile `i`: a suburb's garden, or a street's signs and tables. */
-export const withFeelProps = (world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined => withShopProps(world, i, withGarden(world, i, clay));
+export const withFeelProps = (world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined => withShopProps(world, i, withGarden(world, i, houseToScale(clay)));
