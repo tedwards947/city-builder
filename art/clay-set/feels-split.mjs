@@ -72,12 +72,18 @@ build('com-3-loft-c', SHOP, HOME, 0, 0, [82, 98, 94]);
 build('res-3-loft-c', HOME, SHOP, 21.4, 34, [202, 146, 78]);
 
 // The second sheet (paid image 2026-12-30): four outlines unlike the lofts and each other. Its glass came back mint: to the lofts' blue.
-const two = sheet('gentrified-sheet-2.png');
-['com-3-studio', 'res-3-terrace', 'res-3-stack', 'com-3-gables'].forEach((id, q) => {
-  const px = cell(two, q, (c) => {
-    const w = Math.min(1, Math.max(0, (Math.min(c[1], c[2]) - c[0] - 14) / 40)) * (c[1] - c[2] < 34 ? 1 : 0);
-    if (w) for (let i = 0; i < 3; i++) c[i] = c[i] * (1 - 0.75 * w) + [140, 200, 222][i] * ((c[0] + c[1] + c[2]) / 520) * 0.75 * w;
+const mint = (c) => {
+  const w = Math.min(1, Math.max(0, (Math.min(c[1], c[2]) - c[0] - 14) / 40)) * (c[1] - c[2] < 34 ? 1 : 0);
+  if (w) for (let i = 0; i < 3; i++) c[i] = c[i] * (1 - 0.75 * w) + [140, 200, 222][i] * ((c[0] + c[1] + c[2]) / 520) * 0.75 * w;
+};
+function whole(file, ids, fix) {
+  const from = sheet(file);
+  ids.forEach((id, q) => {
+    const px = cell(from, q, fix), rgba = new Uint8Array(S * S * 4);
+    for (let i = 0; i < S * S; i++) { for (let k = 0; k < 3; k++) rgba[i * 4 + k] = Math.max(0, Math.min(255, Math.round(px[i * 3 + k]))); rgba[i * 4 + 3] = 255; }
+    writePng(join_(id), { w: S, h: S, rgba });
   });
-  const rgba = new Uint8Array(S * S * 4); for (let i = 0; i < S * S; i++) { for (let k = 0; k < 3; k++) rgba[i * 4 + k] = Math.max(0, Math.min(255, Math.round(px[i * 3 + k]))); rgba[i * 4 + 3] = 255; }
-  writePng(join_(id), { w: S, h: S, rgba });
-});
+}
+whole('gentrified-sheet-2.png', ['com-3-studio', 'res-3-terrace', 'res-3-stack', 'com-3-gables'], mint);
+// College town (paid image 2026-12-30): three dorms and a fraternity house; its board is blank, the game writes on it.
+whole('college-sheet.png', ['res-3-dorm', 'res-3-dorm-b', 'res-3-dorm-c', 'res-3-greek'], () => {});

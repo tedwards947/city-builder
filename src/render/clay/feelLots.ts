@@ -5,6 +5,7 @@
 //                half an old mural beside new balconies, a chimney kept, scooters, a queue for coffee
 //   college      quiet: what only a campus has. People lying on the lawn, bikes everywhere, a noticeboard
 
+import { letters } from './studentHouses';
 import { lotPoint } from './shopProps';
 import type { ClaySprite } from './ClaySprites';
 import type { Painter } from './propKit';
@@ -173,6 +174,13 @@ export function dressLot(p: Painter, s: ClaySprite, feel: LotFeel, v: number): v
     if (s.id === 'res-3-b') oldWall(p, s, v + 1, 40, 88, 43, 87, [51, 60, 69, 78]);
     if (s.id === 'com-2-c') { const [x, y, w, h] = box(s, [30, 52, 58, 61]); p.at(0.28, () => p.mural(x, y, w, h, PAINT, 75 + v, 0.09)); }
     if (home) { p.at(0.01, () => p.paving(0.005, 0.88, 0.99, 0.105, '#cbc8c2', 0.2)); scooters(p, 0.06, 0.965, 4, '#2fc0a0'); p.planter(0.66, 0.965, 0.28, '#565e64', v); if (v % 2) laptop(p, 0.36, 0.962, v); else p.who(0.38, 0.965, 2, v); }
+    return;
+  }
+  if (s.id.startsWith('res-3-dorm') || s.id === 'res-3-greek') {
+    // Wide buildings: what there is stands before them.
+    if (s.id === 'res-3-greek') { const [x, y] = lotPoint(s, 63.2, 61); letters(p, x, y - 0.08, v % 2, 0.74); }
+    lying(p, v % 2 ? 0.2 : 0.74, 0.9, v); if (v % 3) lying(p, v % 2 ? 0.36 : 0.88, 0.88, v + 2);
+    p.bikes(v % 2 ? 0.62 : 0.08, 0.965, 7, v);
     return;
   }
   if (home) {
