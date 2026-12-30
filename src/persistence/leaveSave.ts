@@ -1,70 +1,131 @@
 // The save made as the page is left (a refresh, a closed tab, a phone app switch).
 //
-// An IndexedDB write begun in pagehide / visibilitychange is often dropped when the page is torn down (QA #921: a
-// refresh 0.4 s after an edit wrote nothing, 5 times in 8). localStorage's setItem is synchronous, so the city is
-// ALSO written there, as the text of a save file, tagged by its own savedAt. At startup, before the autosave is
-// read, `adoptLeaveSave` moves it into the autosave slot if it is NEWER than what that slot holds, then forgets it.
-// An older one (the autosave landed after all) is ignored and removed. Size permitting: a city too big for
-// localStorage's quota keeps only what the IndexedDB write manages, as before.
+// The autosave written then reads the slot before it writes (another tab may have saved it since), and a page being
+// torn down often loses that write (QA #921, when it was a plain write). So the city is ALSO kept twice, each with a
+// write that reads nothing first, apart from the slots: in localStorage (synchronous, but a big city is over its
+// quota) and in IndexedDB. Each tab has its own, so no tab wipes out another's. Each names the writes of the slot it
+// was built on; at startup, before the autosave is read, `adoptLeaveSave` puts one into its slot only if the slot
+// still holds one of those, and forgets them all.
 
-import type { SaveRecord } from './SaveFormat';
-import { decodeSaveFile } from './SaveFile';
+import { SAVE_VERSION, migrate, saveIdentity, type SaveMeta, type SaveRecord, type WorldSnapshot } from './SaveFormat';
+import { decodeSaveFile, encodeSaveFile } from './SaveFile';
 import { isPractice, slotFor } from './practice';
+import type { SaveManager } from './SaveManager';
+import type { World } from '../sim/World';
 
+/** The one key older builds used (their copy names no write it was built on). Each tab's own is this and `:` its key. */
 export const LEAVE_SAVE_KEY = 'city-builder:leaveSave';
 
-/** Keep `text` (a save file's text) as the save made on leaving. Never throws; false if there was no room. */
-export function writeLeaveSave(storage: Storage | null, text: string): boolean {
+/** Keep `text` (a save file's text) under `key`. Never throws; false if there was no room. */
+export function writeLeaveText(storage: Storage | null, key: string, text: string): boolean {
   if (!storage) return false;
-  try { storage.setItem(LEAVE_SAVE_KEY, text); return true; } catch {
-    // Quota: an older one may be what fills it, and it is worth less than this.
-    try { storage.removeItem(LEAVE_SAVE_KEY); } catch { /* nothing to be done */ }
+  try { storage.setItem(key, text); return true; } catch {
+    // Quota: this tab's older one may be what fills it, and it is worth less than this.
+    try { storage.removeItem(key); } catch { /* nothing to be done */ }
     return false;
   }
-}
-
-/** Forget the save made on leaving. */
-export function clearLeaveSave(storage: Storage | null): void {
-  try { storage?.removeItem(LEAVE_SAVE_KEY); } catch { /* nothing to be done */ }
-}
-
-/** The save made on leaving (an older version is brought up to date by the decode, as for any save file); null if there is none or it cannot be read (then it is removed). */
-export function readLeaveSave(storage: Storage | null): SaveRecord | null {
-  let text: string | null = null;
-  try { text = storage?.getItem(LEAVE_SAVE_KEY) ?? null; } catch { return null; }
-  if (text === null) return null;
-  try {
-    const record = decodeSaveFile(text);
-    if (typeof record.meta?.savedAt === 'number') return record;
-  } catch { /* falls through */ }
-  clearLeaveSave(storage);
-  return null;
-}
-
-/** The slice of SaveManager this needs. */
-export interface LeaveTarget {
-  savedAtOfSlot(slot: number): Promise<number | null>;
-  putRecord(slot: number, record: SaveRecord): Promise<void>;
 }
 
 /**
- * At startup, before the autosave is loaded: put the save made on leaving into `slot` if it is newer than the
- * slot's own, and forget it either way. Resolves true if it was put there. Never rejects.
+ * Keep `world` as this tab's save made on leaving. `tab`: a number of its own for this page. Both writes are begun
+ * before this returns. Never throws.
  */
-export async function adoptLeaveSave(storage: Storage | null, target: LeaveTarget, slot: number): Promise<boolean> {
-  const record = readLeaveSave(storage);
-  if (!record) return false;
+export function keepLeaveSave(storage: Storage | null, target: SaveManager, world: World, tab: number, name: string): void {
   try {
-    // A practice town left this way goes back to its own slot, never the player's.
-    if (isPractice(record.snapshot)) slot = slotFor(record.snapshot);
-    const have = await target.savedAtOfSlot(slot);
-    if (have !== null && have >= record.meta.savedAt) { clearLeaveSave(storage); return false; }
-    await target.putRecord(slot, record);
-    clearLeaveSave(storage);
-    return true;
+    const { meta, snapshot } = target.leaveRecord(world, slotFor(world), name);
+    writeLeaveText(storage, `${LEAVE_SAVE_KEY}:${tab}`, encodeSaveFile(meta, snapshot));
+    target.putLeaveRecord(tab, meta, snapshot).catch((err) => console.warn('Could not keep the city on leaving:', err));
   } catch (err) {
-    // Kept for the next start: IndexedDB may only be busy. (A record that cannot be read at all was dropped above.)
-    console.warn('Could not keep the save made on leaving:', err);
-    return false;
+    console.warn('Could not keep the city on leaving:', err);
   }
+}
+
+function leaveKeys(storage: Storage): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key === LEAVE_SAVE_KEY || key?.startsWith(`${LEAVE_SAVE_KEY}:`)) keys.push(key);
+  }
+  return keys;
+}
+
+interface Copy { meta: SaveMeta; snapshot: WorldSnapshot; local: boolean; forget: () => void | Promise<void> }
+
+/** Copies of each kind left in each place when they cannot be adopted, so that they do not pile up load after load. */
+const KEPT = 2;
+
+/** Add to `copies` every save made on leaving that can be read (one that cannot is removed; an older version is brought up to date). */
+async function readCopies(storage: Storage | null, target: SaveManager, copies: Copy[]): Promise<void> {
+  let keys: string[] = [];
+  try { keys = storage ? leaveKeys(storage) : []; } catch { /* storage unavailable */ }
+  for (const key of keys) {
+    const forget = () => { try { storage!.removeItem(key); } catch { /* nothing to be done */ } };
+    try {
+      const { meta, snapshot } = decodeSaveFile(storage!.getItem(key)!);
+      if (typeof meta?.savedAt !== 'number') throw new Error('No time of saving.');
+      copies.push({ meta, snapshot, local: true, forget });
+    } catch { forget(); }
+  }
+  for (const r of await target.leaveRecords()) {
+    const forget = () => target.deleteLeaveRecord(r.slot);
+    try {
+      const { meta, snapshot } = migrate(r);   // kept by the build before an update
+      copies.push({ meta, snapshot, local: false, forget });
+    } catch { await forget(); }
+  }
+}
+
+/** Forget all but the newest few of `copies`, in localStorage and in IndexedDB each. Never rejects. */
+async function thin(copies: readonly Copy[]): Promise<void> {
+  for (const local of [true, false]) {
+    const old = copies.filter((c) => c.local === local).sort((a, b) => b.meta.savedAt - a.meta.savedAt).slice(KEPT);
+    for (const c of old) { try { await c.forget(); } catch { /* tried again at the next start */ } }
+  }
+}
+
+/** Whether `copy` may replace `held`, what its slot holds. */
+function follows(copy: Copy, held: SaveRecord | null): boolean {
+  if (!held) return true;
+  if (copy.meta.base) return copy.meta.base.includes(saveIdentity(held.meta));
+  // An older build's copy names nothing. It goes over an older build's save if it is the newer of the two (as that
+  // build did it), and never over a save with an id: that build's tab never saw it.
+  return !held.meta.writeId && copy.meta.savedAt > held.meta.savedAt;
+}
+
+/**
+ * At startup, before the autosave is loaded: put the save made on leaving into its slot (`slot`, or the practice
+ * town's) if the slot still holds what it was built on, and forget them all. Resolves true if one was put there.
+ * Never rejects.
+ */
+export async function adoptLeaveSave(storage: Storage | null, target: SaveManager, slot: number): Promise<boolean> {
+  let adopted = false;
+  const copies: Copy[] = [];
+  try {
+    await readCopies(storage, target, copies);
+    const bySlot = new Map<number, Copy[]>();
+    for (const copy of copies) {
+      // A practice town left this way goes back to its own slot, never the player's.
+      const to = isPractice(copy.snapshot) ? slotFor(copy.snapshot) : slot;
+      bySlot.set(to, [...(bySlot.get(to) ?? []), copy]);
+    }
+    for (const [to, group] of bySlot) {
+      const held = await target.record(to);
+      // Among copies that may, one that names what it was built on before an old build's; then the last made.
+      const best = group.filter((c) => follows(c, held))
+        .sort((a, b) => (b.meta.base ? 1 : 0) - (a.meta.base ? 1 : 0) || b.meta.savedAt - a.meta.savedAt)[0];
+      if (best) {
+        const { base: _base, ...meta } = best.meta;
+        const was = held ? saveIdentity(held.meta) : null;
+        await target.putRecord(to, { version: SAVE_VERSION, userId: '', slot: to, meta, snapshot: best.snapshot },
+          (now) => (now ? saveIdentity(now.meta) : null) === was);
+        adopted = true;
+      }
+      for (const copy of group) await copy.forget();
+    }
+  } catch (err) {
+    // Kept for the next start: IndexedDB may only be busy, or another tab got there first.
+    console.warn('Could not keep the save made on leaving:', err);
+    await thin(copies);
+  }
+  return adopted;
 }
