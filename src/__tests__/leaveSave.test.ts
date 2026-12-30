@@ -157,4 +157,82 @@ describe('the save made on leaving', () => {
     expect(await manager.leaveRecords()).toHaveLength(1);
     warn.mockRestore();
   });
+
+  describe('a closed tab\'s city that can no longer go back', () => {
+    /** Tab 1 is left with play it never saved (up to tick 500); then tab 2 saves. */
+    const stranded = async (laterTick: number) => {
+      const store = new MemoryStore(), ls = new MemoryStorage();
+      const a = await tab(store, ls, 1); await a.save();
+      const b = await tab(store, ls, 2);
+      road(a.world, 10); a.world.tick = 500;
+      a.leave();
+      await settle();
+      b.world.tick = laterTick;
+      await b.save();
+      return { store, ls };
+    };
+    const boot = async (store: MemoryStore, ls: MemoryStorage) => {
+      const told = vi.fn();
+      await adoptLeaveSave(asStorage(ls), new SaveManager(store), AUTOSAVE_SLOT, { name: 'Closed', told });
+      return told;
+    };
+
+    it('is kept in the first free slot, and said so', async () => {
+      const { store, ls } = await stranded(100);
+      const told = await boot(store, ls);
+      expect(told).toHaveBeenCalledExactlyOnceWith(1);
+      expect(store.records.get(1)?.meta.name).toBe('Closed');
+      expect(store.records.get(1)?.snapshot.tick).toBe(500);
+      expect(store.records.get(AUTOSAVE_SLOT)?.snapshot.tick).toBe(100);
+      expect(ls.items.size).toBe(0);
+    });
+
+    it('waits, without overwriting anything, while every slot is full', async () => {
+      const { store, ls } = await stranded(100);
+      const manager = new SaveManager(store);
+      for (let slot = 1; slot <= 5; slot++) await manager.saveGame(city(), slot, `Mine ${slot}`, null);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null);
+      expect(store.records.get(1)?.meta.name).toBe('Mine 1');
+      store.records.delete(3);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(3);
+      expect(store.records.get(3)?.snapshot.tick).toBe(500);
+    });
+
+    it('keeps waiting when the saved city has played past it before a slot is freed (CITY-ONCALL, #1194)', async () => {
+      const { store, ls } = await stranded(100);
+      const manager = new SaveManager(store);
+      for (let slot = 1; slot <= 5; slot++) await manager.saveGame(city(), slot, `Mine ${slot}`, null);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null);
+      const later = await tab(store, ls, 3);
+      later.world.tick = 900;
+      await later.save();
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(null);
+      store.records.delete(3);
+      expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(3);
+      expect(store.records.get(3)?.snapshot.tick).toBe(500);
+      expect(store.records.get(3)?.meta.waiting).toBeUndefined();
+      expect(ls.items.size).toBe(0);
+      expect(await manager.leaveRecords()).toHaveLength(0);
+    });
+
+    it('two closed tabs waiting: one slot at a time, neither forgotten', async () => {
+      const store = new MemoryStore(), ls = new MemoryStorage();
+      const a = await tab(store, ls, 1); await a.save();
+      const b = await tab(store, ls, 2), c = await tab(store, ls, 3);
+      a.world.tick = 500; a.leave();
+      b.world.tick = 700; await new Promise((r) => setTimeout(r, 5)); b.leave();
+      await settle();
+      c.world.tick = 100; await c.save();
+      for (const taken of [1, 2]) expect(await boot(store, ls)).toHaveBeenCalledExactlyOnceWith(taken);
+      expect([1, 2].map((n) => store.records.get(n)?.snapshot.tick)).toEqual([700, 500]);
+      expect(await boot(store, ls)).not.toHaveBeenCalled();
+    });
+
+    it('says nothing of a copy the saved city has since gone past', async () => {
+      const { store, ls } = await stranded(900);
+      expect(await boot(store, ls)).not.toHaveBeenCalled();
+      expect(store.records.has(1)).toBe(false);
+      expect(ls.items.size).toBe(0);
+    });
+  });
 });

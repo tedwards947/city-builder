@@ -60,7 +60,7 @@ import { SaveConflictError, SAVE_VERSION } from './persistence/SaveFormat';
 import { OtherTabNotice } from './ui/OtherTabNotice';
 import { askBeforeLeaving } from './persistence/leavePrompt';
 import { isPractice, slotFor, inPractice, setInPractice } from './persistence/practice';
-import { PRACTICE_SLOT } from './persistence/slots';
+import { PLAYER_SLOTS, PRACTICE_SLOT } from './persistence/slots';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
 import { crossingFrom, freewayLockAt, lockedMouthBeside } from './sim/connections';
@@ -507,7 +507,7 @@ async function copyKept(slot: number): Promise<void> {
 async function keepCopy(): Promise<void> {
   try {
     const used = new Set((await manager.listSlots()).map((s) => s.slot));
-    const free = [1, 2, 3, 4, 5].find((n) => !used.has(n));
+    const free = PLAYER_SLOTS.find((n) => !used.has(n));
     if (free === undefined) {
       otherTabNotice.close();
       saveLoadPanel.showSave();
@@ -2323,7 +2323,11 @@ async function loadShowcase(): Promise<{ world: World; text: string } | null> {
 async function boot(): Promise<void> {
   let saved: World | null = null;
   try {
-    await adoptLeaveSave(titleStore, manager, AUTOSAVE_SLOT);   // a refresh's save that IndexedDB did not get to
+    await adoptLeaveSave(titleStore, manager, AUTOSAVE_SLOT, { name: t('ui.otherTab.rescuedName'), told: (slot) => {
+      const notice = () => toastPanel.showToast(t('ui.otherTab.rescuedTitle'),
+        slot === null ? t('ui.otherTab.rescueNoRoom') : t('ui.otherTab.rescued', { n: slot }), 'alert');
+      if (titleUp) afterTitle.push(notice); else notice();
+    } });   // a refresh's save that IndexedDB did not get to
     saved = await manager.loadGame(AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT);
     // The view on leaving, if it was kept for this very autosave, is newer than the one inside it.
     const savedAt = saved ? manager.savedAtOf(saved, AUTOSAVE_SLOT) : null;
