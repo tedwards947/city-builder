@@ -40,7 +40,7 @@ function atlas(px: number): { canvas: HTMLCanvasElement; cell: number; size: num
 }
 
 /** One person, feet at (0, 0), `h` tall. `head`: 0 east, 1 south, 2 west, 3 north. */
-function person(c: Ctx, h: number, look: number, head: number, step: number): void {
+export function person(c: Ctx, h: number, look: number, head: number, step: number): void {
   const pick = <T,>(a: readonly T[], n: number): T => a[Math.floor(hash01(look * 17 + n) * a.length)];
   const skin = pick(SKIN, 1), hair = pick(HAIR, 2), top = TOP[look % TOP.length], legs = pick(LEGS, 4), child = look % 12 === 7, skirt = look % 5 === 2, hat = look % 8 === 3, bag = look % 6 === 1, dog = look === 9 || look === 20, pram = look === 14;
   if (child) h *= 0.72;
