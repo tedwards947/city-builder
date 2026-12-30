@@ -36,6 +36,7 @@ localizeHTML();
 import { CommandHistory } from './commands/CommandHistory';
 import { reduceAnimation, setReduceAnimation, SAVER_FPS } from './render/ambient';
 import { advanceDaylight, daylight, dayNight, setDayNight, enableDaylight } from './render/daylight';
+import { eveningTime } from './render/nightClock';
 import { mountDaylightDebug } from './ui/daylightDebug';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
@@ -1695,7 +1696,8 @@ if (DEBUG) mountDaylightDebug(() => { governor.poke(performance.now()); wakeLoop
 /** The light in steps fine enough not to be seen: a map at rest is drawn again only when it has moved one. */
 function lightStep(): number {
   const { dark, warm } = daylight();
-  return Math.round(dark * 64) * 100 + Math.round(warm * 32);
+  // At night the windows still go on and off, a few every second and a half (render/nightLights.ts).
+  return (dark > 0 ? Math.floor(eveningTime() / 1.5) * 10000 : 0) + Math.round(dark * 64) * 100 + Math.round(warm * 32);
 }
 governor.on = new URLSearchParams(location.search).get('fps') !== '60';   // `?fps=60`: a draw on every frame, as before
 // Anything the player does: draw at the live rate for a moment.
