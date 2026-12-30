@@ -21,10 +21,6 @@ import { ROAD_WIDTH } from './roads';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** How much bunting: 1 a string on each tile, 2 a good deal more. */
-let lots: 1 | 2 = 1;
-export const setBunting = (n: 1 | 2): void => { lots = n; stills.clear(); };
-
 /** The cruise as it stands this frame. */
 export interface CruiseDay {
   course: Course;
@@ -140,12 +136,11 @@ function onRoad(t: CourseTile, x: number, y: number): boolean {
   });
 }
 
-/** The bunting on a straight tile: over a street that runs up the map; along the far pavement of one that runs across. */
+/** The bunting on a straight tile: over a street that runs up the map; along the far pavement of one that runs across, clear of the cars. */
 function strings(c: Ctx, t: CourseTile, T: number): void {
-  const hw = ROAD_WIDTH[t.cls]! / 2 + 0.03, over = (f: number): void => pennants(c, courseAt(t.from, t.to, f, hw), courseAt(t.from, t.to, f, -hw), T), clear = t.arms.every((a) => a === ROAD_NONE);
-  if (t.to % 2 === 0) { if (clear) for (const f of lots === 2 ? [0.25, 0.75] : [0.5]) over(f); return; }
-  if (t.arms[0] === ROAD_NONE) pennants(c, { x: 0, y: 0.5 - hw }, { x: 1, y: 0.5 - hw }, T);
-  if (lots === 2) { if (t.arms[2] === ROAD_NONE) pennants(c, { x: 0, y: 0.5 + hw + 0.04 }, { x: 1, y: 0.5 + hw + 0.04 }, T); if (clear) over(0.5); }
+  const hw = ROAD_WIDTH[t.cls]! / 2 + 0.03;
+  if (t.to % 2 === 0) { if (t.arms.every((a) => a === ROAD_NONE)) pennants(c, courseAt(t.from, t.to, 0.5, hw), courseAt(t.from, t.to, 0.5, -hw), T); }
+  else if (t.arms[0] === ROAD_NONE) pennants(c, { x: 0, y: 0.5 - hw }, { x: 1, y: 0.5 - hw }, T);
 }
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
