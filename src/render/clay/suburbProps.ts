@@ -17,7 +17,7 @@ import type { TreeName } from './lotDressing';
 import { paintOver, type Painter } from './propKit';
 import { feelDesigns, feelLookAt } from './feelLook';
 import { bareLawn, houseScale } from './houseScale';
-import { doorAt, drawWideHouse, HOUSE_KIND, housesReady, standOf } from './wideHouses';
+import { doorAt, drawWideHouse, HOUSE_KIND, housesReady, standOf, wideHousePanes } from './wideHouses';
 
 export type GardenStep = 1 | 2 | 3;
 /** Gardens per house and step. */
@@ -58,11 +58,16 @@ const paintGarden = (house: ClaySprite, step: GardenStep, v: number): ClaySprite
 
 /** How far down the lot the front wall stands. */
 const FOOT = 0.668;
-/** The wide houses stand in for the painted ones once those are down to two thirds. */
-const wide = (): boolean => houseScale() < 0.75;
+/** Suburb houses are the wide ones, at two thirds, wherever houses are drawn to scale; other level-1 homes keep the older ones at houseScale(). */
+const wide = (): boolean => houseScale() < 1;
 export function paintWide(house: ClaySprite, step: GardenStep, v: number): ClaySprite | null {
   const lawn = housesReady() ? bareLawn() : null;
   return lawn && paintOver({ ...lawn, id: house.id }, `wide-${step}-${v}`, lawn.image, (g) => { drawWideHouse(g, HOUSE_KIND[house.id], step, v); dressWide(g, house.id, step, v); });
+}
+/** The window panes of the wide house drawn on tile `i` for `clay`, for the night lights: x, y, w, h in tiles from the lot's top-left corner; null where another house stands (windows.ts has its panes). */
+export function wideLotPanes(world: World, i: number, clay: Pick<ClaySprite, 'id'>): ReturnType<typeof wideHousePanes> | null {
+  const step = hasGarden(clay.id) && wide() && housesReady() ? gardenStep(world, i) : 0;
+  return step ? wideHousePanes(HOUSE_KIND[clay.id], step, variantOf(i)) : null;
 }
 /** What a lot with a wide house has: a low house leaves a back yard, a high one a garden beside and before it. */
 function yardOf(id: string, step: GardenStep, v: number): { s: ReturnType<typeof standOf>; thing: { kind: 'pool' | 'patio' | 'trampoline' | 'beds' | 'grill' | null; x: number; y: number } } {
