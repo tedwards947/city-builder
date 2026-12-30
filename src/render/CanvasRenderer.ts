@@ -643,6 +643,8 @@ export class CanvasRenderer {
     // `window.__liveStructures = true` (debug, for comparing and measuring) draws them per tile as before.
     const structured = ts <= STRUCTURE_MAX_TILE && !(globalThis as { __liveStructures?: boolean }).__liveStructures;
     const cols = world.grid.chunkCols;
+    // ?debug=true: buildings that suit a place's feel. At every zoom: close up they are drawn per tile, not from the cache.
+    updateFeelLooks(world, (id) => this.structures.markStale(id));
     if (structured) {
       const epoch = clayArtEpoch() * 4 + wildTreesEpoch();
       if (epoch !== this._structureEpoch || this._lowBuildings !== this._structureLow) {
@@ -651,7 +653,6 @@ export class CanvasRenderer {
         for (let id = 0; id < cols * world.grid.chunkRows; id++) this.structures.markStale(id);
       }
       this._updateFadedLots(world);
-      updateFeelLooks(world, (id) => this.structures.markStale(id));   // ?debug=true: buildings that suit a place's feel
       this.structures.update(world, bounds, camera.zoom, now);
       this.structures.draw(ctx, world, camera, bounds);
     }

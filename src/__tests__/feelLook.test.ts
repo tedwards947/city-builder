@@ -67,6 +67,21 @@ describe('designs by feel', () => {
     expect(feelLookVersion(w)).toBe(changed);          // and then holds
   });
 
+  it('a rebuilt lot chooses at once; a merged lot has no look', () => {
+    const w = block(0), L = w.layers;
+    updateFeelLooks(w, () => {});
+    paintFeel(w, NIGHT);
+    const lots = Array.from(L.devLevel.keys()).filter((i) => L.devLevel[i] === 3);
+    for (const i of lots.slice(0, 400)) L.devLevel[i] = 2;
+    days(w, 2);
+    const shops = lots.slice(0, 400).filter((i) => L.zone[i] === ZONE_C);
+    expect(shops.filter((i) => feelLookAt(w, i)).length / shops.length).toBeGreaterThan(0.6);
+    expect(lots.slice(400).some((i) => feelLookAt(w, i))).toBe(false);
+    for (const i of shops) L.lot[i] = 1;
+    days(w, 2);
+    expect(shops.some((i) => feelLookAt(w, i))).toBe(false);
+  });
+
   it('the edge of a feel is mixed', () => {
     const w = block(0);
     paintFeel(w, HIP, true);                           // the west half, up to x = 32

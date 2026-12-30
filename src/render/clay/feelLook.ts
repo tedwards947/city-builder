@@ -8,7 +8,7 @@
 //   Edges        A lot goes by the feel at a fixed spot up to half a patch away from it, so an edge is ragged and mixes.
 //   No flicker   A lot changes only after the place has wanted the same thing for HOLD_DAYS running, and a lot already in
 //                a look leaves it later than it came. Lots wait different times, so a street turns building by building.
-//                A city just loaded, and a lot just built, take their look at once.
+//                A city just loaded, and a lot just built or rebuilt, take their look at once.
 //   Levels       Only designs of the lot's own level, so a building never looks bigger or smaller than it is. The one
 //                exception: a suburb's nicer house (World.house, a level-2 home) is drawn as a house.
 
@@ -61,15 +61,18 @@ const KEEP = 0.12;
 interface State {
   /** Per tile: the feel the lot has taken on (an index into FEELS), 0 none; one it is waiting to take; the days it has waited. */
   look: Uint8Array; next: Uint8Array; days: Uint8Array;
-  /** 1: the lot was standing at the last check. */
+  /** What stood on the lot at the last check (`standing`), 0 nothing. */
   stood: Uint8Array;
   tick: number; version: number;
 }
 const states = new WeakMap<World, State>();
 
+/** A code for the building on a lot: when it changes the lot was rebuilt, and may choose again. */
+const standing = (world: World, i: number): number => 1 + world.layers.zone[i] * 16 + world.layers.devLevel[i] * 2 + (isNicerHouse(world, i) ? 1 : 0) + (world.layers.lot[i] ? 128 : 0);
+
 function designsAt(world: World, i: number, feel: number): readonly string[] | undefined {
   const L = world.layers, zone = L.zone[i], d = BY_FEEL[feel]?.designs;
-  if (!d || (zone !== ZONE_R && zone !== ZONE_C)) return undefined;
+  if (!d || L.lot[i] !== 0 || (zone !== ZONE_R && zone !== ZONE_C)) return undefined;   // merged lots and pairs keep their own art
   if (zone === ZONE_R && isNicerHouse(world, i) && d.house) return d.house;
   return d[`${zone === ZONE_R ? 'res' : 'com'}-${Math.min(3, L.devLevel[i])}`];
 }
@@ -106,13 +109,14 @@ export function updateFeelLooks(world: World, stale: (chunk: number) => void): v
     const i = zoned[k];
     if ((i & 7) % every !== t % every) continue;
     if (L.devLevel[i] === 0) { s.stood[i] = 0; s.look[i] = 0; s.next[i] = 0; s.days[i] = 0; continue; }
-    const want = wanted(world, i, map, s.look[i]);
-    if (want === s.look[i]) { s.next[i] = want; s.days[i] = 0; s.stood[i] = 1; continue; }
-    if (s.stood[i]) {
+    const want = wanted(world, i, map, s.look[i]), now = standing(world, i), same = s.stood[i] === now;
+    s.stood[i] = now;
+    if (want === s.look[i]) { s.next[i] = want; s.days[i] = 0; continue; }
+    if (same) {
       if (want !== s.next[i]) { s.next[i] = want; s.days[i] = 0; }
       if (++s.days[i] < HOLD_DAYS * (1 + lotDraw(i, 1004))) continue;
     }
-    s.look[i] = want; s.next[i] = want; s.days[i] = 0; s.stood[i] = 1; s.version++;
+    s.look[i] = want; s.next[i] = want; s.days[i] = 0; s.version++;
     const x = i % W;
     stale(Math.floor((i - x) / W / CHUNK_SIZE) * world.grid.chunkCols + Math.floor(x / CHUNK_SIZE));
   }
