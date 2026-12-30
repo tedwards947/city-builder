@@ -113,6 +113,10 @@ describe('neighbourhood change', () => {
     expect('peopleChange' in serialize(w)).toBe(false);
   });
 
+  it('reads Hipster and Post-gentrified where people.ts keeps them (feels 4 and 5)', () => {
+    expect([FEELS[4], FEELS[5]]).toEqual(['hipster', 'gentrified']);
+  });
+
   it('each place\'s quirk comes from where it is, between −1 and 1', () => {
     const a = [quirkOf(3, 4, 0), quirkOf(3, 4, 5), quirkOf(90, 2, 0)];
     expect([quirkOf(3, 4, 0), quirkOf(3, 4, 5), quirkOf(90, 2, 0)]).toEqual(a);
