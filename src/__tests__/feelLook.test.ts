@@ -82,6 +82,21 @@ describe('designs by feel', () => {
     expect(shops.some((i) => feelLookAt(w, i))).toBe(false);
   });
 
+  it('in a suburb every level 1 or 2 home is a detached house, the same one as it goes up', () => {
+    const w = block(FEELS.indexOf('suburb')), L = w.layers, homes = Array.from(L.zone.keys()).filter((i) => L.zone[i] === ZONE_R);
+    const base = (i: number): string => { const d = feelDesigns(w, i)!; return d[L.visualVariant[i] % d.length].replace(/-(wealthy|green)$/, ''); };
+    const at = (level: number, nicer: number): string[] => {
+      for (const i of homes) { L.devLevel[i] = level; w.house[i] = nicer; }
+      days(w, 2);
+      return homes.map((i) => { expect(feelLookAt(w, i)).toBe('suburb'); return base(i); });
+    };
+    const one = at(1, 0);
+    expect(new Set(one).size).toBe(5);
+    expect(one.every((id) => /^res-1(-[b-e])?$/.test(id))).toBe(true);
+    expect(at(2, 0)).toEqual(one);
+    expect(at(2, 1)).toEqual(one);
+  });
+
   it('the edge of a feel is mixed', () => {
     const w = block(0);
     paintFeel(w, HIP, true);                           // the west half, up to x = 32

@@ -16,7 +16,6 @@ import { CHUNK_SIZE } from '../sim/Grid';
 import { BUILDING_NONE, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, ROAD_NONE, VEG_NONE, ZONE_NONE } from '../sim/constants';
 import { isLargeBuilding } from '../sim/buildingShapes';
 import { lotShape } from '../sim/lots';
-import { suburbsOn, isNicerHouse } from '../sim/suburbs';
 import { pickClaySprite, drawClaySprite, clayArtEpoch, lotVibe, LOOK_NO_POWER, type ClaySprite, type ClayVibe } from './clay/ClaySprites';
 import { drawWildTrees, wildDensity, wildVariant, wildTreesEpoch } from './clay/wildTrees';
 import { pairSprite, drawBigLot, drawPairLot, MAX_LOT_RISE } from './clay/bigLots';
@@ -70,7 +69,7 @@ export function tileSprite(world: World, i: number): TileSprite | null {
   vibe.green = (L.vibeGreen[i] - 128) / 128;
   vibe.planned = (L.vibePlanned[i] - 128) / 128;
   const abandoned = L.abandoned[i] !== 0, dev = L.devLevel[i], variant = L.visualVariant[i];
-  const clay = pickClaySprite(zone, building, dev, vibe, abandoned, variant, i, suburbsOn() && isNicerHouse(world, i), feelDesigns(world, i));
+  const clay = pickClaySprite(zone, building, dev, vibe, abandoned, variant, i, feelDesigns(world, i));
   if (!clay) return null;
   const look = building === BUILDING_NONE && !abandoned && L.power[i] === 0 ? LOOK_NO_POWER : 0;
   let tint: string | null = null;
