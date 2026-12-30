@@ -1,0 +1,69 @@
+// Throwaway, like mock.ts.txt. To run it: copy to src/__tests__/zzpeople.test.ts, run that one test, then delete it.
+// Exports each 4×4 patch's fixed surroundings for the stand-alone neighbourhood-change study.
+// Built on the PM's mock (docs/people-mock/mock.ts.txt): same distances and boxes, raw values out, no shares.
+import { it } from 'vitest';
+import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { loadCityText, startCity } from '../bench/harness';
+import { freshWorld, startSim } from '../balance/world';
+import { Recorder } from '../balance/recorder';
+import { Town, serveLacking, SERVICE_KINDS, ZONE_R, ZONE_C, ZONE_I } from '../balance/town';
+import { BALANCE } from '../data/balance';
+
+const OUT = '/tmp/people/';
+mkdirSync(OUT, { recursive: true });
+
+function grown(zoneOf: ((cx: number, cy: number) => number | null) | undefined, days: number, seed: number) {
+  const w = freshWorld(128, seed); w.budget.money = 1e8;
+  const sim = startSim(w); const rec = new Recorder(w);
+  const town = new Town(sim, rec, zoneOf ? { zoneOf } : {});
+  for (let d = 0; d < days; d++) {
+    town.utilities(); town.buildCell();
+    if (d % 10 === 0 && w.stats.population > 200) for (const k of SERVICE_KINDS) serveLacking(sim, rec, k);
+    for (let k = 0; k < BALANCE.ticksPerDay; k++) { sim.tick(1); rec.afterTick(); }
+  }
+  for (let k = 0; k < 80; k++) sim.tick(1);
+  return w;
+}
+
+const CITIES: [string, () => any][] = [
+  ['golden1', () => { const w = loadCityText(readFileSync('cities/golden-1.citysave.json', 'utf8')); startCity(w).tick(480); return w; }],
+  ['smaller', () => { const w = loadCityText(readFileSync('cities/smallercity.citysave.json', 'utf8')); startCity(w).tick(480); return w; }],
+  ['gen40k', () => { const w = loadCityText(readFileSync('cities/gen-s1-t40000.citysave.json', 'utf8')); startCity(w).tick(480); return w; }],
+  ['suburb30k', () => { const w = loadCityText(readFileSync('cities/gen-suburban-s2-t30000.citysave.json', 'utf8')); startCity(w).tick(480); return w; }],
+  ['labGrid', () => grown(undefined, 270, 7)],
+  ['labStrips', () => grown((cx, cy) => (cy >= 13 ? ZONE_I : cy % 3 === 2 ? ZONE_C : ZONE_R), 270, 8)],
+  ['labNoInd', () => grown((cx, cy) => ((cx + cy) % 4 === 0 ? ZONE_C : ZONE_R), 270, 9)],
+  ['labSmall', () => grown(undefined, 45, 10)],
+];
+
+for (const [name, make] of CITIES) it(name, () => {
+  const w: any = make();
+  const L = w.layers, W = w.grid.width, H = w.grid.height, N = W * H;
+  const dist = (is: (i: number) => boolean) => { const d = new Float32Array(N).fill(999); for (let i = 0; i < N; i++) if (is(i)) d[i] = 0; const R = 1.41;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (x) d[i] = Math.min(d[i], d[i - 1] + 1); if (y) { d[i] = Math.min(d[i], d[i - W] + 1); if (x) d[i] = Math.min(d[i], d[i - W - 1] + R); if (x < W - 1) d[i] = Math.min(d[i], d[i - W + 1] + R); } }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; if (x < W - 1) d[i] = Math.min(d[i], d[i + 1] + 1); if (y < H - 1) { d[i] = Math.min(d[i], d[i + W] + 1); if (x < W - 1) d[i] = Math.min(d[i], d[i + W + 1] + R); if (x) d[i] = Math.min(d[i], d[i + W - 1] + R); } } return d; };
+  const dev = (i: number, z: number) => L.zone[i] === z && L.devLevel[i] > 0 && !L.abandoned[i];
+  const B = (...k: number[]) => (i: number) => k.includes(L.building[i]);
+  const dUni = dist(B(32)), dInd = dist(i => dev(i, 3)), dWater = dist(i => L.terrain[i] === 1), dPark = dist(B(19, 20, 24, 25)), dStn = dist(B(14, 15, 18, 33, 38)), dFree = dist(i => L.freeway[i] !== 0), dVenue = dist(B(22, 101, 105, 106, 110));
+  const LM = (i: number) => (L.building[i] >= 39 && L.building[i] <= 48) || [22, 101, 104, 105, 106, 109, 110].includes(L.building[i]); const dLm = dist(LM), dBeach = dist(B(20, 25));
+  const box = (v: (i: number) => number, R: number) => { const s = new Float64Array((W + 1) * (H + 1)); for (let y = 0; y < H; y++) { let r = 0; for (let x = 0; x < W; x++) { r += v(y * W + x); s[(y + 1) * (W + 1) + x + 1] = s[y * (W + 1) + x + 1] + r; } }
+    return (x: number, y: number) => { const a = Math.max(0, x - R), b = Math.max(0, y - R), e = Math.min(W, x + R + 1), g = Math.min(H, y + R + 1); return s[g * (W + 1) + e] - s[b * (W + 1) + e] - s[g * (W + 1) + a] + s[b * (W + 1) + a]; }; };
+  const shops = box(i => dev(i, 2) ? 1 : 0, 7), homes = box(i => dev(i, 1) ? 1 : 0, 7), tower = box(i => (dev(i, 1) || dev(i, 2)) && L.devLevel[i] === 4 ? 1 : 0, 6), lv = box(i => dev(i, 1) ? L.landValue[i] : 0, 3), h3 = box(i => dev(i, 1) ? 1 : 0, 3), cong = box(i => L.roadClass[i] ? L.congestion[i] : 0, 4), rds = box(i => L.roadClass[i] ? 1 : 0, 4), ctow = box(i => dev(i, 2) && L.devLevel[i] === 4 ? 1 : 0, 9), green = box(i => L.vegetation[i] || B(8, 19, 20, 24)(i) ? 1 : 0, 6);
+  const openB = box(i => L.terrain[i] !== 1 && !L.roadClass[i] && !L.freeway[i] && (!L.building[i] || [8, 19, 20, 24].includes(L.building[i])) && !(L.zone[i] && L.devLevel[i]) ? 1 : 0, 5), landB = box(i => L.terrain[i] !== 1 && !L.roadClass[i] ? 1 : 0, 5);
+  const P = 4, cols = W / P, rows = H / P; const patches: any[] = [];
+  for (let py = 0; py < rows; py++) for (let px = 0; px < cols; px++) {
+    let pop = 0; const z = [0, 0, 0, 0]; let b = 0;
+    for (let y = py * P; y < py * P + P; y++) for (let x = px * P; x < px * P + P; x++) { const i = y * W + x; if (dev(i, 1)) pop += L.devLevel[i] === 4 ? 5 : L.devLevel[i]; for (const k of [1, 2, 3]) if (dev(i, k)) { z[k]++; b++; } }
+    if (b < 3) continue;
+    const x = px * P + 2, y = py * P + 2, i = y * W + x; const s = shops(x, y), h = homes(x, y);
+    const e = (d: Float32Array, r: number) => Math.exp(-d[i] / r);
+    const tour = Math.min(1, 1.0 * e(dLm, 7) + 0.45 * e(dBeach, 5) + 0.35 * e(dWater, 4) * (s / (s + h + 1)) * 2 + 0.25 * (s / (s + h + 1)) * e(dStn, 4));
+    const r2 = (v: number) => +v.toFixed(3);
+    patches.push({ px, py, pop, homes: z[1], shopsT: z[2], indT: z[3],
+      lv: r2(h3(x, y) ? lv(x, y) / h3(x, y) : 0), shop: r2(s / (s + h + 1)), tow: tower(x, y), jam: r2(cong(x, y) / Math.max(1, rds(x, y))), green: green(x, y), ctow: ctow(x, y),
+      space: r2(openB(x, y) / Math.max(1, landB(x, y))), dUni: dUni[i], dInd: dInd[i], dWater: dWater[i], dPark: dPark[i], dStn: dStn[i], dFree: dFree[i], dVenue: dVenue[i], tour: r2(tour) });
+  }
+  const base = new Array(N); for (let i = 0; i < N; i++) base[i] = L.terrain[i] === 1 ? '~' : L.freeway[i] ? 'F' : L.roadClass[i] ? 'r' : dev(i, 3) ? 'i' : dev(i, 2) ? 'c' : dev(i, 1) ? 'h' : L.building[i] === 32 ? 'U' : [8, 19, 20, 24].includes(L.building[i]) ? 'p' : [14, 15, 18, 33, 38].includes(L.building[i]) ? 's' : L.building[i] ? 'b' : '.';
+  writeFileSync(OUT + name + '.json', JSON.stringify({ name, W, H, cols, rows, pop: Math.round(w.stats.population), base: base.join(''), patches }));
+  console.log(name, 'pop', Math.round(w.stats.population), 'patches', patches.length, 'with homes', patches.filter(p => p.pop >= 4).length);
+}, 900000);
