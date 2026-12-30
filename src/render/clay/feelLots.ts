@@ -120,7 +120,7 @@ function noticeboard(p: Painter, x: number, y: number, v: number): void {
 }
 
 // ---- lots ----
-/** Flat roofs that take a glass floor: where its front wall stands, and how deep it is (sprite px). */
+/** Flat roofs that take a glass floor (levels 1 and 2; level 3 has painted ones, com-3-loft and res-3-loft) or a chimney: where its front wall stands, and how deep it is (sprite px). */
 const GLASS: Record<string, readonly [Box, number]> = { 'com-3-i': [[44, 21, 86, 33], 13], 'com-2-c': [[34, 35, 94, 47], 11], 'res-3-b': [[44, 25, 85, 36], 12], 'com-1-b': [[42, 41, 86, 53], 13] };
 const WALL: Record<string, Box> = { 'com-3-i': [38, 38, 90, 88], 'com-2-c': [29, 50, 99, 80], 'res-3-b': [39, 42, 88, 90] };
 
@@ -171,7 +171,7 @@ export function dressLot(p: Painter, s: ClaySprite, feel: LotFeel, v: number, bu
     const roof = GLASS[s.id], wall = WALL[s.id];
     if (building && wall) scaffold(p, s, wall);
     if (building) crane(p, 0.9, 0.86);
-    if (roof && !(building && v % 2)) glassFloor(p, s, roof[0], roof[1]);
+    if (roof && !s.id.includes('-3') && !(building && v % 2)) glassFloor(p, s, roof[0], roof[1]);
     if (roof && v % 2 === 0) stack(p, s, roof[0][0] + 1, roof[0][3] + 1, 34);
     if (!building && s.id === 'com-3-i') {
       oldWall(p, s, v, 39, 89, 41, 73, [57, 71]);

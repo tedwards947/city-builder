@@ -21,7 +21,9 @@ import { lotDraw } from '../../sim/lotLook';
 import { BALANCE } from '../../data/balance';
 import { CHUNK_SIZE } from '../../sim/Grid';
 
-const STRONG = 0.75, QUIET = 0.35;
+const STRONG = 0.75;
+/** A tourist strip is its stalls and hotels: too few shops and nothing reads from far out. */
+const STREET = 0.6;
 interface Look { share: number; designs: Readonly<Record<string, readonly string[]>> }
 
 const DETACHED = ['res-1', 'res-1-b', 'res-1-c', 'res-1-d', 'res-1-e'];
@@ -50,16 +52,16 @@ const LOOKS: Partial<Record<Feel, Look>> = {
   } },
   // The hipster street ten years on: mostly the same brick buildings (twice, so most lots draw them), and a new one among them.
   gentrified: { share: STRONG, designs: {
-    'res-3': ['res-3-b', 'res-3-b', 'res-3-c'],
+    'res-3': ['res-3-loft', 'res-3-loft', 'res-3-b'],
     'com-1': ['com-1-b'],
     'com-2': ['com-2-c'],
-    'com-3': ['com-3-i', 'com-3-i', 'com-3-f'],
+    'com-3': ['com-3-loft', 'com-3-loft', 'com-3-i'],
   } },
-  college: { share: QUIET, designs: {
-    'res-3': ['res-3-b', 'res-3-g'],
+  college: { share: STREET, designs: {
+    'res-3': ['res-3-college', 'res-3-college', 'res-3-b'],
     'com-1': ['com-1-b', 'com-1-e'],
     'com-2': ['com-2-e', 'com-2-c'],
-    'com-3': ['com-3', 'com-3-communal'],
+    'com-3': ['com-3-college', 'com-3-college', 'com-3', 'com-3-communal'],
   } },
   // Always detached houses (owner, 2026-12-30: no terraces or blocks in a suburb), at levels 1 and 2 and for a nicer house
   // alike, so a lot keeps the same house as it goes up. The garden painted round it shows how nice it is.
@@ -69,16 +71,16 @@ const LOOKS: Partial<Record<Feel, Look>> = {
     house: DETACHED,
     'com-1': ['com-1-b', 'com-1-c'],
   } },
-  food: { share: QUIET, designs: {
-    'res-3': ['res-3-g', 'res-3-d', 'res-3-f-communal'],
-    'com-1': ['com-1-b', 'com-1-c', 'com-1-c-green', 'com-1-e', 'com-1-e-communal', 'com-1-communal'],
-    'com-2': ['com-2-b', 'com-2-communal', 'com-2-e-communal'],
-    'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-j-communal', 'com-3-communal'],
+  // Mostly the same shops as anywhere, and three kinds of hotel (tourProps.ts HOTELS).
+  tourist: { share: STREET, designs: {
+    'com-1': ['com-1-b', 'com-1-c', 'com-1-e'],
+    'com-2': ['com-2-b', 'com-2-c', 'com-2-e'],
+    'com-3': ['com-3', 'com-3-d', 'com-3-j', 'com-3-e', 'com-3-c', 'com-3-g', 'com-3-c-wealthy'],
   } },
 };
-const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb'), NIGHTLIFE = FEELS.indexOf('nightlife'), HIPSTER = FEELS.indexOf('hipster');
+const BY_FEEL = FEELS.map((f) => LOOKS[f]), SUBURB = FEELS.indexOf('suburb'), NIGHTLIFE = FEELS.indexOf('nightlife'), HIPSTER = FEELS.indexOf('hipster'), TOURIST = FEELS.indexOf('tourist');
 /** Feels a merged shop's front can take. */
-const FRONTS = new Set([NIGHTLIFE, HIPSTER, FEELS.indexOf('bougie'), FEELS.indexOf('gentrified')]);
+const FRONTS = new Set([NIGHTLIFE, HIPSTER, FEELS.indexOf('bougie'), FEELS.indexOf('gentrified'), TOURIST]);
 
 /** The most of a street that may share `n` designs: 1 → 30%, 2 → 50%, 3 → 70%. */
 const roomFor = (n: number): number => 0.1 + 0.2 * n;
@@ -114,7 +116,7 @@ function wanted(world: World, i: number, map: NonNullable<ReturnType<typeof peop
   if (L.lot[i] !== 0) {
     if (L.zone[i] !== ZONE_C) return 0;
     const q = Math.floor(y / S) * map.cols + Math.floor(x / S), f = map.feel[q];
-    return FRONTS.has(f) && lotDraw(i, 1003) < STRONG * (0.6 + 0.4 * map.strength[q] / 255) + (f === now ? KEEP : 0) ? f : 0;
+    return FRONTS.has(f) && lotDraw(i, 1003) < (f === TOURIST ? STREET : STRONG) * (0.6 + 0.4 * map.strength[q] / 255) + (f === now ? KEEP : 0) ? f : 0;
   }
   const house = L.zone[i] === ZONE_R && L.devLevel[i] <= 2 && L.lot[i] === 0;
   if (house && (isNicerHouse(world, i) || map.feel[Math.floor(y / S) * map.cols + Math.floor(x / S)] === SUBURB)) return SUBURB;
