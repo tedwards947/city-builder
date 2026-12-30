@@ -84,7 +84,8 @@ import { drawFinishDrag } from './clay/marathonDrag';
 import { drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
 import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
-import { drawWalkers, walkersShow } from './walkers';
+import { drawPerson, drawWalkers, walkersShow } from './walkers';
+import { gardenPeople, withGarden } from './clay/suburbProps';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
 import { ambientClock, ambientMoves } from './ambient';
@@ -764,7 +765,7 @@ export class CanvasRenderer {
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
         // In a cached chunk the sprite is already on screen: it is only picked to be put back over track or a freeway behind it.
-        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, feelDesigns(world, i));
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : withGarden(world, i, pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, feelDesigns(world, i)));
         if (cached && !big && !merged && building === BUILDING_NONE && zone !== ZONE_NONE && dev > 0) markerQueue.push(i, sxi, syi);
 
         if (clay && cached) {
@@ -786,6 +787,12 @@ export class CanvasRenderer {
               ctx.fillStyle = tint;
               ctx.fillRect(sxi, syi, clayTile, clayTile);
             }
+          }
+          // Someone out in a suburb garden (clay/suburbProps.ts); the child on the trampoline keeps jumping.
+          if (people && fireV === 0) for (const g of gardenPeople(world, i)) {
+            const jump = g.pose === 'bounce' ? 0.03 + 0.055 * Math.abs(Math.sin(this._ambientSec * 3.2 + i)) : 0;
+            drawPerson(ctx, i + g.x * 100, g.child, g.head, sxi + g.x * ts, syi + (g.y - jump) * ts, ts, dpr, g.pose === 'sit');
+            if (jump && this._speed > 0) noteMotion(MOTION_FPS);
           }
           if (!isAbandoned && fireV === 0 && ts >= 10) collectClayEffects(clay, sxi, syi, clayTile, i, clayEffects);
           // The plot also hides the chunk layer's crime / sickness / death markers:

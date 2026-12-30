@@ -411,6 +411,9 @@ export function beginTrafficFrame(tile: number, now: number): void {
   rebake.begin(tile, now);
 }
 
+/** A parked car's picture, nose down, at tile size `T` (centred on its canvas): for art that paints one into something else. */
+export const carPicture = (T: number, colour: number): HTMLCanvasElement => bakeCar(T, colour, 0, 1, false);
+
 function bakeCar(T: number, colourIdx: number, kind: CarKind, heading: number, braking: boolean): HTMLCanvasElement {
   const len = (kind === 2 ? TRUCK_LEN : kind === 1 ? 0.3 : 0.25) * T, wid = (kind === 2 ? 0.17 : 0.15) * T;
   const size = Math.ceil(len + T * 0.08);
