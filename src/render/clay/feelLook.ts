@@ -58,10 +58,10 @@ const LOOKS: Partial<Record<Feel, Look>> = {
   // The hipster street ten years on: mostly the same brick buildings (twice, so most lots draw them), and a new one among them.
   // The glass-topped ones are three lots in ten, never side by side (owner: "repetitive"); old brick, cafes and lofts between.
   gentrified: { share: STRONG, mix: true, designs: {
-    'res-3': ['res-3-loft', 'res-3-b', 'res-3-green', 'res-3-g', 'res-3-loft-b', 'res-3-communal', 'res-3-d', 'res-3-e', 'res-3-loft-c', 'res-3-c'],
+    'res-3': ['res-3-loft', 'res-3-b', 'res-3-terrace', 'res-3-g', 'res-3-loft-b', 'res-3-stack', 'res-3-communal', 'res-3-e', 'res-3-loft-c', 'res-3-green'],
     'com-1': ['com-1-b'],
     'com-2': ['com-2-c'],
-    'com-3': ['com-3-loft', 'com-3-i', 'com-3-green', 'com-3', 'com-3-loft-b', 'com-3-communal', 'com-3-b', 'com-3-j', 'com-3-loft-c', 'com-3-d'],
+    'com-3': ['com-3-loft', 'com-3-i', 'com-3-studio', 'com-3-communal', 'com-3-loft-b', 'com-3-gables', 'com-3-d', 'com-3-j', 'com-3-loft-c', 'com-3-green'],
   } },
   college: { share: QUIET, designs: {
     'res-3': ['res-3-b', 'res-3-g'],
