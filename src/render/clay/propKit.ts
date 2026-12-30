@@ -110,10 +110,10 @@ export class Painter {
   who(x: number, y: number, head: 0 | 1 | 2 | 3, look: number, when = y): void { this.at(when, () => { const c = this.c; c.save(); c.translate(x, y); person(c, H, GROWN[look % GROWN.length], head, look & 3); c.restore(); }); }
   /** Someone sitting: from the knees up. */
   sit(x: number, y: number, head: 0 | 1 | 2 | 3, look: number): void { this.at(y, () => { const c = this.c; c.save(); c.beginPath(); c.rect(x - 0.1, y - 0.2, 0.2, 0.182); c.clip(); c.translate(x, y + 0.022); person(c, H, GROWN[look % GROWN.length], head, 1); c.restore(); }); }
-  /** A cafe table with two people at it. */
-  table(x: number, y: number, chair: string, look: number): void {
+  /** A cafe table, with two people at it unless `busy` is false. */
+  table(x: number, y: number, chair: string, look: number, busy = true): void {
     this.at(y - 0.03, () => { for (const s of [-1, 1]) { this.rect(x + s * 0.062 - 0.016, y - 0.055, 0.032, 0.035, shade(chair)); this.rect(x + s * 0.062 - 0.016, y - 0.03, 0.032, 0.012, chair); } });
-    this.sit(x - 0.062, y - 0.022, 0, look); this.sit(x + 0.062, y - 0.021, 2, look + 4);
+    if (busy) { this.sit(x - 0.062, y - 0.022, 0, look); this.sit(x + 0.062, y - 0.021, 2, look + 4); }
     this.at(y, () => { this.disc(x + 0.02, y, 0.05, 'rgba(28,26,40,0.2)', 0.4); this.rect(x - 0.005, y - 0.045, 0.01, 0.045, '#5a5a60'); this.disc(x, y - 0.045, 0.036, '#cfc4b0', 0.62); this.disc(x, y - 0.049, 0.036, '#f1e8d6', 0.62); this.disc(x - 0.012, y - 0.054, 0.008, '#ffffff'); this.disc(x + 0.014, y - 0.05, 0.008, '#c8683e'); });
   }
   planter(x: number, y: number, w: number, col: string, s: number): void { this.at(y, () => { this.box(x, y, w, 0.045, 0.04, '#4a3426', col); const n = Math.max(2, Math.round(w / 0.035)); for (let i = 0; i < n; i++) { const q = x + (i + 0.5) * w / n; this.disc(q, y - 0.062, 0.026, i % 2 ? '#4f9a48' : '#64b054'); this.disc(q + 0.004, y - 0.074, 0.009, FLOWERS[(i + s) % 4]); } }); }
@@ -148,6 +148,24 @@ export class Painter {
     this.at(2, () => { for (const { x, y: q } of swagBulbs(x0, x1, y, n)) { this.disc(x, q, 0.0125, '#fff3c4'); this.disc(x, q, 0.0095, '#ffe08a'); } });
     this.at(1.9, () => { for (let i = 0; i < n; i++) { const a: number[] = []; for (let k = 0; k <= 12; k++) { const t = k / 12; a.push(x0 + d * (i + t), y - h + 0.18 * t * (1 - t)); } this.line(a, 'rgba(40,36,46,0.85)', 0.006); } });
   }
+  /** String lights big enough to see from further out: two runs on tall poles over a shop's front. `lit`: switched on. */
+  lights(x0: number, x1: number, y: number, cols: readonly string[], lit: boolean): void {
+    for (const x of [x0, x1]) this.at(y, () => this.rect(x - 0.009, y - LIGHTS_UP, 0.018, LIGHTS_UP, '#3f3745'));
+    this.at(2, () => {
+      const all = lightBulbs(x0, x1, y);
+      for (const r of [0, 1]) this.line(all.filter((b) => b.run === r).flatMap((b) => [b.x, b.y - 0.012]), 'rgba(40,34,46,0.9)', 0.009);
+      all.forEach((b, i) => { const col = cols[i % cols.length]; if (lit) this.disc(b.x, b.y + 0.008, 0.042, 'rgba(255,214,120,0.28)'); this.disc(b.x, b.y + 0.008, 0.023, lit ? col : shade(col)); if (lit) this.disc(b.x - 0.005, b.y + 0.003, 0.009, '#fffbe8'); });
+    });
+  }
+  /** People standing about in a box, `n` of them, nearer ones in front. */
+  crowd(x0: number, x1: number, y0: number, y1: number, n: number, seed: number): void {
+    for (let i = 0; i < n; i++) this.who(x0 + (x1 - x0) * (i + 0.2 + 0.6 * hash01(seed * 31 + i)) / n, y0 + (y1 - y0) * hash01(seed * 17 + i * 5), Math.floor(hash01(seed + i * 11) * 4) as 0 | 1 | 2 | 3, seed * 3 + i * 5);
+  }
+  /** A table under a parasol, with two people at it while `busy`; `open`: false folds the parasol. */
+  shaded(x: number, y: number, col: string, look: number, busy = true, open = true): void {
+    this.table(x, y, col, look, busy);
+    this.at(y + 0.001, () => { this.rect(x - 0.005, y - 0.25, 0.01, 0.2, '#6d5641'); if (open) this.parasol(x, y - 0.2, 0.125, col); else this.rect(x - 0.016, y - 0.23, 0.032, 0.14, '#cfc8bd'); });
+  }
   crates(x: number, y: number, cols: readonly string[]): void { this.at(y, () => { for (let i = 0; i < 3; i++) { this.box(x + i * 0.085, y, 0.075, 0.05, 0.035, '#8a5a34', '#b07a48'); for (let j = 0; j < 4; j++) this.rect(x + 0.008 + i * 0.085 + j * 0.016, y - 0.08, 0.011, 0.038, cols[(i + j) % cols.length]); } }); }
   hoop(x: number, y: number): void { this.at(y, () => { this.rect(x - 0.005, y - 0.2, 0.01, 0.2, '#5a5a60'); this.rect(x - 0.045, y - 0.25, 0.09, 0.06, '#fbf8f0'); this.rect(x - 0.018, y - 0.225, 0.036, 0.026, '#e2574c'); this.c.strokeStyle = '#e8772e'; this.c.lineWidth = 0.008; this.c.beginPath(); this.c.ellipse(x, y - 0.185, 0.02, 0.009, 0, 0, 7); this.c.stroke(); }); }
   /** Paving with joints, over a verge or a shop's front yard. */
@@ -171,6 +189,14 @@ export class Painter {
 export function swagBulbs(x0: number, x1: number, y: number, n: number): { x: number; y: number }[] {
   const d = (x1 - x0) / n, out: { x: number; y: number }[] = [], per = Math.max(3, Math.round(d / 0.1));
   for (let i = 0; i < n; i++) for (let k = 1; k < per; k++) { const t = k / per; out.push({ x: x0 + d * (i + t), y: y - 0.3 + 0.18 * t * (1 - t) + 0.012 }); }
+  return out;
+}
+
+const LIGHTS_UP = 0.36;
+/** Where Painter.lights hangs its bulbs, in two runs: for the night lights too. */
+export function lightBulbs(x0: number, x1: number, y: number): { x: number; y: number; run: number }[] {
+  const out: { x: number; y: number; run: number }[] = [], n = Math.max(4, Math.round((x1 - x0) / 0.125));
+  for (const run of [0, 1]) for (let k = 0; k <= n; k++) { const t = k / n; out.push({ x: x0 + (x1 - x0) * t, y: y - LIGHTS_UP + run * 0.075 + 0.32 * t * (1 - t) * (run ? 0.75 : 1), run }); }
   return out;
 }
 

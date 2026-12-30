@@ -32,6 +32,9 @@ import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { columnRises, hidesRoad, RISE_ROWS, standsOver } from './bigRise';
 import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise } from './inFront';
 import { LateDraws, OVER_LOTS, drawAround, type Rect } from './lateDraws';
+import { daylight } from './daylight';
+import { drawNightShade } from './nightShade';
+import { drawNightLights } from './nightLights';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
@@ -64,6 +67,7 @@ import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { DistrictMap, districtViewOn, CHARACTERS, CHARACTER_RGB } from './districtMap';
 import { PeopleView, peopleViewOn } from './peopleView';
+import { peopleMap } from '../sim/people';
 import { feelDesigns, updateFeelLooks } from './clay/feelLook';
 import { districts } from '../sim/districts';
 import { legendPlace, wrapText } from './legendPlace';
@@ -86,7 +90,7 @@ import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
 import { drawPerson, drawWalkers, walkersShow } from './walkers';
 import { gardenPeople } from './clay/suburbProps';
-import { withFeelProps } from './clay/shopProps';
+import { drawMergedFront, nightStep, withFeelProps } from './clay/shopProps';
 import { drawClubLine, drawRiders, drawStreetSide, streetAt, streetPropsShow } from './streetProps';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
@@ -176,6 +180,8 @@ export interface RenderOptions {
   requestOutcomes?: readonly RequestOutcome[];
   /** Areas to outline (tiles, inclusive corners), each at `alpha` 0–1: where the camera just jumped to, or the request under the pointer. */
   areaHighlights?: readonly AreaHighlight[];
+  /** False: keep daylight (a map view drawn after the renderer, which it is told nothing of). */
+  night?: boolean;
   /** The title screen: the city alone. No problem badges, district pins, request marks, tile grid or other guides. */
   bare?: boolean;
   /** Views › Low buildings: towers on merged 2×2 lots are drawn a few floors high, so the city behind them shows. */
@@ -314,6 +320,7 @@ export class CanvasRenderer {
   private _structureLow = false;
   /** Merged lots faded because the pointer is behind them: left out of the standing layer and drawn per frame. */
   private readonly _fadedLots = new Set<number>();
+  private _nightStep = 8;
   private readonly canvas: HTMLCanvasElement;
 
   private _clayEffects: ClayEffect[] = [];
@@ -500,6 +507,14 @@ export class CanvasRenderer {
       }
     }
 
+    // Night (render/daylight.ts): the picture so far is shaded in one pass, then what glows is drawn; all that follows
+    // stays as by day. A map view (and the underground) is for reading, so it keeps daylight.
+    const light = daylight();
+    if (options.night !== false && overlay === 'none' && !underground && (light.dark > 0 || light.warm > 0)) {
+      drawNightShade(ctx, light, cw, ch);
+      if (light.dark > 0) drawNightLights(ctx, world, camera, bounds, light.dark, now);
+    }
+
     // 2b. A marathon's course as a bold line (render/marathonRoute.ts), and over its start its board (none until fairStats
     // knows the marathon).
     if (marathon && !bare) {
@@ -647,6 +662,11 @@ export class CanvasRenderer {
     const cols = world.grid.chunkCols;
     // ?debug=true: buildings that suit a place's feel. At every zoom: close up they are drawn per tile, not from the cache.
     updateFeelLooks(world, (id) => this.structures.markStale(id));
+    // Nightlife wakes at sunset and goes in at sunrise (clay/shopProps.ts), some lots at each step.
+    if (peopleMap(world) && nightStep() !== this._nightStep) {
+      this._nightStep = nightStep();
+      for (let id = 0; id < world.grid.chunkCols * world.grid.chunkRows; id++) this.structures.markStale(id);
+    }
     if (structured) {
       const epoch = clayArtEpoch() * 4 + wildTreesEpoch();
       if (epoch !== this._structureEpoch || this._lowBuildings !== this._structureLow) {
@@ -790,6 +810,8 @@ export class CanvasRenderer {
               ctx.fillRect(sxi, syi, clayTile, clayTile);
             }
           }
+          // The club's line, on its own forecourt (streetProps.ts).
+          if (people && clay.id.startsWith('com-2-d/') && !clay.id.endsWith('z')) drawClubLine(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
           // Someone out in a suburb garden (clay/suburbProps.ts); the child on the trampoline keeps jumping.
           if (people && fireV === 0) for (const g of gardenPeople(world, i)) {
             const jump = g.pose === 'bounce' ? 0.03 + 0.055 * Math.abs(Math.sin(this._ambientSec * 3.2 + i)) : 0;
@@ -837,7 +859,6 @@ export class CanvasRenderer {
           let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? (cruise && cruiseArms(cruise, i, around)) ?? around, congestion > 8 ? load : 0,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
           if (street) drawStreetSide(ctx, street.back, sxi, syi, ts, dpr);
-          if (street?.back === 'club' && people) drawClubLine(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
           if (count > 0) noteMotion(MOTION_FPS);
           // People on its pavements and crossings (render/walkers.ts).
@@ -1180,6 +1201,7 @@ export class CanvasRenderer {
     const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay)));
     if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe);
     else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
+    if (alpha === 1) drawMergedFront(ctx, world, anchor, LOT_SIZE[shape].w, sx, sy + (LOT_SIZE[shape].h - 1) * tile, tile);
   }
 
   /** The game's speed this frame (RenderOptions.speed). */
