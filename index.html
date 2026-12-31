@@ -248,7 +248,7 @@
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
       body.hud-touch .tb-lock { white-space: normal; text-align: right; }   /* the reason a tool is greyed out, whole on a narrow phone */
       body.hud-touch .tb-cost { padding-left: 4px; }   /* a long name beside "$1.25M" */
-      body.hud-touch .tb-fly { max-width: calc(100vw - 180px - env(safe-area-inset-left, 0px)); white-space: normal; }
+      body.hud-touch .tb-fly { width: max-content; max-width: calc(100vw - 180px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
     /* A folded pane sheet (ui/paneSheet.ts): only its title line shows, with a chevron to unfold it. */
     body.hud-touch #econ-panel.sheet-collapsed > :not(.ep-title), body.hud-touch #ordinance-panel.sheet-collapsed > :not(.ord-head),
@@ -262,6 +262,7 @@
     body.hud-touch input[type=number], body.hud-touch input[type=text], body.hud-touch select { font-size: 16px; }
     /* Touch panes (mobile audit A2, A7): a 44px × over each pane's top-right corner (src/ui/PaneClose.ts), and the
        toasts in a lane of their own at the bottom left, above the music box, so they never stack on a pane or Inspect. */
+    body.hud-touch #tile-info > :first-child { padding-right: 32px; }   /* the first line clear of the × */
     .pane-close { display: none; position: fixed; z-index: 57; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 0 8px 0 8px; background: rgba(255,255,255,0.1); color: #eee; font-size: 26px; line-height: 1; cursor: pointer; pointer-events: auto; }
     @media (max-width: 600px), (max-height: 500px) {
       body.hud-touch #toast-container { top: auto !important; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)) !important; transform: none; width: min(320px, calc(100vw - 160px)); align-items: flex-start; }
