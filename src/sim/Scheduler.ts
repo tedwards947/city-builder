@@ -52,6 +52,8 @@ const DONE_BY = 0.75;
 const LATE_SLICE_MS = 4;
 /** A late tick may also take what keeps the whole frame near this, ms (30 fps). */
 const LATE_FRAME_MS = 33;
+/** While the view moves (`gentle`), the most sim work a frame does on a spread tick, ms. */
+const GENTLE_SLICE_MS = 4;
 /** How many past ticks' costs the pacing remembers; the dearest is the estimate (the 4-tick passes are in it). */
 const REMEMBERED = 8;
 
@@ -82,6 +84,14 @@ export class Scheduler {
    * system that is part done (false, the default): see beforeEdit. For comparing (`?edits=wait` in the game).
    */
   editsFinishTick = false;
+  /**
+   * The player is moving the view (the game sets it each frame): a frame's share of a spread tick is at most
+   * GENTLE_SLICE_MS, so the map moves smoothly, and a tick that does not fit its time runs late. Late is bounded as
+   * ever (update banks at most two ticks), so the date slows a little at the fastest speeds on a big city and picks
+   * up at the usual pace after; it never stands still and never races. The results are the same either way: this
+   * only changes which frame a piece of a tick runs in.
+   */
+  gentle = false;
 
   constructor(world: World, systems: System[], baseTickMs = 500, clock: () => number = () => performance.now()) {
     this.world = world;
@@ -245,7 +255,7 @@ export class Scheduler {
       // ENGINEER 3 2026-12-09). The lateness is made up over more frames: the pace is the dearest recent
       // tick's, so the lighter ticks end early and the next begins at once.
       const even = est / Math.max(1, DONE_BY * this.baseTickMs / this.speed / this.frameMs);
-      budget = Math.max(MIN_SLICE_MS, Math.min(left / frames, Math.max(even, LATE_SLICE_MS, LATE_FRAME_MS - this.otherMs)));
+      budget = Math.max(MIN_SLICE_MS, Math.min(left / frames, this.gentle ? GENTLE_SLICE_MS : Math.max(even, LATE_SLICE_MS, LATE_FRAME_MS - this.otherMs)));
     }
     this._run(budget);
   }
