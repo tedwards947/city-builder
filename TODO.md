@@ -205,6 +205,7 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 - ~~**Two-tab saves, follow-ups from #1182's review**~~ done: a closed tab's copy that can no longer go back is kept in a free save slot, with a message (when that tab had built something it never saved; tax and ordinance changes alone don't count); with every slot full the two newest wait, and can be discarded; the practice town's slot is read before its first write.
 - **Closed tab's city, low and left** (CITY-ONCALL on #1194): a tab that loads an older city on purpose and is then killed while visible gets the newer city back in a free slot with "A city was not saved", though it had been saved. Nothing is overwritten.
 - _Checked 2026-12-30, already fixed:_ the lost fares line in the budget; the marathon's "0 s" break when started paused; desktop "Tap roads" in route drawing; "1 days left". X now turns stations, ramps and freeway pieces (#1084); the freeway end's preview is a plain square, so its turn does not show until it stands.
+- _Small, left as they are (PM, preview 6 test):_ on a 320 px phone long fly-out rows still wrap onto several lines; on desktop zoomed out, the places key can hide a place name under it.
 
 
 ## ENGINEER 3
