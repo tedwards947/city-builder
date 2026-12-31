@@ -72,7 +72,6 @@ import {buildingUpkeep, residentsCoveredBy} from "../sim/serviceValue";
 import {taxDemandMult, feltTax} from "../sim/tax";
 import {t, getLocale} from "../i18n";
 import {doorTile, lotSummary} from "../sim/lots";
-import {pollutionLine} from "./pollutionLine";
 import {DEBUG} from "../debug";
 import {trafficDebugHtml} from "./trafficDebug";
 import {lotProblems, PROBLEM_COLOUR} from "../render/clay/problemPins";
@@ -1099,8 +1098,6 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);
       html += verdictHtml(tileVerdict(world, tx, ty));
-      // Right under the verdict, not in Details: a player stuck on pollution sees that it clears.
-      html += pollutionLine(world, tx, ty);
       if (isAbandoned) html += `<div class="ti-detail">${t("ui.tileInfo.abandonedHint")}</div>`;
       if (lot && lot.residents > 0) html += `<div class="ti-detail">${t("ui.tileInfo.bigLotResidents", {count: lot.residents})}</div>`;
       html += problemChips(world, i);
@@ -1237,7 +1234,6 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         html += `<div class="ti-type">${terrainName}</div>`;
         html += `<div class="ti-note">${t("ui.tileInfo.noZone")}</div>`;
       }
-      html += pollutionLine(world, tx, ty);
     }
 
     html += notYoursRows(world, i);
