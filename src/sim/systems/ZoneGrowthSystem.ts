@@ -209,8 +209,7 @@ export class ZoneGrowthSystem {
         if (inSuburb && zone[i] === ZONE_R && dev[i] === HOUSE_LEVEL) {
           // In a suburb the step to level 3 is a nicer house, not a taller one.
           house[i] = 1;
-          world.grid.markDirty(x, y);
-          world.events.emit('tileDeveloped', { tx: x, ty: y, zone: ZONE_R, level: HOUSE_LEVEL });
+          world.grid.markDirty(x, y);   // no tileDeveloped: nothing was built, so no building sound
           continue;
         }
         dev[i]++;

@@ -55,6 +55,16 @@ describe('suburb growth rule', () => {
     expect(levels(shops)).toEqual(shops.map(() => 1));
   });
 
+  it('a house that only gets nicer makes no building sound: no tileDeveloped for it', () => {
+    S.enabled = true;
+    for (const i of homes) w.layers.devLevel[i] = 2;
+    const heard: number[] = [];
+    w.events.on('tileDeveloped', (p) => { if (p.zone === ZONE_R) heard.push(p.level); });
+    passes(600);
+    expect(homes.every((i) => isNicerHouse(w, i))).toBe(true);
+    expect(heard).toEqual([]);
+  });
+
   it('a nicer house needs what level 3 needs: none without sewage', () => {
     S.enabled = true;
     for (let k = 0; k < 600; k++) { w.tick += BALANCE.growth.tickInterval; serve(); w.layers.sewage.fill(0); growth.update(w); }
