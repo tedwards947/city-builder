@@ -15,12 +15,12 @@ const OLD_MS = 12000;
 /** What a tile can be. */
 export const KINDS = ['none', 'road', 'lamp', 'home', 'tower', 'shop', 'offices', 'civic'] as const;
 type Colors = Record<(typeof KINDS)[number], readonly [number, number, number]>;
-/** What each adds to the picture, red, green and blue of 255: measured from the real lights, averaged over such tiles of golden-1 and a 150k city, at zoom 0.75 and at 0.4 (the street lamps fade back, the buildings glow). */
-const NEAR: Colors = { none: [0, 0, 0], road: [6, 3.7, 1.5], lamp: [46, 28, 12], home: [19, 12, 4.6], tower: [25, 16, 6], shop: [58, 38, 14], offices: [33, 24, 14], civic: [6, 4, 1.7] };
-const FAR: Colors = { none: [0, 0, 0], road: [3, 2, 1], lamp: [14, 9, 4], home: [29, 18, 7], tower: [46, 29, 11], shop: [86, 56, 21], offices: [62, 47, 30], civic: [7, 5, 2] };
+/** What each adds, red, green and blue of 255 as colour-dodge reads it: measured from the real lights (1 − unlit / lit), averaged over such tiles of two 150k cities and the owner's, at zoom 0.75 and at 0.4 (the street lamps fade back, the buildings glow). */
+const NEAR: Colors = { none: [4, 3, 1], road: [9, 5, 0], lamp: [78, 42, 5], home: [42, 23, 5], tower: [78, 43, 14], shop: [98, 62, 16], offices: [103, 66, 16], civic: [20, 14, 5] };
+const FAR: Colors = { none: [2, 1, 0], road: [8, 5, 0], lamp: [25, 15, 2], home: [49, 28, 7], tower: [94, 56, 16], shop: [128, 85, 24], offices: [120, 82, 31], civic: [18, 10, 3] };
 /** Below this size, px a tile, the far one. */
 const FAR_FROM = 9;
-const table = (of: Colors): number[][] => KINDS.map((k) => { const [r, g, b] = of[k], a = Math.max(r, g, b, 1); return [r * 255 / a, g * 255 / a, b * 255 / a, a]; });
+const table = (of: Colors): number[][] => KINDS.map((k) => { const [r, g, b] = of[k]; return [r, g, b, 255]; });
 const TABLES = [table(NEAR), table(FAR)];
 
 /** Which of KINDS tile `i` is, by number. */
