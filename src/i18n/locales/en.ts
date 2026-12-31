@@ -368,6 +368,12 @@ export const en: TranslationSchema = {
       copied: "This tab's city is in save slot {n}.",
       copyFailed: "The copy couldn't be saved. Nothing has changed.",
       slotChanged: "Another tab saved this slot since it was listed, so nothing was saved. Check what it holds now, then save again.",
+      rescuedName: 'Closed tab\'s city',
+      rescuedTitle: 'A city was not saved',
+      rescued: 'A tab closed before its city was saved, and another save had been made since. That city is now in save slot {n}.',
+      rescueNoRoom: 'A tab closed before its city of {pop} people was saved, and every save slot is full. Delete a save, then reload to get the city back. Only the two newest such cities are kept.',
+      rescueKeep: 'Keep it',
+      rescueDiscard: 'Discard it',
     },
     saveLoad: {
       saveGame: "Save Game",
