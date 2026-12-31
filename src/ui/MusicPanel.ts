@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { trackDisplayName as displayName, type MusicManager } from '../audio/MusicManager';
 import type { Track } from '../audio/types';
+import { applySoundBox, setSoundBoxOpen } from './soundBox';
 
 const VOLUME_KEY = 'city-builder.musicVolume';
 
@@ -66,6 +67,7 @@ export class MusicPanel {
                  aria-label="${t('ui.music.effectsVolume')}" title="${t('ui.music.effectsVolume')}">
         </div>` : ''}
       </div>
+      <button class="mp-close" id="mp-close" type="button" title="${t('ui.music.close')}" aria-label="${t('ui.music.close')}">×</button>
       <div class="mp-menu" id="mp-menu" role="menu" aria-label="${t('ui.music.songs')}" hidden></div>
     `;
 
@@ -126,11 +128,24 @@ export class MusicPanel {
     document.addEventListener('pointerdown', (e) => {
       if (!this.menuEl.hidden && !this.el.contains(e.target as Node)) this.closeMenu();
     });
+    // Escape backs out one step: the song list, then the box if the keyboard is in it (otherwise the key is the game's).
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !this.menuEl.hidden) this.closeMenu();
+      if (e.key !== 'Escape') return;
+      if (!this.menuEl.hidden) this.closeMenu();
+      else if (this.el.contains(document.activeElement) && !document.body.classList.contains('title-up')) this.setOpen(false);
+      else return;
+      e.stopPropagation();
     });
+    document.getElementById('mp-close')!.addEventListener('click', () => this.setOpen(false));
+    applySoundBox();
 
     this.updateUI();
+  }
+
+  /** Show the box or put it away (ui/soundBox.ts). What plays, and both volumes, stay as they are. */
+  setOpen(on: boolean): void {
+    if (!on) this.closeMenu();
+    setSoundBoxOpen(on);
   }
 
   /** Tracks grouped by style (Ambient, Classical, Country, Electronic), alphabetical within each; the current track is marked. */

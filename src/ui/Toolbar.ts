@@ -8,6 +8,7 @@
 
 import { reduceAnimation } from '../render/ambient';
 import { dayNight, daylightEnabled } from '../render/daylight';
+import { soundBoxOpen } from './soundBox';
 import { VERSION_LABEL } from '../version';
 import { perDay } from './perDay';
 import { landmarkToolKind } from '../sim/landmarks';
@@ -40,7 +41,7 @@ import { iconSvg } from './toolbarIcons';
 import type { IconName } from './toolbarIcons';
 
 export type ToolbarOverlay = 'traffic' | 'vibe' | 'school' | 'health' | 'police' | 'fireCover' | 'landValue' | 'land';
-export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings' | 'reduceAnimation' | 'dayNight';
+export type ToolbarAction = 'new' | 'save' | 'load' | 'tutorial' | 'budget' | 'ordinances' | 'requests' | 'landmarks' | 'undo' | 'redo' | 'underground' | 'lowBuildings' | 'sound' | 'reduceAnimation' | 'dayNight';
 
 /** One pickable thing. `key` names its strings: ui.toolbar.<key> and ui.toolbarDesc.<key>. */
 export interface ToolbarItem {
@@ -261,8 +262,10 @@ export const TOOLBAR: ToolbarEntry[] = [
     { key: 'save', icon: 'save', action: 'save' },
     { key: 'load', icon: 'load', action: 'load' },
     { key: 'tutorial', icon: 'tutorial', action: 'tutorial' },
+    // The music box, shown or put away (ui/soundBox.ts).
+    { key: 'sound', icon: 'sound', action: 'sound', on: soundBoxOpen, sepBefore: true },
     // The battery saver (render/ambient.ts).
-    { key: 'reduceAnimation', icon: 'reduceAnimation', action: 'reduceAnimation', on: reduceAnimation, sepBefore: true },
+    { key: 'reduceAnimation', icon: 'reduceAnimation', action: 'reduceAnimation', on: reduceAnimation },
     { key: 'dayNight', icon: 'dayNight', action: 'dayNight', on: dayNight, shown: daylightEnabled },
   ] },
 ];
