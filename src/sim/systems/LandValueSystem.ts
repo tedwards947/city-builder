@@ -181,12 +181,15 @@ export class LandValueSystem {
     // Road hierarchy (sim/roadHierarchy.ts; prototype, off unless enabled): quiet streets for homes, busy roads for shops.
     const feel = roadHierarchyOn() ? updateRoadFeel(world) : null;
     const shopJam = BALANCE.roads.hierarchy.shopJam;
+    yield;
     // Waterfront (sim/waterfront.ts; prototype, off unless enabled): homes and shops near water.
     const shore = waterfrontOn() ? waterDistance(world) : null;
     const shoreShare = shore !== null ? waterShare(world) : null;   // once a pass: each fetch scans the map
+    yield;
     // Big events' lifts round their venues (sim/bigEvents.ts; the Games: round each venue, and round the monument for
     // good): the biggest at each tile. Empty with none.
     const lifts = bigEventLifts(world);
+    yield;
     // Green neighbours of a home (landValue.greenNeighborBonus): which building kinds are parks, once a pass.
     const green = (LV as { greenNeighborBonus?: number }).greenNeighborBonus ?? 0;
     const parkKind = new Uint8Array(256);
