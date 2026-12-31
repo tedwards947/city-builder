@@ -82,7 +82,7 @@ import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
 import { marathonCourse, marathonView } from './marathonView';
 import { cruiseToDraw } from './cruiseView';
 import { cruiseShow } from '../sim/cruise';
-import { cruiseArms, drawCruiseTile, type CruiseDay } from './clay/cruiseArt';
+import { cruiseArms, cruiseLights, drawCruiseTile, type CruiseDay } from './clay/cruiseArt';
 import { drawMarathonRoute, flagTop } from './marathonRoute';
 import { drawRouteDraw } from './marathonDraw';
 import { drawLoopMark } from './loopMark';
@@ -524,7 +524,7 @@ export class CanvasRenderer {
     if (options.night !== false && overlay === 'none' && !underground && (light.dark > 0 || light.warm > 0)) {
       drawNightShade(ctx, light, cw, ch);
       if (light.dark > 0 && ts > STRUCTURE_MAX_TILE) this._updateFadedLots(world);   // else done with the standing layer
-      if (light.dark > 0) this.nightLights.draw(ctx, world, camera, bounds, light.dark, this._lowBuildings, this._fadedBig >= 0 ? [...this._fadedLots, this._fadedBig] : [...this._fadedLots]);
+      if (light.dark > 0) this.nightLights.draw(ctx, world, camera, bounds, light.dark, this._lowBuildings, this._fadedBig >= 0 ? [...this._fadedLots, this._fadedBig] : [...this._fadedLots], now, this._speed, this._race ?? this._cruise);
     }
     if (light.dark <= 0) this.nightLights.sleep();
 
@@ -882,6 +882,7 @@ export class CanvasRenderer {
           if (street && drawStreetSide(ctx, street.front, sxi, syi, ts, dpr)) count = Math.max(1, count);
           // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
           if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
+          if (carLights && cruise?.course.at.has(i)) cruiseLights(cruise, i, (x, y, a) => carLights.add(tx + x, ty + y, a, false, false, false));
           if (cruise?.course.at.has(i) && drawCruiseTile(ctx, cruise, i, sxi, syi, this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).

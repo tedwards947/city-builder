@@ -121,7 +121,8 @@ function still(t: CourseTile, k: number, crowd: number, cheer: number, wild: boo
     }
     items.sort((a, b) => a.y - b.y);
     for (const i of items) i.draw(i.front ? o : u);
-    if (straight) strings(o, t, size);
+    const poles = straight ? buntingPoles(t) : null;
+    if (poles) pennants(o, ...poles, size);
   }
   stills.set(key, s);
   if (stills.size > 200) stills.delete(stills.keys().next().value!);
@@ -136,14 +137,33 @@ function onRoad(t: CourseTile, x: number, y: number): boolean {
   });
 }
 
-/** The bunting on a straight tile: over a street that runs up the map; along the far pavement of one that runs across, clear of the cars. */
-function strings(c: Ctx, t: CourseTile, T: number): void {
+/** The poles the bunting of a straight tile hangs between, in tiles, or null: over a street that runs up the map; along the far pavement of one that runs across, clear of the cars. */
+export function buntingPoles(t: CourseTile): [{ x: number; y: number }, { x: number; y: number }] | null {
   const hw = ROAD_WIDTH[t.cls]! / 2 + 0.03;
-  if (t.to % 2 === 0) { if (t.arms.every((a) => a === ROAD_NONE)) pennants(c, courseAt(t.from, t.to, 0.5, hw), courseAt(t.from, t.to, 0.5, -hw), T); }
-  else if (t.arms[0] === ROAD_NONE) pennants(c, { x: 0, y: 0.5 - hw }, { x: 1, y: 0.5 - hw }, T);
+  if ((t.from + 2) % 4 !== t.to) return null;
+  if (t.to % 2 === 0) return t.arms.every((a) => a === ROAD_NONE) ? [courseAt(t.from, t.to, 0.5, hw), courseAt(t.from, t.to, 0.5, -hw)] : null;
+  return t.arms[0] === ROAD_NONE ? [{ x: 0, y: 0.5 - hw }, { x: 1, y: 0.5 - hw }] : null;
 }
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
+
+/** The cruise's cars now on its tile `k`. */
+function carsOn(course: Course, k: number, sec: number): { x: number; y: number; a: number; q: number }[] {
+  const here: { x: number; y: number; a: number; q: number }[] = [];
+  for (let q = 0, all = cruiseCars(course); q < all; q++) {
+    const at = cruiseAt(course, q, sec);
+    if (Math.floor(at) !== k) continue;
+    const p = cruisePlace(course, at);
+    here.push({ x: p.x, y: p.y, a: p.a, q });
+  }
+  return here;
+}
+
+/** At night: tells `note` of each of its cars on map tile `i`, in tiles from the tile's corner, for their lights. */
+export function cruiseLights(d: CruiseDay, i: number, note: (x: number, y: number, a: number) => void): void {
+  const k = d.course.at.get(i);
+  if (k !== undefined && d.shown > 0.5) for (const c of carsOn(d.course, k, d.sec)) note(c.x, c.y, c.a);
+}
 
 /**
  * Draws the cruise on map tile `i` at (x, y). True if it drew. `wait`: keeps the near pavement and what hangs over the
@@ -158,13 +178,7 @@ export function drawCruiseTile(ctx: Ctx, d: CruiseDay, i: number, x: number, y: 
   const s = near > 0 ? still(t, k, d.crowd, d.moving ? Math.floor(sec * (wild ? 6 : 1.6) + k * 0.7) % 2 : 0, wild, sizeFor(T * d.dpr)) : null, side = T * (1 + 2 * PAD);
   if (s) { ctx.globalAlpha = was * near; ctx.drawImage(s.under, x - T * PAD, y - T * PAD, side, side); if (t.arms[0] !== ROAD_NONE) gate(ctx, t, 0, x, y, T); }
   ctx.globalAlpha = was * d.shown;
-  const here: { x: number; y: number; a: number; q: number }[] = [];
-  for (let q = 0, all = cruiseCars(course); q < all; q++) {
-    const at = cruiseAt(course, q, sec);
-    if (Math.floor(at) !== k) continue;
-    const p = cruisePlace(course, at);
-    here.push({ x: p.x, y: p.y, a: p.a, q });
-  }
+  const here = carsOn(course, k, sec);
   here.sort((a, b) => a.y - b.y);
   for (const p of here) car(ctx, p.q, x + p.x * T, y + p.y * T, p.a, p.q === 0 ? d.lift : 0, T, d.dpr);
   ctx.globalAlpha = was;

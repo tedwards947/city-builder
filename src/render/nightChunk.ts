@@ -163,11 +163,16 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
       continue;
     }
     const d = nightDesign(s.id), m = CLAY_SPRITE_DATA[s.id];
+    if (s.glow?.live) {
+      if (!s.dark) addFront(s, s.y, s.glow);
+      // (A venue's own plot hides what is behind it; how it rises over that is not read.)
+      if (!d) { hide(s.x, s.x + s.side, s.y); continue; }
+    }
     if (!d || !m) continue;
     const plot = m.right - m.left + 1, kx = s.side / plot, ky = kx / PLOT_ASPECT, px = s.x - m.left * kx, py = s.y - (m.bottom + 1) * ky + s.side;
     const X = (v: number): number => px + v * kx, Y = (v: number): number => py + v * ky;
     const glow = s.glow ?? landmarkGlow(s.id, s.side);
-    if (!s.dark && glow) lightFront(s, glow);
+    if (!s.dark && glow && !glow.live) lightFront(s, glow);
     const panes = s.panes ?? d.panes;
     // (Most of what is read lies outside the chunk, there for what it hides: its windows need no look.)
     if (!s.dark && panes.length && reaches(s, d, Y)) {

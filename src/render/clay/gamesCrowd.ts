@@ -124,8 +124,15 @@ export function drawParade(ctx: CanvasRenderingContext2D, f: { x0: number; x1: n
   });
   ctx.globalAlpha = was;
   // Fireworks above the stadium while the stands are full (none with Reduce animation): fewer at the closing.
-  if (!still && fireworksOn(t, closing)) drawFireworks(ctx, f.x0 - wide * 0.15, f.x1 + wide * 0.15, f.far - f.side * 0.3, f.side * 0.03, sec, closing ? 4 : 7);
+  if (!still && fireworksOn(t, closing)) {
+    burst = [f.x0 - wide * 0.15, f.x1 + wide * 0.15, f.far - f.side * 0.3, f.side * 0.03, sec, closing ? 4 : 7];
+    drawFireworks(ctx, ...burst);
+  }
 }
+
+/** This frame's fireworks, for the night to draw over its shade (clay/venueGlow.ts). */
+let burst: [number, number, number, number, number, number] | null = null;
+export function drawFireworksAgain(ctx: CanvasRenderingContext2D): void { const b = burst; burst = null; if (b) drawFireworks(ctx, ...b); }
 
 /** The fire bowl on its stand at (x, y): a dark bowl, and over it a flame that flickers (`lit` 0–1; still: steady). */
 function drawFireBowl(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, lit: number, sec: number, still: boolean): void {
