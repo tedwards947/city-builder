@@ -6,7 +6,7 @@ import { TILE_SIZE, Projection } from './render/Projection';
 import { isLargeBuilding } from './sim/buildingShapes';
 import { cityChanged, defineMode, onCityChange } from './app/cityScope';
 import { createMarathonDrawing } from './app/marathonDrawing';
-import { placementFor, cyclePlacementTurn, resetPlacementTurn } from './input/placement';
+import { placementFor, cyclePlacementTurn, resetPlacementTurn, canTurn } from './input/placement';
 import { hasDocks } from './sim/buildingShapes';
 import { World } from './sim/World';
 import type { CityEvents } from './sim/EventBus';
@@ -91,6 +91,7 @@ import { gainLevel, pcOutlook } from './ui/ordinanceGain';
 import { moneyTrend, TREND_GLYPH } from './ui/moneyTrend';
 import { pcTrend, PC_TREND_GLYPH, SteadyTrend } from './ui/pcTrend';
 import { DOCK_CHANGED } from './ui/debugDock';
+import { UndergroundView } from './ui/undergroundView';
 import { pcCap, pcQuote } from './sim/politics';
 import { landscapePreview } from './ui/landscapePreview';
 import { brushTiles, landscapeBrush, stepLandscapeBrush } from './input/landscape';
@@ -1308,7 +1309,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'ordinances': togglePanel('ordinances'); break;
       case 'requests':   togglePanel('requests'); break;
       case 'landmarks':  landmarkButton.open(); break;   // the landmark picker (its hooks: ui/Toolbar.ts landmarkButton)
-      case 'underground': setUnderground(!underground); break;
+      case 'underground': toggleUnderground(); break;
       case 'lowBuildings': lowBuildings = !lowBuildings; break;
       case 'reduceAnimation': setReduceAnimation(!reduceAnimation()); break;
     }
@@ -1379,20 +1380,21 @@ function toggleOverlay(which: Exclude<Overlay, 'none'>): void {
 
 // The underground view: the surface fades and subway tunnels show (drawn by the renderer).
 // While it is on, the bulldozer takes out subway track instead of clearing the surface.
-let underground = false;
+const undergroundView = new UndergroundView();
 // Views › Low buildings: the towers on merged 2×2 lots drawn a few floors high (render/clay/bigLots.ts).
 let lowBuildings = false;
-function setUnderground(on: boolean): void {
-  underground = on;
-  input.underground = on;
+function toggleUnderground(): void {
+  undergroundView.toggle();
+  input.underground = undergroundView.on;
 }
 
 function setTool(tool: Tool): void {
   { const lm = landmarkToolKind(tool); if (!DEBUG && lm !== undefined && !landmarkReleased(lm)) return; }   // unreleased landmarks: ?debug=true only
   if (tool !== 'none') drawing.stop();   // a tool ends drawing the marathon's route (the draft stays: Keep drawing)
   if (tool !== currentTool) resetPlacementTurn();
-  // The subway tools work underground: show it. (The player turns the view off again with U.)
-  if (tool === 'railSubway' || tool === 'rampSubway' || tool === 'subwayStation' || tool === 'subwayCross') setUnderground(true);
+  // The subway tools work underground: they show it while in hand (ui/undergroundView.ts).
+  undergroundView.toolPicked(tool);
+  input.underground = undergroundView.on;
   if (tool !== 'none' && tutorial.active) tutorial.ui.toolPicked = true;
   if (tool !== 'none') landPanel.setView(false);   // the Land view is for looking and buying: picking a tool leaves it
   currentTool = tool;
@@ -1518,10 +1520,10 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // X turns a building that can be turned (the seaport) while it is being placed.
+  // X turns a building that can be turned (a station, a ramp, the seaport) while it is being placed.
   if (key === 'x' && !e.ctrlKey && !e.metaKey) {
     const kind = buildingKindForTool(currentTool);
-    if (kind !== undefined && hasDocks(kind)) { cyclePlacementTurn(); return; }
+    if (kind !== undefined && canTurn(kind)) { cyclePlacementTurn(); return; }
   }
 
   // Undo / redo are the only shortcuts that use Ctrl/Cmd.
@@ -1545,7 +1547,7 @@ window.addEventListener('keydown', (e) => {
     setSpeed(state.scheduler.speed === 0 ? 1 : 0);
     return;
   }
-  if (key === 'u') { setUnderground(!underground); return; }
+  if (key === 'u') { toggleUnderground(); return; }
   // Tool and overlay keys come from the toolbar list, so the tooltips cannot lie.
   const item = toolbarItems().find(i => i.hotkey === key || i.altHotkey === key);
   if (item?.action === 'ordinances') { if (ordinancesShown()) togglePanel('ordinances'); }
@@ -2106,10 +2108,10 @@ function runFrame(now: number): void {
     areaHighlights: timedMarks(areaHighlights(performance.now())),
     hoverTile, tool: currentTool, coveragePreview: allUnowned ? null : coveragePreview, builtReach: inspectedReach(), now, roadPreview, zonePreview, landscape,
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
-    underground,
+    underground: undergroundView.on,
     lowBuildings,
     // The land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
-    underGuides: state.world.annex && !underground ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
+    underGuides: state.world.annex && !undergroundView.on ? (ctx) => landOverlay.render(ctx, state.world, camera, landPanel.view, landPanel.chosen, landPanel.labels()) : undefined,
   });
   if (overlay === 'traffic' && !titleUp) trafficOverlay.render(renderer.ctx, state.world, camera, hoverTile);
   landPanel.update();

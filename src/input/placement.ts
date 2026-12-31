@@ -26,6 +26,11 @@ export function cyclePlacementTurn(): void { turn = (turn + 1) & 3; }
 export function resetPlacementTurn(): void { turn = 0; }
 export function placementTurn(): number { return turn; }
 
+/** Whether a `kind` building can face more than one way, so the turn key does something while it is being placed. */
+export function canTurn(kind: number): boolean {
+  return hasDocks(kind) || hasPlatforms(kind) || rampLevel(kind) !== 0 || placementRules(kind).twoWay === true || isFreewayPiece(kind);
+}
+
 export interface Placement {
   /** The anchor tile. */
   tx: number; ty: number;

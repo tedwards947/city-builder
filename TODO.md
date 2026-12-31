@@ -201,8 +201,9 @@ Second engine session: engine tasks the main engine session isn't on, cleanup an
 12. **New city's opening view** (PM, 2026-12-24): _Done:_ opens with the highway's end (an island's landing) clear of the HUD, toolbar and first toast.
 13. **Splitting `main.ts`: what is left** (after the Herculean Games; about 2,230 lines now). _Done before them:_ the browser smoke run (#1115), `app/cityScope` (#1116), the big events' UI by registration (#1117), `app/marathonDrawing` (#1118). _Left, in order, moving code as it is into `src/app/`, each proven by the smoke run:_ map previews and price tags (pure, with unit tests; M), debug buttons (S), the HUD update (M), the Land view (S), panes and keyboard (M), saves, title, start-up and `startGame` (L, last). Watch for: `startGame` runs at import, before the input and toolbar exist; listener order and capture flags; the frame loop's order. Leave the pre-draw loop sequence and the boot, leave-save and crash paths as they are.
 
-- ~~**Two-tab saves, follow-ups from #1182's review**~~ done: a closed tab's copy that can no longer go back is kept in a free save slot, with a message (only when its city's clock is ahead of the saved one's); with every slot full the two newest wait, and can be discarded; the practice town's slot is read before its first write.
+- ~~**Two-tab saves, follow-ups from #1182's review**~~ done: a closed tab's copy that can no longer go back is kept in a free save slot, with a message (when that tab had built something it never saved; tax and ordinance changes alone don't count); with every slot full the two newest wait, and can be discarded; the practice town's slot is read before its first write.
 - **Closed tab's city, low and left** (CITY-ONCALL on #1194): a tab that loads an older city on purpose and is then killed while visible gets the newer city back in a free slot with "A city was not saved", though it had been saved. Nothing is overwritten.
+- _Checked 2026-12-30, already fixed:_ the lost fares line in the budget; the marathon's "0 s" break when started paused; desktop "Tap roads" in route drawing; "1 days left". X now turns stations, ramps and freeway pieces (#1084); the freeway end's preview is a plain square, so its turn does not show until it stands.
 
 
 ## ENGINEER 3
@@ -308,7 +309,7 @@ Approved by the owner (2026-11-19, proposals in #305):
   - Waterworks: placed and worked; the map has plenty of water.
 - Utility capstones priced against large plants (owner, 2026-11-21): sewage 0.23 → 0.155, water 0.085 → 0.053, power 0.30 → 0.20. Against large plants they cost 1.26–1.71× (median about 1.43); against small plants 0.87–1.12×. The capstones suite has a large-plant case (plants swapped for enough large ones), and `capstone.premium` grades utilities on it. affordTwo still passes ($5.9–10.2k a day left). `capstone.allSeven` is now shown, not graded: the owner accepted that a healthy 40k city carries all seven (gen-s1-t40000: +$5.3k a day with six).
   - Where the deficit comes from: Free Transit, ≈ $5.7k a day net: its money $2,603 (0.075 × 34.7k), plus $5,422 of rail fares given up (8,227 boardings a day), less $2,342 of tax that repealing it loses. Without it the city is at −$927.
-  - The budget panel's Ordinances line shows only the $2.6k; the lost fares appear nowhere.
+  - The budget panel's Ordinances line shows only the $2.6k; the lost fares appear nowhere. _Fixed since: the budget has its own lost-fares line._
   - Clean Air Act: no effect over 30 days (industry 914 levels either way; it isn't growing). Neighbourhood Watch costs $0.
   - Services (upkeep plus running) $11.9k a day, about the lab median per resident. Utilities $10.0k. Roads and track maintenance ~$12.7k, subway stations $5.8k, parks and leisure $5.4k.
 
