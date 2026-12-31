@@ -58,9 +58,10 @@ import { SaveManager } from './persistence/SaveManager';
 import { keepLeaveSave, adoptLeaveSave } from './persistence/leaveSave';
 import { SaveConflictError, SAVE_VERSION } from './persistence/SaveFormat';
 import { OtherTabNotice } from './ui/OtherTabNotice';
+import { askAboutWaiting } from './ui/WaitingCityDialog';
 import { askBeforeLeaving } from './persistence/leavePrompt';
 import { isPractice, slotFor, inPractice, setInPractice } from './persistence/practice';
-import { PRACTICE_SLOT } from './persistence/slots';
+import { PLAYER_SLOTS, PRACTICE_SLOT } from './persistence/slots';
 import { Autosave, AUTOSAVE_SLOT, AUTOSAVE_NAME, AUTOSAVE_BACKUP_SLOT, saveToSlot } from './persistence/Autosave';
 import { NewerSaveError } from './persistence/SaveFormat';
 import { crossingFrom, freewayLockAt, lockedMouthBeside } from './sim/connections';
@@ -450,6 +451,9 @@ const manager = new SaveManager(store, 'local', {
 // Every save (slot, autosave, file) keeps the camera view, so a loaded city opens where it was left.
 manager.viewSource = (world) => (world === state.world ? playerView() : null);
 manager.beforeSave = (world) => { if (world === state.world) state.scheduler.finishTick(); };
+// What the player has built, for the save made on leaving (persistence/leaveSave.ts).
+const histories = new WeakMap<World, CommandHistory>();
+manager.editCount = (world) => histories.get(world)?.changes ?? 0;
 // Another tab has saved the city since this one last did: autosave is off here until the player chooses
 // (persistence/SaveManager.ts, ui/OtherTabNotice.ts).
 let otherTab: SaveConflictError | null = null;
@@ -508,7 +512,7 @@ async function copyKept(slot: number): Promise<void> {
 async function keepCopy(): Promise<void> {
   try {
     const used = new Set((await manager.listSlots()).map((s) => s.slot));
-    const free = [1, 2, 3, 4, 5].find((n) => !used.has(n));
+    const free = PLAYER_SLOTS.find((n) => !used.has(n));
     if (free === undefined) {
       otherTabNotice.close();
       saveLoadPanel.showSave();
@@ -621,6 +625,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   if (!behindTitle) { setInPractice(titleStore, isPractice(world)); if (!isPractice(world)) realCity = null; }
   cityStartedAt   = performance.now();
   state.history   = new CommandHistory(world);
+  histories.set(world, state.history);
   // Systems carry per-game state, so every new or loaded world gets a fresh set.
   const sim = createSystems();
   state.transit = sim.transit;
@@ -1783,6 +1788,9 @@ function hudChanged(panning: boolean): boolean {
 const PAN_STILL_MS = 100;
 let pannedAt = -Infinity;
 let lastPanAt = 0;
+const viewWas = { x: NaN, y: NaN, zoom: NaN };
+let viewMovedAt = -Infinity;
+const VIEW_MOVING_MS = 200;
 const crashScreen = new CrashScreen();
 const reportText = (err: unknown): string => crashDetails(err, {
   userAgent: navigator.userAgent,
@@ -1856,6 +1864,10 @@ function runFrame(now: number): void {
   const pd = keyPan.direction(performance.now());
   if ((pd.x !== 0 || pd.y !== 0) && !panBlocked()) { const st = panStep(pd, Math.min(0.05, (now - lastPanAt) / 1000)); camera.panBy(-st.x, -st.y); }   // (the loop may have slept: one frame's step at most)
   lastPanAt = now;
+  // While the view moves (a drag, the arrow keys, a zoom), the sim takes a small share of each frame and may run a
+  // little late (Scheduler.gentle); a fifth of a second after it stops, the usual pace again.
+  if (camera.x !== viewWas.x || camera.y !== viewWas.y || camera.zoom !== viewWas.zoom) { viewWas.x = camera.x; viewWas.y = camera.y; viewWas.zoom = camera.zoom; viewMovedAt = now; }
+  state.scheduler.gentle = now - viewMovedAt < VIEW_MOVING_MS;
   // A road edit shows in the traffic within a quarter of a second, even while paused, spread over
   // frames so a burst of edits does not stall the game (TransitSystem.refreshInFrames). Before the
   // tick, so a tick never meets an edit the traffic has not started on (it would settle it whole).
@@ -2325,7 +2337,11 @@ async function loadShowcase(): Promise<{ world: World; text: string } | null> {
 async function boot(): Promise<void> {
   let saved: World | null = null;
   try {
-    await adoptLeaveSave(titleStore, manager, AUTOSAVE_SLOT);   // a refresh's save that IndexedDB did not get to
+    await adoptLeaveSave(titleStore, manager, AUTOSAVE_SLOT, { name: t('ui.otherTab.rescuedName'), told: (slot, waiting) => {
+      const notice = () => waiting ? askAboutWaiting(waiting)
+        : toastPanel.showToast(t('ui.otherTab.rescuedTitle'), t('ui.otherTab.rescued', { n: slot! }), 'alert', undefined, { ms: 15000, full: true, keep: true });
+      if (titleUp) afterTitle.push(notice); else notice();
+    } });   // a refresh's save that IndexedDB did not get to
     saved = await manager.loadGame(AUTOSAVE_SLOT, AUTOSAVE_BACKUP_SLOT);
     // The view on leaving, if it was kept for this very autosave, is newer than the one inside it.
     const savedAt = saved ? manager.savedAtOf(saved, AUTOSAVE_SLOT) : null;

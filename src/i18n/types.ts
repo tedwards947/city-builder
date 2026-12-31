@@ -271,6 +271,12 @@ export interface TranslationSchema {
       copied: string;
       copyFailed: string;
       slotChanged: string;
+      rescuedName: string;
+      rescuedTitle: string;
+      rescued: string;
+      rescueNoRoom: string;
+      rescueKeep: string;
+      rescueDiscard: string;
     };
     saveLoad: {
       saveGame: string;

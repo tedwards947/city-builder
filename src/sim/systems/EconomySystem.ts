@@ -4,6 +4,7 @@ import { levelWeight } from '../lots';
 import { trackMaintenance, railFareIncome } from '../rail';
 import { freewayMaintenance } from '../freeway';
 import { World } from '../World';
+import { runSteps, type Steps } from '../Scheduler';
 import { ZONE_NONE, ZONE_R, ZONE_C, ZONE_I, ROAD_NONE } from '../constants';
 import { BALANCE } from '../../data/balance';
 import { isServiceKind } from '../serviceValue';
@@ -22,12 +23,18 @@ import { headcountCost } from '../runningCost';
 import { farmIncome } from '../farmland';
 import { sprawlMult, noteRoadUpkeep } from '../sprawl';
 
+/** Zoned tiles between two pauses of steps(). */
+const TILES_A_STEP = 8192;
+
 export class EconomySystem {
   private _inDebt = false;
   private _lastWarnTick = -Infinity;
   private _debtWarned: DebtWarnings = { half: false, limit: false };
 
-  update(world: World): void {
+  update(world: World): void { runSteps(this.steps(world)); }
+
+  /** update() in steps (System.steps): pauses between its sums, which are added in the same order. */
+  *steps(world: World): Steps {
     if (world.tick % BALANCE.ticksPerDay === 0) sampleTax(world);   // the felt tax's daily sample
     const zone = world.layers.zone;
     const dev = world.layers.devLevel;
@@ -54,6 +61,7 @@ export class EconomySystem {
     let roadMaintenance = 0;
     const { zoned, zonedCount, roads, roadCount, frontageCount } = world.index;
     for (let k = 0; k < zonedCount; k++) {
+      if (k > 0 && k % TILES_A_STEP === 0) yield;
       const i = zoned[k];
       if (zone[i] !== ZONE_NONE && dev[i] > 0) {
         // Abandoned tiles have no residents and generate no income.
@@ -86,6 +94,7 @@ export class EconomySystem {
         if (zone[i] === ZONE_C) shopTax += tax;
       }
     }
+    yield;
     // Landmarks (sim/landmarkCapacity.ts): their residents, and tax on their homes, jobs and shops. Nothing with none.
     const lmTax = landmarkTax(world, shopIncome, industryIncome);
     income += lmTax;
@@ -101,17 +110,24 @@ export class EconomySystem {
     // riders pay at the stations, and what shoppers from outside spend (sim/connectionTraffic.ts).
     // (Added one at a time, in this order, so the total stays bit for bit what it was.)
     const taxed = income;
+    yield;
     income += exportIncome(world);
+    yield;
     income += connectionExportIncome(world);   // trucks leaving by a highway to the region: 0 with none joined
     income += buildingTripIncome(world);
+    yield;
     income += leisureTicketIncome(world);
+    yield;
     income += eventTicketIncome(world);
     income += collectEventRailIncome(world);     // the game-day fare of fans who walk in from a station by the stadium
     income += railFareIncome(world);
+    yield;
     income += visitorSpendingIncome(world) * bigEventSpendingMult(world);    // shoppers from outside: 0 with no open point (× exactly 1 with no big event payoff)
+    yield;
     const farms = farmIncome(world);               // the fields of farmsteads with a road (sim/farmland.ts)
     if (farms > 0) income += farms;                // only in a city that has some: the sums of any other are untouched
     noteIncomeBeforeTaxLevel(world, taxBase, income - taxed);
+    yield;
     // A road on land the city does not own (the highway laid for it from the edge: sim/annex.ts) costs it nothing.
     const mine = ownedMask(world);
     for (let k = 0; k < roadCount; k++) {
@@ -124,13 +140,17 @@ export class EconomySystem {
     const sprawl = sprawlMult(frontageCount, population);
     if (sprawl !== 1) { noteRoadUpkeep(world, sprawl, roadMaintenance * (sprawl - 1)); roadMaintenance *= sprawl; }
     else noteRoadUpkeep(world, 1, 0);
+    yield;
     roadMaintenance += trackMaintenance(world);   // rail track is kept up with the roads
     roadMaintenance += freewayMaintenance(world); // and so are freeways (0 with none)
     // Service buildings (police, fire, school, hospital, park) scale by maintenance.serviceMult.
     const buildingMaintenance = world.buildings.reduce(
       (sum, b) => sum + (BALANCE.buildings[b.kind]?.maintenance ?? 0) * (isServiceKind(b.kind) ? serviceMult : 1), 0);
+    yield;
     // Plus what serving the residents costs: per resident covered, per unit of utility supplied.
-    const expenses = roadMaintenance + buildingMaintenance + headcountCost(world).total + ordinanceMoneyPerTick(world);
+    const headcount = headcountCost(world).total;
+    yield;
+    const expenses = roadMaintenance + buildingMaintenance + headcount + ordinanceMoneyPerTick(world);
     world.budget.money += income - expenses;
     world.budget.income = income;
     world.budget.expenses = expenses;
