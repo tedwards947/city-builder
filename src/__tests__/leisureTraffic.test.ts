@@ -42,8 +42,11 @@ const sum = (a: Float32Array) => a.reduce((s, v) => s + v, 0);
 /** Place a building on the north side of the street, its bottom row touching it. Plaza and museum are 2×2. */
 const north = (x: number, kind: number, depth = 2) => expect(w.placeBuilding(x, ROW - depth, kind)).toBe(true);
 
+const suburbs = BALANCE.suburbs as { enabled: boolean };
+// The lots here stand in open country, a suburb since 1.3 (suburbGrowth.test.ts): growth to level 3 is tested without that rule.
 // A street along y = 13 from x = 2 to 93.
 beforeEach(() => {
+  suburbs.enabled = false;
   w = landWorld(SIZE);
   for (let x = 2; x <= 93; x++) w.setRoad(x, ROW, ROAD_STREET);
   transit = new TransitSystem();
@@ -51,6 +54,7 @@ beforeEach(() => {
   LE.gateways = {};
 });
 afterEach(() => {
+  suburbs.enabled = true;
   for (const k in shipped.kinds) LE.kinds[Number(k)] = JSON.parse(JSON.stringify(shipped.kinds[k]));
   LE.tripsPerLevel = shipped.tripsPerLevel; LE.reach = shipped.reach; LE.gateways = { ...shipped.gateways }; LE.need = { ...shipped.need };
 });

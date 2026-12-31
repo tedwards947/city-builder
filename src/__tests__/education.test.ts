@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { ServiceSystem } from '../sim/systems/ServiceSystem';
 import { EducationSystem } from '../sim/systems/EducationSystem';
@@ -17,7 +17,11 @@ describe('EducationSystem', () => {
   let serviceSystem: ServiceSystem;
   let educationSystem: EducationSystem;
 
+  const suburbs = BALANCE.suburbs as { enabled: boolean };
+  // The lots here stand in open country, a suburb since 1.3 (suburbGrowth.test.ts): growth to level 3 is tested without that rule.
+  afterEach(() => { suburbs.enabled = true; });
   beforeEach(() => {
+    suburbs.enabled = false;
     world = new World(20, 20);
     serviceSystem = new ServiceSystem();
     educationSystem = new EducationSystem();

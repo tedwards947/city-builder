@@ -1,7 +1,7 @@
 // The Herculean Games' buildings (sim/gamesVenues.ts): each can be placed, saved, loaded, bulldozed and undone; the
 // village becomes homes in place and undo can't take that back; the monument is a prize that shows the best medal.
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, onTestFinished } from 'vitest';
 import type { World } from '../sim/World';
 import { ROAD_AVENUE, BUILDING_NONE, BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES, BUILDING_GAMES_MONUMENT } from '../sim/constants';
 import { BALANCE } from '../data/balance';
@@ -254,6 +254,10 @@ describe('what the village will bring (villageNeeds, for the card)', () => {
   beforeAll(async () => { const name = 'node:fs'; const fs = await import(/* @vite-ignore */ name) as { readFileSync(p: string, enc: string): string }; text = fs.readFileSync('cities/golden-1.citysave.json', 'utf8'); });
 
   it('on golden-1, what it predicts is what openVillage brings (CITY-ONCALL\'s two spots)', () => {
+    // It compares the whole city's numbers over four days, so the rest must hold still: without the suburb rule, whose blocks step down in them.
+    const suburbs = BALANCE.suburbs as { enabled: boolean };
+    suburbs.enabled = false;
+    onTestFinished(() => { suburbs.enabled = true; });
     for (const [x, y] of [[154, 124], [313, 157]]) {
       const world = deserialize(decodeSaveFile(text).snapshot), sim = startSim(world), D = BALANCE.ticksPerDay, W = world.grid.width;
       sim.tick(16);

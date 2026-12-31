@@ -5,7 +5,7 @@
 // abandon; the same streak, prime spot, chance, spacing and daily cap. Homes
 // and industry stay 2×2 only, and a pair waits where a 2×2 of shops is possible.
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { ROAD_STREET, ZONE_C, ZONE_I, ZONE_R } from '../sim/constants';
@@ -24,7 +24,10 @@ import { landWorld } from './pcTestWorld';
 const TOP = BALANCE.growth.maxLevel;
 const cfg = BALANCE.lots as unknown as { chancePerDay: number; industryChancePerDay: number; streakDays: number; maxPerDay: number; spacing: number };
 const shipped = { ...cfg };
-afterEach(() => { Object.assign(cfg, shipped); });
+const suburbs = BALANCE.suburbs as { enabled: boolean };
+// The lots here stand in open country, a suburb since 1.3 (suburbGrowth.test.ts): merging is tested without that rule.
+beforeEach(() => { suburbs.enabled = false; });
+afterEach(() => { Object.assign(cfg, shipped); suburbs.enabled = true; });
 
 function lot(w: World, x: number, y: number, zone: number = ZONE_C, level: number = TOP): number {
   const i = w.grid.idx(x, y);
