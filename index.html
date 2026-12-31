@@ -248,7 +248,7 @@
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
       body.hud-touch .tb-lock { white-space: normal; text-align: right; }   /* the reason a tool is greyed out, whole on a narrow phone */
       body.hud-touch .tb-cost { padding-left: 4px; }   /* a long name beside "$1.25M" */
-      body.hud-touch .tb-fly { max-width: calc(100vw - 180px - env(safe-area-inset-left, 0px)); white-space: normal; }
+      body.hud-touch .tb-fly { width: max-content; max-width: calc(100vw - 180px - env(safe-area-inset-left, 0px)); white-space: normal; }
     }
     /* A folded pane sheet (ui/paneSheet.ts): only its title line shows, with a chevron to unfold it. */
     body.hud-touch #econ-panel.sheet-collapsed > :not(.ep-title), body.hud-touch #ordinance-panel.sheet-collapsed > :not(.ord-head),
