@@ -27,6 +27,7 @@ export class PollutionSystem {
   // Reuse buffers to avoid per-tick GC pressure.
   private diffBuf: Float32Array = new Float32Array(0);
   private prevPol: Uint8Array = new Uint8Array(0);
+  private next: Uint8Array = new Uint8Array(0);
   // Where pollution is non-zero.
   private readonly live = new FieldBounds();
 
@@ -59,6 +60,7 @@ export class PollutionSystem {
 
     if (this.prevPol.length !== n) this.prevPol = new Uint8Array(n);
     if (this.diffBuf.length !== n) this.diffBuf = new Float32Array(n);
+    if (this.next.length !== n) this.next = new Uint8Array(n);
     this.live.scan(pol, width, 0);
 
     // `src`: where pollution can be non-zero once sources are added.
@@ -68,11 +70,15 @@ export class PollutionSystem {
     const work = growRect(src, width, height, 1);
     const diffBuf = this.diffBuf;
     const prevPol = this.prevPol;
+    // The pass pauses part-way (steps), and a frame may be drawn in a pause: the half-done values (decayed, not yet
+    // spread) are kept here, and `pol` gets only finished ones, in the last loop.
+    const next = this.next;
 
     // Snapshot current values so we can do targeted dirty marking later.
     for (let y = work.y0; y <= work.y1; y++) {
       const a = y * width + work.x0, b = y * width + work.x1 + 1;
       prevPol.set(pol.subarray(a, b), a);
+      next.set(pol.subarray(a, b), a);
       diffBuf.fill(0, a, b);
     }
 
@@ -90,7 +96,7 @@ export class PollutionSystem {
         else if (building[i] === BUILDING_LARGE_POWER_PLANT) p = Math.min(255, Math.round(p + largePowerPlantOutput));
         else if (seaportOutput !== 0 && isSeaportKind(building[i]) && terrain[i] !== TERRAIN_WATER) p = Math.min(255, Math.round(p + seaportOutput));
         if (noiseOutput > 0 && noise![i] !== 0) p = Math.max(p, Math.min(255, Math.round(noise![i] * noiseOutput)));
-        pol[i] = p;
+        next[i] = p;
       }
     }
 
@@ -102,8 +108,8 @@ export class PollutionSystem {
       if (y > src.y0 && (y - src.y0) % ROWS === 0) yield;
       for (let x = src.x0; x <= src.x1; x++) {
         const i = y * width + x;
-        if (pol[i] === 0) continue;
-        const spread = pol[i] * diffusionRate;
+        if (next[i] === 0) continue;
+        const spread = next[i] * diffusionRate;
         let neighbours = 0;
         if (x > 0)          { diffBuf[i - 1]    += spread; neighbours++; }
         if (x < width - 1)  { diffBuf[i + 1]    += spread; neighbours++; }
@@ -118,7 +124,7 @@ export class PollutionSystem {
       if (y > work.y0 && (y - work.y0) % ROWS === 0) yield;
       for (let x = work.x0; x <= work.x1; x++) {
         const i = y * width + x;
-        pol[i] = Math.min(255, Math.max(0, pol[i] + Math.round(diffBuf[i])));
+        pol[i] = Math.min(255, Math.max(0, next[i] + Math.round(diffBuf[i])));
         // Only mark chunks that actually changed rather than forcing a full redraw.
         if (pol[i] !== prevPol[i]) world.grid.markDirty(x, y);
       }
