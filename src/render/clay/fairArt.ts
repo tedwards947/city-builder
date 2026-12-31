@@ -24,6 +24,7 @@ const PEOPLE_FROM = 14, PEOPLE_FULL = 20;
 /** Seconds the wheel takes to turn once. */
 const TURN_SECONDS = 48;
 const CABINS = 20;
+export const WHEEL_CABINS = CABINS;
 
 export type FairState = 'ready' | 'open' | 'park';
 export interface FairLook { state: FairState; /** How much of the crowd is in: 0 none, 1 some, 2 all. */ crowd: 0 | 1 | 2 }
@@ -110,11 +111,14 @@ function rim(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a: 
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
 }
 
+/** How far round the wheel is at `now` (ms), in radians. */
+export const wheelTurn = (now: number): number => (reduced?.matches ? 0 : (now / 1000 / TURN_SECONDS % 1) * Math.PI * 2);
+
 function drawWheel(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, now: number): void {
   const still = reduced?.matches ?? false;
   const scale = ctx.getTransform().a || 1, art = wheelParts(tile * scale);
   if (!art) return;
-  const a = still ? 0 : (now / 1000 / TURN_SECONDS % 1) * Math.PI * 2;
+  const a = wheelTurn(now);
   const { cabin, front } = FAIR_WHEEL, x = L + FAIR_WHEEL.x * tile, y = T + FAIR_WHEEL.y * tile, r = FAIR_WHEEL.r * tile, gap = 0.047 * tile;
   const cw = Math.ceil(cabin.w * tile * scale), ch = Math.ceil(cabin.h * tile * scale), fw = Math.ceil(front.w * tile * scale), fh = Math.ceil(front.h * tile * scale);
   rim(ctx, x, y - gap, r, a, '#bdb7a8');

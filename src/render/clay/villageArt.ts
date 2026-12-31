@@ -13,6 +13,7 @@ import { noteMotion, MOTION_FPS } from '../frameReport';
 import { ambientMoves } from '../ambient';
 import { drawClaySprite } from './ClaySprites';
 import { VILLAGE_META, VILLAGE_PLACE } from './villageData';
+import { gameClock } from './stadiumField';
 import { venueSprites } from './venueSprites';
 
 export type VillageUse = 'empty' | 'games' | 'home';
@@ -133,6 +134,11 @@ function jets(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number,
 
 /** The fire's tongues, back to front: [across the bowl −1…1, height, width, colour]. */
 const TONGUES = [[-0.42, 0.72, 0.5, '#e8701c'], [0.44, 0.78, 0.5, '#e8701c'], [0, 1, 0.66, '#ee8424'], [-0.62, 0.48, 0.36, '#f09a2c'], [0.64, 0.46, 0.36, '#f09a2c'], [-0.2, 0.68, 0.42, '#f6b23a'], [0.24, 0.62, 0.4, '#f6b23a'], [0.02, 0.44, 0.34, '#fbdc74']] as const;
+
+/** The fire again over the night's shade (clay/venueGlow.ts). */
+export function drawVillageFire(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, now: number, speed: number): void {
+  fire(ctx, L, T, tile, ambientMoves() ? gameClock(now, speed) : 0);
+}
 
 /** The fire in the bronze bowl, with a few sparks from close enough. */
 function fire(ctx: CanvasRenderingContext2D, L: number, T: number, tile: number, sec: number): void {
