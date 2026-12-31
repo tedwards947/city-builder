@@ -26,6 +26,10 @@ export interface ArenaLook { use: ArenaUse; /** How much of the crowd is in: 0 n
 const FROM = 14, FULL = 20;
 const TILES = 4;
 
+/** Whether anybody sat in the arena when it was last drawn: at night it is lit only then (clay/venueGlow.ts). One arena to a city. */
+let inUse = false;
+export const arenaInUse = (): boolean => inUse;
+
 const sprites = venueSprites('arena', ARENA_META);
 
 /**
@@ -42,6 +46,7 @@ export function drawArenaShow(ctx: CanvasRenderingContext2D, show: ShowNow, L: n
 }
 
 function draw(ctx: CanvasRenderingContext2D, use: ArenaUse, full: number, act: number, next: ArenaUse | null, turn: number, L: number, T: number, tile: number, sec: number, moving: boolean): boolean {
+  inUse = full > 0;
   const base = sprites.base(use === 'volleyball' || use === 'gymnastics' ? 'sport' : use);
   if (!base) return false;
   // The next show's floor is fetched ahead of its turn.

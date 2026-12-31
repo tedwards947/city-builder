@@ -434,6 +434,7 @@ export function endEvent(world: World): EventResult | null {
       if (strain[i] < 255) strain[i]++;
       if (c.dropAfter > 0 && strain[i] >= c.dropAfter && lot[i] === 0) {
         dev[i]--;
+        world.house[i] = 0;
         strain[i] = 0;
         declined++;
         const x = i % width, y = (i - x) / width;

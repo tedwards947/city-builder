@@ -28,6 +28,7 @@ import { LINK_E, LINK_N, LINK_S, LINK_W, railLinks, rampOther } from './rail';
 import { platformLevel, stationPlatform } from './buildingShapes';
 import { PAIR_TALL, canShowVibe, isTowerLook, pairDesign, towerDesign } from './lotLook';
 import { BALANCE } from '../data/balance';
+import { suburbMask, suburbsOn } from './suburbs';
 
 /** The devLevel of every tile of a merged lot. */
 export const LOT_LEVEL = 4;
@@ -273,7 +274,7 @@ export function cleanLots(world: World): void {
   for (let i = 0; i < L.lot.length; i++) {
     if (good[i]) continue;
     L.lot[i] = 0;
-    if (L.devLevel[i] > top) L.devLevel[i] = top;
+    if (L.devLevel[i] > top) { L.devLevel[i] = top; world.house[i] = 0; }
   }
 }
 
@@ -539,6 +540,7 @@ export function primeSpot(world: World, i: number, jobs: JobsNearby): boolean {
  */
 export function lotIsHappy(world: World, i: number, jobs: JobsNearby = jobsNearby(world)): boolean {
   const Lr = world.layers;
+  if (suburbsOn() && suburbMask(world)[i] === 1) return false;   // nothing merges in a suburb (sim/suburbs.ts; prototype)
   return Lr.lot[i] === 0 && Lr.devLevel[i] === BALANCE.growth.maxLevel && Lr.abandoned[i] === 0 && Lr.distress[i] === 0
     && world.stats.satisfaction >= BALANCE.lots.minSatisfaction
     && primeSpot(world, i, jobs);

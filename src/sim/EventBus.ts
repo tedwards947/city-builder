@@ -54,7 +54,7 @@ export type CityEvents = {
   lotMerged:        { tx: number; ty: number; zone: number; shape: 'square' | 'wide' | 'tall' };
   // Tax exodus: a home lost one level because the tax level is above neutral.
   // `level` is the level it has now (0 = an empty lot again).
-  tileDeclined:     { tx: number; ty: number; zone: number; level: number; reason: 'tax' | 'event' };
+  tileDeclined:     { tx: number; ty: number; zone: number; level: number; reason: 'tax' | 'event' | 'suburb' };
   /** An event day ended and was judged (sim/eventDays.ts EventResult). */
   /** A stadium event began (sim/eventDays.ts); `duration` in sim ticks. `eventDayEnded` is its end. */
   eventStarted:     { tick: number; tx: number; ty: number; duration: number };

@@ -35,6 +35,9 @@ localizeHTML();
 
 import { CommandHistory } from './commands/CommandHistory';
 import { reduceAnimation, setReduceAnimation, SAVER_FPS } from './render/ambient';
+import { advanceDaylight, daylight, dayNight, setDayNight, enableDaylight } from './render/daylight';
+import { eveningTime } from './render/nightClock';
+import { mountDaylightDebug } from './ui/daylightDebug';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
 import { landmarkNeedParams, landmarkToolKind, landmarkReleased, type LandmarkNeed } from './sim/landmarks';
@@ -124,6 +127,9 @@ import { EconPanel } from './ui/EconPanel';
 import { ToastPanel } from './ui/ToastPanel';
 import { firstDistrictFormed } from './ui/firstDistrict';
 import { districtName } from './sim/districts';
+import { PeopleSystem, settlePeople } from './sim/people';
+import { PEOPLE_CHANGE } from './data/peopleChange';
+import { PeopleKey } from './ui/PeopleKey';
 import { DemandChart } from './ui/DemandChart';
 import { TrafficOverlay } from './render/TrafficOverlay';
 import { TrafficTuningPanel } from './ui/TrafficTuningPanel';
@@ -131,7 +137,7 @@ import { PoliticsTuningPanel } from './ui/PoliticsTuningPanel';
 import { EconomyTuningPanel } from './ui/EconomyTuningPanel';
 import { PoliticsSystem } from './sim/systems/PoliticsSystem';
 import { awardMonument, openVillage } from './sim/gamesVenues';
-import { DEBUG, ANNEX, DISTRICTS } from './debug';
+import { DEBUG, ANNEX, DISTRICTS, PLACES } from './debug';
 import { startAnnex, ownWholeMap, plots as annexPlots, plotAt, buyPlot, ownedMask, firstPlotAffordable } from './sim/annex';
 import { shapeTiles } from './render/clay/bigBuildings';
 import { LandOverlay } from './render/landOverlay';
@@ -154,6 +160,7 @@ import { ChecklistCard } from './ui/ChecklistCard';
 import { Tips, type TipId } from './ui/Tips';
 import { giveChecklist } from './tutorial/checklist';
 import { ShowcaseKeeper } from './title/showcaseKeeper';
+import { setHouseScale } from './render/clay/houseScale';
 import { BALANCE } from './data/balance';
 import { blankWorld } from './gen/tutorialMap';
 import { farmStatus } from './sim/farmland';
@@ -234,6 +241,13 @@ const state = {
 
 // Named districts (sim/districts.ts): on for every city (owner 2026-12-24). BALANCE.districts.enabled stays off for the lab, the tests
 // and the golden city; ?districts=off is the one switch that backs it out (a save's districts are kept and show again without it).
+// Suburbs' growth rule (sim/suburbs.ts): a prototype, on with PLACES (debug.ts) only.
+if (PLACES) Object.assign(BALANCE.suburbs, { enabled: true });
+// Detached houses nearer their true size (render/clay/houseScale.ts), with PLACES (debug.ts) only: 80%, and in
+// suburbs the wide ones at two thirds (render/clay/wideHouses.ts).
+if (PLACES) setHouseScale(0.8);
+// How neighbourhoods change over the years (sim/peopleChange.ts): with the people, PLACES (debug.ts) only; ?change=off leaves it out.
+if (PLACES && new URLSearchParams(location.search).get('change') !== 'off') PEOPLE_CHANGE.enabled = true;
 if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts): every new city starts on one plot (owner 2026-12-24). BALANCE.annex.enabled stays off for the lab, the tests
 // and the golden city; the game turns it on here. ?annex=off leaves it off (debugging). A city keeps the plots it has either way.
@@ -629,6 +643,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   histories.set(world, state.history);
   // Systems carry per-game state, so every new or loaded world gets a fresh set.
   const sim = createSystems();
+  if (PLACES) sim.systems.push(new PeopleSystem());   // who lives where (sim/people.ts): nothing in the simulation reads it
   state.transit = sim.transit;
   state.sim = sim;
   state.seenChanges = 0;
@@ -639,6 +654,7 @@ function startGame(world: World, behindTitle = false, view: SavedView | null = n
   sim.transit.recompute(world);
   // A city saved while paused may hold coverage from before its last edits.
   refreshCoverage(world, sim);
+  if (PLACES) settlePeople(world);   // so a city that loads paused shows its people too
   state.scheduler = new Scheduler(world, sim.systems);
   // A tick's work is spread over the frames before the next one (sim/Scheduler.ts); an edit, an undo or a save
   // finishes the tick in hand first. ?spread=off runs each tick in one frame, as before, to compare.
@@ -1026,6 +1042,7 @@ const marathon = createMarathonDrawing({
 const drawing = marathon.mode;
 // Focus markers (sim/markers.ts), ?debug=true only: the Focus tool and the bulldozer edit them,
 // a panel lists them, and the tour can be previewed. A press or a scroll on the map stops the preview.
+const peopleKey = PLACES ? new PeopleKey(document.getElementById('game')!.parentElement!, () => wakeLoop()) : null;
 const markerPanel = DEBUG ? new MarkerPanel({
   getWorld: () => state.world,
   getHistory: () => { dropAim(); return state.history; },
@@ -1314,6 +1331,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'lowBuildings': lowBuildings = !lowBuildings; break;
       case 'sound': musicPanel.setOpen(!soundBoxOpen()); break;
       case 'reduceAnimation': setReduceAnimation(!reduceAnimation()); break;
+      case 'dayNight': setDayNight(!dayNight()); break;
     }
   },
   onRoadMode: (mode) => {
@@ -1696,6 +1714,15 @@ const debtWatch = newDebtWatch();
 
 // ── How often to draw (frameGovernor.ts) ─────────────────────────────────────
 const governor = new FrameGovernor();
+// Day and night (render/daylight.ts): with PLACES (debug.ts) only. A session starts in the morning.
+enableDaylight(PLACES);
+if (DEBUG) mountDaylightDebug(() => { governor.poke(performance.now()); wakeLoop(); });
+/** The light in steps fine enough not to be seen: a map at rest is drawn again only when it has moved one. */
+function lightStep(): number {
+  const { dark, warm } = daylight();
+  // At night the windows still go on and off, a few every second and a half (render/nightLights.ts).
+  return (dark > 0 ? Math.floor(eveningTime() / 1.5) * 10000 : 0) + Math.round(dark * 64) * 100 + Math.round(warm * 32);
+}
 governor.on = new URLSearchParams(location.search).get('fps') !== '60';   // `?fps=60`: a draw on every frame, as before
 // Anything the player does: draw at the live rate for a moment.
 for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'keyup', 'touchstart', 'touchmove', 'touchend']) {
@@ -1727,7 +1754,7 @@ function wakeLoop(): void {
   requestAnimationFrame(frame);
 }
 /** What was on screen at the last draw, to tell whether the next frame has anything new to show. */
-const drawn = { world: null as World | null, tick: -1, changes: -1, x: NaN, y: NaN, zoom: NaN, title: false, marks: false };
+const drawn = { world: null as World | null, tick: -1, changes: -1, x: NaN, y: NaN, zoom: NaN, title: false, marks: false, light: 0 };
 /** What the HUD and panels showed when last brought up to date. */
 const hudSeen = { world: null as World | null, tick: -1, changes: -1, money: NaN, pc: NaN, tx: -1, ty: -1, x: NaN, y: NaN, zoom: NaN, tool: '' as string, overlay: '' as string };
 let coveredAt = -Infinity, covered = false;
@@ -1750,7 +1777,7 @@ function frameState(now: number, keyPanning: boolean): FrameState {
   // 100k city went from 8.6 to 6.3 draws a second, CPU from 52 to 42%). Growth shows when its tick ends (w.tick
   // moves then). What the player does draws at once whatever the tick: every command moves history.changes.
   const changed = w !== drawn.world || w.tick !== drawn.tick || state.history.changes !== drawn.changes || titleUp !== drawn.title
-    || (w.grid.dirtyChunks.size > 0 && !state.scheduler.inTick) || state.transit.settlingAfterEdit;
+    || (w.grid.dirtyChunks.size > 0 && !state.scheduler.inTick) || state.transit.settlingAfterEdit || lightStep() !== drawn.light;
   // The rate the last draw's moving things need (render/frameReport.ts: 30 with cars in view, 10 with only
   // smoke, 1 for a countdown, 0 when still). The timed marks, the traffic overlay and the tutorial draw by the
   // clock outside that report: the full ambient rate for them. (The city behind the title is the renderer's.)
@@ -1767,6 +1794,7 @@ function noteDrawn(): void {
   drawn.world = w; drawn.tick = w.tick; drawn.changes = state.history.changes;
   drawn.x = camera.x; drawn.y = camera.y; drawn.zoom = camera.zoom; drawn.title = titleUp;
   drawn.marks = false;   // set again by timedMarks during this draw
+  drawn.light = lightStep();
 }
 
 /**
@@ -1875,6 +1903,8 @@ function runFrame(now: number): void {
   // tick, so a tick never meets an edit the traffic has not started on (it would settle it whole).
   state.transit.refreshInFrames(state.world);
   state.scheduler.update(now);
+  // Real playing time, the same at every speed: not behind the title, not while paused.
+  advanceDaylight(now, !titleUp && !state.scheduler.stopped && state.scheduler.speed !== 0);
   if (!titleUp && !state.world.budget.gameOver && debtPauseDue(debtWatch, state.world, state.world.budget.money) && state.scheduler.speed !== 0) {
     setSpeed(0);
     toastPanel.showToast(t('ui.toast.debtPausedTitle'), t('ui.toast.debtPaused'), 'alert');
@@ -2117,6 +2147,7 @@ function runFrame(now: number): void {
     areaHighlights: timedMarks(areaHighlights(performance.now())),
     hoverTile, tool: currentTool, coveragePreview: allUnowned ? null : coveragePreview, builtReach: inspectedReach(), now, roadPreview, zonePreview, landscape,
     overlay: overlay === 'traffic' || overlay === 'land' ? 'none' : overlay,   // the traffic and land overlays are drawn separately, below
+    night: overlay !== 'traffic' && overlay !== 'land',
     underground: undergroundView.on,
     lowBuildings,
     // The land you do not own, dimmed under the tool previews (a refused preview's red stays strong on a phone).
@@ -2151,6 +2182,7 @@ function updatePinned(): void {
  * (hudChanged), while the player is doing something, and a few times a second otherwise (frameGovernor.ts).
  */
 function updatePanels(now: number): void {
+  peopleKey?.update(state.world, overlay === 'vibe');
   hudSeen.x = camera.x; hudSeen.y = camera.y;
   markerPanel?.update();
   trafficTuning?.update();

@@ -253,6 +253,14 @@ export const en: TranslationSchema = {
       why: { parksAndTrees: "Parks and trees keep it green.", parks: "Parks keep it green.", trees: "Trees keep it green.", nearby: "Parks and trees nearby keep it green.", industry: "{n}% of its lots are industry.", pollution: "Pollution is high here.", upscale: "Land under its homes is worth {n}% more than the city average.", affordable: "Land under its homes is worth {n}% less than the city average." },
       key: { leafy: "Leafy: parks and trees", industrial: "Industrial: factories, pollution", upscale: "Upscale: homes on pricier land", affordable: "Affordable: homes on cheaper land", note: "Faint outline: nothing stands out yet. No outline: too small or too mixed to be a district.", none: "No districts yet. When enough similar lots stand together, they become a district with a name." },
     },
+    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
+    people: {
+      modeFeel: "Feel", modePeople: "People", tourists: "visitors",
+      none: "No place stands out yet. Places get a name as the city grows.",
+      why: { shops: "lots of shops", towers: "towers close together", downtown: "downtown towers nearby", station: "a station nearby", university: "a university nearby", universityReach: "within reach of a university", factories: "factories nearby", affordable: "affordable land", pricey: "pricey land", priciest: "the priciest land in town", water: "water nearby", park: "a big park nearby", landmark: "a landmark or venue nearby", beach: "a beach nearby", houses: "houses with room around them", mostlyFactories: "mostly factories", line: "{feel}: {why}.", both: "{a} and {b}" },
+      feel: { everyday: "Everyday", industrial: "Industrial", college: "College town", nightlife: "Nightlife", hipster: "Hipster", gentrified: "Trendy", bougie: "Upscale", tourist: "Tourist strip", suburb: "Suburb" },
+      group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
+    },
     badge: {
       crime: { name: "High crime", tip: "Crime is high here, which holds back growth and land value. Build a police station nearby." },
       health: { name: "Sick residents", tip: "People here are ill and may die. Build a hospital nearby and cut pollution." },
@@ -1168,6 +1176,7 @@ export const en: TranslationSchema = {
       undergroundView: "Underground view",
       sound: "Music and sound",
       reduceAnimation: "Reduce animation",
+      dayNight: "Day and night",
       lowBuildings: "Low buildings",
       police: "Police",
       fireStation: "Fire station",
@@ -1450,6 +1459,7 @@ export const en: TranslationSchema = {
       undergroundViewTouch: "Show what is under the city: the surface dims and subway tunnels and platforms show. Tap to switch it on and off.",
       sound: "Show or hide the music box: the song list and the music and effects volume. Hiding it does not stop the music.",
       reduceAnimation: "Save battery: the water lies still, nobody walks on the pavements, and traffic moves less smoothly. The city itself runs the same. Click again to switch it off.",
+      dayNight: "The city grows dark and light again as you play: about 10 minutes of day and 3 of night. Only the picture changes. Click again to keep it day.",
       lowBuildings: "Draw the tall towers only a few floors high, so you can see and click the city behind them. Click again to show them full height.",
       airport: "Place an airport (one per city). Passengers earn money and help shops grow. It needs a street or avenue along its north side.",
       midPark: "Place a park on 2×2 tiles. It raises land value round it and counts as a park for big buildings.",

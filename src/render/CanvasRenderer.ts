@@ -32,6 +32,11 @@ import { drawFreeway, freewayUnjoinedSpots, FREEWAY_LIFT } from './freewayArt';
 import { columnRises, hidesRoad, RISE_ROWS, standsOver } from './bigRise';
 import { IN_FRONT_ROWS, FREEWAY_SHADOW, castsFreewayShadow, lateBehind, lateRise } from './inFront';
 import { LateDraws, OVER_LOTS, drawAround, type Rect } from './lateDraws';
+import { daylight } from './daylight';
+import { drawNightShade } from './nightShade';
+import { NightLights } from './nightLights';
+import { CAR_LIGHTS_FROM, CAR_LIGHTS_ON, type CarLights } from './carLights';
+import { noteFreewayCars } from './freewayArt';
 import { drawRailTile, drawStation, drawElevatedIslandTops, railArtReady, drawRamp, drawRampTrack, drawElevatedLayer, drawSubwayLayer, drawSubwayEntrance, drawSubwayRampShade } from './clay/rail';
 import { railLinks } from '../sim/rail';
 import { ownedMask } from '../sim/annex';
@@ -63,6 +68,9 @@ import { resolvePalette, resolveTilePalette } from './CharacterPalette';
 import type { VibeState } from './SpriteTypes';
 import { SmoothZoom } from './SmoothZoom';
 import { DistrictMap, districtViewOn, CHARACTERS, CHARACTER_RGB } from './districtMap';
+import { PeopleView, peopleViewOn } from './peopleView';
+import { peopleMap } from '../sim/people';
+import { feelDesigns, updateFeelLooks } from './clay/feelLook';
 import { districts } from '../sim/districts';
 import { legendPlace, wrapText } from './legendPlace';
 import { VIBE_COLORS } from './vibeColors';
@@ -74,7 +82,7 @@ import { drawnRoadAt, drawnRoadsAround } from './drawnRoads';
 import { marathonCourse, marathonView } from './marathonView';
 import { cruiseToDraw } from './cruiseView';
 import { cruiseShow } from '../sim/cruise';
-import { cruiseArms, drawCruiseTile, type CruiseDay } from './clay/cruiseArt';
+import { cruiseArms, cruiseLights, drawCruiseTile, type CruiseDay } from './clay/cruiseArt';
 import { drawMarathonRoute, flagTop } from './marathonRoute';
 import { drawRouteDraw } from './marathonDraw';
 import { drawLoopMark } from './loopMark';
@@ -82,7 +90,11 @@ import { drawFinishDrag } from './clay/marathonDrag';
 import { drawRaceTile, marathonPinAt, raceArms, raceShows, type RaceDay } from './clay/marathonArt';
 import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
-import { drawWalkers, walkersShow } from './walkers';
+import { drawPerson, drawWalkers, walkersShow } from './walkers';
+import { gardenPeople } from './clay/suburbProps';
+import { withNightPaving } from './clay/nightPaving';
+import { drawMergedFront, nightStep, withFeelProps } from './clay/shopProps';
+import { drawClubLine, drawRiders, drawStreetSide, streetAt, streetPropsShow } from './streetProps';
 import { drawShip } from './clay/shipArt';
 import { drawWater } from './waterArt';
 import { ambientClock, ambientMoves } from './ambient';
@@ -171,6 +183,8 @@ export interface RenderOptions {
   requestOutcomes?: readonly RequestOutcome[];
   /** Areas to outline (tiles, inclusive corners), each at `alpha` 0–1: where the camera just jumped to, or the request under the pointer. */
   areaHighlights?: readonly AreaHighlight[];
+  /** False: keep daylight (a map view drawn after the renderer, which it is told nothing of). */
+  night?: boolean;
   /** The title screen: the city alone. No problem badges, district pins, request marks, tile grid or other guides. */
   bare?: boolean;
   /** Views › Low buildings: towers on merged 2×2 lots are drawn a few floors high, so the city behind them shows. */
@@ -303,12 +317,15 @@ export class CanvasRenderer {
       groundTileSize: (w, tx, ty) => this.chunks.tileSizeAt(w, tx, ty), clayTreeMinTile: CLAY_TREE_MIN_TILE,
       low: () => this._lowBuildings, excluded: () => this._fadedLots,
     }),
-    { externalDirty: true, contentBudget: STRUCTURE_REPAINTS_PER_FRAME, capBytes: structureCapBytes(), evictOnZoom: true },
+    { externalDirty: true, contentBudget: STRUCTURE_REPAINTS_PER_FRAME, capBytes: structureCapBytes(), evictOnZoom: true, onPaint: (id, sig) => this.nightLights.painted(id, sig) },
   );
+  /** What glows at night (render/nightLights.ts); empty by day. */
+  readonly nightLights = new NightLights((world, cx, cy) => this.structures.painter.signature(world, cx, cy));
   private _structureEpoch = -1;
   private _structureLow = false;
   /** Merged lots faded because the pointer is behind them: left out of the standing layer and drawn per frame. */
   private readonly _fadedLots = new Set<number>();
+  private _nightStep = 8;
   private readonly canvas: HTMLCanvasElement;
 
   private _clayEffects: ClayEffect[] = [];
@@ -345,6 +362,8 @@ export class CanvasRenderer {
   // Every resident-request badge drawn last frame, for `requestAt`.
   private _requestBadges: RequestBadge[] = [];
   private _trafficCars: TrafficCar[] = [];
+  /** Where the cars drawn are noted for their lights (render/carLights.ts); null by day and from far out. */
+  private _carLights: CarLights | null = null;
   private _vibe: VibeState = { egalitarian: 0, green: 0, planned: 0, isNight: false };
   /** This frame's pointer tile and Low buildings switch, for the merged lots (hover-to-hide). */
   private _lotHover: { tx: number; ty: number } | null = null;
@@ -359,6 +378,7 @@ export class CanvasRenderer {
   /** Where the last frame drew its price tag, on screen, if it did: the ✓ and ✗ keep clear of it (ui/AimConfirm.ts). */
   priceTag: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private readonly _districtMap = new DistrictMap();
+  private readonly _peopleView = new PeopleView();
   private _ambientSec = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -472,6 +492,8 @@ export class CanvasRenderer {
     // The car cruise (clay/cruiseArt.ts); never on race day's streets.
     this._cruise = underground || this._race ? null : cruiseToDraw(world, now, gameClock(now, this._speed), this._speed > 0, Math.ceil(ts), () => ctx.getTransform().a || 1);
     this._underground = underground;
+    this.nightLights.cars.count = 0;
+    this._carLights = CAR_LIGHTS_ON && ts > CAR_LIGHTS_FROM && options.night !== false && overlay === 'none' && !underground && daylight().dark > 0.35 ? this.nightLights.cars : null;
     this._drawLots(ctx, world, camera, bounds, ts, overlay, now);
     // Trains (clay/trains.ts), over the track and the stations; then elevated track (cars pass under
     // it) and its trains; then, in the underground view, the dimmed surface, subway track and its trains.
@@ -483,7 +505,10 @@ export class CanvasRenderer {
         drawElevatedLayer(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
         drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_ELEVATED);
         drawElevatedIslandTops(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1);
+        const carLights = this._carLights;
+        if (carLights) noteFreewayCars((x, y, ang, lorry, braking) => carLights.add((x - ox) / ts, (y - oy) / ts, ang, lorry, braking, true));
         drawFreeway(ctx, world, ox, oy, ts, b.x0, b.y0, b.x1, b.y1, now);   // freeway decks over everything below (render/freewayArt.ts)
+        noteFreewayCars(null);
       });
       this._late.flush(ctx, OVER_LOTS);   // and the buildings in front of them back over them
       // Capstone aircraft in the air or taxiing (clay/capstoneAnim.ts), above the buildings.
@@ -493,6 +518,16 @@ export class CanvasRenderer {
         drawTrains(ctx, world, ox, oy, ts, now, b.x0, b.y0, b.x1, b.y1, RAIL_SUBWAY);
       }
     }
+
+    // Night (render/daylight.ts): the picture so far is shaded in one pass, then what glows is drawn; all that follows
+    // stays as by day. A map view (and the underground) is for reading, so it keeps daylight.
+    const light = daylight();
+    if (options.night !== false && overlay === 'none' && !underground && (light.dark > 0 || light.warm > 0)) {
+      drawNightShade(ctx, light, cw, ch);
+      if (light.dark > 0 && ts > STRUCTURE_MAX_TILE) this._updateFadedLots(world);   // else done with the standing layer
+      if (light.dark > 0) this.nightLights.draw(ctx, world, camera, bounds, light.dark, this._lowBuildings, this._fadedBig >= 0 ? [...this._fadedLots, this._fadedBig] : [...this._fadedLots], now, this._speed, this._race ?? this._cruise);
+    }
+    if (light.dark <= 0) this.nightLights.sleep();
 
     // 2b. A marathon's course as a bold line (render/marathonRoute.ts), and over its start its board (none until fairStats
     // knows the marathon).
@@ -513,7 +548,10 @@ export class CanvasRenderer {
     drawFairPin(ctx);
 
     // 2c'. The Vibe view: the map dimmed, each district in the colour of its character (render/districtMap.ts).
-    const districtView = overlay === 'vibe' && districtViewOn() && !bare && !underground;
+    // ?debug=true: the feels and the people take its place (render/peopleView.ts; its key is ui/PeopleKey.ts).
+    const peopleView = overlay === 'vibe' && peopleViewOn(world) && !bare && !underground;
+    if (peopleView) this._peopleView.drawView(ctx, world, camera, cw, ch);
+    const districtView = overlay === 'vibe' && districtViewOn() && !bare && !underground && !peopleView;
     if (districtView) this._districtMap.drawView(ctx, world, camera, cw, ch);
     // 2c'. Fire, police, school, health: what the buildings reach (render/coverageView.ts), under their pins.
     this._coverageOn = isCoverageOverlay(overlay) && !bare && !underground;
@@ -542,6 +580,7 @@ export class CanvasRenderer {
       if (h.alpha > 0) noteMotion(MOTION_FPS);   // it fades
     }
     if (districtView) this._districtMap.drawNames(ctx, world, camera, cw, ch);   // over the pins
+    if (peopleView) this._peopleView.drawNames(ctx, world, camera, cw, ch);
     // The tutorial's fire drill: an arrow to the building that burns.
     const drill = drillFireTile(world);
     if (drill >= 0) {
@@ -635,6 +674,13 @@ export class CanvasRenderer {
     // `window.__liveStructures = true` (debug, for comparing and measuring) draws them per tile as before.
     const structured = ts <= STRUCTURE_MAX_TILE && !(globalThis as { __liveStructures?: boolean }).__liveStructures;
     const cols = world.grid.chunkCols;
+    // ?debug=true: buildings that suit a place's feel. At every zoom: close up they are drawn per tile, not from the cache.
+    updateFeelLooks(world, (id) => this.structures.markStale(id));
+    // Nightlife wakes at sunset and goes in at sunrise (clay/shopProps.ts), some lots at each step.
+    if (peopleMap(world) && nightStep() !== this._nightStep) {
+      this._nightStep = nightStep();
+      for (let id = 0; id < world.grid.chunkCols * world.grid.chunkRows; id++) this.structures.markStale(id);
+    }
     if (structured) {
       const epoch = clayArtEpoch() * 4 + wildTreesEpoch();
       if (epoch !== this._structureEpoch || this._lowBuildings !== this._structureLow) {
@@ -673,9 +719,10 @@ export class CanvasRenderer {
     };
 
     const people = ambientMoves() && walkersShow(ts) ? pavements(world, world.tick) : null;
-    const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = people ? ctx.getTransform().a || 1 : 1;
+    const peopleX = camera.worldToScreenX(0), peopleY = camera.worldToScreenY(0), dpr = people || streetPropsShow(ts) ? ctx.getTransform().a || 1 : 1;
     /** A run of road tiles in this row whose cars get the standing layer put back over them (x0 −1: none). */
     const run = { x0: -1, x1: -2, tower: false };
+    const carLights = this._carLights;
     const flushRun = (ty: number): void => {
       if (run.x0 >= 0) this.structures.blit(ctx, world, camera, run.x0, run.tower ? ty : ty + 0.2, run.x1 + 1, ty + 1);
       run.x0 = -1; run.x1 = -2;
@@ -755,7 +802,7 @@ export class CanvasRenderer {
         // A pair of shops (lot 5–8) keeps its two level-3 pictures until its own art has loaded.
         const merged = (lotQ >= 1 && lotQ <= 4) || (lotQ >= 5 && this._pairArt(world, i));
         // In a cached chunk the sprite is already on screen: it is only picked to be put back over track or a freeway behind it.
-        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i);
+        const clay = big || merged || ((building === BUILDING_SUBWAY_STATION || building === BUILDING_SUBWAY_CROSS) && railArtReady()) || (cached && !lateBehind(world, tx, tx, ty)) ? undefined : withFeelProps(world, i, pickClaySprite(zone, building, dev, localVibe, isAbandoned, visualVariant, i, feelDesigns(world, i)));
         if (cached && !big && !merged && building === BUILDING_NONE && zone !== ZONE_NONE && dev > 0) markerQueue.push(i, sxi, syi);
 
         if (clay && cached) {
@@ -777,6 +824,14 @@ export class CanvasRenderer {
               ctx.fillStyle = tint;
               ctx.fillRect(sxi, syi, clayTile, clayTile);
             }
+          }
+          // The club's line, on its own forecourt (streetProps.ts).
+          if (people && clay.id.startsWith('com-2-d/') && !clay.id.endsWith('z')) drawClubLine(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
+          // Someone out in a suburb garden (clay/suburbProps.ts); the child on the trampoline keeps jumping.
+          if (people && fireV === 0) for (const g of gardenPeople(world, i)) {
+            const jump = g.pose === 'bounce' ? 0.03 + 0.055 * Math.abs(Math.sin(this._ambientSec * 3.2 + i)) : 0;
+            drawPerson(ctx, i + g.x * 100, g.child, g.head, sxi + g.x * ts, syi + (g.y - jump) * ts, ts, dpr, g.pose === 'sit');
+            if (jump && this._speed > 0) noteMotion(MOTION_FPS);
           }
           if (!isAbandoned && fireV === 0 && ts >= 10) collectClayEffects(clay, sxi, syi, clayTile, i, clayEffects);
           // The plot also hides the chunk layer's crime / sickness / death markers:
@@ -806,7 +861,9 @@ export class CanvasRenderer {
         }
 
         const race = this._race, cruise = this._cruise, walk = race?.course.at.has(i) || cruise?.course.at.has(i) ? null : people;
-        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (congestion > 8 || race?.course.at.has(i) || cruise?.course.at.has(i) || walk?.at.has(i))) {
+        // What stands along the pavements of a neighbourhood with a feel (streetProps.ts); not on an event's course.
+        const street = streetPropsShow(ts) && road !== ROAD_NONE && !race?.course.at.has(i) && !cruise?.course.at.has(i) ? streetAt(world, tx, ty) : null;
+        if (ts >= TRAFFIC_MIN_TILE && road !== ROAD_NONE && (street || congestion > 8 || race?.course.at.has(i) || cruise?.course.at.has(i) || walk?.at.has(i))) {
           // Each road tile shows its own load as cars in its lanes (see clay/roads.ts).
           const traffic = world.traffic;
           const volume = traffic ? trafficVolume(traffic, i) : 0;
@@ -816,12 +873,17 @@ export class CanvasRenderer {
           const around = drawnRoadsAround(world, tx, ty);
           let count = roadTrafficCars(tx, ty, drawnRoadAt(world, tx, ty), (race && raceArms(race, i, around)) ?? (cruise && cruiseArms(cruise, i, around)) ?? around, congestion > 8 ? load : 0,
             volume > 0 ? traffic!.goods.volume[i] / volume : 0, now / 1000, cars, ts < TRAFFIC_FULL_TILE ? 0.5 : 1, walk ? carHold(walk, i, now / 1000) : null);
+          if (street) drawStreetSide(ctx, street.back, sxi, syi, ts, dpr);
           drawTrafficCars(ctx, cars, count, sxi, syi, clayTile);
+          carLights?.addAll(tx, ty, cars, count, load > 1);
           if (count > 0) noteMotion(MOTION_FPS);
           // People on its pavements and crossings (render/walkers.ts).
           if (walk && drawWalkers(ctx, walk, i, peopleX, peopleY, ts, dpr, this._ambientSec, now / 1000, this._speed > 0)) count = Math.max(1, count);
+          if (street?.riders && people) drawRiders(ctx, world, tx, ty, sxi, syi, ts, dpr, this._ambientSec, this._speed > 0);
+          if (street && drawStreetSide(ctx, street.front, sxi, syi, ts, dpr)) count = Math.max(1, count);
           // Race day: the course and the cars waiting to cross it (clay/marathonArt.ts).
           if (race && drawRaceTile(ctx, race, i, sxi, syi, Math.min(1, load * 0.9), this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
+          if (carLights && cruise?.course.at.has(i)) cruiseLights(cruise, i, (x, y, a) => carLights.add(tx + x, ty + y, a, false, false, false));
           if (cruise?.course.at.has(i) && drawCruiseTile(ctx, cruise, i, sxi, syi, this._waitsInFront(ctx, world, camera, tx, ty, now, structured))) count = Math.max(1, count);
           // Trees, roofs and towers in the rows in front lean up over the road: put them back over the cars (the
           // whole tile where a tower stands just in front, else below the lip of whatever is behind).
@@ -1026,7 +1088,13 @@ export class CanvasRenderer {
 
   /** A big building as this frame shows it: whole, or faded while the pointer is behind it. */
   private _drawBig(ctx: CanvasRenderingContext2D, world: World, camera: Camera, anchor: number, kind: number, now: number): void {
-    if (anchor !== this._fadedBig) { this._drawBigBuilding(ctx, world, camera, anchor, kind, now); return; }
+    if (anchor !== this._fadedBig) {
+      const ax = anchor % world.grid.width, learnt = this.nightLights.learn(world, anchor, kind,
+        Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), Math.floor(camera.worldToScreenY(Projection.tileToWorldY((anchor - ax) / world.grid.width))), camera.zoom * TILE_SIZE);
+      this._drawBigBuilding(ctx, world, camera, anchor, kind, now);
+      learnt?.();
+      return;
+    }
     // Drawn whole on the side first, so its parts (trees, lights, a parked helicopter) do not show through each other.
     const W = world.grid.width, box = shapeBox(kind, world.buildingRotAt(anchor)), ax = anchor % W, ay = (anchor - ax) / W, ts = camera.zoom * TILE_SIZE;
     const x0 = Math.max(0, Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax + box.minX - 1)))), y0 = Math.max(0, Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay + box.minY - RISE_ROWS))));
@@ -1154,8 +1222,9 @@ export class CanvasRenderer {
     // and snapped back every 1/16 of zoom, so it jiggled against the ground while zooming.
     const tile = camera.zoom * TILE_SIZE;
     const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay)));
-    if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe);
-    else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
+    if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe, false, (s) => withNightPaving(world, anchor, s));
+    else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe, false, (s) => withNightPaving(world, anchor, s));
+    if (alpha === 1) drawMergedFront(ctx, world, anchor, LOT_SIZE[shape].w, sx, sy + (LOT_SIZE[shape].h - 1) * tile, tile, LOT_SIZE[shape].h);
   }
 
   /** The game's speed this frame (RenderOptions.speed). */
@@ -1393,6 +1462,7 @@ export class CanvasRenderer {
   }
 
   private _drawOverlayLegend(ctx: CanvasRenderingContext2D, world: World, overlay: Exclude<MapOverlay, 'none'>, viewportW: number, viewportH: number): void {
+    if (overlay === 'vibe' && peopleViewOn(world)) return;
     const districtView = overlay === 'vibe' && districtViewOn();
     if (overlay === 'vibe' && !districtView) { this._drawVibeLegend(ctx, viewportH); return; }
     // The land value key has a line under its bands saying what the value does (owner, 2026-12-06).

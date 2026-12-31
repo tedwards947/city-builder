@@ -31,7 +31,7 @@ import { VIBE_MAX_SHARE, lotDraw } from '../../sim/lotLook';
 export type ClayVibe = '' | 'green' | 'gritty' | 'communal' | 'wealthy';
 
 /** The plot is drawn a little shorter than it is wide (camera tilt). */
-const PLOT_ASPECT = 0.905;
+export const PLOT_ASPECT = 0.905;
 /** A vibe axis must lean at least this far (of -1..1) before a variant is used. */
 const VIBE_THRESHOLD = 0.25;
 /** How far an axis can lean in play: a vibe target reaches 100 of the byte's 128 (sim/vibeTargets.ts). */
@@ -151,6 +151,8 @@ const sprites = new Map<string, ClaySprite>();
  */
 const groups = new Map<string, ClaySprite[]>();
 const ZONE_ID = /^((?:res|com|ind)-\d)(?:-[a-z])?(?:-(green|gritty|communal|wealthy))?$/;
+/** Designs only a kind of place uses (feelLook.ts): lots like the rest, but in no group. */
+const PLACE_ID = /^(?:res|com)-3-(?:loft(?:-[bc])?|studio|gables|terrace|stack|dorm(?:-[bc])?|greek)$/;
 let loadStarted = false;
 let spriteEpoch = 0;
 /**
@@ -159,6 +161,8 @@ let spriteEpoch = 0;
  */
 export function clayArtEpoch(): number { return spriteEpoch * 64 + treeEpoch; }
 let onLoaded: (() => void) | null = null;
+/** Art loaded elsewhere (wideHouses.ts) has arrived: lots that waited for it are painted again. */
+export function artArrived(): void { spriteEpoch++; onLoaded?.(); }
 
 /** Called whenever another sprite finishes loading (so the view can redraw). */
 export function setClayLoadListener(fn: (() => void) | null): void { onLoaded = fn; }
@@ -183,7 +187,7 @@ export function loadClaySprites(): void {
         image,
         // A vibe design shares its base's chimneys: 'ind-3-c-gritty' → 'ind-3-c', and 'ind-3-a-communal' → 'ind-3' (-a- marks a base with no letter).
         emitters: EMITTERS[id] ?? EMITTERS[id.replace(/-(green|gritty|communal|wealthy)$/, '').replace(/^((?:res|com|ind)-\d)-a$/, '$1')],
-        zone: ZONE_ID.test(id) ? id.slice(0, 3) as LotZone : null,
+        zone: ZONE_ID.test(id) || PLACE_ID.test(id) ? id.slice(0, 3) as LotZone : null,
         level: Number(id[4]) || 1,
         pixels: null, lot: null, prepared: false,
         slots: [{ source: image, scaled: null, scaledFor: -1, dressed: false, waitingForTrees: 0 }],
@@ -232,14 +236,17 @@ export function lotVibe(vibe: VibeState, abandoned: boolean, tile: number, lotId
 /**
  * The sprite for a tile (`lotId` picks among the designs for that slot), or undefined if there is none (empty zone, unknown
  * building) or it has not loaded yet; the chunk layer's flat drawing then
- * shows instead. `tile` (its index) mixes vibe variants in among the everyday designs (clayVibeShare).
+ * shows instead. `tile` (its index) mixes vibe variants in among the everyday designs (clayVibeShare). `preferred`: the
+ * designs its place's feel would rather have (feelLook.ts), over both; a ruin keeps its own look.
  */
-export function pickClaySprite(zone: number, building: number, dev: number, vibe: VibeState, abandoned: boolean, lotId = 0, tile = 0): ClaySprite | undefined {
+export function pickClaySprite(zone: number, building: number, dev: number, vibe: VibeState, abandoned: boolean, lotId = 0, tile = 0, preferred?: readonly string[]): ClaySprite | undefined {
   if (sprites.size === 0) return undefined;
   if (building === BUILDING_PARK) return sprites.get(PARK_DESIGNS[lotId % PARK_DESIGNS.length]) ?? sprites.get('park');
   if (building !== BUILDING_NONE) return sprites.get(BUILDING_ID[building]);
   const prefix = ZONE_PREFIX[zone];
   if (!prefix || dev < 1) return undefined;
+  const chosen = preferred && !abandoned ? sprites.get(preferred[lotId % preferred.length]) : undefined;
+  if (chosen) return chosen;
   const base = `${prefix}-${Math.min(3, dev)}`;
   const v = lotVibe(vibe, abandoned, tile, lotId);
   const list = (v && groups.get(`${base}|${v}`)) || groups.get(`${base}|`);
@@ -252,6 +259,9 @@ const BIG_ID: Record<number, string> = {
   [BUILDING_LARGE_WATER_PLANT]: 'pump-large',
   [BUILDING_LARGE_SEWAGE_PLANT]: 'sewage-large',
 };
+
+/** A sprite by its id, or undefined until it has loaded. */
+export const claySpriteById = (id: string): ClaySprite | undefined => sprites.get(id);
 
 /** A merged 2×2 lot's clay sprite (public/sprites/clay/lots/<name>.png), or undefined until it has loaded. Draw it with `tile` = two tiles. */
 export function lotClaySprite(name: string): ClaySprite | undefined {
@@ -304,6 +314,7 @@ export function bigClaySprite(kind: number): ClaySprite | undefined {
  * bits) shows it without power.
  */
 export function drawClaySprite(ctx: CanvasRenderingContext2D, s: ClaySprite, sx: number, sy: number, tile: number, variant = 0, look = 0, crisp = false): void {
+  if (spriteNote) spriteNote(s.id, sx, sy, tile);
   const slot = look ? lookSlot(s, variant, look) : dressSlot(s, variant);
   const m = s.meta;
   const plotW = m.right - m.left + 1;
@@ -330,6 +341,22 @@ export function drawClaySprite(ctx: CanvasRenderingContext2D, s: ClaySprite, sx:
   if (!image) return;
   if (!ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = true;
   ctx.drawImage(image, sx - m.left * kx, sy - (m.bottom + 1 - plotH) * ky, m.w * kx, m.h * ky);
+}
+
+/** While set, told of every sprite drawn: how the night's lights learn where a big building puts its picture (render/nightLights.ts). */
+let spriteNote: ((id: string, sx: number, sy: number, tile: number) => void) | null = null;
+export function noteSprites(fn: typeof spriteNote): void { spriteNote = fn; }
+
+/** The garden trees in front of a dressed lot's building, as [x0, y0, x1, y1] boxes of leaves in sprite pixels; none until the lot has been drawn. */
+export function dressingTrees(s: ClaySprite, variant: number): readonly (readonly [number, number, number, number])[] {
+  if (!s.lot) return [];
+  const k = s.meta.w / PLAN_SPACE, out: [number, number, number, number][] = [];
+  for (const p of planLot(s.lot.field, dressingSeed(s.id, variant % CLAY_DRESSING_COUNT), s.vibe === 'gritty').props) {
+    if (p.k !== 'tree') continue;
+    const top = p.y + p.R * 0.35 - p.h * p.base;
+    out.push([(p.x - p.w * 0.42) * k, (top + p.h * 0.06) * k, (p.x + p.w * 0.42) * k, (top + p.h * 0.8) * k]);
+  }
+  return out;
 }
 
 // ── Zoom smoothing ────────────────────────────────────────────────────────────
@@ -368,6 +395,12 @@ function prepareLot(s: ClaySprite): void {
     // Pixels unreadable (e.g. opened from disk): the sprite stays as painted.
     s.lot = null;
   }
+}
+
+/** The picture of a dressing variant at the sprite's own size, for art painted over it; null while it waits for its trees. */
+export function dressedPicture(s: ClaySprite, variant: number): CanvasImageSource | null {
+  const slot = dressSlot(s, variant);
+  return slot.waitingForTrees ? null : slot.source;
 }
 
 /** The slot for a dressing variant, baking it the first time it is asked for. */

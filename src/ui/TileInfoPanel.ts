@@ -2,6 +2,7 @@
 // Displays terrain, zone, development level, coverage status, and a clear
 // breakdown of what's blocking the next level of growth.
 
+import { suburbsOn, suburbRead, isNicerHouse } from '../sim/suburbs';
 import { underBars } from './underBars';
 import { abandonCauses, type AbandonCause } from "../sim/abandonCauses";
 import { landmarkKinds, landmarkRow, isLandmarkKind } from '../sim/landmarks';
@@ -81,6 +82,8 @@ import {pcQuote} from "../sim/politics";
 import {districtAt, districtName} from "../sim/districts";
 import {districtViewOn} from "../render/districtMap";
 import {districtPlainLine} from "./districtLine";
+import {peopleLine} from "./peopleLine";
+import {peopleMap} from "../sim/people";
 import {developedYears, isEstablished, establishedAfterYears} from "../sim/established";
 import {PC_SYMBOL, pcAmount} from "./pcFormat";
 import {jamLine} from "./jamInfo";
@@ -979,7 +982,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
         ? t(BUILDING_NAME[building])
         : `${t("buildings.building")} #${building}`;
       html += `<div class="ti-type">${name}</div>`;
-      if (districtViewOn()) html += districtPlainLine(world, tx, ty);
+      html += peopleMap(world) ? peopleLine(world, tx, ty) : districtViewOn() ? districtPlainLine(world, tx, ty) : '';
       html += verdictHtml(tileVerdict(world, tx, ty));
       // Show coverage radius for service buildings
       if (building >= BUILDING_POLICE && BALANCE.service.coverageRange[building] !== undefined) {
@@ -1101,7 +1104,7 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       const lot = lotSummary(world, i);
       const levelText = lot ? t(lot.shape === "square" ? "ui.tileInfo.bigLot" : "ui.tileInfo.bigLotPair") : t("ui.tileInfo.levelOf", {level: dev, max: BALANCE.growth.maxLevel});
       html += `<div class="ti-type">${zoneName} ${levelText}</div>`;
-      if (districtViewOn()) html += districtPlainLine(world, tx, ty);
+      html += peopleMap(world) ? peopleLine(world, tx, ty) : districtViewOn() ? districtPlainLine(world, tx, ty) : '';
       const {reqs, maxLevel} = analyzeZone(world, tx, ty);
       const unmet = reqs.filter((r) => !r.met);
       html += verdictHtml(tileVerdict(world, tx, ty));
@@ -1115,6 +1118,11 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       let det = "";
       if (!lot && debug && BALANCE.lots.chancePerDay > 0 && world.lotStreak[i] > 0) {
         det += `<div class="ti-detail">${t("ui.tileInfo.bigLotStreak", {days: Math.min(world.lotStreak[i], BALANCE.lots.streakDays), need: BALANCE.lots.streakDays})}</div>`;
+      }
+      // Suburbs (sim/suburbs.ts; prototype): debug only, English working words until the owner names things.
+      if (debug && suburbsOn()) {
+        const r = suburbRead(world, tx, ty);
+        det += `<div class="ti-detail">${isNicerHouse(world, i) ? "Nicer house. " : ""}${r.suburb ? "Suburb" : "Not a suburb"}: ${Math.round(r.room * 100)}% of the land nearby open (needs ${Math.round(BALANCE.suburbs.room * 100)}%)${r.station ? ", a station close by" : ""}, ${r.shops} shop tiles (${BALANCE.suburbs.shops} push upward), ${r.towers} tower tiles (${BALANCE.suburbs.towers}), ${Math.round(r.together * 100)}% of homes nearby alike (needs ${Math.round(BALANCE.suburbs.together * 100)}%)</div>`;
       }
       det += establishedRow(world, i);
       if (!districtViewOn()) det += districtRow(world, tx, ty);

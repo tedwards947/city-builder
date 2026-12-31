@@ -24,6 +24,7 @@ import { buildingDemandMult } from '../buildingTraffic';
 import { commuterWorkerLevels } from '../commuters';
 import { freewayNuisanceIfAny } from '../freewayNuisance';
 import { roadHierarchyOn, updateRoadFeel, roadLandValue, jamShares } from '../roadHierarchy';
+import { suburbsOn, nicerHouseLandValue } from '../suburbs';
 import { waterfrontOn, waterDistance, waterShare, waterfrontLandValue } from '../waterfront';
 import { isEstablished, establishedAfterYears } from '../established';
 import { addLeisureLandValue, leisureLandValueReach, countsAsPark } from '../leisure';
@@ -184,6 +185,7 @@ export class LandValueSystem {
     yield;
     // Waterfront (sim/waterfront.ts; prototype, off unless enabled): homes and shops near water.
     const shore = waterfrontOn() ? waterDistance(world) : null;
+    const nicer = suburbsOn();   // nicer houses (sim/suburbs.ts; prototype)
     const shoreShare = shore !== null ? waterShare(world) : null;   // once a pass: each fetch scans the map
     yield;
     // Big events' lifts round their venues (sim/bigEvents.ts; the Games: round each venue, and round the monument for
@@ -215,6 +217,7 @@ export class LandValueSystem {
         if (noise !== null && noise[i] !== 0) target -= noise[i] * noisePenalty;
         if (rowNear && x >= sx0 && x <= sx1) target -= cong[i] * LV.congestionPenalty * (feel !== null && zone[i] === ZONE_C ? shopJam : 1);
         if (feel !== null) target += roadLandValue(world, feel, i);
+        if (nicer && world.house[i] !== 0) target += nicerHouseLandValue(world, i);
         if (shore !== null && shore[i] !== 0) target += waterfrontLandValue(world, shore, i, shoreShare!);
         if (green !== 0 && zone[i] === ZONE_R) target += green * greenNeighbours(i, x, y, width, height, zone, roadClass, building, veg, parkKind);
         if (lifts.length === 1) target += liftAt(lifts[0], x, y);

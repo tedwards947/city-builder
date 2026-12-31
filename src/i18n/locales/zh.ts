@@ -304,6 +304,14 @@ export const zh: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公园和树木让这里充满绿意。", parks: "公园让这里充满绿意。", trees: "树木让这里充满绿意。", nearby: "附近的公园和树木让这里充满绿意。", industry: "{n}%的地块是工业。", pollution: "这里污染严重。", upscale: "住宅的土地价值比全市平均高{n}%。", affordable: "住宅的土地价值比全市平均低{n}%。" },
       key: { leafy: "绿意：公园和树木", industrial: "工业：工厂、污染", upscale: "高地价：住宅地段较贵", affordable: "低地价：住宅地段较便宜", note: "淡边框：暂时没有突出的特点。无边框：太小或太混杂，不成街区。", none: "还没有街区。足够多相似的地块聚在一起，就会形成有名字的街区。" },
     },
+    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
+    people: {
+      modeFeel: "Feel", modePeople: "People", tourists: "visitors",
+      none: "暂时还没有突出的街区。随着城市发展，各处会有自己的名称。",
+      why: { shops: "商店很多", towers: "高楼密集", downtown: "附近有市中心的高楼", station: "附近有车站", university: "附近有大学", universityReach: "离大学不远", factories: "附近有工厂", affordable: "地价实惠", pricey: "地价较高", priciest: "地价在全市名列前茅", water: "临近水边", park: "附近有大公园", landmark: "附近有地标或大型场馆", beach: "附近有海滩", houses: "房屋周围空间宽敞", mostlyFactories: "以工厂为主", line: "{feel}：{why}。", both: "{a}，{b}" },
+      feel: { everyday: "Everyday", industrial: "工业区", college: "大学城", nightlife: "娱乐街区", hipster: "文艺街区", gentrified: "热门街区", bougie: "高级街区", tourist: "观光街", suburb: "郊区" },
+      group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
+    },
     badge: {
       crime: {
         name: "高犯罪",
@@ -1372,6 +1380,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       undergroundView: "地下视图",
       sound: "音乐与音效",
       reduceAnimation: "减少动画",
+      dayNight: "昼夜变化",
       lowBuildings: "低矮建筑",
       police: "警察局",
       fireStation: "消防站",
@@ -1679,6 +1688,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       undergroundViewTouch: "显示城市地下的情况：地表变暗，地铁隧道和站台会显示出来。点击即可切换开关。",
       sound: "显示或隐藏音乐播放器：歌曲列表，以及音乐和音效音量。隐藏后音乐仍会继续播放。",
       reduceAnimation: "节省电量：水面静止，人行道上不再有行人，车流的动画也没那么流畅。城市本身照常运行。再点一次即关闭。",
+      dayNight: "游玩时城市会慢慢天黑又天亮：白天约 10 分钟，夜晚约 3 分钟。只改变画面。再次点击可一直保持白天。",
       lowBuildings: "只把高塔绘制为几层高，以便你看到并点击它们后面的城市。再点一次即恢复全高。",
       airport: "建造机场（每座城市一座）。乘客会为城市带来收入，并帮助商店成长。它需要沿北侧有街道或大道。",
       midPark: "在 2×2 格上建造公园。它会提高周围的土地价值，并对大型建筑算作公园。",

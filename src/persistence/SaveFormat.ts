@@ -34,6 +34,7 @@
 //       so that an older build, which does not know the 3×3 drive-in (it would cut it down to one tile and drop the
 //       cruise), refuses a newer save rather than spoiling it.
 
+import type { PeopleChangeSnapshot } from '../sim/peopleChange';
 import { shrinkStations } from './stationResize';
 import { removeOldFreewayPieces } from './freewayReshape';
 import { convertFreewayDiamonds } from './freewayDiamond';
@@ -117,6 +118,8 @@ export interface WorldSnapshot {
     green: number;
     planned: number;
   };
+  /** How neighbourhoods change (sim/peopleChange.ts), debug only. Added without a version bump: written only while it is on; missing = a city that settles at rest. */
+  peopleChange?: PeopleChangeSnapshot;
   politics: {
     peakPopulation: number;
     regen: number;
@@ -236,6 +239,8 @@ export interface WorldSnapshot {
     developedSince?:  Uint16Array;
     /** world.lotStreak (sim/lots.ts). Added without a version bump: missing = every streak starts from 0. */
     lotStreak?:       Uint8Array;
+    /** world.house (sim/suburbs.ts): nicer houses. Added without a version bump: written only when a city has one, missing = none. */
+    house?:           Uint8Array;
     /** world.eventStrain (sim/eventDays.ts). Added without a version bump: missing = no strain anywhere. */
     eventStrain?:     Uint8Array;
     /** world.eventStuck (sim/eventDays.ts). Added without a version bump: missing = nobody stuck yet. */

@@ -198,6 +198,12 @@ export interface TranslationSchema {
       character: Record<'leafy' | 'industrial' | 'upscale' | 'affordable', string>; both: string; line: string; plainLine: string;
       why: Record<'parksAndTrees' | 'parks' | 'trees' | 'nearby' | 'industry' | 'pollution' | 'upscale' | 'affordable', string>;
       key: Record<'leafy' | 'industrial' | 'upscale' | 'affordable' | 'note' | 'none', string> };
+    /** The people and feels view (render/peopleView.ts, sim/people.ts; ?debug=true). `group` is for tuning (?people=1): English in every language. */
+    people: { modeFeel: string; modePeople: string; tourists: string; none: string;
+      /** Why a place has its name (sim/placeReasons.ts): `line` takes {feel} and {why}; `both` takes {a} and {b}. */
+      why: Record<'shops' | 'towers' | 'downtown' | 'station' | 'university' | 'universityReach' | 'factories' | 'affordable' | 'pricey' | 'priciest' | 'water' | 'park' | 'landmark' | 'beach' | 'houses' | 'mostlyFactories' | 'line' | 'both', string>;
+      feel: Record<'everyday' | 'industrial' | 'college' | 'nightlife' | 'hipster' | 'gentrified' | 'bougie' | 'tourist' | 'suburb', string>;
+      group: Record<'students' | 'singles' | 'artists' | 'techies' | 'working' | 'comfortable' | 'wealthy' | 'shopkeepers', string> };
     /** Map badges: `name` is the chip / tooltip title, `tip` what it means and what to do. */
     badge: Record<'crime' | 'health' | 'power' | 'water' | 'commute' | 'cutoff' | 'road' | 'death' | 'freeway', { name: string; tip: string }> & { lots: string };
     /** Labels on the trip drawn when a lot is inspected. */
@@ -994,6 +1000,7 @@ export interface TranslationSchema {
       lowBuildings: string;
       sound: string;
       reduceAnimation: string;
+      dayNight: string;
       police: string;
       fireStation: string;
       school: string;
@@ -1184,6 +1191,7 @@ title: string; request: string; charge: string; jam: string; fair: string; marat
       lowBuildings: string;
       sound: string;
       reduceAnimation: string;
+      dayNight: string;
       police: string;
       fireStation: string;
       school: string;

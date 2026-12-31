@@ -65,6 +65,8 @@ const ICONS = {
   // A battery with a leaf's worth of charge: Reduce animation.
   sound: p('M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
   reduceAnimation: p('M3 8h15v9H3zM18 11h3v3h-3M6.5 11v3M10 11v3'),
+  // A crescent: Day and night.
+  dayNight: p('M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z'),
   lowBuildings: p('M3 21h18M5 21v-6h5v6M14 21V11h5v10M14 7h5M14 4h5'),
   stationL: p('M4 21V13a9 9 0 0 1 9-9h8M8 21v-8a5 5 0 0 1 5-5h8'),
   plane: p('M12 2.5c1 0 1.6 1 1.6 2.4V9l7.4 4.4v2.2l-7.4-2.3v4.4l2.2 1.7v1.9L12 20.4l-3.8.9v-1.9l2.2-1.7v-4.4L3 15.6v-2.2L10.4 9V4.9c0-1.4.6-2.4 1.6-2.4z'),

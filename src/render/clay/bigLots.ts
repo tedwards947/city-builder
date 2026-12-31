@@ -14,7 +14,7 @@
 import { ZONE_R, ZONE_C, ZONE_I } from '../../sim/constants';
 import { TALL_SHARE, lookHash } from '../../sim/lotLook';
 import { RebakeBudget } from '../RebakeBudget';
-import { lotClaySprite, pairClaySprite, drawClaySprite, type ClayVibe } from './ClaySprites';
+import { lotClaySprite, pairClaySprite, drawClaySprite, type ClaySprite, type ClayVibe } from './ClaySprites';
 
 /** Screen height of one 3 m floor, in tiles (docs/SCALE.md). */
 export const FLOOR_TILES = 0.12;
@@ -228,16 +228,27 @@ function bake(zone: number, plan: BigLotPlan, T: number, low: boolean, abandoned
   return { canvas, tile: T, top };
 }
 
+/** The clay sprite drawBigLot draws for a merged 2×2 lot, or undefined where it draws the plain massing. */
+export function mergedLotSprite(zone: number, variant: number, low: boolean, vibe: ClayVibe): ReturnType<typeof lotClaySprite> {
+  const plan = planBigLot(zone, variant, vibe);
+  if (low && plan.form === 'tower') return undefined;
+  return lotClaySprite(plan.art) ?? (vibe ? lotClaySprite(planBigLot(zone, variant).art) : undefined);
+}
+
+/** Swaps a merged lot's sprite for the same one on its place's paving (nightPaving.ts). */
+export type Ground = (s: ClaySprite) => ClaySprite;
+
 /**
  * Draws the merged lot whose top-left corner is at (sx, sy) on screen, `T`
  * pixels a tile. `alpha` < 1 fades it (hover-to-hide); `low` caps its height.
  */
-export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, low = false, vibe: ClayVibe = '', crisp = false): void {
+export function drawBigLot(ctx: Ctx, zone: number, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, low = false, vibe: ClayVibe = '', crisp = false, ground?: Ground): void {
   let plan = planBigLot(zone, variant, vibe);
   // The clay art, once loaded (the everyday design until the vibe's has). With Low buildings on, a tower shows as its low massing instead.
   let clay = low && plan.form === 'tower' ? undefined : lotClaySprite(plan.art);
   if (!clay && vibe && !(low && plan.form === 'tower')) { plan = planBigLot(zone, variant); clay = lotClaySprite(plan.art); }
   if (clay) {
+    if (ground) clay = ground(clay);
     if (alpha < 1) ctx.globalAlpha = alpha;
     drawClaySprite(ctx, clay, sx, sy, 2 * T, 0, 0, crisp);
     if (abandoned) { ctx.fillStyle = 'rgba(24,18,12,0.38)'; ctx.fillRect(sx, sy, 2 * T, 2 * T); }
@@ -295,9 +306,10 @@ export function pairSprite(shape: PairShape, variant: number, vibe: ClayVibe = '
  * Draws the merged pair whose top-left corner is at (sx, sy) on screen, `T`
  * pixels a tile. Returns false (nothing drawn) while its art has not loaded.
  */
-export function drawPairLot(ctx: Ctx, shape: PairShape, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, vibe: ClayVibe = '', crisp = false): boolean {
-  const clay = pairSprite(shape, variant, vibe);
+export function drawPairLot(ctx: Ctx, shape: PairShape, variant: number, abandoned: boolean, sx: number, sy: number, T: number, alpha = 1, vibe: ClayVibe = '', crisp = false, ground?: Ground): boolean {
+  let clay = pairSprite(shape, variant, vibe);
   if (!clay) return false;
+  if (ground) clay = ground(clay);
   const w = shape === 'wide' ? 2 : 1, d = shape === 'wide' ? 1 : 2;
   if (alpha < 1) ctx.globalAlpha = alpha;
   // drawClaySprite fits a square plot `tile` wide; a pair's plot is as wide, and

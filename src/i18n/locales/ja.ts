@@ -254,6 +254,14 @@ export const ja: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公園と木々が緑を保っています。", parks: "公園が緑を保っています。", trees: "木々が緑を保っています。", nearby: "近くの公園や木々が緑を保っています。", industry: "区画の{n}%が工業です。", pollution: "汚染がひどい場所です。", upscale: "住宅の地価は街の平均より{n}%高いです。", affordable: "住宅の地価は街の平均より{n}%低いです。" },
       key: { leafy: "緑豊か：公園と木々", industrial: "工業：工場、汚染", upscale: "地価高め：住宅の土地が高い", affordable: "地価安め：住宅の土地が安い", note: "薄い枠：まだ目立った特色なし。枠なし：小さすぎるか混在していて地区になっていません。", none: "まだ地区はありません。似た区画が十分に集まると、名前の付いた地区になります。" },
     },
+    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
+    people: {
+      modeFeel: "Feel", modePeople: "People", tourists: "visitors",
+      none: "まだ目立つ街はありません。街が発展すると、それぞれに名前が付きます。",
+      why: { shops: "店が多い", towers: "タワーが集まっている", downtown: "近くに都心のタワーがある", station: "駅が近い", university: "大学が近い", universityReach: "大学に通える距離にある", factories: "工場が近い", affordable: "地価が手頃", pricey: "地価が高め", priciest: "街で最も地価が高い", water: "水辺が近い", park: "大きな公園が近い", landmark: "名所や大型施設が近い", beach: "ビーチが近い", houses: "住宅の周りにゆとりがある", mostlyFactories: "工場が中心", line: "{feel}：{why}。", both: "{a}うえ、{b}" },
+      feel: { everyday: "Everyday", industrial: "工業地区", college: "学生街", nightlife: "ナイトライフ街", hipster: "クリエイターの街", gentrified: "人気の街", bougie: "高級エリア", tourist: "観光通り", suburb: "郊外" },
+      group: { students: "students", singles: "young singles", artists: "artists", techies: "techies", working: "working families", comfortable: "comfortable families", wealthy: "the wealthy", shopkeepers: "shopkeepers" },
+    },
     badge: {
       crime: { name: "犯罪多発", tip: "ここは犯罪が多く、成長と地価を押さえています。近くに警察署を建ててください。" },
       health: { name: "病人の多発", tip: "ここの人々は病気で、死者も出るかもしれません。近くに病院を建て、汚染を減らしてください。" },
@@ -1171,6 +1179,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       undergroundView: "地下の表示",
       sound: "音楽と効果音",
       reduceAnimation: "アニメーションを減らす",
+      dayNight: "昼と夜",
       lowBuildings: "低層の建物",
       police: "警察",
       fireStation: "消防署",
@@ -1452,6 +1461,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       undergroundViewTouch: "市の地下にあるものを表示します：地表が暗くなり、地下鉄のトンネルとホームが見えるようになります。タップで切り替えられます。",
       sound: "音楽プレーヤーの表示・非表示：曲のリストと、音楽・効果音の音量です。隠しても音楽は止まりません。",
       reduceAnimation: "バッテリーを節約します。水面は動かず、歩道に人は歩かず、車の動きは少し粗くなります。市そのものは変わりません。もう一度押すとオフになります。",
+      dayNight: "遊んでいるあいだに街が暗くなり、また明るくなります。昼が約10分、夜が約3分です。変わるのは見た目だけです。もう一度クリックするとずっと昼になります。",
       lowBuildings: "高層ビルを数階分だけ描き、その後ろの市を見てクリックできるようにします。もう一度押すと元の高さに戻ります。",
       airport: "空港を配置します（市に 1 つ）。乗客は収入をもたらし、店の成長も助けます。北側に沿って通りか大通りが必要です。",
       midPark: "2×2 マスに公園を配置します。周囲の地価を上げ、大型建築にとっても公園として扱われます。",
