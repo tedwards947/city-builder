@@ -34,6 +34,9 @@ function terrainOptionsOf(meta: SaveMeta | undefined): TerrainOptions {
   return { ...(water ? { waterAmount: water } : {}), ...(country === 'farmland' || country === 'mixed' || country === 'dry' || country === 'verydry' ? { countryside: country } : {}) };
 }
 
+/** How many earlier runs of a city a save remembers. */
+const HAD = 8;
+
 export class SaveManager {
   private readonly store: IStore;
   readonly userId: string;
@@ -55,6 +58,12 @@ export class SaveManager {
 
   /** Called before a city is written out (a slot or a file): the game finishes a sim tick spread over frames. */
   beforeSave: ((world: World) => void) | null = null;
+  /** How many edits the player has made to `world` on this page (the game gives it); without it, none. */
+  editCount: ((world: World) => number) | null = null;
+  /** For each city: this page's run of it, and the runs it was loaded with. */
+  private readonly plays = new WeakMap<World, { id: string; had: [string, number][] }>();
+  /** For each city, the edit count of its last write to a slot. */
+  private readonly written = new WeakMap<World, number>();
 
   // ── Which save each slot holds, as this tab knows it (two tabs on one city) ──
   // Kept in memory only, so a duplicated tab is a second tab. `seen`: what this tab last read or wrote in a slot
@@ -111,6 +120,7 @@ export class SaveManager {
     try {
       await this.store.save(this.userId, slot, meta, serialize(world), guard);
       this.seen.set(slot, meta.writeId);
+      this.written.set(world, meta.edits);
     } finally {
       this._set(this.pending, slot).delete(meta.writeId);
     }
@@ -126,7 +136,7 @@ export class SaveManager {
     const seen = this.seen.get(slot);
     const meta = { ...this._meta(world, name), writeId: randomId(), base: [...(seen ? [seen] : []), ...(this.pending.get(slot) ?? [])] };
     this._set(this.own, slot).add(meta.writeId);
-    return { meta, snapshot: serialize(world) };
+    return { meta: { ...meta, unsaved: meta.edits !== (this.written.get(world) ?? 0) }, snapshot: serialize(world) };
   }
 
   /** Keep a copy made on leaving, apart from the slots (under a userId of its own, so no slot list has it). */
@@ -203,10 +213,19 @@ export class SaveManager {
     const record = decodeSaveFile(text);
     const world = deserialize(record.snapshot, this.bootstrapper, terrainOptionsOf(record.meta));
     rememberView(world, record.meta?.view);
+    this._loaded(world, record.meta);
     return world;
   }
 
-  private _meta(world: World, name: string): SaveMeta {
+  /** A city read from a save holds that save's play, so a later write of it covers it (persistence/leaveSave.ts). */
+  private _loaded(world: World, meta: SaveMeta | undefined): void {
+    const had: [string, number][] = [...(meta?.had ?? []), ...(meta?.play ? [[meta.play, meta.edits ?? 0] as [string, number]] : [])];
+    this.plays.set(world, { id: randomId(), had: had.slice(-HAD) });
+  }
+
+  private _meta(world: World, name: string): SaveMeta & { edits: number } {
+    let play = this.plays.get(world);
+    if (!play) this.plays.set(world, play = { id: randomId(), had: [] });
     const view = this.viewSource?.(world) ?? null;
     return {
       name,
@@ -222,6 +241,9 @@ export class SaveManager {
       },
       ...(view ? { view } : {}),
       build: VERSION_LABEL,
+      play: play.id,
+      edits: this.editCount?.(world) ?? 0,
+      ...(play.had.length ? { had: play.had } : {}),
     };
   }
 
@@ -255,6 +277,7 @@ export class SaveManager {
       const record = migrate(raw);
       world = deserialize(record.snapshot, this.bootstrapper, terrainOptionsOf(record.meta));
       rememberView(world, record.meta?.view);
+      this._loaded(world, record.meta);
       this._stamp(world, slot, record.meta?.savedAt);
     } catch (err) {
       await keep();
