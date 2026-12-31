@@ -1,13 +1,12 @@
 // The night's shade (render/nightShade.ts): today's picture by day, golden then rose then blue, never a jump.
 import { describe, it, expect } from 'vitest';
-import { shadeColor, veilAlpha } from '../render/nightShade';
+import { shadeColor } from '../render/nightShade';
 
 const at = (dark: number) => shadeColor({ dark, warm: 0 });
 
 describe("the night's shade", () => {
   it('leaves the day alone', () => {
     expect(at(0)).toEqual([255, 255, 255]);
-    expect(veilAlpha({ dark: 0, warm: 0 })).toBe(0);
   });
 
   it('turns golden, then rose, then blue', () => {

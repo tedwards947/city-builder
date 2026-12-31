@@ -256,7 +256,7 @@ export function chunkLights(world: World, cx: number, cy: number, big: readonly 
       const x = tx + 0.5 + (ew ? 0 : side * out), y = ty + 0.5 + (ew ? side * out : 0);
       // The pool lies towards the middle of the road, not round the post.
       const lean = 0.55 * side * out;
-      if (inside(x, y, 2)) ground.push({ x: x - (ew ? 0 : lean) - ox, y: y - (ew ? lean : 0) - oy, rx: ew ? 1.15 : 0.9, ry: ew ? 0.85 : 1.1, strength: cls === ROAD_HIGHWAY ? 0.45 : 0.6, cool: false, layer: 'street' });
+      if (inside(x, y, 2)) ground.push({ x: x - (ew ? 0 : lean) - ox, y: y - (ew ? lean : 0) - oy, rx: ew ? 0.95 : 0.7, ry: ew ? 0.66 : 0.9, strength: cls === ROAD_HIGHWAY || cls === ROAD_AVENUE ? 0.75 : 1, cool: false, layer: 'street' });
       if (!inside(x, y, 0.2) || covered(x, y)) continue;
       const { on: a, off: b } = lightHours('lamp', draw(i, side + 3), 0.5);
       lights.push({ item: -1, pane: lamps.length / 2, on: a, off: b, tone: TONE_LAMP, draw: 0 });
