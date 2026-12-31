@@ -194,7 +194,7 @@
       body.hud-touch #speedbar { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; }
       body.hud-touch .speed { padding: 6px 8px; min-width: 34px; }
       body.hud-touch #paused-chip { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; }
-      body.hud-touch:not(.title-up) #music-panel { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; min-width: 0; max-width: calc(100vw - 130px); }
+      body.hud-touch:not(.title-up) #music-panel { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; min-width: 0; max-width: min(300px, calc(100vw - 20px)); }
       body.hud-touch:not(.title-up) .mp-menu { top: auto; bottom: calc(100% + 6px); max-height: 50vh; }
       /* `right` is !important: main.ts sets it inline beside the HUD column (the desktop place), which squeezed these
          panels to a word per line on a phone (mobile audit, docs/MOBILE_AUDIT.md). They take a set width and stop
@@ -229,7 +229,7 @@
       body.hud-touch #toolbar { grid-template-columns: repeat(4, var(--tb, 40px)); }
       body.hud-touch .tut-card { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; width: min(520px, calc(100vw - 400px)); }
       /* The music box stays left of the toolbar, and a tall fly-out (Views) scrolls. */
-      body.hud-touch:not(.title-up) #music-panel { max-width: calc(100vw - 420px); }
+      body.hud-touch:not(.title-up) #music-panel { max-width: max(300px, calc(100vw - 480px)); }
       body.hud-touch .tb-fly { max-height: calc(100dvh - 66px); overflow-y: auto; }
       body.hud-touch .tb-lock { white-space: normal; text-align: right; }   /* the reason a tool is greyed out, whole in a wrapped list */
     }
