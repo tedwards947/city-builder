@@ -106,6 +106,8 @@ interface State {
   look: Uint8Array; next: Uint8Array; days: Uint8Array;
   /** What stood on the lot at the last check (`standing`), 0 nothing. */
   stood: Uint8Array;
+  /** 1 for a shop in a nightlife place whichever look it took, and the days the place has been otherwise. */
+  night: Uint8Array; nightDays: Uint8Array;
   tick: number; version: number;
 }
 const states = new WeakMap<World, State>();
@@ -151,7 +153,7 @@ export function updateFeelLooks(world: World, stale: (chunk: number) => void): v
   if (!map) return;
   const n = world.grid.width * world.grid.height, had = states.get(world);
   if (had && had.tick === world.tick) return;
-  const s = had ?? { look: new Uint8Array(n), next: new Uint8Array(n), days: new Uint8Array(n), stood: new Uint8Array(n), tick: world.tick, version: 0 };
+  const s = had ?? { look: new Uint8Array(n), next: new Uint8Array(n), days: new Uint8Array(n), stood: new Uint8Array(n), night: new Uint8Array(n), nightDays: new Uint8Array(n), tick: world.tick, version: 0 };
   if (!had) states.set(world, s);
   // Ticks since the last frame, at most a day's worth: each looks at its own eighth.
   const every = BALANCE.ticksPerDay, first = had ? Math.max(s.tick + 1, world.tick - every + 1) : 0, last = had ? world.tick : every - 1;
@@ -162,6 +164,14 @@ export function updateFeelLooks(world: World, stale: (chunk: number) => void): v
     if ((i & 7) % every !== t % every) continue;
     if (L.devLevel[i] === 0) { s.stood[i] = 0; s.look[i] = 0; s.next[i] = 0; s.days[i] = 0; continue; }
     const want = wanted(world, i, map, s.look[i]), now = standing(world, i), same = s.stood[i] === now;
+    if (L.zone[i] === ZONE_C) {
+      const x = i % W, y = (i - x) / W, night = map.feel[Math.floor(y / map.size) * map.cols + Math.floor(x / map.size)] === NIGHTLIFE ? 1 : 0;
+      if (night === s.night[i]) s.nightDays[i] = 0;
+      else if (!same || ++s.nightDays[i] >= HOLD_DAYS) {   // the whole place at once: it is one pavement
+        s.night[i] = night; s.nightDays[i] = 0;
+        stale(Math.floor(y / CHUNK_SIZE) * world.grid.chunkCols + Math.floor(x / CHUNK_SIZE));
+      }
+    }
     s.stood[i] = now;
     if (want === s.look[i]) { s.next[i] = want; s.days[i] = 0; continue; }
     if (same) {
@@ -185,6 +195,9 @@ export function feelLookAt(world: World, i: number): Feel | null {
   const look = lookOf(world, i);
   return look ? FEELS[look] : null;
 }
+
+/** Whether the shop on tile `i` stands in a nightlife place, whichever look it took itself. */
+export const inNightlife = (world: World, i: number): boolean => states.get(world)?.night[i] === 1;
 
 /** Goes up whenever a lot takes on or leaves a look (feelLookAt). For streets, feelAt goes with peopleMap(world).version. */
 export const feelLookVersion = (world: World): number => states.get(world)?.version ?? 0;
