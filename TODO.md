@@ -105,6 +105,7 @@ Seaport G2 and the seaport art are in (picks A1, B3, D3 → E1 on `art/clay-set/
 
 ## GAME ENGINE
 
+- **The city generator plans homes as apartment blocks, and suburbs keep them houses** (2026-12-31, found with the 1.3 launch). `npm run gen-city` in the suburban style runs to its tick limit and ends about 12% under its target (1,770 of 2,000, about 10 s instead of 1). Only a tool for tests and the lab. Fix: count a home in a suburb at a house's residents when it plans (`fill` in `gen/cityGen.ts`).
 - **Neighbourhoods that change over time (sim/peopleChange.ts, #1202; on with PLACES), read by the engine 2026-12-30.** Fixed: homes just built where a scene already is no longer count as "the rich arriving" (it depended on which tick people.ts's look ended). Measured on a generated 72k city, 15 game years, full-strength numbers (sceneRise 0.8, sceneAtLeast 0.1), rule untouched:
   - Looks: at most 7 lots change look in a tick, 8 in a day; a lot goes back to the look before within 120 days about 20 to 30 times in 15 years city-wide.
   - Post-gentrified is a phase: about 55 places become it and about 50 go back to Hipster; no place returns to its earlier feel in under 100 days.
