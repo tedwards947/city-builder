@@ -80,7 +80,7 @@ export interface TranslationSchema {
       };
       cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
       abandonedHint: string;
-      verdict: Record<'growing' | 'full' | 'stuck' | 'stuckPowerWater' | 'abandoned' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
+      verdict: Record<'growing' | 'full' | 'stuck' | 'stuckPowerWater' | 'abandoned' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort' | 'tooPollutedHomes' | 'tooPollutedShops' | 'tooPollutedBoth', string>;
       stationPlatform: string;
       maintenance: string;
       output: string;
@@ -260,7 +260,7 @@ export interface TranslationSchema {
       years: string; months: string; loadSave: string; newCity: string;
     };
     music: {
-      nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
+      close: string; nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
       styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical' | 'zydeco', string>;
     };
     otherTab: {
@@ -1000,6 +1000,7 @@ export interface TranslationSchema {
       subwayCross: string;
       undergroundView: string;
       lowBuildings: string;
+      sound: string;
       reduceAnimation: string;
       dayNight: string;
       police: string;
@@ -1190,6 +1191,7 @@ title: string; request: string; charge: string; jam: string; fair: string; marat
       undergroundView: string;
       undergroundViewTouch: string;
       lowBuildings: string;
+      sound: string;
       reduceAnimation: string;
       dayNight: string;
       police: string;
