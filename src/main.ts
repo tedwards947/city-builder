@@ -2427,15 +2427,14 @@ const mediaKeys = new MediaKeys(musicManager, sfx);
 const musicAutoplayOff =
   navigator.webdriver === true ||
   new URLSearchParams(location.search).get('music') === 'off';
-const startMusic = () => {
+// A browser lets sound start at the end of a tap, not when the finger lands, and a click on the map sends no
+// mousedown: so it is tried at each of these until the sound runs (the songs may still be loading, too).
+const MUSIC_STARTS = ['mousedown', 'pointerup', 'touchend', 'keydown'] as const;
+const startMusic = (e: Event) => {
+  // Started, or the player is at the play button or the song list: from then on it is theirs.
+  const own = e.target instanceof Element && e.target.closest('#mp-play-pause, .mp-menu-item') !== null;
+  if (own || musicManager.hasStarted()) { for (const type of MUSIC_STARTS) window.removeEventListener(type, startMusic, true); return; }
   if (!mediaKeys.isPaused) musicManager.start(); // left paused by the media keys last time: stay quiet
   musicPanel.updateUI();
-  window.removeEventListener('mousedown', startMusic);
-  window.removeEventListener('touchstart', startMusic);
-  window.removeEventListener('keydown', startMusic);
 };
-if (!musicAutoplayOff) {
-  window.addEventListener('mousedown', startMusic);
-  window.addEventListener('touchstart', startMusic);
-  window.addEventListener('keydown', startMusic);
-}
+if (!musicAutoplayOff) for (const type of MUSIC_STARTS) window.addEventListener(type, startMusic, true);

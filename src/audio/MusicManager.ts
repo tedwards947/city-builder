@@ -181,6 +181,11 @@ export class MusicManager {
     this.trackChanged();
   }
 
+  /** Whether it plays and the browser lets it be heard (at volume zero the context sleeps: nothing to wait for). */
+  public hasStarted(): boolean {
+    return this.isPlaying && (this.volume === 0 || this.ctx?.state === 'running');
+  }
+
   public stop() {
     const wasPlaying = this.isPlaying;
     this.isPlaying = false;
