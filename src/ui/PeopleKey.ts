@@ -1,4 +1,4 @@
-// The key of the places view (render/peopleView.ts, ?debug=true); with ?people=1 also the switch to the people map. It
+// The key of the places view (render/peopleView.ts); with ?people=1 also the switch to the people map. It
 // stands where the other views' keys are drawn, bottom left, above the music bar on a phone.
 
 import type { World } from '../sim/World';

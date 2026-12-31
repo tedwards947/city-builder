@@ -540,7 +540,7 @@ export function primeSpot(world: World, i: number, jobs: JobsNearby): boolean {
  */
 export function lotIsHappy(world: World, i: number, jobs: JobsNearby = jobsNearby(world)): boolean {
   const Lr = world.layers;
-  if (suburbsOn() && suburbMask(world)[i] === 1) return false;   // nothing merges in a suburb (sim/suburbs.ts; prototype)
+  if (suburbsOn() && suburbMask(world)[i] === 1) return false;   // nothing merges in a suburb (sim/suburbs.ts)
   return Lr.lot[i] === 0 && Lr.devLevel[i] === BALANCE.growth.maxLevel && Lr.abandoned[i] === 0 && Lr.distress[i] === 0
     && world.stats.satisfaction >= BALANCE.lots.minSatisfaction
     && primeSpot(world, i, jobs);

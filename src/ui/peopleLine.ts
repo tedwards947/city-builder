@@ -1,4 +1,4 @@
-// Inspect's line about a place (sim/people.ts, ?debug=true): its name and why (sim/placeReasons.ts), never who lives
+// Inspect's line about a place (sim/people.ts): its name and why (sim/placeReasons.ts), never who lives
 // there. An everyday place has no line. With ?people=1, the mix itself follows in small print, for tuning.
 
 import type { World } from '../sim/World';

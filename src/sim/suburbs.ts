@@ -17,7 +17,7 @@
 // player zones, builds or bulldozes, or when a lot merges (rare, and it does not come undone by itself). Nothing
 // is remembered and nothing is saved: the same city always gives the same answer.
 //
-// THE GROWTH RULE (PROTOTYPE: BALANCE.suburbs.enabled, on with ?debug=true; ZoneGrowthSystem, LotMergeSystem):
+// THE GROWTH RULE (BALANCE.suburbs.enabled, live since 1.3; ZoneGrowthSystem, LotMergeSystem):
 //   - in a suburb a level-2 home that wins the usual roll for level 3 (same needs, same chance) stays level 2 and
 //     becomes a NICER HOUSE (World.house). So it counts everywhere as a level-2 home: half a level-3 block's
 //     residents, two thirds of its tax weight, trips and service load. It adds `niceLandValue` to its own tile.
@@ -203,7 +203,7 @@ export function suburbAt(world: World, tx: number, ty: number): boolean {
 /** suburbAt for every tile, 1 or 0. The array is kept and reused: read it, don't write to it. */
 export function suburbMask(world: World): Uint8Array { return sums(world).mask!; }
 
-/** Whether the suburb growth rule is on (BALANCE.suburbs.enabled: ?debug=true). */
+/** Whether the suburb growth rule is on (BALANCE.suburbs.enabled; ?places=off turns it off). */
 export function suburbsOn(): boolean { return S().enabled === true; }
 
 /** The level at which a home in a suburb is a house and stays one (levels 1 and 2 are houses; 3 is an apartment block). */

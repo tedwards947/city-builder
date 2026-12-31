@@ -6,7 +6,7 @@
 // Industry has no location test, so the tests of the mechanics use industry;
 // "a prime spot" tests homes and shops.
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { BUILDING_PARK, TERRAIN_WATER, ZONE_C, ZONE_I, ZONE_R } from '../sim/constants';
@@ -22,7 +22,9 @@ const cfg = BALANCE.lots as unknown as {
   minLandValue: number; jobsRadius: number; topJobsShare: number; parkRadius: number; waterRadius: number;
 };
 const shipped = { ...cfg };
-afterEach(() => { Object.assign(cfg, shipped); });
+// These blocks stand in open country, where nothing merges since 1.3 (suburbGrowth.test.ts): merging is tested without that rule.
+beforeEach(() => { BALANCE.suburbs.enabled = false; });
+afterEach(() => { Object.assign(cfg, shipped); BALANCE.suburbs.enabled = true; });
 
 function lot(w: World, x: number, y: number, zone: number, level: number = TOP, value = 255): number {
   const i = w.grid.idx(x, y);

@@ -10,6 +10,7 @@
 // on every call, so LocalStore and a future RemoteStore both work the same way.
 
 import type { IStore, SlotInfo, SaveMeta, SaveRecord, SaveGuard, WorldSnapshot } from './SaveFormat';
+import { beforePlaces } from './placesNotice';
 import { SAVE_VERSION, migrate, saveIdentity, SaveConflictError } from './SaveFormat';
 import { AUTOSAVE_SLOT, PRACTICE_SLOT } from './slots';
 import { serialize, deserialize, type VibeBootstrapper } from './Serializer';
@@ -221,6 +222,7 @@ export class SaveManager {
   private _loaded(world: World, meta: SaveMeta | undefined): void {
     const had: [string, number][] = [...(meta?.had ?? []), ...(meta?.play ? [[meta.play, meta.edits ?? 0] as [string, number]] : [])];
     this.plays.set(world, { id: randomId(), had: had.slice(-HAD) });
+    if (beforePlaces(meta?.build)) world.loadNotes.beforePlaces = true;
   }
 
   private _meta(world: World, name: string): SaveMeta & { edits: number } {

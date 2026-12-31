@@ -185,7 +185,7 @@ export class LandValueSystem {
     yield;
     // Waterfront (sim/waterfront.ts; prototype, off unless enabled): homes and shops near water.
     const shore = waterfrontOn() ? waterDistance(world) : null;
-    const nicer = suburbsOn();   // nicer houses (sim/suburbs.ts; prototype)
+    const nicer = suburbsOn();   // nicer houses (sim/suburbs.ts)
     const shoreShare = shore !== null ? waterShare(world) : null;   // once a pass: each fetch scans the map
     yield;
     // Big events' lifts round their venues (sim/bigEvents.ts; the Games: round each venue, and round the monument for

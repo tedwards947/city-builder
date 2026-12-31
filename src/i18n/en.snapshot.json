@@ -1049,6 +1049,8 @@
  "ui.toast.afford": "Open Land to choose one.",
  "ui.toast.reservedRail": "This tile is the railway's way into the map. Only track can go here.",
  "ui.toast.unowned": "Not city land yet. Grow your town, then annex it in Land.",
+ "ui.toast.placesNewTitle": "Concretta 1.3",
+ "ui.toast.placesNew": "New: neighborhoods, and day turns to night. Open the Vibe view to see what each part of your city is like.",
  "ui.toast.firstDistrictTitle": "Your first district: {name}",
  "ui.toast.firstDistrict": "Similar lots standing together have become a district with a name of its own. Open the Vibe view to see it.",
  "ui.toast.firstPlotTitle": "Your first plot",
