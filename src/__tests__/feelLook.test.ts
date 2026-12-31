@@ -4,7 +4,7 @@ import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { FEELS, peopleMap, settlePeople } from '../sim/people';
 import { feelDesigns, feelLookAt, feelLookVersion, inNightlife, updateFeelLooks } from '../render/clay/feelLook';
-import { DUSK, tintPaving } from '../render/clay/nightPaving';
+import { DUSK, pavedRows, tintPaving } from '../render/clay/nightPaving';
 import { HOTELS } from '../render/clay/tourProps';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 import { ROAD_STREET, TERRAIN_GRASS, ZONE_C, ZONE_R } from '../sim/constants';
@@ -64,6 +64,16 @@ describe('nightlife paving', () => {
     expect(at(10, 6)).toEqual([250, 250, 250]);
     expect(at(10, 11)).toEqual([150, 150, 150]);
     expect(at(1, 5)).toEqual([90, 170, 70]);
+  });
+
+  it('leaves a building as grey as its paving alone, and reaches the back of a lot two deep', () => {
+    const w = 10, d = new Uint8ClampedArray(w * w * 4).fill(200);
+    for (let i = 3; i < d.length; i += 4) d[i] = 255;
+    expect(tintPaving(d, w, 0, 0, w - 1, w - 1, DUSK, [[3, 3, 6, 6]])).toBe(84);
+    expect(d[(4 * w + 4) * 4]).toBe(200);
+    expect(pavedRows('com-3', 200, 100)[0]).toBe(112);
+    expect(pavedRows('pairs/c-tall-a-wealthy', 200, 100)[0]).toBe(12);
+    expect(pavedRows('pairs/c-wide-a', 200, 100)[0]).toBe(162);
   });
 });
 
