@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
 import { FEELS, peopleMap, settlePeople } from '../sim/people';
-import { feelDesigns, feelLookAt, feelLookVersion, updateFeelLooks } from '../render/clay/feelLook';
+import { feelDesigns, feelLookAt, feelLookVersion, inNightlife, updateFeelLooks } from '../render/clay/feelLook';
+import { DUSK, pavedRows, tintPaving } from '../render/clay/nightPaving';
 import { HOTELS } from '../render/clay/tourProps';
 import { CLAY_SPRITE_DATA } from '../render/clay/claySpriteData';
 import { ROAD_STREET, TERRAIN_GRASS, ZONE_C, ZONE_R } from '../sim/constants';
@@ -29,6 +30,52 @@ const paintFeel = (w: World, feel: number, half = false): void => {
 };
 const looks = (w: World): (string | null)[] => Array.from({ length: 64 * 64 }, (_, i) => feelLookAt(w, i));
 const days = (w: World, n: number, each?: () => void): void => { for (let k = 0; k < n * DAY; k++) { w.tick++; updateFeelLooks(w, () => {}); each?.(); } };
+
+describe('nightlife paving', () => {
+  const shops = (w: World): number[] => Array.from(w.layers.zone.keys()).filter((i) => w.layers.zone[i] === ZONE_C && w.layers.devLevel[i] > 0);
+  it('every shop of a nightlife place has it, dressed or not; no home and no other place does', () => {
+    const w = block(NIGHT);
+    updateFeelLooks(w, () => {});
+    const all = new Set(shops(w));
+    expect(shops(w).some((i) => feelLookAt(w, i) === null)).toBe(true);
+    for (let i = 0; i < 64 * 64; i++) expect(inNightlife(w, i)).toBe(all.has(i));
+    const other = block(HIP);
+    updateFeelLooks(other, () => {});
+    expect(shops(other).some((i) => inNightlife(other, i))).toBe(false);
+  });
+
+  it('comes only once the place has held, and is redrawn then', () => {
+    const w = block(0);
+    updateFeelLooks(w, () => {});
+    const lit = (): number => shops(w).filter((i) => inNightlife(w, i)).length;
+    for (let k = 0; k < 6; k++) { paintFeel(w, k % 2 ? 0 : NIGHT); days(w, 10); }
+    expect(lit()).toBe(0);
+    paintFeel(w, NIGHT); days(w, 45);
+    expect(lit()).toBe(shops(w).length);
+  });
+
+  it('tints the grey paving round the building, not the building, its white wall or the grass', () => {
+    const w = 20, d = new Uint8ClampedArray(w * w * 4);
+    const put = (x: number, y: number, c: number[]): void => d.set([...c, 255], (y * w + x) * 4);
+    const at = (x: number, y: number): number[] => [...d.slice((y * w + x) * 4, (y * w + x) * 4 + 3)];
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) put(x, y, x < 3 ? [90, 170, 70] : x > 7 && x < 14 && y > 4 && y < 14 ? (y < 9 ? [250, 250, 250] : [150, 150, 150]) : [200, 200, 204]);
+    tintPaving(d, w, 0, 0, w - 1, w - 1);
+    expect(at(5, 5)).toEqual([200 * DUSK[0], 200 * DUSK[1], 204].map(Math.round));
+    expect(at(10, 6)).toEqual([250, 250, 250]);
+    expect(at(10, 11)).toEqual([150, 150, 150]);
+    expect(at(1, 5)).toEqual([90, 170, 70]);
+  });
+
+  it('leaves a building as grey as its paving alone, and reaches the back of a lot two deep', () => {
+    const w = 10, d = new Uint8ClampedArray(w * w * 4).fill(200);
+    for (let i = 3; i < d.length; i += 4) d[i] = 255;
+    expect(tintPaving(d, w, 0, 0, w - 1, w - 1, DUSK, [[3, 3, 6, 6]])).toBe(84);
+    expect(d[(4 * w + 4) * 4]).toBe(200);
+    expect(pavedRows('com-3', 200, 100)[0]).toBe(112);
+    expect(pavedRows('pairs/c-tall-a-wealthy', 200, 100)[0]).toBe(12);
+    expect(pavedRows('pairs/c-wide-a', 200, 100)[0]).toBe(162);
+  });
+});
 
 describe('designs by feel', () => {
   it('does nothing while people are not running', () => {

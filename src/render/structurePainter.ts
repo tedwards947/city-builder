@@ -13,7 +13,7 @@
 import type { World } from '../sim/World';
 import type { ChunkPainter } from './ChunkCache';
 import { CHUNK_SIZE } from '../sim/Grid';
-import { BUILDING_NONE, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, ROAD_NONE, VEG_NONE, ZONE_NONE } from '../sim/constants';
+import { BUILDING_NONE, BUILDING_SUBWAY_STATION, BUILDING_SUBWAY_CROSS, ROAD_NONE, VEG_NONE, ZONE_C, ZONE_NONE } from '../sim/constants';
 import { isLargeBuilding } from '../sim/buildingShapes';
 import { lotShape, LOT_SIZE } from '../sim/lots';
 import { pickClaySprite, drawClaySprite, clayArtEpoch, lotVibe, LOOK_NO_POWER, type ClaySprite, type ClayVibe } from './clay/ClaySprites';
@@ -23,7 +23,8 @@ import { railArtReady } from './clay/rail';
 import { resolvePalette } from './CharacterPalette';
 import { BALANCE } from '../data/balance';
 import type { VibeState } from './SpriteTypes';
-import { feelDesigns } from './clay/feelLook';
+import { feelDesigns, inNightlife } from './clay/feelLook';
+import { withNightPaving } from './clay/nightPaving';
 import { drawMergedFront, mergedFrontCode, withFeelProps } from './clay/shopProps';
 
 /** What the painter needs from the renderer. */
@@ -139,7 +140,7 @@ export function makeStructurePainter(deps: StructureDeps): ChunkPainter {
         const la = mergedLotDrawnAt(world, i);
         if (la >= 0) {
           v = 0x20000000 + L.zone[la] * 0x100000 + L.visualVariant[la] * 0x1000 + vibeCode(mergedLotVibe(world, la)) * 8
-            + (L.abandoned[la] ? 4 : 0) + (deps.excluded().has(la) ? 2 : 0) + (lotShape(world, la) === 'square' ? 1 : 0) + mergedFrontCode(world, la) * 0x4000000;
+            + (L.abandoned[la] ? 4 : 0) + (deps.excluded().has(la) ? 2 : 0) + (lotShape(world, la) === 'square' ? 1 : 0) + mergedFrontCode(world, la) * 0x4000000 + (L.zone[la] === ZONE_C && inNightlife(world, la) ? 0x800 : 0);
         } else if (!ring) {
           return;
         } else if (clayTrees && hasWildTree(world, i)) {
@@ -173,8 +174,8 @@ export function makeStructurePainter(deps: StructureDeps): ChunkPainter {
           const shape = lotShape(world, la)!, ax = la % width, ay = (la - ax) / width;
           const sx = Math.floor((ax - ox) * ts), sy = Math.floor((ay - oy) * ts);
           const zone = L.zone[la], variant = L.visualVariant[la], abandoned = L.abandoned[la] !== 0, v = mergedLotVibe(world, la);
-          if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, ts, 1, low, v, true);
-          else drawPairLot(ctx, shape, variant, abandoned, sx, sy, ts, 1, v, true);
+          if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, ts, 1, low, v, true, (s) => withNightPaving(world, la, s));
+          else drawPairLot(ctx, shape, variant, abandoned, sx, sy, ts, 1, v, true, (s) => withNightPaving(world, la, s));
           const { w, h } = LOT_SIZE[shape];
           drawMergedFront(ctx, world, la, w, sx, sy + (h - 1) * ts, ts, h);
           return;

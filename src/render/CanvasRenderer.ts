@@ -92,6 +92,7 @@ import { gameClock } from './clay/stadiumField';
 import { pavements, zebraTurn, type Pavements } from './pavements';
 import { drawPerson, drawWalkers, walkersShow } from './walkers';
 import { gardenPeople } from './clay/suburbProps';
+import { withNightPaving } from './clay/nightPaving';
 import { drawMergedFront, nightStep, withFeelProps } from './clay/shopProps';
 import { drawClubLine, drawRiders, drawStreetSide, streetAt, streetPropsShow } from './streetProps';
 import { drawShip } from './clay/shipArt';
@@ -1221,8 +1222,8 @@ export class CanvasRenderer {
     // and snapped back every 1/16 of zoom, so it jiggled against the ground while zooming.
     const tile = camera.zoom * TILE_SIZE;
     const sx = Math.floor(camera.worldToScreenX(Projection.tileToWorldX(ax))), sy = Math.floor(camera.worldToScreenY(Projection.tileToWorldY(ay)));
-    if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe);
-    else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe);
+    if (shape === 'square') drawBigLot(ctx, zone, variant, abandoned, sx, sy, tile, alpha, low, vibe, false, (s) => withNightPaving(world, anchor, s));
+    else drawPairLot(ctx, shape, variant, abandoned, sx, sy, tile, alpha, vibe, false, (s) => withNightPaving(world, anchor, s));
     if (alpha === 1) drawMergedFront(ctx, world, anchor, LOT_SIZE[shape].w, sx, sy + (LOT_SIZE[shape].h - 1) * tile, tile, LOT_SIZE[shape].h);
   }
 

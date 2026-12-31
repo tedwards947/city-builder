@@ -144,6 +144,36 @@ describe('a tick spread over frames', () => {
     }
   });
 
+  it('while the view moves (gentle) a frame gets at most 4 ms of the sim: the date slows, never stops, and does not race after', () => {
+    const { world, scheduler, ran, frames } = rig(100, 1);   // a 100 ms tick
+    scheduler.setSpeed(3);                                   // a tick is due every 167 ms: about 10 ms of it a frame
+    let most = 0, before = 0;
+    const each = () => { most = Math.max(most, ran.length - before); before = ran.length; };
+    frames(2000);                                            // it learns the cost
+    const usual = world.tick;
+    frames(2000, each);
+    const atPace = world.tick - usual;
+    expect(atPace).toBeGreaterThanOrEqual(11);               // 12 are due in 2 s
+    expect(most).toBeGreaterThan(4);
+    // The player drags the map for 4 s.
+    scheduler.gentle = true;
+    most = 0;
+    const dragFrom = world.tick;
+    let stalled = 0, last = ran.length;
+    frames(4000, () => { each(); if (ran.length === last) stalled++; last = ran.length; });
+    expect(most).toBeLessThanOrEqual(4);                     // 1 ms pieces: never over the 4 ms
+    expect(stalled).toBe(0);                                 // every frame does some of the tick
+    const slow = world.tick - dragFrom;
+    expect(slow).toBeGreaterThanOrEqual(8);                  // 100 ms at 4 ms a frame is 25 frames: 2.5 ticks a second
+    expect(slow).toBeLessThan(atPace * 2);
+    // They let go: the usual pace again, with at most the one banked tick made up.
+    scheduler.gentle = false;
+    const after = world.tick;
+    frames(2000);
+    expect(world.tick - after).toBeGreaterThanOrEqual(atPace - 1);
+    expect(world.tick - after).toBeLessThanOrEqual(atPace + 2);
+  });
+
   it('learns the frame time from slow frames while a tick is in hand (a big city drawn at 20 fps)', () => {
     const world = new World(16, 16, 1);
     let clock = 0;

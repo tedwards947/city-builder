@@ -62,6 +62,13 @@ export interface SaveMeta {
   writeId?: string;
   /** Only on a copy made on leaving, never in a slot: the writes it was built on (persistence/leaveSave.ts). */
   base?: string[];
+  /** Which page's run of this city wrote it, and how many edits it had made by then (SaveManager). Added without a version bump. */
+  play?: string;
+  edits?: number;
+  /** The earlier runs this city holds the play of, each as [play, edits]: the newest few. */
+  had?: [string, number][];
+  /** Only on a copy made on leaving: it was built on since this page last wrote the city to a slot. */
+  unsaved?: boolean;
   // Optional — informational only. Terrain is restored from saved bytes,
   // not regenerated, so these don't affect loading.
   mapSettings?: {

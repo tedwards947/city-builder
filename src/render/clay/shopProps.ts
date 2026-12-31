@@ -11,6 +11,7 @@ import { ZONE_C } from '../../sim/constants';
 import { dayNight, daylight, daylightEnabled } from '../daylight';
 import { clayTreeImage, dressedPicture, PLOT_ASPECT, type ClaySprite } from './ClaySprites';
 import { feelLookAt } from './feelLook';
+import { offDusk, withNightPaving } from './nightPaving';
 import { withGarden } from './suburbProps';
 import { houseToScale } from './houseScale';
 import { dressLot, feelForecourt, type LotFeel } from './feelLots';
@@ -247,7 +248,9 @@ export function mergedFrontPicture(feel: ShopFeel | 'tourist' | LotFeel, w: numb
   }
   return f.canvas;
 }
-const made = new Map<string, ClaySprite>();
+/** The dressed pictures, those on a nightlife place's purple paving apart from the rest. */
+const plainMade = new Map<string, ClaySprite>(), duskMade = new Map<string, ClaySprite>();
+const madeFor = (clay: ClaySprite): Map<string, ClaySprite> => (offDusk(clay) === clay ? plainMade : duskMade);
 export const shopVariant = (i: number): number => Math.floor(lotDraw(i, 1301) * VARIANTS);
 
 /** The sprite to draw on tile `i` instead of `clay`: the same building, with what its street gives it. `clay` itself where that is nothing. */
@@ -275,8 +278,8 @@ export function readDressed(id: string): { design: string; feel: ShopFeel; v: nu
 
 function dressShop(clay: ClaySprite, feel: ShopFeel | 'tourist', v: number, awake: boolean, truck: number, stall = false): ClaySprite {
   const shop = clay.id.startsWith('com-'), front = shop && !FULL.has(clay.id), stalls = stall && front;
-  bare.set(clay.id, clay);
-  const key = `${clay.id}/${feel}-${v}${stalls ? 's' : ''}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
+  bare.set(clay.id, offDusk(clay));
+  const made = madeFor(clay), key = `${clay.id}/${feel}-${v}${stalls ? 's' : ''}${truck < 0 ? '' : `t${truck}`}${awake ? '' : 'z'}`, had = made.get(key);
   if (had) return had;
   // Shops are painted on their bare picture: the usual lot's street trees would hide the front.
   const picture = shop ? clay.image : dressedPicture(clay, v);
@@ -293,7 +296,7 @@ function dressShop(clay: ClaySprite, feel: ShopFeel | 'tourist', v: number, awak
 
 function withLotFeel(i: number, clay: ClaySprite, feel: LotFeel, shop: boolean): ClaySprite {
   if (!shop && !clay.id.startsWith('res-3')) return clay;
-  const v = shopVariant(i), key = `${clay.id}/${feel}-${v}`, had = made.get(key);
+  const made = madeFor(clay), v = shopVariant(i), key = `${clay.id}/${feel}-${v}`, had = made.get(key);
   if (had) return had;
   if (!['tree', 'tree-autumn'].every((n) => clayTreeImage(n as 'tree'))) return clay;
   const s = paintOver(clay, key.slice(clay.id.length + 1), clay.image, (p) => { dressLot(p, clay, feel, v); if (shop) feelForecourt(p, 1, feel, v, 0.86); });
@@ -303,4 +306,4 @@ function withLotFeel(i: number, clay: ClaySprite, feel: LotFeel, shop: boolean):
 }
 
 /** What a place's feel puts on the lot at tile `i`: a suburb's garden, or a street's signs and tables. */
-export const withFeelProps = (world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined => withShopProps(world, i, withGarden(world, i, houseToScale(clay)));
+export const withFeelProps = (world: World, i: number, clay: ClaySprite | undefined): ClaySprite | undefined => withShopProps(world, i, withNightPaving(world, i, withGarden(world, i, houseToScale(clay))));
