@@ -12,9 +12,6 @@ export const DISTRICTS: boolean =
 export const DEBUG: boolean =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === 'true';
 
-/**
- * Neighborhoods, suburbs, and day and night (NEIGHBORHOODS_DESIGN.md): with ?debug=true until they go live, or with
- * ?preview=1, which shows them as a player will see them, without the debug tools. Going live is making this true.
- */
+/** Neighborhoods, suburbs, and day and night (NEIGHBORHOODS_DESIGN.md; on for everyone since 1.3). ?places=off turns them off for debugging: homes grow as before 1.3, no place has a look or a name, and it stays day. */
 export const PLACES: boolean =
-  DEBUG || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('preview') === '1');
+  typeof location === 'undefined' || new URLSearchParams(location.search).get('places') !== 'off';

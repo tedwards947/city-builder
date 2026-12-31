@@ -5,7 +5,7 @@ import { World } from '../sim/World';
 import { ROAD_STREET } from '../sim/constants';
 import { SaveManager } from '../persistence/SaveManager';
 import { AUTOSAVE_SLOT, AUTOSAVE_NAME } from '../persistence/Autosave';
-import { keepLeaveSave, adoptLeaveSave, writeLeaveText, LEAVE_SAVE_KEY } from '../persistence/leaveSave';
+import { keepLeaveSave, adoptLeaveSave, writeLeaveText, LEAVE_SAVE_KEY, OLD_LEAVE_SAVE_KEY } from '../persistence/leaveSave';
 import { asStorage, MemoryStorage, MemoryStore } from './memoryStore';
 
 const city = (): World => new World(32, 32, 3);
@@ -87,7 +87,7 @@ describe('the save made on leaving', () => {
     const oldCopy = async (ls: MemoryStorage) => {
       await settle();
       const w = city(); road(w, 20);
-      writeLeaveText(asStorage(ls), LEAVE_SAVE_KEY, new SaveManager(new MemoryStore()).exportGame(w, AUTOSAVE_NAME));
+      writeLeaveText(asStorage(ls), OLD_LEAVE_SAVE_KEY, new SaveManager(new MemoryStore()).exportGame(w, AUTOSAVE_NAME));
     };
 
     it('goes over an older build\'s save that is older', async () => {
@@ -160,6 +160,81 @@ describe('the save made on leaving', () => {
     expect(ls.items.size).toBe(1);
     expect(await manager.leaveRecords()).toHaveLength(1);
     warn.mockRestore();
+  });
+
+  describe('beside a page of 1.2 (save version 15) in the same browser', () => {
+    /** What 1.2 does to copies as it starts, once the slot holds a newer save: it removes all it finds under its names. */
+    const start12 = async (store: MemoryStore, ls: MemoryStorage) => {
+      for (const key of [...ls.items.keys()]) if (key === 'city-builder:leaveSave' || key.startsWith('city-builder:leaveSave:')) ls.items.delete(key);
+      for (const { slot } of await store.list('local:leave')) await store.delete('local:leave', slot);
+    };
+    /** Move the copies just made to where 1.2 keeps them. */
+    const as12 = async (store: MemoryStore, ls: MemoryStorage) => {
+      for (const [key, text] of [...ls.items]) { ls.items.delete(key); ls.items.set(key.replace(LEAVE_SAVE_KEY, OLD_LEAVE_SAVE_KEY), text); }
+      for (const { slot } of await store.list('local:leave16')) {
+        const r = (await store.load('local:leave16', slot))!;
+        await store.save('local:leave', slot, r.meta, r.snapshot);
+        await store.delete('local:leave16', slot);
+      }
+    };
+    const left = async (store: MemoryStore, ls: MemoryStorage) =>
+      ls.items.size + (await store.list('local:leave')).length + (await store.list('local:leave16')).length;
+
+    it('an edit left by a closed tab outlives a start of 1.2, from either copy', async () => {
+      for (const quota of [Infinity, 10]) {
+        const store = new MemoryStore(), ls = new MemoryStorage(); ls.quota = quota;
+        const a = await tab(store, ls, 1); await a.save();
+        road(a.world, 10); a.leave(); await settle();
+        await start12(store, ls);
+        expect(await left(store, ls)).toBe(quota === 10 ? 1 : 2);
+        expect(has(await next(store, ls), 10)).toBe(true);
+        expect(await left(store, ls)).toBe(0);
+      }
+    });
+
+    it('an edit left by a tab of 1.2 is put back, from either copy', async () => {
+      for (const quota of [Infinity, 10]) {
+        const store = new MemoryStore(), ls = new MemoryStorage(); ls.quota = quota;
+        const a = await tab(store, ls, 1); await a.save();
+        road(a.world, 10); a.leave(); await settle();
+        await as12(store, ls);
+        expect(await store.list('local:leave16')).toHaveLength(0);
+        expect(has(await next(store, ls), 10)).toBe(true);
+        expect(await left(store, ls)).toBe(0);
+      }
+    });
+
+    it('with a copy in both places the newest goes back, the other is kept once, and both places are cleared', async () => {
+      for (const newestIs12 of [false, true]) {
+        const store = new MemoryStore(), ls = new MemoryStorage();
+        const first = await tab(store, ls, 1); await first.save();
+        // The same tab key in both places: each copy must be forgotten where it was found.
+        const older = await tab(store, ls, 7), newer = await tab(store, ls, 7);
+        const by12 = newestIs12 ? newer : older, by13 = newestIs12 ? older : newer;
+        const leaveIn = async (t: typeof older, y: number) => {
+          road(t.world, y);
+          if (t === by13) { t.leave(); await settle(); return; }
+          const aside = new MemoryStorage(), kept = await store.load('local:leave16', 7);
+          keepLeaveSave(asStorage(aside), t.manager, t.world, 7, AUTOSAVE_NAME); await settle();
+          await as12(store, aside);
+          for (const [k, v] of aside.items) ls.items.set(k, v);
+          if (kept) await store.save('local:leave16', 7, kept.meta, kept.snapshot);
+        };
+        await leaveIn(older, 10); await leaveIn(newer, 14);
+        expect(by12.world).not.toBe(by13.world);
+        expect(await left(store, ls)).toBe(4);
+        const told = vi.fn(), manager = new SaveManager(store);
+        const start = () => adoptLeaveSave(asStorage(ls), manager, AUTOSAVE_SLOT, { name: 'Closed', told });
+        await start(); await start();
+        const back = (await manager.loadGame(AUTOSAVE_SLOT))!, kept = (await manager.loadGame(1))!;
+        expect([has(back, 10), has(back, 14)]).toEqual([false, true]);
+        expect([has(kept, 10), has(kept, 14)]).toEqual([true, false]);
+        expect(told).toHaveBeenCalledExactlyOnceWith(1);
+        expect(store.records.has(2)).toBe(false);
+        expect(await left(store, ls)).toBe(0);
+        expect(await manager.waitingRecords()).toHaveLength(0);
+      }
+    });
   });
 
   describe('a closed tab\'s city that can no longer go back', () => {

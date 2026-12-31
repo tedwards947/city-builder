@@ -14,8 +14,15 @@ import type { SaveManager } from './SaveManager';
 import { PLAYER_SLOTS } from './slots';
 import type { World } from '../sim/World';
 
-/** The one key older builds used (their copy names no write it was built on). Each tab's own is this and `:` its key. */
-export const LEAVE_SAVE_KEY = 'city-builder:leaveSave';
+/**
+ * Each tab's copy is kept under this and `:` its key. The number is the save version the name began with: a build up
+ * to 1.2 (save version 15) removes any copy it finds and cannot read, so a cached older page would delete a newer
+ * one's. It looks only under its own names, so copies it cannot read are kept under others, here and in IndexedDB
+ * (SaveManager LEAVE_USERS). Both places are read, so a copy an older page left is still put back.
+ */
+export const LEAVE_SAVE_KEY = 'city-builder:leaveSave16';
+/** The name up to 1.2, only read now. The bare key is from the oldest builds (their copy names no write it was built on). */
+export const OLD_LEAVE_SAVE_KEY = 'city-builder:leaveSave';
 
 /** Keep `text` (a save file's text) under `key`. Never throws; false if there was no room. */
 export function writeLeaveText(storage: Storage | null, key: string, text: string): boolean {
@@ -45,7 +52,7 @@ function leaveKeys(storage: Storage): string[] {
   const keys: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
-    if (key === LEAVE_SAVE_KEY || key?.startsWith(`${LEAVE_SAVE_KEY}:`)) keys.push(key);
+    if (key && [LEAVE_SAVE_KEY, OLD_LEAVE_SAVE_KEY].some((name) => key === name || key.startsWith(`${name}:`))) keys.push(key);
   }
   return keys;
 }
@@ -68,7 +75,7 @@ async function readCopies(storage: Storage | null, target: SaveManager, copies: 
     } catch { forget(); }
   }
   for (const r of await target.leaveRecords()) {
-    const forget = () => target.deleteLeaveRecord(r.slot);
+    const forget = () => target.deleteLeaveRecord(r);
     try {
       const { meta, snapshot } = migrate(r);   // kept by the build before an update
       copies.push({ meta, snapshot, local: false, forget });

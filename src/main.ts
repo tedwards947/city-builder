@@ -37,6 +37,7 @@ import { CommandHistory } from './commands/CommandHistory';
 import { reduceAnimation, setReduceAnimation, SAVER_FPS } from './render/ambient';
 import { advanceDaylight, daylight, dayNight, setDayNight, enableDaylight } from './render/daylight';
 import { eveningTime } from './render/nightClock';
+import { firstPlacesNotice } from './persistence/placesNotice';
 import { mountDaylightDebug } from './ui/daylightDebug';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
@@ -241,12 +242,12 @@ const state = {
 
 // Named districts (sim/districts.ts): on for every city (owner 2026-12-24). BALANCE.districts.enabled stays off for the lab, the tests
 // and the golden city; ?districts=off is the one switch that backs it out (a save's districts are kept and show again without it).
-// Suburbs' growth rule (sim/suburbs.ts): a prototype, on with PLACES (debug.ts) only.
-if (PLACES) Object.assign(BALANCE.suburbs, { enabled: true });
+// Suburbs' growth rule (sim/suburbs.ts): on in BALANCE; ?places=off (debug.ts) turns it off.
+if (!PLACES) Object.assign(BALANCE.suburbs, { enabled: false });
 // Detached houses nearer their true size (render/clay/houseScale.ts), with PLACES (debug.ts) only: 80%, and in
 // suburbs the wide ones at two thirds (render/clay/wideHouses.ts).
 if (PLACES) setHouseScale(0.8);
-// How neighbourhoods change over the years (sim/peopleChange.ts): with the people, PLACES (debug.ts) only; ?change=off leaves it out.
+// How neighbourhoods change over the years (sim/peopleChange.ts): with the people, PLACES (debug.ts); ?change=off leaves it out.
 if (PLACES && new URLSearchParams(location.search).get('change') !== 'off') PEOPLE_CHANGE.enabled = true;
 if (DISTRICTS) { Object.assign(BALANCE.districts, { enabled: true }); void loadDistrictNames(getLocale()); }
 // Annexing (sim/annex.ts): every new city starts on one plot (owner 2026-12-24). BALANCE.annex.enabled stays off for the lab, the tests
@@ -746,6 +747,9 @@ function showLoadNotes(world: World): void {
       gone ? t('ui.toast.freewayDiamondsRemoved', { n: gone, money: formatMoney(world.loadNotes.freewayDiamondsRefund ?? 0) }) : '',
     ];
     toastPanel.showToast(t('ui.toast.freewayDiamondsTitle'), parts.filter(Boolean).join(' '), 'info');
+  }
+  if (world.loadNotes.beforePlaces && PLACES && !isPractice(world) && firstPlacesNotice(titleStore)) {
+    toastPanel.showToast(t('ui.toast.placesNewTitle'), t('ui.toast.placesNew'), 'info', undefined, { ms: 20000, full: true, keep: true, onClick: () => { if (state.world === world && overlay !== 'vibe') toggleOverlay('vibe'); } });
   }
   world.loadNotes = {};
 }

@@ -1,6 +1,6 @@
-// Who lives where, and what each place feels like (NEIGHBORHOODS_DESIGN.md, owner 2026-12-30). ?debug=true only:
-// main.ts adds PeopleSystem to the tick only then. NOTHING IN THE SIMULATION READS THIS, it draws nothing from
-// world.rng, it emits nothing and it is not saved: a city played with debug off is exactly the one it always was.
+// Who lives where, and what each place feels like (NEIGHBORHOODS_DESIGN.md, owner 2026-12-30). Live since 1.3:
+// main.ts adds PeopleSystem to the tick (not with ?places=off). NOTHING IN THE SIMULATION READS THIS, it draws nothing from
+// world.rng, it emits nothing and it is not saved: a city played without it grows in exactly the same way.
 //
 // FOR OTHER CODE (all null / 0 / empty while it is not running; in a test or a tool call settlePeople(world) first):
 //   peopleAt(world, tx, ty)     the residents there, as shares of the eight groups; null where nobody lives
@@ -540,7 +540,7 @@ export function settlePeople(world: World): void {
   moveIn(world, s, 1);
 }
 
-/** Keeps it going, tick by tick. Last in the tick; only main.ts adds it, and only with ?debug=true. */
+/** Keeps it going, tick by tick. Last in the tick; only main.ts adds it. */
 export class PeopleSystem implements System {
   update(world: World): void { runSteps(this.steps(world)); }
 

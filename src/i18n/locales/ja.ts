@@ -254,7 +254,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公園と木々が緑を保っています。", parks: "公園が緑を保っています。", trees: "木々が緑を保っています。", nearby: "近くの公園や木々が緑を保っています。", industry: "区画の{n}%が工業です。", pollution: "汚染がひどい場所です。", upscale: "住宅の地価は街の平均より{n}%高いです。", affordable: "住宅の地価は街の平均より{n}%低いです。" },
       key: { leafy: "緑豊か：公園と木々", industrial: "工業：工場、汚染", upscale: "地価高め：住宅の土地が高い", affordable: "地価安め：住宅の土地が安い", note: "薄い枠：まだ目立った特色なし。枠なし：小さすぎるか混在していて地区になっていません。", none: "まだ地区はありません。似た区画が十分に集まると、名前の付いた地区になります。" },
     },
-    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
+    // The places' names and why (sim/people.ts). The groups are for tuning (?people=1), English in every language.
     people: {
       modeFeel: "Feel", modePeople: "People", tourists: "visitors",
       none: "まだ目立つ街はありません。街が発展すると、それぞれに名前が付きます。",
@@ -822,6 +822,8 @@ export const ja: DeepPartial<TranslationSchema> = {
       afford: "「土地」を開いて選びましょう。",
       reservedRail: "このマスは鉄道がマップに入るための通路です。ここには線路しか置けません。",
       unowned: "まだ市の土地ではありません。町を育てて「土地」で編入を。",
+      placesNewTitle: "Concretta 1.3",
+      placesNew: "都市に地区ができて、夜には暗くなるようになりました。「雰囲気」表示を開くと、各地区の雰囲気がわかります。",
       firstDistrictTitle: "最初の地区：{name}",
       firstDistrict: "似た区画が集まり、名前の付いた地区になりました。「雰囲気」表示を開くと確認できます。",
       firstPlotTitle: "最初の区画",

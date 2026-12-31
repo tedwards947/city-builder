@@ -253,7 +253,7 @@ export const en: TranslationSchema = {
       why: { parksAndTrees: "Parks and trees keep it green.", parks: "Parks keep it green.", trees: "Trees keep it green.", nearby: "Parks and trees nearby keep it green.", industry: "{n}% of its lots are industry.", pollution: "Pollution is high here.", upscale: "Land under its homes is worth {n}% more than the city average.", affordable: "Land under its homes is worth {n}% less than the city average." },
       key: { leafy: "Leafy: parks and trees", industrial: "Industrial: factories, pollution", upscale: "Upscale: homes on pricier land", affordable: "Affordable: homes on cheaper land", note: "Faint outline: nothing stands out yet. No outline: too small or too mixed to be a district.", none: "No districts yet. When enough similar lots stand together, they become a district with a name." },
     },
-    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
+    // The places' names and why (sim/people.ts). The groups are for tuning (?people=1), English in every language.
     people: {
       modeFeel: "Feel", modePeople: "People", tourists: "visitors",
       none: "No place stands out yet. Places get a name as the city grows.",
@@ -899,6 +899,8 @@ export const en: TranslationSchema = {
       afford: "Open Land to choose one.",
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
       unowned: "Not city land yet. Grow your town, then annex it in Land.",
+      placesNewTitle: "Concretta 1.3",
+      placesNew: "Your city has neighborhoods now, and it gets dark at night. Open the Vibe view to see what each part of town is like.",
       firstDistrictTitle: "Your first district: {name}",
       firstDistrict: "Similar lots standing together have become a district with a name of its own. Open the Vibe view to see it.",
       firstPlotTitle: "Your first plot",

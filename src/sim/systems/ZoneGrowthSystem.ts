@@ -69,7 +69,7 @@ export class ZoneGrowthSystem {
 
   /** update() in steps (System.steps): the growth pass pauses every TILES_A_STEP tiles, in the same order with the same rolls. */
   *steps(world: World): Steps {
-    // Suburbs (sim/suburbs.ts; prototype): count them again after a layout change here, in steps, every tick, so
+    // Suburbs (sim/suburbs.ts): count them again after a layout change here, in steps, every tick, so
     // neither the growth pass nor the day's merges (LotMergeSystem, later in the tick) count them all at once.
     if (suburbsOn()) yield* suburbSteps(world);
     if (world.tick % BALANCE.growth.tickInterval !== 0) return;
@@ -115,7 +115,7 @@ export class ZoneGrowthSystem {
     const n = width * height;
     const step = 97;
     const nearStation = stationGrowthMask(world);
-    // Suburbs (sim/suburbs.ts; prototype, null while off): homes there stay houses and shops stay small.
+    // Suburbs (sim/suburbs.ts; null while off): homes there stay houses and shops stay small.
     const suburb = suburbsOn() ? suburbMask(world) : null;
     const house = world.house;
     const stepDown = suburb !== null && BALANCE.suburbs.stepDown ? BALANCE.growth.homeProbabilityByLevel[HOUSE_LEVEL] ?? BALANCE.growth.probability : 0;
@@ -209,8 +209,7 @@ export class ZoneGrowthSystem {
         if (inSuburb && zone[i] === ZONE_R && dev[i] === HOUSE_LEVEL) {
           // In a suburb the step to level 3 is a nicer house, not a taller one.
           house[i] = 1;
-          world.grid.markDirty(x, y);
-          world.events.emit('tileDeveloped', { tx: x, ty: y, zone: ZONE_R, level: HOUSE_LEVEL });
+          world.grid.markDirty(x, y);   // no tileDeveloped: nothing was built, so no building sound
           continue;
         }
         dev[i]++;

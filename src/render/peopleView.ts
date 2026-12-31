@@ -1,4 +1,4 @@
-// The Vibe view with ?debug=true: what each place feels like (sim/people.ts, NEIGHBORHOODS_DESIGN.md), or with ?people=1
+// The Vibe view: what each place feels like (sim/people.ts, NEIGHBORHOODS_DESIGN.md), or with ?people=1
 // who lives there. Plain on purpose: a colour a patch over a dimmed map, stronger where the feel is stronger or one group stands out more,
 // and the feel's name on each cluster big enough. Its key, with the switch between the two, is ui/PeopleKey.ts.
 //

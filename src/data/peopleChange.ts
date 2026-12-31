@@ -1,5 +1,5 @@
-// Numbers for how neighbourhoods change (sim/peopleChange.ts; docs/people-mock/CHANGE.md). Debug only, off unless
-// main.ts turns it on, so they stand apart from BALANCE like PEOPLE does. Times are in game years (24 real minutes at 1×).
+// Numbers for how neighbourhoods change (sim/peopleChange.ts; docs/people-mock/CHANGE.md). Off unless
+// main.ts turns it on, as it does since 1.3, so they stand apart from BALANCE like PEOPLE does. Times are in game years (24 real minutes at 1×).
 
 export const PEOPLE_CHANGE = {
   /** Off: nothing here runs, nothing is saved, and people.ts behaves exactly as without it. */

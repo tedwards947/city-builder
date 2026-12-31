@@ -4,7 +4,6 @@
 import { describe, it, expect } from 'vitest';
 import type { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
-import { VERSION } from '../version';
 import { SAVE_VERSION, migrate, type SaveRecord } from '../persistence/SaveFormat';
 import { serialize, deserialize } from '../persistence/Serializer';
 import { BUILDING_DRIVE_IN, ROAD_STREET, ZONE_C } from '../sim/constants';
@@ -30,8 +29,7 @@ function town(ring = true): World {
 }
 
 describe('the drive-in and its cruise, live', () => {
-  it('this is 1.2, and the tool has no gate of its own: it is locked by residents like the other unique buildings', () => {
-    expect(VERSION).toBe('1.2.0');
+  it('the tool has no gate of its own: it is locked by residents like the other unique buildings', () => {
     const item = TOOLBAR_ITEMS.find((i) => i.key === 'driveIn')!;
     expect(item.shown).toBeUndefined();
     expect(item.lockedAt).toBeDefined();
@@ -131,13 +129,13 @@ describe("the cruise's card keeps up with the map", () => {
 describe('save version 15', () => {
   const record = (w: World, version: number): SaveRecord => JSON.parse(JSON.stringify({ version, userId: 'u', slot: 0, meta: { name: 'c' }, snapshot: serialize(w) })) as SaveRecord;
 
-  it('is the current version', () => { expect(SAVE_VERSION).toBe(15); });
+  it('is no newer than the current version', () => { expect(SAVE_VERSION).toBeGreaterThanOrEqual(15); });
 
   it('a version 14 save loads unchanged, with or without a drive-in', () => {
     for (const w of [landWorld(48), town()]) {
       const v14 = record(w, 14);
       const up = migrate(JSON.parse(JSON.stringify(v14)));
-      expect(up.version).toBe(15);
+      expect(up.version).toBe(SAVE_VERSION);
       expect(up.snapshot).toEqual(v14.snapshot);
       const back = deserialize(up.snapshot);
       expect(back.buildings).toEqual(w.buildings);

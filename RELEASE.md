@@ -1,4 +1,17 @@
-# Release 1.0, 1.1 and 1.2
+# Release 1.0, 1.1, 1.2 and 1.3
+
+**1.3 was released 2026-12-31 (owner, after playing the preview: "Yes, get it ready", then "no need, send it"): neighborhoods, suburbs, and day and night.** `VERSION` is 1.3.0 and saves are version 16. What players are told:
+
+> **What's new in 1.3**
+> - Your city has neighborhoods now. Depending on what you build nearby, a part of town can turn into a nightlife area, a college town, a tourist strip or a suburb, or become hipster, trendy or upscale. That can change over time.
+> - Click a building with Inspect to see what kind of place it's in and why. The Vibe view shows all of them.
+> - Homes with plenty of room around them stay houses now, and they get nicer. If you want taller homes there, build a station, more shops or towers nearby, or fill in more of the open land.
+> - It gets dark at night, and events light up. If you'd rather keep it day, turn off Day and night in the menu.
+> - The drive-in shows movies now, and there are four new designs for city homes.
+
+In the game itself there is one short message, once in a browser, on opening a city last saved before 1.3. `?places=off` turns it all off for debugging.
+
+**If 1.3 ever had to be taken back:** 1.2 refuses a city saved by 1.3 (version 16; nothing in the save is upgraded, the number went up so that a 1.2 tab asks for a reload instead of dropping a city's nicer houses and how its places have changed). So fix forward: turn off what is wrong in a 1.3.1, do not put 1.2 back.
 
 **1.2 was released 2026-12-29 (owner, after playing the preview: "kk great i liked it. ship it"): the drive-in theater and its classic car cruise.** From 5,000 residents a city can build one drive-in theater (3×3, a park to the homes round it). Once a year it can hold a classic car cruise: the player picks one of the loops on offer on its card in Requests, the cars drive it for about two minutes with the loop closed to through traffic, and shops along it earn 10% more for 90 days. No bid, no medal. `VERSION` is 1.2.0 and saves are version 15 (nothing to upgrade; the number went up so that a 1.1 tab refuses a newer save instead of cutting the drive-in down to one tile).
 

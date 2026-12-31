@@ -10,6 +10,7 @@
 // on every call, so LocalStore and a future RemoteStore both work the same way.
 
 import type { IStore, SlotInfo, SaveMeta, SaveRecord, SaveGuard, WorldSnapshot } from './SaveFormat';
+import { beforePlaces } from './placesNotice';
 import { SAVE_VERSION, migrate, saveIdentity, SaveConflictError } from './SaveFormat';
 import { AUTOSAVE_SLOT, PRACTICE_SLOT } from './slots';
 import { serialize, deserialize, type VibeBootstrapper } from './Serializer';
@@ -36,6 +37,9 @@ function terrainOptionsOf(meta: SaveMeta | undefined): TerrainOptions {
 
 /** How many earlier runs of a city a save remembers. */
 const HAD = 8;
+
+/** Where copies made on leaving are kept in IndexedDB, after the player's userId: this build's place, then the one up to 1.2 (only read now). */
+const LEAVE_USERS = [':leave16', ':leave'] as const;
 
 export class SaveManager {
   private readonly store: IStore;
@@ -139,22 +143,30 @@ export class SaveManager {
     return { meta: { ...meta, unsaved: meta.edits !== (this.written.get(world) ?? 0) }, snapshot: serialize(world) };
   }
 
-  /** Keep a copy made on leaving, apart from the slots (under a userId of its own, so no slot list has it). */
+  /**
+   * Keep a copy made on leaving, apart from the slots (under a userId of its own, so no slot list has it, nor a build
+   * up to 1.2, which would delete it: leaveSave.ts LEAVE_SAVE_KEY).
+   */
   async putLeaveRecord(key: number, meta: SaveMeta, snapshot: WorldSnapshot): Promise<void> {
-    await this.store.save(`${this.userId}:leave`, key, meta, snapshot);
+    await this.store.save(`${this.userId}${LEAVE_USERS[0]}`, key, meta, snapshot);
   }
 
+  /** The copies made on leaving, this build's and those an older one left. */
   async leaveRecords(): Promise<SaveRecord[]> {
-    const user = `${this.userId}:leave`, out: SaveRecord[] = [];
-    for (const { slot } of await this.store.list(user)) {
-      const record = await this.store.load(user, slot);
-      if (record) out.push(record);
+    const out: SaveRecord[] = [];
+    for (const suffix of LEAVE_USERS) {
+      const user = `${this.userId}${suffix}`;
+      for (const { slot } of await this.store.list(user)) {
+        const record = await this.store.load(user, slot);
+        if (record) out.push(record);
+      }
     }
     return out;
   }
 
-  async deleteLeaveRecord(key: number): Promise<void> {
-    await this.store.delete(`${this.userId}:leave`, key);
+  /** Forget one of `leaveRecords`, from the place it was found in. */
+  async deleteLeaveRecord({ userId, slot }: Pick<SaveRecord, 'userId' | 'slot'>): Promise<void> {
+    await this.store.delete(userId, slot);
   }
 
   /** A closed tab's city waiting for a free slot (persistence/leaveSave.ts), apart from the slots and the leave copies. */
@@ -221,6 +233,7 @@ export class SaveManager {
   private _loaded(world: World, meta: SaveMeta | undefined): void {
     const had: [string, number][] = [...(meta?.had ?? []), ...(meta?.play ? [[meta.play, meta.edits ?? 0] as [string, number]] : [])];
     this.plays.set(world, { id: randomId(), had: had.slice(-HAD) });
+    if (beforePlaces(meta?.build)) world.loadNotes.beforePlaces = true;
   }
 
   private _meta(world: World, name: string): SaveMeta & { edits: number } {

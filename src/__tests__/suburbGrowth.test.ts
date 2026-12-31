@@ -1,4 +1,4 @@
-// The suburb growth rule (sim/suburbs.ts; prototype behind BALANCE.suburbs.enabled): homes stay houses and get nicer, not taller.
+// The suburb growth rule (sim/suburbs.ts; live since 1.3; BALANCE.suburbs.enabled): homes stay houses and get nicer, not taller.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { World } from '../sim/World';
 import { BALANCE } from '../data/balance';
@@ -25,6 +25,7 @@ describe('suburb growth rule', () => {
   const passes = (n: number) => { for (let k = 0; k < n; k++) { w.tick += BALANCE.growth.tickInterval; serve(); growth.update(w); } };
   const levels = (tiles: number[]) => tiles.map((i) => w.layers.devLevel[i]);
   beforeEach(() => {
+    S.enabled = false;
     w = new World(64, 64, 3);
     w.layers.terrain.fill(TERRAIN_GRASS);
     growth = new ZoneGrowthSystem();
@@ -35,9 +36,9 @@ describe('suburb growth rule', () => {
     for (let x = 28; x <= 31; x++) { w.setZone(x, 31, ZONE_C); shops.push(w.grid.idx(x, 31)); }
     w.tick = 0;
   });
-  afterEach(() => { S.enabled = false; S.stepDown = true; });
+  afterEach(() => { S.enabled = true; S.stepDown = true; });
 
-  it('is off unless switched on, and off the same homes grow to level 3 with no mark', () => {
+  it('switched off, the same homes grow to level 3 with no mark', () => {
     expect(suburbsOn()).toBe(false);
     expect(suburbAt(w, 30, 29)).toBe(true);
     passes(600);
@@ -176,7 +177,7 @@ describe('suburb growth rule', () => {
     expect(nicerHouseLandValue(w, i)).toBe(0);
   });
 
-  it('a block stepping down says it declined and never that it grew; a house becoming nicer says it grew', () => {
+  it('a block stepping down says it declined and never that it grew; a house that only gets nicer says nothing, so no building sound', () => {
     S.enabled = true;
     const grew: number[] = [], fell: number[] = [];
     w.events.on('tileDeveloped', () => { grew.push(1); });
@@ -189,7 +190,8 @@ describe('suburb growth rule', () => {
     expect(grew.length).toBe(0);
     for (const i of homes) w.house[i] = 0;
     passes(600);
-    expect(grew.length).toBe(homes.length);
+    expect(homes.every((i) => isNicerHouse(w, i))).toBe(true);
+    expect(grew.length).toBe(0);
   });
 
   it('counting the suburbs in steps gives the growth pass the same city as counting at once', () => {

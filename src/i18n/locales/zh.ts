@@ -304,7 +304,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       why: { parksAndTrees: "公园和树木让这里充满绿意。", parks: "公园让这里充满绿意。", trees: "树木让这里充满绿意。", nearby: "附近的公园和树木让这里充满绿意。", industry: "{n}%的地块是工业。", pollution: "这里污染严重。", upscale: "住宅的土地价值比全市平均高{n}%。", affordable: "住宅的土地价值比全市平均低{n}%。" },
       key: { leafy: "绿意：公园和树木", industrial: "工业：工厂、污染", upscale: "高地价：住宅地段较贵", affordable: "低地价：住宅地段较便宜", note: "淡边框：暂时没有突出的特点。无边框：太小或太混杂，不成街区。", none: "还没有街区。足够多相似的地块聚在一起，就会形成有名字的街区。" },
     },
-    // The places' names and why (debug only for now). The groups are for tuning (?people=1), English in every language.
+    // The places' names and why (sim/people.ts). The groups are for tuning (?people=1), English in every language.
     people: {
       modeFeel: "Feel", modePeople: "People", tourists: "visitors",
       none: "暂时还没有突出的街区。随着城市发展，各处会有自己的名称。",
@@ -1009,6 +1009,8 @@ export const zh: DeepPartial<TranslationSchema> = {
       afford: "打开“土地”挑选一块。",
       reservedRail: "这一格是铁路进入地图的通道。这里只能铺设轨道。",
       unowned: "还不是城市的地。先发展小镇，再到“土地”纳入。",
+      placesNewTitle: "Concretta 1.3",
+      placesNew: "你的城市现在有了街区，晚上也会天黑。打开“氛围”视图，看看城市各处是什么样子。",
       firstDistrictTitle: "你的第一个街区：{name}",
       firstDistrict: "相似的地块聚在一起，形成了一个有自己名字的街区。打开“氛围”视图即可查看。",
       firstPlotTitle: "你的第一块地",

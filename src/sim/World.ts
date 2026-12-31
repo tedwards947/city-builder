@@ -273,7 +273,7 @@ export class World {
    */
   house: Uint8Array;
   /**
-   * Per patch (4 × 4 tiles): how neighbourhoods change (sim/peopleChange.ts), debug only. null while it is off or not
+   * Per patch (4 × 4 tiles): how neighbourhoods change (sim/peopleChange.ts). null while it is off or not
    * started. Saved only while it is on.
    */
   peopleChange: PeopleChangeSaved | null = null;
@@ -324,7 +324,7 @@ export class World {
   /** The first real city's checklist, while it shows (tutorial/checklist.ts): the lines ticked so far. */
   checklist?: { done: string[]; streets0?: number };
   /** What upgrading an old save changed that the player should be told once (persistence/SaveFormat.ts upgradeNotes). Not saved. */
-  loadNotes: { stationsRebuilt?: number; freewayPiecesRemoved?: number; freewayPiecesRefund?: number; freewayDiamondsConverted?: number; freewayDiamondsRemoved?: number; freewayDiamondsRefund?: number } = {};
+  loadNotes: { stationsRebuilt?: number; freewayPiecesRemoved?: number; freewayPiecesRefund?: number; freewayDiamondsConverted?: number; freewayDiamondsRemoved?: number; freewayDiamondsRefund?: number; beforePlaces?: boolean } = {};
   /**
    * Running total of what passive regeneration has added to (or drained
    * from) political capital. Undo compares it with its value when a command

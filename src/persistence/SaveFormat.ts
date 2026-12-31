@@ -40,7 +40,7 @@ import { removeOldFreewayPieces } from './freewayReshape';
 import { convertFreewayDiamonds } from './freewayDiamond';
 import { shrinkBuildings } from './mallResize';
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;   // raising it: builds up to 1.3 delete copies made on leaving that they cannot read (leaveSave.ts LEAVE_SAVE_KEY)
 
 /**
  * Layers that are worked out whole from the roads, the buildings and the last traffic pass, with no
@@ -118,7 +118,7 @@ export interface WorldSnapshot {
     green: number;
     planned: number;
   };
-  /** How neighbourhoods change (sim/peopleChange.ts), debug only. Added without a version bump: written only while it is on; missing = a city that settles at rest. */
+  /** How neighbourhoods change (sim/peopleChange.ts). Added without a version bump: written only while it is on; missing = a city that settles at rest. */
   peopleChange?: PeopleChangeSnapshot;
   politics: {
     peakPopulation: number;
@@ -249,7 +249,7 @@ export interface WorldSnapshot {
 }
 
 export interface SaveRecord {
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
   userId: string;
   slot: number;
   meta: SaveMeta;
@@ -340,7 +340,10 @@ export function migrate(raw: unknown): SaveRecord {
   // 15 (1.2): nothing to change. The number moved because the drive-in theater went live: a build from before cuts
   // it down to one tile and drops the cruise, so it must refuse these saves and ask for a reload instead.
   if ((rec as { version: number }).version === 14) rec = { ...rec, version: 15 };
-  if ((rec as { version: number }).version === 15) {
+  // 16 (1.3): nothing to change. The number moved because neighborhoods went live: a build from before drops a city's
+  // nicer houses and how its places have changed, so it must refuse these saves and ask for a reload instead.
+  if ((rec as { version: number }).version === 15) rec = { ...rec, version: 16 };
+  if ((rec as { version: number }).version === 16) {
     const snapshot = shrinkBuildings(convertFreewayDiamonds(rec.snapshot));   // each gives the same object back when the city has none
     return snapshot === rec.snapshot ? rec : { ...rec, snapshot };
   }
