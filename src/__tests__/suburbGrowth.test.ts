@@ -55,16 +55,6 @@ describe('suburb growth rule', () => {
     expect(levels(shops)).toEqual(shops.map(() => 1));
   });
 
-  it('a house that only gets nicer makes no building sound: no tileDeveloped for it', () => {
-    S.enabled = true;
-    for (const i of homes) w.layers.devLevel[i] = 2;
-    const heard: number[] = [];
-    w.events.on('tileDeveloped', (p) => { if (p.zone === ZONE_R) heard.push(p.level); });
-    passes(600);
-    expect(homes.every((i) => isNicerHouse(w, i))).toBe(true);
-    expect(heard).toEqual([]);
-  });
-
   it('a nicer house needs what level 3 needs: none without sewage', () => {
     S.enabled = true;
     for (let k = 0; k < 600; k++) { w.tick += BALANCE.growth.tickInterval; serve(); w.layers.sewage.fill(0); growth.update(w); }
@@ -187,7 +177,7 @@ describe('suburb growth rule', () => {
     expect(nicerHouseLandValue(w, i)).toBe(0);
   });
 
-  it('a block stepping down says it declined and never that it grew; a house becoming nicer says it grew', () => {
+  it('a block stepping down says it declined and never that it grew; a house that only gets nicer says nothing, so no building sound', () => {
     S.enabled = true;
     const grew: number[] = [], fell: number[] = [];
     w.events.on('tileDeveloped', () => { grew.push(1); });
@@ -200,7 +190,8 @@ describe('suburb growth rule', () => {
     expect(grew.length).toBe(0);
     for (const i of homes) w.house[i] = 0;
     passes(600);
-    expect(grew.length).toBe(homes.length);
+    expect(homes.every((i) => isNicerHouse(w, i))).toBe(true);
+    expect(grew.length).toBe(0);
   });
 
   it('counting the suburbs in steps gives the growth pass the same city as counting at once', () => {
