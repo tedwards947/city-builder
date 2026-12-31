@@ -1010,7 +1010,7 @@ export const zh: DeepPartial<TranslationSchema> = {
       reservedRail: "这一格是铁路进入地图的通道。这里只能铺设轨道。",
       unowned: "还不是城市的地。先发展小镇，再到“土地”纳入。",
       placesNewTitle: "Concretta 1.3",
-      placesNew: "新增：街区，以及昼夜变化。打开“氛围”视图，看看城市各处是什么感觉。",
+      placesNew: "你的城市现在有了街区，晚上也会天黑。打开“氛围”视图，看看城市各处是什么样子。",
       firstDistrictTitle: "你的第一个街区：{name}",
       firstDistrict: "相似的地块聚在一起，形成了一个有自己名字的街区。打开“氛围”视图即可查看。",
       firstPlotTitle: "你的第一块地",

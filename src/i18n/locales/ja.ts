@@ -823,7 +823,7 @@ export const ja: DeepPartial<TranslationSchema> = {
       reservedRail: "このマスは鉄道がマップに入るための通路です。ここには線路しか置けません。",
       unowned: "まだ市の土地ではありません。町を育てて「土地」で編入を。",
       placesNewTitle: "Concretta 1.3",
-      placesNew: "新機能：地区と、昼から夜への移り変わり。「雰囲気」表示を開くと、市の各地区の雰囲気がわかります。",
+      placesNew: "都市に地区ができて、夜には暗くなるようになりました。「雰囲気」表示を開くと、各地区の雰囲気がわかります。",
       firstDistrictTitle: "最初の地区：{name}",
       firstDistrict: "似た区画が集まり、名前の付いた地区になりました。「雰囲気」表示を開くと確認できます。",
       firstPlotTitle: "最初の区画",

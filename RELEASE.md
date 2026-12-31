@@ -1,6 +1,6 @@
 # Release 1.0, 1.1, 1.2 and 1.3
 
-**1.3 is ready for release (owner, 2026-12-31, after playing the preview: "Yes, get it ready"): neighborhoods, suburbs, and day and night.** `VERSION` is 1.3.0 and saves are version 16. What players are told:
+**1.3 was released 2026-12-31 (owner, after playing the preview: "Yes, get it ready", then "no need, send it"): neighborhoods, suburbs, and day and night.** `VERSION` is 1.3.0 and saves are version 16. What players are told:
 
 > **What's new in 1.3**
 > - Your city has neighborhoods now. Depending on what you build nearby, a part of town can turn into a nightlife area, a college town, a tourist strip or a suburb, or become hipster, trendy or upscale. That can change over time.
