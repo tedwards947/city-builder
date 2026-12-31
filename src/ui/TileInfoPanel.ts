@@ -183,6 +183,8 @@ function tripRows(world: World, i: number): string {
 interface Req {
   label: string;
   met: boolean;
+  /** Named where the verdict has words of its own for it. */
+  key?: 'pollution';
 }
 
 const ZONE_NAME: Record<number, string> = {
@@ -339,10 +341,8 @@ function analyzeZone(
   }
   if (zone !== ZONE_I) {
     reqs.push({
-      label: t("ui.tileInfo.pollBelowThreshold", {
-        value: pollution,
-        threshold: BALANCE.pollution.growthThreshold,
-      }),
+      key: 'pollution',
+      label: t("ui.tileInfo.pollBelowThreshold", pollutionWords()),
       met: pollution <= BALANCE.pollution.growthThreshold,
     });
     reqs.push({
@@ -381,7 +381,7 @@ function attractionRows(world: World, tx: number, ty: number, _kind: number): st
 }
 
 /** A landmark's need, as the line a lot of its zone shows for it (police, school, hospital: what lowers crime, education and sickness there). */
-function landmarkNeedLabel(key: LandmarkNeedKey, pollution: number): string {
+function landmarkNeedLabel(key: LandmarkNeedKey): string {
   switch (key) {
     case "road": return t("ui.tileInfo.roadAccess");
     case "power": return t("ui.tileInfo.powerCoverage");
@@ -391,7 +391,7 @@ function landmarkNeedLabel(key: LandmarkNeedKey, pollution: number): string {
     case "school": return t("ui.tileInfo.landmarkNeed.school");
     case "hospital": return t("ui.tileInfo.landmarkNeed.hospital");
     case "police": return t("ui.tileInfo.landmarkNeed.police");
-    case "pollution": return t("ui.tileInfo.pollBelowThreshold", {value: pollution, threshold: BALANCE.pollution.growthThreshold});
+    case "pollution": return t("ui.tileInfo.pollBelowThreshold", pollutionWords());
   }
 }
 
@@ -408,7 +408,7 @@ function landmarkRows(world: World, tx: number, ty: number): string {
   let html = `<div class="ti-detail" style="color:${color};font-weight:600">${t("ui.tileInfo.landmarkOccupancy", {pct})}</div>`;
   const unmet = n.needs.filter((x) => !x.met);
   if (unmet.length > 0) {
-    const list = unmet.map((x) => landmarkNeedLabel(x.key, n.pollution)).join(t("ui.tileInfo.listSeparator"));
+    const list = unmet.map((x) => landmarkNeedLabel(x.key)).join(t("ui.tileInfo.listSeparator"));
     html += `<div class="ti-req"><span class="ti-no">${t("common.no")}</span> ${t("ui.tileInfo.landmarkShort", {list})}</div>`;
   } else html += `<div class="ti-growth-ok">${t("ui.tileInfo.landmarkAllMet")}</div>`;
   // Its residents' places at schools, hospitals and police and fire stations (split over the buildings around it).
@@ -823,11 +823,18 @@ const causes = abandonCauses(world, i);
     if (L.devLevel[i] >= maxLevel) return {key: "full", tone: "ok"};
     // Both utilities missing: the headline names both (power and water are the first two requirements).
     if (unmet.length >= 2 && !L.power[i] && !L.water[i]) return {key: "stuckPowerWater", tone: "warn"};
+    // Pollution says its own limit (owner, #1213): homes or shops grow at it or under (ZoneGrowthSystem).
+    if (unmet[0]?.key === "pollution") {
+      return {key: L.zone[i] === ZONE_R ? "tooPollutedHomes" : "tooPollutedShops", params: pollutionWords(), tone: "warn"};
+    }
     if (unmet.length > 0) return {key: "stuck", params: {what: unmet[0].label.toLowerCase()}, tone: "warn"};
     return {key: "growing", tone: "ok"};
   }
   return null;
 }
+
+/** The limit, for the lines that say it. The tile's own number is in Details. */
+const pollutionWords = (): {threshold: number} => ({threshold: BALANCE.pollution.growthThreshold});
 
 /** "no power, no water": what is wrong with an abandoned lot, in words (`most`: only the first so many). */
 export function abandonWhy(causes: readonly AbandonCause[], most = causes.length): string {
@@ -1199,7 +1206,9 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
 
       // Growth: only what is still missing, with a count.
       if (!isAbandoned && dev < maxLevel) {
-        if (unmet.length > 0) {
+        // With pollution alone missing the verdict has said it all.
+        if (unmet.length === 1 && unmet[0].key === "pollution") {
+        } else if (unmet.length > 0) {
           html += `<div class="ti-req">${t("ui.tileInfo.unmetLeft", {n: unmet.length, total: reqs.length, level: dev + 1, list: unmet.map((r) => r.label).join(t("ui.tileInfo.listSeparator"))})}</div>`;
           if (zone === ZONE_R && dev === 2 && world.layers.sewage[i] !== 0 && world.layers.services[i] !== 0
               && world.layers.education[i] < BALANCE.education.growthThreshold) {
@@ -1233,6 +1242,10 @@ export function tileInfoHtml(world: World, tx: number, ty: number, paused = fals
       } else {
         html += `<div class="ti-type">${terrainName}</div>`;
         html += `<div class="ti-note">${t("ui.tileInfo.noZone")}</div>`;
+      }
+      // Said before it is zoned.
+      if (world.layers.pollution[i] > BALANCE.pollution.growthThreshold && world.layers.terrain[i] !== TERRAIN_WATER && world.layers.roadClass[i] === ROAD_NONE && world.layers.rail[i] === 0 && world.layers.freeway[i] === 0) {
+        html += `<div class="ti-detail ti-poll">${t("ui.tileInfo.verdict.tooPollutedBoth", pollutionWords())}</div>`;
       }
     }
 

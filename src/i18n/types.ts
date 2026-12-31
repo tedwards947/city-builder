@@ -80,7 +80,7 @@ export interface TranslationSchema {
       };
       cause: Record<'fire' | 'noRoad' | 'noPower' | 'noWater' | 'crime' | 'fireRisk' | 'sep', string>;
       abandonedHint: string;
-      verdict: Record<'growing' | 'full' | 'stuck' | 'stuckPowerWater' | 'abandoned' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort', string>;
+      verdict: Record<'growing' | 'full' | 'stuck' | 'stuckPowerWater' | 'abandoned' | 'abandonedWhy' | 'ok' | 'overloaded' | 'notConnected' | 'jammed' | 'busy' | 'clear' | 'stationOver' | 'stationRiders' | 'stationNoRoad' | 'plantShort' | 'tooPollutedHomes' | 'tooPollutedShops' | 'tooPollutedBoth', string>;
       stationPlatform: string;
       maintenance: string;
       output: string;
