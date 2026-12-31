@@ -82,6 +82,7 @@ import { debtPauseDue, newDebtWatch } from './sim/debtPause';
 import { hasCapacity, seatsIfOpened } from './sim/serviceCapacity';
 import { seatWords } from './ui/capacityFormat';
 import { MusicPanel } from './ui/MusicPanel';
+import { soundBoxOpen } from './ui/soundBox';
 import { TileInfoPanel } from './ui/TileInfoPanel';
 import { BadgeTooltip } from './ui/BadgeTooltip';
 import { PcFloat } from './ui/PcFloat';
@@ -1311,6 +1312,7 @@ const toolbar = new Toolbar(document.getElementById('toolbar')!, roadMode, zoneM
       case 'landmarks':  landmarkButton.open(); break;   // the landmark picker (its hooks: ui/Toolbar.ts landmarkButton)
       case 'underground': toggleUnderground(); break;
       case 'lowBuildings': lowBuildings = !lowBuildings; break;
+      case 'sound': musicPanel.setOpen(!soundBoxOpen()); break;
       case 'reduceAnimation': setReduceAnimation(!reduceAnimation()); break;
     }
   },

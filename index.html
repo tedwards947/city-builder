@@ -94,7 +94,7 @@
     #debt-countdown-ring { width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(#e07070 var(--a, 100%), rgba(255,255,255,0.15) 0); display: grid; place-items: center; flex: none; }
     #debt-countdown-days { width: 30px; height: 30px; border-radius: 50%; background: #1a1114; display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 13px; }
     body.debt-counting #toast-container { top: 138px; }
-    @media (max-width: 1140px) { #debt-countdown { top: 134px; } body.debt-counting #toast-container { top: 194px; } }
+    @media (max-width: 1140px) { #debt-countdown { top: calc(78px + var(--mp-row)); } body.debt-counting #toast-container { top: calc(138px + var(--mp-row)); } }
     /* A phone: at the left under the "Paused" label, in the column the stats and the toolbar leave free. */
     @media (max-width: 600px), (max-height: 500px) {
       body.hud-touch #debt-countdown { top: 78px; left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; max-width: 172px; box-sizing: border-box; white-space: normal; padding: 8px 10px; gap: 8px; }
@@ -158,7 +158,7 @@
     #paused-chip { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 12px; background: rgba(230,170,40,0.92); color: #1a1200; font-size: 12px; font-weight: 700; letter-spacing: 0.03em; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
     #paused-chip.hidden { display: none; }
     /* A narrower window has the music panel there (to 98px): the label goes below it. (On a phone the panel is at the bottom.) */
-    @media (max-width: 1140px) and (min-width: 601px) and (min-height: 501px) { #paused-chip { top: 104px; } }
+    @media (max-width: 1140px) and (min-width: 601px) and (min-height: 501px) { #paused-chip { top: calc(48px + var(--mp-row)); } }
     #speedbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; pointer-events: none; }
     .speed { pointer-events: auto; background: rgba(0,0,0,0.76); color: #eee; border: 1px solid rgba(255,255,255,0.15); padding: 6px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; min-width: 36px; }
     .speed.active { background: #4a7a9a; border-color: #6ba0c0; }
@@ -201,7 +201,7 @@
          above the music box. */
       body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #landmark-panel {
         top: 52px; left: calc(8px + env(safe-area-inset-left, 0px)); right: auto !important; min-width: 0;
-        width: min(380px, calc(100vw - 400px)); max-width: none; max-height: calc(100dvh - 52px - 136px); overflow-y: auto; }
+        width: min(380px, calc(100vw - 400px)); max-width: none; max-height: calc(100dvh - 136px - var(--mp-foot)); overflow-y: auto; }
       /* Fly-outs and the open toolbar draw over these panels, not under them. */
       body.hud-touch #hud { z-index: 55; }
       body.hud-touch #speedbar, body.hud-touch #paused-chip { z-index: 56; }
@@ -265,7 +265,7 @@
     body.hud-touch #tile-info > :first-child { padding-right: 32px; }   /* the first line clear of the × */
     .pane-close { display: none; position: fixed; z-index: 57; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 0 8px 0 8px; background: rgba(255,255,255,0.1); color: #eee; font-size: 26px; line-height: 1; cursor: pointer; pointer-events: auto; }
     @media (max-width: 600px), (max-height: 500px) {
-      body.hud-touch #toast-container { top: auto !important; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)) !important; transform: none; width: min(320px, calc(100vw - 160px)); align-items: flex-start; }
+      body.hud-touch #toast-container { top: auto !important; bottom: calc(10px + var(--mp-foot) + env(safe-area-inset-bottom, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)) !important; transform: none; width: min(320px, calc(100vw - 160px)); align-items: flex-start; }
       /* One toast at a time (ui/ToastPanel.ts; the rest wait their turn), its message cut to two lines: about 64px of lane, which the panes leave free. */
       body.hud-touch:not(.tools-hidden) #toast-container { z-index: 54; }   /* under the open toolbar and its fly-out (#hud is 55), whose buttons it would cover */
       body.hud-touch #toast-container .toast { padding: 6px 10px; text-align: left; font-size: 11px; }
@@ -284,9 +284,9 @@
     /* Inspect on a touch screen (mobile audit A3, A4): the pane takes touches (a tap opens and closes Details) and sits on
        the far side of the screen from the tapped tile (src/main.ts sets data-anchor), mirroring where the panes go. */
     body.hud-touch #tile-info { pointer-events: auto; transform: none; top: auto; bottom: auto; left: auto; right: auto; max-width: min(300px, calc(100vw - 168px)); overflow-y: auto; }
-    body.hud-touch #tile-info[data-anchor="top"] { top: max(132px, var(--ti-under, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - max(132px, var(--ti-under, 0px)) - 136px)); }
-    body.hud-touch #tile-info[data-anchor="bottom"] { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - 132px - 136px - 70px), calc(100dvh - var(--ti-under, 0px) - 132px - env(safe-area-inset-bottom, 0px))); }
-    body.hud-touch #tile-info[data-anchor="left"] { top: max(52px, var(--ti-under, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: calc(100dvh - max(52px, var(--ti-under, 0px)) - 136px); max-width: min(var(--ti-room-w, 999px), 300px); }
+    body.hud-touch #tile-info[data-anchor="top"] { top: max(132px, var(--ti-under, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - max(132px, var(--ti-under, 0px)) - 84px - var(--mp-foot))); }
+    body.hud-touch #tile-info[data-anchor="bottom"] { bottom: calc(80px + var(--mp-foot) + env(safe-area-inset-bottom, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: min(var(--ti-room-h, 999px), calc(100dvh - 80px - 136px - 70px - var(--mp-foot)), calc(100dvh - var(--ti-under, 0px) - 80px - var(--mp-foot) - env(safe-area-inset-bottom, 0px))); }
+    body.hud-touch #tile-info[data-anchor="left"] { top: max(52px, var(--ti-under, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-height: calc(100dvh - max(52px, var(--ti-under, 0px)) - 84px - var(--mp-foot)); max-width: min(var(--ti-room-w, 999px), 300px); }
     body.hud-touch #tile-info[data-anchor="right"] { top: max(52px, var(--ti-under, 0px)); right: 210px; max-height: calc(100dvh - max(52px, var(--ti-under, 0px)) - 16px); max-width: min(var(--ti-room-w, 999px), 300px); }
     /* A dialog taller than the screen (New game on a phone on its side) scrolls instead of losing its buttons. */
     .modal { overflow-y: auto; }
@@ -449,8 +449,8 @@
     .btn.primary { background: #2a6a4a; border-color: #4a9a6a; color: #fff; font-weight: 600; }
     /* Autosave is off here: another tab saved the city (ui/OtherTabNotice.ts). */
     #other-tab-sign { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 57; white-space: nowrap; background: #5a3a10; border-color: #d69a30; color: #ffe2a8; }
-    body.hud-touch #other-tab-sign { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); min-height: 40px; padding: 6px 12px; font-size: 12px; }
-    body.hud-touch.other-tab-sign-on #toast-container { bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important; }
+    body.hud-touch #other-tab-sign { left: calc(10px + env(safe-area-inset-left, 0px)); transform: none; bottom: calc(10px + var(--mp-foot) + env(safe-area-inset-bottom, 0px)); min-height: 40px; padding: 6px 12px; font-size: 12px; }
+    body.hud-touch.other-tab-sign-on #toast-container { bottom: calc(58px + var(--mp-foot) + env(safe-area-inset-bottom, 0px)) !important; }
     .btn.primary:hover { background: #357a58; }
 
     /* ── Economics panel ── */
@@ -691,9 +691,14 @@
     #sl-delete:hover { background: rgba(200,80,80,0.2); color: #e77; }
 
     /* ── Music panel ── */
+    /* Put away by its × (src/ui/soundBox.ts), it gives back the room kept for it: --mp-row under the speed bar in a
+       narrow window, --mp-foot at the bottom of a phone. The title screen has no menu to bring it back, so it stays there. */
+    :root { --mp-row: 56px; --mp-foot: 52px; }
+    body.music-closed { --mp-row: 0px; --mp-foot: 0px; }
+    body.music-closed:not(.title-up) #music-panel, body.title-up .mp-close { display: none; }
     /* Stops 100px short of the screen centre, clear of the centred #speedbar (~165px wide).
        The title and volume slider shrink to fit; long titles scroll (see MusicPanel.refreshMarquee). */
-    #music-panel { position: absolute; top: 10px; left: 206px; max-width: calc(50vw - 306px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.76); padding: 8px 12px; border-radius: 6px; pointer-events: auto; font-size: 11px; color: #eee; border: 1px solid rgba(255,255,255,0.12); }
+    #music-panel { position: absolute; top: 10px; left: 206px; max-width: calc(50vw - 300px); box-sizing: border-box; display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,0.76); padding: 8px 12px; border-radius: 6px; pointer-events: auto; font-size: 11px; color: #eee; border: 1px solid rgba(255,255,255,0.12); }
     /* Below ~1140px the side slot is narrower than the panel needs (~310px with the music and FX sliders): tuck it centred under the speed bar */
     @media (max-width: 1140px) {
       #music-panel { top: 48px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 340px); min-width: 300px; }
@@ -716,6 +721,10 @@
     .mp-btn { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); color: #fff; width: 28px; height: 28px; border-radius: 4px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
     .mp-btn:hover { background: rgba(255,255,255,0.2); }
     .mp-btn[aria-expanded="true"] { background: #4a7a9a; border-color: #6ba0c0; }
+    /* The whole right end of the box, 44 px for a finger. */
+    .mp-close { flex: none; align-self: stretch; width: 24px; margin: -8px -12px -8px -8px; padding: 0; border: 0; border-radius: 0 6px 6px 0; background: none; color: #8aa; font-size: 18px; line-height: 1; cursor: pointer; }
+    .mp-close:hover, .mp-close:focus-visible { background: rgba(255,255,255,0.12); color: #fff; }
+    body.hud-touch .mp-close { width: 44px; min-height: 44px; font-size: 26px; background: rgba(255,255,255,0.1); color: #eee; }
     /* Song picker: drops down from the music panel */
     .mp-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 220px; max-height: min(60vh, 420px); overflow-y: auto;
       background: rgba(10,18,28,0.95); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 6px;
@@ -731,7 +740,7 @@
     /* ── Toast system ── */
     /* Clear of the "Paused" label under the speed bar (it ends at 72px). Toasts start below the music panel: beside it on a wide window (the panel ends at 56px), under it on a narrow one, where the panel is centred beneath the speed bar. */
     #toast-container { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 1000; width: 280px; align-items: center; }
-    @media (max-width: 1140px) { #toast-container { top: 134px; } }
+    @media (max-width: 1140px) { #toast-container { top: calc(78px + var(--mp-row)); } }
     .toast { background: rgba(10, 20, 30, 0.9); color: #eee; border: 1px solid rgba(255,255,255,0.2); padding: 8px 12px; border-radius: 6px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); animation: toast-in 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.2) forwards; width: 100%; text-align: center; line-height: 1.3; border-left-width: 4px; opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: auto; }
     .toast.toast-out { opacity: 0; transform: translateY(-20px); }
     /* Medal words (ui/medalText.ts) and a big event's result card (ui/ResultCard.ts). */
