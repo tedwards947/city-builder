@@ -899,7 +899,7 @@ export const en: TranslationSchema = {
       reservedRail: "This tile is the railway's way into the map. Only track can go here.",
       unowned: "Not city land yet. Grow your town, then annex it in Land.",
       placesNewTitle: "Concretta 1.3",
-      placesNew: "New: neighborhoods, and day turns to night. Open the Vibe view to see what each part of your city is like.",
+      placesNew: "Your city has neighborhoods now, and it gets dark at night. Open the Vibe view to see what each part of town is like.",
       firstDistrictTitle: "Your first district: {name}",
       firstDistrict: "Similar lots standing together have become a district with a name of its own. Open the Vibe view to see it.",
       firstPlotTitle: "Your first plot",

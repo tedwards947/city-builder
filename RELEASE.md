@@ -2,12 +2,12 @@
 
 **1.3 is ready for release (owner, 2026-12-31, after playing the preview: "Yes, get it ready"): neighborhoods, suburbs, and day and night.** `VERSION` is 1.3.0 and saves are version 16. What players are told:
 
-> **New in 1.3: neighborhoods**
-> - Parts of your city now grow a character of their own: Nightlife, Hipster, Trendy, Upscale, College town, Tourist strip or Suburb. What you build nearby decides which, and that can change over time.
-> - Click a building with Inspect to see what kind of place it's in and why. The Vibe view shows them all.
-> - Homes with plenty of room around them now stay houses, and get nicer. For taller homes, add a station, more shops or towers nearby, or build on more of the open land.
-> - Day turns to night as you play. To keep it day, use Day and night in the menu. Events light up at night.
-> - The drive-in shows movies, and city homes come in four new designs.
+> **What's new in 1.3**
+> - Your city has neighborhoods now. Depending on what you build nearby, a part of town can turn into a nightlife area, a college town, a tourist strip or a suburb, or become hipster, trendy or upscale. That can change over time.
+> - Click a building with Inspect to see what kind of place it's in and why. The Vibe view shows all of them.
+> - Homes with plenty of room around them stay houses now, and they get nicer. If you want taller homes there, build a station, more shops or towers nearby, or fill in more of the open land.
+> - It gets dark at night, and events light up. If you'd rather keep it day, turn off Day and night in the menu.
+> - The drive-in shows movies now, and there are four new designs for city homes.
 
 In the game itself there is one short message, once in a browser, on opening a city last saved before 1.3. `?places=off` turns it all off for debugging.
 
