@@ -18,11 +18,12 @@ function lot(zone: number, pollution: number): World {
 
 describe('the pollution limit, in words', () => {
   it('is the headline on a lot that only pollution stops, once', () => {
-    for (const [zone, key, who] of [[ZONE_R, 'tooPollutedHomes', 'homes'], [ZONE_C, 'tooPollutedShops', 'shops']] as const) {
+    for (const [zone, key, who] of [[ZONE_R, 'tooPollutedHomes', 'Homes'], [ZONE_C, 'tooPollutedShops', 'Shops']] as const) {
       const w = lot(zone, 96);
-      expect(tileVerdict(w, 10, 10)).toMatchObject({ key, params: { value: 96, threshold: LIMIT } });
+      expect(tileVerdict(w, 10, 10)).toMatchObject({ key, params: { threshold: LIMIT } });
       const html = tileInfoHtml(w, 10, 10);
-      expect(html).toContain(`Too polluted: ${who} grow at ${LIMIT} or less (now 96)`);
+      expect(html).toContain(`The land is too polluted. ${who} won't grow until pollution is ${LIMIT} or less`);
+      expect(html).toContain('Pollution: 96');   // the number, in Details
       expect(html).not.toContain('missing for level');
     }
   });
@@ -35,15 +36,15 @@ describe('the pollution limit, in words', () => {
   it('is in the list when something else is missing first, and never stops industry', () => {
     const w = lot(ZONE_R, 96);
     w.layers.water[w.grid.idx(10, 10)] = 0;
-    expect(tileInfoHtml(w, 10, 10)).toContain(`Pollution of ${LIMIT} or less (now 96)`);
+    expect(tileInfoHtml(w, 10, 10)).toContain(`pollution of ${LIMIT} or less`);
     expect(tileVerdict(lot(ZONE_I, 96), 10, 10)!.key).toBe('growing');
   });
 
   it('is said on empty ground before it is zoned', () => {
     const w = lot(ZONE_R, 0);
     w.layers.pollution[w.grid.idx(20, 20)] = 96;
-    expect(tileInfoHtml(w, 20, 20)).toContain(`Too polluted: homes and shops grow at ${LIMIT} or less (now 96)`);
+    expect(tileInfoHtml(w, 20, 20)).toContain(`The land is too polluted. Homes and shops won't grow until pollution is ${LIMIT} or less`);
     w.layers.pollution[w.grid.idx(20, 20)] = LIMIT;
-    expect(tileInfoHtml(w, 20, 20)).not.toContain('Too polluted');
+    expect(tileInfoHtml(w, 20, 20)).not.toContain('too polluted');
   });
 });
