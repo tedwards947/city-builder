@@ -15,6 +15,7 @@ import { venueOfKinds } from '../../sim/bigEvents';
 import { BUILDING_AQUATICS, BUILDING_ARENA, BUILDING_DRIVE_IN, BUILDING_FAIRGROUND, BUILDING_GAMES_MONUMENT, BUILDING_STADIUM, BUILDING_STADIUM_SMALL, BUILDING_VILLAGE, BUILDING_VILLAGE_HOMES } from '../../sim/constants';
 import { MOTION_FPS, noteMotion } from '../frameReport';
 import { draw as fixed } from '../nightClock';
+import { arenaInUse } from './arenaArt';
 import { ARENA_META, ARENA_PLACE } from './arenaData';
 import { drawFilm, driveInShares, filmGlow } from './driveInArt';
 import type { FilmLight } from './driveInFilms';
@@ -139,7 +140,7 @@ function stadium(world: World, small: boolean): Lights | null {
 
 function arena(world: World, anchor: number): Lights | null {
   const g = gamesLook(world, BUILDING_ARENA, anchor);
-  if (g?.at !== 'arena' || !g.open || g.crowd === 0) return null;
+  if (g?.at !== 'arena' || !g.open || !arenaInUse()) return null;
   return kept('arena', (l) => {
     const { X, Y } = placer(ARENA_META, 4, 4), e = ARENA_PLACE.eye;
     // From inside: the bowl, the awning's cloth glowing, and its arches.
