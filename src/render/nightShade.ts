@@ -1,6 +1,6 @@
 // Night over the map (render/daylight.ts): a multiply over the finished picture of the ground, roads, water,
-// buildings and traffic, then a thin blue veil. What must stay readable (pins, badges, previews, guides, the HUD) is
-// drawn after both.
+// buildings and traffic. Only a multiply: a colour laid over the map as well (there was a blue veil) lifts the blacks and
+// reads as fog (owner, 2026-12-31). What must stay readable (pins, badges, previews, guides, the HUD) is drawn after it.
 
 import type { Daylight } from './daylight';
 
@@ -11,11 +11,9 @@ const STOPS: [number, RGB][] = [
   [0, [255, 255, 255]],
   [0.25, [255, 217, 158]],
   [0.5, [244, 170, 154]],
-  [0.75, [150, 138, 188]],
-  [1, [92, 130, 198]],
+  [0.75, [142, 132, 180]],
+  [1, [86, 116, 168]],
 ];
-/** The veil at full night: multiplying only darkens, so this is what calms strong ground colors (industry's orange). */
-const VEIL: RGB = [28, 50, 96], VEIL_ALPHA = 0.24;
 
 /** The color to multiply the map by. A sunrise runs the same way back. */
 export function shadeColor({ dark }: Daylight): RGB {
@@ -26,11 +24,6 @@ export function shadeColor({ dark }: Daylight): RGB {
   return [0, 1, 2].map((k) => Math.round(a[k] + (b[k] - a[k]) * f)) as RGB;
 }
 
-/** How strong the veil is: none until the light has turned blue. */
-export function veilAlpha({ dark }: Daylight): number {
-  return VEIL_ALPHA * Math.max(0, Math.min(1, (dark - 0.5) * 2));
-}
-
 export function drawNightShade(ctx: CanvasRenderingContext2D, light: Daylight, width: number, height: number): void {
   if (light.dark <= 0) return;
   const [r, g, b] = shadeColor(light);
@@ -39,8 +32,4 @@ export function drawNightShade(ctx: CanvasRenderingContext2D, light: Daylight, w
   ctx.fillStyle = `rgb(${r},${g},${b})`;
   ctx.fillRect(0, 0, width, height);
   ctx.globalCompositeOperation = was;
-  const veil = veilAlpha(light);
-  if (veil <= 0) return;
-  ctx.fillStyle = `rgba(${VEIL[0]},${VEIL[1]},${VEIL[2]},${veil.toFixed(3)})`;
-  ctx.fillRect(0, 0, width, height);
 }

@@ -5,7 +5,8 @@
 // map's cached chunks, so a sunset redraws none of those:
 //   windows  at the map's size. Each light has a second it goes on and one it goes off (nightClock.ts), so as time passes
 //            only the ones that change are painted or rubbed out.
-//   soft     pools of light, blurred, so a few pixels a tile will do; added over the map, brighter as it gets dark.
+//   soft     pools of light, blurred, so a few pixels a tile will do; laid with colour-dodge, which gives the ground
+//            its own colours back (light added on top greyed whole streets like fog), brighter as it gets dark.
 //            Near: street lamps and shop fronts. Far out the lamps fade back and each building's own glow takes over.
 //            Each look is one picture, so most zooms lay a single one over the map.
 // While the map is panned, places come into view faster than their lights can be made. A frame does one kind of work, for
@@ -74,12 +75,12 @@ function glowOf(rgb: string): HTMLCanvasElement {
   if (had) return had;
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  for (const [at, a] of [[0, 0.62], [0.25, 0.42], [0.55, 0.15], [0.8, 0.035], [1, 0]]) g.addColorStop(at, `rgba(${rgb},${a})`);
+  for (const [at, a] of [[0, 0.74], [0.2, 0.63], [0.45, 0.34], [0.7, 0.1], [1, 0]]) g.addColorStop(at, `rgba(${rgb},${a})`);
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   glows.set(rgb, c);
   return c;
 }
-const WARM = '255,158,66', COOL = '226,206,178';
+const WARM = '255,156,24', COOL = '226,206,178';
 
 export class NightLights {
   private world: World | null = null;
@@ -303,20 +304,22 @@ export class NightLights {
     };
     const smooth = ctx.imageSmoothingEnabled, op = ctx.globalCompositeOperation, alpha = ctx.globalAlpha, side = WIDE * CHUNK_SIZE, wide = CHUNK_SIZE * ts;
     const strength = Math.max(0, Math.min(1, (dark - 0.35) / 0.55));
+    // (The pools undo the night's shade, and at sunset there is little of it yet, least in red: they come up later.)
+    const pooled = strength * strength;
     if (strength > 0) {
       ctx.imageSmoothingEnabled = true;
-      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalCompositeOperation = 'color-dodge';
       for (const [layer, a] of layers) {
         const px = side * SOFT_TILE[layer];
         for (const s of this.soft.values()) if (s.seen === frame && s.layer === layer) {
           const x = camera.worldToScreenX(s.col * side * TILE_SIZE), y = camera.worldToScreenY(s.row * side * TILE_SIZE);
-          pieces(s.col * WIDE, s.row * WIDE, WIDE, CHUNK_SIZE * SOFT_TILE[layer], strength * a, x, y, wide, () => ctx.drawImage(s.canvas, 1, 1, px, px, x, y, side * ts, side * ts), s.canvas, 1);
+          pieces(s.col * WIDE, s.row * WIDE, WIDE, CHUNK_SIZE * SOFT_TILE[layer], pooled * a, x, y, wide, () => ctx.drawImage(s.canvas, 1, 1, px, px, x, y, side * ts, side * ts), s.canvas, 1);
         }
       }
       if (isFar) for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
         const f = shownOf(cy * cols + cx);
         if (f === 1) continue;
-        ctx.globalAlpha = strength * (1 - f);
+        ctx.globalAlpha = pooled * (1 - f);
         this.coarse.draw(ctx, cx * CHUNK_SIZE, cy * CHUNK_SIZE, CHUNK_SIZE, X + cx * wide, Y + cy * wide, ts);
       }
       ctx.globalCompositeOperation = op;
@@ -437,6 +440,9 @@ function sheetFor(set: SheetSet, cx: number, cy: number): Sheet {
   return s;
 }
 
+/** The most the pools add, as colour-dodge reads it: 0 leaves the night, 153 of 255 is two and a half times as bright. Green the least: a lit verge is not neon. */
+const MOST = 'rgb(178,118,140)';
+
 /** One chunk's part of a soft sheet, painted whole: `i`, `j` its place in the sheet. */
 function paintSoft(s: Soft, l: ChunkLights, i: number, j: number): void {
   const { layer } = s, T = SOFT_TILE[layer], n = CHUNK_SIZE * T;
@@ -446,7 +452,7 @@ function paintSoft(s: Soft, l: ChunkLights, i: number, j: number): void {
   const a = i === 0 ? -1 : 0, b = j === 0 ? -1 : 0, c = i === WIDE - 1 ? 1 : 0, d = j === WIDE - 1 ? 1 : 0;
   x.translate(1 + i * n, 1 + j * n);
   x.beginPath(); x.rect(a, b, n + c - a, n + d - b); x.clip();
-  x.clearRect(a, b, n + c - a, n + d - b);
+  x.fillStyle = '#000'; x.fillRect(a, b, n + c - a, n + d - b);
   const pools = (street: boolean, front: boolean, far: boolean, k: number): void => {
     for (const p of l.ground) {
       if ('rx' in p) {
@@ -455,14 +461,17 @@ function paintSoft(s: Soft, l: ChunkLights, i: number, j: number): void {
         x.globalAlpha = p.strength * k;
         x.drawImage(glowOf(p.tint ?? (p.cool ? COOL : WARM)), (p.x - p.rx) * T, (p.y - p.ry) * T, p.rx * 2 * T, p.ry * 2 * T);
       } else if (!far) {
-        x.globalCompositeOperation = 'destination-out';
-        x.globalAlpha = 0.85;
+        x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000';
+        x.globalAlpha = 0.9;
         x.fillRect(p.x0 * T, p.top * T, (p.x1 - p.x0) * T, (p.bottom - p.top) * T);
       }
     }
   };
   if (layer === 'near') pools(true, true, false, 1);
   else { pools(true, false, false, FAR_LAMPS); pools(false, false, true, 1); }
+  // However many lights meet, the ground under them is not burnt out.
+  x.globalCompositeOperation = 'darken'; x.globalAlpha = 1; x.fillStyle = MOST;
+  x.fillRect(a, b, n + c - a, n + d - b);
   x.restore();
 }
 
