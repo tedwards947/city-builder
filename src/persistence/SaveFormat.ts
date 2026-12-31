@@ -40,7 +40,7 @@ import { removeOldFreewayPieces } from './freewayReshape';
 import { convertFreewayDiamonds } from './freewayDiamond';
 import { shrinkBuildings } from './mallResize';
 
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 16;   // raising it: builds up to 1.3 delete copies made on leaving that they cannot read (leaveSave.ts LEAVE_SAVE_KEY)
 
 /**
  * Layers that are worked out whole from the roads, the buildings and the last traffic pass, with no

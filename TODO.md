@@ -568,4 +568,6 @@ jj. **New commercial tower art** (owner, 2026-12-09; GRAPHICS, backlog). From th
 
 - _Done_ (2026-12-24): Land view fits your land and its neighbors on phones; landscape card at the left.
 
+- **1.3 message on phones** (CITY-ONCALL, #1223; for a patch): a fire alert pushes the one-time "Concretta 1.3" message off a phone's screen after about 5 s. It comes back after the alert, but has little time left on screen.
+
 **For the Herculean Games (event UI, #1117):** the jam line in Inspect names a crowd by its kind, so a new kind needs `ui.tileInfo.jam.who.<kind>` and `ui.tileInfo.jam.where.<kind>` strings (a missing one shows the raw key).
