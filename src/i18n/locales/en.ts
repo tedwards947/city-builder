@@ -352,7 +352,7 @@ export const en: TranslationSchema = {
       newCity: "New city",
     },
     music: {
-      nowPlaying: "Now Playing", none: "None", trackLoading: "Loading…", pickSong: "Pick a song", musicVolume: "Music volume", effectsVolume: "Effects volume", songs: "Songs", loading: "Songs are still loading…",
+      close: "Hide the music box. Menu › Music and sound brings it back.", nowPlaying: "Now Playing", none: "None", trackLoading: "Loading…", pickSong: "Pick a song", musicVolume: "Music volume", effectsVolume: "Effects volume", songs: "Songs", loading: "Songs are still loading…",
       styles: { ambient: "Ambient", classical: "Classical", country: "Country", edm: "Electronic", molam: "Molam", tropical: "Tropical House", zydeco: "Zydeco" },
     },
     otherTab: {
@@ -1166,6 +1166,7 @@ export const en: TranslationSchema = {
       subwayStation: "Subway station",
       subwayCross: "Subway cross station",
       undergroundView: "Underground view",
+      sound: "Music and sound",
       reduceAnimation: "Reduce animation",
       lowBuildings: "Low buildings",
       police: "Police",
@@ -1447,6 +1448,7 @@ export const en: TranslationSchema = {
       subwayCross: "Place a subway station where two lines cross. Riders can change lines. It needs a street or avenue beside the entrance. Any number of riders can use it. More stations put more homes and jobs near a train.",
       undergroundView: "Show what is under the city: the surface dims and subway tunnels and platforms show. Press U to switch it on and off.",
       undergroundViewTouch: "Show what is under the city: the surface dims and subway tunnels and platforms show. Tap to switch it on and off.",
+      sound: "Show or hide the music box: the song list and the music and effects volume. Hiding it does not stop the music.",
       reduceAnimation: "Save battery: the water lies still, nobody walks on the pavements, and traffic moves less smoothly. The city itself runs the same. Click again to switch it off.",
       lowBuildings: "Draw the tall towers only a few floors high, so you can see and click the city behind them. Click again to show them full height.",
       airport: "Place an airport (one per city). Passengers earn money and help shops grow. It needs a street or avenue along its north side.",

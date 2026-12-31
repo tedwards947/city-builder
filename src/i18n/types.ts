@@ -254,7 +254,7 @@ export interface TranslationSchema {
       years: string; months: string; loadSave: string; newCity: string;
     };
     music: {
-      nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
+      close: string; nowPlaying: string; none: string; trackLoading: string; pickSong: string; musicVolume: string; effectsVolume: string; songs: string; loading: string;
       styles: Record<'ambient' | 'classical' | 'country' | 'edm' | 'molam' | 'tropical' | 'zydeco', string>;
     };
     otherTab: {
@@ -992,6 +992,7 @@ export interface TranslationSchema {
       subwayCross: string;
       undergroundView: string;
       lowBuildings: string;
+      sound: string;
       reduceAnimation: string;
       police: string;
       fireStation: string;
@@ -1181,6 +1182,7 @@ title: string; request: string; charge: string; jam: string; fair: string; marat
       undergroundView: string;
       undergroundViewTouch: string;
       lowBuildings: string;
+      sound: string;
       reduceAnimation: string;
       police: string;
       fireStation: string;

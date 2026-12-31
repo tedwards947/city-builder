@@ -63,6 +63,7 @@ const ICONS = {
   subwayCross: p('M2 12h6M16 12h6M12 2v6M12 16v6') + '<circle cx="12" cy="12" r="4"/>',
   underground: p('M2 9h20M2 9l3-4h14l3 4M4 13h16M6 17h12M9 21h6'),
   // A battery with a leaf's worth of charge: Reduce animation.
+  sound: p('M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z'),
   reduceAnimation: p('M3 8h15v9H3zM18 11h3v3h-3M6.5 11v3M10 11v3'),
   lowBuildings: p('M3 21h18M5 21v-6h5v6M14 21V11h5v10M14 7h5M14 4h5'),
   stationL: p('M4 21V13a9 9 0 0 1 9-9h8M8 21v-8a5 5 0 0 1 5-5h8'),
