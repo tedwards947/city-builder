@@ -54,9 +54,6 @@ export function advanceDaylight(now: number, playing: boolean): void {
   clock.ran = playing;   // the gap after a pause is not play
 }
 
-/** PREVIEW BRANCH ONLY: a session starts here instead of in the morning. */
-export function startDaylightAt(seconds: number): void { clock.sec = seconds; }
-
 /** Where in the cycle the picture is, seconds. */
 export const daylightTime = (): number => clock.held ?? clock.sec;
 /** For testing (the debug panel): hold the picture at `seconds`, or null to let the clock run on from there. */
