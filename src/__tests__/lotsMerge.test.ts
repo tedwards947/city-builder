@@ -22,9 +22,10 @@ const cfg = BALANCE.lots as unknown as {
   minLandValue: number; jobsRadius: number; topJobsShare: number; parkRadius: number; waterRadius: number;
 };
 const shipped = { ...cfg };
+const suburbs = BALANCE.suburbs as { enabled: boolean };
 // These blocks stand in open country, where nothing merges since 1.3 (suburbGrowth.test.ts): merging is tested without that rule.
-beforeEach(() => { BALANCE.suburbs.enabled = false; });
-afterEach(() => { Object.assign(cfg, shipped); BALANCE.suburbs.enabled = true; });
+beforeEach(() => { suburbs.enabled = false; });
+afterEach(() => { Object.assign(cfg, shipped); suburbs.enabled = true; });
 
 function lot(w: World, x: number, y: number, zone: number, level: number = TOP, value = 255): number {
   const i = w.grid.idx(x, y);
