@@ -243,6 +243,8 @@
       body.hud-touch #econ-panel, body.hud-touch #ordinance-panel, body.hud-touch #request-log, body.hud-touch #landmark-panel {
         top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)) !important;
         width: auto; max-height: 45dvh; z-index: 57; box-shadow: 0 -4px 18px rgba(0,0,0,0.35); }
+      /* A folded sheet's title sits along the bottom: toasts stay above it, or a tap on it hits the toast (#1225). */
+      body.hud-touch:has(#econ-panel.sheet-collapsed:not(.hidden), #ordinance-panel.sheet-collapsed:not(.hidden), #request-log.sheet-collapsed:not(.hidden), #landmark-panel.sheet-collapsed:not(.hidden)) #toast-container { bottom: calc(max(10px + var(--mp-foot), 60px) + env(safe-area-inset-bottom, 0px)); }
       /* Toasts sit above an open sheet rather than under it. */
       body.hud-touch:has(#econ-panel:not(.hidden):not(.sheet-collapsed), #ordinance-panel:not(.hidden):not(.sheet-collapsed), #request-log:not(.hidden):not(.sheet-collapsed), #landmark-panel:not(.hidden):not(.sheet-collapsed)) #toast-container { bottom: calc(45dvh + 18px + env(safe-area-inset-bottom, 0px)); }
       /* A fly-out opens left of the toolbar: keep it on screen, wrapping its rows. */
