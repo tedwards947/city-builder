@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { PLACES } from '../debug';
 import { BALANCE } from '../data/balance';
 import { SAVE_VERSION, migrate, type SaveRecord } from '../persistence/SaveFormat';
-import { beforePlaces, firstPlacesNotice } from '../persistence/placesNotice';
+import { beforePlaces, placesNoticeDue, placesNoticeRead } from '../persistence/placesNotice';
 import { VERSION } from '../version';
 
 describe('neighborhoods, live', () => {
@@ -26,11 +26,23 @@ describe('neighborhoods, live', () => {
     for (const now of ['1.3.0 (abc)', '1.10.0 (abc)', '2.0.0 (abc)', VERSION]) expect(beforePlaces(now)).toBe(false);
   });
 
-  it('says so once in a browser, and never where nothing can be kept', () => {
-    const kept = new Map<string, string>();
-    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } };
-    expect([firstPlacesNotice(store), firstPlacesNotice(store)]).toEqual([true, false]);
-    expect(firstPlacesNotice(null)).toBe(false);
-    expect(firstPlacesNotice({ getItem: () => null, setItem: () => { throw new Error('full'); } })).toBe(false);
+  const kept = (start: Record<string, string> = {}) => {
+    const m = new Map(Object.entries(start));
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
+  };
+
+  it('owes it from the first older city until it has been read, whatever city is open by then', () => {
+    const store = kept();
+    expect(placesNoticeDue(store, false)).toBe(false);   // a city begun since: nothing to tell
+    expect(placesNoticeDue(store, true)).toBe(true);
+    expect(placesNoticeDue(store, false)).toBe(true);    // closed before it was read, and the city saved since
+    placesNoticeRead(store);
+    expect([placesNoticeDue(store, false), placesNoticeDue(store, true)]).toEqual([false, false]);
+  });
+
+  it('stays quiet in a browser that saw it under 1.3, and where nothing can be kept', () => {
+    expect(placesNoticeDue(kept({ 'concretta.placesNoticeSeen': '1' }), true)).toBe(false);
+    expect(placesNoticeDue(null, true)).toBe(false);
+    expect(placesNoticeDue({ getItem: () => null, setItem: () => { throw new Error('full'); } }, true)).toBe(false);
   });
 });
