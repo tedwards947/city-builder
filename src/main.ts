@@ -37,7 +37,7 @@ import { CommandHistory } from './commands/CommandHistory';
 import { reduceAnimation, setReduceAnimation, SAVER_FPS } from './render/ambient';
 import { advanceDaylight, daylight, dayNight, setDayNight, enableDaylight } from './render/daylight';
 import { eveningTime } from './render/nightClock';
-import { firstPlacesNotice } from './persistence/placesNotice';
+import { placesNoticeDue, placesNoticeRead } from './persistence/placesNotice';
 import { mountDaylightDebug } from './ui/daylightDebug';
 import { FrameGovernor, FRAME_RATES, type FrameState } from './frameGovernor';
 import { cityRung } from './sim/growthLadder';
@@ -748,8 +748,8 @@ function showLoadNotes(world: World): void {
     ];
     toastPanel.showToast(t('ui.toast.freewayDiamondsTitle'), parts.filter(Boolean).join(' '), 'info');
   }
-  if (world.loadNotes.beforePlaces && PLACES && !isPractice(world) && firstPlacesNotice(titleStore)) {
-    toastPanel.showToast(t('ui.toast.placesNewTitle'), t('ui.toast.placesNew'), 'info', undefined, { ms: 20000, full: true, keep: true, onClick: () => { if (state.world === world && overlay !== 'vibe') toggleOverlay('vibe'); } });
+  if (PLACES && !isPractice(world) && placesNoticeDue(titleStore, !!world.loadNotes.beforePlaces)) {
+    toastPanel.showToast(t('ui.toast.placesNewTitle'), t('ui.toast.placesNew'), 'info', undefined, { ms: 20000, full: true, keep: true, onRead: () => placesNoticeRead(titleStore), onClick: () => { if (state.world === world && overlay !== 'vibe') toggleOverlay('vibe'); } });
   }
   world.loadNotes = {};
 }

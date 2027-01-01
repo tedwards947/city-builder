@@ -65,7 +65,7 @@ export function newlyFullBuildings(world: World): { tx: number; ty: number; kind
 
 /** Several events of one kind waiting to be shown are told in one toast: `text` puts everything in `items` into words. */
 export interface ToastGroup<T = any> { key: string; items: T[]; text: (items: T[]) => { title: string; message: string } }
-export interface ToastOptions { /** Medal words in the title and message, to colour. */ medals?: Medal[]; ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; /** The answer to what the player just did (a refusal): it shows at once, whatever is up. */ now?: boolean; /** A day's or wave's result: stale once the next is under way, so it goes ahead of the city's alerts. */ result?: boolean; group?: ToastGroup }
+export interface ToastOptions { /** Medal words in the title and message, to colour. */ medals?: Medal[]; ms?: number; full?: boolean; onClick?: () => void; keep?: boolean; /** The answer to what the player just did (a refusal): it shows at once, whatever is up. */ now?: boolean; /** A day's or wave's result: stale once the next is under way, so it goes ahead of the city's alerts. */ result?: boolean; group?: ToastGroup; /** Called once it has been readable for its full time, or tapped: not while it was pushed off or the page hidden. */ onRead?: () => void }
 interface Toast { title: string; message: string; type: ToastType; place?: ToastPlace; opts: ToastOptions; /** Had its time, or was dismissed: it is fading out and does not come back. */ done?: boolean; /** Times another was shown from the line before it. */ passed?: number }
 const RANK: Record<ToastType, number> = { info: 0, warning: 1, alert: 2 };
 /** Being passed over makes a toast more serious: after two turns at most even an info goes next, and nothing pushes it out. */
@@ -156,7 +156,7 @@ export class ToastPanel {
   private readonly handlers: Record<string, (payload: any) => void> = {};
   private readonly line = new ToastLine();
   /** The element and the timer of each toast that is up. */
-  private readonly up = new Map<Toast, { el: HTMLDivElement; timer: ReturnType<typeof setTimeout> }>();
+  private readonly up = new Map<Toast, { el: HTMLDivElement; timer: ReturnType<typeof setTimeout>; unwatch?: () => void }>();
   /** Called when the player clicks a toast that is about a place. Set by main.ts (moves the camera). */
   public onGo: ((place: ToastPlace) => void) | null = null;
   /** While true no toast is shown, and what is asked for is dropped (the title screen: the city behind is not the player's). */
@@ -366,6 +366,8 @@ const { title, message } = abandonedText([p]);
    */
   public showToast(title: string, message: string, type: ToastType = 'info', place?: ToastPlace, opts: ToastOptions = {}): void {
     if (this.quiet) return;
+    // One still waiting to be read is not told twice.
+    if (opts.onRead) this.forget(title);
     const m: Toast = { title, message, type, place, opts };
     const { show, remove } = this.line.offer(m, this.max());
     if (remove) this.takeDown(remove);
@@ -376,8 +378,15 @@ const { title, message } = abandonedText([p]);
     const u = this.up.get(m);
     if (!u) return;
     clearTimeout(u.timer);
+    u.unwatch?.();
     this.up.delete(m);
     if (u.el.parentNode === this.container) this.container.removeChild(u.el);
+  }
+
+  private forget(title: string): void {
+    const same = (m: Toast): boolean => m.opts.onRead !== undefined && m.title === title;
+    this.line.waiting = this.line.waiting.filter((m) => !same(m));
+    for (const m of this.line.shown.filter(same)) { this.takeDown(m); this.line.gone(m); }
   }
 
   /** Fades a toast out, then lets the next in line have its place. */
@@ -412,11 +421,24 @@ const { title, message } = abandonedText([p]);
     toast.appendChild(messageEl);
 
     this.container.appendChild(toast);
-    this.up.set(m, { el: toast, timer: setTimeout(() => this.fade(m), opts.ms ?? 10000) });
+    const ms = opts.ms ?? 10000;
+    const expire = (): void => {
+      if (opts.onRead && document.visibilityState !== 'hidden') opts.onRead();
+      this.fade(m);
+    };
+    const u: { el: HTMLDivElement; timer: ReturnType<typeof setTimeout>; unwatch?: () => void } = { el: toast, timer: setTimeout(expire, ms) };
+    this.up.set(m, u);
+    // A message that has to be read starts its time again when the page comes back into view.
+    if (opts.onRead) {
+      const again = (): void => { clearTimeout(u.timer); if (document.visibilityState !== 'hidden') u.timer = setTimeout(expire, ms); };
+      document.addEventListener('visibilitychange', again);
+      u.unwatch = () => document.removeEventListener('visibilitychange', again);
+    }
 
     // A toast about a place: a click goes there, and the toast stays. Any other: a click dismisses it.
     toast.addEventListener('click', () => {
       if (place) { this.onGo?.(place); return; }
+      opts.onRead?.();
       opts.onClick?.();
       this.fade(m);
     });

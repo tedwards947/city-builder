@@ -68,6 +68,33 @@ describe('ToastPanel', () => {
     vi.restoreAllMocks();
   });
 
+  it('counts a message as read only after its full time on screen in one go', () => {
+    vi.useFakeTimers();
+    const onRead = vi.fn();
+    let visibility = 'visible', seen: () => void = () => {};
+    Object.assign(globalThis.document, { addEventListener: (_: string, f: () => void) => { seen = f; }, removeEventListener: vi.fn() });
+    Object.defineProperty(globalThis.document, 'visibilityState', { get: () => visibility });
+    const tell = () => toastPanel.showToast('New', 'Read me', 'info', undefined, { ms: 20000, keep: true, onRead });
+    tell();
+    vi.advanceTimersByTime(1000);
+    toastPanel.showToast('Fire', 'one', 'alert');
+    toastPanel.showToast('Fire', 'two', 'alert');   // pushes the message off
+    vi.advanceTimersByTime(10300);                   // the alerts go: it is back
+    vi.advanceTimersByTime(19000);
+    expect(onRead).not.toHaveBeenCalled();
+    visibility = 'hidden'; seen();
+    vi.advanceTimersByTime(60000);
+    expect(onRead).not.toHaveBeenCalled();
+    visibility = 'visible'; seen();
+    tell();                                          // asked again (another city opened): still one, from the start
+    expect((toastPanel as any).container.children.length).toBe(1);
+    vi.advanceTimersByTime(19999);
+    expect(onRead).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onRead).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it('tells of the cruise when the first drive-in goes up: once a city, not on a redo or a rebuild, nor after a cruise', () => {
     const show = vi.spyOn(toastPanel, 'showToast');
     const told = () => show.mock.calls.filter((c) => c[0] === 'Drive-in theater').length;
